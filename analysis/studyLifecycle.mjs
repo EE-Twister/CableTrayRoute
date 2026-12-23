@@ -53,7 +53,7 @@ const DEPENDENCIES = {
   busDuctSizing: ['shortCircuit'],
   frequencyScan: ['shortCircuit'],
   voltageFlicker: ['shortCircuit'],
-  transientStability: ['shortCircuit'],
+  transientStability: ['shortCircuit', 'arcFlash'],
   arcFlash: ['shortCircuit'],
   contingency: ['loadFlow'],
   reliability: ['loadFlow'],

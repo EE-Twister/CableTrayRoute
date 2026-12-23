@@ -15,8 +15,8 @@ assert.deepEqual([own.voltageDropLimitPct.value, own.voltageDropLimitPct.state, 
 assert.equal(own.fillLimitPct.state, 'default', 'one criterion set does not make the others the user’s');
 
 // 5% for feeder and branch together stands unless the project allows more in one circuit.
-assert.deepEqual(voltageDropLimits(null), { feeder: 3, branch: 3, combined: 5 });
-assert.deepEqual(voltageDropLimits(basis('sizingDefaults', { voltageDropLimitPct: 2 })), { feeder: 2, branch: 2, combined: 5 });
+assert.deepEqual(voltageDropLimits(null), { feeder: 3, branch: 3, combined: 5, source: 'default' });
+assert.deepEqual(voltageDropLimits(basis('sizingDefaults', { voltageDropLimitPct: 2 })), { feeder: 2, branch: 2, combined: 5, source: 'project' });
 assert.equal(voltageDropLimits(basis('sizingDefaults', { voltageDropLimitPct: 6 })).combined, 6);
 
 // A cable that passes at 3% fails at a limit below its own drop.

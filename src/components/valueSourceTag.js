@@ -5,6 +5,7 @@
  * linkFieldsToProject() does the whole job for a page: it fills the fields, tags them, turns a tag to "Typed here"
  * as soon as somebody types, and offers the way back to the project's value.
  */
+import { escapeHtml } from '../htmlSafety.mjs';
 import { hasValue, isValueRecord, typedValue, valueTagText } from '../../analysis/valueRecord.mjs';
 
 const STYLE_ID = 'value-source-tag-styles';
@@ -54,6 +55,14 @@ function describeBy(field, id) {
 let count = 0;
 /** @type {WeakMap<Element, HTMLElement>} */
 const tags = new WeakMap();
+
+/** The same tag as a string, for results that are written as HTML. */
+export function valueSourceTagHtml(record) {
+  ensureStyles();
+  const text = escapeHtml(valueTagText(record));
+  const detail = record.detail ? `<span class="sr-only">. ${escapeHtml(record.detail)}</span>` : '';
+  return `<span class="value-source" data-state="${record.state}"${record.detail ? ` title="${escapeHtml(record.detail)}"` : ''}><span class="value-source__text" data-mark="${MARKS[record.state] || MARKS.missing}">${record.href && record.state !== 'typed' ? `<a href="${escapeHtml(record.href)}">${text}</a>` : text}${detail}</span></span>`;
+}
 
 /** The tag of a record as an element, for tables and summaries where there is no field. */
 export function createValueSourceTag(record) {

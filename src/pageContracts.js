@@ -1219,13 +1219,13 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'voltagedropstudy.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Manual cable length/load rows, circuit classification, voltage, and conductor settings.'],
-    projectInputs: [cables, loads, projectInput('studyResults.loadFlow', 'study-result', false, 'Operating current or voltage context when available.'), projectInput('settings.studyProvenance', 'setting', false, 'Input hash and source provenance used to reject stale study context.'), designBasis],
+    projectInputs: [cables, loads, projectInput('oneLineDiagram', 'model', false, 'Symbols for the equipment along a cable path.'), projectInput('studyResults.loadFlow', 'study-result', false, 'Operating current or voltage context when available.'), projectInput('settings.studyProvenance', 'setting', false, 'Input hash and source provenance used to reject stale study context.'), designBasis],
     outputs: [
       output('cableSchedule', 'schedule', 'Selected conductor-size recommendations applied through the governed cable schedule.', ['cableschedule.html', 'scenarios.html', 'projectreport.html']),
       output('studyResults.voltageDropStudy', 'study-result', 'Saved individual and feeder-plus-branch voltage-drop result with source traceability and sizing recommendations.', ['scenarios.html', 'projectreport.html']),
       exportOnly('Voltage drop reports and CSV exports.', ['projectreport.html'])
     ],
-    readiness: ready('Ready when every cable has valid length and conductor data plus current/voltage from the cable row, converged Load Flow, or Load List.', ['Missing cable length, unresolved current/voltage, invalid conductor data, or incomplete feeder-plus-branch path.']),
+    readiness: ready('Ready when a cable has valid length and conductor data plus current/voltage from the cable row, converged Load Flow, or Load List. The result is complete when every cable has them.', ['Missing cable length, unresolved current/voltage, invalid conductor data, or incomplete feeder-plus-branch path.']),
     downstream: ['cableschedule.html', 'scenarios.html', 'projectreport.html']
   })
 };

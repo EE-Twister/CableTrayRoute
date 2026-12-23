@@ -46,9 +46,11 @@ export function designLimits(designBasis) {
 /**
  * The voltage-drop limits for a run of the study: the project's own for a feeder and for a branch circuit, and
  * 5% for the two together, or the project's limit where that is higher.
- * @param {any} designBasis
+ * @param {any} designBasis the saved design basis, or null when none was saved
+ * @returns {import('./voltageDropStudy.mjs').VoltageDropLimits}
  */
 export function voltageDropLimits(designBasis) {
-  const each = Number(designLimits(designBasis).voltageDropLimitPct.value);
-  return { feeder: each, branch: each, combined: Math.max(COMBINED_DROP_LIMIT_PCT, each) };
+  const { value, state } = designLimits(designBasis).voltageDropLimitPct;
+  const each = Number(value);
+  return { feeder: each, branch: each, combined: Math.max(COMBINED_DROP_LIMIT_PCT, each), source: state === 'project' ? 'project' : 'default' };
 }
