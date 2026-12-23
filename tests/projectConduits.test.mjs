@@ -1,7 +1,7 @@
 /** A ductbank's conduits count once, however many times an earlier version stored them. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { conduitsOutsideDuctbanks, listEveryConduit } from '../analysis/projectConduits.mjs';
+import { conduitsOutsideDuctbanks, listEveryConduit, repeatedDuctbankConduit } from '../analysis/projectConduits.mjs';
 import { buildWorkflowCoreDiagnostics } from '../analysis/projectWorkflowCore.mjs';
 import { racewaySummaryHtml } from '../src/components/scheduleSummary.mjs';
 
@@ -34,4 +34,20 @@ test('the raceway counts are the same with and without copies', () => {
   const strip = conduits => racewaySummaryHtml({ conduits, ductbanks });
   assert.equal(strip([...copies, alone]), strip([alone]));
   assert.match(strip([...copies, alone]), /1 standalone · 2 in ductbanks/);
+});
+
+test('a row that names no ductbank is a copy only when it is the same conduit in the same place', () => {
+  // As in the pump station sample: the service conduit is listed twice, and CND-PMP-201 is two conduits with one ID.
+  const place = { start_x: 0, start_y: 24, start_z: -4, end_x: 180, end_y: 24, end_z: -4 };
+  const inBank = { conduit_id: 'CND-SVC-200', type: 'PVC', trade_size: '4', ...place };
+  const banks = [{ ductbank_id: 'DB-PMP-200', conduits: [inBank, { conduit_id: 'CND-PMP-201', type: 'PVC', trade_size: '3', ...place }] }];
+  const service = { id: 'CND-SVC-200', conduit_id: 'CND-SVC-200', type: 'PVC', trade_size: '4', material: 'PVC', ...place, end_x: '180' };
+  const pump = { conduit_id: 'CND-PMP-201', type: 'RMC', trade_size: '3', ...place };
+  const every = listEveryConduit({ conduits: [service, pump], ductbanks: banks });
+  assert.deepEqual(every.map(row => `${row.conduit_id} ${row.type}`), ['CND-SVC-200 PVC', 'CND-PMP-201 PVC', 'CND-PMP-201 RMC']);
+  assert.equal(every[0].material, 'PVC', 'a value only the list holds is kept');
+  for (const difference of [{ start_x: 1 }, { trade_size: '3' }, { type: 'RMC' }, { end_z: '' }]) {
+    assert.equal(repeatedDuctbankConduit({ ...service, ...difference }, banks), null, `kept apart: ${JSON.stringify(difference)}`);
+  }
+  assert.equal(repeatedDuctbankConduit(service, banks).ductbank, banks[0]);
 });

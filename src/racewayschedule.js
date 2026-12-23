@@ -51,6 +51,7 @@ import { projectRacewayCounts } from "./projectRacewayCounts.js";
 import { reviewRacewayDeletion } from "./components/racewayDeletionReview.js";
 import { mountRacewayPlan, showTypedLength } from "./racewayPlanPanel.js";
 import { createRacewayNameSync } from "./raceway-schedule/racewayNameSync.mjs";
+import { repeatedDuctbankConduit } from "../analysis/projectConduits.mjs";
 import { describeConduitListImport, planConduitListImport } from "./importers/conduitListImport.mjs";
 import { hasUnreadableSlotGroups } from "../analysis/cableGroups.mjs";
 import { downloadRevitExport } from "../exporters/revit.mjs";
@@ -1213,7 +1214,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const otherCopies = [];
     let moved = false;
     dataStore.getConduits().forEach(conduit => {
-      const target = normalize(conduit.ductbankTag || conduit.ductbank_tag) && byTag.get(normalize(conduit.ductbankTag || conduit.ductbank_tag));
+      const parent = normalize(conduit.ductbankTag || conduit.ductbank_tag);
+      // A row that names no ductbank and repeats one of its conduits exactly is that conduit.
+      const target = parent ? byTag.get(parent) : repeatedDuctbankConduit(conduit, ductbanks)?.ductbank;
       if(!target){
         standalone.push(conduit);
         return;
