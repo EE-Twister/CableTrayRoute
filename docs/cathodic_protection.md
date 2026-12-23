@@ -107,6 +107,10 @@ Each segment's attenuation factor is 1 / effectiveness, so a higher factor is wo
 the hotspot map mark a segment for review when its factor is above 1.333, which is less than 75% effective.
 The 75% is a screening value, not a code limit.
 
+The current demand of a stretch is the current the whole structure would need if all of it were like that stretch.
+It is shown in amperes beside the total the study needs. No limit is set for it, so it is neither passed nor failed
+and it does not count toward the severity on the hotspot map.
+
 ### 4) Required anode mass for target life
 
 Design hours:
@@ -171,13 +175,15 @@ The total is bounded at zero. Scores below `6` are low, `6–12` are medium, and
 ## Desktop Results, Baselines, and Design History
 
 - **Primary outcomes:** Galvanic cases show required current, minimum mass, and predicted life. ICCP cases show required current, required rectifier output, and available source headroom.
-- **The answer:** The strip on top of the result keeps two questions apart: is there enough anode (or rectifier) for the life that is wanted, and does the protection reach every stretch. A stretch falls short when its modeled potential is above −850 mV or when less than 75% of an anode's output reaches it. The chart below shows where. The current-demand points compare each stretch with the average, so they stay in the detail and don't decide the answer.
-- **Modeled route coverage:** A prominent base-profile check reports how many modeled potential, current-demand, and distribution points fall outside the chart thresholds. This is intentionally reported separately from entered field-measurement criteria evidence.
+- **The answer:** The strip on top of the result keeps two questions apart: is there enough anode (or rectifier) for the life that is wanted, and does the protection reach every stretch. A stretch falls short when its modeled potential is above −850 mV or when less than 75% of an anode's output reaches it. The chart below shows where. The current demand of each stretch is shown in the detail, without a limit.
+- **Modeled route coverage:** A prominent base-profile check reports how many modeled potential and distribution points fall outside the chart thresholds. This is intentionally reported separately from entered field-measurement criteria evidence.
 - **Supporting results:** Interference is visible as a scored design check; sensitivity, complete factor breakdowns, distribution profiles, input factors, and segment distribution are collapsed by default.
 - **Sensitivity status:** Galvanic scenarios report **Preliminary margin met** or **Review required**. These screening labels do not constitute design approval.
 - **Results navigation:** Selecting Sensitivity, Profiles, or Calculation details opens the target disclosure, scrolls it into view, and moves keyboard focus to its heading.
 - **Distribution profiles:** Scenario color swatches, distinct line patterns, labeled thresholds, pass circles, failure diamonds, and an expandable data table make the charts usable without relying on color or pointer inspection. Distance axes follow the selected units, and each data table includes only the scenarios currently enabled in the chart controls.
 - **Locked comparison baseline:** **Save current as baseline** stores Configuration B with the active CP study. Later runs retain that baseline and show current, source-capacity/life, risk, and criteria deltas against it.
+- **Hotspot map:** The layout draws the pipe in four parts. Each part shows the worst of the result rows it covers. The severity is a score of this app that shows where to look first, not a criterion from a standard, and a part that misses a limit is at least medium. The map has no colors before a calculation.
+- **What keeps a result current:** Moving the view or a test point, opening a step of the timeline, saving a baseline and approving the study keep the result up to date. Moving an anode writes its spacing and distance in the form, and that does need a new calculation. Typing a value back, or **Revert to last calculated inputs**, makes the result current again.
 - **Design history:** Up to 20 iterations are retained. Each entry records the note, changed design fields, and source-appropriate sizing/interference outcomes.
 - **Calculation basis:** One card-based source maps each formula or design assumption to affected outputs, standards references, checks, deliverables, and assumptions.
 
