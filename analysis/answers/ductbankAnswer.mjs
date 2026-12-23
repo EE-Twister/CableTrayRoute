@@ -1,6 +1,6 @@
 // @ts-check
 /** What the Ductbank page says: whether every cable carries its load in this bank, and which one is closest to its limit. The result is not saved, so the page asks for it itself. */
-import { countOf, numberOrNull, tidyNumber, withUnit } from '../answerModel.mjs';
+import { countOf, numberOrNull, tidyNumber, withUnit, tellApart } from '../answerModel.mjs';
 
 /**
  * @typedef {{ tag: string, conduit?: string, load: any, screening?: any, finite?: any, tempC?: any, ratingC?: any, problem?: string }} DuctCable
@@ -35,7 +35,8 @@ export function overReason(cable, { temperature = celsius => withUnit(celsius, '
   const limit = temperature(Number(cable.ratingC));
   if (cable.noRoom) return `The other cables already heat this conduit above ${limit}, so no current is left for it.`;
   if (cable.tooHot) return `Its conductor reaches ${temperature(Number(cable.tempC))}, and its insulation allows ${limit}.`;
-  return `It carries ${withUnit(cable.load, 'A')} and may carry ${withUnit(cable.allowed, 'A', 0)}.`;
+  const apart = tellApart(cable.load, cable.allowed, { limitDigits: 0 });
+  return `It carries ${apart.value} A and may carry ${apart.limit} A.`;
 }
 
 /** @param {CheckedCable} cable */
