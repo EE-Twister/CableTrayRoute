@@ -212,6 +212,8 @@ function lineNode(model, width, markerX) {
   const curves = model.series.flatMap(series => curvePixels(series, clampX, clampY));
   const onCurve = box => curves.some(([px, py]) => px > box.x - 3 && px < box.x + box.width + 3 && py > box.y - 2 && py < box.y + box.height + 2);
 
+  // The movable line starts somewhere, and a name under it can't be read.
+  if (markerX !== null) taken.push({ x: clampX(markerX) - 3, y: top, width: 6, height: bottom - top });
   // Level limits first: their names sit at the right end, above the line unless something is there already.
   const limits = (model.limits || []).filter(limit => limit.value >= (limit.axis === 'x' ? x : y).min && limit.value <= (limit.axis === 'x' ? x : y).max);
   const limitNodes = limits.map(limit => {
