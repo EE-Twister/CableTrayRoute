@@ -2,6 +2,7 @@ import {
   buildPullTable,
   cableQRPayload,
   createPullPlanArtifact,
+  enrichPullCardsWithQR,
 } from '../../analysis/pullCards.mjs';
 import { parsePullRouteRows } from '../../analysis/pullCardRouteImport.mjs';
 import { buildPullRouteVisualModel } from '../../analysis/pullCardVisualModel.mjs';
@@ -23,6 +24,9 @@ import {
 import { normalizeDeliverableArtifact } from '../../analysis/deliverableArtifacts.mjs';
 import { renderIsometricSvg } from '../utils/isometricSvg.js';
 import { showAlertModal } from '../components/modal.js';
+import { assumptionsWithRoutingLimits, pullEndsHtml, pullToShowFirst, pullRowsHtml, pullVerdictHtml, renderPullAnswer, showTension, withEstimatedWeights } from '../pull-cards/projectPulls.js';
+import { mountTypedPull } from '../pull-cards/typedPull.js';
+import { routeResultTag } from '../../analysis/routeResults.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   const PULL_PLAN_KEY = 'pullPlanArtifact';
@@ -36,7 +40,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const xlsxFileInput = document.getElementById('xlsxFileInput');
   const loadFromProjectBtn = document.getElementById('loadFromProjectBtn');
   const summarySection = document.getElementById('summarySection');
-  const summaryCards = document.getElementById('summaryCards');
+  const tensionHost = document.getElementById('pull-tension-chart');
+  const includeQr = document.getElementById('includeQRToggle');
   const pullVisualSection = document.getElementById('pullVisualSection');
   const pullIsoCanvas = document.getElementById('pull-iso-canvas');
   const pullIsoSummary = document.getElementById('pull-iso-summary');
@@ -59,6 +64,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentRouteResults = [];
   let currentCableList = [];
   let currentRouteSource = 'Pull Cards';
+  let currentLeftOut = [];
+  let charts = [];
 
   // ---- Import from XLSX ----
 
@@ -81,6 +88,7 @@ document.addEventListener('DOMContentLoaded', () => {
           return;
         }
         const cableList = getCables();
+        currentLeftOut = [];
         generatePullCards(routeResults, cableList, null, file.name);
       } catch (err) {
         showAlertModal(`Failed to parse file: ${err.message}`);
@@ -95,12 +103,17 @@ document.addEventListener('DOMContentLoaded', () => {
   loadFromProjectBtn.addEventListener('click', () => {
     const candidate = bestRouteResultCandidate();
     if (candidate) {
-      generatePullCards(candidate.routeResults, getCables(), null, candidate.label);
-      renderPullDeliverableHandoff(candidate);
+      loadCandidate(candidate);
       return;
     }
     showAlertModal('No route results found in the current session. Please run cable routing on the Optimal Route page first, or import a route_data.xlsx file.');
   });
+
+  function loadCandidate(candidate) {
+    currentLeftOut = candidate.leftOut || [];
+    generatePullCards(candidate.routeResults, getCables(), null, candidate.label);
+    renderPullDeliverableHandoff(candidate);
+  }
 
   // ---- Parse route XLSX into result-like objects ----
 
@@ -139,67 +152,18 @@ document.addEventListener('DOMContentLoaded', () => {
     currentCableList = Array.isArray(cableList) ? cableList : [];
     currentRouteSource = source || 'Pull Cards';
     const assumptionsByPull = assumptionOverrides || savedAssumptionsByPull();
-    const { pulls, summary } = buildPullTable(currentRouteResults, currentCableList, {
+    const { pulls } = buildPullTable(currentRouteResults, currentCableList, {
       baseURL: fieldViewBaseURL(),
       assumptionsByPull,
       conduits: getConduits(),
       ductbanks: getDuctbanks(),
     });
     currentPulls = pulls;
-    selectedPullNumber = pulls[0]?.pull_number ?? null;
-
-    // Render summary
-    summaryCards.innerHTML = `
-      <div class="summary-stat">
-        <span class="stat-value">${summary.total_cables}</span>
-        <span class="stat-label">Total Cables</span>
-      </div>
-      <div class="summary-stat">
-        <span class="stat-value">${summary.total_pulls}</span>
-        <span class="stat-label">Total Pulls</span>
-      </div>
-      <div class="summary-stat">
-        <span class="stat-value">${summary.multi_cable_pulls}</span>
-        <span class="stat-label">Multi-Cable Pulls</span>
-      </div>
-      <div class="summary-stat">
-        <span class="stat-value">${summary.single_cable_pulls}</span>
-        <span class="stat-label">Single-Cable Pulls</span>
-      </div>
-      <div class="summary-stat">
-        <span class="stat-value">${summary.cables_per_pull_avg}</span>
-        <span class="stat-label">Avg Cables/Pull</span>
-      </div>
-      <div class="summary-stat">
-        <span class="stat-value">${summary.pulls_requiring_input}</span>
-        <span class="stat-label">Pulls Requiring Input</span>
-      </div>`;
+    selectedPullNumber = pulls.some(pull => pull.pull_number === selectedPullNumber) ? selectedPullNumber : pullToShowFirst(pulls);
 
     summarySection.hidden = false;
-
-    // Render pull table
-    pullTableBody.innerHTML = pulls.map(p => {
-      const tagsDisplay = p.cable_tags.length <= 3
-        ? esc(p.cable_tags.join(', '))
-        : esc(p.cable_tags.slice(0, 3).join(', ')) + ` +${p.cable_tags.length - 3} more`;
-      const multiClass = p.cable_count > 1 ? 'multi-cable-pull' : '';
-      const selectedClass = p.pull_number === selectedPullNumber ? 'pull-table-selected' : '';
-      return `<tr class="${multiClass} ${selectedClass}" data-pull="${p.pull_number}" tabindex="0" aria-selected="${p.pull_number === selectedPullNumber ? 'true' : 'false'}">
-        <td>${p.pull_number}</td>
-        <td>${esc(p.cable_type)}</td>
-        <td>${p.cable_count}</td>
-        <td>${tagsDisplay}</td>
-        <td>${esc(p.from)}</td>
-        <td>${esc(p.to)}</td>
-        <td>${p.total_length_ft}</td>
-        <td>${formatEngineeringValue(p.total_weight_lb_ft)}</td>
-        <td>${formatEngineeringValue(p.estimated_tension_lbs)}</td>
-        <td>${esc(p.direction_label)}</td>
-        <td><span class="status-badge ${engineeringStatusClass(p)}">${esc(engineeringStatusLabel(p))}</span></td>
-        <td>${p.segment_count}</td>
-        <td><button class="btn view-pull-btn" data-pull="${p.pull_number}">View</button></td>
-      </tr>`;
-    }).join('');
+    renderPullAnswer({ answerHost: document.getElementById('pull-answer'), barsHost: document.getElementById('pull-bars'), pulls, leftOut: currentLeftOut, onAction: onAnswerAction });
+    pullTableBody.innerHTML = pullRowsHtml(pulls, selectedPullNumber);
 
     pullTableSection.hidden = false;
     pullCardDetail.hidden = true;
@@ -227,6 +191,28 @@ document.addEventListener('DOMContentLoaded', () => {
         showPullCard(num);
       });
     });
+  }
+
+  /** The next steps the answer offers. None of them saves anything. */
+  function onAnswerAction(action) {
+    if (action === 'limits') {
+      const open = currentPulls.find(pull => pull.max_tension_lbs !== null && (!pull.allowable_tension_lbs || !pull.allowable_sidewall_pressure));
+      if (!open) return;
+      showPullCard(open.pull_number);
+      pullCardContent.querySelector(`[name="${open.allowable_tension_lbs ? 'allowableSidewallPressureLbfFt' : 'allowableTensionLbf'}"]`)?.focus();
+    } else if (action === 'routing-limits') {
+      generatePullCards(currentRouteResults, currentCableList, assumptionsWithRoutingLimits(currentPulls), currentRouteSource);
+    } else if (action === 'weights') {
+      const kept = Object.fromEntries(currentPulls.map(pull => [pull.pull_plan_id, pull.assumptions]));
+      const before = currentPulls.filter(pull => pull.max_tension_lbs === null).length;
+      generatePullCards(currentRouteResults, withEstimatedWeights(currentCableList), kept, currentRouteSource);
+      if (currentPulls.filter(pull => pull.max_tension_lbs === null).length === before) showAlertModal('No weight could be estimated', 'The published weights are for 600 V cables with a conductor count and size. Enter the weight with the cable, or type the pull by hand.');
+    }
+  }
+
+  function dropCharts() {
+    charts.forEach(chart => chart.destroy?.());
+    charts = [];
   }
 
   function saveCurrentPullPlan() {
@@ -278,7 +264,8 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   function addRouteCandidate(candidates, seen, key, label, payload, projectData) {
-    const routeResults = filterRouteResultsForProject(normalizeRouteResults(payload), projectData);
+    const saved = normalizeRouteResults(payload);
+    const routeResults = filterRouteResultsForProject(saved, projectData);
     if (!routeResults.length || seen.has(key)) return;
     seen.add(key);
     const updatedAt = payload?.updatedAt || payload?.generatedAt || payload?.createdAt || payload?.timestamp || '';
@@ -286,6 +273,7 @@ document.addEventListener('DOMContentLoaded', () => {
       key,
       label,
       routeResults,
+      leftOut: saved.map(routeResultTag).filter(tag => tag && !routeResults.some(result => routeResultTag(result) === tag)),
       updatedAt,
       source: payload?.source || label,
     });
@@ -382,10 +370,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!ready) {
       pullHandoff.innerHTML = `
         <div>
-          <strong>Run routing before creating pull cards.</strong>
-          <p>No saved route results are available. Pull cards need route results from Optimal Route or a route_data.xlsx import.</p>
+          <strong>There are no routes yet.</strong>
+          <p>Route the cables in Optimal Route or import its route file. To check a single pull, press “One typed pull” above.</p>
         </div>
-        <span class="workflow-next-action__meta">${diagnostics.health.routingReady} routing-ready cable(s)</span>
         <div class="workflow-next-action__actions">
           <a class="btn primary-btn" href="optimalRoute.html">Open Optimal Route</a>
           <a class="btn secondary-btn" href="cableschedule.html">Cable Schedule</a>
@@ -393,24 +380,16 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const routeLabel = candidate?.label || 'Project route results';
-    const missingText = missing
-      ? `${missing} schedule-ready cable(s) are missing route results`
-      : 'All schedule-ready routed cables have matching route results';
     pullHandoff.innerHTML = `
       <div>
-        <strong>Pull-card inputs are available.</strong>
-        <p>${esc(routeLabel)}: ${routeResults.length} routed cable(s), ${diagnostics.health.pullGroups} pull group(s). ${esc(missingText)}.</p>
+        <strong>Routes: ${routeResults.length} routed ${routeResults.length === 1 ? 'cable' : 'cables'}.</strong>
+        <p>${esc(candidate?.label || 'Project route results')}. ${missing ? `${missing} ${missing === 1 ? 'cable of the Cable Schedule has' : 'cables of the Cable Schedule have'} no route yet, so ${missing === 1 ? 'it gets' : 'they get'} no pull card.` : 'Every cable that is ready to route has one.'}</p>
       </div>
-      <span class="workflow-next-action__meta">${diagnostics.health.routeCoverage}% route coverage</span>
       <div class="workflow-next-action__actions">
-        <button type="button" class="btn primary-btn" data-action="load-project-routes">Load Route Results</button>
+        ${missing ? '<a class="btn primary-btn" href="optimalRoute.html">Open Optimal Route</a>' : ''}
         <a class="btn secondary-btn" href="spoolsheets.html">Spool Sheets</a>
         <a class="btn secondary-btn" href="projectreport.html">Project Report</a>
       </div>`;
-    pullHandoff.querySelector('[data-action="load-project-routes"]')?.addEventListener('click', () => {
-      generatePullCards(routeResults, getCables());
-    });
   }
 
   function selectPull(pullNumber) {
@@ -443,10 +422,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const model = buildPullRouteVisualModel(pull);
     pullVisualSection.hidden = false;
-    pullIsoSummary.textContent = `Pull #${pull.pull_number}: ${pull.cable_count} cable${pull.cable_count === 1 ? '' : 's'}, ${pull.total_length_ft} ft, ${formatEngineeringValue(pull.estimated_tension_lbs)} lb estimated tension, ${pull.direction_label}`;
+    pullIsoSummary.textContent = `Pull #${pull.pull_number}: ${pull.cable_count} cable${pull.cable_count === 1 ? '' : 's'}, ${pull.total_length_ft} ft, highest tension ${formatEngineeringValue(pull.max_tension_lbs)} lbf, ${pull.direction_label}`;
     pullIsoStatus.innerHTML = `
       <span class="status-badge ${model.hasCoordinates ? 'status-ok' : 'status-warning'}">${model.hasCoordinates ? 'Exact coordinates' : 'Coordinate data missing'}</span>
-      <span class="status-badge ${engineeringStatusClass(pull)}">${esc(engineeringStatusLabel(pull))}</span>`;
+      ${pullVerdictHtml(pull)}`;
+    dropCharts();
+    charts.push(showTension(tensionHost, pull));
     pullIsoCanvas.innerHTML = renderPullVisualCanvas(model, 'pull-iso-svg-title', 'pull-iso-svg-desc');
     pullIsoInspector.innerHTML = renderPullInspector(model, pull);
   }
@@ -468,11 +449,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderPullInspector(model, pull) {
     const summary = model.summary || {};
-    const traceRows = (pull.tension_trace || []).map(trace => `<li>
-      <span>Step ${trace.index + 1}</span>
-      <strong>${formatNumber(trace.tensionOut)} lb</strong>
-      <small>${formatNumber(trace.sidewallPressure)} lb/ft sidewall</small>
-    </li>`).join('');
     const warnings = [...new Set([
       ...(model.warnings || []),
       ...(pull.coverage_warnings || []),
@@ -480,11 +456,9 @@ document.addEventListener('DOMContentLoaded', () => {
     return `
       <div class="iso-facts">
         <span><strong>${summary.exactSegments || 0}/${summary.segmentCount || 0}</strong> coordinate segments</span>
-        <span><strong>${formatEngineeringValue(pull.max_sidewall_pressure)}</strong> lb/ft max sidewall</span>
+        <span><strong>${formatEngineeringValue(pull.max_sidewall_pressure)}</strong> lbf/ft highest sidewall pressure</span>
       </div>
-      ${warnings ? `<ul class="iso-warning-list">${warnings}</ul>` : ''}
-      <h3>Tension Profile</h3>
-      <ul class="iso-trace-list">${traceRows || '<li><span>No tension trace available</span></li>'}</ul>`;
+      ${warnings ? `<ul class="iso-warning-list">${warnings}</ul>` : ''}`;
   }
 
   // ---- Show individual pull card ----
@@ -511,9 +485,9 @@ document.addEventListener('DOMContentLoaded', () => {
       <td>${c.conductors}</td>
       <td>${esc(c.conductor_size)}</td>
       <td>${formatEngineeringValue(c.diameter)}</td>
-      <td>${formatEngineeringValue(c.weight)}</td>
+      <td>${formatEngineeringValue(c.weight)}${c.weight_source === 'estimate' ? ' (estimated)' : ''}</td>
       <td>${esc(c.allowed_cable_group || '—')}</td>
-      <td><a href="${escAttr(fieldViewUrl)}">Open</a></td>
+      <td><a href="${escAttr(fieldViewUrl)}" data-field-view="${escAttr(c.tag)}">Open</a></td>
     </tr>`;
     }).join('');
 
@@ -555,57 +529,58 @@ document.addEventListener('DOMContentLoaded', () => {
           <p class="field-hint">${visualModel.hasCoordinates ? 'Exact start/end coordinates from route data.' : 'Route steps are present, but exact segment coordinates are missing.'}</p>
         </div>
         ${visualHtml}
-        <aside class="iso-inspector">${renderPullInspector(visualModel, pull)}</aside>
+        <aside class="iso-inspector" data-units-text="lbf/ft lbf">${renderPullInspector(visualModel, pull)}</aside>
       </div>
+      <div class="pull-card-tension"></div>
       <section class="pull-engineering-panel" aria-labelledby="pull-engineering-title-${pull.pull_number}">
         <div class="pull-engineering-header">
           <div>
-            <h3 id="pull-engineering-title-${pull.pull_number}">Pull Engineering Inputs</h3>
-            <p class="field-hint">These assumptions apply to this pull only. Apply saves a project pull-plan artifact through project storage.</p>
+            <h3 id="pull-engineering-title-${pull.pull_number}">Limits and assumptions</h3>
+            <p class="field-hint">For this pull only. The limits come from the cable maker. Applying them saves the pull plan in the project.</p>
           </div>
-          <span class="status-badge ${engineeringStatusClass(pull)}">${esc(engineeringStatusLabel(pull))}</span>
+          ${pullVerdictHtml(pull)}
         </div>
         <form class="pull-assumption-form" data-pull-plan-id="${escAttr(pull.pull_plan_id)}">
           <label>Friction coefficient
             <input name="coeffFriction" type="number" min="0.01" max="2" step="0.01" required value="${engineeringInputValue(assumptions.coeffFriction)}">
           </label>
           <label>Allowable tension (lbf)
-            <input name="allowableTensionLbf" type="number" min="0" step="1" value="${engineeringInputValue(assumptions.allowableTensionLbf ?? pull.allowable_tension_lbs)}">
+            <input name="allowableTensionLbf" type="number" data-base-unit="lbf" min="0" step="1" value="${engineeringInputValue(assumptions.allowableTensionLbf ?? pull.allowable_tension_lbs)}">
           </label>
           <label>Allowable sidewall pressure (lbf/ft)
-            <input name="allowableSidewallPressureLbfFt" type="number" min="0" step="1" value="${engineeringInputValue(assumptions.allowableSidewallPressureLbfFt ?? pull.allowable_sidewall_pressure)}">
+            <input name="allowableSidewallPressureLbfFt" type="number" data-base-unit="lbf/ft" min="0" step="1" value="${engineeringInputValue(assumptions.allowableSidewallPressureLbfFt ?? pull.allowable_sidewall_pressure)}">
           </label>
-          <label>Default bend radius (ft)
-            <input name="bendRadiusFt" type="number" min="0.01" step="0.01" required value="${engineeringInputValue(assumptions.bendRadiusFt)}">
+          <label>Bend radius (ft)
+            <input name="bendRadiusFt" type="number" data-base-unit="ft" min="0.01" step="0.01" required value="${engineeringInputValue(assumptions.bendRadiusFt)}">
           </label>
-          <label>Default bend angle (degrees)
+          <label>Angle of each bend (degrees)
             <input name="bendAngleDeg" type="number" min="1" max="360" step="1" required value="${engineeringInputValue(assumptions.bendAngleDeg)}">
           </label>
           <label>Conduit inside diameter (in)
-            <input name="conduitInnerDiameterIn" type="number" min="0" step="0.01" value="${engineeringInputValue(assumptions.conduitInnerDiameterIn)}">
+            <input name="conduitInnerDiameterIn" type="number" data-base-unit="in" min="0" step="0.01" value="${engineeringInputValue(assumptions.conduitInnerDiameterIn)}">
           </label>
           <label>Incoming tension (lbf)
-            <input name="incomingTensionLbf" type="number" min="0" step="1" required value="${engineeringInputValue(assumptions.incomingTensionLbf)}">
+            <input name="incomingTensionLbf" type="number" data-base-unit="lbf" min="0" step="1" required value="${engineeringInputValue(assumptions.incomingTensionLbf)}">
           </label>
           <label>Pull direction
             <select name="pullDirection">
-              <option value="auto"${assumptions.pullDirection === 'auto' ? ' selected' : ''}>Auto — lower screening demand</option>
-              <option value="forward"${assumptions.pullDirection === 'forward' ? ' selected' : ''}>Forward — route start to end</option>
-              <option value="reverse"${assumptions.pullDirection === 'reverse' ? ' selected' : ''}>Reverse — route end to start</option>
+              <option value="auto"${assumptions.pullDirection === 'auto' ? ' selected' : ''}>From the better end</option>
+              <option value="forward"${assumptions.pullDirection === 'forward' ? ' selected' : ''}>From the start of the route</option>
+              <option value="reverse"${assumptions.pullDirection === 'reverse' ? ' selected' : ''}>From the end of the route</option>
             </select>
           </label>
           <button type="submit" class="btn primary-btn">Apply &amp; Save Pull Plan</button>
         </form>
         <div class="pull-engineering-results">
           <table class="result-table" aria-label="Pull direction comparison">
-            <thead><tr><th scope="col">Direction</th><th scope="col">Max Tension (lbf)</th><th scope="col">Max SWP (lbf/ft)</th></tr></thead>
+            <thead><tr><th scope="col">Direction</th><th scope="col" data-base-unit="lbf">Highest tension (lbf)</th><th scope="col" data-base-unit="lbf/ft">Highest sidewall pressure (lbf/ft)</th></tr></thead>
             <tbody>
               <tr><th scope="row">Forward</th><td>${formatEngineeringValue(forward?.max_tension_lbs)}</td><td>${formatEngineeringValue(forward?.max_sidewall_pressure)}</td></tr>
               <tr><th scope="row">Reverse</th><td>${formatEngineeringValue(reverse?.max_tension_lbs)}</td><td>${formatEngineeringValue(reverse?.max_sidewall_pressure)}</td></tr>
             </tbody>
           </table>
           <div class="pull-jam-result">
-            <strong>Jam screening: ${esc(pull.jam_check?.status || 'not-applicable')}</strong>
+            <strong>Jam check</strong>
             <span>Ratio: ${esc(jamRatio)}</span>
             <p>${esc(pull.jam_check?.message || 'No jam screening result.')}</p>
           </div>
@@ -615,23 +590,23 @@ document.addEventListener('DOMContentLoaded', () => {
       ${accessRows ? `<section class="pull-engineering-panel" aria-label="Pull-point access evidence"><div class="pull-engineering-header"><div><h3>Pull-Point Access Evidence</h3><p class="field-hint">Read-only evidence carried from the calculated Optimal Route pull plan.</p></div></div><div class="table-scroll"><table class="result-table"><thead><tr><th>Cable</th><th>Point</th><th>Station</th><th>Coordinates</th><th>Status</th><th>Source</th><th>Note</th><th>Signature</th></tr></thead><tbody>${accessRows}</tbody></table></div></section>` : ''}
       <div class="pull-card-grid">
         <div class="pull-card-info">
-          <table class="result-table" aria-label="Pull card summary">
+          <table class="result-table" aria-label="Pull card summary" data-units-text="lbf/ft lb/ft lbf ft in">
             <tbody>
               <tr><th scope="row">Pull Number</th><td>${pull.pull_number}</td></tr>
               <tr><th scope="row">Cable Type</th><td>${esc(pull.cable_type)}</td></tr>
               <tr><th scope="row">Cable Count</th><td>${pull.cable_count}</td></tr>
-              <tr><th scope="row">From</th><td>${esc(pull.from)}</td></tr>
-              <tr><th scope="row">To</th><td>${esc(pull.to)}</td></tr>
+              <tr><th scope="row">From</th><td>${pullEndsHtml(pull).from}</td></tr>
+              <tr><th scope="row">To</th><td>${pullEndsHtml(pull).to}</td></tr>
               <tr><th scope="row">Pull Direction</th><td>${esc(pull.direction_label)}</td></tr>
               <tr><th scope="row">Total Length</th><td>${pull.total_length_ft} ft</td></tr>
-              <tr><th scope="row">Combined Weight</th><td>${formatEngineeringValue(pull.total_weight_lb_ft)} lbs/ft</td></tr>
+              <tr><th scope="row">Combined Weight</th><td>${formatEngineeringValue(pull.total_weight_lb_ft)} lb/ft</td></tr>
               <tr><th scope="row">Weight Correction</th><td>${esc(pull.weight_correction?.note || '')}</td></tr>
               <tr><th scope="row">Max Cable OD</th><td>${formatEngineeringValue(pull.max_diameter_in)} in</td></tr>
               <tr><th scope="row">Total Cross-Section</th><td>${formatEngineeringValue(pull.total_cross_section_area_sqin)} sq in</td></tr>
               <tr><th scope="row">Segment Count</th><td>${pull.segment_count}</td></tr>
-              <tr><th scope="row">Estimated Tension</th><td>${formatEngineeringValue(pull.estimated_tension_lbs)} lbs</td></tr>
-              <tr><th scope="row">Max Tension</th><td>${formatEngineeringValue(pull.max_tension_lbs)} / ${formatEngineeringValue(pull.allowable_tension_lbs)} lbs (${esc(pull.tension_status)})</td></tr>
-              <tr><th scope="row">Max Sidewall Pressure</th><td>${formatEngineeringValue(pull.max_sidewall_pressure)} / ${formatEngineeringValue(pull.allowable_sidewall_pressure)} lbs/ft (${esc(pull.sidewall_status)})</td></tr>
+              <tr><th scope="row">Tension at the puller</th><td>${formatEngineeringValue(pull.estimated_tension_lbs)} lbf</td></tr>
+              <tr><th scope="row">Highest tension</th><td>${againstLimit(pull.max_tension_lbs, pull.allowable_tension_lbs, 'lbf')}</td></tr>
+              <tr><th scope="row">Highest sidewall pressure</th><td>${againstLimit(pull.max_sidewall_pressure, pull.allowable_sidewall_pressure, 'lbf/ft')}</td></tr>
             </tbody>
           </table>
         </div>
@@ -645,8 +620,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 <th scope="col">Type</th>
                 <th scope="col">Conductors</th>
                 <th scope="col">Size</th>
-                <th scope="col">OD (in)</th>
-                <th scope="col">Weight (lbs/ft)</th>
+                <th scope="col" data-base-unit="in">OD (in)</th>
+                <th scope="col" data-base-unit="lb/ft">Weight (lb/ft)</th>
                 <th scope="col">Group</th>
                 <th scope="col">Field View</th>
               </tr>
@@ -663,7 +638,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <th scope="col">Step</th>
                 <th scope="col">Type</th>
                 <th scope="col">Raceway ID</th>
-                <th scope="col">Length (ft)</th>
+                <th scope="col" data-base-unit="ft">Length (ft)</th>
                 <th scope="col">Start XYZ (ft)</th>
                 <th scope="col">End XYZ (ft)</th>
               </tr>
@@ -675,7 +650,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     pullCardContent.querySelector('.pull-assumption-form')?.addEventListener('submit', event => {
       event.preventDefault();
-      const formData = new FormData(event.currentTarget);
+      // Through the fields, not FormData: their values are in the calculation's units whatever is on the screen.
+      const fields = event.currentTarget.elements;
+      const formData = { get: name => fields.namedItem(name)?.value ?? '' };
       const pullId = event.currentTarget.dataset.pullPlanId;
       const assumptionMap = Object.fromEntries((currentPulls || []).map(item => [
         item.pull_plan_id,
@@ -700,7 +677,24 @@ document.addEventListener('DOMContentLoaded', () => {
     pullTableSection.hidden = true;
     pullVisualSection.hidden = true;
     pullCardDetail.hidden = false;
+    dropCharts();
+    charts.push(showTension(pullCardContent.querySelector('.pull-card-tension'), pull));
+    if (includeQr.checked) addQrCodes(pull);
   }
+
+  /** The codes open the field view of each cable. They are made on this device. */
+  async function addQrCodes(pull) {
+    const cards = [{ cables: pull.cables.map(cable => ({ ...cable })) }];
+    await enrichPullCardsWithQR(cards, { baseURL: fieldViewBaseURL() });
+    const links = [...pullCardContent.querySelectorAll('[data-field-view]')];
+    const made = cards[0].cables.filter(cable => cable.qr_data_url);
+    made.forEach(cable => links.filter(link => link.dataset.fieldView === cable.tag && !link.querySelector('img')).forEach(link => {
+      link.innerHTML = `<img class="pull-qr" src="${escAttr(cable.qr_data_url)}" width="96" height="96" alt="QR code for the field view of ${escAttr(cable.tag)}">`;
+    }));
+    if (!made.length) showAlertModal('No QR codes', 'The QR codes could not be made. Reload the page and try again.');
+  }
+
+  const againstLimit = (value, limit, unit) => `${formatEngineeringValue(value)} ${unit}, ${limit ? `limit ${formatEngineeringValue(limit)} ${unit}` : 'no limit entered'}`;
 
   backToTableBtn.addEventListener('click', () => {
     pullCardDetail.hidden = true;
@@ -916,11 +910,6 @@ document.addEventListener('DOMContentLoaded', () => {
     return 'Engineering inputs complete';
   }
 
-  function engineeringStatusClass(pull) {
-    if (pull?.tension_status === 'fail' || pull?.sidewall_status === 'fail') return 'status-error';
-    return pull?.input_coverage_complete ? 'status-ok' : 'status-warning';
-  }
-
   function formatPoint(point) {
     if (!Array.isArray(point) || point.length < 3) return 'Missing';
     const values = point.map(value => Number(value));
@@ -928,6 +917,9 @@ document.addEventListener('DOMContentLoaded', () => {
     return values.map(value => formatNumber(value)).join(', ');
   }
 
-  renderPullDeliverableHandoff();
   renderPullPlanSaveStatus();
+  // The project's routes open at once. Working them out saves nothing.
+  const onOpening = bestRouteResultCandidate();
+  if (onOpening) loadCandidate(onOpening); else renderPullDeliverableHandoff(null);
+  mountTypedPull({ host: document.getElementById('typed-pull'), startTyped: !onOpening });
 });

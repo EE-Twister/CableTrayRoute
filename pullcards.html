@@ -84,7 +84,7 @@
 
       <header class="page-header">
         <h1>Pull Cards</h1>
-        <p class="page-subtitle">Group cables into pulls and print the pull cards and the pull table.</p>
+        <p class="page-subtitle">Check the tension of one pull you type here, or make the pull cards for every routed cable of the project.</p>
       </header>
       <!-- page-help -->
       <details id="page-help" class="page-help" open>
@@ -119,44 +119,51 @@
         </p>
       </details>
 
+      <div id="page-view-switch" class="view-switch" role="group" aria-label="What to work on" hidden data-study-lifecycle-ignore>
+        <button type="button" class="btn" data-show-view="quick" aria-pressed="false">One typed pull</button>
+        <button type="button" class="btn" data-show-view="project" aria-pressed="false">Project pulls</button>
+      </div>
+      <section id="typed-pull" class="card quick-network" aria-label="One typed pull" data-study-lifecycle-ignore hidden></section>
+
+      <div data-page-view="project">
       <section id="pull-deliverable-handoff" class="workflow-next-action" aria-label="Pull card workflow status"></section>
 
       <!-- Import section -->
       <fieldset>
-        <legend><strong>Import Route Data</strong></legend>
-        <p class="field-hint">Import the <code>route_data.xlsx</code> or <code>route_data.csv</code> file exported
-        from the Optimal Route page, or load pull cards directly from project data
-        if routes have been computed in this session.</p>
+        <legend><strong>Routes</strong></legend>
+        <p class="field-hint">Pulls come from the routes of Optimal Route. The project’s routes load on opening. A
+        <code>route_data.xlsx</code> or <code>route_data.csv</code> file from that page works too.</p>
         <div class="btn-row">
+          <button class="btn primary-btn" type="button" id="loadFromProjectBtn">Load project routes</button>
           <button type="button" id="importXlsxBtn">Import Route File</button>
           <input type="file" id="xlsxFileInput" accept=".xlsx,.xls,.csv" class="hidden" title="Select route data file">
-          <button class="btn primary-btn" type="button" id="loadFromProjectBtn">Load from Project</button>
         </div>
       </fieldset>
 
-      <!-- Summary section -->
+      <!-- The answer -->
       <section id="summarySection" hidden aria-label="Pull summary">
-        <h2>Pull Summary</h2>
-        <div id="summaryCards" class="summary-cards" role="status" aria-live="polite"></div>
+        <div id="pull-answer" data-units-text="lbf/ft lbf"></div>
+        <div id="pull-bars" data-units-text="lbf"></div>
       </section>
 
       <section id="pullVisualSection" class="pull-iso-panel" hidden aria-labelledby="pull-iso-title">
         <div class="pull-iso-header">
           <div>
-            <h2 id="pull-iso-title">Selected Pull Route</h2>
-            <p id="pull-iso-summary" class="field-hint" aria-live="polite"></p>
+            <h2 id="pull-iso-title">The chosen pull</h2>
+            <p id="pull-iso-summary" class="field-hint" aria-live="polite" data-units-text="ft lbf"></p>
           </div>
           <div id="pull-iso-status" class="pull-iso-status" aria-live="polite"></div>
         </div>
         <div class="pull-iso-grid">
           <div id="pull-iso-canvas" class="iso-canvas" role="img" aria-label="Selected pull isometric route"></div>
-          <aside id="pull-iso-inspector" class="iso-inspector" aria-live="polite"></aside>
+          <aside id="pull-iso-inspector" class="iso-inspector" aria-live="polite" data-units-text="lbf/ft lbf"></aside>
         </div>
+        <div id="pull-tension-chart"></div>
       </section>
 
       <!-- Pull Table -->
       <section id="pullTableSection" hidden aria-label="Pull table">
-        <h2>Pull Table</h2>
+        <h2>Pull table</h2>
         <p class="field-hint">Cables grouped by type and shared route. Multi-cable
         pulls indicate cables that can be pulled together.</p>
         <div class="btn-row">
@@ -167,27 +174,24 @@
         <p id="pullPlanSaveStatus" class="field-hint" role="status" aria-live="polite"></p>
         <div class="option-row">
           <label>
-            <input type="checkbox" id="includeQRToggle" aria-label="Include QR codes on pull cards">
-            Include QR codes (links to cable schedule)
+            <input type="checkbox" id="includeQRToggle">
+            Show a QR code beside each cable on the card, for the field view on a phone
           </label>
         </div>
-        <table id="pullTable" class="result-table" aria-label="Pull table">
+        <table id="pullTable" class="result-table stack-on-phone" aria-label="Pull table">
           <caption class="visually-hidden">Cable pull groupings</caption>
           <thead>
             <tr>
-              <th scope="col">Pull #</th>
-              <th scope="col">Cable Type</th>
+              <th scope="col">Pull</th>
+              <th scope="col">Status</th>
               <th scope="col">Cables</th>
-              <th scope="col">Cable Tags</th>
-              <th scope="col">From</th>
-              <th scope="col">To</th>
-              <th scope="col">Length (ft)</th>
-              <th scope="col">Weight (lbs/ft)</th>
-              <th scope="col">Est. Tension (lbs)</th>
-              <th scope="col">Direction</th>
-              <th scope="col">Engineering Status</th>
-              <th scope="col">Segments</th>
-              <th scope="col">Detail</th>
+              <th scope="col">From (reel)</th>
+              <th scope="col">To (puller)</th>
+              <th scope="col" class="num" data-base-unit="ft">Length (ft)</th>
+              <th scope="col" class="num" data-base-unit="lb/ft">Weight (lb/ft)</th>
+              <th scope="col" class="num" data-base-unit="lbf">Highest tension (lbf)</th>
+              <th scope="col" class="num" data-base-unit="lbf/ft">Highest sidewall pressure (lbf/ft)</th>
+              <th scope="col"><span class="visually-hidden">Card</span></th>
             </tr>
           </thead>
           <tbody></tbody>
@@ -201,6 +205,8 @@
         <div id="pullCardContent" role="region" aria-live="polite"></div>
       </section>
 
+      </div>
+
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="optimalRoute.html" class="step-nav-prev">&#8592; Optimal Route</a>
         <a href="procurementschedule.html" class="step-nav-next">Procurement Schedule &#8594;</a>
@@ -213,18 +219,16 @@
     <div class="modal-content">
       <button id="close-help-btn" class="close-btn" aria-label="Close Help">&times;</button>
       <h2 id="help-title">Pull Cards Help</h2>
-      <p>This tool generates <strong>cable pull cards</strong> and a <strong>pull
-      table</strong> from routing results.</p>
-      <p><strong>Pull table:</strong> Groups cables by type and shared route path.
-      Cables of the same type traversing the same raceways in the same order are
-      combined into a single pull for simultaneous installation.</p>
-      <p><strong>Pull cards:</strong> Click any row to view a detailed pull card
-      showing the step-by-step route, cable list, tension estimate, and
-      physical properties.</p>
-      <p><strong>3D route visuals:</strong> Route exports now include start/end coordinates for each segment. Re-export route data after this upgrade to get exact isometric pull routes; older imports still calculate pull tables but show a coordinate-missing visual state.</p>
-      <p><strong>Import:</strong> Use the <code>route_data.xlsx</code> or <code>route_data.csv</code> file from the
-      Optimal Route page, or load directly from the current project if routes
-      have already been computed.</p>
+      <p><strong>One typed pull</strong> answers a question such as “can I pull this 300 ft run with two 90s?”. Type
+      each straight run and the bend after it, and the cable’s weight. Nothing is saved.</p>
+      <p><strong>Project pulls</strong> groups the routed cables. Cables of the same type on the same way are pulled
+      together. The routes come from Optimal Route.</p>
+      <p><strong>Pass or over:</strong> a pull passes when both its tension and its sidewall pressure are within the
+      cable maker’s limits. Open a card to enter them. Without limits there is no pass.</p>
+      <p><strong>Tension along the pull</strong> starts at the reel. Each bend multiplies the tension, so a bend near
+      the end of a pull costs more than one near the reel. The page compares both ends and shows the better one.</p>
+      <p><strong>Weights:</strong> a cable with no weight in the project has no tension. You can estimate the weight
+      from its size. The card then says that it is an estimate.</p>
     </div>
   </div>
 

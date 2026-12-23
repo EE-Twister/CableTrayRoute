@@ -395,9 +395,9 @@ test('fill pages show project handoff context', async ({ page }) => {
 test('pull cards load saved project route results', async ({ page }) => {
   await page.addInitScript(seedDeliverableWorkflow);
   await page.goto(server.url('pullcards.html?e2e=1'), { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#pull-deliverable-handoff')).toContainText('Pull-card inputs are available');
-  await expect(page.locator('#pull-deliverable-handoff')).toContainText('2 routed cable');
-  await page.locator('#pull-deliverable-handoff [data-action="load-project-routes"]').click();
+  await expect(page.locator('#pull-deliverable-handoff')).toContainText('Routes: 2 routed cables');
+  // The routes load on opening. The button loads them again.
+  await page.locator('#loadFromProjectBtn').click();
   await expect(page.locator('#pullTableSection')).toBeVisible();
   await expect(page.locator('#pullTable tbody tr')).toHaveCount(1);
 });

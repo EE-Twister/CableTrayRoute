@@ -55,6 +55,21 @@
 .quick-entry__paste textarea { width: 100%; box-sizing: border-box; font-family: var(--font-family-mono, monospace); }
 .quick-entry__notes { margin: 0; font-weight: 600; }
 .quick-entry__notes:empty { display: none; }
-
+.quick-table .is-chosen { font-weight: 700; }
+.quick-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .quick-entry__messages { margin: 0.35rem 0 0; padding: 0; list-style: none; font-size: 0.875rem; color: var(--color-error-text, var(--color-error)); }
 .quick-entry__messages:empty { display: none; }
+
+/* Pull Cards */
+.pull-point { display: block; font-size: 0.8rem; color: var(--color-text-muted); }
+.pull-qr { background: #fff; padding: 4px; }
+#pullTable .num { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) {
+  .stack-on-phone thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stack-on-phone, .stack-on-phone tbody, .stack-on-phone tr, .stack-on-phone td { display: block; width: auto; }
+  .stack-on-phone tr { margin: 0 0 0.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+  .stack-on-phone td, #pullTable.stack-on-phone .num { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 0.5rem; padding: 0.15rem 0; border: 0; text-align: left; }
+  .stack-on-phone td::before { content: attr(data-label); font-weight: 600; }
+  .stack-on-phone td:not([data-label]) { display: block; }
+  .stack-on-phone td:not([data-label])::before { content: none; }
+}

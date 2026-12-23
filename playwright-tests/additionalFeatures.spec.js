@@ -326,6 +326,9 @@ test.describe('Pull Cards', () => {
   });
 
   test('has load from project button', async ({ page }) => {
+    // With no routes the page opens on the typed pull.
+    await expect(page.locator('#typed-pull')).toBeVisible();
+    await page.click('#page-view-switch [data-show-view="project"]');
     await expect(page.locator('#loadFromProjectBtn')).toBeVisible();
   });
 
@@ -339,6 +342,7 @@ test.describe('Pull Cards', () => {
   });
 
   test('clicking load from project does not crash', async ({ page }) => {
+    await page.click('#page-view-switch [data-show-view="project"]');
     await page.click('#loadFromProjectBtn');
     await expect(page.locator('body')).toBeVisible();
   });

@@ -6,7 +6,7 @@ import { convert } from '../src/units/unitTable.mjs';
 /**
  * @typedef {{
  *   key: string, label: string, kind?: 'text' | 'number' | 'list', unit?: string, baseUnit?: string, names?: string[],
- *   options?: ReadonlyArray<{ value: string, label: string, names?: string[] }>, match?: (text: string) => string, start?: string
+ *   options?: ReadonlyArray<{ value: string, label: string, names?: string[] }>, match?: (text: string) => string, start?: string, signed?: boolean
  * }} TypedColumn `names` are other headings a spreadsheet may use. `match` turns a pasted text into one of the options, '' when it is none.
  *   `start` is what a new row holds, such as "3" for the phases; it doesn't make a row count as filled.
  * @typedef {Record<string, string>} TypedRow

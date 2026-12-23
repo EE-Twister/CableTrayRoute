@@ -19,7 +19,7 @@ function cellHtml(id, column, row, value) {
   if (column.kind === 'list') {
     return `<select ${attributes}><option value=""></option>${column.options.map(option => `<option value="${escapeHtml(option.value)}"${option.value === value ? ' selected' : ''}>${escapeHtml(option.label)}</option>`).join('')}</select>`;
   }
-  return `<input ${attributes} type="${column.kind === 'number' ? 'number' : 'text'}"${column.kind === 'number' ? ' step="any" min="0" inputmode="decimal"' : ' autocomplete="off"'} class="quick-cell--${column.kind || 'text'}">`;
+  return `<input ${attributes} type="${column.kind === 'number' ? 'number' : 'text'}"${column.kind === 'number' ? ` step="any"${column.signed ? '' : ' min="0"'} inputmode="${column.signed ? 'text' : 'decimal'}"` : ' autocomplete="off"'} class="quick-cell--${column.kind || 'text'}">`;
 }
 
 /**
