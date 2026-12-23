@@ -1,0 +1,184 @@
+/**
+ * What a panel carries against what it can carry: amperes on each phase against the main, how even the phases are,
+ * breakers that are smaller than their load, and loads that the Load List feeds from this panel but that have no
+ * circuit yet. Pure: the page draws it.
+ */
+import { readSystemVoltage } from "../../analysis/systemVoltage.mjs";
+import { numberOrNull, tidyNumber, withUnit } from "../../analysis/answerModel.mjs";
+import { calculatePhaseSummary, getDetailPhaseLoad, getPhaseLabel, getPhaseLoadKey } from "./phaseLoadModel.js";
+import { getBlockCircuits, getBreakerBlock, getBreakerDetail, getLoadBreakerSpan, getLoadPoleCount } from "./breakerLayoutModel.js";
+import { getPanelIdentifierCandidates } from "./panelModel.js";
+import { getPanelCircuitCount, getPanelSystem } from "./phaseModel.js";
+import { loadKva } from "./loadKva.js";
+
+const key = value => String(value ?? "").trim().toLowerCase();
+export const loadName = load => String(load?.tag || load?.ref || load?.description || load?.id || "A load without a tag");
+
+/** NEC 215.3 and 210.20(A): a protective device carries continuous load at no more than 80% of its rating. */
+export const CONTINUOUS_FACTOR = 1.25;
+
+/** Volts from one phase to neutral, which turns the VA of a phase into amperes. */
+export function phaseVoltage(panel) {
+  const phases = Number.parseInt(panel?.phases, 10) === 1 ? 1 : 3;
+  const system = readSystemVoltage(panel?.voltage, 3);
+  if (getPanelSystem(panel) === "dc") return system.volts;
+  // Two hot legs: 120/240 V is 120 V from each leg. A 208 V two-leg panel hangs on a three-phase system.
+  if (phases === 1 && system.lineToLineV === 240) return 120;
+  return system.lineToGroundV;
+}
+
+/** The rating of the main, or that of the bus when no main is entered. */
+export function panelRating(panel) {
+  const main = numberOrNull(panel?.mainRating);
+  if (main > 0) return { amps: main, name: "main" };
+  const bus = numberOrNull(panel?.busRating);
+  return bus > 0 ? { amps: bus, name: "bus rating" } : { amps: null, name: "main" };
+}
+
+/** Loads that name this panel as their source and have no circuit in it. */
+export function unplacedLoads(panel, loads) {
+  const names = new Set(getPanelIdentifierCandidates(panel).map(key));
+  return loads.flatMap((load, index) => {
+    if (!names.has(key(load?.source)) || key(load?.panelId)) return [];
+    return [{ load, index, tag: loadName(load), circuit: wantedCircuit(load, panel), poles: getLoadPoleCount(load, panel) }];
+  });
+}
+
+/** The circuit number in "LP-101-03", "LP-101/3" or "3". */
+export function wantedCircuit(load, panel) {
+  const text = String(load?.panelCircuit ?? load?.circuit ?? "").trim();
+  const names = getPanelIdentifierCandidates(panel).sort((a, b) => b.length - a.length);
+  const own = names.find(name => key(text).startsWith(key(name)));
+  const rest = own ? text.slice(own.length) : text;
+  const match = /^[\s\-/.:#]*(\d{1,3})/.exec(rest);
+  const number = match ? Number(match[1]) : null;
+  return number > 0 && number <= getPanelCircuitCount(panel) ? number : null;
+}
+
+/** Loads on this panel whose Load List source is something else. */
+export function disagreeingLoads(panel, panelId, loads) {
+  const names = new Set(getPanelIdentifierCandidates(panel).map(key));
+  return loads.filter(load => load?.panelId === panelId && key(load.source) && !names.has(key(load.source)))
+    .map(load => ({ tag: loadName(load), source: String(load.source) }));
+}
+
+/** Each breaker with a load: what it carries and whether its rating covers it. */
+function breakerChecks(panel, panelId, loads, volts) {
+  const count = getPanelCircuitCount(panel);
+  const seen = new Set();
+  const checks = [];
+  for (let circuit = 1; circuit <= count; circuit += 1) {
+    const block = getBreakerBlock(panel, circuit);
+    if (!block || seen.has(block.start)) continue;
+    seen.add(block.start);
+    const slots = getBlockCircuits(panel, block, count);
+    const detail = getBreakerDetail(panel, block.start);
+    const load = loads.find(entry => entry?.panelId === panelId && getLoadBreakerSpan(entry, panel, count).some(slot => slots.includes(slot)));
+    const share = load ? loadKva(load).connected : null;
+    const perPhase = slots.map(slot => getDetailPhaseLoad(detail, getPhaseLoadKey(getPhaseLabel(panel, slot), getBreakerBlock(panel, slot)))
+      ?? (share === null ? null : (share * 1000) / slots.length)).filter(value => value !== null);
+    if (!perPhase.length || !volts) continue;
+    const amps = Math.max(...perPhase) / volts;
+    const continuous = /continuous/i.test(String(load?.duty || "")) && !/non/i.test(String(load?.duty || ""));
+    const needed = amps * (continuous ? CONTINUOUS_FACTOR : 1);
+    const rating = numberOrNull(detail?.rating);
+    if (!(needed > 0)) continue;
+    checks.push({ circuits: slots, name: load ? loadName(load) : String(detail?.customLoad || `Circuit ${slots.join(", ")}`), amps, needed, continuous, rating: rating > 0 ? rating : null, small: rating > 0 && needed > rating * 1.0005 });
+  }
+  return checks;
+}
+
+/** @returns everything the page shows about the panel's loading */
+export function panelLoading(panel, panelId, loads) {
+  const summary = calculatePhaseSummary(panel, panelId, loads, getPanelCircuitCount(panel));
+  const volts = phaseVoltage(panel);
+  const rating = panelRating(panel);
+  const phases = (summary?.phases || []).map(phase => {
+    const va = summary.totals[phase] || 0;
+    return { phase, va, amps: volts ? va / volts : null };
+  });
+  const amps = phases.map(entry => entry.amps).filter(value => value !== null);
+  const highest = phases.reduce((worst, entry) => (entry.amps !== null && (!worst || entry.amps > worst.amps) ? entry : worst), null);
+  const average = amps.length ? amps.reduce((sum, value) => sum + value, 0) / amps.length : 0;
+  const breakers = breakerChecks(panel, panelId, loads, volts);
+  return {
+    system: getPanelSystem(panel), volts, rating, phases, highest, average,
+    unevenPct: average > 0 && phases.length > 1 ? ((highest.amps - average) / average) * 100 : null,
+    breakers, small: breakers.filter(check => check.small),
+    unrated: breakers.filter(check => check.rating === null),
+    unplaced: unplacedLoads(panel, loads), disagreeing: disagreeingLoads(panel, panelId, loads),
+    hasLoad: phases.some(entry => entry.va > 0),
+    missing: [
+      ...(volts ? [] : ["voltage"]),
+      ...(numberOrNull(panel?.mainRating) > 0 ? [] : ["main rating"]),
+      ...(numberOrNull(panel?.shortCircuitRating ?? panel?.shortCircuitCurrentRating) > 0 ? [] : ["short-circuit rating"]),
+      ...(String(panel?.fedFrom ?? panel?.fed_from ?? "").trim() ? [] : ["fed from"])
+    ]
+  };
+}
+
+/** The panel's answer for the answer strip. @param {ReturnType<typeof panelLoading>} loading @param {string} name */
+export function describePanel(loading, name) {
+  const { highest, rating, small, unevenPct, unplaced, breakers, unrated, disagreeing } = loading;
+  const notes = [
+    unplaced.length ? `${unplaced.map(entry => entry.tag).slice(0, 5).join(", ")}${unplaced.length > 5 ? ` and ${unplaced.length - 5} more` : ""} ${unplaced.length === 1 ? "is" : "are"} fed from this panel in the Load List and not on a circuit yet, so ${unplaced.length === 1 ? "it isn’t" : "they aren’t"} counted.` : "",
+    ...disagreeing.slice(0, 3).map(entry => `${entry.tag} is on a circuit here, but the Load List feeds it from ${entry.source}.`),
+    loading.hasLoad && loading.volts ? "Amperes are the demand VA of each phase divided by the volts to neutral." : ""
+  ];
+  const place = unplaced.length ? [{ label: unplaced.length === 1 ? "Place it on a circuit" : `Place ${unplaced.length} loads on circuits`, action: "place" }] : [];
+  if (!loading.hasLoad) {
+    return { status: "na", label: "No load yet", headline: `${name} has no load on its circuits yet.`, meaning: "Put a load on a breaker, or type its VA, to see the current on each phase.", notes, next: place.length ? place : [{ label: "Open the Load List", href: "loadlist.html" }] };
+  }
+  if (!highest) {
+    return { status: "na", headline: "Enter the panel’s voltage to see the current on each phase.", notes, next: place };
+  }
+  const phase = loading.system === "dc" ? `Pole ${highest.phase}` : `Phase ${highest.phase}`;
+  const percent = rating.amps ? (highest.amps / rating.amps) * 100 : null;
+  const over = percent !== null && percent > 100;
+  return {
+    headline: percent === null
+      ? `${phase} carries the most, ${withUnit(highest.amps, "A")}. The main rating isn’t entered, so it can’t be compared.`
+      : `${phase} carries ${withUnit(highest.amps, "A")}, ${tidyNumber(percent, 0)}% of the ${withUnit(rating.amps, "A")} ${rating.name}.${small.length ? ` ${small.length} breaker${small.length === 1 ? " is" : "s are"} smaller than ${small.length === 1 ? "its" : "their"} load.` : ""}`,
+    ...(small.length && !over ? { status: "fail", label: small.length === 1 ? "A breaker is too small" : "Breakers are too small" } : percent === null ? { status: "na", label: "Not compared" } : {}),
+    measures: loading.phases.map(entry => ({ label: loading.system === "dc" ? `Pole ${entry.phase}` : `Phase ${entry.phase}`, value: entry.amps, unit: "A", max: rating.amps, limitName: rating.name })),
+    worst: small.length ? { item: small[0].name, text: `needs ${withUnit(small[0].needed, "A")}${small[0].continuous ? " with 125% for continuous load (NEC 210.20)" : ""} on a ${withUnit(small[0].rating, "A")} breaker` } : null,
+    coverage: { done: breakers.length - unrated.length, total: breakers.length + unplaced.length, unit: "loads",
+      missed: [...unrated.map(check => ({ label: check.name, reason: "its breaker has no rating" })), ...unplaced.map(entry => ({ label: entry.tag, reason: "it is on no circuit" }))] },
+    meaning: [
+      unevenPct !== null && unevenPct >= 10 ? `${phase} is ${tidyNumber(unevenPct, 0)}% above the average of the phases. Moving a single-phase load to a lighter phase evens it out.` : unevenPct !== null ? "The phases are even to within 10% of their average." : "",
+      percent !== null && !over ? `${withUnit(rating.amps - highest.amps, "A")} is left on that phase. Continuous load needs 125% of its current (NEC 215.3).` : over ? "Move load to another panel or use a larger main and feeder." : ""
+    ].filter(Boolean).join(" "),
+    notes, next: place
+  };
+}
+
+/**
+ * Where to put the loads that have no circuit: the circuit the Load List names if it is free, else the first place
+ * with enough poles together. Nothing is written here.
+ * @returns {{ placed: Array<{ index: number, tag: string, circuit: number, poles: number, asked: boolean }>, left: string[] }}
+ */
+export function planPlacement(panel, loads, spanFor) {
+  const count = getPanelCircuitCount(panel);
+  const taken = new Set();
+  for (let circuit = 1; circuit <= count; circuit += 1) if (getBreakerBlock(panel, circuit)) taken.add(circuit);
+  const fits = (circuit, poles) => {
+    const span = spanFor(circuit, poles, count);
+    return span.length === poles && span.every(slot => slot <= count && !taken.has(slot)) ? span : null;
+  };
+  const placed = [];
+  const left = [];
+  const waiting = unplacedLoads(panel, loads);
+  const put = (entry, circuit, asked) => {
+    const span = fits(circuit, entry.poles);
+    if (!span) return false;
+    span.forEach(slot => taken.add(slot));
+    placed.push({ index: entry.index, tag: entry.tag, circuit, poles: entry.poles, asked });
+    return true;
+  };
+  const rest = waiting.filter(entry => !(entry.circuit && put(entry, entry.circuit, true)));
+  rest.forEach(entry => {
+    for (let circuit = 1; circuit <= count; circuit += 1) if (put(entry, circuit, false)) return;
+    left.push(entry.tag);
+  });
+  return { placed, left };
+}

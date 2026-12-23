@@ -87,7 +87,7 @@
 
       <header class="page-header">
         <h1>Panel Schedule</h1>
-        <p>Assign loads from the load list to panel breakers.</p>
+        <p>Put the loads of the Load List on breakers and see what each phase carries against the main.</p>
       </header>
       <!-- page-help -->
       <details id="page-help" class="page-help">
@@ -165,10 +165,11 @@
             </div>
           </section>
         </div>
-        <div id="panel-sticky-summary" class="panel-sticky-summary" aria-live="polite"></div>
         <div id="panel-validation-hints" class="panel-validation-hints" aria-live="polite"></div>
       </section>
       <section class="card panel-schedule-card" aria-label="Panelboard circuit schedule">
+        <div id="panel-sticky-summary" class="panel-sticky-summary" aria-live="polite"></div>
+        <div id="panel-answer" role="region" aria-live="polite" aria-label="What the panel carries"></div>
         <div id="panel-container"></div>
         <div id="panel-totals" class="mt-1"></div>
         <div id="panel-assignment-status" class="panel-assignment-status" aria-live="polite"></div>
