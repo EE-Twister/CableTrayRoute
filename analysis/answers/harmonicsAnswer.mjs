@@ -61,7 +61,7 @@ export function describeHarmonicNetwork(network) {
     meaning: over.length && worst.dominantOrder ? `Start with order ${worst.dominantOrder} at ${worst.label || worst.id}: it adds the most. A line reactor, a filter for that order or an 18-pulse or active front end lowers it.`
       : 'This is a screening from the drawn impedances and spectra. A measurement at the supply decides about IEEE 519.',
     notes: [`${countOf(sources, 'harmonic sources')} on the drawing.${network.faultLevel ? ` The supply is ${withUnit(network.faultLevel.mva, 'MVA')} from ${network.faultLevel.source}, because the drawing has no fault level there.${network.faultLevel.xrAssumed ? ' Its X/R ratio is taken as 10.' : ''}` : ''}`,
-      banks.length ? `${countOf(banks.length, 'capacitor banks')} ${banks.length === 1 ? 'is' : 'are'} included, with all steps on. Close to a resonance the real distortion is lower than this, because the loads damp it and they are left out.` : ''],
+      banks.length ? `${countOf(banks.length, 'capacitor banks')} ${banks.length === 1 ? 'is' : 'are'} included, with all steps on. With fewer steps on, the resonance is at a higher order. Close to a resonance the real distortion is lower than this, because the loads damp it and they are left out.` : ''],
     next: pcc.currentTddEvaluated ? [] : [{ label: 'Enter the demand current', action: 'demand' }],
   };
 }

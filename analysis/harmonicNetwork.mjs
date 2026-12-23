@@ -241,12 +241,11 @@ function unsupported(reason, topology = {}) {
  * @returns {{ banks: Array<{ id: string, label: string, busId: string, kvar: number, reactorPct: number | null }>, problem: string }}
  */
 function readBanks(components, buses, frequencyHz) {
+  // An imported load can list capacitors of its own. Harmonics takes them beside that load alone.
+  const listed = components.find(component => ['capacitors', 'capacitorBanks', 'filters', 'harmonicFilters'].some(key => readField(component, [key])?.length));
+  if (listed) return { banks: [], problem: `${listed.label || listed.id} lists capacitors of its own. Draw them as a capacitor bank.` };
   const drawn = banksInService(components);
-  if (!drawn.length) {
-    // An imported load can list capacitors of its own. Harmonics takes them beside that load alone.
-    const listed = components.find(component => ['capacitors', 'capacitorBanks', 'filters', 'harmonicFilters'].some(key => readField(component, [key])?.length));
-    return { banks: [], problem: listed ? `${listed.label || listed.id} lists capacitors of its own. Draw them as a capacitor bank.` : '' };
-  }
+  if (!drawn.length) return { banks: [], problem: '' };
   const busById = new Map(buses.map(bus => [bus.id, bus]));
   const nearest = nearestNodes(withoutOpenSwitches(components), busById.keys());
   buses.forEach(bus => (bus.terminalOf || []).forEach(id => nearest.set(id, bus.id)));
