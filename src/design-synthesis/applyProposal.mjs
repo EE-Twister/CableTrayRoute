@@ -13,6 +13,7 @@ import { fingerprintProjectRecord } from '../../utils/projectRecordFingerprint.m
 import { planProjectTrayReconciliation } from '../../analysis/designSynthesisProjectTrayReconcile.mjs';
 import { validateProjectTrayReuseBinding } from '../../analysis/designSynthesisProjectTrayReuse.mjs';
 import { generateDesignProposal } from '../../analysis/designSynthesis.mjs';
+import { MOTOR_SIGNOFF_GATE_ID, motorSignoffAfterApply } from '../../analysis/designSynthesisMotorSignoff.mjs';
 export { encodeDesignSynthesisFaultScenarioBytes, decodeDesignSynthesisFaultScenarioBytes, compressFaultBytes, decompressFaultBytes } from './faultEvidenceCodec.mjs';
 import { FAULT_EVOLUTION_VALIDATION_KEY, getDesignSynthesisFaultEvolutionContext, packDesignSynthesisFaultEvolutionValidation, resolveDesignSynthesisFaultEvolutionValidation, validateDesignSynthesisFaultEvolutionForPersistence } from './faultEvolutionPersistence.mjs';
 import { evaluateDesignSynthesisCableFaultWithstand, sameCableFaultWithstandResult, validateDesignSynthesisCableFaultWithstandRevision } from '../../analysis/designSynthesisCableFaultWithstand.mjs';
@@ -1440,6 +1441,12 @@ export function applyDesignProposal(proposal, options = {}) {
       }
     }
     dataStore.setItem(LAST_APPLIED_KEY, snapshot, scenario);
+    const gateApprovals = dataStore.getItem('designGateApprovals', {}, scenario) || {};
+    const motorSignoff = motorSignoffAfterApply({ ...persisted, oneLine: dataStore.getOneLine(scenario) }, gateApprovals[MOTOR_SIGNOFF_GATE_ID]);
+    if (motorSignoff || gateApprovals[MOTOR_SIGNOFF_GATE_ID]) {
+      const { [MOTOR_SIGNOFF_GATE_ID]: _previous, ...others } = gateApprovals;
+      dataStore.setItem('designGateApprovals', motorSignoff ? { ...others, [MOTOR_SIGNOFF_GATE_ID]: motorSignoff } : others, scenario);
+    }
     if (proposal?.cableCatalogSource !== undefined) dataStore.setItem(CABLE_CATALOG_SOURCE_KEY, clone(proposal.cableCatalogSource), scenario);
     else if (Array.isArray(preview.proposal.cables)) dataStore.removeItem(CABLE_CATALOG_SOURCE_KEY, scenario);
     if (preview.signature) dataStore.setItem(INPUT_SIGNATURE_KEY, preview.signature, scenario);

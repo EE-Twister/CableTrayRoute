@@ -1,7 +1,7 @@
 import { openTransferStudy } from './transferStudyController.mjs';
 import { openTitleBlockDialog } from './titleBlockDialog.mjs';
 import { componentsToCopy, copyComponentsWithWires } from './componentCopy.mjs';
-import { preliminaryMotorNotice } from '../design-synthesis/preliminaryProjectNotice.mjs';
+import { motorReviewNotice, preliminaryMotorNotice } from '../design-synthesis/preliminaryProjectNotice.mjs';
 import { bindEditBurstFlushTriggers } from './editBurstCoalescer.mjs';
 export function createEventStateAdapter(descriptors) {
   const state = {};
@@ -388,7 +388,7 @@ export async function initializeOneLineEvents(context, state) {
   if (defaultsBtn) defaultsBtn.addEventListener('click', editManufacturerDefaults);
 
   const exportReportsBtn = document.getElementById('export-reports-btn');
-  if (exportReportsBtn) exportReportsBtn.addEventListener('click', () => { if (preliminaryMotorNotice({ oneLine: { sheets: state.sheets } })) showToast('Report export blocked: generated motor protection is unresolved. Use Design Synthesis preliminary exports for review.'); else Promise.resolve().then(() => exportAllReports()).catch(error => { console.error('[oneline] export all reports failed', error); openModal({ title: 'Export All Reports Failed', message: `No reports were downloaded. ${error?.message || String(error)}`, primaryText: 'Close', secondaryText: null }); }); });
+  if (exportReportsBtn) exportReportsBtn.addEventListener('click', () => { if (preliminaryMotorNotice({ oneLine: { sheets: state.sheets } })) showToast('Report export blocked: the motor protection has no current engineer sign-off. Sign it off on the Project Dashboard, or use Design Synthesis preliminary exports for review.'); else Promise.resolve().then(() => exportAllReports()).catch(error => { console.error('[oneline] export all reports failed', error); openModal({ title: 'Export All Reports Failed', message: `No reports were downloaded. ${error?.message || String(error)}`, primaryText: 'Close', secondaryText: null }); }); });
 
   scheduleNoncriticalWork(() => { buildPalette(); loadTemplates(); renderTemplates(); setupLibraryTools(); });
   const customComponentStorageSuffix = `:${customComponentStorageKey}`;
@@ -560,7 +560,7 @@ export async function initializeOneLineEvents(context, state) {
       if (!format) return;
       exportMenu.classList.remove('show');
       exportBtn.setAttribute('aria-expanded', 'false');
-      const reviewNotice = preliminaryMotorNotice({ oneLine: { sheets: state.sheets } });
+      const reviewNotice = motorReviewNotice({ oneLine: { sheets: state.sheets } });
       const sheet = state.sheets[state.activeSheet];
       const svgEl = document.getElementById('diagram');
       if (format === 'pdf') exportPDF({ svgEl, sheets: state.sheets, loadSheet, serializeDiagram, activeSheet: state.activeSheet, reviewNotice });

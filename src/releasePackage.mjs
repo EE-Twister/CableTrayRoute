@@ -5,7 +5,7 @@
  */
 import {
   getCables, getConduits, getDeliverableArtifacts, getDesignBasis, getDesignGateApprovals, getDrcAcceptedFindings, getDuctbanks, getEquipment,
-  getFieldExecutionRecords, getFieldObservationQueue, getFieldObservations, getItem, getLoads, getOneLine, getProcurementRegister,
+  getFieldExecutionRecords, getFieldObservationQueue, getFieldObservations, getItem, getLoads, getOneLine, getPanels, getProcurementRegister,
   getProjectInputFingerprint, getSiteData, getStudies, getStudyApprovals, getStudyAssessments, getStudyProvenance, getTrays, getEveryConduit
 } from '../dataStore.mjs';
 import { getLatestRouteResults } from './savedRoutes.js';
@@ -25,7 +25,7 @@ export function readReleaseData() {
   const routeResults = getLatestRouteResults();
   const rules = runProjectDesignRules({ trays, conduits: getEveryConduit(), ductbanks, cables, loads, equipment, routeResults, designBasis, studies: getStudies(), studyAssessments: getStudyAssessments() }, { acceptedFindings: getDrcAcceptedFindings() });
   return {
-    cables, trays, conduits: getConduits(), ductbanks, equipment, loads, oneLine, designBasis, routeResults,
+    cables, trays, conduits: getConduits(), ductbanks, equipment, loads, panels: getPanels(), oneLine, designBasis, routeResults,
     studies: getStudies(),
     studyAssessments: getStudyAssessments(),
     studyProvenance: getStudyProvenance(),

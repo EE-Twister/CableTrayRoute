@@ -89,7 +89,7 @@ export async function buildStandaloneSvg(svgEl, { reviewNotice = '' } = {}) {
     notice.setAttribute('text-anchor', 'middle');
     notice.setAttribute('font-family', 'Arial, sans-serif');
     notice.setAttribute('font-size', '14');
-    notice.setAttribute('fill', '#b40000');
+    notice.setAttribute('fill', reviewNotice.startsWith('PRELIMINARY') ? '#b40000' : 'black');
     notice.textContent = reviewNotice;
     clone.appendChild(notice);
   }

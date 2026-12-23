@@ -372,7 +372,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'panelschedule.html': contract({
     workflowStep: 'cableSchedule',
     standaloneInputs: ['Panel definitions, circuit rows, breaker selections, connected loads, and cable tags.'],
-    projectInputs: [equipment, loads, cables, projectInput('oneLineDiagram', 'model', false, 'One-line data is checked for unresolved generated motor protection when exporting.'), designBasis, designSynthesisReviewDraft],
+    projectInputs: [equipment, loads, cables, projectInput('oneLineDiagram', 'model', false, 'One-line data is checked for unresolved generated motor protection when exporting.'), designBasis, designGates, designSynthesisReviewDraft],
     outputs: [
       output('panelSchedule', 'schedule', 'Panel metadata, circuit schedules, breaker assignments, and served load links.', ['loadlist.html', 'oneline.html', 'cableschedule.html']),
       output('loadList', 'schedule', 'Panel-driven load updates when circuit edits create or update served loads.', ['loadlist.html', 'demandschedule.html']),
