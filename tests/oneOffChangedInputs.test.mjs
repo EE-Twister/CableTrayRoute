@@ -58,7 +58,7 @@ async function useOnce(name, stored) {
   const run = async () => { button.click(); await page.wait(300); await settled(); };
   const expectCurrent = when => {
     assert.deepEqual(outdated(page), [], `${when}: the result shows`);
-    assert.deepEqual(line(page), { text: name === 'cybercompliance' ? KEPT : NOT_SAVED, canSave: true }, when);
+    assert.deepEqual(line(page), { text: ['cybercompliance', 'cathodicprotection'].includes(name) ? KEPT : NOT_SAVED, canSave: true }, when);
     assert.doesNotMatch(banner(page), /stale/, when);
   };
   const expectChanged = when => {
