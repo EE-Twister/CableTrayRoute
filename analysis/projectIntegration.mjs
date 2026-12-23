@@ -201,7 +201,8 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
   const sizingDefaults = designBasis?.sizingDefaults || {};
   const meta = normalizeProjectMeta(projectMeta);
   const rawMeta = projectMeta && typeof projectMeta === 'object' ? projectMeta : {};
-  const rawAmbient = rawMeta.batteryAmbientTempC ?? rawMeta.minAmbientTempC;
+  // The room the battery stands in. The site's lowest ambient is outdoor air: a heated room is warmer, and -10 °C would size a far larger bank.
+  const rawAmbient = rawMeta.batteryAmbientTempC;
   const hasAmbient = rawAmbient !== undefined && rawAmbient !== null && String(rawAmbient).trim() !== '';
   const hasRuntime = rawMeta.batteryRuntimeHours !== undefined
     && rawMeta.batteryRuntimeHours !== null
@@ -228,7 +229,7 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
       averageLoadKw: { sourcePath: 'loads', sourceLabel: choice.sourceLabel },
       peakLoadKw: { sourcePath: peakFromStudy ? 'studyResults.motorStart' : 'loads', sourceLabel: peakFromStudy ? 'Motor Starting' : choice.sourceLabel },
       runtimeHours: { sourcePath: 'projectMeta.batteryRuntimeHours', sourceLabel: 'Project metadata' },
-      ambientTempC: { sourcePath: 'siteData.ambientMinC', sourceLabel: 'Lowest ambient, site data' },
+      ambientTempC: { sourcePath: 'projectMeta.batteryAmbientTempC', sourceLabel: 'Project details' },
       upsPowerFactor: { sourcePath: 'designBasis.sizingDefaults.defaultPowerFactor', sourceLabel: 'Design Basis' }
     },
     missing: linkedLoads.length ? [] : [choice.rows.length ? 'No load is ticked. Tick the loads this UPS feeds.' : 'Add at least one load with a kW, kVA, watts, or horsepower value.']

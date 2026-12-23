@@ -1,5 +1,5 @@
 import { VALUE_SOURCE_PAGES, projectValue, defaultValue, missingValue, typedValue } from '../../analysis/valueRecord.mjs';
-import { showValueSource } from './valueSourceTag.js';
+import { removeValueSource, showValueSource } from './valueSourceTag.js';
 
 const STYLE_ID = 'project-input-binding-styles';
 
@@ -40,6 +40,9 @@ function offerProjectValue(element, value, overrides, fieldName, binding) {
     },
   });
 }
+/** Is the field, or the group it is in, marked as optional on the page? */
+const isOptional = element => /\boptional\b/i.test([document.querySelector(`label[for="${element.id}"]`), element.closest?.('label'), element.closest?.('fieldset')?.querySelector('legend')]
+  .map(part => part?.textContent || '').join(' '));
 const isBlank = value => value === null || value === undefined || value === '';
 
 function ensureStyles() {
@@ -172,7 +175,9 @@ export function applyLinkedValue(element, value, overrides, fieldName, binding, 
         binding.sourcePath = `manual.${fieldName}`;
         binding.sourceLabel = 'Manual input';
         binding.state = String(element.value ?? '').trim() ? 'default' : 'missing';
-        tagField(element, { detail: binding.detail }, binding.state);
+        // An empty box that is marked optional is no warning.
+        if (binding.state === 'missing' && isOptional(element)) removeValueSource(element);
+        else tagField(element, { detail: binding.detail }, binding.state);
       }
       element.dataset.projectInputState = 'manual';
       delete element.dataset.projectSource;
@@ -185,7 +190,7 @@ export function applyLinkedValue(element, value, overrides, fieldName, binding, 
     element.dataset.projectInputState = 'linked';
     delete element.dataset.projectApplying;
     if (binding) binding.state = 'missing';
-    tagField(element, binding, 'missing');
+    if (isOptional(element)) removeValueSource(element); else tagField(element, binding, 'missing');
     return false;
   }
   element.dataset.projectApplying = 'true';
