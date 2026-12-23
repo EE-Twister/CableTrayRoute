@@ -19,7 +19,7 @@ export const ENTRYPOINT_BUDGETS = Object.freeze({
   'oneline.js': 7680,
   'analysis/tcc.js': 4306,
   'app.mjs': 4453,
-  'src/pages/ductbankroute.js': 3862,
+  'src/pages/ductbankroute.js': 3691,
   'src/pages/cableschedule.js': 3270,
   'src/pages/cathodicprotection.js': 2765,
   'src/panelSchedule.js': 2725,
@@ -129,7 +129,9 @@ export const REQUIRED_BOUNDARIES = Object.freeze({
     '../ductbank-route/calcReportView.mjs',
     '../ductbank-route/crossSectionModel.mjs',
     '../ductbank-route/crossSectionView.mjs',
-    '../ductbank-route/heatMapView.mjs'
+    '../ductbank-route/heatMapView.mjs',
+    '../ductbank-route/bomModel.mjs',
+    '../ductbank-route/bomView.mjs'
   ],
   'src/pages/cableschedule.js': [
     '../cable-schedule/io.js',
@@ -301,6 +303,8 @@ export const EXTRACTED_MODULE_BUDGETS = Object.freeze({
   'src/ductbank-route/crossSectionModel.mjs': 177,
   'src/ductbank-route/crossSectionView.mjs': 428,
   'src/ductbank-route/heatMapView.mjs': 148,
+  'src/ductbank-route/bomModel.mjs': 192,
+  'src/ductbank-route/bomView.mjs': 101,
   'src/studies/cp/analysisEngine.js': 654
 });
 
@@ -357,6 +361,7 @@ export const DOM_FREE_MODULES = Object.freeze([
   'src/studies/cp/distributionModel.js',
   'src/studies/cp/interferenceAssessment.js',
   'src/ductbank-route/ampacityModel.js',
+  'src/ductbank-route/bomModel.mjs',
   'src/ductbank-route/calcReportModel.mjs',
   'src/ductbank-route/crossSectionModel.mjs',
   'src/ductbank-route/issueModel.js',

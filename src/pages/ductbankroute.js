@@ -39,7 +39,7 @@ window.E2E = E2E;
 import { getItem, setItem, removeItem, getCables, getConduits, getDuctbanks, getLoads, setDuctbanks, keepSavedState } from '../../dataStore.mjs';
 import { openModal, showAlertModal } from '../components/modal.js';
 import { buildProjectDuctbankRoute, parseDuctbankRouteData } from '../ductbankProjectAdapter.mjs';
-import { buildDuctbankBOM, DEFAULT_DUCTBANK_BOM_ASSUMPTIONS, DEFAULT_DUCTBANK_BOM_OPTIONAL_MATERIALS } from '../../analysis/ductbankBom.mjs';
+import { buildDuctbankBOM } from '../../analysis/ductbankBom.mjs';
 import { analyzeDuctbankRouteProfile } from '../../analysis/ductbankRouteProfile.mjs';
 import {
   CONDUIT_SPECS,
@@ -62,6 +62,10 @@ import { buildCalcExport, buildCalcReport, reportNumber } from '../ductbank-rout
 import { DRAWING_MARGIN, crossSectionContext } from '../ductbank-route/crossSectionModel.mjs';
 import { drawCrossSection } from '../ductbank-route/crossSectionView.mjs';
 import { HEAT_COLORS, markConduitTemperature, paintHeatMap } from '../ductbank-route/heatMapView.mjs';
+import {
+  BOM_FIELD_DEFAULTS, BOM_FIELD_IDS, BOM_OPTION_DEFAULTS, bomFileName, bomSettings, bomSheets, changedBomOptions, restoredBomOptions, savedBomOptions
+} from '../ductbank-route/bomModel.mjs';
+import { appendSheets, showBom } from '../ductbank-route/bomView.mjs';
 import { captureSvgPng, createCalcReportDocument } from '../ductbank-route/calcReportView.mjs';
 import {
   buildDuctbankIssueContext,
@@ -80,7 +84,7 @@ import {
 import { escapeHtml } from '../htmlSafety.mjs';
 import { inUnits, onUnitsChange, shownValueOf } from '../units/unitLayer.mjs';
 import {
-  ductbankBomQuantity, formatDuctbankDiameter, formatDuctbankRouteLength
+  formatDuctbankDiameter, formatDuctbankRouteLength
 } from '../ductbank-route/unitDisplay.mjs';
 
 function projectDuctbankId(ductbank={}){
@@ -330,22 +334,10 @@ const DUCTBANK_DEFAULTS = Object.freeze({
   conductorRating: '90',
   gridRes: '20',
   ductThermRes: '0.0',
-  bomConduitWaste: String(DEFAULT_DUCTBANK_BOM_ASSUMPTIONS.conduitWastePct),
-  bomConcreteWaste: String(DEFAULT_DUCTBANK_BOM_ASSUMPTIONS.concreteWastePct),
-  bomSpacerSpacing: String(DEFAULT_DUCTBANK_BOM_ASSUMPTIONS.spacerSpacingFt),
-  bomWorkingClearance: String(DEFAULT_DUCTBANK_BOM_ASSUMPTIONS.workingClearanceIn),
-  bomBeddingDepth: String(DEFAULT_DUCTBANK_BOM_ASSUMPTIONS.beddingDepthIn),
-  bomConduitStickLength: String(DEFAULT_DUCTBANK_BOM_ASSUMPTIONS.conduitStickLengthFt)
+  ...BOM_FIELD_DEFAULTS
 });
 
-const DUCTBANK_BOM_OPTION_DEFAULTS=Object.freeze({
-  includeGroundWire:DEFAULT_DUCTBANK_BOM_OPTIONAL_MATERIALS.groundWire,
-  groundWireCount:DEFAULT_DUCTBANK_BOM_OPTIONAL_MATERIALS.groundWireCount,
-  groundWireWastePct:DEFAULT_DUCTBANK_BOM_ASSUMPTIONS.groundWireWastePct,
-  includeRedDye:DEFAULT_DUCTBANK_BOM_OPTIONAL_MATERIALS.redWarningDye,
-  includeShoring:DEFAULT_DUCTBANK_BOM_OPTIONAL_MATERIALS.excavationShoring
-});
-let ductbankBomOptionState={...DUCTBANK_BOM_OPTION_DEFAULTS};
+let ductbankBomOptions=BOM_OPTION_DEFAULTS;
 
 const DEFAULT_CABLE_ENTRY = Object.freeze({
   cable_type: 'Power',
@@ -722,7 +714,7 @@ function setDuctbankFieldDefault(id, value, onlyBlank){
 function applyDuctbankDefaults({ onlyBlank = true, silent = false, persist = true } = {}){
  Object.entries(DUCTBANK_DEFAULTS).forEach(([id,value])=>setDuctbankFieldDefault(id,value,onlyBlank));
  if(!onlyBlank){
-  ductbankBomOptionState={...DUCTBANK_BOM_OPTION_DEFAULTS};
+  ductbankBomOptions=BOM_OPTION_DEFAULTS;
  }
  const earthContextToggle=document.getElementById('showEarthContext');
  if(earthContextToggle && !onlyBlank) earthContextToggle.checked=true;
@@ -1007,17 +999,8 @@ function saveDuctbankSession(){
   perRow:document.getElementById('perRow').value,
   gridRes:document.getElementById('gridRes').value,
   ductThermRes:document.getElementById('ductThermRes').value,
-  bomConduitWaste:document.getElementById('bomConduitWaste').value,
-  bomConcreteWaste:document.getElementById('bomConcreteWaste').value,
-  bomSpacerSpacing:document.getElementById('bomSpacerSpacing').value,
-  bomWorkingClearance:document.getElementById('bomWorkingClearance').value,
-  bomBeddingDepth:document.getElementById('bomBeddingDepth').value,
-  bomConduitStickLength:document.getElementById('bomConduitStickLength').value,
-  bomGroundWireWaste:String(ductbankBomOptionState.groundWireWastePct),
-  bomIncludeGroundWire:ductbankBomOptionState.includeGroundWire,
-  bomGroundWireCount:String(ductbankBomOptionState.groundWireCount),
-  bomIncludeRedDye:ductbankBomOptionState.includeRedDye,
-  bomIncludeShoring:ductbankBomOptionState.includeShoring,
+  ...bomFieldValues(),
+  ...savedBomOptions(ductbankBomOptions),
   routeProfile:{
    version:1,
    points:getRouteProfilePoints(),
@@ -1059,16 +1042,10 @@ function loadDuctbankSession(){
   if(s.perRow!==undefined)document.getElementById('perRow').value=s.perRow;
   if(s.gridRes!==undefined)document.getElementById('gridRes').value=s.gridRes;
   if(s.ductThermRes!==undefined)document.getElementById('ductThermRes').value=s.ductThermRes;
-  ['bomConduitWaste','bomConcreteWaste','bomSpacerSpacing','bomWorkingClearance','bomBeddingDepth','bomConduitStickLength'].forEach(id=>{
+  BOM_FIELD_IDS.forEach(id=>{
     if(s[id]!==undefined) document.getElementById(id).value=s[id];
   });
-  ductbankBomOptionState={
-    includeGroundWire:s.bomIncludeGroundWire===undefined ? DUCTBANK_BOM_OPTION_DEFAULTS.includeGroundWire : Boolean(s.bomIncludeGroundWire),
-    groundWireCount:Math.min(2,Math.max(1,parseInt(s.bomGroundWireCount,10)||DUCTBANK_BOM_OPTION_DEFAULTS.groundWireCount)),
-    groundWireWastePct:Number.isFinite(Number(s.bomGroundWireWaste)) ? Math.max(0,Number(s.bomGroundWireWaste)) : DUCTBANK_BOM_OPTION_DEFAULTS.groundWireWastePct,
-    includeRedDye:s.bomIncludeRedDye===undefined ? DUCTBANK_BOM_OPTION_DEFAULTS.includeRedDye : Boolean(s.bomIncludeRedDye),
-    includeShoring:s.bomIncludeShoring===undefined ? DUCTBANK_BOM_OPTION_DEFAULTS.includeShoring : Boolean(s.bomIncludeShoring)
-  };
+  ductbankBomOptions=restoredBomOptions(s);
   if(s.routeProfile && typeof s.routeProfile==='object'){
     applyRouteProfileData(s.routeProfile);
   }
@@ -3153,7 +3130,7 @@ document.getElementById('exportBtn').addEventListener('click',()=>{
  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(cables),'cables');
  const compliance=Object.keys(fill).map(k=>{const f=fill[k];return{conduit_id:k,fill_pct:f.fillPct.toFixed(2),cable_count:f.cables.length};});
  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(compliance),'fill');
- appendDuctbankBomSheets(wb);
+ appendSheets(XLSX,wb,bomSheets(currentDuctbankBOM(),currentRouteProfile()));
  XLSX.writeFile(wb,'ductbank_data.xlsx');
  exportCalcData(conduits,cables);
 });
@@ -3242,6 +3219,11 @@ function exportCables(){
  exportCSV('ductbank_cables.csv',headers,rows,meta);
 }
 
+// The text of each bill of materials field, by id.
+function bomFieldValues(){
+ return Object.fromEntries(BOM_FIELD_IDS.map(id=>[id,document.getElementById(id).value]));
+}
+
 function ductbankBomInput(){
  return {
   tag:document.getElementById('ductbankTag').value,
@@ -3256,21 +3238,7 @@ function ductbankBomInput(){
    leftPad:parseFloat(document.getElementById('leftPad').value)||0,
    rightPad:parseFloat(document.getElementById('rightPad').value)||0
   },
-  assumptions:{
-   conduitWastePct:parseFloat(document.getElementById('bomConduitWaste').value),
-   concreteWastePct:parseFloat(document.getElementById('bomConcreteWaste').value),
-   spacerSpacingFt:parseFloat(document.getElementById('bomSpacerSpacing').value),
-   workingClearanceIn:parseFloat(document.getElementById('bomWorkingClearance').value),
-   beddingDepthIn:parseFloat(document.getElementById('bomBeddingDepth').value),
-   conduitStickLengthFt:parseFloat(document.getElementById('bomConduitStickLength').value),
-   groundWireWastePct:ductbankBomOptionState.groundWireWastePct
-  },
-  optionalMaterials:{
-   groundWire:ductbankBomOptionState.includeGroundWire,
-   groundWireCount:ductbankBomOptionState.groundWireCount,
-   redWarningDye:ductbankBomOptionState.includeRedDye,
-   excavationShoring:ductbankBomOptionState.includeShoring
-  }
+  ...bomSettings(bomFieldValues(),ductbankBomOptions)
  };
 }
 
@@ -3278,145 +3246,11 @@ function currentDuctbankBOM(){
  return buildDuctbankBOM(ductbankBomInput());
 }
 
-function ductbankBomOptionIncluded(optionKey){
- if(optionKey==='groundWire') return ductbankBomOptionState.includeGroundWire;
- if(optionKey==='redWarningDye') return ductbankBomOptionState.includeRedDye;
- if(optionKey==='excavationShoring') return ductbankBomOptionState.includeShoring;
- return false;
-}
-
-function ductbankBomIncludeCell(row){
- if(!row.optional) return '<span class="ductbank-bom-required">Included</span>';
- const checked=ductbankBomOptionIncluded(row.optionKey);
- return `<label class="ductbank-bom-table-toggle">
-  <input type="checkbox" data-bom-option-toggle="${escapeHtml(row.optionKey)}" aria-label="Include ${escapeHtml(row.item)}" ${checked ? 'checked' : ''}>
-  <span>${checked ? 'Included' : 'Include'}</span>
- </label>`;
-}
-
-function ductbankBomSpecificationCell(row){
- if(row.optionKey!=='groundWire') return escapeHtml(inUnits(row.specification,'ft in'));
- const disabled=ductbankBomOptionState.includeGroundWire ? '' : 'disabled';
- return `<div class="ductbank-bom-inline-inputs">
-  <label>Runs
-   <select data-bom-option-input="groundWireCount" aria-label="Ground wire runs" ${disabled}>
-    <option value="1" ${ductbankBomOptionState.groundWireCount===1 ? 'selected' : ''}>1</option>
-    <option value="2" ${ductbankBomOptionState.groundWireCount===2 ? 'selected' : ''}>2</option>
-   </select>
-  </label>
-  <label>Allowance (%)
-   <input type="number" min="0" step="any" value="${escapeHtml(ductbankBomOptionState.groundWireWastePct)}" data-bom-option-input="groundWireWastePct" aria-label="Ground wire allowance percent" ${disabled}>
-  </label>
- </div>`;
-}
-
 function renderDuctbankBom(){
- const body=document.getElementById('ductbank-bom-body');
- if(!body) return;
+ if(!document.getElementById('ductbank-bom-body')) return;
  const bom=currentDuctbankBOM();
- const summary=bom.summary;
- document.getElementById('ductbank-bom-route-length').textContent=formatDuctbankRouteLength(summary.routeLengthFt);
- document.getElementById('ductbank-bom-conduit-length').textContent=ductbankBomQuantity(summary.conduitLengthFt,'LF').join(' ');
- document.getElementById('ductbank-bom-concrete').textContent=ductbankBomQuantity(summary.concreteCubicYards,'CY').join(' ');
- document.getElementById('ductbank-bom-excavation').textContent=ductbankBomQuantity(summary.excavationCubicYards,'CY').join(' ');
- const status=document.getElementById('ductbank-bom-status');
- status.classList.toggle('is-ready',bom.ready);
- status.classList.toggle('is-warning',bom.warnings.length > 0);
- status.innerHTML=bom.ready
-  ? `<strong>${escapeHtml(bom.tag || 'Current ductbank')}</strong><span>${bom.rows.length} line items · ${bom.summary.optionalLineItems} optional selected · Screening takeoff ready for review${bom.warnings.length ? ` · ${bom.warnings.length} note${bom.warnings.length === 1 ? '' : 's'}` : ''}</span>`
-  : `<strong>BOM needs input</strong><span>${escapeHtml(inUnits(bom.warnings.join(' '),'ft in'))}</span>`;
- const displayRows=[...bom.rows.filter(row=>!row.optional),...bom.optionalRows];
- body.innerHTML=displayRows.map(row=>({...row,shown:ductbankBomQuantity(row.quantity,row.unit)})).map(row=>`
-  <tr${row.optional ? ` class="ductbank-bom-row--optional ${row.included ? 'is-included' : 'is-excluded'}"` : ''}>
-   <td class="ductbank-bom-include">${ductbankBomIncludeCell(row)}</td>
-   <td><span class="ductbank-bom-category">${escapeHtml(row.category)}</span></td>
-   <td>${escapeHtml(row.item)}</td>
-   <td>${ductbankBomSpecificationCell(row)}</td>
-   <td class="ductbank-bom-quantity">${escapeHtml(row.shown[0])}</td>
-   <td>${escapeHtml(row.shown[1])}</td>
-   <td class="ductbank-bom-basis">${escapeHtml(inUnits(row.basis,'ft in'))}</td>
-  </tr>`).join('');
- const empty=document.getElementById('ductbank-bom-empty');
- const tableWrap=document.getElementById('ductbankBomTable')?.closest('.ductbank-table-wrap');
- if(empty){
-  const emptyMessage=empty.querySelector('span');
-  if(emptyMessage){
-   const hasRouteLength=summary.routeLengthFt > 0;
-   emptyMessage.textContent=hasRouteLength
-    ? 'Add at least one conduit to calculate the ductbank BOM.'
-    : 'Enter a route length and add conduits to calculate the ductbank BOM.';
-  }
-  empty.hidden=bom.ready;
- }
- if(tableWrap) tableWrap.hidden=!bom.ready;
- const notes=document.getElementById('ductbank-bom-notes');
- if(notes){
-  notes.innerHTML=[...bom.warnings,...bom.exclusions].map(note=>`<li>${escapeHtml(inUnits(note,'ft in'))}</li>`).join('');
- }
- setDuctbankButtonEnabled('exportDuctbankBomBtn',bom.ready,'Enter a route length and add conduits before exporting the BOM.');
- setDuctbankButtonEnabled('exportBomBtn',bom.ready,'Enter a route length and add conduits before exporting the BOM.');
- return bom;
-}
-
-function appendDuctbankBomSheets(workbook, bom=currentDuctbankBOM(), routeProfile=currentRouteProfile()){
- const rows=bom.rows.map(row=>({
-  Category:row.category,
-  Item:row.item,
-  Specification:row.specification,
-  Quantity:row.quantity,
-  Unit:row.unit,
-  Basis:row.basis
- }));
- const sheet=XLSX.utils.json_to_sheet(rows);
- sheet['!cols']=[{wch:14},{wch:28},{wch:34},{wch:12},{wch:10},{wch:54}];
- XLSX.utils.book_append_sheet(workbook,sheet,'Ductbank BOM');
- const assumptionRows=[
-  ['Ductbank',bom.tag || 'Not provided'],
-  ['Route length (ft)',bom.summary.routeLengthFt],
-  ['Route length basis',bom.routeProfileApplied ? 'Station/profile developed length' : 'Single route-length input'],
-  ['Conduit waste (%)',bom.assumptions.conduitWastePct],
-  ['Concrete waste (%)',bom.assumptions.concreteWastePct],
-  ['Spacer spacing (ft)',bom.assumptions.spacerSpacingFt],
-  ['Side working clearance (in)',bom.assumptions.workingClearanceIn],
-  ['Bedding depth (in)',bom.assumptions.beddingDepthIn],
-  ['Conduit stock length (ft)',bom.assumptions.conduitStickLengthFt],
-  ['Ground wire allowance (%)',bom.assumptions.groundWireWastePct],
-  [],
-  ['Optional materials'],
-  ['#4/0 grounding conductor',bom.optionalMaterials.groundWire ? `${bom.optionalMaterials.groundWireCount} run(s)` : 'Not included'],
-  ['Red warning dye / pigment',bom.optionalMaterials.redWarningDye ? 'Included' : 'Not included'],
-  ['Excavation shoring allowance',bom.optionalMaterials.excavationShoring ? 'Included' : 'Not included'],
-  [],
-  ['Scope notes'],
-  ...[...bom.warnings,...bom.exclusions].map(note=>[note])
- ];
- const assumptionsSheet=XLSX.utils.aoa_to_sheet([['Takeoff assumption','Value'],...assumptionRows]);
- assumptionsSheet['!cols']=[{wch:58},{wch:22}];
- XLSX.utils.book_append_sheet(workbook,assumptionsSheet,'BOM Assumptions');
- if(routeProfile.points.length){
-  const stationRows=routeProfile.points.map(point=>({
-   ID:point.id,
-   'Station (ft)':point.stationFt,
-   'Easting (ft)':point.eastingFt,
-   'Northing (ft)':point.northingFt,
-   'Grade elevation (ft)':point.gradeElevationFt,
-   'Cover (in)':point.coverIn
-  }));
-  const stationSheet=XLSX.utils.json_to_sheet(stationRows);
-  stationSheet['!cols']=[{wch:14},{wch:14},{wch:14},{wch:14},{wch:22},{wch:14}];
-  XLSX.utils.book_append_sheet(workbook,stationSheet,'Route Profile');
- }
- if(routeProfile.structures.length){
-  const structureRows=routeProfile.structures.map(structure=>({
-   ID:structure.id,
-   Type:structure.type,
-   'Station (ft)':structure.stationFt,
-   Note:structure.note
-  }));
-  const structureSheet=XLSX.utils.json_to_sheet(structureRows);
-  structureSheet['!cols']=[{wch:16},{wch:18},{wch:14},{wch:54}];
-  XLSX.utils.book_append_sheet(workbook,structureSheet,'Route Structures');
- }
+ showBom(bom,ductbankBomOptions);
+ ['exportDuctbankBomBtn','exportBomBtn'].forEach(id=>setDuctbankButtonEnabled(id,bom.ready,'Enter a route length and add conduits before exporting the BOM.'));
 }
 
 function exportDuctbankBom(){
@@ -3426,9 +3260,8 @@ function exportDuctbankBom(){
   return;
  }
  const workbook=XLSX.utils.book_new();
- appendDuctbankBomSheets(workbook,bom);
- const fileTag=(bom.tag || 'ductbank').replace(/[^a-z0-9_-]+/gi,'-');
- XLSX.writeFile(workbook,`${fileTag}_BOM.xlsx`);
+ appendSheets(XLSX,workbook,bomSheets(bom,currentRouteProfile()));
+ XLSX.writeFile(workbook,bomFileName(bom.tag));
  showToast(`Exported ${bom.rows.length} BOM line items`);
 }
 
@@ -3703,7 +3536,7 @@ document.addEventListener('keydown',e=>{
  }
 });
 
-['ductbankTag','ductbankLength','concreteEncasement','ductbankDepth','earthTemp','airTemp','soilResistivity','moistureContent','heatSources','showEarthContext','hSpacing','vSpacing','topPad','bottomPad','leftPad','rightPad','perRow','conductorRating','gridRes','ductThermRes','bomConduitWaste','bomConcreteWaste','bomSpacerSpacing','bomWorkingClearance','bomBeddingDepth','bomConduitStickLength'].forEach(id=>{
+['ductbankTag','ductbankLength','concreteEncasement','ductbankDepth','earthTemp','airTemp','soilResistivity','moistureContent','heatSources','showEarthContext','hSpacing','vSpacing','topPad','bottomPad','leftPad','rightPad','perRow','conductorRating','gridRes','ductThermRes',...BOM_FIELD_IDS].forEach(id=>{
  const el=document.getElementById(id);
  if(el){
   el.addEventListener('input',saveDuctbankSession);
@@ -3721,18 +3554,14 @@ window.addEventListener('beforeunload',saveDuctbankSession);
 const dirty = createDirtyTracker();
 const markSaved = () => dirty.markClean();
 const markUnsaved = () => dirty.markDirty();
-['ductbankTag','ductbankLength','concreteEncasement','ductbankDepth','earthTemp','airTemp','soilResistivity','moistureContent','heatSources','showEarthContext','hSpacing','vSpacing','topPad','bottomPad','leftPad','rightPad','perRow','conductorRating','gridRes','ductThermRes','bomConduitWaste','bomConcreteWaste','bomSpacerSpacing','bomWorkingClearance','bomBeddingDepth','bomConduitStickLength'].forEach(id=>{const el=document.getElementById(id);if(el){el.addEventListener('input',markUnsaved);el.addEventListener('change',markUnsaved);}});
+['ductbankTag','ductbankLength','concreteEncasement','ductbankDepth','earthTemp','airTemp','soilResistivity','moistureContent','heatSources','showEarthContext','hSpacing','vSpacing','topPad','bottomPad','leftPad','rightPad','perRow','conductorRating','gridRes','ductThermRes',...BOM_FIELD_IDS].forEach(id=>{const el=document.getElementById(id);if(el){el.addEventListener('input',markUnsaved);el.addEventListener('change',markUnsaved);}});
 const ductbankBomTable=document.getElementById('ductbankBomTable');
 if(ductbankBomTable){
  ductbankBomTable.addEventListener('change',event=>{
-  const toggle=event.target.dataset.bomOptionToggle;
-  const input=event.target.dataset.bomOptionInput;
-  if(toggle==='groundWire') ductbankBomOptionState.includeGroundWire=event.target.checked;
-  if(toggle==='redWarningDye') ductbankBomOptionState.includeRedDye=event.target.checked;
-  if(toggle==='excavationShoring') ductbankBomOptionState.includeShoring=event.target.checked;
-  if(input==='groundWireCount') ductbankBomOptionState.groundWireCount=Math.min(2,Math.max(1,parseInt(event.target.value,10)||1));
-  if(input==='groundWireWastePct') ductbankBomOptionState.groundWireWastePct=Math.max(0,parseFloat(event.target.value)||0);
-  if(!toggle&&!input) return;
+  const {dataset,checked,value}=event.target;
+  const changed=changedBomOptions(ductbankBomOptions,{toggle:dataset.bomOptionToggle,input:dataset.bomOptionInput,checked,value});
+  if(!changed) return;
+  ductbankBomOptions=changed;
   markUnsaved();
   saveDuctbankSession();
   updateDuctbankExperience();
