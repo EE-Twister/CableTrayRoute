@@ -296,7 +296,7 @@ function runNeherMcGrathTests(){
 
 const CTR_VERSION='1.0.0';
 // Raise with thermalWorker.js. A browser that keeps the old worker would ignore what this page now sends it.
-const THERMAL_WORKER_URL='thermalWorker.js?v=2';
+const THERMAL_WORKER_URL='thermalWorker.js?v=3';
 runNeherMcGrathTests();
 
 function conduitSizeOptions(type){

@@ -44,8 +44,9 @@ count for the cable.
   `R_soil = (ρ_m / (2π)) · ln(4·d / D)`
 
   where `ρ_m = ρ / 100` converts resistivity from °C·cm/W to °C·m/W,
-  `d` is the burial depth of the conduit in meters and `D` is the conduit
-  diameter in meters.
+  `d` is the burial depth of the conduit in meters, to its center, and `D` is the
+  conduit diameter in meters. The Ductbank page finds `d` from Cover Depth, which
+  is to the top of the bank, plus the conduit's place in the bank.
 - **N_c** - current-carrying conductor count used for heat-loss scaling in the
   Ductbank estimator.
 
@@ -122,6 +123,8 @@ conductor arrangement, conduit geometry, and benchmark source is reconciled.
 The heat map and conduit temperatures come from a two-dimensional finite-difference solution
 of `k ∇²T = −q` (`thermalWorker.js`). Numerical details that matter for accuracy:
 
+- **Depth:** Cover Depth is to the top of the bank. Each conduit's center is deeper than that by the
+  space above the conduit and its radius.
 - **Heat conservation:** each conduit's loss is spread over the cells that represent it, so the
   total injected equals the cable loss at every resolution.
 - **Far-field boundaries:** the side and bottom edges are held at the analytic temperature of the

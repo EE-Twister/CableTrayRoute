@@ -295,7 +295,7 @@ export const EXTRACTED_MODULE_BUDGETS = Object.freeze({
   'src/ductbank-route/thermalPrimitives.js': 74,
   'src/ductbank-route/ampacityModel.js': 275,
   'src/ductbank-route/issueModel.js': 154,
-  'src/ductbank-route/thermalSolver.mjs': 304,
+  'src/ductbank-route/thermalSolver.mjs': 297,
   'src/ductbank-route/calcReportModel.mjs': 145,
   'src/ductbank-route/calcReportView.mjs': 91,
   'src/ductbank-route/crossSectionModel.mjs': 177,
