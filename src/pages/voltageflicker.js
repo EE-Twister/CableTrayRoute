@@ -114,12 +114,11 @@ document.addEventListener('DOMContentLoaded', () => {
     (saved.projectLink?.overrides || []).forEach(field => projectOverrides.add(field));
     restoreForm(saved.inputs);
     renderResults(saved, { restored: true });
-    applyProjectInputs(false);
-  } else if (projectInputModel.inputs.loadSteps.length) {
-    applyProjectInputs(false);
-  } else {
+  } else if (!projectInputModel.inputs.loadSteps.length) {
     addLoadStepRow('', 1000, 10, 'Other');
   }
+  // Linked now and not at the first run, which would put the project's value over one typed by then.
+  applyProjectInputs(false);
 
   form.addEventListener('submit', e => {
     e.preventDefault();
@@ -156,6 +155,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const systemKva = needNumber('system-kva', problems, 'Enter a short-circuit strength above 0 kVA.', value => value > 0);
     const xrRatio = needNumber('xr-ratio', problems, 'Enter an X/R ratio above 0.', value => value > 0);
     const loadPowerFactor = needNumber('load-pf', problems, 'Enter a power factor above 0 and up to 1.', value => value > 0 && value <= 1);
+
+    const nominal = document.getElementById('nominal-kv');
+    if (nominal.value.trim() && !(Number(nominal.value) > 0)) problems.push(['nominal-kv', 'Enter a voltage above 0 kV, or leave it blank.']);
 
     const rows = [...document.querySelectorAll('#load-steps-list .dynamic-row')];
     // A row where nothing is typed is no step.
@@ -239,7 +241,8 @@ document.addEventListener('DOMContentLoaded', () => {
     set('system-kva', inputs.systemKva);
     set('xr-ratio', inputs.xrRatio);
     set('load-pf', inputs.loadPowerFactor);
-    set('nominal-kv', inputs.nominalVoltageKv);
+    // A blank stays blank. The page's 0.48 would look like something they entered.
+    if ('nominalVoltageKv' in inputs) document.getElementById('nominal-kv').value = inputs.nominalVoltageKv ?? '';
     if (Array.isArray(inputs.pstSeriesForPlt) && inputs.pstSeriesForPlt.length > 0) {
       set('pst-series', inputs.pstSeriesForPlt.join(', '));
     }

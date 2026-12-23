@@ -640,7 +640,7 @@ export function checkEquipmentCompatibility(equip, area) {
   const missing = [];
 
   if (!equip.exProtection) {
-    warnings.push(`${equip.label}: No Ex protection type declared — cannot verify suitability`);
+    warnings.push(`${equip.label}: No Ex protection type is entered, so its suitability can't be checked`);
     return { pass: false, warnings, failures };
   }
 
@@ -655,7 +655,7 @@ export function checkEquipmentCompatibility(equip, area) {
   const covers = (list, zone) => {
     if (protDef[list].includes(zone)) return true;
     if (!protDef.bestLevel?.[list].includes(zone)) return false;
-    missing.push(`${equip.label}: Incomplete — Ex ${equip.exProtection} does not state its level, and Zone ${zone} needs Ex ${protDef.bestLevel.name}. Select the level on the nameplate${protDef.bestLevel.older ? `. On a nameplate without a level, ${protDef.bestLevel.older}` : ''}`);
+    missing.push(`${equip.label}: Ex ${equip.exProtection} does not state its level, and Zone ${zone} needs Ex ${protDef.bestLevel.name}. Select the level on the nameplate${protDef.bestLevel.older ? `. On a nameplate without a level, ${protDef.bestLevel.older}` : ''}`);
     return true;
   };
   if (area.standard === 'IEC') {
@@ -705,9 +705,9 @@ export function checkEquipmentCompatibility(equip, area) {
   if (area.standard === 'NEC' && area.necClass === 'III') {
     const zone = CLASS_III_DUST_ZONE[area.necDivision] ?? '20';
     if (!protDef.dustZones.length) {
-      missing.push(`${equip.label}: Incomplete — Ex ${equip.exProtection} has no dust protection, so it was not checked for Class III fibers and flyings. Confirm it under NEC Article 503`);
+      missing.push(`${equip.label}: Ex ${equip.exProtection} has no dust protection, so it was not checked for Class III fibers and flyings. Confirm it under NEC Article 503`);
     } else if (!protDef.dustZones.includes(zone)) {
-      missing.push(`${equip.label}: Incomplete — Ex ${equip.exProtection} is not made for Zone ${zone}, which NEC 503.6 asks for in Class III Division ${area.necDivision || '1'}. Confirm that it is listed for Class III`);
+      missing.push(`${equip.label}: Ex ${equip.exProtection} is not made for Zone ${zone}, which NEC 503.6 asks for in Class III Division ${area.necDivision || '1'}. Confirm that it is listed for Class III`);
     }
   }
 
@@ -725,9 +725,9 @@ export function checkEquipmentCompatibility(equip, area) {
     for (const [hazard, pattern] of [['gas', GAS_GROUP], ['dust', DUST_GROUP]]) {
       const needs = [area.gasGroup, area.dustGroup].find(group => pattern.test(group));
       const has = equipGroups.find(group => pattern.test(group));
-      if (!needs) missing.push(`${equip.label}: Incomplete — the area holds gas and dust, and its ${hazard} group is not specified`);
+      if (!needs) missing.push(`${equip.label}: The area holds gas and dust, and its ${hazard} group is not specified`);
       if (!has && equip.exGroup !== 'I') {
-        missing.push(`${equip.label}: Incomplete — the area holds gas and dust, and no ${hazard} group is entered for the equipment. Without a ${hazard} group on its nameplate it may not stand here`);
+        missing.push(`${equip.label}: The area holds gas and dust, and no ${hazard} group is entered for the equipment. Without a ${hazard} group on its nameplate it may not stand here`);
       }
       if (needs && has && needs > has) {
         failures.push(`${equip.label}: Equipment group ${has} does NOT cover area ${hazard} group ${needs} (need ${needs} or higher)`);
@@ -738,10 +738,10 @@ export function checkEquipmentCompatibility(equip, area) {
   // A nameplate with two groups is read by the one for this hazard.
   const exGroup = equipGroups.find(group => hazardGroup.test(group)) || equip.exGroup || equip.exDustGroup;
   if (oneHazard && !IEC_EQUIPMENT_GROUPS.some(g => g.value === exGroup)) {
-    missing.push(`${equip.label}: Incomplete — equipment gas/dust group is not specified${areaGroup ? `; the area is Group ${areaGroup}` : ''}`);
+    missing.push(`${equip.label}: Equipment gas/dust group is not specified${areaGroup ? `; the area is Group ${areaGroup}` : ''}`);
   }
   if (oneHazard && areaNeedsGroup && !areaGroup) {
-    missing.push(`${equip.label}: Incomplete — the area's gas/dust group is not specified`);
+    missing.push(`${equip.label}: The area's gas/dust group is not specified`);
   }
 
   if (oneHazard && exGroup && (area.gasGroup || area.dustGroup || !areaNeedsGroup)) {
@@ -818,10 +818,10 @@ export function checkEquipmentCompatibility(equip, area) {
     }
   }
   if (!T_RATINGS.some(t => t.value === equip.tRating)) {
-    missing.push(`${equip.label}: Incomplete — equipment T-rating is not specified${area.tRating ? `; the area requires ${area.tRating} or better` : ''}`);
+    missing.push(`${equip.label}: Equipment T-rating is not specified${area.tRating ? `; the area requires ${area.tRating} or better` : ''}`);
   }
   if (!area.tRating) {
-    missing.push(`${equip.label}: Incomplete — the area's minimum T-rating is not specified`);
+    missing.push(`${equip.label}: The area's minimum T-rating is not specified`);
   }
 
   if (!equip.certNumber) {
@@ -865,7 +865,7 @@ export function checkAllEquipment(equipmentList, areas) {
         label:    equip.label,
         areaId:   equip.hazAreaId,
         pass:     null,
-        warnings: [`Area ID "${equip.hazAreaId}" not found — equipment not checked`],
+        warnings: [`Area ID "${equip.hazAreaId}" was not found, so this device was not checked`],
         failures: [],
       });
       warnCount++;
@@ -972,6 +972,9 @@ function withOneStatus(result) {
   });
   result.summary.status = worstOf(result.equipment.map(row => row.status), 'NOT CHECKED');
 }
+
+/** An issue as it is said now. Studies saved before 23 December 2026 put "Incomplete" and a dash in front. @param {string} text */
+export const sayIssue = text => String(text).replace(/(^|: )Incomplete \u2014 ([a-z]?)/, (_, start, letter) => start + letter.toUpperCase());
 
 /** The zones whose equipment an area asks for: the gas zone, the dust zone, or null. @param {object} area normalised, or a row of the report */
 export function zonesNeeded(area = {}) {

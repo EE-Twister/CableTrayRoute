@@ -1,7 +1,7 @@
 // @ts-check
 /** What the equipment evaluation says: which ratings are too low, which come close, and how many checks still need a value. */
 import { CHECK_NAMES, evaluationChecks, EVAL_STATUS } from '../equipmentChecks.mjs';
-import { countOf, withUnit } from '../answerModel.mjs';
+import { countOf, pairWithUnit } from '../answerModel.mjs';
 
 /** What is missing, and the page where it is entered. */
 function gapOf({ check, result }) {
@@ -28,7 +28,7 @@ export function describeEquipmentEvaluation(evaluations, { outdatedStudies = [],
   const open = checks.filter(check => check.status === EVAL_STATUS.INCOMPLETE);
   const done = checks.length - open.length;
   const name = check => `${check.entry.label}, ${CHECK_NAMES[/** @type {keyof typeof CHECK_NAMES} */ (check.check)].toLowerCase()}`;
-  const against = check => (check.check === 'thermal' ? `the conductor has ${withUnit(check.rating, 'mm²')} and needs ${withUnit(check.duty, 'mm²')}` : `${withUnit(check.duty, 'kA', 1)} on a rating of ${withUnit(check.rating, 'kA')}`);
+  const against = check => (check.check === 'thermal' ? `the conductor has ${pairWithUnit(check.rating, check.duty, 'mm²').join(' and needs ')}` : pairWithUnit(check.duty, check.rating, 'kA', 1).join(' on a rating of '));
   const nearest = checks.find(check => check.status === EVAL_STATUS.PASS && check.share !== null);
   const gaps = open.map(gapOf);
   const worst = failed[0] ?? nearest;

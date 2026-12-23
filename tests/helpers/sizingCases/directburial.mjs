@@ -12,7 +12,7 @@ export default {
       await page.run('#db-form');
       // The review saw 2 AWG, 3.9 in apart, a 37.1 in trench and $54.83 a foot.
       assert.equal(page.headline(), 'Lay 6 circuits of 2 AWG copper, 3.9 in apart, in a 37.1 in wide trench.');
-      assert.match(page.answer(), /about \$54\.83 for each foot of trench/);
+      assert.match(page.answer(), /about 54\.83 \$\/ft of trench/);
       assert.match(text(page.byId('db-sketch')), /37\.1 in wide.*6 × 2 AWG, 3\.9 in apart/);
       assert.match(text(page.document.querySelector('.db-cell--best')), /Cheapest: 55/);
       assert.equal(page.byId('db-all').hidden, false);

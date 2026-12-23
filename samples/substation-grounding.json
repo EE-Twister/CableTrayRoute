@@ -2,36 +2,44 @@
   "schemaVersion": 1,
   "id": "substation-grounding",
   "title": "Substation Ground Grid",
+  "basis": "Example values, not a real substation: utility 2,000 MVA at X/R 15, transformer 50 MVA at 8% and X/R 25.",
+  "loads": [
+    { "source": "SWGR-13KV", "tag": "FEEDER-F1", "description": "Distribution feeder F1, 5 MW", "quantity": "1", "voltage": "13800", "loadType": "Process", "duty": "Continuous", "kw": "5000", "powerFactor": "0.95", "loadFactor": "100", "efficiency": "100", "demandFactor": "100", "phases": "3", "circuit": "SWGR-13KV-FEEDER-F1" },
+    { "source": "SWGR-13KV", "tag": "FEEDER-F2", "description": "Distribution feeder F2, 3 MW", "quantity": "1", "voltage": "13800", "loadType": "Process", "duty": "Continuous", "kw": "3000", "powerFactor": "0.95", "loadFactor": "100", "efficiency": "100", "demandFactor": "100", "phases": "3", "circuit": "SWGR-13KV-FEEDER-F2" }
+  ],
   "cables": [
-    { "id": "GND-CBL-001", "tag": "GND-CBL-001", "from": "115kV-BUS", "to": "XFMR-T1-HV", "cable_type": "Power", "conductor_size": "1000 kcmil", "insulation_type": "XLPE", "voltage_rating": "115kV", "length": 45, "route_preference": "CONDUIT-HV-01", "conductor_material": "CU" },
-    { "id": "GND-CBL-002", "tag": "GND-CBL-002", "from": "XFMR-T1-LV", "to": "13kV-SWGR", "cable_type": "Power", "conductor_size": "350 kcmil", "insulation_type": "XLPE", "voltage_rating": "15kV", "length": 30, "route_preference": "CONDUIT-MV-01", "conductor_material": "CU" },
-    { "id": "GND-CBL-003", "tag": "GND-CBL-003", "from": "13kV-SWGR", "to": "FEEDER-F1", "cable_type": "Power", "conductor_size": "250 kcmil", "insulation_type": "XLPE", "voltage_rating": "15kV", "length": 120, "route_preference": "CONDUIT-MV-01", "conductor_material": "CU" }
+    { "id": "GND-CBL-001", "tag": "GND-CBL-001", "from": "BUS-115KV", "to": "XFMR-T1", "operating_voltage": 115000, "cable_type": "Power", "conductor_size": "1000 kcmil", "insulation_type": "XLPE", "voltage_rating": "115kV", "length": 45, "route_preference": "CONDUIT-HV-01", "conductor_material": "CU" },
+    { "id": "GND-CBL-002", "tag": "GND-CBL-002", "from": "XFMR-T1", "to": "BUS-13KV", "operating_voltage": 13800, "parallel_count": 6, "cable_type": "Power", "conductor_size": "350 kcmil", "insulation_type": "XLPE", "voltage_rating": "15kV", "length": 30, "route_preference": "CONDUIT-MV-01", "conductor_material": "CU" },
+    { "id": "GND-CBL-003", "tag": "GND-CBL-003", "from": "SWGR-13KV", "to": "FEEDER-F1", "operating_voltage": 13800, "cable_type": "Power", "conductor_size": "250 kcmil", "insulation_type": "XLPE", "voltage_rating": "15kV", "length": 120, "route_preference": "CONDUIT-MV-02", "conductor_material": "CU" },
+    { "id": "GND-CBL-004", "tag": "GND-CBL-004", "from": "SWGR-13KV", "to": "FEEDER-F2", "operating_voltage": 13800, "cable_type": "Power", "conductor_size": "250 kcmil", "insulation_type": "XLPE", "voltage_rating": "15kV", "length": 150, "route_preference": "CONDUIT-MV-03", "conductor_material": "CU" }
   ],
   "raceways": {
     "trays": [],
     "conduits": [
-      { "conduit_id": "CONDUIT-HV-01", "trade_size": "6\"", "type": "PVC-Schedule-40", "from": "115kV-BUS", "to": "XFMR-T1-HV", "length": 45 },
-      { "conduit_id": "CONDUIT-MV-01", "trade_size": "4\"", "type": "PVC-Schedule-40", "from": "XFMR-T1-LV", "to": "13kV-SWGR", "length": 30 }
+      { "conduit_id": "CONDUIT-HV-01", "trade_size": "6\"", "type": "PVC-Schedule-40", "from": "BUS-115KV", "to": "XFMR-T1", "length": 45 },
+      { "conduit_id": "CONDUIT-MV-01", "trade_size": "4\"", "type": "PVC-Schedule-40", "from": "XFMR-T1", "to": "BUS-13KV", "length": 30 },
+      { "conduit_id": "CONDUIT-MV-02", "trade_size": "4\"", "type": "PVC-Schedule-40", "from": "SWGR-13KV", "to": "FEEDER-F1", "length": 120 },
+      { "conduit_id": "CONDUIT-MV-03", "trade_size": "4\"", "type": "PVC-Schedule-40", "from": "SWGR-13KV", "to": "FEEDER-F2", "length": 150 }
     ],
     "ductbanks": []
   },
   "oneline": {
     "components": [
-      { "id": "SRC-115KV", "type": "Source", "label": "115 kV\nTransmission", "voltage": 115000, "x": 200, "y": 50 },
-      { "id": "BUS-115KV", "type": "Bus", "label": "115 kV Bus", "voltage": 115000, "x": 200, "y": 120 },
-      { "id": "XFMR-T1", "type": "Transformer", "label": "T1\n115kV/13.8kV\n50 MVA", "primaryVoltage": 115000, "secondaryVoltage": 13800, "kva": 50000, "x": 200, "y": 200 },
-      { "id": "BUS-13KV", "type": "Bus", "label": "13.8 kV Bus", "voltage": 13800, "x": 200, "y": 290 },
-      { "id": "SWGR-13KV", "type": "Switchgear", "label": "13.8 kV\nSwitchgear", "x": 200, "y": 360 },
-      { "id": "FEEDER-F1", "type": "Load", "label": "Feeder F1\n5 MW", "x": 100, "y": 450 },
-      { "id": "FEEDER-F2", "type": "Load", "label": "Feeder F2\n3 MW", "x": 300, "y": 450 }
+      { "id": "SRC-115KV", "type": "Source", "label": "115 kV\nTransmission", "voltage": 115000, "baseKV": 115, "thevenin_mva": 2000, "xr_ratio": 15, "x": 260, "y": 40 },
+      { "id": "BUS-115KV", "type": "Bus", "label": "115 kV Bus", "voltage": 115000, "x": 200, "y": 130, "width": 200 },
+      { "id": "XFMR-T1", "type": "Transformer", "label": "T1\n115kV/13.8kV\n50 MVA", "primaryVoltage": 115000, "secondaryVoltage": 13800, "volts_primary": 115000, "volts_secondary": 13800, "kva": 50000, "percent_z": 8, "xr_ratio": 25, "x": 260, "y": 210 },
+      { "id": "BUS-13KV", "type": "Bus", "label": "13.8 kV Bus", "voltage": 13800, "x": 160, "y": 320, "width": 280 },
+      { "id": "SWGR-13KV", "type": "Switchgear", "label": "13.8 kV\nSwitchgear", "voltage": 13800, "x": 260, "y": 400 },
+      { "id": "FEEDER-F1", "type": "Load", "label": "Feeder F1\n5 MW", "loadRef": "FEEDER-F1", "voltage": 13800, "x": 160, "y": 510 },
+      { "id": "FEEDER-F2", "type": "Load", "label": "Feeder F2\n3 MW", "loadRef": "FEEDER-F2", "voltage": 13800, "x": 360, "y": 510 }
     ],
     "connections": [
       { "from": "SRC-115KV", "to": "BUS-115KV" },
-      { "from": "BUS-115KV", "to": "XFMR-T1" },
-      { "from": "XFMR-T1", "to": "BUS-13KV" },
+      { "from": "BUS-115KV", "to": "XFMR-T1", "cable": {"tag": "GND-CBL-001"}, "targetPort": 0 },
+      { "from": "XFMR-T1", "to": "BUS-13KV", "cable": {"tag": "GND-CBL-002"}, "sourcePort": 1, "targetPort": 0 },
       { "from": "BUS-13KV", "to": "SWGR-13KV" },
-      { "from": "SWGR-13KV", "to": "FEEDER-F1" },
-      { "from": "SWGR-13KV", "to": "FEEDER-F2" }
+      { "from": "SWGR-13KV", "to": "FEEDER-F1", "cable": {"tag": "GND-CBL-003"} },
+      { "from": "SWGR-13KV", "to": "FEEDER-F2", "cable": {"tag": "GND-CBL-004"} }
     ]
   },
   "studyInputs": {

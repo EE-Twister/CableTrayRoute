@@ -9,10 +9,10 @@
  *
  * Methodology:
  *   Velocity pressure at height z:
- *     q_z = 0.00256 × K_z × K_zt × K_e × V²   (lbs/ft²)
+ *     q_z = 0.00256 × K_z × K_zt × K_e × V²   (lb/ft²)
  *
  *   Design wind force on tray (projected area method, ASCE 7-22 §29.4):
- *     F = q_z × K_d × G × C_f × A_f, and at least 16 lbs/ft² × A_f (ASCE 7 §29.7)
+ *     F = q_z × K_d × G × C_f × A_f, and at least 16 lb/ft² × A_f (ASCE 7 §29.7)
  *
  *   where:
  *     K_z  = velocity pressure exposure coefficient (ASCE 7-22 Table 26.10-1)
@@ -25,7 +25,7 @@
  *     A_f  = projected area exposed to wind (side height × span, ft²)
  *
  * The wind blows sideways at a level tray, so it meets the side rail and not the width:
- *   ABB: 0.00256 V² × H / 12, H = height of the side rail. 100 mph on a 6 in rail: 25.6 × 6 / 12 = 12.8 lbs/ft
+ *   ABB: 0.00256 V² × H / 12, H = height of the side rail. 100 mph on a 6 in rail: 25.6 × 6 / 12 = 12.8 lb/ft
  *   https://tnb.ca.abb.com/en/pdf-catalogues/cable-tray-systems/tnb-cable-tray/Technical_information.pdf
  *   Eaton: "the most severe wind loading will be the impact pressure to the cable tray side rails"
  *   https://www.eaton.com/content/dam/eaton/products/support-systems/cable-management/b-line-cable-tray-design-considerations.pdf
@@ -93,7 +93,7 @@ export function calcKz(z_ft, exposure) {
  * @param {'B'|'C'|'D'} params.exposure
  * @param {number} [params.K_zt=1.0] – Topographic factor (1.0 flat, >1.0 hill/ridge)
  * @param {number} [params.K_e=1.0]  – Ground elevation factor (conservative = 1.0)
- * @returns {number} q_z in lbs/ft²
+ * @returns {number} q_z in lb/ft²
  */
 export function calcVelocityPressure(params) {
   const { V, z_ft, exposure } = params;
@@ -136,7 +136,7 @@ export const FILL_LEVEL_LABELS = {
 export const TRAY_CF = 2.0;
 /** Wind directionality factor, ASCE 7 Table 26.6-1: the value for signs and similar structures. */
 export const WIND_KD = 0.85;
-/** The least wind pressure on the projected area of a structure that isn't a building, ASCE 7 §29.7 (lbs/ft²). */
+/** The least wind pressure on the projected area of a structure that isn't a building, ASCE 7 §29.7 (lb/ft²). */
 export const MIN_WIND_PRESSURE_PSF = 16;
 /** What the wind force counts, for the pages and the report. */
 export const SIDE_HEIGHT_NOTE = 'Only the side height is counted. Add the height of a cover, or of cables above the side rail, to it.';
@@ -274,19 +274,19 @@ export function trayWindProfile(params = {}) {
  * @param {number} [params.K_d=0.85]   – Wind directionality factor
  * @returns {{
  *   Kz:              number,  // Velocity pressure exposure coefficient
- *   q_z_psf:         number,  // Velocity pressure (lbs/ft²)
+ *   q_z_psf:         number,  // Velocity pressure (lb/ft²)
  *   Cf:              number,  // Force coefficient
  *   G:               number,  // Gust factor
  *   K_d:             number,  // Wind directionality factor
  *   sideHeight_in:   number,
  *   sideHeightAssumed: boolean, // nobody gave a side height, so the default was used
- *   minimumGoverns:  boolean, // the 16 lbs/ft² minimum is more than the calculated pressure
+ *   minimumGoverns:  boolean, // the 16 lb/ft² minimum is more than the calculated pressure
  *   baseProjectedArea_ft2: number, // Side height x span before factor (ft²)
  *   projectedAreaFactor: number,
  *   projectedArea_ft2: number, // Tray projected area (ft²)
- *   windForce_lbs:   number,  // Total wind force per span (lbs)
- *   windForce_per_ft: number, // Wind force per linear foot of tray (lbs/ft)
- *   windPressure_psf: number, // Effective wind pressure on tray face (lbs/ft²)
+ *   windForce_lbs:   number,  // Total wind force per span (lb)
+ *   windForce_per_ft: number, // Wind force per linear foot of tray (lb/ft)
+ *   windPressure_psf: number, // Effective wind pressure on tray face (lb/ft²)
  * }}
  */
 export function calcWindForce(params) {
@@ -371,24 +371,24 @@ export function zeroWindDetail(params = {}) {
 
 /**
  * NEMA VE 1-2017 cable tray load classes and their approximate safe uniform
- * distributed loads (lbs per linear foot of tray).
+ * distributed loads (lb per linear foot of tray).
  *
  * These are approximate values; actual capacity depends on tray width, span,
  * and manufacturer. Use manufacturer load tables for design.
  *
  * Load class definitions (NEMA VE 1-2017 Table 1):
- *   8A  = 50 lbs/ft   at 8 ft span
- *   8B  = 75 lbs/ft   at 8 ft span
- *   8C  = 100 lbs/ft  at 8 ft span
- *   12A = 50 lbs/ft   at 12 ft span
- *   12B = 75 lbs/ft   at 12 ft span
- *   12C = 100 lbs/ft  at 12 ft span
- *   16A = 50 lbs/ft   at 16 ft span
- *   16B = 75 lbs/ft   at 16 ft span
- *   16C = 100 lbs/ft  at 16 ft span
- *   20A = 50 lbs/ft   at 20 ft span
- *   20B = 75 lbs/ft   at 20 ft span
- *   20C = 100 lbs/ft  at 20 ft span
+ *   8A  = 50 lb/ft   at 8 ft span
+ *   8B  = 75 lb/ft   at 8 ft span
+ *   8C  = 100 lb/ft  at 8 ft span
+ *   12A = 50 lb/ft   at 12 ft span
+ *   12B = 75 lb/ft   at 12 ft span
+ *   12C = 100 lb/ft  at 12 ft span
+ *   16A = 50 lb/ft   at 16 ft span
+ *   16B = 75 lb/ft   at 16 ft span
+ *   16C = 100 lb/ft  at 16 ft span
+ *   20A = 50 lb/ft   at 20 ft span
+ *   20B = 75 lb/ft   at 20 ft span
+ *   20C = 100 lb/ft  at 20 ft span
  */
 export const NEMA_LOAD_CLASSES = {
   '8A':  { designLoad_lbs_ft: 50,  referenceSpan_ft: 8  },
@@ -411,8 +411,8 @@ export const NEMA_LOAD_CLASSES = {
  * combined check the horizontal and vertical loads are compared to capacity.
  *
  * @param {object} params
- * @param {number} params.cableWeight_lbs_ft – Vertical cable load (lbs/ft)
- * @param {number} params.windForce_per_ft   – Lateral wind force (lbs/ft)
+ * @param {number} params.cableWeight_lbs_ft – Vertical cable load (lb/ft)
+ * @param {number} params.windForce_per_ft   – Lateral wind force (lb/ft)
  * @param {string} params.nemaClass          – NEMA load class (e.g. '12B')
  * @param {number} params.spanLength_ft
  * @returns {{

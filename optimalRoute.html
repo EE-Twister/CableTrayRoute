@@ -325,7 +325,7 @@
                     </div>
                     <div id="route-readiness-status" class="route-readiness-status" role="status" aria-live="polite">Checking inputs</div>
                 </div>
-                <div id="route-readiness-panel" class="routing-readiness-panel"></div>
+                <div id="route-readiness-panel" class="routing-readiness-panel" data-units-text="in2"></div>
                 <div id="route-readiness-actions" class="route-readiness-actions"></div>
                 <details id="saved-routes" hidden></details>
             </section>
@@ -356,7 +356,7 @@
           <span>Source Data</span>
           <small>Raceway network, cable list, imports, and manual overrides</small>
         </summary>
-        <p id="route-units-note" class="field-hint" data-units-used="distances in the routing results" hidden>Enter distances here in feet and sizes in inches. Routing results show distances in metres.</p>
+        <p id="route-units-note" class="field-hint" data-units-used="distances in the routing results" hidden>Enter distances here in feet and sizes in inches. The raceway tables and the routing results are shown in metric.</p>
         <p id="route-edit-scope" class="field-hint"></p>
         <div class="table-controls route-cad-controls">
             <div class="table-import-export">
@@ -543,7 +543,7 @@
                                 <span id="route-plot-selection-detail">—</span>
                             </aside>
                             </div>
-                            <aside id="route-viewer-inspector" class="route-viewer-inspector" aria-live="polite">
+                            <aside id="route-viewer-inspector" class="route-viewer-inspector">
                                 <span class="route-visual-kicker">Selected route</span>
                                 <h3 id="route-inspector-title">Select a cable route</h3>
                                 <span id="route-inspector-cable-class" class="route-inspector-cable-class">Cable class not assigned</span>

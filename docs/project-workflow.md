@@ -30,7 +30,7 @@ The statement is written from this project's own checks: tray fill, conduit fill
 - **Complies:** every item of that kind was checked and none failed.
 - **Does not comply:** with the errors named. An error accepted as a risk stays "Does not comply", with the reviewer's reason.
 - **Not confirmed:** a design rule warning is still open.
-- **Not checked:** with what is missing. Support spans always read this way, because the project does not hold a support span check.
+- **Not checked:** with what is missing. Support spans read this way until Support Span has a current result for every tray of the Raceway Schedule.
 
 Open errors of the Design Rule Checker are listed under the table. The preview, the printed page or PDF and the Compliance sheet of the XLSX file use the same statements. When the package names an NEC edition other than 2023, a note says that the checks use 2023.
 
@@ -75,7 +75,7 @@ When something was typed in a schedule with no project open, the result is kept 
 
 ## Working with no project open
 
-Equipment List, Load List, Cable Schedule, Raceway Schedule, Panel Schedule and the One-Line keep what is entered with no project open. It is one shared workspace in this browser: the Cable Schedule sees the loads typed in the Load List, and all of it is there after a reload. A line under the page heading reads "Not in a project. Kept in this browser." with two buttons:
+Equipment List, Load List, Cable Schedule, Raceway Schedule, Panel Schedule and the One-Line keep what is entered with no project open. It is one shared workspace in this browser: the Cable Schedule sees the loads typed in the Load List, and all of it is there after a reload. The cables and trays typed on Optimal Route belong to it too: they go to the Cable Schedule and the Raceway Schedule when the workspace is saved as a project. A line under the page heading reads "Not in a project. Kept in this browser." with two buttons:
 
 - **Save as a project** names the workspace. Every row, drawing, setting, scenario and study result goes into the new project, and the workspace is empty the next time no project is open. A name that is in use is refused.
 - **Clear** deletes the workspace after a question.
@@ -171,6 +171,8 @@ This browser keeps one working copy: the project that is open. Opening another p
 Home, the Dashboard and the guided list name the same next step and link to the page where it is done. The rule is in `analysis/nextStep.mjs`. A strip of the eight steps shows how much of each is done and how many problems it holds.
 
 The Dashboard, the Project Report and the Submittal Package print one line for each study: its answer, the worst item, and how much was checked. An outdated study says so in front of its answer. A release package keeps the study values it was issued with. A package that was made before this was added still withholds them and says so. Release it again to include them.
+
+A review belongs to the run it was made for. When the study was run again, or its result is not confirmed as current, the report prints **Needs a new review** in place of the review status. When a later run gave no usable result, the report still shows the last usable one and says so. Every file made on the Project Report page is built from what is ticked, typed and stored at that moment, not from an earlier preview. Printing or exporting a submittal as **Issued** lists its open items first, as saving it does.
 
 **Scenarios** compares two scenarios: a sentence that says what differs, a pair of bars for each number, and the old and new value of each changed field. Fields that the app recalculates stand apart from the ones a person typed. Making a scenario copies the open one, and a space in its name becomes a dash.
 

@@ -380,8 +380,8 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
           <div class="field-row">
             <label for="frequency-hz">System frequency (Hz)</label>
             <select id="frequency-hz" aria-describedby="freq-hint">
-              <option value="50" selected>50 Hz (IEC standard)</option>
-              <option value="60">60 Hz (North America, some Asian countries)</option>
+              <option value="50">50 Hz (most of the world)</option>
+              <option value="60" selected>60 Hz (North America, some Asian countries)</option>
             </select>
             <p id="freq-hint" class="field-hint">
               Affects skin and proximity effect coefficients. Higher frequency increases AC resistance slightly.
@@ -446,7 +446,7 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
       </form>
         </div>
         <div class="tool-columns__answer">
-      <div id="results" role="region" aria-live="polite" aria-label="Cable ampacity results"></div>
+      <div id="results" role="region" data-say-result aria-label="Cable ampacity results"></div>
         </div>
       </div>
 

@@ -235,6 +235,32 @@ const cases = {
     assert.deepEqual(page.problems, []);
   },
 
+  async quasiDynamicCancel() {
+    // A year used to hold the page until it was done, with no sign of how far it was and no way out.
+    const page = await openSample({ html: 'quasidynamic.html', scripts: ['src/quasiDynamic.js'] });
+    page.type('profile-preset', 'annual');
+    const run = page.byId('run-btn');
+    page.byId('qd-form').dispatchEvent(new Event('submit', { bubbles: true }));
+    const bar = () => page.document.querySelector('.run-progress');
+    for (let i = 0; i < 100 && !bar(); i += 1) await page.wait(20);
+    assert.match(textOf(bar()), /[\d,]+ of 8,760 steps.*Cancel/);
+    assert.equal(run.disabled, true);
+    bar().querySelector('button').click();
+    assert.equal(bar(), null);
+    assert.equal(run.disabled, false);
+    assert.equal(run.textContent, 'Run Quasi-Dynamic Study');
+    assert.match(textOf(page.byId('results')), /You cancelled the run\. Nothing was saved\./);
+    await page.wait(300);
+    assert.equal(page.document.getElementById('qd-map'), null, 'the cancelled run draws nothing later');
+    assert.equal(page.store.getStudies().quasiDynamic, undefined);
+    // The next run starts afresh.
+    page.type('profile-text', '0, 0.5\n1, 1');
+    page.byId('qd-form').dispatchEvent(new Event('submit', { bubbles: true }));
+    await page.wait(200);
+    assert.equal(page.store.getStudies().quasiDynamic.timeSeries.length, 2);
+    assert.deepEqual(page.problems, []);
+  },
+
   async quasiDynamicOld() {
     // A result as it was saved before, with every bus of every hour.
     const { runQuasiDynamic } = await import('../analysis/quasiDynamic.mjs');
@@ -300,6 +326,52 @@ const cases = {
     assert.deepEqual(page.problems, []);
   },
 
+  async loadFlowUnconfirmed() {
+    const page = await openSample({ html: 'loadFlow.html', scripts: ['src/loadFlow.js'] }, { prepare: async store => {
+      const { runLoadFlow } = await import('../analysis/loadFlow.js');
+      const { buildLoadFlowModel } = await import('../analysis/loadFlowModel.js');
+      // As a project from before runs were recorded: the result, and no record of its run.
+      store.setStudies({ loadFlow: JSON.parse(JSON.stringify(runLoadFlow(buildLoadFlowModel(store.getOneLine(), { cables: store.getCables() }), { baseMVA: 100, balanced: true }))) });
+    } });
+    const words = textOf(page.byId('loadflow-output'));
+    assert.match(answer(page), /Not confirmed/);
+    assert.match(words, /SWBD-101 0\.995 pu – ?Not confirmed/);
+    assert.match(words, /CBL-MCC2-CMP-101 56% – ?Not confirmed/);
+    assert.doesNotMatch(words, /Out of date/, 'one word for one result');
+    assert.deepEqual(page.problems, []);
+  },
+  /** Two buses with a cable on the wire between them, as the older gallery samples hold them. The kW is in the Load List only. */
+  async noLoadDrawn() {
+    const prepare = store => {
+      store.setOneLine({ activeSheet: 0, sheets: [{ name: 'Main', components: [
+        { id: 'u', type: 'utility_source', subtype: 'utility_source', label: 'Utility', voltage: 480, connections: [{ target: 'p', cable: { tag: 'C-1', conductor_size: '4/0 AWG', conductor_material: 'Copper', length: 100, conductors: 3 } }] },
+        { id: 'p', type: 'bus', subtype: 'bus', label: 'Rack row', voltage: 480, connections: [] },
+      ], connections: [] }] });
+      store.setLoads([{ id: 'l', tag: 'Rack row', kw: '40', voltage: '480', phases: '3', powerFactor: '0.9' }]);
+    };
+    const page = await openSample({ html: 'loadFlow.html', scripts: ['src/loadFlow.js'] }, { prepare });
+    // With 0 A in the cable this read "All 40 kW of the Load List is included" and "Passes".
+    assert.match(network(page), /0 of 40 kW included\. 40 kW isn't entered on its One-Line symbol\. Left out: Rack row\./);
+    page.byId('run-loadflow-btn').click();
+    await page.wait(50);
+    assert.equal(page.store.getStudies().loadFlow.summary.totalLoadKW, 0);
+    assert.match(answer(page), /Partly checked.*0 of 40 kW included/);
+    assert.deepEqual(page.problems, []);
+  },
+  async noLoadToRaise() {
+    const page = await openBlank({ html: 'voltagestability.html', scripts: ['src/voltageStability.js'] });
+    [...page.document.querySelectorAll('.bus-pd'), ...page.document.querySelectorAll('.bus-qd')].forEach(field => { field.value = '0'; });
+    page.byId('vs-form').requestSubmit();
+    await page.wait(50);
+    // It read "Voltages stay above 1.00 pu up to 3 times today's load".
+    assert.match(textOf(page.document.querySelector('.field-message')), /Enter the load of at least one bus/);
+    assert.equal(page.document.querySelector('.answer'), null);
+    page.document.querySelectorAll('.bus-pd')[1].value = '2000';
+    page.byId('vs-form').requestSubmit();
+    await page.wait(50);
+    assert.match(answer(page), /The load can grow|Voltages stay above|below/);
+    assert.deepEqual(page.problems, []);
+  },
   async voltageStability() {
     const page = await openSample({ html: 'voltagestability.html', scripts: ['src/voltageStability.js'] });
     // The page starts from the One-Line, under the tags of the drawing.
@@ -475,10 +547,14 @@ it('Contingency puts the worst outage first and says when a load has no second p
 it('Contingency works on a typed network with no project', () => inOwnProcess('contingencyBlank'));
 it('Contingency draws the saved result again on return', () => inOwnProcess('contingencyReturn'));
 it('Quasi-Dynamic draws the profile while it is typed and saves no buses for each hour', () => inOwnProcess('quasiDynamic'));
+it('Quasi-Dynamic says how far a long run is, and Cancel ends it', () => inOwnProcess('quasiDynamicCancel'));
 it('Quasi-Dynamic still opens a result saved with every bus of every hour', () => inOwnProcess('quasiDynamicOld'));
 it('Quasi-Dynamic runs a day and a year on a typed network', () => inOwnProcess('quasiDynamicBlank'));
 it('Probabilistic shows what is assumed and always marks the limit', () => inOwnProcess('probabilistic'));
 it('Probabilistic brings the inputs of the saved run back', () => inOwnProcess('probabilisticReturn'));
+it('Load Flow has one word for a result without a record of its run', () => inOwnProcess('loadFlowUnconfirmed'));
+it('Load Flow does not count a load whose symbol has no kW', () => inOwnProcess('noLoadDrawn'));
+it('Voltage Stability asks for a load when no bus has one', () => inOwnProcess('noLoadToRaise'));
 it('Voltage Stability starts from the One-Line under its tags, with a range that suits the load', () => inOwnProcess('voltageStability'));
 it('Voltage Stability opens a result with internal names and the old range', () => inOwnProcess('voltageStabilityOld'));
 it('Transient Stability fills in only what the project has and works the limits out from reactances', () => inOwnProcess('transientStability'));

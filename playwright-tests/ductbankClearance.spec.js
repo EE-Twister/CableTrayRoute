@@ -42,4 +42,22 @@ test.describe('Ductbank clear space', () => {
     const pads = { topPad: 6, bottomPad: 2, leftPad: 3, rightPad: 4 };
     expect(await clearSpace(pads)).toEqual(pads);
   });
+
+  test('the drawing keeps its place and size when Thermal adds the temperature scale', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto(staticSite.url('ductbankroute.html'));
+    await expect(page.locator('#gridRes')).toHaveValue('20');
+    await page.evaluate(() => document.getElementById('loadDuctbankExample').click());
+    await expect(page.locator('#conduitTable tbody tr')).toHaveCount(16);
+    const place = () => page.evaluate(() => {
+      const [drawing, key] = ['gridWrapper', 'ductbankCableKey'].map(id => document.getElementById(id).getBoundingClientRect());
+      return { left: drawing.left, width: drawing.width, keyIsBeside: key.left >= drawing.right };
+    });
+    const before = await place();
+    expect(before.keyIsBeside).toBe(true);
+
+    await page.evaluate(() => document.getElementById('thermalBtn').click());
+    await expect(page.locator('#heat-scale')).toBeVisible({ timeout: 60000 });
+    expect(await place()).toEqual(before);
+  });
 });

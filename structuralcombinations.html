@@ -115,7 +115,7 @@
         <p><strong>D</strong> = tray + cable weight. <strong>S</strong> = snow on the tray.
         <strong>W</strong> = wind, with q<sub>z</sub> = 0.00256 × K<sub>z</sub> × K<sub>zt</sub> × K<sub>e</sub> × V²
         on the side of the tray, with K<sub>d</sub> 0.85, the same force coefficient C<sub>f</sub> as
-        <a href="windload.html">Wind Load</a> and at least 16 lbs/ft².
+        <a href="windload.html">Wind Load</a> and at least 16 lb/ft².
         <strong>Eh</strong> = earthquake sideways and <strong>Ev</strong> = 0.2 × S<sub>DS</sub> × weight, up or down.
         Live, roof live and rain loads are zero for a cable tray.</p>
 
@@ -199,15 +199,15 @@
       <fieldset id="weights-fieldset">
         <legend><strong>Weight (D)</strong></legend>
         <div class="field-row">
-          <label for="tray-weight">Tray self-weight (lbs/ft)</label>
+          <label for="tray-weight">Tray self-weight (lb/ft)</label>
           <input type="number" id="tray-weight" data-base-unit="lb/ft" min="0" step="any" value="2.0"
                  aria-describedby="trayWeightHint" aria-required="true">
           <p id="trayWeightHint" class="field-hint">
-            From the maker's data. An empty ladder tray is typically 2 to 6 lbs/ft.
+            From the maker's data. An empty ladder tray is typically 2 to 6 lb/ft.
           </p>
         </div>
         <div class="field-row">
-          <label for="cable-weight">Cable load (lbs/ft)</label>
+          <label for="cable-weight">Cable load (lb/ft)</label>
           <input type="number" id="cable-weight" data-base-unit="lb/ft" min="0" step="any" value="12.0"
                  aria-describedby="cableWeightHint" aria-required="true">
           <p id="cableWeightHint" class="field-hint">
@@ -221,7 +221,7 @@
       <fieldset>
         <legend><strong>Snow (S)</strong></legend>
         <div class="field-row">
-          <label for="snow-load">Snow load on the tray (lbs/ft)</label>
+          <label for="snow-load">Snow load on the tray (lb/ft)</label>
           <input type="number" id="snow-load" data-base-unit="lbf/ft" min="0" step="any" value="0" aria-describedby="snowHint snow-suggestion">
           <p id="snowHint" class="field-hint">
             0 indoors and where it does not snow. Use strength-level loads: ASCE 7-22 ground snow loads are.
@@ -371,7 +371,7 @@
         <details class="structural-more">
           <summary>More seismic options</summary>
           <div class="field-row">
-            <label for="seismic-weight">Weight the earthquake moves, if not the dead load (lbs/ft)</label>
+            <label for="seismic-weight">Weight the earthquake moves, if not the dead load (lb/ft)</label>
             <input type="number" id="seismic-weight" data-base-unit="lb/ft" min="0" step="any" placeholder="Same as the dead load">
           </div>
           <div class="field-row" data-seismic-edition="ASCE 7-16">
@@ -443,7 +443,7 @@
           capacity for LRFD and the <strong>allowable</strong> capacity for ASD.
         </p>
         <div class="field-row">
-          <label for="vert-capacity">Vertical capacity (lbs/ft)</label>
+          <label for="vert-capacity">Vertical capacity (lb/ft)</label>
           <input type="number" id="vert-capacity" data-base-unit="lbf/ft" min="0" step="any"
                  placeholder="Optional" aria-describedby="vertCapHint">
           <p id="vertCapHint" class="field-hint">
@@ -451,7 +451,7 @@
           </p>
         </div>
         <div class="field-row">
-          <label for="lat-capacity">Lateral capacity (lbs/ft)</label>
+          <label for="lat-capacity">Lateral capacity (lb/ft)</label>
           <input type="number" id="lat-capacity" data-base-unit="lbf/ft" min="0" step="any" placeholder="Optional">
         </div>
       </fieldset>
@@ -462,10 +462,10 @@
       </div>
       </div>
       <div class="tool-columns__answer">
-      <div id="results" data-units-text="lbf/ft lbf ft psf in" role="region" aria-live="polite" aria-label="Load combination results" data-study-result="structuralCombinations"></div>
+      <div id="results" data-units-text="lbf/ft lbf ft psf in" role="region" data-say-result aria-label="Load combination results" data-study-result="structuralCombinations"></div>
       </div>
       </div>
-      <div id="schedule-results" data-units-text="lbf/ft lbf ft" role="region" aria-live="polite" aria-label="Load combination results for every tray" data-study-result="structuralCombinations"></div>
+      <div id="schedule-results" data-units-text="lbf/ft lbf ft" role="region" data-say-result aria-label="Load combination results for every tray" data-study-result="structuralCombinations"></div>
 
     </main>
   </div>

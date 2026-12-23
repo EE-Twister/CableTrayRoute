@@ -129,6 +129,8 @@ conductor arrangement, conduit geometry, and benchmark source is reconciled.
 The heat map and conduit temperatures come from a two-dimensional finite-difference solution
 of `k ∇²T = −q` (`thermalWorker.js`). Numerical details that matter for accuracy:
 
+- **Depth:** Cover Depth is to the top of the bank. Each conduit's center is deeper than that by the
+  space above the conduit and its radius.
 - **Heat conservation:** each conduit's loss is spread over the cells that represent it, so the
   total injected equals the cable loss at every resolution.
 - **Far-field boundaries:** the side and bottom edges are held at the analytic temperature of the

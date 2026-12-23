@@ -3,7 +3,7 @@ import {
   embodiedCO2e,
   GRID_EMISSION_FACTORS,
 } from '../../analysis/sustainabilityFootprint.mjs';
-import { getCables, getTrays, getEveryConduit, getStudies, getStudyAssessments, captureStudyRunContext } from '../../dataStore.mjs';
+import { getCables, getTrays, getEveryConduit, getStudies, getStudyAssessments, getStudyDependencySnapshots, getStudyProvenance, captureStudyRunContext } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
@@ -13,7 +13,7 @@ import { cableLengthFt, cableRunCount } from '../../analysis/cableScheduleFields
 import { aluminumDesign } from '../../analysis/sustainabilityAlternative.mjs';
 import { lossesOfRatedCable } from '../../analysis/sustainabilityLosses.mjs';
 import { footprintParts } from '../../analysis/answers/sustainabilityAnswer.mjs';
-import { clearFieldMessages, showFieldMessage } from '../components/fieldMessage.js';
+import { clearFieldMessages, showFieldMessage, showFieldMessages } from '../components/fieldMessage.js';
 import { mountStackedBars } from '../sizing/stackedBars.mjs';
 import { showStudyAnswer } from '../sizing/studyAnswerView.mjs';
 import { canShowItems, mountTypedItems } from '../sizing/typedItems.mjs';
@@ -141,8 +141,9 @@ document.addEventListener('DOMContentLoaded', () => {
   if (saved && saved._inputs) {
     restoreInputs(saved._inputs);
     // The result as it was saved. The answer says when the schedules have changed since.
-    const stored = saved._result?.embodied ? { ...saved, _bom: saved._bom || [] } : work(readInputs());
-    show(stored, { saved: true });
+    const inputs = saved._result?.embodied ? null : readInputs();
+    if (saved._result?.embodied) show({ ...saved, _bom: saved._bom || [] }, { saved: true });
+    else if (inputs) show(work(inputs), { saved: true });
   }
   showSource();
   showAlternative();
@@ -168,7 +169,12 @@ document.addEventListener('DOMContentLoaded', () => {
     clearFieldMessages(document.getElementById('sustainability-inputs'));
     const inputs = readInputs();
     if (!inputs) return;
-    const context = captureStudyRunContext('sustainabilityFootprint', { inputs, options: buildOptions(inputs) });
+    const context = captureStudyRunContext('sustainabilityFootprint', {
+      inputs,
+      options: buildOptions(inputs),
+      // A new run of the study that gave the losses puts this footprint out of date.
+      dependencies: inputs.lossesSource === 'study' && inputs.lossesKw > 0 ? getStudyDependencySnapshots('sustainabilityFootprint', getStudies(), getStudyProvenance(), ['iec60287']) : [],
+    });
     const stored = work(inputs);
     show(stored);
     // A quick sum of typed items must not take the place of the footprint of the project's schedules.
@@ -184,6 +190,18 @@ document.addEventListener('DOMContentLoaded', () => {
     const lossesSource = lossesSourceEl.value;
     let lossesKw = 0;
     let lossesNote = '';
+    /** @type {Array<[Element, string]>} a blank must not be worked out with a number that nobody sees */
+    const wrong = [];
+    const custom = gridRegionEl.value === 'custom';
+    const factor = customFactorEl.value.trim() ? Number(customFactorEl.value) : NaN;
+    if (custom && !(factor >= 0)) wrong.push([customFactorEl, 'Enter the grid factor in kg CO₂e/kWh, 0 or more.']);
+    const life = Number(projectLifeEl.value);
+    if (!(Number.isInteger(life) && life >= 1)) wrong.push([projectLifeEl, 'Enter the project life in whole years, 1 or more.']);
+    if (usesTyped()) wrong.push(...typedItems.problems());
+    if (altModeEl.value === 'typed') wrong.push(...altItems.problems());
+    const altLosses = document.getElementById('alt-losses-kw');
+    if (altModeEl.value !== 'none' && altLosses.value.trim() && !(Number(altLosses.value) >= 0)) wrong.push([altLosses, 'Enter the losses in kW, 0 or more, or leave it empty.']);
+    if (showFieldMessages(wrong)) return null;
 
     if (lossesSource === 'manual') {
       lossesKw = parseFloat(lossesKwEl.value);
@@ -207,12 +225,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     return {
       gridRegion:          gridRegionEl.value,
-      customGridFactor:    parseFloat(customFactorEl.value) || null,
+      customGridFactor:    Number.isFinite(factor) ? factor : null,
       customGridSource:    customSourceEl.value.trim(),
       customGridSourceDate: customSourceDateEl.value,
       customGridSourceUrl: customSourceUrlEl.value.trim(),
       customGridGeography: customGeographyEl.value.trim(),
-      projectLifeYears:    parseInt(projectLifeEl.value, 10) || 25,
+      projectLifeYears:    life,
       lossesSource,
       lossesKw,
       ...(lossesNote ? { lossesNote } : {}),
@@ -287,9 +305,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const study = getStudies().iec60287;
     const id = String(study?.projectLink?.scopeValue || '').replace(/^circuit:/, '');
     const cable = id ? getCables().find(row => [row.id, row.tag, row.name].some(name => String(name ?? '') === id)) : null;
-    return lossesOfRatedCable(study, cable ? {
+    const found = lossesOfRatedCable(study, cable ? {
       tag: cable.tag || cable.name || cable.id, lengthFt: cableLengthFt(cable), sets: cableRunCount(cable), phases: cable.phases ?? cable.operating_phases,
     } : {});
+    const old = found.kw !== null && getStudyAssessments().iec60287?.freshness === 'stale';
+    return old ? { ...found, text: `${found.text} That study is out of date. Run it again first.` } : found;
   }
 
   // ── Rendering ─────────────────────────────────────────────────────────────

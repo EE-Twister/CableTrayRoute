@@ -1,6 +1,6 @@
 /** The bus duct on its hangers, with a cut through the bars, drawn from the page's inputs. */
 import { dimension, part } from '../components/sketchParts.mjs';
-import { at, label, line, rect } from '../components/svgKit.mjs';
+import { at, fitText, label, line, rect } from '../components/svgKit.mjs';
 import { measured } from './sketchFields.mjs';
 
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -40,8 +40,8 @@ export const busDuctSketch = {
           part('spacing', [-1, 0, 1].map(side => rect(middle + side * gap - 5, cut, 10, 40, /^Al/i.test(material.value ?? '') ? 'sk-aluminum' : 'sk-copper'))),
           dimension({ field: 'spacing', x1: middle, y1: cut, x2: middle + gap, y2: cut, offset: -10, text: spacing.text })),
         part('material', label(middle - gap - 5, cut + 58, /^Al/i.test(material.value ?? '') ? 'Aluminum bars' : 'Copper bars')),
-        part('current', label(middle + gap + 24, cut + 12, current.text, { bold: true })),
-        fault.text ? part('fault', label(middle + gap + 24, cut + 32, `fault ${fault.text}`)) : null,
+        part('current', label(middle + gap + 24, cut + 12, fitText(current.text, width - middle - gap - 28, undefined, true), { bold: true })),
+        fault.text ? part('fault', label(middle + gap + 24, cut + 32, fitText(`fault ${fault.text}`, width - middle - gap - 28))) : null,
       ],
     };
   },

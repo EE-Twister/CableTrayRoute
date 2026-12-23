@@ -371,8 +371,8 @@
     height: 1.75rem;
     border-radius: 999px;
     background:
-        radial-gradient(circle at 32% 28%, rgba(255,255,255,0.34), transparent 34%),
-        linear-gradient(135deg, color-mix(in srgb, var(--avatar-bg) 78%, #ffffff 22%), var(--avatar-bg));
+        radial-gradient(circle at 32% 28%, rgba(255,255,255,0.05), transparent 34%),
+        linear-gradient(135deg, color-mix(in srgb, var(--avatar-bg) 90%, #000000), color-mix(in srgb, var(--avatar-bg) 70%, #000000));
     color: #ffffff;
     font-size: 0.72rem;
     font-weight: 800;
@@ -1098,6 +1098,7 @@ body.theme-high-contrast .project-sync-status:not(.project-sync-status--saved, .
         &:hover {
             background: color-mix(in srgb, var(--color-primary) 8%, transparent);
             border-color: var(--color-primary);
+            color: var(--color-accent-strong);
             text-decoration: none;
         }
     }

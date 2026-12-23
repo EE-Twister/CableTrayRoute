@@ -1,11 +1,13 @@
 import { buildLoadFlowModel } from '../analysis/loadFlowModel.js';
 import { runLoadFlow } from '../analysis/loadFlow.js';
+import { unusedSourceNotes } from '../analysis/unusedSources.mjs';
 import { renderLoadFlowResultsHtml } from '../analysis/loadFlowResultsRenderer.js';
 import { busStatusLabel, isUnsolvedBus, isUsableLoadFlowResult } from '../analysis/loadFlowBusStatus.mjs';
 import { getCables, getOneLine, getStudies, getStudyAssessments, getStudyProvenance, captureStudyRunContext, saveStudyResult } from '../dataStore.mjs';
 import { downloadPDF } from '../reports/reporting.mjs';
 import { studyLifecycleMetadataRows } from '../analysis/studyExportMetadata.mjs';
 import { isStudyResultCurrent } from '../analysis/studyResultContext.mjs';
+import { staleResultWords } from '../analysis/studyResultReadiness.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
 import { describeStudyAnswer } from '../analysis/studyAnswers.mjs';
 import '../analysis/answers/network.mjs';
@@ -47,6 +49,7 @@ export function validateLoadFlowModel(model) {
   buses.filter(bus => bus?.id && !connected.has(bus.id) && !bus.deEnergized).forEach(bus => {
     errors.push(`Bus ${bus.displayLabel || bus.label || bus.id} is isolated.`);
   });
+  warnings.push(...unusedSourceNotes(model));
   // A bus behind an open device is a valid operating condition; the result lists it as de-energized.
   const dead = buses.filter(bus => bus?.deEnergized).map(bus => bus.displayLabel || bus.label || bus.id);
   if (dead.length) warnings.push(`No closed path from a source reaches ${dead.join(', ')}; the study will list ${dead.length === 1 ? 'it' : 'them'} as de-energized.`);
@@ -201,7 +204,7 @@ if (typeof document !== 'undefined') {
     const cables = typed ? [] : getCables();
     const usable = isUsableLoadFlowResult(result);
     output.innerHTML = `<div id="loadflow-answer"></div>${usable ? '<section class="study-picture"><h3>Where in the network</h3><div id="loadflow-picture"></div><p class="field-hint">Each bus shows its voltage, and the line that feeds it shows the current and the share of the rating. ✓ is within 3% of normal, ! is 3 to 5% off, ✕ is more than 5% off.</p></section>' : ''}
-      ${renderLoadFlowResultsHtml(result, { stale, cables, typed })}`;
+      ${renderLoadFlowResultsHtml(result, { stale, ...(stale ? { staleWord: staleResultWords(assessment).headline } : {}), cables, typed })}`;
     if (!usable) return;
     const branches = branchLoadings(result, { cables, typed });
     const own = describeStudyAnswer('loadFlow', result, { assessment });

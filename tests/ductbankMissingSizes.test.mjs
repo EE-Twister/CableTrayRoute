@@ -66,7 +66,7 @@ describe('finite-difference ampacity', () => {
     assert.ok(Number.isNaN(amps), `${amps}`);
     // So the page asks for the worker under its own version.
     const page = fs.readFileSync(new URL('../src/pages/ductbankroute.js', import.meta.url), 'utf8');
-    assert.match(page, /'thermalWorker\.js\?v=3'/);
+    assert.match(page, /'thermalWorker\.js\?v=4'/);
   });
 
   const R = Math.sqrt(12.554 / Math.PI);

@@ -1,3 +1,4 @@
+import { loadKva } from '../panel-schedule/loadKva.js';
 import { isUnknownSource, kwFromHorsepower, linkHorsepower, renderLoadInsights } from '../loadListInsights.js';
 import * as dataStore from '../../dataStore.mjs';
 import { escapeHtml as escapeAttr, escapeHtml } from '../htmlUtils.mjs';
@@ -98,13 +99,14 @@ const currentNote = load => (enteredPowerFactor(load) === null
 export function aggregateLoadsBySource(loads) {
   return loads.reduce((acc, load) => {
     const src = load.source || '';
-    const { kva, demandKw, demandKva } = calculateDerived(load);
+    // Worked out like the rows above the summary, not taken from what an older version saved on them.
+    const { connected, demand, demandKw } = loadKva(load);
     const kW = parseFloat(load.kw) || 0;
     if (!acc[src]) acc[src] = { kW: 0, kVA: 0, demandKW: 0, demandKVA: 0 };
     acc[src].kW += kW;
-    acc[src].kVA += parseFloat(load.kva) || kva;
-    acc[src].demandKW += parseFloat(load.demandKw) || demandKw;
-    acc[src].demandKVA += parseFloat(load.demandKva) || demandKva;
+    acc[src].kVA += connected || 0;
+    acc[src].demandKW += demandKw || 0;
+    acc[src].demandKVA += demand || 0;
     return acc;
   }, {});
 }

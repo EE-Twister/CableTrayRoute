@@ -4,6 +4,7 @@ import * as dataStore from '../../dataStore.mjs';
 import { isBrowserKeeping } from '../keptDraft.mjs';
 import { readOncePerDraw } from '../readOncePerDraw.mjs';
 import { preliminaryMotorNotice, withCableReviewNotice } from '../design-synthesis/preliminaryProjectNotice.mjs';
+import { shownCableLength, shownCableLengthNote } from '../cable-schedule/shownLength.mjs';
 import { createTable, NOT_SET_LABEL, readSheetRow, STORAGE_KEYS } from '../../tableUtils.mjs';
 import { openModal, showAlertModal } from '../components/modal.js';
 import '../components/cableScheduleLinksBoot.js';
@@ -11,6 +12,7 @@ import { confirmProjectEntityDeletion } from '../components/projectDeletionRevie
 import { start as startTour } from '../../tour.js';
 import {
   applyCableImport,
+  cableHasRoutingCoordinates,
   getCableEndpointOptions,
   previewCableImport,
   summarizeCableWorkflow
@@ -225,6 +227,7 @@ async function initCableSchedule() {
   }
 
   const columns = createCableScheduleColumns({ getEquipmentOptions: readOncePerDraw(getEquipmentOptions), getRacewayOptions: readOncePerDraw(getRacewayOptions), getPanelOptions: readOncePerDraw(getPanelOptions) });
+  Object.assign(columns.find(column => column.key === 'length'), { shownValue: shownCableLength, shownNote: shownCableLengthNote });
 
   const {
     excludedKeys: TYPICAL_EXCLUDED_KEYS,
@@ -725,7 +728,7 @@ async function initCableSchedule() {
     }
     if (col.baseUnit) field.dataset.baseUnit = col.baseUnit;
     field.name = col.key;
-    const val = rowData[col.key];
+    const val = col.shownValue ? col.shownValue(rowData) : rowData[col.key];
     if (col.multiple) {
       const values = Array.isArray(val) ? val : (val ? [val] : []);
       values.filter(v => v !== undefined && v !== null && v !== '').forEach(v => {
@@ -1898,7 +1901,7 @@ async function initCableSchedule() {
       if (Array.isArray(value)) return value.filter(Boolean).length > 0;
       return `${value || ''}`.trim() !== '';
     }
-    const value = `${row[key] ?? ''}`.trim();
+    const value = `${(key === 'length' ? shownCableLength(row) : row[key]) ?? ''}`.trim();
     if (key === 'length') return value !== '' && Number.isFinite(Number(value)) && Number(value) > 0;
     return value !== '';
   }
@@ -2042,12 +2045,17 @@ async function initCableSchedule() {
       return;
     }
     if (invalidRows) {
-      validationSummary.textContent = `${invalidRows} cable${invalidRows === 1 ? '' : 's'} need required fields before saving or exporting. Power cables also require EGC size and OCPD rating.`;
+      validationSummary.textContent = `${invalidRows} ${invalidRows === 1 ? 'cable still lacks' : 'cables still lack'} a required field, marked in the table: Tag, From Tag, To Tag, Conductor Size or Length, and for a power cable also EGC Size or OCPD Rating.`;
       validationSummary.classList.add('is-warning');
     } else {
       validationSummary.textContent = 'Required fields are complete.';
       validationSummary.classList.add('is-success');
     }
+  }
+
+  /** Says what was done with the schedule. The summary goes on to name what is still missing. */
+  function reportDone(done) {
+    if (validationSummary) validationSummary.textContent = `${done} ${validationSummary.textContent}`.trim();
   }
 
   function validateRow(tr, options = {}){
@@ -2221,18 +2229,17 @@ async function initCableSchedule() {
     onSave:() => {
       scheduleEdits.flush();
       validationActive = true;
-      if (!validateAllRows({ showAll: true })) {
-        showAlertModal('Schedule Fields Missing', 'Complete Tag, From Tag, To Tag, Conductor Size, and Length before saving. Power cables also need an EGC Size and OCPD Rating. Raceway assignments can be completed later for routing.');
-        markUnsaved();
-        return;
-      }
+      // A half-finished schedule is saved as well, and the summary says what is still missing.
+      validateAllRows({ showAll: true });
       markSaved();
       tableData = table.getData();
       dataStore.setCables(tableData); // persist only when user saves
       // Log first so the saved version includes the entries (else Save shows "Unsaved changes").
       flushEditLog();
       recordCableChange('Saved schedule', `${tableData.length} cable${tableData.length === 1 ? '' : 's'} saved`);
-      dataStore.saveProject(projectId);
+      const saved = dataStore.saveProject(projectId);
+      // A save that another tab stopped has a message of its own.
+      reportDone(saved ? 'Saved.' : dataStore.hasNamedProjectContext() ? '' : 'Kept in this browser.');
     }
   });
   tableInstance = table;
@@ -2301,18 +2308,6 @@ async function initCableSchedule() {
   if (table.tbody) {
     table.tbody.addEventListener('focusout', e => markRequiredFieldTouched(e.target));
     table.tbody.addEventListener('change', e => markRequiredFieldTouched(e.target));
-  }
-
-  const saveScheduleBtn = document.getElementById('save-schedule-btn');
-  if (saveScheduleBtn) {
-    saveScheduleBtn.addEventListener('click', e => {
-      validationActive = true;
-      if (!validateAllRows({ showAll: true })) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        showAlertModal('Required Fields Missing', 'Complete Tag, From/To, Conductor Size, and Length before saving. Power cables also need an EGC Size and OCPD Rating. Raceway assignments can be completed later for routing.');
-      }
-    }, { capture: true });
   }
 
   const openNewCableEditor = templateValues => {
@@ -3202,10 +3197,7 @@ async function initCableSchedule() {
   table.exportXlsx = function(){
     validationActive = true;
     const mode = getReportMode();
-    if(mode !== 'missing-data' && !validateAllRows({ showAll: true })){
-      showAlertModal('Required Fields Missing', 'Complete Tag, From/To, Conductor Size, and Length before exporting. Power cables also need an EGC Size and OCPD Rating. Assign raceways before exporting a routing-ready report.');
-      return;
-    }
+    validateAllRows({ showAll: true });
     exportCableReport(mode);
   };
 
@@ -3220,32 +3212,24 @@ async function initCableSchedule() {
   if (autoRouteAllBtn) {
     autoRouteAllBtn.addEventListener('click', () => {
       const cables = getCableSchedule();
-      const routable = cables.filter(c => {
-        const hasStart = (parseFloat(c.start_x) || parseFloat(c.start_y) || parseFloat(c.start_z));
-        const hasEnd   = (parseFloat(c.end_x)   || parseFloat(c.end_y)   || parseFloat(c.end_z));
-        return hasStart && hasEnd;
-      });
-      const unroutable = cables.length - routable.length;
-
       if (cables.length === 0) {
         showAlertModal('No Cables', 'Add cables to the schedule before routing.');
         return;
       }
-
-      const body = `${routable.length} cable${routable.length !== 1 ? 's' : ''} with ` +
-        `start and end coordinates will be routed automatically.` +
-        (unroutable > 0
-          ? ` ${unroutable} cable${unroutable !== 1 ? 's' : ''} without coordinates will be skipped.`
-          : '') +
-        '\n\nOpen the Optimal Route tool and start routing?';
+      const routable = cables.filter(cableHasRoutingCoordinates).length;
+      const others = cables.length - routable;
+      const body = [
+        routable ? `${routable} cable${routable === 1 ? ' has a start and an end' : 's have a start and an end'} point and can be routed there.` : 'No cable has a start and an end point yet.',
+        others && routable ? `${others} without them ${others === 1 ? 'is' : 'are'} left out until the points are entered.` : ''
+      ].filter(Boolean).join(' ');
 
       openModal({
         title: 'Route All Cables',
         description: body,
         primaryText: 'Open Optimal Route →',
         secondaryText: 'Cancel',
-        onPrimary: () => {
-          window.location.href = 'optimalRoute.html?autoRoute=1';
+        onSubmit: () => {
+          window.location.href = 'optimalRoute.html';
         },
       });
     });

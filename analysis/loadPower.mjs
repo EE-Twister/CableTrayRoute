@@ -10,6 +10,7 @@
  * Current here is at full load. The load factor only lowers `runningKw`, because a cable has to carry the motor at
  * full load, whatever its average.
  */
+import { withoutThousandsMarks } from '../utils/numberText.mjs';
 import { currentPhaseBasis } from '../utils/cablePhases.js';
 import { enteredVoltage, readSystemVoltage } from './systemVoltage.mjs';
 
@@ -35,7 +36,7 @@ const CURRENT_FIELDS = ['amps', 'currentA', 'load_current', 'est_load'];
 /** @param {any} value @returns {number|null} */
 function number(value) {
   if (value === null || value === undefined || String(value).trim() === '') return null;
-  const parsed = Number.parseFloat(String(value).replace(/,(?=\d{3}(?!\d))/g, ''));
+  const parsed = Number.parseFloat(withoutThousandsMarks(value));
   return Number.isFinite(parsed) ? parsed : null;
 }
 

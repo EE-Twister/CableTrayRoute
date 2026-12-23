@@ -1,10 +1,11 @@
 // @ts-check
 /** What the DER interconnection screening says: which of the six checks fails, and how near the others are to their limits. */
 import { harmonicLimitPct } from '../derInterconnect.mjs';
+import { orderName as ordinal } from '../resonanceRisk.mjs';
 import { numberOrNull, tidyNumber, withUnit } from '../answerModel.mjs';
 
 /** @param {number} order */
-const orderName = order => `${order}${{ 1: 'st', 2: 'nd', 3: 'rd' }[order % 100 > 10 && order % 100 < 14 ? 0 : order % 10] || 'th'} harmonic`;
+const orderName = order => `${ordinal(order)} harmonic`;
 
 /**
  * The six checks of a saved record, the failed ones first and then the ones nearest to their limit. `spare` is what is left up
@@ -29,7 +30,7 @@ export function derChecks(saved) {
     };
   };
   // Of the total and the single orders, the one that uses most of its limit.
-  const orders = (inputs.individual_harmonics || []).map(item => ({ order: Number(item.order), pct: Number(item.pct), limit: harmonicLimitPct(item.order) })).filter(item => item.limit !== null && Number.isFinite(item.pct));
+  const orders = (inputs.individual_harmonics || []).filter(item => numberOrNull(item.pct) !== null).map(item => ({ order: Number(item.order), pct: Number(item.pct), limit: harmonicLimitPct(item.order) })).filter(item => item.limit !== null && Number.isFinite(item.pct));
   const worstOrder = orders.sort((a, b) => b.pct / Number(b.limit) - a.pct / Number(a.limit))[0];
   const byOrder = worstOrder && worstOrder.pct / Number(worstOrder.limit) > harmonics.thd_pct / harmonics.thd_limit_pct;
   const [harmonicValue, harmonicLimit, harmonicItem] = byOrder ? [worstOrder.pct, Number(worstOrder.limit), orderName(worstOrder.order)] : [harmonics.thd_pct, harmonics.thd_limit_pct, 'total'];
@@ -83,11 +84,14 @@ export function describeDerInterconnect(saved) {
   const place = saved.inputs?.der_label ? ` ${saved.inputs.der_label}:` : '';
   const against = check => `${check.name}: ${check.value}, and the limit is ${check.limit}.`;
   const volts = saved.result.pcc_voltage;
+  const orders = saved.inputs?.individual_harmonics || [];
+  const blank = orders.filter(item => numberOrNull(item.pct) === null);
   return {
     status: failed.length ? 'fail' : undefined,
     headline: failed.length
       ? `Screening:${place} ${failed.length} of 6 checks ${failed.length === 1 ? 'fails' : 'fail'}. ${against(failed[0])}`
       : `Screening:${place} all 6 checks pass. Nearest to its limit is ${checks[0].name.toLowerCase()}, at ${checks[0].value}.`,
+    ...(blank.length ? { coverage: { done: orders.length - blank.length, total: orders.length, unit: 'harmonic orders', missed: blank.map(item => ({ label: orderName(Number(item.order)), reason: 'left blank' })) } } : {}),
     measures: checks.map(({ pass, measure }) => ({ ...measure, ...(pass ? {} : { status: /** @type {'fail'} */ ('fail') }) })),
     meaning: [
       ...failed.slice(0, 3).map(check => REMEDIES[/** @type {keyof typeof REMEDIES} */ (check.key)]),

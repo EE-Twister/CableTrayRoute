@@ -1,7 +1,4 @@
-import {
-  DEFAULT_PANEL_CIRCUIT_COUNT,
-  MAX_PANEL_CIRCUITS
-} from "./panelModel.js";
+import { DEFAULT_PANEL_CIRCUIT_COUNT, MAX_PANEL_CIRCUITS, isOnPanel } from "./panelModel.js";
 import {
   computeBreakerSpan,
   getMaxBranchPoleCount,
@@ -302,7 +299,7 @@ export function initializeLayoutFromLoads(panel, panelId, loads, circuitCount) {
   if (layout.some(entry => entry)) return false;
   let changed = false;
   loads.forEach(load => {
-    if (load.panelId !== panelId) return;
+    if (!isOnPanel(load, panelId)) return;
     const span = getLoadBreakerSpan(load, panel, circuitCount);
     if (!span.length) return;
     const start = span[0];
@@ -324,7 +321,7 @@ export function sanitizeDcLoadBreakerPoles(loads, panel, panelId) {
   if (!panel || getPanelSystem(panel) !== "dc") return false;
   let mutated = false;
   loads.forEach(load => {
-    if (!load || load.panelId !== panelId) return;
+    if (!load || !isOnPanel(load, panelId)) return;
     const parsed = parsePositiveInt(load.breakerPoles);
     if (parsed && parsed > 2) {
       load.breakerPoles = 2;

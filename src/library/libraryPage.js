@@ -12,6 +12,7 @@ import {
 import { createProtectiveDeviceCatalogLoader } from '../protectiveDevices/catalogLoader.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
 import { nameTableControls } from '../components/tableControlNames.mjs';
+import { iconKeyProblem, iconRows, iconsFromRows, readComponentText, readIconText } from './libraryText.mjs';
 
 const protectiveDeviceCatalog = createProtectiveDeviceCatalogLoader();
 const PROTECTIVE_DEVICE_RENDER_LIMIT = 200;
@@ -281,8 +282,15 @@ async function teamLibraryPublish(data, baseVersion, releaseNotes) {
 const structuredState = {
   components: [],
   categories: [],
-  icons: {},
+  /** @type {import('./libraryText.mjs').IconRow[]} */
+  iconRows: [],
 };
+/** Schema text that can't be read yet, by component. The component keeps its last good schema until it can. */
+const unreadSchemas = new WeakMap();
+/** Connection points that a component had as a list of places, so that clearing the box brings them back. */
+const placedPorts = new WeakMap();
+/** What the raw text boxes said when the lists were last filled from them, or they from the lists. */
+const syncedText = { components: '', icons: '' };
 
 function renderValidationErrors(errors) {
   const filtered = Array.isArray(errors) ? errors : [];
@@ -330,14 +338,23 @@ function syncTextareasFromStructured() {
     categories: structuredState.categories,
     components: structuredState.components,
   }, null, 2);
-  iconArea.value = JSON.stringify(structuredState.icons, null, 2);
+  iconArea.value = JSON.stringify(iconsFromRows(structuredState.iconRows), null, 2);
+  syncedText.components = compArea.value;
+  syncedText.icons = iconArea.value;
+  showTextProblem('');
+}
+
+function showTextProblem(problem) {
+  const line = document.getElementById('library-text-problem');
+  line.textContent = problem;
+  line.hidden = !problem;
 }
 
 function getStructuredPayload() {
   return {
     categories: [...structuredState.categories],
     components: structuredState.components.map((component) => cloneJsonValue(component) || {}),
-    icons: { ...structuredState.icons },
+    icons: iconsFromRows(structuredState.iconRows),
   };
 }
 
@@ -363,8 +380,8 @@ function renderCategoriesGrid() {
 function renderIconsGrid() {
   const body = document.getElementById('icons-grid-body');
   body.innerHTML = '';
-  Object.entries(structuredState.icons).forEach(([key, path], index) => {
-    const keyHint = !key ? 'Required.' : '';
+  structuredState.iconRows.forEach(({ key, path }, index) => {
+    const keyHint = iconKeyProblem(structuredState.iconRows, index);
     const pathHint = !path ? 'Required.' : '';
     const tr = document.createElement('tr');
     tr.innerHTML = `
@@ -386,7 +403,9 @@ function renderIconsGrid() {
 function componentHint(component, field) {
   if (field === 'subtype' && !component.subtype) return 'Required.';
   if (field === 'label' && !component.label) return 'Required.';
-  if (field === 'ports' && Object.hasOwn(component, 'ports') && !Number.isFinite(component.ports)) return 'Must be a number.';
+  // A list of places is a valid way to give the connection points, so it is no error.
+  if (field === 'ports' && Object.hasOwn(component, 'ports') && !Array.isArray(component.ports) && !Number.isFinite(component.ports)) return 'Must be a number.';
+  if (field === 'schema' && unreadSchemas.has(component)) return 'This text can\'t be read yet. The last good version is kept until it can.';
   if (field === 'schema' && (typeof component.schema !== 'object' || component.schema === null || Array.isArray(component.schema))) {
     return 'Must be a JSON object.';
   }
@@ -416,11 +435,11 @@ function renderComponentsGrid() {
         <span class="field-hint"></span>
       </td>
       <td>
-        <input data-kind="component-ports" data-index="${index}" value="${escapeHtml(Number.isFinite(component.ports) ? component.ports : '')}">
+        <input data-kind="component-ports" data-index="${index}" value="${escapeHtml(Number.isFinite(component.ports) ? component.ports : '')}"${Array.isArray(component.ports) ? ` placeholder="${component.ports.length} placed"` : ''}>
         <span class="field-hint">${escapeHtml(componentHint(component, 'ports'))}</span>
       </td>
       <td>
-        <textarea data-kind="component-schema" data-index="${index}">${escapeHtml(JSON.stringify(component.schema ?? {}, null, 2))}</textarea>
+        <textarea data-kind="component-schema" data-index="${index}">${escapeHtml(unreadSchemas.get(component) ?? JSON.stringify(component.schema ?? {}, null, 2))}</textarea>
         <span class="field-hint">${escapeHtml(componentHint(component, 'schema'))}</span>
       </td>
       <td><button type="button" data-action="delete-component" data-index="${index}">Delete</button></td>
@@ -448,22 +467,23 @@ function updateInlineHints() {
     if (span) span.textContent = hint;
   });
   document.querySelectorAll('#icons-grid-body tr').forEach((row, index) => {
-    const [key, path] = Object.entries(structuredState.icons)[index] || ['', ''];
+    const { path } = structuredState.iconRows[index] || { path: '' };
     const hints = row.querySelectorAll('.field-hint');
-    if (hints[0]) hints[0].textContent = key ? '' : 'Required.';
+    if (hints[0]) hints[0].textContent = iconKeyProblem(structuredState.iconRows, index);
     if (hints[1]) hints[1].textContent = path ? '' : 'Required.';
   });
 }
 
-function renderStructuredEditors() {
+function renderStructuredEditors({ keepText = false } = {}) {
   renderComponentsGrid();
   renderCategoriesGrid();
   renderIconsGrid();
   updateInlineHints();
-  syncTextareasFromStructured();
+  // Text that somebody is typing isn't written over.
+  if (!keepText) syncTextareasFromStructured();
 }
 
-function hydrateStructuredState(data, iconsValue) {
+function hydrateStructuredState(data, iconsValue, options = {}) {
   const parsedComponents = Array.isArray(data)
     ? data
     : Array.isArray(data.components)
@@ -488,19 +508,39 @@ function hydrateStructuredState(data, iconsValue) {
     return normalized;
   });
   structuredState.categories = parsedCategories.map((value) => String(value ?? ''));
-  structuredState.icons = Object.fromEntries(
-    Object.entries(parsedIcons || {}).map(([k, v]) => [k, String(v ?? '')]),
-  );
-  renderStructuredEditors();
+  structuredState.iconRows = iconRows(parsedIcons);
+  renderStructuredEditors(options);
 }
 
+/**
+ * Fill the lists from the raw text. Text that can't be read leaves the lists as they were and says where it stops.
+ * @returns {string} the problem, or '' when all of it was read
+ */
 function syncStructuredFromTextareas() {
   const compArea = document.getElementById('component-text');
   const iconArea = document.getElementById('icon-text');
-  const data = parseJsonSafe(compArea.value, { categories: [], components: [] });
-  const icons = parseJsonSafe(iconArea.value, {});
-  hydrateStructuredState(data, icons);
-  updateInlineHints();
+  if (compArea.value === syncedText.components && iconArea.value === syncedText.icons) {
+    showTextProblem('');
+    return '';
+  }
+  const components = readComponentText(compArea.value);
+  const icons = readIconText(iconArea.value);
+  const problem = components.problem || icons.problem;
+  showTextProblem(problem);
+  if (problem) return problem;
+  hydrateStructuredState(components.data, icons.data, { keepText: true });
+  syncedText.components = compArea.value;
+  syncedText.icons = iconArea.value;
+  return '';
+}
+
+/** Everything that would be lost or stored wrongly if the library were written now. */
+function readTypedLibrary() {
+  const problem = syncStructuredFromTextareas()
+    || (structuredState.components.some(component => unreadSchemas.has(component)) ? 'A schema in the Components Grid can\'t be read. Correct it first.' : '')
+    || (structuredState.iconRows.some((_row, index) => iconKeyProblem(structuredState.iconRows, index)) ? 'Every icon needs a name of its own. Correct the marked rows of the Icons Mapping first.' : '');
+  if (problem) throw new Error(problem);
+  return getStructuredPayload();
 }
 
 // -------------------------------------------------------------------------
@@ -583,8 +623,7 @@ async function loadFromLocal() {
 async function saveComponents() {
   const versionInput = document.getElementById('library-version');
   try {
-    syncStructuredFromTextareas();
-    const { categories, components, icons } = getStructuredPayload();
+    const { categories, components, icons } = readTypedLibrary();
     const isValid = await validateLibraryForPersistence({ categories, components, icons });
     if (!isValid) return;
     const version = versionInput.value.trim() || 'user';
@@ -621,8 +660,8 @@ async function saveComponents() {
     }
 
     await showAlertModal('Saved', 'Component library saved successfully.');
-  } catch {
-    await showAlertModal('Invalid JSON', 'Please check your JSON syntax and try again.');
+  } catch (error) {
+    await showAlertModal('Not Ready', error?.message || 'Please check the library text and try again.');
   }
 }
 
@@ -632,8 +671,7 @@ async function saveComponents() {
 async function downloadComponents() {
   const versionInput = document.getElementById('library-version');
   try {
-    syncStructuredFromTextareas();
-    const { categories, components, icons } = getStructuredPayload();
+    const { categories, components, icons } = readTypedLibrary();
     const version = versionInput.value.trim() || 'user';
     const blob = new Blob([
       JSON.stringify({ version, categories, components, icons }, null, 2),
@@ -645,8 +683,8 @@ async function downloadComponents() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(a.href);
-  } catch {
-    await showAlertModal('Invalid JSON', 'Please check your JSON syntax and try again.');
+  } catch (error) {
+    await showAlertModal('Not Ready', error?.message || 'Please check the library text and try again.');
   }
 }
 
@@ -959,8 +997,7 @@ async function handleCloudSave() {
     return;
   }
   try {
-    syncStructuredFromTextareas();
-    const { categories, components, icons } = getStructuredPayload();
+    const { categories, components, icons } = readTypedLibrary();
     const isValid = await validateLibraryForPersistence({ categories, components, icons });
     if (!isValid) return;
     setStatus('pending', '⟳ Saving…');
@@ -991,8 +1028,8 @@ async function handleCloudSave() {
       setStatus('offline', '⚠ Cloud save failed');
       await showAlertModal('Cloud Save Failed', saved?.saveError || 'Could not save to cloud. Check your connection or log in again.');
     }
-  } catch {
-    await showAlertModal('Invalid JSON', 'Please check your JSON syntax and try again.');
+  } catch (error) {
+    await showAlertModal('Not Ready', error?.message || 'Please check the library text and try again.');
   }
 }
 
@@ -1148,8 +1185,7 @@ async function handleTeamPublish() {
     return;
   }
   try {
-    syncStructuredFromTextareas();
-    const payload = getStructuredPayload();
+    const payload = readTypedLibrary();
     if (!await validateLibraryForPersistence(payload)) return;
     const releaseRequest = await requestTeamReleaseNotes();
     if (!releaseRequest) return;
@@ -1173,8 +1209,8 @@ async function handleTeamPublish() {
       published.unchanged ? 'Team Release Unchanged' : 'Team Release Published',
       published.unchanged ? 'The approved library already matches these contents.' : 'The new approved library release is available to every signed-in user.',
     );
-  } catch {
-    await showAlertModal('Invalid JSON', 'Please check your JSON syntax and try again.');
+  } catch (error) {
+    await showAlertModal('Not Ready', error?.message || 'Please check the library text and try again.');
   }
 }
 
@@ -1355,8 +1391,10 @@ document.getElementById('cloud-share-btn').addEventListener('click', handleCloud
 document.getElementById('cloud-import-btn').addEventListener('click', handleCloudImport);
 document.getElementById('team-load-btn').addEventListener('click', handleTeamLoad);
 document.getElementById('team-publish-btn').addEventListener('click', handleTeamPublish);
-document.getElementById('component-text').addEventListener('input', syncStructuredFromTextareas);
-document.getElementById('icon-text').addEventListener('input', syncStructuredFromTextareas);
+['component-text', 'icon-text'].forEach(id => document.getElementById(id).addEventListener('input', () => {
+  syncStructuredFromTextareas();
+  setStatus('pending', '⟳ Unsaved');
+}));
 document.getElementById('add-component-row').addEventListener('click', () => {
   structuredState.components.push({
     subtype: '',
@@ -1373,7 +1411,9 @@ document.getElementById('add-category-row').addEventListener('click', () => {
   setStatus('pending', '⟳ Unsaved');
 });
 document.getElementById('add-icon-row').addEventListener('click', () => {
-  structuredState.icons[`new-icon-${Object.keys(structuredState.icons).length + 1}`] = '';
+  let number = structuredState.iconRows.length + 1;
+  while (structuredState.iconRows.some(row => row.key === `new-icon-${number}`)) number += 1;
+  structuredState.iconRows.push({ key: `new-icon-${number}`, path: '' });
   renderStructuredEditors();
   setStatus('pending', '⟳ Unsaved');
 });
@@ -1399,32 +1439,29 @@ document.getElementById('structured-library-editor').addEventListener('input', (
   if (kind === 'component-icon') structuredState.components[index].icon = target.value.trim();
   if (kind === 'component-ports') {
     const value = target.value.trim();
+    const component = structuredState.components[index];
+    if (Array.isArray(component.ports)) placedPorts.set(component, component.ports);
     if (value === '') {
-      delete structuredState.components[index].ports;
+      if (placedPorts.has(component)) component.ports = placedPorts.get(component);
+      else delete component.ports;
     } else {
       const parsed = Number(value);
-      structuredState.components[index].ports = Number.isFinite(parsed) ? parsed : value;
+      component.ports = Number.isFinite(parsed) ? parsed : value;
     }
   }
   if (kind === 'component-schema') {
     const parsed = parseJsonSafe(target.value, null);
-    structuredState.components[index].schema = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
-  }
-  if (kind === 'icon-key' || kind === 'icon-path') {
-    const entries = Object.entries(structuredState.icons);
-    const row = entries[index];
-    if (row) {
-      const [currentKey, currentPath] = row;
-      if (kind === 'icon-key') {
-        const nextIcons = Object.fromEntries(entries);
-        delete nextIcons[currentKey];
-        nextIcons[target.value.trim()] = currentPath;
-        structuredState.icons = nextIcons;
-      } else {
-        structuredState.icons[currentKey] = target.value.trim();
-      }
+    const component = structuredState.components[index];
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      component.schema = parsed;
+      unreadSchemas.delete(component);
+    } else {
+      unreadSchemas.set(component, target.value);
     }
   }
+  // The row stays the same row while its name is typed, so no other icon is touched.
+  if (kind === 'icon-key') structuredState.iconRows[index].key = target.value.trim();
+  if (kind === 'icon-path') structuredState.iconRows[index].path = target.value.trim();
   syncTextareasFromStructured();
   updateInlineHints();
   setStatus('pending', '⟳ Unsaved');
@@ -1437,10 +1474,7 @@ document.getElementById('structured-library-editor').addEventListener('click', (
   const action = target.dataset.action;
   if (action === 'delete-component') structuredState.components.splice(index, 1);
   if (action === 'delete-category') structuredState.categories.splice(index, 1);
-  if (action === 'delete-icon') {
-    const key = Object.keys(structuredState.icons)[index];
-    if (key) delete structuredState.icons[key];
-  }
+  if (action === 'delete-icon') structuredState.iconRows.splice(index, 1);
   if (action) {
     renderStructuredEditors();
     setStatus('pending', '⟳ Unsaved');

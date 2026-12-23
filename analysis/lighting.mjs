@@ -839,10 +839,10 @@ export function runLightingStudy(input) {
     warnings.push('The egress check is not complete: the average alone does not show the darkest point. Add an IES file and fixture positions to check the minimum and the 40:1 ratio. The estimate of the darkest point does not count.');
   }
 
-  if (llf < 0.70) warnings.push('Light loss factor below 0.70 — verify maintenance schedule and cleaning interval.');
+  if (llf < 0.70) warnings.push('The light loss factor is below 0.70. Check the maintenance schedule and the cleaning interval.');
   if (rcr > 10) warnings.push(`Room cavity ratio ${rcr.toFixed(1)} is beyond the CU table (0–10); the CU for RCR 10 is used and overstates the light in a tall, narrow space.`);
   if (workplaneHeightFt > 0.5) warnings.push('NFPA 101 egress illuminance is measured at the floor; set the workplane height to 0 ft when using this result for an egress check.');
-  if (cu < 0.50) warnings.push('CU below 0.50: much of the light is lost on the way. A lower mounting height or lighter room surfaces raise it.');
+  if (cu < 0.50) warnings.push('The coefficient of utilization is below 0.50: less than half of the light reaches the workplane. Luminaires mounted lower, or lighter ceilings and walls, raise it.');
 
   return {
     valid:       true,

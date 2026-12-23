@@ -233,7 +233,7 @@ body.oneline-page .modal {
 .device-manufacturer-btn.active {
   background: rgba(59, 130, 246, 0.12);
   border-color: var(--accent-color, #3b82f6);
-  color: var(--accent-color, #3b82f6);
+  color: var(--color-accent-strong);
   font-weight: 600;
 }
 
@@ -555,7 +555,7 @@ body.oneline-page .modal {
   display: block;
   width: 100%;
   min-height: 2.35rem;
-  border: 1px solid var(--ol-border-color);
+  border: 1px solid var(--color-control-border);
   border-radius: var(--ol-radius);
   background: var(--secondary-color);
   color: var(--text-color);

@@ -256,3 +256,13 @@ describe('system frequency (LR-FREQ-DEFAULT)', () => {
     assert.ok(ith(50) > ith(60));
   });
 });
+
+it('a UPS with no rating passes on the utility behind it, and is no second source', () => {
+  // 17.4 MVA at 480 V: 17.4 / (1.732 x 0.48) = 20.93 kA, times 1.05 = 21.98 kA. It gave no result at all.
+  const results = runShortCircuit([
+    { id: 'util', type: 'utility_source', voltage: 480, baseKV: 0.48, thevenin_mva: 17.4, xr_ratio: 6, connections: [{ target: 'ups' }] },
+    { id: 'ups', type: 'ups', voltage: 480, connections: [{ target: 'panel' }] },
+    { id: 'panel', type: 'panel', voltage: 480, connections: [] },
+  ], {});
+  ['util', 'ups', 'panel'].forEach(id => assert.equal(results[id].threePhaseKA, 21.98));
+});

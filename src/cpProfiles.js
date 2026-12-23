@@ -1,6 +1,7 @@
 import { MAX_ATTENUATION_FACTOR } from './studies/cp/distributionModel.js';
 
 const POTENTIAL_THRESHOLD_MV = -850;
+const THRESHOLD_WORDS = { pass: 'Within threshold', fail: 'Outside threshold', none: 'No limit is set' };
 
 function toSeriesRows(profileData = {}, scenarioKey = 'base') {
   return {
@@ -21,12 +22,13 @@ function extent(values = []) {
   return { min: min - pad, max: max + pad };
 }
 
-export function passClass(metric, value, currentDemandLimitA) {
+/** Current demand has no limit of its own, so it neither passes nor fails. */
+export function passClass(metric, value) {
   if (metric === 'potential') {
     return value <= POTENTIAL_THRESHOLD_MV ? 'pass' : 'fail';
   }
   if (metric === 'currentDemand') {
-    return value <= currentDemandLimitA ? 'pass' : 'fail';
+    return 'none';
   }
   return value <= MAX_ATTENUATION_FACTOR ? 'pass' : 'fail';
 }
@@ -63,7 +65,8 @@ export function initCpProfiles({
   const useMetricUnits = unitSystem === 'metric';
   const distanceUnit = useMetricUnits ? 'm' : 'ft';
   const displayDistance = (distanceM) => useMetricUnits ? distanceM : distanceM / 0.3048;
-  const currentDemandLimitA = Number(profileData?.thresholdBands?.currentDemandA?.passWhenLessThanOrEqual) || 1;
+  // The current the whole structure needs. It is drawn as a line to compare with, not as a limit.
+  const totalDemandA = Number(profileData?.thresholdBands?.currentDemandA?.passWhenLessThanOrEqual) || null;
 
   function activeHoverIndex() {
     return Number.isInteger(state.externalHoveredSegmentIndex)
@@ -116,8 +119,10 @@ export function initCpProfiles({
       const thresholdY = y(thresholdValue);
       const upperBandClass = passDirection === 'greater' ? 'cp-band-pass' : 'cp-band-fail';
       const lowerBandClass = passDirection === 'greater' ? 'cp-band-fail' : 'cp-band-pass';
-      chartContent.push(drawBand({ y: padding.top, h: Math.max(0, thresholdY - padding.top), className: upperBandClass }));
-      chartContent.push(drawBand({ y: thresholdY, h: Math.max(0, padding.top + innerHeight - thresholdY), className: lowerBandClass }));
+      if (passDirection) {
+        chartContent.push(drawBand({ y: padding.top, h: Math.max(0, thresholdY - padding.top), className: upperBandClass }));
+        chartContent.push(drawBand({ y: thresholdY, h: Math.max(0, padding.top + innerHeight - thresholdY), className: lowerBandClass }));
+      }
       chartContent.push(`<line x1="${padding.left}" x2="${padding.left + innerWidth}" y1="${thresholdY}" y2="${thresholdY}" class="cp-threshold-line"></line>`);
       chartContent.push(`<text x="${padding.left + 8}" y="${Math.max(padding.top + 12, thresholdY - 6)}" class="cp-threshold-label">${thresholdLabel}</text>`);
     }
@@ -140,7 +145,7 @@ export function initCpProfiles({
         const distance = displayDistance(toFiniteNumber(row?.distanceM));
         const value = toFiniteNumber(row?.value);
         const passMetricValue = toFiniteNumber(row?.passMetricValue, value);
-        const pointStatus = passClass(metric, passMetricValue, currentDemandLimitA);
+        const pointStatus = passClass(metric, passMetricValue);
         if (pointStatus === 'fail') {
           const pointX = x(distance);
           const pointY = y(value);
@@ -172,7 +177,7 @@ export function initCpProfiles({
             <td>${index + 1}</td>
             <td>${displayDistance(toFiniteNumber(row?.distanceM)).toFixed(2)} ${distanceUnit}</td>
             <td>${yFormatter(value)}</td>
-            <td>${passClass(metric, passMetricValue, currentDemandLimitA) === 'pass' ? 'Within threshold' : 'Outside threshold'}</td>
+            <td>${THRESHOLD_WORDS[passClass(metric, passMetricValue)]}</td>
           </tr>`;
       }))
       .join('');
@@ -187,7 +192,7 @@ export function initCpProfiles({
         <h4>${title}</h4>
         <svg viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="${metricId}-title ${metricId}-desc">
           <title id="${metricId}-title">${title}</title>
-          <desc id="${metricId}-desc">${visibleScenarioCount} visible scenarios and ${pointCount} plotted points. The labeled threshold separates within-threshold from outside-threshold values; diamond markers identify failures.</desc>
+          <desc id="${metricId}-desc">${visibleScenarioCount} visible scenarios and ${pointCount} plotted points. ${passDirection ? 'The labeled threshold separates within-threshold from outside-threshold values; diamond markers identify failures.' : 'The labeled line is the current the whole structure needs. No limit is set for this value.'}</desc>
           <rect x="${padding.left}" y="${padding.top}" width="${innerWidth}" height="${innerHeight}" class="cp-plot-frame"></rect>
           ${chartContent.join('')}
           <text x="${padding.left - 10}" y="${padding.top + 4}" text-anchor="end" class="cp-axis-label">${yFormatter(yDomain.max)}</text>
@@ -242,9 +247,9 @@ export function initCpProfiles({
       optimized: scenarioRows.optimized.currentDemand
     },
     yFormatter: (value) => `${value.toFixed(2)} A`,
-    thresholdValue: currentDemandLimitA,
-    thresholdLabel: `Base demand limit ${currentDemandLimitA.toFixed(2)} A`,
-    passDirection: 'less'
+    thresholdValue: totalDemandA,
+    thresholdLabel: totalDemandA === null ? '' : `The study needs ${totalDemandA.toFixed(2)} A. No limit is set.`,
+    passDirection: null
   })}
         ${renderMiniChart({
     title: 'Attenuation Factor vs Distance',

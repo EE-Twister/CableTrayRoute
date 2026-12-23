@@ -114,8 +114,13 @@ describe('derateForAltitude — loss of rating with altitude', () => {
   it('gives no factor from figures that can’t be right', () => {
     assert.throws(() => derateForAltitude(1000, 5000, 'turbocharged', { lossPctPer1000Ft: 0 }), /loss per 1,000 ft/);
     assert.throws(() => derateForAltitude(1000, 5000, 'turbocharged', { freeAltitudeFt: -1 }), /full rating/);
-    // It stopped at half the rating, however high the site.
-    assert.throws(() => derateForAltitude(1000, 20000, 'naturally-aspirated'), /more than half/);
+  });
+
+  it('says when it stops at half the rating', () => {
+    // 3% per 1,000 ft above 500 ft: 1 - 0.03 x 19.5 = 0.415.
+    const high = derateForAltitude(1000, 20000, 'naturally-aspirated');
+    assert.deepEqual([high.altitudeFactor, high.stopped], [0.5, true]);
+    assert.equal(derateForAltitude(1000, 17000, 'naturally-aspirated').stopped, false);
   });
 
   it('sizes the set with them', () => {

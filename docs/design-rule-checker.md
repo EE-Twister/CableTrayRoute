@@ -28,7 +28,7 @@ What each rule needs:
 | Rule | Needs |
 | --- | --- |
 | Tray fill (DRC-01) | A cable in the tray with its outside diameter and size, and the tray's width and type. A typed fill area alone is only a capacity screen. |
-| Conduit fill (DRC-10) | A cable in the conduit with its outside diameter, and a listed conduit type and trade size. Conduits inside a ductbank are checked in the same way. Where two ductbanks have a conduit with the same ID, such as C1, the cable must name the ductbank too, as in DB-1-C1. |
+| Conduit fill (DRC-10) | A cable in the conduit with its outside diameter, and a listed conduit type and trade size. Conduits inside a ductbank are checked in the same way. Where two ductbanks have a conduit with the same ID, such as C1, the cable must name the ductbank too, as in DB-1-C1. The conduits that Optimal Route put a cable in count as well. |
 | Ampacity in trays (DRC-03) | A conductor size or ampacity, the load current, a tray, and an ambient of 30 °C or less. A power cable in a conduit, with no raceway, or in a hotter place reads as not checked. |
 | Overcurrent protection (DRC-09) | A conductor size and the OCPD rating. A motor cable also needs its load current. A blank ambient temperature, conductor count or insulation is assumed, and the table names what was assumed for which cables. |
 | Grounding (DRC-04) | The EGC size and the OCPD rating. |

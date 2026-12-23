@@ -16,7 +16,7 @@ import { clearFieldMessages, showFieldMessages } from '../components/fieldMessag
 import { escapeHtml } from '../htmlSafety.mjs';
 import { formatMeasure, onUnitsChange } from '../units/unitLayer.mjs';
 import { networkPictureParts } from './networkPicture.mjs';
-import { loadCoverage } from './shownProject.mjs';
+import { loadCoverage, loadsOfModel } from './shownProject.mjs';
 
 export const TYPED_NOTE = 'This answer is for the network you typed. It isn’t saved in a project. To keep it, draw the network on the One-Line.';
 
@@ -145,7 +145,7 @@ export function mountNetworkSource({ host, readProject, studyKey = 'loadFlow', o
   }
 
   function renderProject() {
-    const { readiness } = result || readProject();
+    const { readiness, model } = result || readProject();
     const { counts = {}, errors = [], warnings = [], ready } = readiness || {};
     const box = part('network-project');
     if (!ready && isEmpty(readiness)) {
@@ -153,8 +153,7 @@ export function mountNetworkSource({ host, readProject, studyKey = 'loadFlow', o
         <p>This study needs at least two buses with a source and a cable or transformer between them. <a href="oneline.html">Open the One-Line</a> to draw one, <a href="samplegallery.html">open a sample project</a>, or choose “A small network typed here” above.</p></div>`;
       return;
     }
-    const load = ready ? loadCoverage(studyKey) : null;
-    const { model } = result || readProject();
+    const load = ready ? loadCoverage(studyKey, loadsOfModel(model)) : null;
     const absent = ready && model ? drawnButNotInNetwork((getOneLine()?.sheets || []).flatMap(sheet => sheet?.components || []), model) : [];
     // Green is for a network that takes in all of the project.
     const whole = ready && load?.complete !== false && !absent.length;

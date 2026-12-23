@@ -4,6 +4,7 @@
 // carries 1.46 kA for that fault, and its rating is compared with the fault current at 13.8 kV.
 import { DEVICE_INTERRUPTING_FIELDS, deviceInterruptingRating, enteredValues, governingRating } from '../equipmentRatings.mjs';
 import { interruptingDuty } from '../interruptingDuty.mjs';
+import { roundApart } from '../roundApart.mjs';
 import { sameVoltage } from './voltageReferralModel.mjs';
 
 /** Device types that clear a fault themselves, so a missing rating is worth saying. A relay trips a breaker. */
@@ -42,7 +43,7 @@ export function plottedDeviceDuty(entry, { contextId = null, shortCircuit = null
   if (duty.dutyKA <= ratingKA) {
     return duty.needsReview ? { violation: null, unchecked: `${name}: interrupting rating not checked. ${duty.note}` } : none;
   }
-  const adjusted = duty.factor > 1 ? ` (${Number(duty.dutyKA.toFixed(2))}kA at the X/R the rating was tested at)` : '';
+  const adjusted = duty.factor > 1 ? ` (${roundApart(duty.dutyKA, ratingKA)[0]}kA at the X/R the rating was tested at)` : '';
   return { violation: `${name} interrupt rating ${ratingKA}kA < fault ${duty.faultKA}kA${adjusted}`, unchecked: null };
 }
 

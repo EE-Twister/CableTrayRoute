@@ -137,4 +137,26 @@ assert.deepEqual(
 );
 assert.ok(diagnostics.every(issue => issue.href && issue.actionLabel));
 
+{
+  // A new voltage in the Equipment List reaches the copies that a symbol holds of the old one. Load Flow reads baseKV.
+  const symbol = (id, extra) => ({ id, entityId: id, voltage: 480, baseKV: 0.48, ...extra });
+  const components = [
+    symbol('swbd', { type: 'bus', prefault_voltage: 0.5, props: { rated_voltage_kv: 0.48, tag: 'SWBD' } }),
+    symbol('fuse', { type: 'fuse', props: { rated_voltage_kv: 0.48 } }),
+    symbol('xfmr', { type: 'transformer', volts_primary: 480 }),
+    symbol('pump', { type: 'motor_load' }),
+  ];
+  const rows = voltage => components.map(({ id }) => ({ id, tag: id.toUpperCase(), voltage }));
+  const run = (from, to) => propagateProjectEntityLifecycle({ collection: 'equipment', previousRecords: rows(from), nextRecords: rows(to), oneLine: { activeSheet: 0, sheets: [{ components }] } }).oneLine;
+  const [swbd, ...others] = run('480/277', '4160').value.sheets[0].components;
+  assert.deepEqual([swbd.voltage, swbd.baseKV, swbd.prefault_voltage, swbd.props.rated_voltage_kv], [4160, 4.16, 0.5, 4.16]);
+  // A device's rating, the windings of a transformer and a motor's nameplate are values of their own.
+  assert.deepEqual(others, components.slice(1));
+  assert.equal(run('480', '480/277').changed, false, 'the same voltage in other words');
+  assert.equal(run('480', '').changed, false, 'a cleared voltage takes nothing away');
+  // '120/208V' and '277/480V' name the voltage between lines second. Load Flow got 0.277 kV for a 480 V panel.
+  assert.equal(run('480', '120/208V').value.sheets[0].components[0].baseKV, 0.208);
+  assert.equal(run('277/480V', '4160').value.sheets[0].components[0].baseKV, 4.16);
+}
+
 console.log('✓ canonical entity lifecycle propagation and orphan diagnostics');

@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { interruptingDuty, interruptingDutyClass, systemXR, xrMultiplyingFactor } from '../analysis/interruptingDuty.mjs';
-import { buildEquipmentReport, evaluateEquipment } from '../analysis/equipmentEvaluation.mjs';
+import { buildEquipmentReport, evaluateEquipment, evaluateOneItem } from '../analysis/equipmentEvaluation.mjs';
 import { faultDutyState } from '../src/one-line/dataStateOverlayModel.mjs';
 import { buildStudyAlerts } from '../src/one-line/studyAlertsModel.mjs';
 import { buildClosedTieDuty } from '../analysis/closedTieDuty.mjs';
@@ -124,6 +124,17 @@ describe('every duty check gives the same answer', () => {
     }
     assert.equal(evaluate(breaker(65, { rated_voltage_kv: 0.6 }), fault(10, 3)).status, 'pass');
     assert.equal(evaluate(breaker(65, { rated_voltage_kv: null, voltage: 480 }), fault(10, 3)).status, 'pass', 'volts count too');
+  });
+
+  it('does not pass on a saved study that holds no system voltage', () => {
+    const noVoltage = { threePhaseKA: 10, asymXR: 3 };
+    const component = breaker(65, { rated_voltage_kv: 0.48 });
+    const aic = evaluate(component, noVoltage);
+    assert.equal(aic.status, 'incomplete');
+    assert.match(aic.note, /gives no system voltage here.*Run Short Circuit again/);
+    assert.equal(colour(component, 65, noVoltage).key, 'warn');
+    assert.equal(evaluate(component, { threePhaseKA: 80, asymXR: 3 }).status, 'fail', 'over the rating is still a failure');
+    assert.equal(evaluateOneItem({ faultKA: 10, xr: 3, ratingKA: 65 })[0].checks.aic.status, 'pass', 'a current typed beside its rating needs no study');
   });
 
   it('does not pass on a lower rated voltage held beside the system voltage', () => {

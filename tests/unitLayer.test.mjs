@@ -72,6 +72,46 @@ describe('unit layer', () => {
     assert.equal(byId('temp').nextElementSibling.textContent, '°C');
   });
 
+  it('shows a sensible number in US units and keeps every digit of what was typed in metric', () => {
+    metric();
+    const span = byId('span');
+    typeOnScreen(span, '3');
+    const len = document.querySelector('.len');
+    typeOnScreen(len, '10');
+    typeOnScreen(byId('spans'), '100, 200');
+    layer.chooseUnits('imperial');
+    // 3 / 0.3048 = 9.8425196850..., 10 / 0.3048 = 32.8083989501
+    assert.equal(native(span), '9.84252');
+    assert.equal(span.value, '9.84251968504');
+    assert.equal(span.getAttribute('max'), '30');
+    assert.deepEqual([native(len), len.value], ['32.8084', '32.8083989501']);
+    assert.equal(native(byId('spans')), '328.084, 656.168');
+    metric();
+    assert.equal(native(span), '3');
+    layer.chooseUnits('imperial');
+    typeOnScreen(span, '12.5');
+    assert.equal(span.value, '12.5');
+    layer.refreshUnits();
+    assert.equal(Object.hasOwn(span, 'value'), false, 'an ordinary number needs no help');
+    assert.equal(span.getAttribute('step'), '0.5');
+  });
+
+  it('shortens a long number that a page puts back in US units, and leaves the others alone', async () => {
+    const span = byId('span');
+    span.value = '9.84251968504';
+    span.dispatchEvent(new MiniEvent('change', { bubbles: true }));
+    assert.deepEqual([native(span), span.value, span.valueAsNumber], ['9.84252', '9.84251968504', 9.84251968504]);
+    span.value = '14.25';
+    assert.deepEqual([native(span), span.value], ['14.25', '14.25']);
+    byId('dia').value = '0.0625';
+    byId('dia').dispatchEvent(new MiniEvent('change', { bubbles: true }));
+    assert.equal(Object.hasOwn(byId('dia'), 'value'), false);
+    byId('rows').insertAdjacentHTML('beforeend', '<tr><td>13</td><td>1</td><td><input type="number" class="len" value="32.8083989501"></td></tr>');
+    await turn();
+    const added = [...document.querySelectorAll('.len')].at(-1);
+    assert.deepEqual([native(added), added.value], ['32.8084', '32.8083989501']);
+  });
+
   it('reads what is typed as metric, and shows it back as typed', () => {
     metric();
     const span = byId('span');

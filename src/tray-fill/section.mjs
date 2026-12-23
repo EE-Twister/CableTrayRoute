@@ -1,6 +1,6 @@
 /** The tray cut through, with its compartments, the cables numbered as in the table, and its width and depth as inputs of an input sketch. */
 import { dimension, part } from '../components/sketchParts.mjs';
-import { circle, fitText, h, label, line, path } from '../components/svgKit.mjs';
+import { circle, fitText, h, label, line, path, textWidth } from '../components/svgKit.mjs';
 import { formatMeasure } from '../units/unitLayer.mjs';
 import { measured, tidyText } from '../structural/sketchFields.mjs';
 
@@ -76,6 +76,10 @@ export const trayFillSketch = read => ({
       tooWide ? `${tooWide} cable${tooWide === 1 ? ' has' : 's have'} no room in the width` : '', tooHigh ? `${tooHigh} cable${tooHigh === 1 ? ' stands' : 's stand'} above the side rail` : '',
       boundary ? 'Dashed line: large cables in one layer, small ones stacked' : '',
     ].filter(Boolean);
+    const heading = fitText(`${trayWidth.text} x ${trayDepth.text}`, width - 8, 13, true);
+    // Over the middle of the tray, and still in the picture when the tray is only a sliver of it.
+    const headingRoom = textWidth(heading, 13, true) / 2 + 2;
+    const headingX = Math.min(width - headingRoom, Math.max(headingRoom, (left + x) / 2));
     const remarksTop = listTop + perColumn * 20;
     return {
       height: remarksTop + remarks.length * 18 + 6,
@@ -84,7 +88,7 @@ export const trayFillSketch = read => ({
         drawn,
         path(`M${left} ${floor - first} V${floor} H${x} V${floor - last}`, 'sk-rail'),
         dimension({ field: 'width', x1: left, x2: x, y1: floor, y2: floor, offset: 20, text: '' }),
-        part('width', label((left + x) / 2, 14, fitText(`${trayWidth.text} x ${trayDepth.text}`, width - 8, 13, true), { anchor: 'middle', bold: true })),
+        part('width', label(headingX, 14, heading, { anchor: 'middle', bold: true })),
         dimension({ field: 'depth', x1: x, x2: x, y1: floor - deepest * scale, y2: floor, offset: 12, text: fitText(inches(deepest), right - 26) }),
         rows.map((cable, index) => {
           const [column, row] = [Math.floor(index / perColumn), index % perColumn];

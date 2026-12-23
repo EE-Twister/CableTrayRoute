@@ -195,7 +195,7 @@ export const OLD_FACTORS_NOTE = 'This result has ap 1.0 and Rp 2.5. ASCE 7-16 ha
  *
  * @param {object} params
  * @param {number} params.sds        – Design spectral acceleration at short period (g)
- * @param {number} params.wp         – Component operating weight per linear foot (lbs/ft)
+ * @param {number} params.wp         – Component operating weight per linear foot (lb/ft)
  * @param {number} params.z          – Height of attachment point above grade/base (ft)
  * @param {number} params.h          – Average roof height above base (ft)
  * @param {number} [params.ap=2.5]   – Component amplification factor
@@ -252,7 +252,7 @@ export function calcComponentForceFactor(params) {
  * @param {number} params.sds          – Design spectral acceleration at short period (g)
  * @param {number} params.sd1          – Design spectral acceleration at 1-second period (g)
  * @param {'I'|'II'|'III'|'IV'} params.riskCategory
- * @param {number} params.wp           – Tray + cable weight per linear foot of tray (lbs/ft)
+ * @param {number} params.wp           – Tray + cable weight per linear foot of tray (lb/ft)
  * @param {number} params.z            – Height of tray attachment above grade (ft)
  * @param {number} params.h            – Average roof/structure height above grade (ft)
  * @param {number} [params.traySpan]   – Support span being evaluated (ft); used for total Wp
@@ -270,11 +270,11 @@ export function calcComponentForceFactor(params) {
  *   car?:              number,
  *   rpo?:              number,
  *   fpFactor:          number,  // Fp/Wp ratio (dimensionless g)
- *   wpPerFt:           number,  // lbs/ft
- *   lateralForce:      number,  // lbs per linear foot of tray
- *   longitudinalForce: number,  // lbs per linear foot (= lateral, ASCE 7 §13.3.1)
- *   anchorForce:       number,  // lbs per linear foot, for an anchor in concrete or masonry, in either direction
- *   verticalForce:     number,  // lbs per linear foot (±0.2 × SDS × Wp)
+ *   wpPerFt:           number,  // lb/ft
+ *   lateralForce:      number,  // lb per linear foot of tray
+ *   longitudinalForce: number,  // lb per linear foot (= lateral, ASCE 7 §13.3.1)
+ *   anchorForce:       number,  // lb per linear foot, for an anchor in concrete or masonry, in either direction
+ *   verticalForce:     number,  // lb per linear foot (±0.2 × SDS × Wp)
  *   maxLateralSpacing: number|null,  // ft
  *   maxLongSpacing:    number|null,  // ft
  *   bracingRequired:   boolean,
@@ -291,7 +291,7 @@ export function calcBraceForces(params) {
   const rpo = params.rpo ?? BRACED_RPO;
   const factors = edition === ASCE_7_22 ? { car, rpo } : { ap, rp };
   if (!Number.isFinite(wp) || wp <= 0) {
-    throw new Error('wp must be a finite positive number (lbs/ft).');
+    throw new Error('wp must be a finite positive number (lb/ft).');
   }
 
   const sdc = calcSeismicDesignCategory(sds, sd1, riskCategory);
@@ -318,7 +318,7 @@ export function calcBraceForces(params) {
   }
 
   const { fp } = calcComponentForceFactor({ sds, z, h, ip, edition, ...factors });
-  const lateralForce      = Math.round(fp * wp * 100) / 100;    // lbs/ft
+  const lateralForce      = Math.round(fp * wp * 100) / 100;    // lb/ft
   // ASCE 7 §13.3.1 applies the full Fp independently in each horizontal direction.
   const longitudinalForce = lateralForce;
   // Vertical seismic load effect Ev = 0.2·SDS·D (ASCE 7 §12.4.2.2). The
@@ -329,10 +329,10 @@ export function calcBraceForces(params) {
   const rec =
     `SDC ${sdcName(sdc)}: Lateral bracing required at ≤ ${spacing.lateral} ft, ` +
     `longitudinal at ≤ ${spacing.longitudinal} ft. ` +
-    `Lateral force = ${lateralForce.toFixed(2)} lbs/ft, ` +
-    `longitudinal = ${longitudinalForce.toFixed(2)} lbs/ft, ` +
+    `Lateral force = ${lateralForce.toFixed(2)} lb/ft, ` +
+    `longitudinal = ${longitudinalForce.toFixed(2)} lb/ft, ` +
     `${ANCHOR_OVERSTRENGTH} times that for an anchor in concrete or masonry, ` +
-    `vertical = ±${verticalForce.toFixed(2)} lbs/ft (per ${edition} §13.3.1).`;
+    `vertical = ±${verticalForce.toFixed(2)} lb/ft (per ${edition} §13.3.1).`;
 
   return {
     sdc,

@@ -14,6 +14,7 @@ import { buildShortCircuitExportTable, groundFaultNote, shortCircuitInputQuality
 import { escapeHtml } from '../src/htmlSafety.mjs';
 import { projectLine } from './projectLine.mjs';
 import { faultResultRows } from '../analysis/transformerFaultSides.mjs';
+import { withOpenPlaceNotes } from '../analysis/openDevicePlaces.mjs';
 import { describeWhereSaved } from '../src/saveShownStudy.mjs';
 import { describeStudyAnswer } from '../analysis/studyAnswers.mjs';
 import '../analysis/answers/network.mjs';
@@ -39,6 +40,12 @@ function resultEntries(results = {}, scope = 'project') {
     if (!result || typeof result !== 'object' || !Object.prototype.hasOwnProperty.call(result, 'threePhaseKA')) return false;
     return scope === 'project' || id === scope;
   });
+}
+
+/** The results with a word on each place behind an open device. An out of date result may be of another switch position. */
+function shownEntries(results, scope, freshness) {
+  const entries = resultEntries(results, scope);
+  return freshness === 'stale' ? entries : withOpenPlaceNotes(entries, projectComponents());
 }
 
 function summaryResult(results = {}) {
@@ -186,7 +193,7 @@ export async function runShortCircuitStudy(input = {}) {
  */
 export async function exportShortCircuitReport(results = {}) {
   const lifecycle = studyExportMetadata(results, { assessment: getStudyAssessments().shortCircuit });
-  const entries = resultEntries(results);
+  const entries = shownEntries(results, 'project', lifecycle.freshness);
   const summary = summaryResult(results);
   if (!entries.length && !summary) return false;
   if (!entries.length) {
@@ -275,7 +282,7 @@ function renderPlace(entries, stale) {
 }
 
 function renderResults(results, scope = 'project', freshness = getShortCircuitFreshness(getStudyAssessments().shortCircuit)) {
-  const entries = resultEntries(results, scope);
+  const entries = shownEntries(results, scope, freshness.status);
   const savedSummary = summaryResult(results);
   const table = document.getElementById('shortcircuit-results-table');
   const tbody = table?.querySelector('tbody');
@@ -309,6 +316,12 @@ function renderResults(results, scope = 'project', freshness = getShortCircuitFr
       cell.textContent = value;
       row.appendChild(cell);
     });
+    if (result.openDeviceNote) {
+      const note = document.createElement('small');
+      note.className = 'field-hint';
+      note.textContent = result.openDeviceNote;
+      row.firstElementChild.append(document.createElement('br'), note);
+    }
     tbody.appendChild(row);
   });
   let notes = document.getElementById('shortcircuit-ground-notes');
@@ -332,7 +345,8 @@ function renderResults(results, scope = 'project', freshness = getShortCircuitFr
     : `Saved study summary: ${savedSummary?.availableFaultKa != null ? `${savedSummary.availableFaultKa.toFixed(2)} kA available fault current` : savedSummary?.status || 'result available'}; updated ${updatedLabel}. Rerun the study to create bus-by-bus comparison results.`;
   summary.hidden = false;
   if (freshnessEl) {
-    freshnessEl.hidden = false;
+    // The notice at the top of the page already says that a result is up to date, out of date or not confirmed.
+    freshnessEl.hidden = freshness.status !== 'incomplete';
     freshnessEl.className = `study-freshness study-freshness--${freshness.status}`;
     const [label, detail] = ['strong', 'span'].map(tag => document.createElement(tag));
     // The detail holds names from the project.
@@ -387,6 +401,7 @@ function renderResults(results, scope = 'project', freshness = getShortCircuitFr
         `     R=${Number(segment.rOhm || 0).toFixed(6)} Ω, X=${Number(segment.xOhm || 0).toFixed(6)} Ω${details ? ` · ${details}` : ''}`
       );
     });
+    if (result.openDeviceNote) lines.push(`  ${result.openDeviceNote}`);
     (result.requiredInputs || []).forEach(message => lines.push(`  Required: ${message}`));
     (result.warnings || []).forEach(message => lines.push(`  Assumption: ${message}`));
     if (result.provenance?.prefaultFactor) lines.push(`  Voltage before the fault: ${result.provenance.prefaultFactor} × normal`);

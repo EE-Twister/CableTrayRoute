@@ -168,12 +168,14 @@ document.addEventListener('DOMContentLoaded', () => {
   function drawHandoff(context) {
     const name = context ? [context.conduitId, [context.type, context.tradeSize].filter(Boolean).join(' ')].filter(Boolean).join(' · ') : '';
     const cables = context?.cables?.length || 0;
+    const unclear = context?.unclear?.cables?.length
+      ? ` Not counted: ${context.unclear.cables.join(', ')} ${context.unclear.cables.length === 1 ? 'names' : 'name'} only ${context.unclear.name}, and more than one ductbank has a ${context.unclear.name}. Write ${context.conduitId} in the Cable Schedule if this one is meant.` : '';
     const title = context ? `Reviewing ${name || 'selected conduit'}` : 'Reviewing a blank conduit';
     const detail = context
-      ? `${cables ? `${cables} cable${cables === 1 ? '' : 's'} from the Cable Schedule` : 'No cables are assigned to this conduit yet'}. ${summarizeCableWorkflow(project.cables).routingReady} cable schedule row(s) are routing-ready. Changes here are not written back to the schedules.`
+      ? `${cables ? `${cables} cable${cables === 1 ? '' : 's'} from the Cable Schedule` : 'No cables are assigned to this conduit yet'}. ${summarizeCableWorkflow(project.cables).routingReady} cable schedule row(s) are routing-ready. Changes here are not written back to the schedules.${unclear}`
       : `${conduitCount} conduit${conduitCount === 1 ? ' is' : 's are'} in the project. Pick one to load its size and cables.`;
     const list = (context?.availableConduits?.length ? context.availableConduits : buildProjectConduitFillContext(project)?.availableConduits || []).map(conduit =>
-      `<option value="${escapeHtml(conduit.id)}"${conduit.id === context?.conduitId ? ' selected' : ''}>${escapeHtml([conduit.id, conduit.ductbankId, `${conduit.cableCount} cable(s)`].filter(Boolean).join(' · '))}</option>`).join('');
+      `<option value="${escapeHtml(conduit.id)}"${conduit.id === context?.conduitId ? ' selected' : ''}>${escapeHtml([conduit.id, conduit.id.startsWith(`${conduit.ductbankId}-`) ? '' : conduit.ductbankId, `${conduit.cableCount} cable(s)`].filter(Boolean).join(' · '))}</option>`).join('');
     // With no conduit to pick, the line about the project above says all of it.
     byId('conduit-fill-handoff').hidden = !context && !conduitCount;
     byId('conduit-fill-handoff').innerHTML = `

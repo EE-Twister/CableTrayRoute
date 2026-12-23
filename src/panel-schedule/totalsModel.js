@@ -1,7 +1,7 @@
 import { getPanelCircuitCount } from "./phaseModel.js";
 import { ensureBreakerDetails, getBreakerBlock, getLoadBreakerSpan, getBlockCircuits } from "./breakerLayoutModel.js";
 import { getPhaseLabel, getPhaseLoadKey } from "./phaseLoadModel.js";
-import { loadKva } from "./loadKva.js";
+import { loadKva, number as enteredNumber } from "./loadKva.js";
 
 /** A demand of 0 is a real value (a spare at 0%); only a missing one falls back to the connected load. */
 function numberOr(value, fallback) {
@@ -14,7 +14,7 @@ export function calculatePanelTotalsFromData(panel, loads) {
     return loads.reduce((acc, l) => {
       const kva = loadKva(l);
     const cKva = kva.connected || 0;
-      const cKw = parseFloat(l.kw) || 0;
+      const cKw = enteredNumber(l.kw) || 0;
       const dKva = numberOr(kva.demand, cKva);
       const dKw = kva.demandKw ?? cKw;
       acc.connectedKva += cKva;
@@ -42,14 +42,14 @@ export function calculatePanelTotalsFromData(panel, loads) {
     const typed = (connected, demand, kva) => {
       acc.connectedKva += connected / 1000;
       acc.demandKva += demand / 1000;
-      if (kva.connected > 0) acc.connectedKw += connected / 1000 * Math.min(1, (parseFloat(l.kw) || 0) / kva.connected);
+      if (kva.connected > 0) acc.connectedKw += connected / 1000 * Math.min(1, (enteredNumber(l.kw) || 0) / kva.connected);
       if (kva.demand > 0) acc.demandKw += demand / 1000 * Math.min(1, (kva.demandKw ?? 0) / kva.demand);
     };
     const span = getLoadBreakerSpan(l, panel, circuitCount);
     const startCircuit = span.length ? span[0] : null;
     const kva = loadKva(l);
     const cKva = kva.connected || 0;
-    const cKw = parseFloat(l.kw) || 0;
+    const cKw = enteredNumber(l.kw) || 0;
     const dKva = numberOr(kva.demand, cKva);
     const dKw = kva.demandKw ?? cKw;
     acc.connectedKva += cKva;

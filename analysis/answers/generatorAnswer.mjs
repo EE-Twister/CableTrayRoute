@@ -39,12 +39,15 @@ export function describeGeneratorSizing(result) {
   const starting = !result.stepLoad ? ' No motor start was checked.'
     : engine ? ` Starting the ${hp} motor needs ${withUnit(Number(result.stepRequiredKw), 'kW', 0)} for the voltage dip and ${withUnit(Number(engine.requiredKw), 'kW', 0)} for the engine.`
       : ` Starting the ${hp} motor needs ${withUnit(Number(result.stepRequiredKw), 'kW', 0)} for the voltage dip. The engine power during the start was not checked.`;
+  const beyond = Array.isArray(result.beyondCorrection) && result.beyondCorrection.length ? result.beyondCorrection.join(' and ') : '';
   return {
-    headline: size
+    ...(beyond ? { status: /** @type {'warn'} */ ('warn'), label: 'Beyond the correction' } : {}),
+    headline: size && beyond ? `${withUnit(size, 'kW')} can be too small here, because the ${beyond} is beyond what the correction covers.` : size
       ? `Use ${aOrAn(withUnit(size, 'kW'))} set. ${governor === 'engine' ? `The engine power while the ${hp} motor starts decides the size.` : motor ? `Starting the ${hp} motor decides the size.` : 'The running load decides the size.'}`
       : `No listed set is large enough. ${withUnit(required, 'kW', 0)} is needed.`,
     measures,
     meaning: [
+      beyond ? 'The site takes more off the rating than this page does. Ask the maker for the rating at this site.' : '',
       `The load needs ${aOrAn(withUnit(Number(result.siteDeratedKw), 'kW', 0))} rating${share < 1 ? ` after ${withUnit((1 - share) * 100, '%', 0)} less for altitude and heat` : ''}.${starting}`,
       size && motor && loadOnly && loadOnly < size ? `With a drive on that motor, ${aOrAn(withUnit(loadOnly, 'kW'))} set could be enough.` : '',
       size ? '' : 'Use two or more sets in parallel, or ask the maker.',

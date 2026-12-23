@@ -740,7 +740,7 @@ describe('advice on a low CU', () => {
     // RCR = 5 x height x (L + W) / (L x W): more height is a higher RCR, and the CU falls with it (see the CU table test above).
     const at = height => runLightingStudy({ roomLengthFt: 20, roomWidthFt: 10, mountingHeightFt: height, workplaneHeightFt: 0, numFixtures: 4, lumensPerFixture: 3000 });
     assert.ok(at(18).lumenMethod.cu < at(12).lumenMethod.cu);
-    assert.ok(at(18).warnings.some(w => /A lower mounting height or lighter room surfaces raise it/.test(w)));
+    assert.ok(at(18).warnings.some(w => /Luminaires mounted lower, or lighter ceilings and walls, raise it/.test(w)));
     assert.ok(!at(18).warnings.some(w => /increasing/.test(w)));
   });
 });

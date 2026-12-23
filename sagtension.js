@@ -11,10 +11,10 @@ import { clearFieldMessages, explainInputError, showFieldMessage, showInputError
 import { renderAnswer } from './src/components/answerStrip.mjs';
 import { mountChart } from './src/components/chartKit.mjs';
 import { createInputSketch } from './src/components/inputSketch.mjs';
-import { conductorOf, lineSketch, readSpans, sagChart } from './src/sag-tension/drawing.mjs';
+import { conductorOf, lineSketch, readSpans, sagChart, spansProblem } from './src/sag-tension/drawing.mjs';
 import { followUnits } from './src/structural/sketchFields.mjs';
 import { saveTextFile } from './src/structural/textOut.mjs';
-import { onUnitsChange } from './src/units/unitLayer.mjs';
+import { inUnits, onUnitsChange } from './src/units/unitLayer.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -89,19 +89,29 @@ document.addEventListener('DOMContentLoaded', () => {
     let result;
     try {
       const spans = readSpans(field('spans').value);
-      if (spans.length === 0) throw Object.assign(new Error('Enter one or more spans, separated by commas.'), { field: 'spans' });
-      const [coldest, hottest] = [optionalNumber('temp-min'), optionalNumber('temp-max')];
-      if (coldest === null) throw Object.assign(new Error('Enter the lowest temperature of the table.'), { field: 'temp-min' });
-      if (hottest === null || hottest < coldest) throw Object.assign(new Error('Enter the highest temperature of the table. It can’t be below the lowest one.'), { field: 'temp-max' });
+      const [coldest, hottest, step, tensionPct] = ['temp-min', 'temp-max', 'temp-step', 'design-pct'].map(optionalNumber);
+      const [height, clearance] = [optionalNumber('attachment-height'), optionalNumber('required-clearance')];
+      const problem = [
+        ['spans', spans.length === 0, 'Enter one or more spans, separated by commas.'],
+        ['spans', true, spansProblem(field('spans').value)],
+        ['attachment-height', height !== null && !(height > 0), 'The height of the attachments must be more than 0, or blank.'],
+        ['required-clearance', clearance !== null && !(clearance > 0), 'The clearance needed must be more than 0, or blank.'],
+        // Blank read as 50% here, and a negative step as 10 degrees.
+        ['design-pct', !(tensionPct > 0 && tensionPct < 100), 'Enter the design tension, more than 0% and less than 100% of the rated strength.'],
+        ['temp-min', coldest === null, 'Enter the lowest temperature of the table.'],
+        ['temp-max', hottest === null || hottest < coldest, 'Enter the highest temperature of the table. It can’t be below the lowest one.'],
+        ['temp-step', !(step > 0), 'Enter the step of the table. It must be more than 0.'],
+      ].find(([, wrong, message]) => wrong && message);
+      if (problem) throw Object.assign(new Error(inUnits(problem[2], 'ft')), { field: problem[0] });
       const config = {
         conductor: conductorOf({ index: conductorSel.value, custom: { ...custom, kind: chosenKind() } }),
         spans,
         district: field('district').value,
-        designTensionPct: parseFloat(field('design-pct').value),
-        stringingTemps: { min: coldest, max: hottest, step: parseFloat(field('temp-step').value) },
+        designTensionPct: tensionPct,
+        stringingTemps: { min: coldest, max: hottest, step },
         maxOperatingTempF: optionalNumber('temp-operating'),
-        attachmentHeightFt: optionalNumber('attachment-height'),
-        requiredClearanceFt: optionalNumber('required-clearance'),
+        attachmentHeightFt: height,
+        requiredClearanceFt: clearance,
         makerFinalSagFt: optionalNumber('maker-sag'),
       };
       result = runSagTension(config);

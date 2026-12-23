@@ -181,4 +181,27 @@ describe('One-Line sheet persistence controller', () => {
     history.undo();
     assert.deepEqual(persisted.sheets.map(sheet => sheet.components.map(comp => comp.label)), [['MAIN-A', 'MAIN-B']]);
   });
+
+  it('says that a drawing outside a project is only kept in this browser', () => {
+    const said = [];
+    let inProject = false;
+    let issues = [];
+    const controller = createSheetPersistenceController({
+      documentRef: { getElementById: () => null },
+      getState: () => ({ sheets: [{ name: 'Main', components: [], connections: [] }], activeSheet: 0, components: [], connections: [], layers: [] }),
+      onPersistedSheets: () => {}, persistOneLine: () => {}, persistDiagramScale: () => {}, getDiagramScale: () => ({}), normalizeDiagramScale: value => value,
+      synchronizeProjectData: () => ({ creates: 1, updates: 0 }), validateDiagram: () => issues, getProtectionZones: () => [],
+      showToast: message => said.push(message), isInProject: () => inProject
+    });
+    controller.save();
+    issues = [{}];
+    controller.save();
+    inProject = true;
+    controller.save();
+    assert.deepEqual(said, [
+      'Drawing kept in this browser. It is not in a project yet.',
+      'Drawing kept in this browser. It is not in a project yet. Some checks are still open.',
+      'One-line and shared project data saved. Resolve the remaining validation issues before engineering use.'
+    ]);
+  });
 });

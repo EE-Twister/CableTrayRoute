@@ -54,6 +54,9 @@ const baseInput = {
   ],
 };
 
+/** The column Conductor Size of the first sheet. */
+const FIRST_SHEET_SIZE = 3;
+
 function headerIndex(rows) {
   return rows.findIndex(row => row[0] === 'Compartment');
 }

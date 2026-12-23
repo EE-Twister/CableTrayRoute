@@ -11,14 +11,16 @@
  *   initStudyApprovalPanel('loadFlow', 'my-id'); // custom container id
  */
 
-import { getStudyProvenance, on, STORAGE_KEYS } from '../../dataStore.mjs';
-import { reviewBeforeRunText } from '../../analysis/reviewAge.mjs';
 import {
   getStudyApprovals,
+  getStudyProvenance,
   setStudyApproval,
   clearStudyApproval,
   hasNamedProjectContext,
+  on,
+  STORAGE_KEYS,
 } from '../../dataStore.mjs';
+import { reviewProblem } from '../../analysis/studyReview.mjs';
 
 const TODAY = new Date().toISOString().split('T')[0];
 
@@ -119,6 +121,7 @@ export function initStudyApprovalPanel(studyKey, containerId = 'study-review-pan
         <h2 id="${headingId}" class="study-review-panel__heading">Engineer Review</h2>
         <span class="study-review-panel__current" aria-live="polite">
           <span id="${badgeId}" class="approval-badge approval-badge--pending">● Pending Review</span>
+          <span id="${badgeId}-problem" class="field-hint" hidden></span>
         </span>
       </summary>
 
@@ -182,6 +185,7 @@ export function initStudyApprovalPanel(studyKey, containerId = 'study-review-pan
   const dateInput  = container.querySelector(`#${dateId}`);
   const noteTA     = container.querySelector(`#${noteId}`);
   const badgeEl    = container.querySelector(`#${badgeId}`);
+  const problemEl  = container.querySelector(`#${badgeId}-problem`);
   const clearBtn   = container.querySelector(`#${containerId}-clear-btn`);
   const checklistInputs = Array.from(container.querySelectorAll('[data-check-key][data-check-field]'));
 
@@ -189,8 +193,9 @@ export function initStudyApprovalPanel(studyKey, containerId = 'study-review-pan
 
   function renderBadge(approval) {
     badgeEl.innerHTML = getApprovalBadgeHTML(approval);
-    const older = reviewBeforeRunText(approval, getStudyProvenance()?.[studyKey]?.capturedAt);
-    if (older) badgeEl.append(Object.assign(document.createElement('span'), { className: 'field-hint', textContent: ` ${older}` }));
+    const problem = reviewProblem(approval, getStudyProvenance()?.[studyKey]);
+    problemEl.textContent = problem;
+    problemEl.hidden = !problem;
   }
   // A new run is not what the person looked at.
   on(STORAGE_KEYS.studies, () => { if (container.isConnected !== false) renderBadge(getStudyApprovals()[studyKey] ?? null); });
@@ -249,7 +254,7 @@ export function initStudyApprovalPanel(studyKey, containerId = 'study-review-pan
       checklist,
     };
     setStudyApproval(studyKey, approval);
-    renderBadge(approval);
+    renderBadge(getStudyApprovals()[studyKey]);
     if (typeof options.onSave === 'function') {
       options.onSave(approval);
     }

@@ -16,6 +16,10 @@ which path the study took depended on the order the components were drawn in.
   the operating-state override, `props.state`, `state`, `service_status`. With no state recorded, a
   device marked `normally_open` is open; any explicit state wins. This is the same rule the One-Line
   uses to draw energization (`analysis/switchState.mjs`).
+- A place that no supply reaches while a device is open still gets a fault current: the one it would have
+  with the path closed, because its equipment has to withstand that once somebody closes it. Short
+  Circuit, IEC 60909, Arc Flash, their exports and the Project Report name such places and the open
+  device (`analysis/openDevicePlaces.mjs`).
 - The positive-sequence admittance matrix is built in per unit on a 100 MVA base, with a base voltage
   per voltage level taken from the first source and carried across each transformer by its rated ratio,
   and inverted. The diagonal entry for a bus is the impedance the study uses there.

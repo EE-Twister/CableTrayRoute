@@ -24,24 +24,25 @@ export function keepDeviceDefaults(device, deviceSettings, overrides = {}) {
   return { ...overrides, ...defaults };
 }
 
-/** Pass new settings of a library device on to the components that use it. Returns the ids of their entries. */
-export function refreshComponentEntries(entries, changedDevices, saved, snapOverrides) {
-  return entries.filter(entry => entry.kind === 'component' && changedDevices.includes(entry.baseDeviceId)).map(entry => {
-    entry.overrideSource = snapOverrides(entry.baseDevice, componentTripSettings(entry.component, saved));
-    return entry.uid;
-  });
-}
+/**
+ * The settings a library device is plotted with. They belong to the chart alone (`chartSettings`): Short Circuit and
+ * Arc Flash read `settings`, for every One-Line device that uses the library device. Those saved there by an older
+ * version stay where they are, and the chart starts from them.
+ */
+export const libraryChartSettings = (saved, deviceId) => saved?.chartSettings?.[deviceId] ?? saved?.settings?.[deviceId] ?? {};
 
 /**
  * Compare the settings read from the page with the saved ones. Only a trip setting that really changed is written.
  * Every other one stays exactly as it was saved, those of the devices that are not on the plot included: Short
  * Circuit and Arc Flash read them all, so a lost or rewritten setting would put those studies out of date.
+ * What is set on a library device goes to `chartSettings`, so it never reaches a One-Line device that shares it.
  *
  * `changedComponents` holds the new settings of the One-Line components that changed, `changedDevices` the ids of
  * the library devices that did.
  */
 export function mergeTripSettings(saved, entryOverrides) {
   const deviceSettings = { ...(isRecord(saved.settings) ? saved.settings : {}) };
+  const chartSettings = { ...(isRecord(saved.chartSettings) ? saved.chartSettings : {}) };
   const componentSettings = { ...(isRecord(saved.componentOverrides) ? saved.componentOverrides : {}) };
   const changedComponents = {};
   const changedDevices = [];
@@ -50,13 +51,13 @@ export function mergeTripSettings(saved, entryOverrides) {
     const { entry, overrides = {} } = record;
     const isComponent = entry.kind === 'component';
     if (!isComponent && entry.kind !== 'library') return;
-    const target = isComponent ? componentSettings : deviceSettings;
+    const target = isComponent ? componentSettings : chartSettings;
     const id = isComponent ? entry.componentId : entry.baseDeviceId;
     // Compared as saved, because the studies use the saved value. One that the device doesn't offer is plotted, and
     // from then on saved, as the nearest value that it does offer.
     const before = Object.fromEntries(Object.entries(isComponent
       ? componentTripSettings({ tccId: entry.baseDeviceId, ...entry.component, id }, saved)
-      : { ...deviceSettings[id] }).filter(([, value]) => value !== null && value !== undefined && value !== ''));
+      : { ...libraryChartSettings(saved, id) }).filter(([, value]) => value !== null && value !== undefined && value !== ''));
     // The page has no box for a field that the device doesn't declare, so keep what was saved for it.
     const declared = entry.baseDevice?.settings;
     const unseen = isRecord(declared)
@@ -67,10 +68,11 @@ export function mergeTripSettings(saved, entryOverrides) {
       .filter(([field, value]) => !isRecord(declared) || !valuesEqual(value, declared[field])));
     const next = keepDeviceDefaults(entry.baseDevice, isComponent && saved.settings?.[entry.baseDeviceId], { ...unseen, ...overrides });
     if (sameSettings(effective(before), effective(next))) return;
-    if (Object.keys(next).length) target[id] = next;
+    // Back at the defaults, an empty record still has to cover what an older version saved for the studies.
+    if (Object.keys(next).length || (!isComponent && deviceSettings[id])) target[id] = next;
     else delete target[id];
     if (isComponent) changedComponents[id] = next;
     else changedDevices.push(id);
   });
-  return { deviceSettings, componentSettings, changedComponents, changedDevices };
+  return { deviceSettings, chartSettings, componentSettings, changedComponents, changedDevices };
 }

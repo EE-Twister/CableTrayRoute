@@ -53,7 +53,7 @@ function requireEnum(value, allowed, name) {
  * can't govern. Vertical is positive downward, so a negative value is uplift.
  *
  * @param {'LRFD'|'ASD'} designMethod
- * @param {{ D: number, S: number, W: number, Eh: number, Ev: number }} loads  lbs/ft
+ * @param {{ D: number, S: number, W: number, Eh: number, Ev: number }} loads  lb/ft
  */
 function buildCombinations(designMethod, loads) {
   return (designMethod === 'LRFD' ? LRFD_COMBINATIONS : ASD_COMBINATIONS).map(combination => {
@@ -86,8 +86,8 @@ const round2 = value => Math.round(value * 100) / 100;
  * vertical and lateral demands.
  *
  * @param {object} params
- * @param {number} params.trayWeight_lbs_ft       - Tray self-weight (lbs/ft), ≥ 0
- * @param {number} params.cableWeight_lbs_ft      - Cable load (lbs/ft), ≥ 0
+ * @param {number} params.trayWeight_lbs_ft       - Tray self-weight (lb/ft), ≥ 0
+ * @param {number} params.cableWeight_lbs_ft      - Cable load (lb/ft), ≥ 0
  * @param {number} params.windSpeed_mph           - Basic wind speed V (mph), 0 for an indoor or sheltered tray
  * @param {string} params.windExposure            - Terrain exposure: 'B', 'C', or 'D'
  * @param {number} [params.windK_zt=1.0]          - Topographic factor K_zt
@@ -101,8 +101,8 @@ const round2 = value => Math.round(value * 100) / 100;
  * @param {number} params.trayWidth_in            - Tray inside width (in), > 0
  * @param {number} params.spanLength_ft           - Support span length (ft), > 0
  * @param {string} [params.fillLevel='partial']   - 'empty', 'partial', or 'full'
- * @param {number} [params.snow_lbs_ft=0]         - Snow on the tray (lbs/ft), strength level (ASCE 7-22 ground snow)
- * @param {number} [params.seismicWeight_lbs_ft]  - Weight that the earthquake moves, if it isn't the dead load (lbs/ft)
+ * @param {number} [params.snow_lbs_ft=0]         - Snow on the tray (lb/ft), strength level (ASCE 7-22 ground snow)
+ * @param {number} [params.seismicWeight_lbs_ft]  - Weight that the earthquake moves, if it isn't the dead load (lb/ft)
  * @param {number} [params.sideHeight_in=6]       - Height of the side the wind meets (in), as on Wind Load
  * @param {number} [params.windHeight_ft]         - Height for the wind pressure, if it isn't height_ft (ft)
  * @param {string} [params.trayConstruction]      - 'ladder', 'ventilated' or 'solid-bottom', as on Wind Load
@@ -227,7 +227,7 @@ export function calcStructuralCombinations(params) {
     rpo,
     edition: seismicEdition,
   });
-  const Eh = seismicResult.lateralForce;   // horizontal seismic demand (lbs/ft)
+  const Eh = seismicResult.lateralForce;   // horizontal seismic demand (lb/ft)
 
   // Vertical seismic effect per ASCE 7-22 §12.4.2.2: E_v = 0.2·S_DS·D
   const Ev = 0.2 * sds * seismicWeight_lbs_ft;

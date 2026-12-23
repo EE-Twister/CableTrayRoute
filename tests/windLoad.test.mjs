@@ -72,7 +72,7 @@ describe('calcVelocityPressure — q_z', () => {
     assert.ok(q > 0);
   });
 
-  it('V=115 mph, z=33 ft, Exposure C gives ~25–30 lbs/ft²', () => {
+  it('V=115 mph, z=33 ft, Exposure C gives ~25–30 lb/ft²', () => {
     const q = calcVelocityPressure({ V: 115, z_ft: 33, exposure: 'C' });
     assert.ok(q > 20 && q < 40, `Expected ~25-30, got ${q.toFixed(2)}`);
   });
@@ -305,7 +305,7 @@ describe('checkNemaCapacity', () => {
 
 // ---------------------------------------------------------------------------
 describe('NEMA_LOAD_CLASSES', () => {
-  it('12B has 75 lbs/ft at 12 ft', () => {
+  it('12B has 75 lb/ft at 12 ft', () => {
     assert.strictEqual(NEMA_LOAD_CLASSES['12B'].designLoad_lbs_ft, 75);
     assert.strictEqual(NEMA_LOAD_CLASSES['12B'].referenceSpan_ft, 12);
   });
@@ -316,7 +316,7 @@ describe('NEMA_LOAD_CLASSES', () => {
     });
   });
 
-  it('maps numeric prefixes to spans and letters to 50/75/100 lbs/ft', () => {
+  it('maps numeric prefixes to spans and letters to 50/75/100 lb/ft', () => {
     Object.entries(NEMA_LOAD_CLASSES).forEach(([id, def]) => {
       assert.strictEqual(def.referenceSpan_ft, Number.parseInt(id, 10));
       assert.strictEqual(def.designLoad_lbs_ft, { A: 50, B: 75, C: 100 }[id.at(-1)]);

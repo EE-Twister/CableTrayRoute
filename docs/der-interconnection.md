@@ -114,7 +114,7 @@ DER harmonic current injection at the PCC must not exceed the limits in IEEE 154
 | Even harmonics from the 8th | The limit of their band |
 | **THD (TDD)** | **5.0%** |
 
-**Pass criterion:** THD ≤ 5% AND all individual harmonics within limits.
+**Pass criterion:** THD ≤ 5% AND all individual harmonics within limits. A harmonic left blank is not checked, and the answer then reads "Partly checked".
 
 ---
 

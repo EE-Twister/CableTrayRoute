@@ -104,7 +104,10 @@ function normaliseUnit(raw, idx) {
   const pmin = Number(raw.pmin);
   const pmax = Number(raw.pmax);
   const a = Number(raw.a ?? 0);
-  const b = Number(raw.b ?? 0);
+  if (raw.b === null || raw.b === undefined || `${raw.b}`.trim() === '') {
+    throw new Error(`Unit "${id}": enter the cost of each MWh (b). A blank cost is not a cost of 0.`);
+  }
+  const b = Number(raw.b);
   const c = Number(raw.c ?? 0);
   if (!Number.isFinite(pmax) || pmax <= 0) {
     throw new Error(`Unit "${id}": Pmax must be a positive number.`);
@@ -382,7 +385,8 @@ export function parseFleetCsv(csvText) {
   for (const raw of csvText.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || line.startsWith('#')) continue;
-    const cols = line.split(/[,\t]+/).map(s => s.trim());
+    // A blank column stays a column, so a missing value doesn't move the ones after it.
+    const cols = line.split(line.includes(',') ? ',' : '\t').map(s => s.trim());
     if (/^(id|name|unit)$/i.test(cols[0])) continue; // header
     // Layout: id, name, pmin, pmax, a, b, c
     const [id, name, pmin, pmax, a, b, c] = cols;
@@ -394,7 +398,7 @@ export function parseFleetCsv(csvText) {
       pmin: pminN,
       pmax: pmaxN,
       a: Number(a) || 0,
-      b: Number(b) || 0,
+      b: b === undefined || b === '' || !Number.isFinite(Number(b)) ? null : Number(b),
       c: Number(c) || 0,
     });
     idx++;
@@ -410,7 +414,7 @@ export function parseFleetCsv(csvText) {
 export function fleetToCsv(units) {
   const header = '# id, name, pmin, pmax, a, b, c';
   const rows = units.map(u =>
-    `${u.id}, ${u.name ?? u.id}, ${u.pmin}, ${u.pmax}, ${u.a ?? 0}, ${u.b ?? 0}, ${u.c ?? 0}`
+    `${u.id}, ${u.name ?? u.id}, ${u.pmin}, ${u.pmax}, ${u.a ?? 0}, ${u.b ?? ''}, ${u.c ?? 0}`
   );
   return [header, ...rows].join('\n');
 }

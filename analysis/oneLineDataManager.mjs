@@ -1,3 +1,5 @@
+import { componentCurrentA, componentVoltageKv, isTransformer, transformerVoltageText, withCurrentA, withVoltageKv } from './oneLineComponentRatings.mjs';
+
 const FIELD_DEFINITIONS = {
   label: { label: 'Label', kind: 'text' },
   tag: { label: 'Tag', kind: 'text' },
@@ -31,36 +33,6 @@ function normalizedHeader(value) {
   return text(value).toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
-function componentVoltage(component = {}) {
-  const candidates = [
-    component.rated_voltage_kv,
-    component.props?.rated_voltage_kv,
-    component.kV,
-    component.baseKV,
-    component.props?.baseKV,
-  ];
-  for (const value of candidates) {
-    const numeric = positiveNumber(value);
-    if (numeric !== null) return numeric;
-  }
-  return null;
-}
-
-function componentCurrent(component = {}) {
-  const candidates = [
-    component.rated_current_a,
-    component.props?.rated_current_a,
-    component.rated_current,
-    component.props?.rated_current,
-    component.props?.bus_rating_a,
-  ];
-  for (const value of candidates) {
-    const numeric = positiveNumber(value);
-    if (numeric !== null) return numeric;
-  }
-  return null;
-}
-
 function componentSheets(oneLine = {}) {
   if (Array.isArray(oneLine)) return oneLine;
   return Array.isArray(oneLine?.sheets) ? oneLine.sheets : [];
@@ -76,10 +48,12 @@ export function listOneLineDataRows(oneLine = {}) {
       tag: text(component?.tag || component?.ref),
       type: text(component?.type) || 'component',
       subtype: text(component?.subtype),
-      voltageKv: componentVoltage(component),
-      currentA: componentCurrent(component),
+      voltageKv: isTransformer(component) ? null : componentVoltageKv(component),
+      currentA: componentCurrentA(component),
       layer: text(component?.layer),
       locked: component?.locked === true,
+      // A transformer has a voltage for each winding, so this table shows them and doesn't change them.
+      ...(isTransformer(component) ? { windings: transformerVoltageText(component) } : {}),
     }))
   ));
 }
@@ -103,7 +77,6 @@ function assignField(component, field, rawValue) {
   const definition = FIELD_DEFINITIONS[field];
   if (!definition) return { component, changed: false };
   const next = { ...component };
-  const props = { ...(component?.props || {}) };
   const value = definition.kind === 'boolean' ? rawValue === true || rawValue === 'true' : rawValue;
 
   if (field === 'label' || field === 'tag') {
@@ -121,12 +94,9 @@ function assignField(component, field, rawValue) {
     else delete next.locked;
   } else {
     const numeric = positiveNumber(value);
-    if (numeric === null) return { component, changed: false };
-    const key = field === 'voltageKv' ? 'rated_voltage_kv' : 'rated_current_a';
-    const current = field === 'voltageKv' ? componentVoltage(component) : componentCurrent(component);
-    if (current === numeric) return { component, changed: false };
-    props[key] = numeric;
-    next.props = props;
+    if (numeric === null || (field === 'voltageKv' && isTransformer(component))) return { component, changed: false };
+    const edited = field === 'voltageKv' ? withVoltageKv(component, numeric) : withCurrentA(component, numeric);
+    return { component: edited, changed: edited !== component };
   }
   return { component: next, changed: true };
 }
@@ -252,6 +222,12 @@ export function planOneLineDataImport(oneLine = {}, csvRows = []) {
     Object.entries(CSV_FIELD_HEADERS).forEach(([field, aliases]) => {
       const candidate = csvValue(csvRow, aliases);
       if (!candidate.present) return;
+      // An empty number says nothing. The exported file leaves it empty where nothing is entered.
+      if (FIELD_DEFINITIONS[field].kind === 'number' && !text(candidate.value)) return;
+      if (field === 'voltageKv' && 'windings' in current) {
+        warnings.push({ row: rowNumber, message: `${componentId}: a transformer has a voltage for each winding. Set them on the One-Line.` });
+        return;
+      }
       const parsed = importValue(field, candidate.value);
       if (!parsed.valid) {
         warnings.push({ row: rowNumber, message: `${componentId}: ${parsed.reason}` });
@@ -274,10 +250,12 @@ export function planOneLineDataImport(oneLine = {}, csvRows = []) {
 export function applyOneLineDataImport(oneLine = {}, updates = []) {
   let next = oneLine;
   let changed = 0;
+  const applied = new Set();
   for (const update of Array.isArray(updates) ? updates : []) {
     const result = applyOneLineDataEdit(next, [update.componentId], update.field, update.value);
     next = result.oneLine;
     changed += result.changed;
+    if (result.changed) applied.add(`${update.componentId}:${update.field}`);
   }
-  return { oneLine: next, changed };
+  return { oneLine: next, changed, applied };
 }

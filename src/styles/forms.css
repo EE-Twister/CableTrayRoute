@@ -134,7 +134,8 @@ main button:where([aria-pressed="true"], [aria-selected="true"], [aria-current]:
     font-weight: 700;
     box-shadow: inset 0 -3px 0 var(--color-primary);
 }
-button:where(:not(main *)):hover {
+/* No more weight than `button` alone, so a button with a background or a text color of its own keeps the pair. */
+button:where(:hover:not(main *)) {
     background-color: var(--button-hover-bg);
 }
 /* The actions of the settings menu are quiet too; saving is the main one. */
@@ -936,6 +937,8 @@ details > summary:not(.btn) {
 }
 .study-workspace {
   display: grid;
+  /* Not wider than the window because of a wide table inside. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 
@@ -1033,6 +1036,8 @@ details > summary:not(.btn) {
 .study-results-table {
   width: 100%;
 }
+
+.table-scroll-container { overflow-x: auto; }
 
 .study-workspace details pre {
   max-height: 24rem;

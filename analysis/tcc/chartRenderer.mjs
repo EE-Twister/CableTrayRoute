@@ -1,4 +1,4 @@
-import { drawnPoints, ratedEnd } from './curveEnd.mjs';
+import { drawnPoints, labelLifts, ratedEnd } from './curveEnd.mjs';
 import { renderDutyResult } from './dutyLifecycle.mjs';
 import { plottedDutyResults } from './plottedDutyModel.mjs';
 import { currentReferralRatio, plotCurrentAxisLabel, plotReadyStatus } from './voltageReferralModel.mjs';
@@ -321,6 +321,7 @@ export async function renderTccChart(dependencies = {}) {
   const pageStyles = getComputedStyle(document.body);
   const chartTextColor = pageStyles.getPropertyValue('--text-color').trim() || '#333';
   const chartAxisColor = pageStyles.getPropertyValue('--color-text-muted').trim() || '#475569';
+  const chartSurfaceColor = pageStyles.getPropertyValue('--color-surface-strong').trim() || '#ffffff';
   const xAxis = d3.axisBottom(x).ticks(10, '~g');
   const yAxis = d3.axisLeft(y).ticks(10, '~g');
 
@@ -651,7 +652,7 @@ export async function renderTccChart(dependencies = {}) {
       .attr('data-equipment-tag', entry.sourceLabel || entry.sourceId || '')
       .attr('x', size + 4)
       .attr('y', labelY)
-      .attr('fill', entry.color)
+      .attr('fill', chartTextColor)
       .attr('font-size', 12)
       .text(`${entry.sourceLabel || entry.sourceId || 'Transformer'} inrush`);
     entry.overlayMarker = marker;
@@ -694,9 +695,9 @@ export async function renderTccChart(dependencies = {}) {
       .attr('data-equipment-tag', tag)
       .attr('x', 7)
       .attr('y', motorStartLabelTop + (startIndex * 14) - yPos)
-      .attr('fill', entry.color)
+      .attr('fill', chartTextColor)
       .attr('font-size', 12)
-      .attr('stroke', '#ffffff')
+      .attr('stroke', chartSurfaceColor)
       .attr('stroke-width', 3)
       .attr('paint-order', 'stroke')
       .text(`${tag} ${entry.startProfile || 'start'}`);
@@ -1059,9 +1060,16 @@ export async function renderTccChart(dependencies = {}) {
         .datum(mainCurve)
         .attr('d', mainCurve.length ? line(drawnPoints(mainCurve)) : null)
         .attr('stroke', () => (duty.overRating(entry) ? 'red' : entry.color));
+    });
+    const ends = plotted.map(entry => {
       const end = ratedEnd(entry.scaled, entry.selection.baseDevice?.interruptRating);
-      entry.endLabel ||= deviceLayer.append('text').attr('class', 'tcc-curve-end').attr('text-anchor', 'end').attr('font-size', 11).attr('fill', chartTextColor);
-      entry.endLabel.attr('x', end ? x(end.current) - 4 : 0).attr('y', end ? y(end.time) - 5 : 0).text(end ? end.text : '');
+      return { x: end ? x(end.current) - 4 : 0, y: end ? y(end.time) - 5 : 0, text: end ? end.text : '' };
+    });
+    labelLifts(ends).forEach((lift, index) => {
+      const entry = plotted[index];
+      entry.endLabel ||= deviceLayer.append('text').attr('class', 'tcc-curve-end').attr('text-anchor', 'end').attr('font-size', 11).attr('fill', chartTextColor)
+        .attr('stroke', chartSurfaceColor).attr('stroke-width', 3).attr('paint-order', 'stroke');
+      entry.endLabel.attr('x', ends[index].x).attr('y', ends[index].y - lift).text(ends[index].text);
     });
     updateDutyResults(duty);
     activeEquipmentOverlays = equipmentOverlays;

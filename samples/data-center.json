@@ -2,13 +2,18 @@
   "schemaVersion": 1,
   "id": "data-center",
   "title": "Data Center",
+  "basis": "Example values, not a real site: each utility service is a 1,000 kVA, 5.75% transformer, which gives 17.4 MVA at 480 V. Each PDU has a 150 kVA, 4% transformer. The 40 kW server row has two power supplies per server, so each side carries 20 kW, and its cable is sized to carry all 40 kW when the other side is out.",
+  "loads": [
+    { "source": "PDU-A1", "tag": "RACK-ROW-1A", "description": "Server row 1, A power supplies", "quantity": "1", "voltage": "208", "loadType": "Process", "duty": "Continuous", "kw": "20", "powerFactor": "0.95", "loadFactor": "100", "efficiency": "100", "demandFactor": "100", "phases": "3", "circuit": "PDU-A1-RACK-ROW-1A" },
+    { "source": "PDU-B1", "tag": "RACK-ROW-1B", "description": "Server row 1, B power supplies", "quantity": "1", "voltage": "208", "loadType": "Process", "duty": "Continuous", "kw": "20", "powerFactor": "0.95", "loadFactor": "100", "efficiency": "100", "demandFactor": "100", "phases": "3", "circuit": "PDU-B1-RACK-ROW-1B" }
+  ],
   "cables": [
-    { "id": "DC-FEED-A", "tag": "DC-FEED-A", "from": "UTILITY-A", "to": "UPS-A", "cable_type": "Power", "conductor_size": "500 kcmil", "insulation_type": "THHN", "voltage_rating": "480V", "length": 95, "route_preference": "TRAY-PWR-A", "cable_od": 1.15, "conductor_material": "CU" },
-    { "id": "DC-FEED-B", "tag": "DC-FEED-B", "from": "UTILITY-B", "to": "UPS-B", "cable_type": "Power", "conductor_size": "500 kcmil", "insulation_type": "THHN", "voltage_rating": "480V", "length": 100, "route_preference": "TRAY-PWR-B", "cable_od": 1.15, "conductor_material": "CU" },
-    { "id": "DC-PDU-A1", "tag": "DC-PDU-A1", "from": "UPS-A", "to": "PDU-A1", "cable_type": "Power", "conductor_size": "250 kcmil", "insulation_type": "THHN", "voltage_rating": "480V", "length": 55, "route_preference": "TRAY-PWR-A", "cable_od": 0.88, "conductor_material": "CU" },
-    { "id": "DC-PDU-B1", "tag": "DC-PDU-B1", "from": "UPS-B", "to": "PDU-B1", "cable_type": "Power", "conductor_size": "250 kcmil", "insulation_type": "THHN", "voltage_rating": "480V", "length": 55, "route_preference": "TRAY-PWR-B", "cable_od": 0.88, "conductor_material": "CU" },
-    { "id": "DC-BRANCH-01", "tag": "DC-BRANCH-01", "from": "PDU-A1", "to": "RACK-ROW-1", "cable_type": "Power", "conductor_size": "#4 AWG", "insulation_type": "THHN", "voltage_rating": "208V", "length": 30, "route_preference": "TRAY-PWR-A", "cable_od": 0.54, "conductor_material": "CU" },
-    { "id": "DC-BRANCH-02", "tag": "DC-BRANCH-02", "from": "PDU-B1", "to": "RACK-ROW-1", "cable_type": "Power", "conductor_size": "#4 AWG", "insulation_type": "THHN", "voltage_rating": "208V", "length": 32, "route_preference": "TRAY-PWR-B", "cable_od": 0.54, "conductor_material": "CU" },
+    { "id": "DC-FEED-A", "tag": "DC-FEED-A", "from": "UTIL-A", "to": "UPS-A", "operating_voltage": 480, "cable_type": "Power", "conductor_size": "500 kcmil", "insulation_type": "THHN", "voltage_rating": "480V", "length": 95, "route_preference": "TRAY-PWR-A", "cable_od": 1.15, "conductor_material": "CU" },
+    { "id": "DC-FEED-B", "tag": "DC-FEED-B", "from": "UTIL-B", "to": "UPS-B", "operating_voltage": 480, "cable_type": "Power", "conductor_size": "500 kcmil", "insulation_type": "THHN", "voltage_rating": "480V", "length": 100, "route_preference": "TRAY-PWR-B", "cable_od": 1.15, "conductor_material": "CU" },
+    { "id": "DC-PDU-A1", "tag": "DC-PDU-A1", "from": "UPS-A", "to": "PDU-A1", "operating_voltage": 480, "cable_type": "Power", "conductor_size": "250 kcmil", "insulation_type": "THHN", "voltage_rating": "480V", "length": 55, "route_preference": "TRAY-PWR-A", "cable_od": 0.88, "conductor_material": "CU" },
+    { "id": "DC-PDU-B1", "tag": "DC-PDU-B1", "from": "UPS-B", "to": "PDU-B1", "operating_voltage": 480, "cable_type": "Power", "conductor_size": "250 kcmil", "insulation_type": "THHN", "voltage_rating": "480V", "length": 55, "route_preference": "TRAY-PWR-B", "cable_od": 0.88, "conductor_material": "CU" },
+    { "id": "DC-BRANCH-01", "tag": "DC-BRANCH-01", "from": "PDU-A1", "to": "RACK-ROW-1A", "operating_voltage": 208, "cable_type": "Power", "conductor_size": "1/0 AWG", "insulation_type": "THHN", "voltage_rating": "208V", "length": 30, "route_preference": "TRAY-PWR-A", "cable_od": 1.18, "conductor_material": "CU" },
+    { "id": "DC-BRANCH-02", "tag": "DC-BRANCH-02", "from": "PDU-B1", "to": "RACK-ROW-1B", "operating_voltage": 208, "cable_type": "Power", "conductor_size": "1/0 AWG", "insulation_type": "THHN", "voltage_rating": "208V", "length": 32, "route_preference": "TRAY-PWR-B", "cable_od": 1.18, "conductor_material": "CU" },
     { "id": "DC-FIBER-OM4-01", "tag": "DC-FIBER-OM4-01", "from": "MDA-PATCH-1", "to": "HDA-ROW-1", "cable_type": "Fiber", "conductor_size": "#22 AWG", "insulation_type": "LSZH", "voltage_rating": "N/A", "length": 60, "route_preference": "TRAY-FIBER-SPINE", "cable_od": 0.35, "notes": "12-strand OM4 multimode fiber backbone", "conductor_material": "FO" },
     { "id": "DC-FIBER-OS2-01", "tag": "DC-FIBER-OS2-01", "from": "MDA-PATCH-1", "to": "HDA-ROW-2", "cable_type": "Fiber", "conductor_size": "#22 AWG", "insulation_type": "LSZH", "voltage_rating": "N/A", "length": 75, "route_preference": "TRAY-FIBER-SPINE", "cable_od": 0.28, "notes": "6-strand OS2 singlemode fiber backbone", "conductor_material": "FO" },
     { "id": "DC-CAT6A-ROW1-01", "tag": "DC-CAT6A-ROW1-01", "from": "HDA-ROW-1", "to": "RACK-A01", "cable_type": "Data", "conductor_size": "#22 AWG", "insulation_type": "LSZH", "voltage_rating": "N/A", "length": 25, "route_preference": "TRAY-DATA-ROW1", "cable_od": 0.33, "notes": "Cat6A 10GBase-T horizontal run", "conductor_material": "CU" },
@@ -27,21 +32,26 @@
   },
   "oneline": {
     "components": [
-      { "id": "UTIL-A", "type": "Source", "label": "Utility A", "voltage": 480, "x": 50, "y": 50 },
-      { "id": "UTIL-B", "type": "Source", "label": "Utility B", "voltage": 480, "x": 300, "y": 50 },
-      { "id": "UPS-A", "type": "UPS", "label": "UPS-A\n500 kVA", "x": 50, "y": 150 },
-      { "id": "UPS-B", "type": "UPS", "label": "UPS-B\n500 kVA", "x": 300, "y": 150 },
-      { "id": "PDU-A1", "type": "PanelBoard", "label": "PDU-A1\n208V", "x": 50, "y": 250 },
-      { "id": "PDU-B1", "type": "PanelBoard", "label": "PDU-B1\n208V", "x": 300, "y": 250 },
-      { "id": "RACK-ROW-1", "type": "Load", "label": "Server Row 1\n40 kW", "x": 175, "y": 350 }
+      { "id": "UTIL-A", "type": "Source", "label": "Utility A", "voltage": 480, "baseKV": 0.48, "thevenin_mva": 17.4, "xr_ratio": 6, "x": 80, "y": 40 },
+      { "id": "UPS-A", "type": "UPS", "label": "UPS-A\n500 kVA", "voltage": 480, "x": 80, "y": 150 },
+      { "id": "XFMR-PDU-A1", "type": "Transformer", "label": "PDU-A1 transformer\n150 kVA", "volts_primary": 480, "volts_secondary": 208, "primaryVoltage": 480, "secondaryVoltage": 208, "kva": 150, "percent_z": 4, "xr_ratio": 2, "x": 80, "y": 260 },
+      { "id": "PDU-A1", "type": "PanelBoard", "label": "PDU-A1\n208V", "voltage": 208, "x": 80, "y": 380 },
+      { "id": "RACK-ROW-1A", "type": "Load", "label": "Server Row 1, A side\n20 kW", "loadRef": "RACK-ROW-1A", "voltage": 208, "x": 80, "y": 500 },
+      { "id": "UTIL-B", "type": "Source", "label": "Utility B", "voltage": 480, "baseKV": 0.48, "thevenin_mva": 17.4, "xr_ratio": 6, "x": 360, "y": 40 },
+      { "id": "UPS-B", "type": "UPS", "label": "UPS-B\n500 kVA", "voltage": 480, "x": 360, "y": 150 },
+      { "id": "XFMR-PDU-B1", "type": "Transformer", "label": "PDU-B1 transformer\n150 kVA", "volts_primary": 480, "volts_secondary": 208, "primaryVoltage": 480, "secondaryVoltage": 208, "kva": 150, "percent_z": 4, "xr_ratio": 2, "x": 360, "y": 260 },
+      { "id": "PDU-B1", "type": "PanelBoard", "label": "PDU-B1\n208V", "voltage": 208, "x": 360, "y": 380 },
+      { "id": "RACK-ROW-1B", "type": "Load", "label": "Server Row 1, B side\n20 kW", "loadRef": "RACK-ROW-1B", "voltage": 208, "x": 360, "y": 500 }
     ],
     "connections": [
-      { "from": "UTIL-A", "to": "UPS-A" },
-      { "from": "UTIL-B", "to": "UPS-B" },
-      { "from": "UPS-A", "to": "PDU-A1" },
-      { "from": "UPS-B", "to": "PDU-B1" },
-      { "from": "PDU-A1", "to": "RACK-ROW-1" },
-      { "from": "PDU-B1", "to": "RACK-ROW-1" }
+      { "from": "UTIL-A", "to": "UPS-A", "cable": {"tag": "DC-FEED-A"} },
+      { "from": "UPS-A", "to": "XFMR-PDU-A1", "cable": {"tag": "DC-PDU-A1"}, "targetPort": 0 },
+      { "from": "XFMR-PDU-A1", "to": "PDU-A1", "sourcePort": 1, "targetPort": 0 },
+      { "from": "PDU-A1", "to": "RACK-ROW-1A", "cable": {"tag": "DC-BRANCH-01"} },
+      { "from": "UTIL-B", "to": "UPS-B", "cable": {"tag": "DC-FEED-B"} },
+      { "from": "UPS-B", "to": "XFMR-PDU-B1", "cable": {"tag": "DC-PDU-B1"}, "targetPort": 0 },
+      { "from": "XFMR-PDU-B1", "to": "PDU-B1", "sourcePort": 1, "targetPort": 0 },
+      { "from": "PDU-B1", "to": "RACK-ROW-1B", "cable": {"tag": "DC-BRANCH-02"} }
     ]
   },
   "studyInputs": {

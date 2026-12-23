@@ -96,6 +96,13 @@ table.is-first-column-pinned > thead > tr > :first-child:not([colspan]) {
     main .iso-svg { min-width: 50rem; }
     main .battery-rack-svg { min-width: 56rem; }
     #cp-profile-chart-root > svg { min-width: 53rem; }
+    /* Their scripts read the pointer from the edge of the drawing, so the box around it scrolls. */
+    main :is(#equipment-arrangement-canvas, #equipment-elevation-canvas) { min-width: 44rem; }
+    main .spool-visual-canvas { min-width: 53rem; }
+    main .cp-layout-canvas { min-width: 56rem; }
+    /* The hazard map is moved with its own buttons as well, so here a finger scrolls the box and the page. */
+    main .haz-map-canvas { overflow-x: auto; touch-action: pan-x pan-y; }
+    main .haz-map-svg { min-width: 58rem; }
 }
 
 /* ---- Toolbars in a narrow page ---- */

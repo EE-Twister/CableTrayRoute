@@ -1,7 +1,8 @@
 // @ts-check
 /** What the Design Rule Checker says first: the answer, the fill of every raceway, and the row where a fix is made. */
 import { buildAnswer, countOf, withUnit } from '../../analysis/answerModel.mjs';
-import { buildConduitCableMap, evaluateConduitFill, recordId } from '../../analysis/conduitFill.mjs';
+import { assignConduitCables } from '../../analysis/conduitCableAssignments.mjs';
+import { evaluateConduitFill, recordId } from '../../analysis/conduitFill.mjs';
 import { highlightQuery } from '../components/crossHighlight.mjs';
 import { barChartHtml, escapeText } from '../components/resultViz.mjs';
 import { trayUtilizationRows } from '../components/scheduleSummary.mjs';
@@ -38,9 +39,11 @@ const named = names => new Map(names.filter(name => key(name)).map(name => /** @
 /** @param {{ cables: any[], trays: any[], conduits: any[], ductbanks: any[] }} project */
 export function readKnownRows({ cables, trays, conduits, ductbanks }) {
   const banked = ductbanks.flatMap(bank => bank?.conduits || []);
+  // A conduit of a ductbank can be reported as "DB-1-C1". It stands in the row of its ductbank.
+  const fullNames = ductbanks.filter(bank => key(bank?.tag)).flatMap(bank => (bank.conduits || []).map(/** @returns {[string, string]} */ conduit => [key(`${bank.tag}-${recordId(conduit)}`), String(bank.tag).trim()]));
   known = {
     cables: named(cables.map(cable => cable.tag ?? cable.name)),
-    raceways: named([...trays.map(tray => tray.tray_id ?? tray.id), ...[...conduits, ...banked].map(conduit => recordId(conduit)), ...ductbanks.map(bank => bank.tag)]),
+    raceways: new Map([...fullNames, ...named([...trays.map(tray => tray.tray_id ?? tray.id), ...[...conduits, ...banked].map(conduit => recordId(conduit)), ...ductbanks.map(bank => bank.tag)])]),
   };
 }
 
@@ -64,10 +67,7 @@ export const fixLinksHtml = finding => fixLinks(finding).links.map(({ href, labe
  */
 export function racewayFillRows({ trays, conduits, ductbanks, cables, routeSource }) {
   const tray = trayUtilizationRows(trays, cables, routeSource);
-  const all = [...conduits];
-  const seen = new Set(all.map(conduit => key(recordId(conduit))));
-  ductbanks.flatMap(bank => bank?.conduits || []).forEach(conduit => { if (!seen.has(key(recordId(conduit)))) { seen.add(key(recordId(conduit))); all.push(conduit); } });
-  const held = buildConduitCableMap(all, cables);
+  const { conduits: all, cablesById: held } = assignConduitCables({ conduits, ductbanks, cables });
   const conduitRows = all.flatMap(/** @returns {any[]} */ conduit => {
     const inside = held.get(recordId(conduit)) || [];
     if (!inside.length) return [];

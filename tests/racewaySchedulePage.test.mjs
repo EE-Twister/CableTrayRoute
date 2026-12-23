@@ -37,6 +37,23 @@ test('the page starts; a ductbank\'s conduits show in its row only', () => {
   assert.deepEqual(page.body('conduitTable').rows.map(row => row.querySelector('[name="conduit_id"]').value), ['S1']);
 });
 
+test('C1 of two ductbanks is no duplicate, and a cable that names DB-1-C1 uses it', () => {
+  const [shown, assigned] = [id => page.document.getElementById(id), () => Number(page.document.getElementById('raceway-assigned-count').textContent)];
+  const banks = store.getDuctbanks();
+  // T-100, T-200, T-10 and DB-1-C1 are named by the cables.
+  assert.equal(assigned(), 4);
+  store.setDuctbanks([...banks, { tag: 'DB-2', ...ends, conduits: [conduit('C1')] }]);
+  page.fire('ctr:remote-applied', {});
+  assert.doesNotMatch(shown('raceway-summary-panel').textContent, /duplicate/i);
+  assert.equal(shown('raceway-issue-count').textContent, '0');
+  assert.equal(assigned(), 4);
+  store.setDuctbanks([...banks, { tag: 'DB-2', ...ends, conduits: [conduit('C1'), conduit('C1')] }]);
+  page.fire('ctr:remote-applied', {});
+  assert.equal(shown('raceway-issue-count').textContent, '2');
+  store.setDuctbanks(banks);
+  page.fire('ctr:remote-applied', {});
+});
+
 test('renaming a tray takes its cables along, not the cables of the ids typed on the way', async () => {
   // T-100 passes T-10, another tray, on its way to T-105, slowly enough for each autosave.
   const field = page.cell('trayTable', trayRow('T-100'), 'tray_id');

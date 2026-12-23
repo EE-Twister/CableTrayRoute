@@ -2,7 +2,8 @@
 // inline <script type="module"> so the page needs no inline script; bundled
 // into dist/harmonics.js by src/harmonics.js.
 import { getOneLine, getStudies, setStudies } from '../../dataStore.mjs';
-import { runHarmonicsUnbalanced } from '../../analysis/harmonics.js';
+import { runHarmonicsUnbalanced, unreadSpectrumParts } from '../../analysis/harmonics.js';
+import { showFieldMessages } from '../components/fieldMessage.js';
 import { escapeHtml } from '../htmlSafety.mjs';
 
 const toggle = document.getElementById('unbalanced-mode-toggle');
@@ -77,6 +78,9 @@ toggle.addEventListener('change', () => {
 });
 
 runBtn.addEventListener('click', () => {
+  // What can't be read would count as no harmonics, and that reads "OK".
+  const wrong = [...document.querySelectorAll('.phase-input')].map(field => [field, unreadSpectrumParts(field.value)]).filter(([, parts]) => parts.length);
+  if (showFieldMessages(wrong.map(([field, parts]) => [field, `This can't be read: ${parts.join(', ')}. Enter each order with its percent, such as 3:20, 5:14.`]))) return;
   const phaseData = collectPhaseData();
   saveInputs(phaseData);
 

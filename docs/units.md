@@ -5,6 +5,8 @@ limits, results, drawings and messages in the units you choose. The value you ty
 so switching back and forth never rounds it, and results, saved studies and pass or fail don't change.
 
 - The Units setting shows only on pages where it does something, and says what it changes there.
+- 3 m is kept as 9.84251968504 ft. In US units its field shows 9.84252 and still holds every digit, so it
+  comes back as 3 m. A number you change is kept as you typed it.
 - Conductor and trade sizes are names. A #4 AWG conductor stays #4 AWG, with its area in mm² beside it.
 - Spreadsheets and CSV files keep their US column headings and values, so they can be read back. When you
   import a file, a heading that names another unit is believed: 30.48 under "Length (m)" is 100 ft.

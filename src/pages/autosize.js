@@ -14,6 +14,7 @@ import { buildAnswer } from '../../analysis/answerModel.mjs';
 import { describeFeederSize, describeMotorSize, describeTransformerSize, parallelFeederResult } from '../../analysis/answers/autoSizeAnswer.mjs';
 import { renderAnswer } from '../components/answerStrip.mjs';
 import { clearFieldMessages, showInputError } from '../components/fieldMessage.js';
+import { neededNumber, numberOrBlank } from '../components/neededNumber.mjs';
 import { mountSiteDataStrip, showSiteTag } from '../components/siteDataStrip.js';
 import { siteFieldsFor } from '../siteFieldMap.mjs';
 import { feederCircuit, motorCircuit, mountCircuit, transformerCircuit } from '../sizing/circuitStrip.mjs';
@@ -89,12 +90,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const tempRating = parseInt(document.getElementById('feeder-temp').value, 10);
     const terminalTempValue = document.getElementById('feeder-terminal-temp').value;
     const terminalTempRating = terminalTempValue ? parseInt(terminalTempValue, 10) : null;
-    const ambientInput = parseFloat(document.getElementById('feeder-ambient').value);
-    const ambientTempC = Number.isFinite(ambientInput) ? ambientInput : 30;
-    const bundledConductors = parseInt(document.getElementById('feeder-bundled').value, 10) || 3;
+    let ambientTempC;
+    let bundledConductors;
     const installationType = document.getElementById('feeder-install').value;
     let result;
     try {
+      // Blank was taken as 30 °C and 3 conductors, the best case of both tables.
+      ambientTempC = neededNumber('feeder-ambient');
+      bundledConductors = Math.round(neededNumber('feeder-bundled', { atLeast: 1 }));
       if (mode === 'amps') {
         const loadAmps = parseFloat(document.getElementById('feeder-amps').value);
         result = sizeFeeder({ loadAmps, continuous, continuousAmps: continuousPart, material, tempRating, terminalTempRating, ambientTempC, bundledConductors, installationType });
@@ -106,7 +109,7 @@ document.addEventListener('DOMContentLoaded', () => {
         result = sizeFeederFromKw({ kw, pf, voltage, phase, continuous, continuousKw: continuousPart, material, tempRating, terminalTempRating, ambientTempC, bundledConductors, installationType });
       }
     } catch (err) {
-      renderError('feeder-results', err.message);
+      renderError('feeder-results', err);
       document.getElementById('feeder-cost-comparison').hidden = true;
       return;
     }
@@ -152,17 +155,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const terminalTempRating = terminalTempValue ? parseInt(terminalTempValue, 10) : null;
     const tempRating = parseInt(document.getElementById('motor-temp').value, 10);
     const highSF = document.getElementById('motor-highsf').checked;
-    const nameplateInput = parseFloat(document.getElementById('motor-nameplate-fla')?.value ?? '');
-    const nameplateFla = Number.isFinite(nameplateInput) && nameplateInput > 0 ? nameplateInput : null;
-    const ambientInput = parseFloat(document.getElementById('motor-ambient').value);
-    const ambientTempC = Number.isFinite(ambientInput) ? ambientInput : 30;
-    const bundledConductors = parseInt(document.getElementById('motor-bundled').value, 10) || 3;
+    let ambientTempC;
+    let bundledConductors;
     const installationType = document.getElementById('motor-install').value;
     let result;
     try {
+      ambientTempC = neededNumber('motor-ambient');
+      bundledConductors = Math.round(neededNumber('motor-bundled', { atLeast: 1 }));
+      const nameplateFla = numberOrBlank('motor-nameplate-fla', { above: 0 });
       result = sizeMotorBranch({ hp, voltage, phase, material, tempRating, terminalTempRating, highSF, nameplateFla, ambientTempC, bundledConductors, installationType });
     } catch (err) {
-      renderError('motor-results', err.message);
+      renderError('motor-results', err);
       return;
     }
     renderMotorResult('motor-results', result);
@@ -223,10 +226,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // -------------------------------------------------------------------------
   // Render helpers
   // -------------------------------------------------------------------------
-  function renderError(containerId, message) {
+  function renderError(containerId, error) {
     // The words stay in the region, so that a corrected input is worked out at once again.
     document.getElementById(containerId).innerHTML = '<p>No size until the marked input is right.</p>';
-    showInputError(message, { title: 'Nothing was sized', form: document.getElementById(containerId.replace('-results', '-form')) });
+    showInputError(error, { title: 'Nothing was sized', form: document.getElementById(containerId.replace('-results', '-form')), field: error?.field || null });
   }
 
   function row(label, value) {

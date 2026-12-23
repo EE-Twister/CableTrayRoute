@@ -3,13 +3,15 @@ import {
   STANDARD_BUSWAY_RATINGS,
   BUSWAY_LIBRARY,
 } from './analysis/busDuctSizing.mjs';
-import { getStudies, getStudyAssessments, getStudyDependencySnapshots, getStudyProvenance, getLoads, getEquipment, getCables, getSiteProjectMeta, getDesignBasis, hasNamedProjectContext, captureStudyRunContext } from './dataStore.mjs';
+import { getStudies, getStudyAssessments, getLoads, getEquipment, getCables, getSiteProjectMeta, getDesignBasis, hasNamedProjectContext, captureStudyRunContext } from './dataStore.mjs';
 import { voltageDropLimits } from './analysis/designLimits.mjs';
 import { missingValue } from './analysis/valueRecord.mjs';
+import { clearFieldMessages, showFieldMessages } from './src/components/fieldMessage.js';
 import { createInputSketch } from './src/components/inputSketch.mjs';
 import { mountSiteDataStrip } from './src/components/siteDataStrip.js';
 import { linkFieldsToProject } from './src/components/valueSourceTag.js';
 import { siteFieldsFor } from './src/siteFieldMap.mjs';
+import { studiesOfBindings } from './src/quality/usedStudies.mjs';
 import { busDuctSketch } from './src/sizing/busDuctSketch.mjs';
 import { followSiteStrip, siteStartingValues } from './src/sizing/siteBindings.mjs';
 import { showStudyAnswer } from './src/sizing/studyAnswerView.mjs';
@@ -142,14 +144,15 @@ document.addEventListener('DOMContentLoaded', () => {
   function calculate() {
     if (selectedScopeValue) applyProjectScope(selectedScopeValue);
     else if (!projectInputModel) projectInputModel = { bindings: {} };
+    clearFieldMessages(inputSection);
+    if (showFieldMessages(wrongFields())) return;
     const inputs = readInputs();
     inputs.voltageDropLimitPct = voltageDropLimits(getDesignBasis()).feeder;
-    const usesShortCircuit = !projectOverrides.has('faultCurrentKA')
-      && projectInputModel?.bindings?.faultCurrentKA?.sourcePath?.startsWith('studyResults.');
     const runContext = captureStudyRunContext('busDuctSizing', {
       inputs,
       options: inputs,
-      dependencies: usesShortCircuit ? getStudyDependencySnapshots('busDuctSizing', getStudies(), getStudyProvenance(), [projectInputModel.bindings.faultCurrentKA.sourcePath.split('.')[1]]) : [],
+      // The fault current of Short Circuit or IEC 60909, and the current that Load Flow gives a feeder.
+      dependencies: studiesOfBindings(projectInputModel?.bindings, projectOverrides),
     });
     const result = runBusDuctStudy(inputs);
 
@@ -164,6 +167,20 @@ document.addEventListener('DOMContentLoaded', () => {
   // -------------------------------------------------------------------
   // Input reading
   // -------------------------------------------------------------------
+
+  /** Fields that the study would fill with a usual value, or leave out, without a word. The study itself names the others. */
+  function wrongFields() {
+    const needed = (id, valid, text) => { const field = document.getElementById(id); return field.value.trim() && valid(Number(field.value)) ? [] : [[field, text]]; };
+    const optional = (id, text) => (document.getElementById(id).value.trim() ? needed(id, value => value > 0, text) : []);
+    return [
+      ...needed('power-factor', value => value > 0 && value <= 1, 'Enter a power factor above 0 and up to 1.'),
+      ...needed('ambient-c', Number.isFinite, 'Enter the ambient temperature in °C.'),
+      ...needed('stacked-runs', value => Number.isInteger(value) && value >= 1, 'Enter how many runs lie together, 1 or more.'),
+      ...optional('fault-ka', 'Enter a fault current above 0 kA, or leave it blank.'),
+      ...optional('spacing-in', 'Enter a spacing above 0, or leave it blank.'),
+      ...optional('span-ft', 'Enter a distance above 0, or leave it blank.'),
+    ];
+  }
 
   function readInputs() {
     return {
@@ -204,6 +221,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // A blank saved with the study stays blank. The page's starting value would look like something they entered.
     if ('conductorSpacingIn' in inputs && !(inputs.conductorSpacingIn > 0)) document.getElementById('spacing-in').value = '';
     if ('supportSpanFt' in inputs && !(inputs.supportSpanFt > 0)) document.getElementById('span-ft').value = '';
+    // Older versions saved 0 where the project had no fault current.
+    if ('faultCurrentKA' in inputs && !(inputs.faultCurrentKA > 0)) document.getElementById('fault-ka').value = '';
     Object.entries(linkedFields).forEach(([fieldName, id]) => {
       const sourcePath = savedLink?.bindings?.[fieldName]?.sourcePath;
       if (sourcePath && !String(sourcePath).startsWith('manual.') && !projectOverrides.has(fieldName)) {
@@ -358,7 +377,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const rows = [
       ['Section', 'Parameter', 'Value', 'Unit', 'Status'],
       // Ampacity
-      ['Ampacity', 'Run label',             escapeHtml(saved.label),     '',      ''],
+      ['Ampacity', 'Run label',             saved.label,                 '',      ''],
       ['Ampacity', 'Conductor material',    sb.material,                 '',      ''],
       ['Ampacity', 'Selected busway rating', sb.rating,                  'A',     ''],
       ['Ampacity', 'Selection adequacy',     sb.adequacyStatus || (sb.adequate ? 'adequate' : 'inadequate'), '', sb.adequate ? 'Pass' : 'FAIL'],

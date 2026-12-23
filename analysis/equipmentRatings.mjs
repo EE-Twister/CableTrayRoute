@@ -72,14 +72,15 @@ const OVERVOLTAGE_RATIO = 1.1;
 
 /**
  * Why an entered interrupting rating or SCCR does not count at the system voltage, or '' when it does. A
- * rating is given at a voltage, so a rating with no voltage, or a lower one, does not cover this circuit.
+ * rating is given at a voltage, so a rating with no voltage, or a lower one, does not cover this circuit. A saved
+ * study that holds no system voltage (an imported one can lack it) leaves that open, so nothing passes on it.
  * @param {any} component
  * @param {number | null | undefined} systemKV from the Short Circuit study
  * @returns {string}
  */
 export function ratingVoltageGap(component, systemKV) {
   const system = positiveNumber(systemKV);
-  if (system === null) return '';
+  if (system === null) return 'The saved fault study gives no system voltage here, and a short-circuit rating holds only up to its rated voltage. Run Short Circuit again.';
   // A symbol holds the voltage under several names, and the drawn system voltage can sit beside a lower rating.
   const rated = Math.min(...enteredValues(component, RATED_KV_FIELDS), ...enteredValues(component, RATED_V_FIELDS).filter(volts => volts >= MIN_RATED_V).map(volts => volts / 1000));
   if (!Number.isFinite(rated)) return 'The rated voltage is not entered, and a short-circuit rating holds only up to that voltage.';

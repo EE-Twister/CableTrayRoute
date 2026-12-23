@@ -1112,6 +1112,13 @@ function threeWindingStar(xfmr, corrections = null) {
 }
 
 /**
+ * A source that can feed a fault. A UPS with neither a rating nor an impedance entered can't: it passes on what feeds it,
+ * and counting it as a second source would leave the whole network without a result.
+ */
+const feedsFaults = comp => isSourceComponent(comp)
+  && !(getUpsStudyMetadata(comp) && !getConverterMetadata(comp) && !hasImpedance(getSourceImpedance(comp)));
+
+/**
  * Network solver adapter: the same impedance rules the radial walk uses, offered one piece at a time.
  *
  * @param {CableResolver|null} cableResolver
@@ -1132,7 +1139,7 @@ function createNetworkAdapter(cableResolver, corrections, operatingState, motorM
     isConverter: comp => !negative && Boolean(converter(comp)),
     sourceAngleDeg: comp => parseNumeric(pickValue(comp, 'angle_deg') ?? pickValue(comp, 'emf_angle_deg')) || 0,
     isOpen: comp => OPENABLE_TYPES.has(`${comp?.type || ''}`.toLowerCase()) && isSwitchOpen(comp, operatingState),
-    isSource: comp => isSourceComponent(comp) && !converter(comp),
+    isSource: comp => feedsFaults(comp) && !converter(comp),
     isTransformer: comp => comp?.type === 'transformer',
     isLeaf: comp => fallbackTypes.has(comp?.type),
     isUpstreamCandidate: comp => upstreamCandidateTypes.has(comp?.type),
@@ -1657,7 +1664,7 @@ function reportableWindingKVs(xfmr) {
 function reportTransformerSides(results, comps, cables, opts) {
   const { components, terminals } = splitAtWindings(comps, {
     windingKVs: reportableWindingKVs,
-    isSource: isSourceComponent,
+    isSource: feedsFaults,
     tagOf: componentIdentity
   });
   if (!terminals.size) return;
@@ -1691,7 +1698,7 @@ function reportTransformerSides(results, comps, cables, opts) {
 function solveFaults(drawn, cables, opts, only = null) {
   // The one-path walk reads a wire as running from the supply to the load, whichever end it was drawn from.
   const comps = drawFromTheSources(drawn, {
-    isSource: comp => isSourceComponent(comp) || Boolean(getConverterMetadata(comp)),
+    isSource: comp => feedsFaults(comp) || Boolean(getConverterMetadata(comp)),
     isOpen: comp => OPENABLE_TYPES.has(`${comp?.type || ''}`.toLowerCase()) && isSwitchOpen(comp, opts.operatingState || 'normal')
   });
   const isBusStudyNode = comp => comp?.subtype === 'Bus' || comp?.type === 'bus';

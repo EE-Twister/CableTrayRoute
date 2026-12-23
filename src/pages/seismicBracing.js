@@ -153,11 +153,11 @@ ${governs}`;
 
     const lateralRow = r.bracingRequired
       ? `<tr><th scope="row">Lateral Brace Force</th>
-             <td><strong>${r.lateralForce.toFixed(2)} lbs/ft</strong></td></tr>
+             <td><strong>${r.lateralForce.toFixed(2)} lb/ft</strong></td></tr>
          <tr><th scope="row">Longitudinal Brace Force</th>
-             <td>${r.longitudinalForce.toFixed(2)} lbs/ft</td></tr>
+             <td>${r.longitudinalForce.toFixed(2)} lb/ft</td></tr>
          ${Number.isFinite(r.anchorForce) ? `<tr><th scope="row">Force for an Anchor in Concrete or Masonry (${ANCHOR_OVERSTRENGTH} times)</th>
-             <td><strong>${r.anchorForce.toFixed(2)} lbs/ft</strong>, lateral or longitudinal</td></tr>` : ''}
+             <td><strong>${r.anchorForce.toFixed(2)} lb/ft</strong>, lateral or longitudinal</td></tr>` : ''}
          <tr><th scope="row">Max Lateral Brace Spacing</th>
              <td>${r.maxLateralSpacing} ft</td></tr>
          <tr><th scope="row">Max Longitudinal Brace Spacing</th>
@@ -176,9 +176,9 @@ ${governs}`;
                 <td>${r.bracingRequired ? `${(r.fpFactor * 100).toFixed(1)}% of the weight` : 'N/A'}</td></tr>
             ${lateralRow}
             <tr><th scope="row">Vertical Force</th>
-                <td>±${r.verticalForce.toFixed(2)} lbs/ft</td></tr>
+                <td>±${r.verticalForce.toFixed(2)} lb/ft</td></tr>
             <tr><th scope="row">Component Weight (W<sub>p</sub>)</th>
-                <td data-base-unit="lb/ft">${params.wp.toFixed(2)} lbs/ft</td></tr>
+                <td data-base-unit="lb/ft">${params.wp.toFixed(2)} lb/ft</td></tr>
           </tbody>
         </table>`)}
         ${r.bracingRequired ? `
@@ -188,15 +188,15 @@ ${governs}`;
           <p>By ${esc(editionOf(r))} §13.3.1, the design seismic force is:</p>
           <pre>${esc(forceWorking(params, r))}</pre>
           ${editionOf(r) === ASCE_7_22 ? `<p>The period and the structural system of the building are taken as not known, which gives the most force. ${BRACED_NOTE}</p>` : ''}
-          <p>Lateral force = Fp × Wp = ${r.lateralForce.toFixed(2)} lbs/ft</p>
-          <p>Longitudinal force = Fp × Wp = ${r.longitudinalForce.toFixed(2)} lbs/ft (ASCE 7 §13.3.1 applies the full Fp in each horizontal direction)</p>
+          <p>Lateral force = Fp × Wp = ${r.lateralForce.toFixed(2)} lb/ft</p>
+          <p>Longitudinal force = Fp × Wp = ${r.longitudinalForce.toFixed(2)} lb/ft (ASCE 7 §13.3.1 applies the full Fp in each horizontal direction)</p>
           <p>These are forces per foot. Multiply by the length of tray each brace restrains to get the brace load:
-            at the maximum spacing, ${(r.lateralForce * r.maxLateralSpacing).toFixed(0)} lbs lateral (${r.maxLateralSpacing} ft)
-            and ${(r.longitudinalForce * r.maxLongSpacing).toFixed(0)} lbs longitudinal (${r.maxLongSpacing} ft).</p>
+            at the maximum spacing, ${(r.lateralForce * r.maxLateralSpacing).toFixed(0)} lb lateral (${r.maxLateralSpacing} ft)
+            and ${(r.longitudinalForce * r.maxLongSpacing).toFixed(0)} lb longitudinal (${r.maxLongSpacing} ft).</p>
           ${Number.isFinite(r.anchorForce) ? `<p>An anchor in concrete or masonry takes the force times the overstrength factor Ω<sub>0</sub> = ${ANCHOR_OVERSTRENGTH} (ASCE 7 §13.4.2):
-            ${(r.anchorForce * r.maxLateralSpacing).toFixed(0)} lbs lateral and ${(r.anchorForce * r.maxLongSpacing).toFixed(0)} lbs longitudinal at the maximum spacing. ${ANCHOR_NOTE}
+            ${(r.anchorForce * r.maxLateralSpacing).toFixed(0)} lb lateral and ${(r.anchorForce * r.maxLongSpacing).toFixed(0)} lb longitudinal at the maximum spacing. ${ANCHOR_NOTE}
             The brace itself doesn't need the factor.</p>` : ''}
-          <p>Vertical force = ±0.2 × SDS × Wp = ±${r.verticalForce.toFixed(2)} lbs/ft</p>
+          <p>Vertical force = ±0.2 × SDS × Wp = ±${r.verticalForce.toFixed(2)} lb/ft</p>
         </details>` : ''}`);
   }
 
@@ -301,10 +301,10 @@ ${governs}`;
             <th scope="col">Tray ID</th>
             <th scope="col">Type</th>
             <th scope="col" data-base-unit="ft">Height (ft)</th>
-            <th scope="col" data-base-unit="lb/ft">W<sub>p</sub> (lbs/ft)</th>
-            <th scope="col" data-base-unit="lbf/ft">Lateral Force (lbs/ft)</th>
-            <th scope="col" data-base-unit="lbf/ft">Long. Force (lbs/ft)</th>
-            <th scope="col" data-base-unit="lbf/ft">Anchor in Concrete or Masonry (lbs/ft)</th>
+            <th scope="col" data-base-unit="lb/ft">W<sub>p</sub> (lb/ft)</th>
+            <th scope="col" data-base-unit="lbf/ft">Lateral Force (lb/ft)</th>
+            <th scope="col" data-base-unit="lbf/ft">Long. Force (lb/ft)</th>
+            <th scope="col" data-base-unit="lbf/ft">Anchor in Concrete or Masonry (lb/ft)</th>
             <th scope="col">Bracing</th>
           </tr>
         </thead>

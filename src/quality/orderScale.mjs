@@ -3,9 +3,10 @@
  * and the resonance itself as a pointer: how far is the bank from trouble?
  */
 import { tidyNumber } from '../../analysis/answerModel.mjs';
+import { orderName } from '../../analysis/resonanceRisk.mjs';
 import { drawAtWidth, drawing, escapeXml, h, label, line, placeLabel, polygon, rect, textBox, textWidth, toMarkup } from '../components/svgKit.mjs';
 
-export const orderName = order => `${order}${{ 1: 'st', 2: 'nd', 3: 'rd' }[order % 100 > 10 && order % 100 < 14 ? 0 : order % 10] || 'th'}`;
+export { orderName };
 
 /** Orders past this are not drawn one by one: a scale to 50 is read by eye, one to 7,000 is not and stops the page. */
 const FARTHEST_ORDER = 60;

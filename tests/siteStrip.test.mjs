@@ -209,12 +209,12 @@ const CASES = {
     Object.entries({ sds: '1', sd1: '0.6', trayHeight: '20', buildingHeight: '30', wpPerFt: '25' }).forEach(([id, value]) => bracing.type(id, value));
     await press(bracing, 'calcBtn');
     // 25 lb/ft x 0.4 x 2.5 / 6 x (1 + 2 x 20 / 30) = 9.72 lb/ft.
-    assert.match(text(bracing.byId('results')), /Lateral Brace Force 9\.72 lbs\/ft/);
+    assert.match(text(bracing.byId('results')), /Lateral Brace Force 9\.72 lb\/ft/);
     assert.match(text(bracing.byId('results')), /Where ASCE 7-22 applies/);
     bracing.type('edition', 'ASCE 7-22');
     await press(bracing, 'calcBtn');
     // 25 x 0.4 x (1 + 2.5 x 20 / 30) / 1.3 / 1.5 = 13.68 lb/ft, 41% more.
-    assert.match(text(bracing.byId('results')), /Lateral Brace Force 13\.68 lbs\/ft/);
+    assert.match(text(bracing.byId('results')), /Lateral Brace Force 13\.68 lb\/ft/);
     assert.match(text(bracing.byId('results')), /CAR \/ Rpo.*supports with braces/);
     assert.equal((await reportSection('seismicBracing')).summary['Edition of the force'], 'ASCE 7-22');
     const saved = (await store()).getStudies().seismicBracing;
@@ -229,7 +229,7 @@ const CASES = {
     const { getStudies } = await store();
     assert.equal(getStudies().structuralCombinations.seismicLateral_lbs_ft, 13.68);
     assert.match(text(page.byId('results')), /earthquake force of ASCE 7-22/);
-    assert.match(text(page.byId('results')), /13\.68 lbs\/ft with Hf 2\.667/);
+    assert.match(text(page.byId('results')), /13\.68 lb\/ft with Hf 2\.667/);
     assert.equal((await reportSection('structuralCombinations')).summary['Edition of the earthquake force'], 'ASCE 7-22');
     assert.deepEqual(page.problems, []);
   },
@@ -240,7 +240,7 @@ const CASES = {
     const saved = { mode: 'single', inputs, ...calcBraceForces(inputs) };
     const page = await open('seismicBracing', { project: 'Plant', before: data => data.setStudies({ seismicBracing: saved }) });
     assert.equal(page.byId('edition').value, 'ASCE 7-22');
-    assert.match(text(page.byId('results')), /Lateral Brace Force 13\.68 lbs\/ft/);
+    assert.match(text(page.byId('results')), /Lateral Brace Force 13\.68 lb\/ft/);
     assert.deepEqual(page.problems, []);
   },
 

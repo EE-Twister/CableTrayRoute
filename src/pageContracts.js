@@ -293,6 +293,9 @@ export const PAGE_CONTRACTS_BY_HREF = {
     projectInputs: [oneLine],
     outputs: [
       output('oneLineDiagram', 'model', 'Controlled component label, tag, rating, layer, and position-lock updates saved through One-Line revision history.', ['oneline.html', 'loadFlow.html', 'shortCircuit.html', 'arcFlash.html', 'tcc.html']),
+      output('equipment', 'schedule', 'Voltage and tag of the equipment rows that the edited components belong to.', ['equipmentlist.html']),
+      output('loadList', 'schedule', 'Voltage and tag of the load rows that the edited components belong to.', ['loadlist.html']),
+      output('panelSchedule', 'schedule', 'Voltage and tag of the panel rows that the edited components belong to.', ['panelschedule.html']),
       exportOnly('Filtered One-Line component data-manager CSV/XLSX and previewed controlled CSV/XLSX updates.')
     ],
     readiness: ready('Ready when the project has at least one One-Line component available for review.', ['The One-Line diagram is empty.']),
@@ -1225,7 +1228,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'contingency.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Manual contingency cases, outage selections, and pass/fail criteria.'],
-    projectInputs: [oneLine, equipment, cables, loads, projectInput('studyResults.loadFlow', 'study-result', false, 'Base flow result for contingency checks.'), projectInput('studyResults.reliability', 'study-result', false, 'Reliability context for outage prioritization.'), designBasis, approvals],
+    projectInputs: [siteData, oneLine, equipment, cables, loads, projectInput('studyResults.loadFlow', 'study-result', false, 'Base flow result for contingency checks.'), projectInput('studyResults.reliability', 'study-result', false, 'Reliability context for outage prioritization.'), designBasis, approvals],
     outputs: [
       output('studyResults.contingency', 'study-result', 'Saved N-1 contingency screening result.', ['projectreport.html']),
       studyApprovalOutput,

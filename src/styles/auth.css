@@ -325,8 +325,8 @@ body.dark-mode .auth-note {
     flex: 0 0 auto;
     border-radius: 999px;
     background:
-        radial-gradient(circle at 32% 28%, rgba(255,255,255,0.34), transparent 34%),
-        linear-gradient(135deg, color-mix(in srgb, var(--avatar-bg) 78%, #ffffff 22%), var(--avatar-bg));
+        radial-gradient(circle at 32% 28%, rgba(255,255,255,0.05), transparent 34%),
+        linear-gradient(135deg, color-mix(in srgb, var(--avatar-bg) 90%, #000000), color-mix(in srgb, var(--avatar-bg) 70%, #000000));
     color: #ffffff;
     font-size: 1.2rem;
     font-weight: 800;
@@ -373,7 +373,8 @@ body.dark-mode .auth-note {
 .account-action-link:hover,
 .account-action-link:focus-visible {
     border-color: var(--color-primary);
-    color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface-strong));
+    color: var(--color-accent-strong);
     text-decoration: none;
 }
 
@@ -548,6 +549,11 @@ body.dark-mode .auth-note {
     border-color: var(--danger-text, #842029);
     color: var(--danger-text, #842029);
     background: color-mix(in srgb, var(--danger-bg, #f8d7da) 30%, var(--color-surface-strong));
+}
+
+/* .secondary-btn:hover comes later and lays a mid grey behind the blue and red words. */
+body.dark-mode :is(.account-header-link, .account-action-link):is(:hover, :focus-visible) {
+    background: var(--color-surface);
 }
 
 #account-actions-status {

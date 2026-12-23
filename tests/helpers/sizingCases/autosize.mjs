@@ -2,6 +2,28 @@ import assert from 'node:assert/strict';
 import { openPage, text } from '../sizingOpen.mjs';
 
 export default {
+  autosizeFeederFromLoadFlow: {
+    title: 'Auto-Size takes the current of a feeder from the saved Load Flow, and so do the cable rating pages',
+    async run() {
+      const fs = await import('node:fs');
+      const page = await openPage('autosize', async store => {
+        const { migrateSampleProject, sampleProjectToImportPayload } = await import('../../../analysis/sampleGallery.mjs');
+        store.importProject(sampleProjectToImportPayload(migrateSampleProject(JSON.parse(fs.readFileSync(new URL('../../../samples/project-workflow-core.json', import.meta.url), 'utf8')))));
+        store.setStudies({});
+        (await import('../../../studies/loadFlow.js')).runLoadFlowStudy({ baseMVA: 100, balanced: true });
+      });
+      const row = page.store.getCables().find(cable => cable.tag === 'CBL-SWBD-MCC-101');
+      page.type('feeder-project-item', `circuit:${row.id}`);
+      // Voltage Drop shows 83.2 A for it. This field was empty.
+      assert.equal(Number(page.byId('feeder-amps').value).toFixed(1), '83.2');
+      assert.match(page.tag('feeder-amps'), /Load Flow/);
+      const { readCableRecords } = await import('../../../src/sizing/cableRecords.mjs');
+      assert.equal(readCableRecords(`circuit:${row.id}`).currentA.source, 'Load Flow');
+      await page.run('#feeder-form');
+      assert.match(page.headline(), /^Use /);
+      page.clean();
+    },
+  },
   autosizeBlank: {
     title: 'Auto-Size leads with the size, the breaker and what is left, and gives a large feeder its parallel sets',
     async run() {

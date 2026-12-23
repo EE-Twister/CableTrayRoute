@@ -209,6 +209,67 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'route: the raceway tables follow the Units setting'() {
+    const page = await open('optimalRoute');
+    Object.entries({ 't-id': 'TR-9', 't-sx': '0', 't-sy': '0', 't-sz': '10', 't-ex': '80', 't-ey': '0', 't-ez': '10', 't-w': '18', 't-h': '4', 't-fill': '10' }).forEach(([id, value]) => page.type(id, value));
+    await press(page, 'add-tray-btn');
+    const cells = () => [...page.byId('tray-utilization-container').querySelectorAll('thead th, tbody td')].map(text);
+    // 40% of 18 in x 4 in is 28.8 in², 18.8 in² of it free.
+    assert.deepEqual(cells().slice(2, 8), ['Start (x,y,z) (ft)', 'End (x,y,z) (ft)', 'Max Capacity (in²)', 'Current Fill (in²)', 'Utilization %', 'Available Space (in²)']);
+    assert.deepEqual(cells().slice(11, 17), ['(0, 0, 10)', '(80, 0, 10)', '28.8', '10', '34.7', '18.80']);
+    const { chooseUnits } = await import('../src/units/unitLayer.mjs');
+    chooseUnits('metric');
+    await page.wait(60);
+    // 80 ft is 24.4 m, and 28.8 in² x 645.16 is 18,581 mm².
+    assert.deepEqual(cells().slice(2, 8), ['Start (x,y,z) (m)', 'End (x,y,z) (m)', 'Max Capacity (mm²)', 'Current Fill (mm²)', 'Utilization %', 'Available Space (mm²)']);
+    assert.deepEqual(cells().slice(11, 17), ['(0, 0, 3.05)', '(24.4, 0, 3.05)', '18581', '6452', '34.7', '12129']);
+    chooseUnits('imperial');
+    await page.wait(60);
+    assert.equal(cells()[13], '28.8');
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'route: trays and cables typed with no project go with the work, and leaving does not write them into another project'() {
+    const page = await open('optimalRoute');
+    Object.entries({ 't-id': 'TR-9', 't-sx': '0', 't-sy': '0', 't-sz': '10', 't-ex': '80', 't-ey': '0', 't-ez': '10', 't-w': '18', 't-h': '4', 't-fill': '0' }).forEach(([id, value]) => page.type(id, value));
+    await press(page, 'add-tray-btn');
+    await press(page, 'add-cable-btn');
+    const { store } = page;
+    assert.equal(store.scratch.describe()?.text, '1 cable and 1 tray');
+    assert.deepEqual(store.getTrays(), [], 'the schedules themselves change only when the work is saved');
+    assert.equal(store.saveScratchAsProject('Mine'), true);
+    const [tray] = store.getTrays();
+    assert.deepEqual([tray.tray_id, tray.inside_width, tray.tray_depth, tray.end_x, tray.typedWithoutProject], ['TR-9', 18, 4, 80, undefined]);
+    assert.deepEqual(store.getCables().map(cable => [cable.tag, cable.start_x, cable.typedWithoutProject]), [['Cable 1', undefined, undefined]]);
+    // Another project is opened from this page. The reload must not store this page's rows there.
+    store.createNewProject('Other');
+    dispatchEvent(new Event('beforeunload'));
+    assert.deepEqual([store.getCables(), store.getTrays(), store.getItem('ctrSession', {})?.manualTrays || []], [[], [], []]);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'route: a cable typed with no project stays beside those of the schedule, and is gone once deleted there'() {
+    const typed = { conductors: 3, conductor_size: '#4 AWG', diameter: 1, weight: 1, cable_type: 'Power', allowed_cable_group: '', raceway_ids: [], typedWithoutProject: true };
+    const page = await open('optimalRoute', { run: store => {
+      store.setCables([{ id: 's-1', tag: 'S-1', conductors: 3, conductor_size: '#4 AWG', diameter: 1, start_x: 0, start_y: 5, start_z: 10, end_x: 80, end_y: 5, end_z: 10 }]);
+      store.setItem('ctrSession', {
+        cableList: [{ ...typed, name: 'R-1', start: [0, 5, 10], end: [80, 5, 10] }],
+        manualTrays: [{ tray_id: 'T-1', start_x: 0, start_y: 0, start_z: 10, end_x: 80, end_y: 0, end_z: 10, width: 12, height: 4, current_fill: 0, shape: 'STR', raceway_type: 'tray', typedWithoutProject: true }],
+      });
+    } });
+    await page.wait(200);
+    const { store } = page;
+    // Before: only S-1 was left, and R-1 was gone for good when the page was closed.
+    assert.deepEqual(store.getItem('ctrSession').cableList.length && [...page.document.querySelectorAll('#cable-list-container tbody tr')].length, 2);
+    await press(page, 'calculate-route-btn', 3000);
+    assert.deepEqual(store.getCables().map(cable => [cable.tag, cable.typedWithoutProject]), [['S-1', undefined], ['R-1', undefined]]);
+    // Before: the page still held it as typed, so it came back in the project.
+    store.setCables(store.getCables().filter(cable => cable.tag !== 'R-1'));
+    assert.equal(store.saveScratchAsProject('Mine'), true);
+    assert.deepEqual([store.getCables().map(cable => cable.tag), store.getTrays().map(tray => tray.tray_id)], [['S-1'], ['T-1']]);
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'route: the answer of a run stands above the routes, with the use of each raceway in words'() {
     const page = await open('optimalRoute', { sample: true });
     await page.wait(200);
@@ -240,6 +301,28 @@ const CASES = {
     assert.match(headline(page.byId('results')), /17 straight sections, 17 covers, 3 fittings/);
     assert.match(text(page.byId('takeoff-tables')), /Cover ?12 ft Solid Cover ?24 in/);
     assert.doesNotMatch(page.stored(), /Run 1|sectionLength/);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'hardware: the catalog follows the Units setting'() {
+    const page = await open('trayhardwarebom', { run: () => { globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => JSON.parse(fs.readFileSync(new URL('../data/manufacturer_catalog.json', import.meta.url), 'utf8')) }); } });
+    await page.wait(200);
+    const browser = page.byId('catalog-browser');
+    const { chooseUnits } = await import('../src/units/unitLayer.mjs');
+    const column = name => { const heads = [...browser.querySelectorAll('thead th')]; const at = heads.findIndex(th => text(th).startsWith(name)); return [text(heads[at]), ...[...browser.querySelectorAll('tbody tr')].map(row => text(row.children[at]))]; };
+    const inches = column('Width');
+    assert.equal(inches[0], 'Width (in)');
+    chooseUnits('metric');
+    await page.wait(60);
+    const shown = column('Width');
+    assert.equal(shown[0], 'Width (mm)');
+    const [row] = inches.map((value, index) => (index && Number(value) === 12 ? index : 0)).filter(Boolean);
+    assert.equal(Number(shown[row]), 305, '12 in is 304.8 mm');
+    // The form still hands on inches.
+    const field = browser.querySelector('[name="width_in"]');
+    assert.match(text(field.closest('label')), /^Width \(mm\)/);
+    field.value = '12';
+    assert.equal(field.value, '12');
     assert.deepEqual(page.problems, []);
   },
 
@@ -352,6 +435,15 @@ const CASES = {
     await page.wait(40);
     assert.match(headline(answer), /^TR-PWR-101 uses at most \d/);
     assert.match(text(page.byId('cableTable')), /Default/);
+    // Another tray is picked, and the question is answered with Cancel: nothing changed, so the result stays.
+    const shown = headline(answer);
+    const picker = page.byId('tray-fill-project-selector');
+    picker.value = [...picker.options].at(-1).value;
+    change(picker);
+    await page.wait(30);
+    [...page.document.querySelectorAll('[role="dialog"] button')].find(button => text(button) === 'Cancel').click();
+    await page.wait(60);
+    assert.deepEqual([picker.value, headline(answer), answer.hasAttribute('data-result-outdated')], ['TR-PWR-101', shown, false]);
     // A second compartment gets its own bar.
     page.byId('addCompartmentBtn').click();
     page.document.querySelectorAll('#cableTable tbody [data-field="zone"]').at(-1).value = '2';
@@ -500,6 +592,58 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'bend: the example is worked out and not saved until it is changed'() {
+    const page = await open('conduitbend', { project: 'Plant' });
+    const savedRuns = () => page.store.getStudies().conduitBendSchedule?.runs?.map(run => run.label);
+    await press(page, 'example-btn');
+    assert.match(headline(page.byId('results')), /^Example run uses 180° of the 360°/);
+    assert.equal(savedRuns(), undefined, 'made up runs are no project data');
+    assert.equal(page.byId('example-note').hidden, false);
+    const height = page.document.querySelector('[data-example] .bend-dim');
+    height.value = '8';
+    change(height);
+    await page.wait(40);
+    assert.deepEqual(savedRuns(), ['Example run'], 'a changed example is the person\u2019s own run');
+    assert.equal(page.byId('example-note').hidden, true);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'hazard map: choosing an area leaves the map where it was scrolled to'() {
+    const page = await open('hazareaclassification');
+    await press(page, 'haz-example-btn');
+    const map = page.byId('haz-map-canvas');
+    map.scrollLeft = 200;
+    map.querySelector('[data-map-type][data-map-id]').dispatchEvent(new Event('click', { bubbles: true }));
+    await page.wait(20);
+    // At 500 px the map is wider than its box. Before: each choice sent it back to its left edge.
+    assert.equal(map.scrollLeft, 200);
+    await press(page, 'haz-map-reset-view');
+    assert.equal(map.scrollLeft, 0);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'bend: an example with a bend less is saved too'() {
+    const page = await open('conduitbend', { project: 'Plant' });
+    await press(page, 'example-btn');
+    page.document.querySelector('[data-example] .remove-bend-btn').click();
+    // Before: the note still said that nothing is saved until the example is changed, and nothing was.
+    await press(page, 'run-btn');
+    assert.deepEqual([page.store.getStudies().conduitBendSchedule?.runs?.[0].bends.length, page.byId('example-note').hidden], [1, true]);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'bend: C1 of two ductbanks are two conduits to take'() {
+    const bank = (tag, size) => ({ tag, conduits: [{ conduit_id: 'C1', type: 'EMT', trade_size: size }] });
+    const page = await open('conduitbend', { project: 'Plant', run: store => store.setDuctbanks([bank('DB-1', '4'), bank('DB-2', '2')]) });
+    const card = page.document.querySelector('#runs-container .dynamic-card');
+    const pick = card.querySelector('.run-conduit-pick select');
+    assert.deepEqual([...pick.options].map(option => option.value), ['', 'DB-1-C1', 'DB-2-C1']);
+    pick.value = 'DB-2-C1';
+    change(pick);
+    assert.equal(card.querySelector('.run-trade-size').value, '2', 'and not the 4 in of DB-1');
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'sag: the largest sag leads, and the clearance to ground is a pass or a fail'() {
     const page = await open('sagtension');
     const run = async () => { page.byId('st-form').requestSubmit(); await page.wait(60); };
@@ -525,7 +669,7 @@ const CASES = {
     page.type('maker-sag', '');
     page.type('required-clearance', '-5');
     await run();
-    assert.match(text(page.document.querySelector('.field-message')), /The clearance needed must be more than 0 ft, or blank/);
+    assert.match(text(page.document.querySelector('.field-message')), /The clearance needed must be more than 0, or blank/);
     page.type('required-clearance', '20');
     // A conductor of one's own: the same numbers as Drake give the same sag.
     page.type('conductor', 'custom');
@@ -552,6 +696,47 @@ const CASES = {
     assert.equal(marked.length, 1);
     assert.match(marked[0], /^Hot, 90 °F \(largest\) ?\d+\.\d\d ?24\.24/);
     assert.ok(rows.some(row => /^Ice and wind.*23\.95$/.test(row)), rows.join(' | '));
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'sag: an empty or negative box is asked for and not replaced'() {
+    const page = await open('sagtension');
+    const run = async () => { page.byId('st-form').requestSubmit(); await page.wait(40); };
+    const said = () => text(page.document.querySelector('.field-message'));
+    // Each was taken: a blank tension as 50%, a step of -20 as 10, a clearance of -5 as met, a span of -550 left out.
+    for (const [id, value, words] of [
+      ['design-pct', '', /^Enter the design tension/], ['design-pct', '-10', /^Enter the design tension/],
+      ['temp-step', '-20', /^Enter the step/], ['temp-step', '', /^Enter the step/],
+      ['required-clearance', '-5', /must be more than 0/], ['attachment-height', '0', /must be more than 0/],
+      ['spans', '500, 600, -550', /^Span 3 must be a number above 0/], ['spans', '500, 6OO', /^Span 2 must be a number/], ['spans', '1,200', /^Span 1 is less than 10 ft/],
+    ]) {
+      const before = page.byId(id).value;
+      page.type(id, value);
+      await run();
+      assert.match(said(), words, `${id} ${value}`);
+      assert.equal(page.byId('results').querySelector('.answer'), null, 'no result with a wrong input');
+      page.type(id, before);
+    }
+    await run();
+    assert.match(headline(page.byId('results')), /^The 600 ft span sags 8\.1 ft/);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'yard: a row with only a type is drawn and named, not skipped'() {
+    const page = await open('substationlayout');
+    const submit = async () => { page.byId('sl-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await page.wait(40); };
+    const cell = (row, name) => page.document.querySelectorAll('.equip-row')[row].querySelector(name);
+    const fill = (row, name, value) => { const field = cell(row, name); field.value = value; change(field); };
+    fill(0, '.e-tag', 'TX-1');
+    fill(0, '.e-kv', '138');
+    await press(page, 'add-row-btn');
+    fill(1, '.e-type', 'reactor');
+    await submit();
+    assert.match(headline(page.byId('results')), /for 2 items\.$/);
+    assert.match(text(page.byId('yard-answer')), /EQ2.*no voltage/);
+    fill(1, '.e-kv', '-13.8');
+    await submit();
+    assert.match(text(page.document.querySelector('.field-message')), /can’t be below 0/);
     assert.deepEqual(page.problems, []);
   },
 };

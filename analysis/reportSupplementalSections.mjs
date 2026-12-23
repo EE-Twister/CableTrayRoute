@@ -18,6 +18,7 @@
 import { assessStudyResult, decorateStudyRows } from './studyResultContext.mjs';
 import { insulationVerdict, marginAtArrester, marginAtEquipment } from './insulationCoordination.mjs';
 import { lightDependsOnDirection, NFPA_EGRESS_MAX_MIN_RATIO, usesOneSideOnly } from './lighting.mjs';
+import { plainWords } from './projectReport.mjs';
 
 const SECTION_TITLES = {
   sustainability: 'Sustainability Footprint',
@@ -101,7 +102,7 @@ export function studySection({
     ? cleanSummary
     : {
       'Result summary': assessment.label,
-      'Historical summary (withheld)': JSON.stringify(cleanSummary),
+      'Historical summary (withheld)': plainWords(cleanSummary) || 'None recorded',
     };
   const preserve = [...list(options.preserve), ...identityKeys];
   return {

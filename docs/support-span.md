@@ -31,6 +31,9 @@ Enter the span you plan and the page says whether it is short enough: planned sp
 longest one allowed. Leave it blank to see only the longest span. The Load Combinations page offers
 the planned span as its own span.
 
+With a planned span, the result for every tray of the Raceway Schedule is also stated in the Submittal
+Package, as long as it is up to date.
+
 ## Snow, ice and other loads
 
 The B-Line guide adds ice, snow and other loads on the tray to the cable load before the load class

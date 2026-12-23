@@ -106,8 +106,6 @@ import { startProjectSaveStateTracking } from "./src/projectSaveState.js";
 import { confirmLeaveOpenProject } from "./src/unsavedProjectPrompt.js";
 
 const FOCUSABLE="a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex='-1'])";
-const CHECKPOINT_KEY='CTR_CHECKPOINT';
-const MAX_CHECKPOINT_SIZE=2*1024*1024; // ~2MB
 const AUTO_SAVE_INTERVAL_MS=5*60*1000;
 const ONBOARDING_STATE_KEY='onboarding';
 const ONBOARDING_VERSION='2026.06';
@@ -688,23 +686,8 @@ function recordSave(){
   }
 }
 
-initializeProjectStorage().catch(e=>console.error('fast-json-patch load failed',e));
-
-async function saveCheckpoint(){
-  try{
-    const proj=getProjectState();
-    const json=canonicalJSONString(proj);
-    const bytes=await compressString(json);
-    if(bytes.length>MAX_CHECKPOINT_SIZE){
-      await showAlertModal('Checkpoint Too Large', 'The checkpoint exceeds the 2MB limit. Reduce project data before saving again.');
-      return;
-    }
-    writeAppSetting(CHECKPOINT_KEY,bytesToBase64(bytes));
-    await save(proj,{flush:true,reason:'checkpoint'});
-  }catch(e){
-    console.error('Checkpoint save failed',e);
-  }
-}
+// A page that sends the person on at once, such as Account without a sign-in, cuts this load off. That is no fault.
+initializeProjectStorage().catch(e=>setTimeout(()=>console.error('fast-json-patch load failed',e),500));
 
 async function updateProjectDisplay(snapshot){
   const proj=snapshot||getProjectState();

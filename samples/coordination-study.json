@@ -2,11 +2,17 @@
   "schemaVersion": 1,
   "id": "coordination-study",
   "title": "Protective Device Coordination",
+  "basis": "Example values, not a real plant: utility 300 MVA at X/R 15, transformer 1,000 kVA at 5.75% and X/R 6. Load F2 is 300 kVA, 42 A, so its 65E fuse can carry it.",
+  "loads": [
+    { "source": "LV-MCC-1", "tag": "MOTOR-LV1", "description": "Process motor, 100 hp", "quantity": "1", "voltage": "480", "loadType": "Motor", "duty": "Continuous", "kw": "74.6", "powerFactor": "0.87", "loadFactor": "100", "efficiency": "95.4", "demandFactor": "100", "phases": "3", "circuit": "LV-MCC-1-MOTOR-LV1" },
+    { "source": "BUS-4KV-A", "tag": "LOAD-4KV-F2", "description": "Load on feeder F2, 300 kVA", "quantity": "1", "voltage": "4160", "loadType": "Process", "duty": "Continuous", "kw": "270", "powerFactor": "0.9", "loadFactor": "100", "efficiency": "100", "demandFactor": "100", "phases": "3", "circuit": "BUS-4KV-A-LOAD-4KV-F2" }
+  ],
   "cables": [
-    { "id": "COORD-CBL-001", "tag": "COORD-CBL-001", "from": "UTILITY-4KV", "to": "BUS-4KV-A", "cable_type": "Power", "conductor_size": "500 kcmil", "insulation_type": "XLPE", "voltage_rating": "5kV", "length": 60, "route_preference": "TRAY-MV-01", "conductor_material": "CU" },
-    { "id": "COORD-CBL-002", "tag": "COORD-CBL-002", "from": "BUS-4KV-A", "to": "XFMR-LV1", "cable_type": "Power", "conductor_size": "350 kcmil", "insulation_type": "XLPE", "voltage_rating": "5kV", "length": 40, "route_preference": "TRAY-MV-01", "conductor_material": "CU" },
-    { "id": "COORD-CBL-003", "tag": "COORD-CBL-003", "from": "XFMR-LV1", "to": "LV-MCC-1", "cable_type": "Power", "conductor_size": "350 kcmil", "insulation_type": "XHHW-2", "voltage_rating": "600V", "length": 35, "route_preference": "TRAY-LV-01", "conductor_material": "CU" },
-    { "id": "COORD-CBL-004", "tag": "COORD-CBL-004", "from": "LV-MCC-1", "to": "MOTOR-LV1", "cable_type": "Power", "conductor_size": "#2 AWG", "insulation_type": "THWN-2", "voltage_rating": "480V", "length": 80, "route_preference": "TRAY-LV-01", "conductor_material": "CU" }
+    { "id": "COORD-CBL-001", "tag": "COORD-CBL-001", "from": "UTIL-4KV", "to": "BUS-4KV-A", "operating_voltage": 4160, "cable_type": "Power", "conductor_size": "500 kcmil", "insulation_type": "XLPE", "voltage_rating": "5kV", "length": 60, "route_preference": "TRAY-MV-01", "conductor_material": "CU" },
+    { "id": "COORD-CBL-002", "tag": "COORD-CBL-002", "from": "BUS-4KV-A", "to": "XFMR-LV1", "operating_voltage": 4160, "cable_type": "Power", "conductor_size": "350 kcmil", "insulation_type": "XLPE", "voltage_rating": "5kV", "length": 40, "route_preference": "TRAY-MV-01", "conductor_material": "CU" },
+    { "id": "COORD-CBL-003", "tag": "COORD-CBL-003", "from": "XFMR-LV1", "to": "LV-MCC-1", "operating_voltage": 480, "parallel_count": 4, "cable_type": "Power", "conductor_size": "350 kcmil", "insulation_type": "XHHW-2", "voltage_rating": "600V", "length": 35, "route_preference": "TRAY-LV-01", "conductor_material": "CU" },
+    { "id": "COORD-CBL-004", "tag": "COORD-CBL-004", "from": "LV-MCC-1", "to": "MOTOR-LV1", "operating_voltage": 480, "cable_type": "Power", "conductor_size": "2/0 AWG", "insulation_type": "THWN-2", "voltage_rating": "480V", "length": 80, "route_preference": "TRAY-LV-01", "conductor_material": "CU" },
+    { "id": "COORD-CBL-005", "tag": "COORD-CBL-005", "from": "BUS-4KV-A", "to": "LOAD-4KV-F2", "operating_voltage": 4160, "cable_type": "Power", "conductor_size": "#2 AWG", "insulation_type": "XLPE", "voltage_rating": "5kV", "length": 100, "route_preference": "TRAY-MV-01", "conductor_material": "CU" }
   ],
   "raceways": {
     "trays": [
@@ -18,27 +24,27 @@
   },
   "oneline": {
     "components": [
-      { "id": "UTIL-4KV", "type": "Source", "label": "Utility\n4.16 kV", "voltage": 4160, "x": 200, "y": 40 },
-      { "id": "RELAY-51-1", "type": "Relay", "label": "51-1\nOC Relay", "x": 200, "y": 100 },
-      { "id": "BUS-4KV-A", "type": "Bus", "label": "Bus A\n4.16 kV", "voltage": 4160, "x": 200, "y": 160 },
-      { "id": "BKR-4KV-F1", "type": "Breaker", "label": "BKR-F1\n1200A", "x": 120, "y": 220 },
-      { "id": "FUSE-4KV-F2", "type": "Fuse", "label": "FUSE-F2\n65E", "x": 280, "y": 220 },
-      { "id": "XFMR-LV1", "type": "Transformer", "label": "T-LV1\n4.16kV/480V\n1000 kVA", "x": 120, "y": 300 },
-      { "id": "LV-MCC-1", "type": "MCC", "label": "LV MCC-1\n480V", "x": 120, "y": 380 },
-      { "id": "MCCB-LV1", "type": "Breaker", "label": "MCCB\n200A", "x": 120, "y": 440 },
-      { "id": "MOTOR-LV1", "type": "Motor", "label": "MOTOR-1\n100 HP", "hp": 100, "x": 120, "y": 510 },
-      { "id": "LOAD-4KV-F2", "type": "Load", "label": "Load F2\n500 kVA", "x": 280, "y": 310 }
+      { "id": "UTIL-4KV", "type": "Source", "label": "Utility\n4.16 kV", "voltage": 4160, "baseKV": 4.16, "thevenin_mva": 300, "xr_ratio": 15, "x": 300, "y": 40 },
+      { "id": "RELAY-51-1", "type": "Relay", "label": "51-1\nOC Relay", "voltage": 4160, "x": 300, "y": 130 },
+      { "id": "BUS-4KV-A", "type": "Bus", "label": "Bus A\n4.16 kV", "voltage": 4160, "x": 140, "y": 230, "width": 360 },
+      { "id": "BKR-4KV-F1", "type": "Breaker", "label": "BKR-F1\n1200A", "voltage": 4160, "x": 180, "y": 310 },
+      { "id": "FUSE-4KV-F2", "type": "Fuse", "label": "FUSE-F2\n65E", "voltage": 4160, "x": 420, "y": 310 },
+      { "id": "XFMR-LV1", "type": "Transformer", "label": "T-LV1\n4.16kV/480V\n1000 kVA", "primaryVoltage": 4160, "secondaryVoltage": 480, "volts_primary": 4160, "volts_secondary": 480, "kva": 1000, "percent_z": 5.75, "xr_ratio": 6, "x": 180, "y": 410 },
+      { "id": "LV-MCC-1", "type": "MCC", "label": "LV MCC-1\n480V", "voltage": 480, "x": 180, "y": 520 },
+      { "id": "MCCB-LV1", "type": "Breaker", "label": "MCCB\n200A", "voltage": 480, "x": 180, "y": 620 },
+      { "id": "MOTOR-LV1", "type": "Motor", "label": "MOTOR-1\n100 HP", "loadRef": "MOTOR-LV1", "voltage": 480, "hp": 100, "x": 180, "y": 720 },
+      { "id": "LOAD-4KV-F2", "type": "Load", "label": "Load F2\n300 kVA", "loadRef": "LOAD-4KV-F2", "voltage": 4160, "x": 420, "y": 430 }
     ],
     "connections": [
-      { "from": "UTIL-4KV", "to": "RELAY-51-1" },
+      { "from": "UTIL-4KV", "to": "RELAY-51-1", "cable": {"tag": "COORD-CBL-001"} },
       { "from": "RELAY-51-1", "to": "BUS-4KV-A" },
       { "from": "BUS-4KV-A", "to": "BKR-4KV-F1" },
       { "from": "BUS-4KV-A", "to": "FUSE-4KV-F2" },
-      { "from": "BKR-4KV-F1", "to": "XFMR-LV1" },
-      { "from": "XFMR-LV1", "to": "LV-MCC-1" },
+      { "from": "BKR-4KV-F1", "to": "XFMR-LV1", "cable": {"tag": "COORD-CBL-002"}, "targetPort": 0 },
+      { "from": "XFMR-LV1", "to": "LV-MCC-1", "cable": {"tag": "COORD-CBL-003"}, "sourcePort": 1, "targetPort": 0 },
       { "from": "LV-MCC-1", "to": "MCCB-LV1" },
-      { "from": "MCCB-LV1", "to": "MOTOR-LV1" },
-      { "from": "FUSE-4KV-F2", "to": "LOAD-4KV-F2" }
+      { "from": "MCCB-LV1", "to": "MOTOR-LV1", "cable": {"tag": "COORD-CBL-004"} },
+      { "from": "FUSE-4KV-F2", "to": "LOAD-4KV-F2", "cable": {"tag": "COORD-CBL-005"} }
     ]
   },
   "studyInputs": {

@@ -52,6 +52,7 @@ served application or fuel runtime.
 Compile every load that will be served by the generator:
 
 - **From the Load Flow study:** Open `loadFlow.html` and read bus P (kW) for each load bus. This gives running demand at the operating point.
+- Every load needs its kW. A row without one stops the run, so that no load drops out of the size unseen.
 - **From the Load List / Panel Schedule:** Use `loadlist.html` or `panelschedule.html` to export load totals per panel.
 - **From equipment nameplates:** Multiply nameplate kVA × operating power factor to obtain running kW.
 
@@ -81,6 +82,10 @@ keeps it up to 3,281 ft and gives 83.7% at 8,202 ft. Other engines can start to 
 The 3% for naturally-aspirated engines is the rate [NFPA 20](https://fpdt.naffco.com/engine-derating.php) takes for fire pump
 engines, there from 300 ft. Most generators above 150 kW are turbocharged. Where the loss would pass half of the rating, the page gives no size
 and asks you to check the figures.
+
+The factor stops at 0.5, which a naturally-aspirated engine reaches at about 17,200 ft. The temperature factor of
+step 3 stops at 0.6, at 80 °C. Beyond that the page says that the size can be too small, and that the manufacturer's
+rating at the site is needed.
 
 ### Step 3 — Apply ambient temperature derating (ISO 8528-1)
 

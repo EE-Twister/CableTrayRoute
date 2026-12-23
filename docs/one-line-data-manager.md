@@ -15,6 +15,8 @@ Each row can update a component’s label, tag, rated voltage, rated current, la
 
 Every accepted edit is written through the One-Line project store, so the previous drawing state is retained by the existing One-Line revision history. The Data Manager does not create components, edit topology or connections, run studies, establish result freshness, or approve an engineering result.
 
+A component with a row in the Equipment List, Load List or Panel Schedule shares its tag and voltage with that row. A change here goes to the row as well, and the message under the table names the schedule. A new tag also reaches the loads and cables that name the item. A tag that another row already has is refused, and so is an empty one. A transformer shows its winding voltages, which are set on the One-Line. A voltage changed in the Equipment List or Panel Schedule reaches the One-Line symbol in the same way, and with it Load Flow. Motors, protective devices and transformers keep a base voltage or rating that was entered on their symbol. In an imported file an empty number means no change.
+
 Numerical ratings must be greater than zero. Clearing a layer through the batch control removes the layer assignment; it does not delete the layer or any component.
 
 ## Spreadsheet update review

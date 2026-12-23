@@ -84,7 +84,7 @@ Without the file the page uses an evenly diffuse luminaire (Lambert's cosine law
 
 ## Lumens and factors in the IES file
 
-The luminaire output is always found by integrating the candela data over the angles in the file (zonal method). Each horizontal plane counts for the part of the circle that it stands for. The rated lumens of the lamps are shown beside it. They are higher, because part of that light stays in the fixture. If another number was typed there, the page shows both and offers to use the one in the file.
+The luminaire output is always found by integrating the candela data over the angles in the file (zonal method). Each horizontal plane counts for the part of the circle that it stands for. The rated lumens of the lamps are shown beside it. They are higher, because part of that light stays in the fixture. A newer file replaces the lumens of an earlier one. If another number was typed there, the page shows both and offers to use the one in the file.
 
 The candelas are multiplied by the multiplier and by the ballast factor of the file. The next number on that line is a factor only in files of 1986 and 1991. Radiance reads files the same way, see [ies2rad.c](https://raw.githubusercontent.com/NREL/Radiance/master/src/cv/ies2rad.c). Files of photometric type A and B, and files with tilt data, are refused.
 

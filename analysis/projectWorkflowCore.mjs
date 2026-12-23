@@ -4,6 +4,7 @@ import { buildDeliverableReadinessDiagnostics } from './deliverableWorkflow.mjs'
 import { buildDesignBasisReview, hasProtectiveDeviceSettings } from './designBasis.mjs';
 import { evaluateProjectTrayFill } from './trayFill.mjs';
 import { conduitsOutsideDuctbanks } from './projectConduits.mjs';
+import { namedDuctbank, racewaysWithRepeatedId } from './racewayIdentity.mjs';
 import { runProjectDesignRules } from './projectDesignRules.mjs';
 import { countOneLineComponents, getCableReadiness, workflowOrder } from '../src/workflowStatus.js';
 import { runValidation } from '../validation/rules.js';
@@ -68,19 +69,17 @@ function racewayId(record = {}, type = '') {
 
 function buildRacewayIntegrity({ trays = [], conduits = [], ductbanks = [] } = {}) {
   // An older project lists the conduits of its ductbanks a second time. Those copies are no duplicates.
+  /** @type {Array<{ type: string, row: any, ductbank?: string }>} */
   const records = [
     ...meaningfulRecords(trays).map(row => ({ type: 'tray', row })),
     ...meaningfulRecords(conduitsOutsideDuctbanks(conduits, ductbanks)).map(row => ({ type: 'conduit', row })),
     ...meaningfulRecords(ductbanks).map(row => ({ type: 'ductbank', row })),
     ...meaningfulRecords(ductbanks).flatMap(ductbank => meaningfulRecords(ductbank.conduits)
-      .map(row => ({ type: 'conduit', row })))
+      .map(row => ({ type: 'conduit', row, ductbank: String(racewayId(ductbank, 'ductbank')) || namedDuctbank(row) })))
   ];
-  const counts = new Map();
-  records.forEach(({ type, row }) => {
-    const id = String(racewayId(row, type)).trim().toLocaleLowerCase();
-    if (id) counts.set(id, (counts.get(id) || 0) + 1);
-  });
-  const duplicateIds = [...counts.values()].reduce((sum, count) => sum + (count > 1 ? count : 0), 0);
+  const duplicateIds = racewaysWithRepeatedId(records.map(({ type, row, ductbank }) => (
+    { id: racewayId(row, type), ductbank: ductbank ?? (type === 'conduit' ? namedDuctbank(row) : '') }
+  ))).size;
   const missingIds = records.filter(({ type, row }) => !hasValue(racewayId(row, type))).length;
   const missingDuctbankEndpoints = meaningfulRecords(ductbanks).filter(ductbank => {
     const from = ductbank.from || ductbank.from_tag || ductbank.fromTag || ductbank.source;

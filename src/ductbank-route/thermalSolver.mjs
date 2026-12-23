@@ -139,9 +139,9 @@ export function ductWallResistance(conduit,params){
 export function solveDuctbankTemperatures({conduits,cables,params,width,height,heatLoss,onProgress}){
   const scale=40,margin=20;
   const gridSize=params.gridSize||DEFAULT_GRID_SIZE;
-  // The cover runs to the top of the envelope, where y is 0, so a conduit's centre lies at cover + y + radius.
   const depthIn=Math.max(0,finiteNumber(params.ductbankDepth,0));
-  const coverOffsetPx=depthIn*scale;
+  // Cover is measured to the top of the bank (y = 0), so a conduit's centre is deeper by its y and its radius.
+  const coverOffsetPx=depthIn*scale-margin;
   const boundaryPadPx=Math.max(12,depthIn || 36)*scale;
   const solverWidth=width+2*boundaryPadPx;
   const solverHeight=height+coverOffsetPx+boundaryPadPx;

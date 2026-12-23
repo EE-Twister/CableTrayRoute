@@ -97,7 +97,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('exposure').closest('fieldset').appendChild(preview);
       }
       preview.textContent =
-        `K_z = ${Kz.toFixed(4)}, velocity pressure q_z = ${q.toFixed(2)} lbs/ft² ` +
+        `K_z = ${Kz.toFixed(4)}, velocity pressure q_z = ${q.toFixed(2)} lb/ft² ` +
         `(V = ${V} mph, z = ${z} ft, Exposure ${exp}${K_zt === 1 ? '' : `, K_zt = ${K_zt}`})`;
     } catch { /* ignore preview errors */ }
   }
@@ -156,6 +156,8 @@ document.addEventListener('DOMContentLoaded', () => {
     ['wind-speed', !(V > 0), 'Enter the basic wind speed for your site. The ASCE 7 Hazard Tool gives it for an address.'],
     ['tray-height', !(z_ft >= 0), inUnits('Enter the height of the tray, 0 ft or more.', 'ft')],
     ['k-zt', !(readKzt() >= 1), 'The topographic factor Kzt must be 1.0 or more. Blank is taken as 1.0.'],
+    ['force-coefficient-override', readOptionalNumber('force-coefficient-override') <= 0, 'The force coefficient must be more than 0, or blank to use the one for this tray.'],
+    ['projected-area-factor', readOptionalNumber('projected-area-factor') <= 0, 'The projected area factor must be more than 0. Blank is taken as 1.0.'],
   ];
   const sideProblem = side => ['side-height', !(side > 0), inUnits('Enter the height of the tray’s side. It must be more than 0 in.', 'in')];
   const spanProblem = span => ['span-length', !(span > 0), inUnits('Enter the distance between supports. It must be more than 0 ft.', 'ft')];
@@ -173,7 +175,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const cableWeight = parseFloat(document.getElementById('cable-weight').value) || 0;
     const nemaClass   = document.getElementById('nema-class').value;
 
-    if (firstProblem(fail, [...windProblems({ V, z_ft }), ['tray-width', !(trayWidth > 0), inUnits('Enter the tray width. It must be more than 0 in.', 'in')], sideProblem(sideHeight), spanProblem(spanLength)])) return;
+    if (firstProblem(fail, [...windProblems({ V, z_ft }), ['tray-width', !(trayWidth > 0), inUnits('Enter the tray width. It must be more than 0 in.', 'in')], sideProblem(sideHeight), spanProblem(spanLength),
+      ['cable-weight', cableWeight < 0, 'The cable load must be 0 or more, or blank.']])) return;
 
     let result;
     try {
@@ -221,7 +224,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr><th scope="row">Exposure Category</th><td>${esc(params.exposure)}</td></tr>
             <tr><th scope="row">Installation Height</th><td>${esc(params.z_ft)} ft</td></tr>
             <tr><th scope="row">K<sub>z</sub> (velocity pressure exp. coeff.)</th><td>${r.Kz.toFixed(4)}</td></tr>
-            <tr><th scope="row">Velocity Pressure q<sub>z</sub></th><td><strong>${r.q_z_psf.toFixed(2)} lbs/ft²</strong></td></tr>
+            <tr><th scope="row">Velocity Pressure q<sub>z</sub></th><td><strong>${r.q_z_psf.toFixed(2)} lb/ft²</strong></td></tr>
             <tr><th scope="row">Gust Factor G</th><td>${r.G.toFixed(2)}</td></tr>
             <tr><th scope="row">Tray Construction</th><td>${esc(r.trayConstructionLabel)}</td></tr>
             <tr><th scope="row">Fill Condition</th><td>${esc(r.fillLevelLabel)}</td></tr>
@@ -229,19 +232,19 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr><th scope="row">Force Coefficient C<sub>f</sub></th><td>${formatCf(r.Cf)}</td></tr>
             <tr><th scope="row">C<sub>f</sub> Basis</th><td>${esc(r.forceCoefficientSource)}</td></tr>
             ${r.K_d ? `<tr><th scope="row">Directionality Factor K<sub>d</sub></th><td>${r.K_d.toFixed(2)}</td></tr>` : ''}
-            <tr><th scope="row">Effective Wind Pressure</th><td>${r.windPressure_psf.toFixed(2)} lbs/ft²${r.minimumGoverns ? ', the least that ASCE 7 allows' : ''}</td></tr>
+            <tr><th scope="row">Effective Wind Pressure</th><td>${r.windPressure_psf.toFixed(2)} lb/ft²${r.minimumGoverns ? ', the least that ASCE 7 allows' : ''}</td></tr>
             <tr><th scope="row">Side Height</th><td>${r.sideHeight_in ? `${esc(r.sideHeight_in)} in` : 'Not in this result'}</td></tr>
             <tr><th scope="row">Base Projected Area</th><td>${r.baseProjectedArea_ft2.toFixed(2)} ft²</td></tr>
             <tr><th scope="row">Projected Area Factor</th><td>${r.projectedAreaFactor.toFixed(2)}</td></tr>
             <tr><th scope="row">Effective Projected Area</th><td>${r.projectedArea_ft2.toFixed(2)} ft²</td></tr>
-            <tr><th scope="row">Total Wind Force (per span)</th><td><strong>${r.windForce_lbs.toFixed(1)} lbs</strong></td></tr>
-            <tr><th scope="row">Wind Force per Length</th><td><strong>${r.windForce_per_ft.toFixed(1)} lbs/ft</strong></td></tr>
+            <tr><th scope="row">Total Wind Force (per span)</th><td><strong>${r.windForce_lbs.toFixed(1)} lb</strong></td></tr>
+            <tr><th scope="row">Wind Force per Length</th><td><strong>${r.windForce_per_ft.toFixed(1)} lb/ft</strong></td></tr>
             ${cap.verticalCapacity_lbs_ft != null ? `
             <tr><th scope="row">NEMA ${esc(params.nemaClass)} Capacity (at ${esc(String(params.spanLength))} ft span)</th>
-                <td data-base-unit="lb/ft">${cap.verticalCapacity_lbs_ft.toFixed(1)} lbs/ft</td></tr>
+                <td data-base-unit="lb/ft">${cap.verticalCapacity_lbs_ft.toFixed(1)} lb/ft</td></tr>
             <tr><th scope="row">Vertical Load (cable weight)</th>
                 <td data-base-unit="lb/ft" class="status-badge ${!checked ? 'result-na' : overload ? 'result-fail' : 'result-ok'}">${checked
-    ? `${cap.verticalLoad_lbs_ft.toFixed(1)} lbs/ft (${((cap.verticalUtilization || 0) * 100).toFixed(1)}% utilized)`
+    ? `${cap.verticalLoad_lbs_ft.toFixed(1)} lb/ft (${((cap.verticalUtilization || 0) * 100).toFixed(1)}% utilized)`
     : 'Not entered, not checked'}</td></tr>` : ''}
           </tbody>
         </table>
@@ -252,15 +255,15 @@ document.addEventListener('DOMContentLoaded', () => {
           <p>Per ASCE 7-22 Eq. 26.10-1:<span data-units-only="metric"> (worked in US units, as this equation is written)</span></p>
           <pre>q_z = 0.00256 × K_z × K_zt × K_e × V²
     = 0.00256 × ${r.Kz.toFixed(4)} × ${params.K_zt} × 1.0 × ${params.V}²
-    = ${r.q_z_psf.toFixed(2)} lbs/ft²</pre>
+    = ${r.q_z_psf.toFixed(2)} lb/ft²</pre>
           <p>Design wind force (ASCE 7-22 §29.4):</p>
-          <pre>${r.sideHeight_in ? `p = q_z × K_d × G × C_f = ${r.q_z_psf.toFixed(2)} × ${r.K_d.toFixed(2)} × ${r.G.toFixed(2)} × ${formatCf(r.Cf)} = ${r.calculatedPressure_psf.toFixed(2)} lbs/ft²${r.minimumGoverns ? `
-    less than the minimum of 16 lbs/ft² (ASCE 7 §29.7), so p = ${r.windPressure_psf.toFixed(2)} lbs/ft²` : ''}
+          <pre>${r.sideHeight_in ? `p = q_z × K_d × G × C_f = ${r.q_z_psf.toFixed(2)} × ${r.K_d.toFixed(2)} × ${r.G.toFixed(2)} × ${formatCf(r.Cf)} = ${r.calculatedPressure_psf.toFixed(2)} lb/ft²${r.minimumGoverns ? `
+    less than the minimum of 16 lb/ft² (ASCE 7 §29.7), so p = ${r.windPressure_psf.toFixed(2)} lb/ft²` : ''}
 A_f = side height × span × area factor = ${(r.sideHeight_in / 12).toFixed(3)} × ${params.spanLength} × ${r.projectedAreaFactor} = ${r.projectedArea_ft2.toFixed(2)} ft²
 F = p × A_f` : `F = q_z × G × C_f × width × span
   = ${r.q_z_psf.toFixed(2)} × ${r.G.toFixed(2)} × ${formatCf(r.Cf)} × ${r.projectedArea_ft2.toFixed(2)}`}
   = ${r.windForce_lbs.toFixed(1)} lbs</pre>
-          <p>Force per foot = ${r.windForce_lbs.toFixed(1)} / ${params.spanLength} = ${r.windForce_per_ft.toFixed(1)} lbs/ft</p>
+          <p>Force per foot = ${r.windForce_lbs.toFixed(1)} / ${params.spanLength} = ${r.windForce_per_ft.toFixed(1)} lb/ft</p>
         </details>`);
   }
 
@@ -385,10 +388,10 @@ F = p × A_f` : `F = q_z × G × C_f × width × span
             <th scope="col">Cover</th>
             <th scope="col">Fill</th>
             <th scope="col">C<sub>f</sub></th>
-            <th scope="col" data-base-unit="psf">q<sub>z</sub> (lbs/ft²)</th>
-            <th scope="col" data-base-unit="lbf/ft">Wind Force (lbs/ft)</th>
-            <th scope="col" data-base-unit="lb/ft">Cable Load (lbs/ft)</th>
-            <th scope="col" data-base-unit="lb/ft">NEMA ${esc(params.nemaClass)} Cap. (lbs/ft)</th>
+            <th scope="col" data-base-unit="psf">q<sub>z</sub> (lb/ft²)</th>
+            <th scope="col" data-base-unit="lbf/ft">Wind Force (lb/ft)</th>
+            <th scope="col" data-base-unit="lb/ft">Cable Load (lb/ft)</th>
+            <th scope="col" data-base-unit="lb/ft">NEMA ${esc(params.nemaClass)} Cap. (lb/ft)</th>
             <th scope="col">Status</th>
           </tr>
         </thead>

@@ -286,9 +286,9 @@ describe('evaluateEquipment() — switchboard', () => {
   it('evaluates a switchboard with interrupting_ka and withstand_1s_ka', () => {
     const comp = {
       id: 'SWB1', type: 'switchboard', subtype: 'switchboard',
-      props: { name: 'Main Switchboard', interrupting_ka: 65, withstand_1s_ka: 65 },
+      props: { name: 'Main Switchboard', interrupting_ka: 65, withstand_1s_ka: 65, rated_voltage_kv: 0.48 },
     };
-    const sc = { 'SWB1': { threePhaseKA: 42 } };
+    const sc = { 'SWB1': { threePhaseKA: 42, prefaultKV: 0.48 } };
     const af = { 'SWB1': { clearingTimeSeconds: 0.1 } };
     const evals = evaluateEquipment([comp], [], { shortCircuit: sc, arcFlash: af });
     assert.strictEqual(evals.length, 1);

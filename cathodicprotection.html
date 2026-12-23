@@ -182,14 +182,14 @@
           <span>Single-click a hotspot to inspect risk. Double-click an element to edit its properties.</span>
         </div>
         <div class="cp-layout-workspace">
-          <div id="cp-layout-canvas" class="cp-layout-canvas" aria-live="polite"></div>
+          <div class="chart-scroll"><div id="cp-layout-canvas" class="cp-layout-canvas"></div></div>
           <div class="cp-layout-sidebar">
-            <aside id="cp-element-properties-panel" class="cp-properties-panel" aria-live="polite">
+            <aside id="cp-element-properties-panel" class="cp-properties-panel">
               <h3>Element properties</h3>
               <p class="field-hint">Double click an element in the canvas to edit its coordinates and metadata.</p>
               <div id="cp-element-properties-content"></div>
             </aside>
-            <aside id="cp-measurement-side-panel" class="cp-measurement-panel" aria-live="polite">
+            <aside id="cp-measurement-side-panel" class="cp-measurement-panel">
               <h3>Measurement setup guide</h3>
               <p class="field-hint">Select a setup state to preview what is measured, where to place the lead/reference electrode, and why the check matters.</p>
               <div id="cp-measurement-state-list" class="cp-measurement-state-list"></div>
@@ -216,7 +216,7 @@
           </ul>
           <p class="field-hint" id="cp-heatmap-text-alt">Text alternatives are available through hotspot labels and the hotspot inspector panel.</p>
         </section>
-        <section id="cp-hotspot-inspector" class="cp-hotspot-inspector" aria-live="polite" aria-label="Hotspot inspector">
+        <section id="cp-hotspot-inspector" class="cp-hotspot-inspector" aria-label="Hotspot inspector">
           <h3>Hotspot inspector</h3>
           <p class="field-hint">Click a hotspot on the layout canvas to inspect assumptions and contributing factors.</p>
         </section>
@@ -616,7 +616,7 @@
       </form>
 
       <div id="cp-errors" class="alert-error" hidden role="alert" tabindex="-1"></div>
-      <div id="results" role="region" aria-live="polite" aria-label="Cathodic protection sizing results"></div>
+      <div id="results" role="region" data-say-result aria-label="Cathodic protection sizing results"></div>
 
       <section class="card" aria-labelledby="study-review-panel-heading"><div id="study-review-panel"></div></section>
 

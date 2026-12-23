@@ -36,10 +36,10 @@ describe('Alert fix proposals', () => {
 
   it('puts a fix on an over-duty alert and none on one that is covered', () => {
     const components = [
-      { id: 'bad', type: 'bus', tag: 'BAD', interrupting_rating_ka: 25, props: { interrupting_rating_ka: 25 }, connections: [] },
-      { id: 'good', type: 'bus', tag: 'GOOD', interrupting_rating_ka: 65, props: { interrupting_rating_ka: 65 }, connections: [] }
+      { id: 'bad', type: 'bus', tag: 'BAD', rated_voltage_kv: 0.48, interrupting_rating_ka: 25, props: { interrupting_rating_ka: 25 }, connections: [] },
+      { id: 'good', type: 'bus', tag: 'GOOD', rated_voltage_kv: 0.48, interrupting_rating_ka: 65, props: { interrupting_rating_ka: 65 }, connections: [] }
     ];
-    const alerts = buildStudyAlerts(components, { shortCircuit: { bad: { threePhaseKA: 31 }, good: { threePhaseKA: 12 } } });
+    const alerts = buildStudyAlerts(components, { shortCircuit: { bad: { threePhaseKA: 31, prefaultKV: 0.48 }, good: { threePhaseKA: 12, prefaultKV: 0.48 } } });
     const bad = alerts.find(alert => alert.componentId === 'bad' && alert.kind === 'faultDuty');
     assert.equal(bad.fix.to, 35);
     assert.ok(!alerts.some(alert => alert.componentId === 'good'));

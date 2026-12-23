@@ -161,7 +161,7 @@ it('keeps the ohms of cables between devices when no bus is drawn', () => {
   // Each feeder leaves the panel by itself: the panel is not also a path between the two loads.
   near(vm('L1') * 480, 462.826, 0.05, 'loaded feeder');
   near(vm('L2'), 1, 1e-6, 'unloaded feeder');
-  assert.deepEqual(model.branches, []);
+  assert.deepEqual(model.branches.map(({ id, from, to }) => [id, from, to]), [['U->P', 'U', 'P'], ['F-L1', 'P', 'L1'], ['F-L2', 'P', 'L2']]);
 });
 
 describe('the studies that share the load-flow network read the Cable Schedule too', () => {

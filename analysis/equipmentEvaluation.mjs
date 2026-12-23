@@ -36,6 +36,7 @@ import { interruptingDuty, interruptingDutyClass, interruptingVoltageGap } from 
 import { MOMENTARY_RATING_FIELDS, checkFirstCycle, peakRating } from './peakDuty.mjs';
 import { resolveSystemFrequencyHz } from './systemFrequency.mjs';
 import { guardSpreadsheetText } from '../utils/csv.mjs';
+import { roundApart } from './roundApart.mjs';
 import { checkNotes, EVAL_STATUS } from './equipmentChecks.mjs';
 
 export { CHECK_NAMES, evaluationChecks, EVAL_STATUS } from './equipmentChecks.mjs';
@@ -61,13 +62,14 @@ export function checkInterruptingRating(ratingKA, faultKA, duty = null) {
     return { status: EVAL_STATUS.INCOMPLETE, ratingKA, faultKA: null, marginKA: null };
   }
   const dutyKA   = duty?.dutyKA ?? faultKA;
-  const marginKA = Number((ratingKA - dutyKA).toFixed(2));
+  const [marginKA] = roundApart(ratingKA - dutyKA, 0);
+  const [shownDutyKA, shownRatingKA] = roundApart(dutyKA, ratingKA);
   let status     = dutyKA <= ratingKA ? EVAL_STATUS.PASS : EVAL_STATUS.FAIL;
   // Above the X/R the rating covers, a pass on symmetrical current alone proves nothing.
   if (status === EVAL_STATUS.PASS && duty?.needsReview) status = EVAL_STATUS.INCOMPLETE;
   return {
-    status, ratingKA: Number(ratingKA.toFixed(2)), faultKA: Number(faultKA.toFixed(2)), marginKA,
-    ...(duty ? { dutyKA: Number(dutyKA.toFixed(2)), xrFactor: Number(duty.factor.toFixed(3)) } : {}),
+    status, ratingKA: shownRatingKA, faultKA: roundApart(faultKA, ratingKA)[0], marginKA,
+    ...(duty ? { dutyKA: shownDutyKA, xrFactor: Number(duty.factor.toFixed(3)) } : {}),
   };
 }
 
@@ -118,11 +120,12 @@ export function checkWithstand(ratingKA, ratingCycles, faultKA, clearingTimeS) {
   // because the peak (mechanical) capability of the equipment is what limits it.
   const adjustedKA   = ratingKA * Math.sqrt(ratingS / Math.max(clearingTimeS, ratingS));
   const status       = faultKA <= adjustedKA ? EVAL_STATUS.PASS : EVAL_STATUS.FAIL;
+  const [shownFaultKA, shownAdjustedKA] = roundApart(faultKA, adjustedKA);
   return {
     status,
     ratingKA:         Number(ratingKA.toFixed(2)),
-    adjustedRatingKA: Number(adjustedKA.toFixed(2)),
-    faultKA:          Number(faultKA.toFixed(2)),
+    adjustedRatingKA: shownAdjustedKA,
+    faultKA:          shownFaultKA,
     clearingTimeS:    Number(clearingTimeS.toFixed(3)),
   };
 }
@@ -165,10 +168,11 @@ export function checkCableThermalDuty(conductorMm2, k, faultKA, clearingTimeS, {
   const faultA = faultKA * 1000 * asymmetryFactor / sharedBy;
   const minMm2 = (faultA * Math.sqrt(clearingTimeS)) / k;
   const status = conductorMm2 >= minMm2 - 1e-6 ? EVAL_STATUS.PASS : EVAL_STATUS.FAIL;
+  const [shownMinMm2, shownActualMm2] = roundApart(minMm2, conductorMm2, 1);
   return {
     status,
-    minMm2:       Number(minMm2.toFixed(1)),
-    actualMm2:    Number(conductorMm2.toFixed(1)),
+    minMm2:       shownMinMm2,
+    actualMm2:    shownActualMm2,
     faultKA:      Number(faultKA.toFixed(2)),
     clearingTimeS: Number(clearingTimeS.toFixed(3)),
     k: Number(k.toFixed(1)),
@@ -195,9 +199,10 @@ export function checkSccr(sccrKA, faultKA) {
   if (faultKA == null || !Number.isFinite(faultKA)) {
     return { status: EVAL_STATUS.INCOMPLETE, sccrKA, faultKA: null, marginKA: null };
   }
-  const marginKA = Number((sccrKA - faultKA).toFixed(2));
+  const [marginKA] = roundApart(sccrKA - faultKA, 0);
   const status   = faultKA <= sccrKA ? EVAL_STATUS.PASS : EVAL_STATUS.FAIL;
-  return { status, sccrKA: Number(sccrKA.toFixed(2)), faultKA: Number(faultKA.toFixed(2)), marginKA };
+  const [shownFaultKA, shownSccrKA] = roundApart(faultKA, sccrKA);
+  return { status, sccrKA: shownSccrKA, faultKA: shownFaultKA, marginKA };
 }
 
 // ---------------------------------------------------------------------------
@@ -420,7 +425,7 @@ const SINGLE_DEVICES = Object.freeze({
  */
 export function evaluateOneItem({ tag = '', device = 'ul489-breaker', faultKA, xr = null, ratingKA = null, withstandKA = null, withstandCycles = null, clearingTimeS = null }) {
   const component = SINGLE_DEVICES[device] ?? SINGLE_DEVICES.other;
-  const duty = faultKA === null ? null : interruptingDuty({ threePhaseKA: faultKA, asymXR: xr }, { component, ratingKA });
+  const duty = faultKA === null ? null : interruptingDuty({ threePhaseKA: faultKA, asymXR: xr }, { component, ratingKA, typed: true });
   const checks = {
     ...(ratingKA !== null || withstandKA === null ? { aic: { ...checkInterruptingRating(ratingKA, faultKA, duty), ..._note(duty?.note) } } : {}),
     ...(withstandKA !== null ? { withstand: checkWithstand(withstandKA, withstandCycles, faultKA, clearingTimeS) } : {}),

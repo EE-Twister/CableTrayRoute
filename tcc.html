@@ -183,7 +183,7 @@
             </select>
           </label>
         </div>
-        <section id="tcc-readiness-summary" class="tcc-readiness-summary" data-status="empty" aria-labelledby="tcc-readiness-heading" aria-live="polite">
+        <section id="tcc-readiness-summary" class="tcc-readiness-summary" data-status="empty" aria-labelledby="tcc-readiness-heading">
           <div class="tcc-readiness-copy">
             <span class="tcc-readiness-eyebrow">Study readiness</span>
             <h2 id="tcc-readiness-heading">Choose protective devices</h2>
@@ -224,7 +224,7 @@
             </div>
             <div id="tcc-hover-tooltip" class="tcc-hover-tooltip" aria-hidden="true"></div>
           </div>
-          <aside class="tcc-oneline-preview empty" aria-labelledby="oneline-preview-title" aria-live="polite">
+          <aside class="tcc-oneline-preview empty" aria-labelledby="oneline-preview-title">
             <h2 id="oneline-preview-title">One-Line Layout</h2>
             <svg id="oneline-preview" width="320" height="320" xmlns="http://www.w3.org/2000/svg" role="img" aria-describedby="oneline-preview-note"></svg>
             <p id="oneline-preview-empty" class="oneline-preview-empty">Select a one-line component to see its connections.</p>
@@ -238,12 +238,12 @@
             <div id="tcc-trip-times" class="table-scroll"></div>
           </div>
           <h2>Trip settings</h2>
-          <p class="field-hint">A blank box uses the value shown in grey, which is the device’s own. Changes redraw the chart at once.</p>
-          <div id="tcc-trials" class="tcc-trials" aria-live="polite" hidden></div>
+          <p class="field-hint">Each device offers only the settings and steps that its own data has. A setting without a list or a box can’t be changed. Changes redraw the chart at once and stay on that device.</p>
+          <div id="tcc-trials" class="tcc-trials" hidden></div>
           <div id="device-settings" class="tcc-settings-grid"></div>
         </section>
         <div class="tcc-supporting-panels">
-          <div id="tcc-equipment-metrics" class="tcc-equipment-metrics hidden" aria-live="polite"></div>
+          <div id="tcc-equipment-metrics" class="tcc-equipment-metrics hidden"></div>
           <div id="violation" class="violation"></div>
           <details id="coordination-panel" class="coordination-panel hidden">
             <summary class="coord-panel-summary">Coordination Results</summary>
@@ -252,7 +252,7 @@
                 <h3 class="coord-section-heading">Device Order (Load &rarr; Source)</h3>
                 <div id="coord-order-list" class="coord-order-list" role="list" aria-label="Device coordination order"></div>
               </div>
-              <div id="coord-results" class="coord-results" aria-live="polite" aria-label="Coordination results"></div>
+              <div id="coord-results" class="coord-results" aria-label="Coordination results"></div>
             </div>
           </details>
         </div>

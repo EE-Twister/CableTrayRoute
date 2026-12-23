@@ -332,7 +332,7 @@ self-regulating or power-limiting cable above 50 °F (10 °C): your cable's outp
             <fieldset>
               <legend class="sr-only"><strong>Equivalent-Length Component Allowances</strong></legend>
               <p class="field-hint heattrace-full-field">Add screening equivalent lengths for valves, flanges, supports, instrument taps, or custom heat sinks. These increase installed connected load and effective trace length.</p>
-              <div id="component-allowance-rows" class="heattrace-component-allowance-rows" aria-live="polite"></div>
+              <div id="component-allowance-rows" class="heattrace-component-allowance-rows"></div>
               <div class="field-row heattrace-full-field heattrace-component-actions">
                 <button type="button" id="add-component-allowance" class="btn">Add Component Allowance</button>
                 <span id="component-allowance-summary" data-units-text="ft" class="field-hint">0 ft equivalent length</span>
@@ -353,7 +353,7 @@ self-regulating or power-limiting cable above 50 °F (10 °C): your cable's outp
                 <button type="button" id="add-circuit-case" class="btn">Add Current Branch</button>
                 <button type="button" id="clear-circuit-cases" class="btn">Clear List</button>
               </div>
-              <div id="circuit-case-list" class="heattrace-circuit-case-list" aria-live="polite"></div>
+              <div id="circuit-case-list" class="heattrace-circuit-case-list"></div>
             </fieldset>
           </details>
           </div>
@@ -403,7 +403,7 @@ self-regulating or power-limiting cable above 50 °F (10 °C): your cable's outp
                   <h2 id="results-heading">Key Results</h2>
                   <button type="button" class="heattrace-help-link" data-heattrace-open="heattrace-assumptions-tab">How are these calculated?</button>
                 </div>
-                <div id="results" role="region" aria-live="polite" aria-label="Heat trace sizing results and warnings"></div>
+                <div id="results" role="region" data-say-result aria-label="Heat trace sizing results and warnings"></div>
               </section>
 
               <section class="card heattrace-dashboard-card heattrace-routing-card" aria-labelledby="component-routing-heading">
@@ -451,7 +451,7 @@ self-regulating or power-limiting cable above 50 °F (10 °C): your cable's outp
                   </div>
                   <button type="button" id="sensitivity-set-baseline" class="btn heattrace-small-action">Back to my values</button>
                 </div>
-                <div id="sensitivity-controls" class="heattrace-sensitivity-controls" aria-live="polite"></div>
+                <div id="sensitivity-controls" class="heattrace-sensitivity-controls"></div>
                 <div id="sensitivity-summary" class="heattrace-sensitivity-summary"></div>
                 <section class="heattrace-insights" aria-labelledby="sensitivity-insights-heading">
                   <h3 id="sensitivity-insights-heading">Insights</h3>
@@ -525,7 +525,7 @@ self-regulating or power-limiting cable above 50 °F (10 °C): your cable's outp
                 </div>
               </div>
               <p id="heattrace-linelist-status" class="field-hint" aria-live="polite">Add branch cases to populate the line list.</p>
-              <div id="heattrace-linelist-table" class="heattrace-report-preview" aria-live="polite"></div>
+              <div id="heattrace-linelist-table" class="heattrace-report-preview"></div>
             </section>
             <section class="card heattrace-dashboard-card" aria-labelledby="product-catalog-heading">
               <div class="heattrace-card-heading">
@@ -556,7 +556,7 @@ self-regulating or power-limiting cable above 50 °F (10 °C): your cable's outp
                   <input type="checkbox" id="product-filter-approved" checked> Approved only
                 </label>
               </div>
-              <div id="heattrace-catalog-table" class="heattrace-report-preview" aria-live="polite"></div>
+              <div id="heattrace-catalog-table" class="heattrace-report-preview"></div>
             </section>
             <section class="card heattrace-dashboard-card" aria-labelledby="study-approval-linelist-heading">
               <h2 id="study-approval-linelist-heading">Engineer Review</h2>
@@ -574,7 +574,7 @@ self-regulating or power-limiting cable above 50 °F (10 °C): your cable's outp
                 <button type="button" id="heattrace-export-bom-csv" class="btn">Export BOM CSV</button>
               </div>
               <p class="field-hint">Quantities are screening estimates. Splice/tee kits require project-specific layout details. Confirm all items with manufacturer installation instructions.</p>
-              <div id="heattrace-bom-table" class="heattrace-report-preview" aria-live="polite"></div>
+              <div id="heattrace-bom-table" class="heattrace-report-preview"></div>
             </section>
           </section>
 
@@ -588,14 +588,14 @@ self-regulating or power-limiting cable above 50 °F (10 °C): your cable's outp
                 <button type="button" id="heattrace-export-controller-csv" class="btn">Export CSV</button>
               </div>
               <p class="field-hint">Controller tags are set per circuit in the circuit case list. Panel source and monitoring type can be updated before exporting the construction package.</p>
-              <div id="heattrace-controller-table" class="heattrace-report-preview" aria-live="polite"></div>
+              <div id="heattrace-controller-table" class="heattrace-report-preview"></div>
             </section>
           </section>
 
           <section id="heattrace-panel-installation" class="heattrace-panel" role="tabpanel" aria-labelledby="heattrace-tab-installation" tabindex="0" hidden>
             <section class="card heattrace-dashboard-card" aria-labelledby="installation-heading">
               <h2 id="installation-heading">Installation Notes</h2>
-              <div id="heattrace-installation-notes" class="heattrace-report-preview" aria-live="polite"></div>
+              <div id="heattrace-installation-notes" class="heattrace-report-preview"></div>
             </section>
           </section>
 

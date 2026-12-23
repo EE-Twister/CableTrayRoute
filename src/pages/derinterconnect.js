@@ -3,7 +3,7 @@ import { harmonicLimitPct, impedanceMva, runDERInterconnectStudy, sourceImpedanc
 import { tidyNumber } from '../../analysis/answerModel.mjs';
 import { studyLifecycleMetadataLines } from '../../analysis/studyExportMetadata.mjs';
 import { captureStudyRunContext, getStudies, getStudyAssessments } from '../../dataStore.mjs';
-import { showInputError } from '../components/fieldMessage.js';
+import { clearFieldMessages, showFieldMessages, showInputError } from '../components/fieldMessage.js';
 import { createInputSketch } from '../components/inputSketch.mjs';
 import { needNumber, readNumber, reportProblems } from '../components/numberFields.js';
 import { mountProjectPicker } from '../components/projectPicker.js';
@@ -13,7 +13,7 @@ import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { linkFieldsToProject } from '../components/valueSourceTag.js';
 import { escapeHtml } from '../htmlUtils.mjs';
 import { readProjectValues } from '../projectValues.js';
-import { connectionFields, inverterFields, inverterValues } from '../quality/derProject.mjs';
+import { connectionFields, inverterFields, inverterValues, INVERTER_SOURCE } from '../quality/derProject.mjs';
 import { placeOptions } from '../quality/placeOptions.mjs';
 import { draw, fields, title } from '../quality/rideWindow.mjs';
 import { goToField, showStudyAnswer } from '../quality/studyAnswer.mjs';
@@ -48,7 +48,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const values = readProjectValues();
   const places = placeOptions(values);
   const savedPlace = places.some(place => place.value === saved?.inputs?.connection_item) ? saved.inputs.connection_item : '';
-  const link = linkFieldsToProject({ fields: connectionFields(values, savedPlace), keep: saved ? 'all' : [] });
+  // What the last run took from the inverter study still belongs to it after a reload.
+  const kept = saved?.inputs?.from_inverter_study || [];
+  const fromInverter = inverterFields(inverterValues(getStudies().ibr).filter(item => kept.includes(item.id)));
+  const link = linkFieldsToProject({ fields: { ...connectionFields(values, savedPlace), ...fromInverter }, keep: saved ? 'all' : [] });
   const picker = mountProjectPicker({
     host: byId('der-project'), id: 'der-project-item', label: 'Bus where the DER connects', options: places, value: savedPlace,
     hint: 'Fills the voltage and the fault level from Short Circuit.',
@@ -66,10 +69,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   form.addEventListener('submit', event => {
     event.preventDefault();
+    // A message can be about two fields, so filling in one doesn't take it off the other.
+    clearFieldMessages(form);
     const problems = [];
+    const wrongOrders = [...document.querySelectorAll('.harm-input')].filter(field => field.value.trim() && !(Number(field.value) >= 0)).map(field => [field, 'Enter 0% or more, or leave it blank.']);
     const inputs = readInputs(problems);
-    if (reportProblems(problems)) return;
+    if (reportProblems(problems) || showFieldMessages(wrongOrders)) return;
     inputs.connection_item = picker.value;
+    inputs.from_inverter_study = Object.entries(link.records()).filter(([, record]) => record.state === 'study' && record.source === INVERTER_SOURCE).map(([id]) => id);
     const runContext = captureStudyRunContext('derInterconnect', { inputs, options: inputs, dependencies: usedStudies(link.records()) });
     let result;
     try {
@@ -144,7 +151,7 @@ function readInputs(problems) {
     f_rt_lo: above('f-rt-lo', 'Enter a frequency above 0 Hz.'),
     f_rt_hi: above('f-rt-hi', 'Enter a frequency above 0 Hz.'),
     thd_pct: needNumber('harm-thd', problems, 'Enter the total distortion, 0% or more.', value => value >= 0),
-    individual_harmonics: [...document.querySelectorAll('.harm-input')].map(input => ({ order: Number(input.dataset.order), pct: parseFloat(input.value) || 0 })),
+    individual_harmonics: [...document.querySelectorAll('.harm-input')].map(input => ({ order: Number(input.dataset.order), pct: input.value.trim() ? Number(input.value) : null })),
   };
   if (inputs.source_typed) {
     inputs.line_r = needNumber('line-r', problems, 'Enter the resistance too, 0 or more.', value => value >= 0);
@@ -164,7 +171,8 @@ const runStudy = inputs => runDERInterconnectStudy({
   fault_impact: { der_rated_kVA: inputs.der_kva, v_ll_kV: inputs.pcc_kv, existing_fault_kA: inputs.existing_fault_ka, device_interrupting_kA: inputs.device_int_ka, k_limit: inputs.k_limit },
   anti_islanding: { trip_time_s: inputs.ai_trip_time, agreed_limit_s: inputs.ai_agreed_limit, monitoring_type: inputs.ai_method },
   ride_through: { category: inputs.rt_category, v_rt_lo_pu: inputs.v_rt_lo, v_rt_hi_pu: inputs.v_rt_hi, f_rt_lo_hz: inputs.f_rt_lo, f_rt_hi_hz: inputs.f_rt_hi, frequency_hz: inputs.freq_hz },
-  harmonics: { thd_pct: inputs.thd_pct, individual_harmonics: inputs.individual_harmonics },
+  // A blank order isn't checked. Read as 0%, it would pass.
+  harmonics: { thd_pct: inputs.thd_pct, individual_harmonics: inputs.individual_harmonics.filter(item => item.pct !== null) },
 });
 
 /** Takes the unit's values from the inverter study, and lists each with its old and new value. */
@@ -267,7 +275,7 @@ function restoreForm(inputs) {
   if (inputs.individual_harmonics) {
     inputs.individual_harmonics.forEach(h => {
       const el = document.querySelector(`.harm-input[data-order="${h.order}"]`);
-      if (el) el.value = h.pct;
+      if (el) el.value = h.pct ?? '';
     });
   }
 }

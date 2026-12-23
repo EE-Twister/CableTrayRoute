@@ -110,10 +110,10 @@
         Requirements) and <strong>Chapter 29</strong> (Wind Loads on Other Structures).</p>
 
         <p>Velocity pressure at height <em>z</em>:</p>
-        <pre>q_z = 0.00256 × K_z × K_zt × K_e × V²   (lbs/ft²)</pre>
+        <pre>q_z = 0.00256 × K_z × K_zt × K_e × V²   (lb/ft²)</pre>
 
         <p>Design wind force on tray projected area:</p>
-        <pre>F = q_z × K_d × G × C_f × A_f, and at least 16 lbs/ft² × A_f</pre>
+        <pre>F = q_z × K_d × G × C_f × A_f, and at least 16 lb/ft² × A_f</pre>
 
         <p>Parameters:</p>
         <ul>
@@ -124,7 +124,7 @@
           <li><strong>C_f</strong> — force coefficient 2.0 for every fill, cover and tray type, or your own value. ASCE 7 has no value for cable tray. 2.0 is the value of ASCE's guide for petrochemical plants</li>
           <li><strong>K_d = 0.85</strong> — wind directionality factor (ASCE 7-22 §26.6)</li>
           <li><strong>A_f</strong> — projected area = side height (ft) × span length (ft) × optional exposed-area factor. The wind blows sideways, so it meets the side of the tray and not its width</li>
-          <li><strong>16 lbs/ft²</strong> — the least wind pressure on the projected area (ASCE 7 §29.7)</li>
+          <li><strong>16 lb/ft²</strong> — the least wind pressure on the projected area (ASCE 7 §29.7)</li>
         </ul>
 
         <p>One tray on its own is calculated. Uplift on covers, and shelter from other trays or a pipe rack, are not covered.</p>
@@ -319,7 +319,7 @@
 
         <div class="field-row">
           <label for="cable-weight">
-            Cable Load (lbs/ft of tray)
+            Cable Load (lb/ft of tray)
           </label>
           <input type="number" id="cable-weight" data-base-unit="lb/ft" min="0" step="any"
                  value="0" aria-describedby="cableWeightHint">
@@ -361,7 +361,7 @@
       </div>
       </div>
       <div class="tool-columns__answer">
-      <div id="results" data-units-text="mph ft in lbf/ft lbf psf ft2" role="region" aria-live="polite" aria-label="Wind load results" data-study-result="windLoad"></div>
+      <div id="results" data-units-text="mph ft in lbf/ft lbf psf ft2" role="region" data-say-result aria-label="Wind load results" data-study-result="windLoad"></div>
       </div>
       </div>
 
@@ -375,7 +375,7 @@
           <p class="field-hint">Tick it when the Raceway Schedule counts elevations from grade. Otherwise every tray takes the height typed above.</p>
         </div>
         <button type="button" class="btn primary-btn" id="schedule-btn">Evaluate Trays from Schedule</button>
-        <div id="schedule-results" data-units-text="mph ft in lbf/ft lbf" data-study-result="windLoad" role="region" aria-live="polite"
+        <div id="schedule-results" data-units-text="mph ft in lbf/ft lbf" data-study-result="windLoad" role="region" data-say-result
              aria-label="Schedule wind load results"></div>
       </section>
 

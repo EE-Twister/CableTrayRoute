@@ -207,7 +207,7 @@
           <input type="file" id="import-input" accept=".json" class="hidden" title="Import JSON file">
           <input type="file" id="import-csv-input" accept=".csv" class="hidden" title="Import CSV file">
         </div>
-        <div id="load-summary-panel" class="load-summary-panel" aria-live="polite">
+        <div id="load-summary-panel" class="load-summary-panel">
           <div class="load-summary-card">
             <span class="load-summary-value" data-load-metric="total">0</span>
             <span class="load-summary-label">Total Loads</span>
@@ -233,7 +233,7 @@
             <span class="load-summary-label">High Demand</span>
           </div>
         </div>
-        <div id="load-answer" role="region" aria-live="polite" aria-label="What the loads add up to"></div>
+        <div id="load-answer" role="region" data-say-result aria-label="What the loads add up to"></div>
         <figure id="load-demand-by-source" class="viz-figure" hidden>
           <figcaption><strong>Demand kVA by source</strong>. Each bar is split by load type. A thick mark is what the source can carry, where its rating is known.</figcaption>
           <div id="load-demand-bars"></div>
@@ -322,7 +322,7 @@
           </div>
           <div id="source-summary" class="load-source-summary"></div>
         </section>
-        <div id="load-next-action" class="workflow-next-action load-next-action" aria-live="polite"></div>
+        <div id="load-next-action" class="workflow-next-action load-next-action"></div>
       </section>
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="equipmentlist.html" class="step-nav-prev">&#8592; Equipment List</a>

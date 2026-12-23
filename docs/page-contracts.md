@@ -350,6 +350,9 @@ Coverage: 80 contracts for 80 navigation routes.
 
 **Outputs**
 - `oneLineDiagram` (model): Controlled component label, tag, rating, layer, and position-lock updates saved through One-Line revision history. Consumers: `oneline.html`, `loadFlow.html`, `shortCircuit.html`, `arcFlash.html`, `tcc.html`.
+- `equipment` (schedule): Voltage and tag of the equipment rows that the edited components belong to. Consumers: `equipmentlist.html`.
+- `loadList` (schedule): Voltage and tag of the load rows that the edited components belong to. Consumers: `loadlist.html`.
+- `panelSchedule` (schedule): Voltage and tag of the panel rows that the edited components belong to. Consumers: `panelschedule.html`.
 - `export-only` (export): Filtered One-Line component data-manager CSV/XLSX and previewed controlled CSV/XLSX updates.
 
 **Readiness**
@@ -2725,6 +2728,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - Manual contingency cases, outage selections, and pass/fail criteria.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `oneLineDiagram` (model, required): One-line components, connections, sheets, layers, and linked schedule references.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.

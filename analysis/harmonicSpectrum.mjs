@@ -32,8 +32,18 @@ export function parseSpectrum(spec) {
   return parsed;
 }
 
-/** The parts of a typed spectrum that are no "order:percent" pair, and so were left out. @param {any} spec */
-export const unreadSpectrumParts = spec => (typeof spec === 'string' ? partsOf(spec).filter(part => !readPart(part)) : []);
+/**
+ * The parts of a typed spectrum that can't be used, so that a page can ask for them: no "order:percent" pair, an order
+ * below 2 or between two orders, or a negative percent. Spectrum tables start with the fundamental, "1:100", which is
+ * no mistake.
+ * @param {any} spec such as "5:20, 7;14" @returns {string[]} here "7" and "14"
+ */
+export const unreadSpectrumParts = spec => (typeof spec === 'string' ? partsOf(spec).filter(part => {
+  const pair = readPart(part);
+  if (!pair) return true;
+  const [order, percent] = pair;
+  return !(order === 1 && percent === 100) && (!Number.isInteger(order) || order < 2 || percent < 0);
+}) : []);
 
 const HOW_TO_TYPE = 'Use "order:percent" pairs such as 5:20, 7:14, 11:9.';
 

@@ -62,7 +62,7 @@ Contingency, probabilistic, quasi-dynamic and the tap review solve the same shun
 
 ## Load power
 
-A load drawn on the One-Line takes its Load List kW as the power it delivers. The network carries the electrical input, which is that kW divided by the efficiency. In the Project Workflow Core sample 145.4 kW of drawn motors draw 155.8 kW. A load that is in the Load List but not on the One-Line is not in the result.
+A load drawn on the One-Line takes its Load List kW as the power it delivers. The network carries the electrical input, which is that kW divided by the efficiency. In the Project Workflow Core sample 145.4 kW of drawn motors draw 155.8 kW. A load that is in the Load List but not on the One-Line is not in the result. A load whose symbol holds no kW is counted as left out too, because the study reads the symbol.
 
 The **Motor** symbol counts like **Motor Load**: its rated hp × 0.746 divided by its efficiency. Auto-Build gives each symbol the full-load input and power factor of its Load List row. A load with no kW, kVA or hp counts as 0 kW, and the result names it. A kW entered on a panel, MCC or switchboard is not a load; the result says that it is not counted.
 
@@ -90,6 +90,10 @@ A bus marked **Not solved** does have a closed path to a source that the model h
 In a drawing with no bus, the sources, panels, loads and other equipment stand in for buses, and the cables, transformers and switching devices between them stay branches, with the transformer's %Z.
 
 ## Solver selection for large systems
+
+A cable can be a symbol of its own, or be set on the wire between two buses. Both count as a branch. A wire with no cable joins two buses of one voltage as a tie without impedance. Between two voltages it is no connection, because a transformer is missing there.
+
+Each separate network has one source as its reference. Where two utilities feed one network, with no open breaker between them, the study takes all of the load from the first one drawn and nothing from the other. The page names both before the run and with the result. To study the other supply, open the breaker of the first one.
 
 Before solving, explicitly finite zero-ohm cable connections are contracted only when their buses form same-voltage-base forests. A tie group may contain one slack bus, but multiple slack buses or merged PV/IBR controls are unsupported. Original buses and cable identities remain in results; each ideal-cable current is recovered from KCL over its unique tree cut. Cyclic ties, conflicting bases, or unsupported merged controls are reported as non-converged. Tiny but finite cable impedances remain physical.
 

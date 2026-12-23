@@ -4,7 +4,7 @@ import { showFieldMessage } from '../components/fieldMessage.js';
 import { openModal } from '../components/modal.js';
 import { equipmentVolts, workingSpaceCondition, workingSpaceDepthFt } from '../equipmentWorkingSpace.mjs';
 import { renderAnswer } from '../components/answerStrip.mjs';
-import { assumedSizes, changedInList, describeRoom, spaceLabels } from '../equipment-arrangements/roomAnswer.mjs';
+import { assumedSizes, changedInList, describeRoom, linkedToList, spaceLabels } from '../equipment-arrangements/roomAnswer.mjs';
 import { overlap as intersects, spacesWithoutWay, workingSpaceRect } from '../equipment-arrangements/workspaceGeometry.mjs';
 import { equipmentListPatch, possiblyOverwrittenCoordinates } from '../roomPlacement.mjs';
 import { findMccLineupForEquipment, mccLineupDimensions, renderMccElevationSvg, renderMccOneLineSvg } from '../mccLineupModel.mjs';
@@ -222,13 +222,14 @@ let applyingArrangement = false;
 function persistArrangements() {
   if (!state.arrangements.length) return;
   saveActiveArrangementToMemory();
+  const listed = dataStore.getEquipment();
   dataStore.setItem(ARRANGEMENTS_KEY, {
     activeArrangementId: state.activeArrangementId,
     arrangements: state.arrangements.map(arrangement => ({
       id: arrangement.id,
       name: arrangement.name,
       room: cloneRoom(arrangement.room),
-      equipment: cloneEquipmentList(arrangement.equipment),
+      equipment: linkedToList(cloneEquipmentList(arrangement.equipment), listed),
       scale: arrangement.scale,
       source: arrangement.source || 'manual',
       listAssignment: arrangement.listAssignment || '',
@@ -270,6 +271,8 @@ function loadArrangements() {
   state.arrangements = records.length
     ? records.map((record, index) => hydrateArrangement(record, index))
     : [createArrangement('Arrangement 1')];
+  const listed = dataStore.getEquipment();
+  state.arrangements.forEach(arrangement => { arrangement.equipment = linkedToList(arrangement.equipment, listed); });
   const storedActiveId = stored?.activeArrangementId;
   state.activeArrangementId = state.arrangements.some(arrangement => arrangement.id === storedActiveId)
     ? storedActiveId
@@ -1700,6 +1703,7 @@ function showContextMenu(clientX, clientY, eq) {
       const id = `eq-${Date.now()}-${Math.round(Math.random() * 1000)}`;
       const copy = { ...eq, id, x: clamp(eq.x + 1, 0, Math.max(0, state.room.width - eq.width)), y: clamp(eq.y + 1, 0, Math.max(0, state.room.depth - eq.depth)) };
       delete copy.listTag;
+      delete copy.listId;
       state.equipment.push(copy);
       state.selectedIds.clear();
       state.selectedIds.add(id);

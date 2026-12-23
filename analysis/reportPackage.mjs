@@ -225,12 +225,15 @@ export function getAvailableSections({
  * Build a normalized cover sheet data object from user-entered fields.
  *
  * @param {object} fields
- * @returns {{ projectName, client, engineer, license, date, revisionNumber, notes }}
+ * @returns {{ projectName, projectNumber, client, site, location, engineer, license, date, revisionNumber, notes }}
  */
 export function buildCoverSheet(fields = {}) {
   return {
     projectName:    String(fields.projectName    || 'Untitled Project'),
+    projectNumber:  String(fields.projectNumber  || ''),
     client:         String(fields.client         || ''),
+    site:           String(fields.site           || ''),
+    location:       String(fields.location       || ''),
     engineer:       String(fields.engineer       || ''),
     license:        String(fields.license        || ''),
     date:           String(fields.date           || new Date().toISOString().slice(0, 10)),

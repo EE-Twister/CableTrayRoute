@@ -202,8 +202,8 @@ describe('curve-family selector', () => {
       deviceMap: new Map([['lib', { kind: 'library', baseDeviceId: base.id, name: base.name, baseDevice: base, overrideSource: { curveFamily: 'IEEE_EI' } }]])
     });
     const labels = container.children[0].children.slice(1);
-    assert.deepEqual(labels.map(l => l.textContent.trim()), ['Curve Family (IEEE C37.112 / SEL U.S.)', 'Time dial (TD)', 'Pickup (A)']);
-    const familySelect = labels[0].children[0];
+    assert.deepEqual(labels.map(l => l.children[0].textContent), ['Curve Family (IEEE C37.112 / SEL U.S.)', 'Time dial (TD)', 'Pickup (A)']);
+    const familySelect = labels[0].children[1];
     assert.deepEqual(familySelect.children.map(o => o.value), ['IEEE_MI', 'IEEE_VI', 'IEEE_EI']);
     assert.deepEqual(familySelect.children.map(o => o.textContent), ['IEEE Moderately Inverse', 'IEEE Very Inverse', 'IEEE Extremely Inverse']);
     assert.equal(familySelect.value, 'IEEE_EI');

@@ -37,6 +37,10 @@ grounding, traffic rating, or accessories.
 
 ## Thermal analysis
 
+**Cover Depth** is measured from finished grade to the top of the ductbank envelope. A conduit's own depth, which both
+ampacity estimates and the temperatures use, is Cover Depth plus the space above the conduit in the bank, to the
+conduit's center.
+
 **Thermal** solves the bank once for the entered loads and once more for each occupied conduit to find the ampacities. A
 progress bar runs through all of it, and the button is off until the run ends. If the run fails, a message says so
 and no new ratings are shown. A cable with a conductor size that can't be read is named and left without a rating. See

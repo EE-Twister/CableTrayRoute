@@ -17,6 +17,8 @@ With a project open, **Fill from the project** lists its circuits, loads and mot
 
 **Send this size to** the picked cable writes the conductor size, material, one set, the breaker and the ground conductor to the Cable Schedule. You see the old and new values first, and only what you tick is written. The ground conductor is the NEC Table 250.122 size for the breaker, and no larger than the circuit conductor (250.122(A)).
 
+A feeder to a board has no load of its own, so its current, kW and power factor come from the saved Load Flow, the same as on Voltage Drop. Without a current Load Flow the field stays empty and says what to run.
+
 Without a project the page works from typed values alone.
 
 ## Feeders and branch circuits

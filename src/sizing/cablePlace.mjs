@@ -3,7 +3,7 @@
  * the cable rating pages. Sizes are for reading, not to scale, except where a page works out its own scale.
  */
 import { conductorRow, dimension, ground, groundLine, part, trefoil, traySection } from '../components/sketchParts.mjs';
-import { circle, label, line } from '../components/svgKit.mjs';
+import { circle, label, line, textWidth } from '../components/svgKit.mjs';
 
 const SHOWN = 5;
 export const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -25,7 +25,8 @@ export function cableGroup({ cx, cy, room, count, arrangement = 'flat', cores = 
   return part(field,
     conduit ? Array.from({ length: shown }, (_, index) => circle(cx + (index - (shown - 1) / 2) * pitch, cy, r + (gapShare ? Math.min(5, r * 0.4) : 0), 'sk-body')) : null,
     conductorRow({ cx, cy, r: conduit ? r * 0.72 : r, count: shown, gap: pitch - 2 * (conduit ? r * 0.72 : r), conductors: cores }),
-    more > 0 ? label(cx + half + 8, cy + 5, `+ ${more}`, { halo: true }) : null);
+    // A count too long to stand beside the cables stands below them.
+    more > 0 ? (textWidth(`+ ${more}`) > words - 8 ? label(cx, cy + r + 16, `${Math.round(count)} cables`, { anchor: 'middle', halo: true }) : label(cx + half + 8, cy + 5, `+ ${more}`, { halo: true })) : null);
 }
 
 /** Soil from (x, y) down, with cables in it and their depth. @param {any} options */

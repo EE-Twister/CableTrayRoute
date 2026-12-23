@@ -11,7 +11,7 @@ import { buildFrequencyScanProjectInputs } from '../../analysis/frequencyScanPro
 import { createStudyRunMetadata, isStudyResultStale, staleResultWords } from '../../analysis/studyResultReadiness.mjs';
 import { showFieldMessages, showInputError } from '../components/fieldMessage.js';
 import { mountChart } from '../components/chartKit.mjs';
-import { needNumber, readNumber, reportProblems } from '../components/numberFields.js';
+import { needNumber, reportProblems } from '../components/numberFields.js';
 import { statusBadgeHtml } from '../components/resultViz.mjs';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
 import { linkFieldsToProject } from '../components/valueSourceTag.js';
@@ -186,8 +186,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const xrRatio = needNumber('xr-ratio', problems, 'Enter an X/R ratio above 0.', value => value > 0);
     const harmonicOrders = parseOrders(document.getElementById('present-orders').value);
     if (!harmonicOrders) problems.push(['present-orders', 'Enter whole orders from 2 to 50, with commas between them.']);
-    const [min, max] = [readNumber('h-min') || 1, readNumber('h-max') || 50];
-    if (min >= max) problems.push(['h-max', `Enter an order above ${min}.`]);
+    const damping = document.getElementById('damping-kw').value.trim() ? needNumber('damping-kw', problems, 'Enter a load of 0 kW or more, or leave it blank.', value => value >= 0) : 0;
+    const min = needNumber('h-min', problems, 'Enter an order from 1 to 49.', value => value >= 1 && value < 50);
+    const max = needNumber('h-max', problems, 'Enter an order above the first one, up to 50.', value => value <= 50 && value > (min ?? 1));
 
     const wrong = [];
     const rowsOf = (id, read) => [...document.querySelectorAll(`#${id} .dynamic-row`)].map(row => read((selector, text, valid) => {
@@ -212,9 +213,9 @@ document.addEventListener('DOMContentLoaded', () => {
     return {
       baseFreqHz: Number(document.getElementById('base-freq').value),
       systemKv, scMva, xrRatio,
-      dampingLoadKw: readNumber('damping-kw') || 0,
+      dampingLoadKw: damping,
       capacitorBanks, filters, cables, harmonicOrders,
-      harmonicRange: { min: Math.max(1, min), max: Math.min(50, max) },
+      harmonicRange: { min, max },
     };
   }
 

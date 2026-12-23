@@ -77,8 +77,8 @@ At parallel resonance, the system presents a high impedance at harmonic frequenc
 | h_r distance from dominant harmonic | Risk level | Action |
 |---|---|---|
 | > 1.0 harmonic orders away | Safe | None required |
-| 0.5–1.0 harmonic orders away | Caution | Measure harmonic levels before energizing |
-| < 0.5 harmonic orders away | Danger | Install detuned reactor before energizing |
+| Above 0.5 and up to 1.0 harmonic orders away | Caution | Measure harmonic levels before energizing |
+| 0.5 harmonic orders away or less | Danger | Install detuned reactor before energizing |
 
 **Dominant harmonics** produced by common non-linear loads:
 - **5th and 7th** — six-pulse VFDs, diode rectifiers (most common in industrial plants)

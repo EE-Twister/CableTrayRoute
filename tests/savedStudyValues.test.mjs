@@ -115,6 +115,12 @@ it('withholds every value once the source study is out of date, blocked or of an
   const elsewhere = savedFaultAt(store.getStudies(), ['MCC-999'], { assessments: store.getStudyAssessments() });
   assert.equal(elsewhere.kA, null, 'no other location stands in');
   assert.match(elsewhere.reason, /no fault current at MCC-999/);
+  // The first location a page looks for is the internal id of the symbol. People know it by its tag.
+  const drawnOnly = savedFaultAt(store.getStudies(), ['comp-mcc-999', 'MCC-999'], { assessments: store.getStudyAssessments(), name: 'MCC-999' });
+  assert.match(drawnOnly.reason, /no fault current at MCC-999\./);
+  assert.equal(savedFaultAt(store.getStudies(), ['comp-swbd-101'], { assessments: store.getStudyAssessments() }).location, 'SWBD-101');
+  const unsolved = { shortCircuit: { 'comp-x': { equipmentTag: 'LP-7', threePhaseKA: null } } };
+  assert.match(savedFaultAt(unsolved, ['comp-x'], { allowUnassessed: true }).reason, /no fault current at LP-7\./);
 });
 
 it('gives Frequency Scan the fault level of the bus it scans, whatever was drawn first', async () => {

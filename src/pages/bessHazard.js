@@ -272,7 +272,7 @@ document.addEventListener('DOMContentLoaded', () => {
     clearFieldMessages();
     const inputs = readInputs();
     const usesBatteryStudy = Object.entries(projectInputModel?.bindings || {}).some(([fieldName, binding]) => (
-      !projectOverrides.has(fieldName) && binding?.sourcePath?.startsWith('studyResults.batterySizing')
+      !projectOverrides.has(fieldName) && (projectInputModel.inputs[fieldName] ?? null) !== null && binding?.sourcePath?.startsWith('studyResults.batterySizing')
     ));
     const runContext = captureStudyRunContext('bessHazard', {
       inputs,

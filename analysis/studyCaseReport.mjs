@@ -12,6 +12,7 @@ import {
 import { buildSupplementalStudySections } from './reportSupplementalSections.mjs';
 import { buildStructuralSections } from './reportStructuralSections.mjs';
 import { SECTION_REGISTRY } from './reportPackage.mjs';
+import { checkedReviews } from './studyReview.mjs';
 import { hasStudyResult } from './studyCaseView.mjs';
 import { ANSWERED_CASE_COLUMNS, limitBarRows } from './answeredCases.mjs';
 import { barChartHtml, statusBadgeHtml } from '../src/components/resultViz.mjs';
@@ -43,7 +44,8 @@ export function buildStudyCasesSection(rows = []) {
 }
 
 /** Every study section of the package, each from the one result given for its study. */
-export function buildStudySections(studies, approvals, options) {
+export function buildStudySections(studies, savedApprovals, options) {
+  const approvals = checkedReviews(savedApprovals, options?.studyProvenance, options?.precomputedAssessments);
   return {
     arcFlash: buildArcFlashSection(studies, approvals, options),
     shortCircuit: buildShortCircuitSection(studies, approvals, options),

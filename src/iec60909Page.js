@@ -5,7 +5,8 @@ import { runShortCircuit } from '../analysis/shortCircuit.mjs';
 import { getCables, getOneLine, getStudies, getStudyAssessments, captureStudyRunContext, getProjectInputFingerprint, getSiteData } from '../dataStore.mjs';
 import { isStudyResultStale, staleResultWords } from '../analysis/studyResultReadiness.mjs';
 import { saveShownStudy } from './saveShownStudy.mjs';
-import { barChartHtml, shortCircuitBarRows } from './components/resultViz.mjs';
+import { escapeHtml } from './htmlSafety.mjs';
+import { barChartHtml, shareReason, shortCircuitBarRows } from './components/resultViz.mjs';
 import { describeStudyAnswer } from '../analysis/studyAnswers.mjs';
 import '../analysis/answers/network.mjs';
 import { enteredInterruptingRatingKA } from '../analysis/equipmentRatings.mjs';
@@ -18,6 +19,7 @@ import { downloadIEC60909PDF } from '../reports/iec60909Report.mjs';
 import { drawnFrequencyHz } from '../analysis/systemFrequency.mjs';
 import { siteValue } from '../analysis/siteData.mjs';
 import { faultResultRows } from '../analysis/transformerFaultSides.mjs';
+import { withOpenPlaceNotes } from '../analysis/openDevicePlaces.mjs';
 import { getOneLineComponents } from './quick-network/drawnNetwork.js';
 import { mountQuickShortCircuit } from './quick-network/quickShortCircuit.js';
 import { loadReferencedProtectiveDevices } from './protectiveDevices/calculationCatalog.mjs';
@@ -153,9 +155,15 @@ function explainRow(id, r) {
   return row;
 }
 
+/** The fault results, with a word on each place behind an open device. An out of date result may be of another switch position. */
+function shownEntries(res) {
+  const entries = Object.entries(res).filter(([id, value]) => !id.startsWith('_') && isFaultResult(value));
+  return entries.some(([, value]) => resultFreshness(value) === 'stale') ? entries : withOpenPlaceNotes(entries, buildModel().components);
+}
+
 function renderResults(res) {
   tbody.innerHTML = '';
-  const entries = Object.entries(res).filter(([id, value]) => !id.startsWith('_') && isFaultResult(value));
+  const entries = shownEntries(res);
   resultsSection.hidden = false;
   tableArea.hidden = !entries.length;
   pdfBtn.disabled = csvBtn.disabled = !entries.length;
@@ -182,6 +190,12 @@ function renderResults(res) {
       cell.textContent = value == null ? '–' : String(value);
       tr.appendChild(cell);
     });
+    if (r.openDeviceNote) {
+      const note = document.createElement('small');
+      note.className = 'field-hint';
+      note.textContent = r.openDeviceNote;
+      tr.firstElementChild.append(document.createElement('br'), note);
+    }
     tbody.appendChild(tr);
     tbody.appendChild(explainRow(id, r));
   }
@@ -196,9 +210,11 @@ function renderResults(res) {
       readiness: (id, result) => (resultFreshness(result) === 'stale' ? { ready: false, badge: 'Out of date', reason: 'Run the study again before relying on it' } : { ready: true }),
       duty: (id, result, ratingKA) => interruptingDuty(result, { component: rated.get(id), ratingKA }),
     }).map(row => (minimum ? { ...row, note: '' } : row));
+    const shown = shareReason(rows);
     chart.innerHTML = rows.length
       ? `<h3 class="study-chart__title">Initial symmetrical short-circuit current I″k3 by bus</h3>
-        ${barChartHtml(rows, { unit: 'kA', ariaLabel: 'Initial symmetrical short-circuit current by bus' })}
+        ${shown.why && !minimum ? `<p>${escapeHtml(shown.why)}</p>` : ''}
+        ${barChartHtml(minimum ? rows : shown.rows, { unit: 'kA', ariaLabel: 'Initial symmetrical short-circuit current by bus' })}
         <p class="field-hint">${minimum ? 'These are minimum faults, so they aren’t held against a rating.' : 'A bar without an entered rating is blue, and its note gives the smallest standard interrupting rating that covers the fault. The upright line is the rating entered on the One-Line.'}</p>`
       : '';
   }
@@ -334,7 +350,7 @@ form.addEventListener('change', () => quickPanel?.update());
 
 pdfBtn.addEventListener('click', () => {
   if (!lastResults) return;
-  const exportResults = Object.fromEntries(faultResultRows(Object.entries(lastResults).filter(([id, result]) => !id.startsWith('_') && isFaultResult(result))).map(([id, result]) => [id, { ...result, currentInputFingerprint: buildInputFingerprint(), freshness: resultFreshness(result) }]));
+  const exportResults = Object.fromEntries(faultResultRows(shownEntries(lastResults)).map(([id, result]) => [id, { ...result, currentInputFingerprint: buildInputFingerprint(), freshness: resultFreshness(result) }]));
   downloadIEC60909PDF(exportResults).catch(error => { metaEl.textContent = `IEC 60909 PDF export failed: ${error.message}`; });
 });
 
@@ -342,12 +358,12 @@ csvBtn.addEventListener('click', () => {
   if (!lastResults) return;
   const cols = ['bus', 'prefaultKV', 'cFactor', 'kappa', 'threePhaseKA_kA', 'lineToGroundKA_kA', 'lineToLineKA_kA', 'doubleLineGroundKA_kA', 'doubleLineGroundPhaseBKA_kA', 'doubleLineGroundPhaseCKA_kA', 'doubleLineGroundEarthKA_kA', 'ip_kA', 'mu', 'Ib_kA', 'Ith_kA', 'validity', 'calculationStatus', 'requiredInputs', 'warnings', 'provenance', 'modelLimits', 'studyOptions', 'inputFingerprint', 'currentInputFingerprint', 'freshness', 'calculatedAt'];
   const lines = [cols.map(csvCell).join(',')];
-  for (const [id, r] of faultResultRows(Object.entries(lastResults).filter(([key, value]) => !key.startsWith('_') && isFaultResult(value)))) {
+  for (const [id, r] of faultResultRows(shownEntries(lastResults))) {
     lines.push([id, r.prefaultKV, r.cFactor, r.kappa,
                 r.threePhaseKA, r.lineToGroundKA, r.lineToLineKA, r.doubleLineGroundKA,
                 r.doubleLineGroundPhaseBKA, r.doubleLineGroundPhaseCKA, r.doubleLineGroundEarthKA,
                 r.ip, r.mu, r.Ib, r.Ith, r.validity, r.calculationStatus,
-                (r.requiredInputs || []).join('; '), [...(r.warnings || []), ...(r.lineToGroundNote ? [r.lineToGroundNote] : [])].join('; '), JSON.stringify(r.provenance || {}), JSON.stringify(r.modelLimits || {}), JSON.stringify(r.studyOptions || {}), r.inputFingerprint, buildInputFingerprint(), resultFreshness(r), r.calculatedAt].map(csvCell).join(','));
+                (r.requiredInputs || []).join('; '), [r.openDeviceNote, ...(r.warnings || []), r.lineToGroundNote].filter(Boolean).join('; '), JSON.stringify(r.provenance || {}), JSON.stringify(r.modelLimits || {}), JSON.stringify(r.studyOptions || {}), r.inputFingerprint, buildInputFingerprint(), resultFreshness(r), r.calculatedAt].map(csvCell).join(','));
   }
   const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
   const a = document.createElement('a');

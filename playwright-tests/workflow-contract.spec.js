@@ -215,12 +215,13 @@ test('legacy specialist sample hydrates every supporting project surface', async
   expect(imported.equipmentTags).toEqual(expect.arrayContaining(['XFMR-1', 'MCC-A', 'MOTOR-101']));
   expect(imported.loadTags).toEqual(expect.arrayContaining(['MOTOR-101', 'MOTOR-102', 'MOTOR-103']));
   expect(imported.studyKeys).toEqual(expect.arrayContaining(['arcFlash', 'shortCircuit']));
-  expect(imported.routeResultCount).toBe(10);
+  // One for each of the sample's cables.
+  expect(imported.routeResultCount).toBe(12);
 
   await gotoWorkflowPage(page, server, 'equipmentlist.html');
   await expect(page.locator('#equipment-table tbody tr')).toHaveCount(imported.equipmentTags.length);
   await gotoWorkflowPage(page, server, 'loadlist.html');
-  await expect(page.locator('#load-table tbody tr')).toHaveCount(3);
+  await expect(page.locator('#load-table tbody tr')).toHaveCount(imported.loadTags.length);
 });
 
 test('Underground Ductbank checklist loads the sample before opening its route tables', async ({ page }) => {
@@ -838,7 +839,8 @@ test('sample project satisfies contract handoffs from equipment through delivera
     .filter(row => row && typeof row === 'object' && Number.isFinite(Number(row.threePhaseKA))).length);
   await expect(page.locator('#shortcircuit-summary')).toContainText(`${savedShortCircuitCount} location(s) calculated`);
   // The sample's saved result has no record of its inputs, so the page cannot call it current or stale.
-  await expect(page.locator('#shortcircuit-freshness')).toContainText('Not confirmed');
+  await expect(page.locator('.study-global-freshness')).toContainText('Not confirmed');
+  await expect(page.locator('#shortcircuit-freshness')).toBeHidden();
   await expect(page.locator('#shortcircuit-results-table')).toBeVisible();
   await expect(page.locator('#shortcircuit-results-table tbody tr')).toHaveCount(savedShortCircuitCount);
   await expect(page.locator('#shortcircuit-details')).toContainText('Calculation details and provenance');
@@ -848,7 +850,7 @@ test('sample project satisfies contract handoffs from equipment through delivera
   await expect(page.locator('#shortcircuit-export-btn')).toBeDisabled();
   await expect(page.locator('#shortcircuit-status')).toContainText('Saved study result loaded');
   await page.getByRole('button', { name: 'Run Study' }).click();
-  await expect(page.locator('#shortcircuit-freshness')).toContainText(/Up to date|Not complete/);
+  await expect(page.locator('.study-global-freshness')).toContainText(/up to date|Not complete/i);
   await expect(page.locator('#shortcircuit-results-table')).toBeVisible();
   await expect(page.locator('#shortcircuit-results-table tbody tr')).not.toHaveCount(0);
   await expect(page.locator('#shortcircuit-export-btn')).toBeEnabled();

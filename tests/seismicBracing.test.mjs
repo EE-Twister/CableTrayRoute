@@ -294,7 +294,7 @@ describe('calcBraceForces — SDC D (bracing required)', () => {
   it('longitudinal force is the full Fp, the same per foot as lateral', () => {
     // ASCE 7 §13.3.1 applies Fp independently in each horizontal direction.
     // SDS = 1.0, Ip = 1.5, z/h = 1: Fp/Wp = 0.4 x 2.5 x 1 / (6 / 1.5) x (1 + 2) = 0.75
-    // (above the 0.3 x 1 x 1.5 = 0.45 minimum). 0.75 x 30 lbs/ft = 22.5 lbs/ft.
+    // (above the 0.3 x 1 x 1.5 = 0.45 minimum). 0.75 x 30 lb/ft = 22.5 lb/ft.
     const r = calcBraceForces({ sds: 1, sd1: 0.6, riskCategory: 'IV', wp: 30, z: 30, h: 30, ip: 1.5 });
     assert.strictEqual(r.lateralForce, 22.5);
     assert.strictEqual(r.longitudinalForce, 22.5);

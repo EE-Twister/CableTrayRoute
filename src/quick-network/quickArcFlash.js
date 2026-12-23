@@ -23,7 +23,7 @@ function resultRows(location) {
   return [
     ['Incident energy', `${tidyNumber(location.incidentEnergy, 2)} cal/cm²`],
     ['Arc rating needed, at least', location.minimumArcRatingCalCm2 > 0 ? `${tidyNumber(location.minimumArcRatingCalCm2, 2)} cal/cm²` : 'None, the energy is under 1.2 cal/cm²'],
-    ['Arc flash boundary', `${measureHtml(location.boundary / 304.8, 'ft', { digits: 1 })} (${tidyNumber(location.boundary, 0)} mm)`],
+    ['Arc flash boundary', measureHtml(location.boundary / 304.8, 'ft', { digits: 1 })],
     ['Bolted fault current', `${tidyNumber(used.boltedFaultCurrentKA, 2)} kA`],
     ['Arcing current', `${tidyNumber(used.arcingCurrentKA, 2)} kA, the ${used.governingScenario.startsWith('reduced') ? 'reduced' : 'full'} case governs`],
     ['Clearing time', `${tidyNumber(location.clearingTime, 3)} s`],
