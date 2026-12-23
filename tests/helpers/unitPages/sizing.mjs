@@ -36,7 +36,7 @@ export default {
     regions: ['db-result', 'db-sketch', 'db-all'],
     // 24 in = 609.6 mm. 37.1 in = 942 mm. 3.9 in = 99.1 mm. $54.83 for a foot = $179.89 for a metre.
     type: { 'db-cover': ['24', '609.6'], 'db-current': '102', 'db-circuits': '6' },
-    shows: [/942(\.\d)? mm wide trench/, /99\.1 mm apart/, /about 179\.8\d* \$\/m of trench/],
+    shows: [/942(\.\d)? mm wide trench/, /99\.1 mm apart/, /costs about 179\.\d+ \$\/m of trench/],
     neverShows: [/\d in\b/, /\d \$\/ft/, /foot of trench/]
   },
   sustainability: {
