@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { describeStudyAnswer } from '../analysis/studyAnswers.mjs';
 import '../analysis/answers/power.mjs';
+import '../analysis/answers/network.mjs';
 import { outageGrid, outageTableHtml } from '../src/network-studies/contingencyView.mjs';
 
 describe('Contingency', () => {
@@ -67,5 +68,17 @@ describe('Reliability', () => {
     assert.equal(answer.measures.find(measure => measure.item).item, 'A');
     assert.equal(answer.status, 'info', 'no limit is made up');
     assert.equal(describeStudyAnswer('reliability', { ready: false, missingData: [{}] }).status, 'na');
+  });
+});
+
+describe('Equal values', () => {
+  it('names the switchboard, not the utility source in front of it', () => {
+    const components = [{ id: 'u', type: 'utility_source' }, { id: 's', type: 'bus' }];
+    const fault = tag => ({ equipmentTag: tag, threePhaseKA: 26.49, prefaultKV: 0.48, validity: 'evaluated', calculationStatus: 'evaluated' });
+    assert.equal(describeStudyAnswer('shortCircuit', { u: fault('UTILITY-1'), s: fault('SWBD-101') }, { components }).worst.item, 'SWBD-101');
+    const flash = tag => ({ equipmentTag: tag, incidentEnergy: 9, boundary: 900, validity: 'evaluated', calculationStatus: 'evaluated' });
+    assert.equal(describeStudyAnswer('arcFlash', { u: flash('UTILITY-1'), s: flash('SWBD-101') }, { components }).worst.item, 'SWBD-101');
+    // A source that really has the most is still named.
+    assert.equal(describeStudyAnswer('shortCircuit', { u: { ...fault('UTILITY-1'), threePhaseKA: 40 }, s: fault('SWBD-101') }, { components }).worst.item, 'UTILITY-1');
   });
 });

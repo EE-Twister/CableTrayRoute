@@ -155,7 +155,7 @@ export function shortCircuitBarRows(entries, ratings = {}, { readiness = null, d
         status: 'na',
         badgeLabel: state.badge || 'Not evaluated',
         note: [state.reason || 'Not ready', aic ? `Needs ≥ ${aic} kA interrupting rating if this value holds` : ''].filter(Boolean).join(' · '),
-        notReady: true,
+        notReady: true, reason: state.reason || 'Not ready', rest: aic ? `Needs ≥ ${aic} kA interrupting rating if this value holds` : '',
       };
     }
     if (rating !== null && rating > 0) {
@@ -182,6 +182,17 @@ export function shortCircuitBarRows(entries, ratings = {}, { readiness = null, d
       note: aic ? `No rating entered. Equipment needs ≥ ${aic} kA interrupting rating` : 'Exceeds standard ratings',
     };
   }).filter(row => row !== null);
+}
+
+/**
+ * Bars that all lack a verdict for one reason say it once, above them, not on every bar.
+ * @param {any[]} rows from shortCircuitBarRows() or arcFlashBarRows() @returns {{ rows: any[], why: string }}
+ */
+export function shareReason(rows) {
+  const [first] = rows;
+  const same = rows.length > 1 && rows.every(row => row.notReady && !row.invalid && row.badgeLabel === first.badgeLabel && row.reason === first.reason);
+  if (!same) return { rows, why: '' };
+  return { rows: rows.map(row => ({ ...row, noBadge: true, note: row.rest })), why: `${first.badgeLabel}. ${String(first.reason).replace(`${first.badgeLabel}. `, '').replace(/\.$/, '')}.` };
 }
 
 /**
@@ -218,7 +229,7 @@ export function arcFlashBarRows(entries, { readiness = null } = {}) {
         badgeLabel: state.badge || 'Not evaluated',
         valueLabel: `${energy.toFixed(2)} cal/cm² · ${need}`,
         note: [state.reason || 'Not ready for labels', boundaryNote].filter(Boolean).join(' · '),
-        notReady: true,
+        notReady: true, reason: state.reason || 'Not ready for labels', rest: boundaryNote,
       };
     }
     return {
