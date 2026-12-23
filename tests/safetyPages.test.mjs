@@ -23,6 +23,8 @@ const cases = {
     const page = await open('bessHazard');
     await inMetric();
     const run = async () => { page.byId('calculate-btn').click(); await page.wait(30); };
+    // With no project, nothing is missing from it.
+    assert.doesNotMatch(text(page.document.querySelector('main')), /linked to this project|Missing project data|Refresh from project/);
     // No building that nobody entered. The drawing says what the review distances are.
     assert.equal(page.document.querySelectorAll('.exposure-row').length, 0);
     assert.match(text(page.byId('bess-sketch')), /Battery, 200 kWh.*Review when closer than 1\.5 m.*Review when closer than 3 m/);

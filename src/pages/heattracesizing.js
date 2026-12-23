@@ -248,7 +248,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderWorkspaceCharts(liveResult);
     renderSystemOverview(liveResult);
     // The sliders start from the case in the form.
-    captureSensitivityBaseline(liveResult);
+    captureSensitivityBaseline(getLiveAnalysisResult());
     showSavedState('Changed since the last run.');
   });
 
@@ -304,7 +304,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   sensitivitySetBaselineButton?.addEventListener('click', () => {
-    captureSensitivityBaseline(shownResult());
+    captureSensitivityBaseline(getLiveAnalysisResult());
   });
 
   warningOnlyToggle?.addEventListener('change', () => {
@@ -819,16 +819,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const centerY = 174;
     const insulationTop = centerY - pipeRadius - insulationWidth;
     const insulationBottom = centerY + pipeRadius + insulationWidth;
-    const lengthText = activeUnitSystem === 'metric'
+    // The drawing keeps a shape while a box is blank, and says so in words.
+    const lengthText = !(currentInputs.lineLengthFt > 0) ? 'length not entered' : activeUnitSystem === 'metric'
       ? `${imperialToMetric.lineLengthFt(lineLengthFt).toFixed(1)} m`
       : `${lineLengthFt.toFixed(0)} ft`;
     const npsText = `NPS ${currentInputs.pipeNps}`;
-    const insulationText = activeUnitSystem === 'metric'
+    const insulationText = !(currentInputs.insulationThicknessIn > 0) ? `thickness not entered, ${formatMaterialLabel(currentInputs.insulationType)}` : activeUnitSystem === 'metric'
       ? `${imperialToMetric.insulationThicknessIn(insulationThicknessIn).toFixed(0)} mm ${formatMaterialLabel(currentInputs.insulationType)}`
       : `${insulationThicknessIn.toFixed(1)} in ${formatMaterialLabel(currentInputs.insulationType)}`;
-    const ambientText = activeUnitSystem === 'metric'
-      ? `${ambientTempC.toFixed(0)} C, ${imperialToMetric.windSpeedMph(windSpeedMph).toFixed(0)} km/h`
-      : `${cToF(ambientTempC).toFixed(0)} F, ${windSpeedMph.toFixed(0)} mph`;
+    const ambientText = airAndWindText(ambientTempC, windSpeedMph);
     const cableRatingText = result
       ? `${traceRunCount} run${traceRunCount === 1 ? '' : 's'} ${formatHeatTraceCableType(result.heatTraceCableType)}, ${activeUnitSystem === 'metric'
           ? `${wPerFtToWPerM(result.recommendedCableRatingWPerFt).toFixed(1)} W/m`
@@ -1661,6 +1660,13 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (err) {
       return null;
     }
+  }
+
+  /** "14 °F, 5 mph". The drawings follow the typing, so the temperature can be blank. */
+  function airAndWindText(tempC, windMph) {
+    const metric = activeUnitSystem === 'metric';
+    const air = Number.isFinite(tempC) ? `${(metric ? tempC : cToF(tempC)).toFixed(0)} ${metric ? '°C' : '°F'}` : 'temperature not entered';
+    return `${air}, ${metric ? `${imperialToMetric.windSpeedMph(windMph).toFixed(0)} km/h` : `${windMph.toFixed(0)} mph`}`;
   }
 
   function formatDeltaOutput(deltaWPerFt) {

@@ -54,6 +54,8 @@ export function niceTicks(from, to, count = 5) {
   const span = to - from;
   if (!(span > 0)) return [from];
   const rough = span / Math.max(1, count);
+  // Two values that differ only in their last digits have no step between them that a number can hold.
+  if (!Number.isFinite(span) || rough < Math.max(Math.abs(from), Math.abs(to)) * 1e-12) return [from];
   const decade = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 2.5, 5, 10].map(factor => factor * decade).find(size => size >= rough * 0.999) || rough;
   const ticks = [];
@@ -69,9 +71,12 @@ function logTicks(from, to) {
   return decades.flatMap(power => steps.map(step => Number((step * 10 ** power).toPrecision(6)))).filter(tick => tick >= from * 0.9999 && tick <= to * 1.0001);
 }
 
-/** A scale from its values. @param {Axis} axis @param {number[]} values @param {number} start in pixels @param {number} end */
-function makeScale(axis, values, start, end) {
-  const log = axis.scale === 'log';
+/** A scale from its values. @param {Axis} given @param {number[]} values @param {number} start in pixels @param {number} end */
+function makeScale(given, values, start, end) {
+  const log = given.scale === 'log';
+  // An end that can't be drawn, such as 0 on a log scale, is as good as none.
+  const drawable = value => (Number.isFinite(value) && (!log || Number(value) > 0) ? value : undefined);
+  const axis = { ...given, min: drawable(given.min), max: drawable(given.max) };
   const usable = values.filter(value => Number.isFinite(value) && (!log || value > 0));
   const [low, high] = usable.length ? [Math.min(...usable), Math.max(...usable)] : [log ? 1 : 0, log ? 10 : 1];
   let [min, max] = [axis.min ?? low, axis.max ?? high];

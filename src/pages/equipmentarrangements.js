@@ -1,5 +1,6 @@
 import * as dataStore from '../../dataStore.mjs';
 import { saveProjectOnChange } from '../projectSaveState.js';
+import { showFieldMessage } from '../components/fieldMessage.js';
 import { openModal } from '../components/modal.js';
 import { equipmentVolts, workingSpaceCondition, workingSpaceDepthFt } from '../equipmentWorkingSpace.mjs';
 import { renderAnswer } from '../components/answerStrip.mjs';
@@ -2516,7 +2517,7 @@ function addEquipment() {
   if (source === 'equipment-list') {
     const index = Number.parseInt(presetSelect.value, 10);
     const item = dataStore.getEquipment()[index];
-    if (!item) return;
+    if (!item) { showFieldMessage(presetSelect, 'The Equipment List has no item. Choose Custom under Source to type one here.', { focus: true }); return; }
     name = item.tag || item.description || `Equipment-${state.equipment.length + 1}`;
     listTag = item.tag || null;
     listBlock = { ...equipmentFromCatalogItem(item, index), facing: item.facing };
@@ -2528,7 +2529,7 @@ function addEquipment() {
   } else if (source === 'mcc-lineup') {
     const index = Number.parseInt(mccLineupSelect.value, 10);
     const item = dataStore.getMccLineups()[index];
-    if (!item) return;
+    if (!item) { showFieldMessage(mccLineupSelect, 'There is no MCC lineup yet. Choose Custom under Source to type an item here.', { focus: true }); return; }
     name = item.tag || item.name || `MCC-${state.equipment.length + 1}`;
     lineup = item.tag || item.name || '';
     mccLineupId = item.id || '';
@@ -2963,6 +2964,12 @@ function initialize() {
   createContextMenu();
   bindUI();
   bindCanvasInteractions();
+  // With nothing on the lists there is only a typed item to add.
+  if (!dataStore.getEquipment().length && !dataStore.getMccLineups().length) {
+    const source = document.getElementById('equipment-source');
+    source.value = 'custom';
+    source.dispatchEvent(new Event('change'));
+  }
   window.addEventListener('beforeunload', persistArrangements);
   render();
   renderCoordinateNotice();

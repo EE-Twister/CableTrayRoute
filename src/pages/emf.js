@@ -16,6 +16,8 @@ import { siteFieldsFor } from '../siteFieldMap.mjs';
 import { inUnits, measure, measureHtml, onUnitsChange, unitLabel } from '../units/unitLayer.mjs';
 
 const metres = inches => inches * 0.0254;
+/** More would not stand in one tray, and a current typed into this box would keep the page busy for minutes. */
+const MOST_SETS = 200;
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -44,7 +46,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const inputs = {
       frequency: Number(byId('frequency').value),
       currentA: needNumber('load-current', problems, 'Enter a load current above 0 A.', value => value > 0),
-      nCables: needNumber('n-cables', problems, 'Enter a whole number of cable sets, 1 or more.', value => Number.isInteger(value) && value >= 1),
+      nCables: needNumber('n-cables', problems, `Enter a whole number of cable sets from 1 to ${MOST_SETS}.`, value => Number.isInteger(value) && value >= 1 && value <= MOST_SETS),
       trayWidthIn: needNumber('tray-width', problems, inUnits('Enter a tray width above 0 in.', 'in'), value => value > 0),
       cableOdIn: needNumber('cable-od', problems, inUnits('Enter a cable diameter above 0 in.', 'in'), value => value > 0),
       measDistanceIn: needNumber('meas-distance', problems, inUnits('Enter a distance of 0 in or more.', 'in'), value => value >= 0),

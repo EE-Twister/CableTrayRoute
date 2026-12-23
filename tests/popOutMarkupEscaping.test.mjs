@@ -23,6 +23,12 @@ it('shows a cable tag, type and size as text in the Expand view', () => {
   assert.match(markup, /OD:1.25″/);
 });
 
+it('writes nothing in the place of a count or a size that nobody entered', () => {
+  const markup = expandedCableLabel({ tag: 'C-1', cableType: 'Power', count: undefined, size: '', OD: 1 }, { x: 100, y: 50, r: 100 });
+  assert.doesNotMatch(markup, /undefined/);
+  assert.match(markup, />No size</);
+});
+
 it('keeps names out of the markup of the print windows', () => {
   assert.ok(!buildPrintMarkup('<svg></svg>', EVIL, EVIL).includes('<img'));
   assert.ok(!buildLabelSheetHtml({ [EVIL]: { equipmentTag: EVIL } }, EVIL).includes('<img'));

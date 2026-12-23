@@ -116,3 +116,19 @@ it('draws a tag once per field', () => {
   showValueSource($('a'), typedValue(2, ''));
   assert.equal(document.querySelectorAll('.value-source').length, 1);
 });
+
+it('a value typed with nothing in the project names no source for it', () => {
+  const $ = page('<label for="hours">Runtime</label><input id="hours" value="2"><label for="kw">Load</label><input id="kw" value="50">');
+  const overrides = new Set();
+  // The page asks the project again on every refresh, each time with new words for the source.
+  const fill = (id, value, sourceLabel) => applyLinkedValue($(id), value, overrides, id, { sourcePath: 'x', sourceLabel });
+  const fillAll = () => { fill('hours', '', 'Project metadata'); fill('kw', 40, 'Load List'); };
+  fillAll();
+  type($('hours'), '3');
+  assert.equal($('hours').title, '');
+  type($('kw'), '45');
+  fillAll();
+  assert.equal(words($('hours')), 'Typed here');
+  assert.doesNotMatch(tagOf($('hours')).textContent, /Project metadata/);
+  assert.match(tagOf($('kw')).textContent, /project's value comes from Load List/);
+});

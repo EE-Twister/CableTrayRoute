@@ -408,8 +408,13 @@ await runPageCases(import.meta.url, {
     const page = await openAlone({ html: 'equipmentarrangements.html', scripts: ['src/equipmentarrangements.js'] });
     const { byId } = page;
     await page.wait(30);
-    byId('equipment-source').value = 'custom';
-    byId('equipment-source').dispatchEvent(new Event('change', { bubbles: true }));
+    // It opened on the empty Equipment List, where the button did nothing and said nothing.
+    assert.equal(byId('equipment-source').value, 'custom');
+    assert.equal(byId('custom-name-wrapper').classList.contains('hidden'), false);
+    page.type('equipment-source', 'equipment-list');
+    byId('add-equipment').click();
+    assert.match(text(page.document.querySelector('.field-message')), /The Equipment List has no item\. Choose Custom/);
+    page.type('equipment-source', 'custom');
     assert.equal(byId('equipment-voltage').value, '');
     byId('custom-name').value = 'SWBD-1';
     byId('add-equipment').click();

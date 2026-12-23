@@ -83,10 +83,14 @@ export function describeVoltageDrop(study, _context = {}) {
 
   const volts = worst && positive(worst.voltageV);
   const atLoad = volts && worstDrop !== null ? volts * (1 - worstDrop / 100) : null;
-  const longest = cable && !failed.length ? longestLengthFt(cable) : null;
+  const longest = cable && cable.pathEvaluated !== false && !failed.length ? longestLengthFt(cable) : null;
+  // With a gap before it, the voltage at the end of a cable can't be known, only what the cable itself takes.
+  const atEnd = !worst ? '' : worst.pathEvaluated === false
+    ? `${tagOf(worst)} alone takes about ${withUnit(volts && worstDrop !== null ? volts * worstDrop / 100 : null, 'V', 1)}. The voltage at ${worst.to || 'its far end'} isn’t known, because the way from the source to it wasn’t checked in full.`
+    : `${worst.to || 'The far end'} gets about ${withUnit(atLoad, 'V', 0)} of ${withUnit(volts, 'V', 0)}.`;
   const meaning = !worst ? ''
-    : failed.length ? `${worst.to || 'The far end'} gets about ${withUnit(atLoad, 'V', 0)} of ${withUnit(volts, 'V', 0)}. The NEC gives these limits as advice, not as a rule. Motors and electronics may still need them.`
-      : `${worst.to || 'The far end'} gets about ${withUnit(atLoad, 'V', 0)} of ${withUnit(volts, 'V', 0)}.${longest ? ` At ${withUnit(cable.currentA, 'A', 1)} the same cable ${tagOf(cable)} could be about ${aboutFeet(longest)} long.` : ''}`;
+    : failed.length ? `${atEnd} The NEC gives these limits as advice, not as a rule. Motors and electronics may still need them.`
+      : `${atEnd}${longest ? ` At ${withUnit(cable.currentA, 'A', 1)} the same cable ${tagOf(cable)} could be about ${aboutFeet(longest)} long.` : ''}`;
 
   return {
     ...(checked.length ? {} : { status: /** @type {'na'} */ ('na') }),
