@@ -92,9 +92,9 @@
       <details id="page-help" class="page-help">
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>One row for each load: tag, source, voltage, power in kW, hp or kVA, power factor, and the demand and load factors.</dd></div>
-          <div><dt>What you get</dt><dd>Connected and demand kVA for each load and for each source.</dd></div>
-          <div><dt>What it means</dt><dd>Other pages read these loads: the One-Line, the Demand Schedule, Voltage Drop and the MCC and panel pages. Fill in power factor and efficiency for large motors, because they set the current.</dd></div>
+          <div><dt>What to enter</dt><dd>One row for each load: tag, source, voltage, power in kW or hp, power factor, and the demand and load factors.</dd></div>
+          <div><dt>What you get</dt><dd>The demand on each source, split by load type, and the full-load current of each load.</dd></div>
+          <div><dt>What it means</dt><dd>The longest bar is the heavy source, and its colors say what drives it. The One-Line, the Demand Schedule, Voltage Drop and the MCC and panel pages read these loads.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
@@ -233,7 +233,13 @@
             <span class="load-summary-label">High Demand</span>
           </div>
         </div>
+        <div id="load-answer" role="region" aria-live="polite" aria-label="What the loads add up to"></div>
+        <figure id="load-demand-by-source" class="viz-figure" hidden>
+          <figcaption><strong>Demand kVA by source</strong>. Each bar is split by load type. A thick mark is what the source can carry, where its rating is known.</figcaption>
+          <div id="load-demand-bars"></div>
+        </figure>
         <p id="load-validation-summary" class="load-validation-summary" aria-live="polite"></p>
+        <div id="load-source-check" aria-live="polite"></div>
         <p class="field-hint">Enter in kW what each load delivers at full load. The current and every study use what it draws: kW divided by the efficiency.</p>
         <p id="load-save-message" class="load-validation-summary is-warning" role="alert"></p>
         <div id="load-empty-guide" class="load-empty-guide" data-no-print>
@@ -252,6 +258,7 @@
           <button class="loadlist-chip active" type="button" data-filter="all">All</button>
           <button class="loadlist-chip" type="button" data-filter="missingSource">Missing Source</button>
           <button class="loadlist-chip" type="button" data-filter="missingElectrical">Missing Electrical</button>
+          <button class="loadlist-chip" type="button" data-filter="unknownSource">Unknown Source</button>
           <button class="loadlist-chip" type="button" data-filter="highDemand">High Demand</button>
           <span id="load-shortcut-hint" class="sr-only">Keyboard shortcuts: slash focuses search. Control Shift N opens Add Load.</span>
         </div>
@@ -285,7 +292,7 @@
                 <th scope="col" data-column="breakerTripA" title="Protective-device trip rating in amperes. Trip rating is kept separate from the breaker frame rating.">Breaker Trip (A)</th>
                 <th scope="col" data-column="breakerFrameA" title="Breaker amp-frame rating used for preliminary feeder-breaker bucket sizing.">Breaker Frame (A)</th>
                 <th scope="col" data-column="duty">Duty</th>
-                <th scope="col" data-column="kw">kW</th>
+                <th scope="col" data-column="kw" title="What the load delivers at full load.">kW</th>
                 <th scope="col" data-column="hp">HP</th>
                 <th scope="col" data-column="powerFactor">Power Factor</th>
                 <th scope="col" data-column="loadFactor">Load Factor (%)</th>
@@ -294,8 +301,8 @@
                 <th scope="col" data-column="phases">Phases</th>
                 <th scope="col" data-column="circuit">Panel Circuit</th>
                 <th scope="col" data-column="notes">Notes</th>
-                <th scope="col" data-column="kva">kVA</th>
-                <th scope="col" data-column="current">Current (A)</th>
+                <th scope="col" data-column="kva" title="kW divided by efficiency and power factor, times the load factor.">Running kVA</th>
+                <th scope="col" data-column="current" title="At full load. The load factor does not lower it, because the cable carries the load at full load.">Full-Load Current (A)</th>
                 <th scope="col" data-column="demandKva">Demand kVA</th>
                 <th scope="col" data-column="demandKw">Demand kW</th>
                 <th scope="col" data-column="actions" class="load-sticky-actions">Actions</th>

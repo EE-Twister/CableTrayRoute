@@ -35,12 +35,13 @@ it('gives the pump one current on every page', () => {
 });
 
 it('does not change the current once the Load List has saved the row again', () => {
-  // The Load List keeps the current it worked out, at the load factor, on the row. At 75% it is 61.7 A for the
-  // compressor, and its cable has to carry 82.2 A.
+  // The Load List shows the current at full load, 82.2 A for the compressor. A row saved before December 2026 holds
+  // it at the load factor of 75%, 61.7 A, which nothing may size a cable from.
   const compressor = store.getLoads().find(load => load.tag === 'CMP-101');
   const saved = { ...compressor, ...calculateDerived(compressor) };
-  near(saved.current, 61.66, 0.01, 'running current');
+  near(saved.current, 82.22, 0.01, 'shown current');
   near(loadCurrent(saved).amps, 82.22, 0.01, 'full-load current');
+  near(loadCurrent({ ...saved, current: 61.66 }).amps, 82.22, 0.01, 'from an older row');
   // An import that names a current keeps it.
   assert.equal(loadCurrent({ kw: 18.6, voltage: 480, current: 34 }).amps, 34);
 });

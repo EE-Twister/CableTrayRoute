@@ -20,7 +20,7 @@ export const PAGE_HELP = Object.freeze({
   },
   'workflowdashboard.html': {
     enter: 'Nothing is needed for the figures: they come from the open project. To release a package, enter the revision, the author and the status.',
-    get: 'Progress for each step, the blockers in order, a code compliance matrix and the history of released packages.',
+    get: 'How much of each step is done, the next step, what every study answered, a code compliance matrix and the history of released packages.',
     means: 'Work on the first blocker first, because later steps use its result. A gate that is closed says that data is missing or out of date, not that the design is wrong.',
     open: false
   },
@@ -48,9 +48,9 @@ export const PAGE_HELP = Object.freeze({
     open: false
   },
   'loadlist.html': {
-    enter: 'One row for each load: tag, source, voltage, power in kW, hp or kVA, power factor, and the demand and load factors.',
-    get: 'Connected and demand kVA for each load and for each source.',
-    means: 'Other pages read these loads: the One-Line, the Demand Schedule, Voltage Drop and the MCC and panel pages. Fill in power factor and efficiency for large motors, because they set the current.',
+    enter: 'One row for each load: tag, source, voltage, power in kW or hp, power factor, and the demand and load factors.',
+    get: 'The demand on each source, split by load type, and the full-load current of each load.',
+    means: 'The longest bar is the heavy source, and its colors say what drives it. The One-Line, the Demand Schedule, Voltage Drop and the MCC and panel pages read these loads.',
     open: false
   },
   'oneline.html': {
@@ -88,9 +88,9 @@ export const PAGE_HELP = Object.freeze({
     open: false
   },
   'panelschedule.html': {
-    enter: 'The panel’s voltage, phases, main rating and number of circuits, then assign loads from the Load List to breakers.',
-    get: 'The circuit directory with connected and demand load on each phase.',
-    means: 'Look at the difference between phases and move single-phase loads until it is small. Then compare the demand current with the rating of the main.',
+    enter: 'The panel’s voltage, phases, main rating and number of circuits, then the tag of a load on each breaker. Loads that the Load List feeds from the panel can be placed with one button.',
+    get: 'The amperes on each phase against the main, breakers that are smaller than their load, and the circuit directory.',
+    means: 'The phase with the longest bar decides. Move single-phase loads off it until the phases are even, and keep it under the main.',
     open: false
   },
   'racewayschedule.html': {
@@ -193,8 +193,8 @@ export const PAGE_HELP = Object.freeze({
   },
   'submittal.html': {
     enter: 'Project name, number, client, engineer, date and code edition, and the sections to include.',
-    get: 'A package of schedules with a cover, a transmittal and a signature block, to print or export.',
-    means: 'It shows the data as it is now. Empty columns or results that are out of date are printed as they are, so run the Design Rule Checker first.'
+    get: 'A package of schedules, study answers and tray fill with a cover, a compliance statement and a signature block, to print or export. Above it, a list of what is blank or fails.',
+    means: 'Send it when the list above it is clear. Study results that are out of date are withheld, and a subject nobody checked says so.'
   },
   'projectreport.html': {
     enter: 'Cover data, the revision table and the sections you want. A preset ticks the usual ones.',

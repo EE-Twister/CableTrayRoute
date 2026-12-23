@@ -15,14 +15,14 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - Routes without source files: 0
 - Routes with undocumented reads: 0
 - Routes with undocumented writes: 0
-- Routes with declared inputs not statically read: 49
+- Routes with declared inputs not statically read: 48
 - Routes with explicitly indirect project inputs: 48
 - Routes with declared outputs not statically written: 0
 - Direct browser storage hits: 2
 - Unclassified direct browser storage hits: 0
 - Direct browser storage classifications: session-handoff=2
 - Actionable failures: 0
-- Warnings: 79
+- Warnings: 78
 
 ## Findings
 
@@ -375,7 +375,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Planning
-- Source files: `analysis/autoSize.mjs`, `analysis/loadPower.mjs`, `analysis/loadWorkflow.mjs`, `analysis/systemVoltage.mjs`, `src/components/projectDeletionReview.js`, `src/components/tableControlNames.mjs`, `src/crossProbe.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/loadlist.js`, `src/mcc-lineup/breakerBucketSizing.mjs`, `src/mccLineupModel.mjs`, `src/pages/loadlist.mjs`, `src/projectContext.js`, `src/projectManagerEntry.js`, `src/replaceWorkPrompt.js`, `src/rowCounts.mjs`, `src/unsavedProjectPrompt.js`, `utils/cablePhases.js`, `utils/conductorSize.mjs`, `utils/csv.mjs`
+- Source files: `analysis/answerModel.mjs`, `analysis/autoSize.mjs`, `analysis/loadPower.mjs`, `analysis/loadSources.mjs`, `analysis/loadWorkflow.mjs`, `analysis/systemVoltage.mjs`, `src/components/answerStrip.mjs`, `src/components/projectDeletionReview.js`, `src/components/resultViz.mjs`, `src/components/stackedBars.mjs`, `src/components/tableControlNames.mjs`, `src/crossProbe.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/loadListInsights.js`, `src/loadlist.js`, `src/mcc-lineup/breakerBucketSizing.mjs`, `src/mccLineupModel.mjs`, `src/pages/loadlist.mjs`, `src/projectContext.js`, `src/projectManagerEntry.js`, `src/replaceWorkPrompt.js`, `src/rowCounts.mjs`, `src/unsavedProjectPrompt.js`, `utils/cablePhases.js`, `utils/conductorSize.mjs`, `utils/csv.mjs`
 
 **Undocumented Reads**
 - None
@@ -384,7 +384,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - None
 
 **Declared Inputs Not Statically Read**
-- `panelSchedule` - No static read/write evidence was detected for this declared input.
+- None
 
 **Declared Indirect Workflow Inputs**
 - `settings.designBasis` - Broad workflow context; many pages declare design basis as a readiness/handoff input even when the page does not directly read it.
@@ -397,31 +397,37 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `equipment`
-  - src/pages/loadlist.mjs:769 getEquipment()
+  - src/loadListInsights.js:11 getEquipment()
+  - src/pages/loadlist.mjs:779 getEquipment()
 - `loadList`
-  - src/pages/loadlist.mjs:1039 getLoads()
-  - src/pages/loadlist.mjs:1106 getLoads()
-  - src/pages/loadlist.mjs:1241 getLoads()
-  - src/pages/loadlist.mjs:1278 getLoads()
-  - src/pages/loadlist.mjs:1773 getLoads()
-  - ... 20 more
+  - src/loadListInsights.js:39 getLoads()
+  - src/loadListInsights.js:58 getLoads()
+  - src/pages/loadlist.mjs:1006 getLoads()
+  - src/pages/loadlist.mjs:1049 getLoads()
+  - src/pages/loadlist.mjs:1122 getLoads()
+  - ... 22 more
 - `oneLineDiagram`
   - src/crossProbe.js:139 getOneLine()
   - src/crossProbe.js:152 getOneLine()
   - src/crossProbe.js:201 getOneLine()
+  - src/loadListInsights.js:11 getOneLine()
+- `panelSchedule`
+  - src/loadListInsights.js:11 getPanels()
 - `settings.loadListViewPreset`
-  - src/pages/loadlist.mjs:217 getItem(settings.loadListViewPreset)
+  - src/pages/loadlist.mjs:219 getItem(settings.loadListViewPreset)
 
 **Detected Writes**
+- `equipment`
+  - src/loadListInsights.js:58 addEquipment()
 - `loadList`
-  - src/pages/loadlist.mjs:1280 setLoads()
-  - src/pages/loadlist.mjs:1695 addLoad()
-  - src/pages/loadlist.mjs:1784 setLoads()
-  - src/pages/loadlist.mjs:1798 setLoads()
-  - src/pages/loadlist.mjs:1800 setLoads()
-  - ... 12 more
+  - src/loadListInsights.js:39 setLoads()
+  - src/pages/loadlist.mjs:1296 setLoads()
+  - src/pages/loadlist.mjs:1712 addLoad()
+  - src/pages/loadlist.mjs:1801 setLoads()
+  - src/pages/loadlist.mjs:1815 setLoads()
+  - ... 13 more
 - `settings.loadListViewPreset`
-  - src/pages/loadlist.mjs:1912 setItem(settings.loadListViewPreset)
+  - src/pages/loadlist.mjs:1929 setItem(settings.loadListViewPreset)
 
 ### One-Line (`oneline.html`)
 
@@ -669,7 +675,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Cable
-- Source files: `analysis/designSynthesisMotorReadiness.mjs`, `exportPanelSchedule.js`, `panelschedule.js`, `src/components/projectDeletionReview.js`, `src/design-synthesis/preliminaryProjectNotice.mjs`, `src/panel-schedule/breakerLayoutModel.js`, `src/panel-schedule/panelModel.js`, `src/panel-schedule/phaseLoadModel.js`, `src/panel-schedule/phaseModel.js`, `src/panel-schedule/totalsModel.js`, `src/panelSchedule.js`, `src/projectManagerEntry.js`
+- Source files: `analysis/answerModel.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/loadPower.mjs`, `analysis/systemVoltage.mjs`, `exportPanelSchedule.js`, `panelschedule.js`, `src/components/answerStrip.mjs`, `src/components/projectDeletionReview.js`, `src/components/resultViz.mjs`, `src/design-synthesis/preliminaryProjectNotice.mjs`, `src/panel-schedule/breakerLayoutModel.js`, `src/panel-schedule/loadKva.js`, `src/panel-schedule/loadingView.js`, `src/panel-schedule/panelLoading.js`, `src/panel-schedule/panelModel.js`, `src/panel-schedule/phaseLoadModel.js`, `src/panel-schedule/phaseModel.js`, `src/panel-schedule/totalsModel.js`, `src/panelSchedule.js`, `src/projectManagerEntry.js`, `utils/cablePhases.js`
 
 **Undocumented Reads**
 - None
@@ -692,50 +698,49 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Reads**
 - `cableSchedule`
   - src/design-synthesis/preliminaryProjectNotice.mjs:12 getCables()
-  - src/panelSchedule.js:2463 getCables()
-  - src/panelSchedule.js:406 getCables()
+  - src/panelSchedule.js:2547 getCables()
+  - src/panelSchedule.js:419 getCables()
 - `equipment`
   - src/design-synthesis/preliminaryProjectNotice.mjs:10 getEquipment()
-  - src/panelSchedule.js:2362 getEquipment()
-  - src/panelSchedule.js:2420 getEquipment()
+  - src/panelSchedule.js:2447 getEquipment()
+  - src/panelSchedule.js:2504 getEquipment()
 - `loadList`
   - exportPanelSchedule.js:94 getLoads()
   - src/design-synthesis/preliminaryProjectNotice.mjs:11 getLoads()
-  - src/panelSchedule.js:1979 getLoads()
-  - src/panelSchedule.js:2040 getLoads()
-  - src/panelSchedule.js:2252 getLoads()
-  - ... 5 more
+  - src/panelSchedule.js:1762 getLoads()
+  - src/panelSchedule.js:1777 getLoads()
+  - src/panelSchedule.js:1801 getLoads()
+  - ... 9 more
 - `oneLineDiagram`
   - src/design-synthesis/preliminaryProjectNotice.mjs:13 getOneLine()
 - `panelSchedule`
   - exportPanelSchedule.js:92 getPanels()
-  - src/panelSchedule.js:1677 getPanels()
-  - src/panelSchedule.js:2538 getPanels()
-  - src/panelSchedule.js:2614 getPanels()
-  - src/panelSchedule.js:268 getPanels()
-  - ... 2 more
+  - src/panelSchedule.js:103 getPanels()
+  - src/panelSchedule.js:1687 getPanels()
+  - src/panelSchedule.js:2648 getPanels()
+  - src/panelSchedule.js:276 getPanels()
+  - ... 1 more
 - `settings.designSynthesisReviewDraft`
   - src/design-synthesis/preliminaryProjectNotice.mjs:8 getItem(designSynthesisReviewDraft)
 
 **Detected Writes**
 - `cableSchedule`
-  - src/panelSchedule.js:2468 setCables()
+  - src/panelSchedule.js:2552 setCables()
 - `equipment`
-  - src/panelSchedule.js:2402 setEquipment()
-  - src/panelSchedule.js:2415 addEquipment()
+  - src/panelSchedule.js:2485 setEquipment()
+  - src/panelSchedule.js:2499 addEquipment()
 - `loadList`
-  - src/panelSchedule.js:2269 setLoads()
-  - src/panelSchedule.js:2557 setLoads()
-  - src/panelSchedule.js:349 setLoads()
-  - src/panelSchedule.js:447 setLoads()
-  - src/panelSchedule.js:91 setLoads()
+  - src/panelSchedule.js:1815 setLoads()
+  - src/panelSchedule.js:2353 setLoads()
+  - src/panelSchedule.js:362 setLoads()
+  - src/panelSchedule.js:458 setLoads()
+  - src/panelSchedule.js:97 setLoads()
 - `panelSchedule`
-  - src/panelSchedule.js:117 setPanels()
-  - src/panelSchedule.js:167 setPanels()
-  - src/panelSchedule.js:1742 setPanels()
-  - src/panelSchedule.js:2577 setPanels()
-  - src/panelSchedule.js:347 setPanels()
-  - ... 1 more
+  - src/panelSchedule.js:123 setPanels()
+  - src/panelSchedule.js:174 setPanels()
+  - src/panelSchedule.js:1754 setPanels()
+  - src/panelSchedule.js:360 setPanels()
+  - src/panelSchedule.js:457 setPanels()
 
 ### Raceway Schedule (`racewayschedule.html`)
 

@@ -7,6 +7,7 @@ import { it } from 'node:test';
 import { describePanel, panelLoading, planPlacement, wantedCircuit } from '../src/panel-schedule/panelLoading.js';
 import { computeBreakerSpan } from '../src/panel-schedule/phaseModel.js';
 import { buildAnswer } from '../analysis/answerModel.mjs';
+import { demandBySource, unknownSources } from '../analysis/loadSources.mjs';
 import { openAlone, openOnSample, runPageCases, text } from './helpers/samplePages.mjs';
 
 if (!(process.send && process.argv[2])) {
@@ -55,6 +56,24 @@ if (!(process.send && process.argv[2])) {
     ], computeBreakerSpan);
     assert.deepEqual(plan.map(entry => [entry.tag, entry.circuit]), [['B', 1], ['A', 2]], 'B takes 1, 3 and 5');
     assert.deepEqual(left, []);
+  });
+
+  it('adds up demand by source and finds sources that name nothing', () => {
+    const loads = [
+      // 18.6 / 0.92 x 1.25 / 0.85 = 29.7 kVA, and 10 kW at pf 1
+      { source: 'MCC-1', tag: 'M1', loadType: 'Motor', kw: 18.6, efficiency: 92, powerFactor: 0.85, demandFactor: 125 },
+      { source: 'mcc-1', tag: 'H1', loadType: 'Heater', kw: 10, powerFactor: 1 },
+      { source: 'LP-1', tag: 'L1', loadType: 'Lighting', kw: 40, powerFactor: 1 },
+      { source: '', tag: 'X' },
+    ];
+    const [first, second, none] = demandBySource(loads, { panels: [{ tag: 'LP-1', voltage: '208/120', mainRating: 100, phases: '3' }] });
+    // The panel carries 1.732 x 208 V x 100 A = 36.0 kVA, less than its 40.
+    assert.deepEqual([first.source, first.total, Math.round(first.capacity * 10) / 10], ['LP-1', 40, 36]);
+    assert.equal(Math.round(second.total * 10) / 10, 39.7);
+    assert.deepEqual([...second.types.keys()], ['Motor', 'Heater']);
+    assert.deepEqual([none.source, none.noPower], ['No source', 1]);
+    assert.deepEqual(unknownSources(loads, { equipment: [{ tag: 'MCC-101' }], panels: [{ tag: 'LP-1' }] }), [{ source: 'MCC-1', count: 2, near: ['MCC-101'] }]);
+    assert.deepEqual(unknownSources(loads, {}), [], 'a load list can come first');
   });
 }
 
@@ -112,6 +131,34 @@ await runPageCases(import.meta.url, {
     page.type('panel-main-rating', '100');
     assert.match(text(page.byId('panel-answer')), /Phase A carries 10 A, 10% of the 100 A main/);
     assert.equal(page.store.getPanels().length, 1);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'load list'() {
+    const page = await openOnSample({ html: 'loadlist.html', scripts: ['src/loadlist.js'], change: store => {
+      const loads = store.getLoads();
+      loads.find(load => load.tag === 'PMP-101').source = 'MCC-1';
+      loads.push({ tag: 'FAN-9', source: 'MCC-101', voltage: '480', hp: '25', phases: '3', powerFactor: '0.85' });
+      store.setLoads(loads);
+    } });
+    const { byId, document, store } = page;
+    assert.match(text(byId('load-answer')), /The loads need [\d.]+ kVA on demand\. MCC-10\d carries the most, \d+%, mostly motor/);
+    assert.ok(byId('load-demand-bars').querySelectorAll('.stack-row').length >= 4);
+    assert.match(text(byId('load-source-check')), /1 source is not in the Equipment List.*MCC-1, for 1 load\. ?Use MCC-101/);
+    // 25 hp x 0.746 = 18.65 kW, only when the row is edited and has none.
+    const row = document.querySelectorAll('#load-table tbody tr').find(item => item.querySelector('[name="tag"]').value === 'FAN-9');
+    assert.equal(row.querySelector('[name="kw"]').value, '');
+    const hp = row.querySelector('[name="hp"]');
+    hp.value = '30';
+    hp.dispatchEvent(new Event('input', { bubbles: true }));
+    hp.dispatchEvent(new Event('change', { bubbles: true }));
+    hp.dispatchEvent(new Event('blur', { bubbles: true }));
+    await page.wait(20);
+    assert.equal(store.getLoads().find(load => load.tag === 'FAN-9').kw, '22.38');
+    byId('load-source-check').querySelector('button').click();
+    await page.wait(20);
+    assert.equal(store.getLoads().find(load => load.tag === 'PMP-101').source, 'MCC-101');
+    assert.equal(text(byId('load-source-check')), '');
     assert.deepEqual(page.problems, []);
   },
 });

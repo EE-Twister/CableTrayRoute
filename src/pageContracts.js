@@ -224,6 +224,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     projectInputs: [equipment, panels, oneLine, designBasis],
     outputs: [
       output('loadList', 'schedule', 'Load schedule with source, demand, power factor, duty, optional motor nameplate HP, and equipment links.', ['oneline.html', 'demandschedule.html', 'loadFlow.html', 'generatorsizing.html', 'mcclineup.html']),
+      output('equipment', 'schedule', 'An equipment row for a source the user chose to add from the list of unknown sources.', ['equipmentlist.html']),
       output('settings.loadListViewPreset', 'setting', 'Load list view and grouping preferences.', ['loadlist.html'])
     ],
     readiness: ready('At least one meaningful load row exists.', ['No load records exist or source relationships are not assigned for workflow handoff.']),

@@ -236,6 +236,7 @@ Coverage: 80 contracts for 80 navigation routes.
 
 **Outputs**
 - `loadList` (schedule): Load schedule with source, demand, power factor, duty, optional motor nameplate HP, and equipment links. Consumers: `oneline.html`, `demandschedule.html`, `loadFlow.html`, `generatorsizing.html`, `mcclineup.html`.
+- `equipment` (schedule): An equipment row for a source the user chose to add from the list of unknown sources. Consumers: `equipmentlist.html`.
 - `settings.loadListViewPreset` (setting): Load list view and grouping preferences. Consumers: `loadlist.html`.
 
 **Readiness**

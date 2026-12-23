@@ -178,7 +178,7 @@
         <summary>Project Dashboard</summary>
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>Nothing is needed for the figures: they come from the open project. To release a package, enter the revision, the author and the status.</dd></div>
-          <div><dt>What you get</dt><dd>Progress for each step, the blockers in order, a code compliance matrix and the history of released packages.</dd></div>
+          <div><dt>What you get</dt><dd>How much of each step is done, the next step, what every study answered, a code compliance matrix and the history of released packages.</dd></div>
           <div><dt>What it means</dt><dd>Work on the first blocker first, because later steps use its result. A gate that is closed says that data is missing or out of date, not that the design is wrong.</dd></div>
         </dl>
         <p><a href="workflowdashboard.html">Open Project Dashboard</a></p>
@@ -222,9 +222,9 @@
       <details class="page-help page-help--index">
         <summary>Load List</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>One row for each load: tag, source, voltage, power in kW, hp or kVA, power factor, and the demand and load factors.</dd></div>
-          <div><dt>What you get</dt><dd>Connected and demand kVA for each load and for each source.</dd></div>
-          <div><dt>What it means</dt><dd>Other pages read these loads: the One-Line, the Demand Schedule, Voltage Drop and the MCC and panel pages. Fill in power factor and efficiency for large motors, because they set the current.</dd></div>
+          <div><dt>What to enter</dt><dd>One row for each load: tag, source, voltage, power in kW or hp, power factor, and the demand and load factors.</dd></div>
+          <div><dt>What you get</dt><dd>The demand on each source, split by load type, and the full-load current of each load.</dd></div>
+          <div><dt>What it means</dt><dd>The longest bar is the heavy source, and its colors say what drives it. The One-Line, the Demand Schedule, Voltage Drop and the MCC and panel pages read these loads.</dd></div>
         </dl>
         <p><a href="loadlist.html">Open Load List</a></p>
       </details>
@@ -332,9 +332,9 @@
       <details class="page-help page-help--index">
         <summary>Panel Schedule</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The panel’s voltage, phases, main rating and number of circuits, then assign loads from the Load List to breakers.</dd></div>
-          <div><dt>What you get</dt><dd>The circuit directory with connected and demand load on each phase.</dd></div>
-          <div><dt>What it means</dt><dd>Look at the difference between phases and move single-phase loads until it is small. Then compare the demand current with the rating of the main.</dd></div>
+          <div><dt>What to enter</dt><dd>The panel’s voltage, phases, main rating and number of circuits, then the tag of a load on each breaker. Loads that the Load List feeds from the panel can be placed with one button.</dd></div>
+          <div><dt>What you get</dt><dd>The amperes on each phase against the main, breakers that are smaller than their load, and the circuit directory.</dd></div>
+          <div><dt>What it means</dt><dd>The phase with the longest bar decides. Move single-phase loads off it until the phases are even, and keep it under the main.</dd></div>
         </dl>
         <p><a href="panelschedule.html">Open Panel Schedule</a></p>
       </details>
@@ -580,8 +580,8 @@
         <summary>Submittal Package</summary>
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>Project name, number, client, engineer, date and code edition, and the sections to include.</dd></div>
-          <div><dt>What you get</dt><dd>A package of schedules with a cover, a transmittal and a signature block, to print or export.</dd></div>
-          <div><dt>What it means</dt><dd>It shows the data as it is now. Empty columns or results that are out of date are printed as they are, so run the Design Rule Checker first.</dd></div>
+          <div><dt>What you get</dt><dd>A package of schedules, study answers and tray fill with a cover, a compliance statement and a signature block, to print or export. Above it, a list of what is blank or fails.</dd></div>
+          <div><dt>What it means</dt><dd>Send it when the list above it is clear. Study results that are out of date are withheld, and a subject nobody checked says so.</dd></div>
         </dl>
         <p><a href="submittal.html">Open Submittal Package</a></p>
       </details>
