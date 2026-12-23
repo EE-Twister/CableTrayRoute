@@ -43,7 +43,7 @@ export const equipmentScheduleSection = (equipment = []) => section('equipment',
 
 /** @param {any[]} loads */
 export const loadScheduleSection = (loads = []) => section('loads', 'Load Schedule',
-  columns({ tag: 'Tag', description: 'Description', source: 'Fed from', kW: 'Load (kW)', kVA: 'Connected (kVA)', demand: 'Demand factor (%)' }),
+  columns({ tag: 'Tag', description: 'Description', source: 'Fed from', kW: 'Load (kW)', kVA: 'Running (kVA)', demand: 'Demand factor (%)' }),
   loads.map(row => {
     // As the Load List works it out: kW / efficiency / power factor, times the load factor.
     const power = loadPower({ ...row, kva: '' });
