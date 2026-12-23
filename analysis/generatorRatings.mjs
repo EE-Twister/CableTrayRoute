@@ -28,12 +28,12 @@ const isInverter = component => isIBRDevice(component) || /\b(ups|bess|bess_inve
  * @returns {{ kva: Map<string, number>, inverterOnly: Set<string> }} by bus id
  */
 export function generatorsByBus(oneLine, buses = []) {
-  const components = joinSheetLinks(flattenOneLineComponents(oneLine || {})).components
+  const components = /** @type {any[]} */ (joinSheetLinks(flattenOneLineComponents(oneLine || {})).components)
     .filter(component => component?.id && !(OPENABLE.has(String(component.type || '').toLowerCase()) && isSwitchOpen(component, 'normal')));
   const busIds = new Set(buses.map(bus => bus.id));
   /** Points the model adds at the terminals of equipment. @type {Map<string, string>} */
   const terminals = new Map(buses.flatMap(bus => (Array.isArray(bus.terminalOf) ? bus.terminalOf : []).map(id => [id, bus.id])));
-  /** @type {Map<string, Set<string>>} */
+  /** @type {Map<any, Set<any>>} */
   const wired = new Map(components.map(component => [component.id, new Set()]));
   components.forEach(component => (component.connections || []).map(targetOf).filter(id => wired.has(id)).forEach(id => {
     wired.get(component.id)?.add(id);
