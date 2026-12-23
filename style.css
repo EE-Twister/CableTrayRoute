@@ -3432,15 +3432,18 @@ body.dark-mode.heattracesizing-page .heattrace-circuit-case-row.is-editing {
 body.dark-mode.heattracesizing-page .heattrace-circuit-case-item.is-editing {
   background: #172554;
 }
-@media (max-width: 1280px) {
+/* Beside the inputs, three columns need a window of about 1,700 px. Below that the results were cut off on the right. */
+@media (max-width: 1700px) {
   .heattracesizing-page .heattrace-overview-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(280px, .55fr);
+    grid-template-columns: minmax(0, 1fr) minmax(300px, .85fr);
     grid-template-areas:
       "overview results"
       "routing sensitivity"
       "temperature sensitivity"
       "breakdown sensitivity";
   }
+}
+@media (max-width: 1280px) {
   .heattracesizing-page .heattrace-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

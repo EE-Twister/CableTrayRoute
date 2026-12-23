@@ -214,8 +214,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const label = row.querySelector('.load-label').value.trim();
       const [kwField, factorField] = [row.querySelector('.load-kw'), row.querySelector('.load-df')];
       const kw = kwField.value.trim() ? Number(kwField.value) : NaN;
-      // A load without its kW must not drop out of the size unseen, with a name or without one.
-      if (!(kw >= 0) && (label || loadRows.length > 1 || kwField.value.trim())) open.push([kwField, 'Enter the kW of this load, or remove the row.']);
+      // A load without its kW must not drop out of the size unseen. A row that nobody touched holds no load.
+      const touched = label || kwField.value.trim() || factorField.value !== factorField.defaultValue;
+      if (!(kw >= 0) && touched) open.push([kwField, 'Enter the kW of this load, or remove the row.']);
       const demandFactor = factorField.value.trim() ? Number(factorField.value) : NaN;
       if (kw > 0 && !(demandFactor >= 0 && demandFactor <= 1)) open.push([factorField, 'Enter a demand factor from 0 to 1.']);
       // A named load of 0 kW adds nothing, but stays in the table.

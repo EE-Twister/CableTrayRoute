@@ -679,7 +679,8 @@ function recordSave(){
   }
 }
 
-initializeProjectStorage().catch(e=>console.error('fast-json-patch load failed',e));
+// A page that sends the person on at once, such as Account without a sign-in, cuts this load off. That is no fault.
+initializeProjectStorage().catch(e=>setTimeout(()=>console.error('fast-json-patch load failed',e),500));
 
 async function updateProjectDisplay(snapshot){
   const proj=snapshot||getProjectState();

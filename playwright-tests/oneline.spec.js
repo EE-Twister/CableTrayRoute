@@ -1190,8 +1190,8 @@ test('the Alerts tab lists over-duty equipment, voltage and arc flash, and zooms
   };
   const studies = {
     shortCircuit: {
-      'bus-alert': { threePhaseKA: 31, impedanceProvenance: { totalR: 0.0020, totalX: 0.0100, faultBusVoltageKV: 0.48, segments: [{ type: 'source', tag: 'UTIL', method: 'thevenin', rOhm: 0.0005, xOhm: 0.006 }, { type: 'cable', tag: 'F-1', method: 'component-impedance', rOhm: 0.0015, xOhm: 0.004 }] } },
-      'bus-ok': { threePhaseKA: 12 }
+      'bus-alert': { threePhaseKA: 31, prefaultKV: 0.48, impedanceProvenance: { totalR: 0.0020, totalX: 0.0100, faultBusVoltageKV: 0.48, segments: [{ type: 'source', tag: 'UTIL', method: 'thevenin', rOhm: 0.0005, xOhm: 0.006 }, { type: 'cable', tag: 'F-1', method: 'component-impedance', rOhm: 0.0015, xOhm: 0.004 }] } },
+      'bus-ok': { threePhaseKA: 12, prefaultKV: 0.48 }
     },
     arcFlash: { 'bus-alert': { incidentEnergy: 12.4, minimumArcRatingCalCm2: 20, boundary: 1675, clearingTime: 0.185, workingDistance: 455 } }
   };
@@ -1596,7 +1596,7 @@ test('an over-duty alert offers a fix that applies with undo', async ({ page }) 
     sessionStorage.clear();
     localStorage.setItem('onelineTourDone', 'true');
     localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
-    localStorage.setItem('base:studyResults', JSON.stringify({ shortCircuit: { 'bus-fix': { threePhaseKA: 31 } } }));
+    localStorage.setItem('base:studyResults', JSON.stringify({ shortCircuit: { 'bus-fix': { threePhaseKA: 31, prefaultKV: 0.48 } } }));
   }, diagram);
   await page.goto(pageUrl('oneline.html?e2e=1'));
   await page.waitForSelector('[data-oneline-ready="1"]');

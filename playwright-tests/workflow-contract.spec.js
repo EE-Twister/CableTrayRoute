@@ -215,7 +215,8 @@ test('legacy specialist sample hydrates every supporting project surface', async
   expect(imported.equipmentTags).toEqual(expect.arrayContaining(['XFMR-1', 'MCC-A', 'MOTOR-101']));
   expect(imported.loadTags).toEqual(expect.arrayContaining(['MOTOR-101', 'MOTOR-102', 'MOTOR-103']));
   expect(imported.studyKeys).toEqual(expect.arrayContaining(['arcFlash', 'shortCircuit']));
-  expect(imported.routeResultCount).toBe(10);
+  // One for each of the sample's cables.
+  expect(imported.routeResultCount).toBe(12);
 
   await gotoWorkflowPage(page, server, 'equipmentlist.html');
   await expect(page.locator('#equipment-table tbody tr')).toHaveCount(imported.equipmentTags.length);

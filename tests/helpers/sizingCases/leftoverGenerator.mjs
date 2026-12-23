@@ -10,8 +10,9 @@ export default {
       const kw = index => page.all('.load-kw')[index];
       const set = (field, value) => { field.value = value; ['input', 'change'].forEach(type => field.dispatchEvent(new Event(type, { bubbles: true }))); };
       page.byId('add-load-btn').click();
-      // Neither row has a name. 80 kW alone would give a 100 kW set.
+      // 80 kW alone would give a 100 kW set, so the row with a name and no kW is asked about.
       set(kw(1), '80');
+      set(page.all('.load-label')[0], 'Pump');
       await page.run('#gen-sizing-form');
       assert.match(messages(), /Enter the kW of this load, or remove the row\./);
       assert.equal(page.headline(), '');
