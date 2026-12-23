@@ -68,10 +68,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /** The cards of the example as it was added. While they stand there, the page is worked out and not saved. */
   const exampleCards = () => [...document.querySelectorAll('.dynamic-card[data-example]')];
-  // Typing in the example makes it the person's own run.
-  ['runs-container', 'pullbox-container'].forEach(id => document.getElementById(id).addEventListener('input', event => {
+  // Typing in the example, or another bend in it or one less, makes it the person's own run.
+  ['input', 'click'].forEach(type => ['runs-container', 'pullbox-container'].forEach(id => document.getElementById(id).addEventListener(type, event => {
+    if (type === 'click' && !event.target.closest('.add-bend-btn, .remove-bend-btn')) return;
     if (event.target.closest('.dynamic-card[data-example]')) exampleCards().forEach(card => card.removeAttribute('data-example'));
-  }));
+  }, true)));
 
   addRunBtn.addEventListener('click', () => addRunCard());
   document.getElementById('example-btn').addEventListener('click', showExample);

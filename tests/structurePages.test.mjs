@@ -575,6 +575,16 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'bend: an example with a bend less is saved too'() {
+    const page = await open('conduitbend', { project: 'Plant' });
+    await press(page, 'example-btn');
+    page.document.querySelector('[data-example] .remove-bend-btn').click();
+    // Before: the note still said that nothing is saved until the example is changed, and nothing was.
+    await press(page, 'run-btn');
+    assert.deepEqual([page.store.getStudies().conduitBendSchedule?.runs?.[0].bends.length, page.byId('example-note').hidden], [1, true]);
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'bend: C1 of two ductbanks are two conduits to take'() {
     const bank = (tag, size) => ({ tag, conduits: [{ conduit_id: 'C1', type: 'EMT', trade_size: size }] });
     const page = await open('conduitbend', { project: 'Plant', run: store => store.setDuctbanks([bank('DB-1', '4'), bank('DB-2', '2')]) });
