@@ -37,7 +37,9 @@ const LISTED = {
     // This page keeps temperatures in °C and shows °F in US units: 14 °F = -10 °C, 104 °F = 40 °C. 10 mph = 16.09344 km/h.
     type: {
       'insulation-thickness-in': ['2', '50.8'], 'line-length-ft': ['250', '76.2'], 'ambient-temp-c': ['14', '-10'],
-      'maintain-temp-c': ['104', '40'], 'wind-speed-mph': ['10', '16.09344'], 'max-circuit-length-ft': ['400', '121.92']
+      'maintain-temp-c': ['104', '40'], 'wind-speed-mph': ['10', '16.09344'], 'max-circuit-length-ft': ['400', '121.92'],
+      // 8 and 5 W/ft x 3.28084 ft/m
+      'cable-rating-wft': ['8', '26.246719'], 'cable-output-wft': ['5', '16.4041995'],
     },
     regions: ['results', 'heattrace-circuit-detail', 'heattrace-temperature-detail'],
     shows: [/76\.2 m/, /121\.9 m/, /40\.0 °C/, /-10\.0 °C/, /W\/m/]

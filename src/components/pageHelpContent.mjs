@@ -353,8 +353,8 @@ export const PAGE_HELP = Object.freeze({
     means: 'Above 100 percent the equipment is not rated for its place. A check that needs a value is not a pass.'
   },
   'bessHazard.html': {
-    enter: 'Capacity, chemistry and arrangement of the batteries, the room, the vent, and what stands nearby with its distance.',
-    get: 'Distances that need review, an estimate of how a cell failure spreads and a first vent area.',
+    enter: 'Capacity, chemistry and arrangement of the batteries, the maker\'s UL 9540A test result, the room, the vent, and what stands nearby with its distance.',
+    get: 'Distances that need review, how a cell failure spread in the maker\'s test and a first vent area.',
     means: 'These are triggers for review and not code clearances. The UL 9540A test report and the adopted fire code decide.'
   },
   'hazareaclassification.html': {
@@ -398,7 +398,7 @@ export const PAGE_HELP = Object.freeze({
     means: 'These are the smallest sizes that meet the rules listed. Voltage drop and fault rating are not in them, so check long runs in Voltage Drop.'
   },
   'heattracesizing.html': {
-    enter: 'Pipe size, insulation, lowest ambient temperature, wind, the temperature to maintain, supply voltage and circuit length.',
+    enter: 'Pipe size, insulation, lowest ambient temperature, wind, the temperature to maintain, supply voltage and circuit length. For self-regulating cable on a pipe above 50 °F (10 °C), also its rating and its output at that temperature.',
     get: 'The heat trace to use with its watts and amps, the heat lost against the heat installed, and a bill of materials.',
     means: 'The heat installed must be at least the heat lost with your margin. If the circuit is too long for its limit, split it. A branch can be sent to the Load List.'
   },

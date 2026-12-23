@@ -26,6 +26,9 @@ export const HEAT_TRACE_FIXTURES = {
       safetyMarginPct: 10,
       voltageV: 120,
       heatTraceCableType: 'selfRegulating',
+      // Rated 10 W/ft at 50 °F, and 8 W/ft on the pipe at 60 °C.
+      cableRatingWPerFt: 10,
+      cableOutputWPerFt: 8,
       traceRunCount: 1,
       maxCircuitLengthFt: 300,
     },
@@ -33,10 +36,10 @@ export const HEAT_TRACE_FIXTURES = {
       requiredWPerFt: 5.07,
       requiredWPerM: 16.63,
       totalCircuitWatts: 759.9,
-      recommendedCableRatingWPerFt: 8,
-      recommendedCableRatingWPerM: 26.2,
+      recommendedCableRatingWPerFt: 10,
+      recommendedCableRatingWPerM: 32.8,
       installedWPerFt: 8,
-      installedTotalWatts: 1200,
+      installedTotalWatts: 1500,
       effectiveTraceLengthFt: 150,
       totalResistanceKmPerW: 2.9121,
       warnings: 0,
@@ -55,7 +58,7 @@ export const HEAT_TRACE_FIXTURES = {
       windSpeedMph: 15,
       safetyMarginPct: 10,
       voltageV: 120,
-      heatTraceCableType: 'selfRegulating',
+      heatTraceCableType: 'constantWattage',
       traceRunCount: 1,
       maxCircuitLengthFt: 300,
     },
@@ -79,7 +82,7 @@ export const HEAT_TRACE_FIXTURES = {
       windSpeedMph: 25,
       safetyMarginPct: 20,
       voltageV: 120,
-      heatTraceCableType: 'selfRegulating',
+      heatTraceCableType: 'constantWattage',
       traceRunCount: 1,
       maxCircuitLengthFt: 300,
     },
@@ -153,6 +156,11 @@ export async function fillHeatTraceInputs(page, fixtureOrInputs, options = {}) {
   await fillInput(page, '#trace-run-count', inputs.traceRunCount || 1);
   await fillInput(page, '#max-circuit-length-ft', displayLength(inputs.maxCircuitLengthFt || 0, unitSystem));
 
+  // After the temperature and the type, because a change of those blanks the output.
+  if (inputs.cableOutputWPerFt) {
+    await fillInput(page, '#cable-rating-wft', inputs.cableRatingWPerFt);
+    await fillInput(page, '#cable-output-wft', inputs.cableOutputWPerFt);
+  }
   if (inputs.environment === 'buried') {
     await fillInput(page, '#soil-conductivity', inputs.soilThermalConductivityWPerMK || 1.2);
     await fillInput(page, '#burial-depth-ft', displayLength(inputs.burialDepthFt || 3, unitSystem));

@@ -45,12 +45,14 @@ test.describe('heat trace sizing acceptance', () => {
 
   test('acceptance HT-02 [heat trace] [AT-HT-02]: deterministic sizing outputs update by material and environment', async ({ page }) => {
     await navigateHeatTrace(page);
+    // The page opens on a self-regulating cable at 40 °C, and has no output curve of its own.
+    await expect(page.locator('#heattrace-answer .viz-badge').first()).toContainText('Incomplete');
 
     await fillHeatTraceInputs(page, HEAT_TRACE_FIXTURES.normal);
     await runHeatTraceAnalysis(page);
     const normalResult = await readStoredHeatTraceResult(page);
     assertHeatTraceResult(normalResult, HEAT_TRACE_FIXTURES.normal.expected);
-    await expect(page.locator('#heattrace-circuit-detail')).toContainText('Selected trace output');
+    await expect(page.locator('#heattrace-circuit-detail')).toContainText('Selected cable rating');
     await expect(page.locator('#heattrace-circuit-detail')).toContainText('8.0 W/ft');
     await expect(page.locator('#heattrace-circuit-detail')).toContainText('760 W');
 

@@ -10,6 +10,7 @@ import {
   buildHeatTraceReport,
   renderHeatTraceReportHTML,
 } from '../analysis/heatTraceReport.mjs';
+import { describeHeatTrace, describeHeatTraceBranches } from '../analysis/answers/heatTraceAnswer.mjs';
 
 function describe(name, fn) {
   console.log(name);
@@ -175,6 +176,32 @@ describe('heat trace report payload', () => {
     assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'));
     assert.ok(html.includes('&lt;svg onload=alert(2)&gt;'));
     assert.ok(html.includes('&lt;b&gt;Unsafe&lt;/b&gt;'));
+  });
+});
+
+describe('a self-regulating cable on a warm pipe', () => {
+  const warm = { maintainTempC: 60, ambientTempC: 0, safetyMarginPct: 10 };
+
+  it('is Incomplete in the schedule and the report without its output, also when it was saved on its rating', () => {
+    const open = makeCase('HT-OPEN', warm);
+    const old = makeCase('HT-OLD', { ...warm, heatTraceCableType: 'constantWattage' });
+    // As saved before this was asked: picked by rating, no output, no basis.
+    old.inputs.heatTraceCableType = 'selfRegulating';
+    old.result.heatTraceCableType = 'selfRegulating';
+    delete old.result.outputBasis;
+    const known = makeCase('HT-KNOWN', { ...warm, cableRatingWPerFt: 10, cableOutputWPerFt: 8 });
+    const schedule = buildHeatTraceBranchSchedule([open, old, known]);
+    assert.deepStrictEqual(schedule.rows.map(row => row.status), ['incomplete', 'incomplete', 'withinLimit']);
+    assert.strictEqual(schedule.summary.incompleteCount, 2);
+    assert.strictEqual(schedule.rows[1].selectedWPerFt, null);
+    // Only the known one is a load: 10 W/ft x 200 ft.
+    assert.strictEqual(schedule.summary.totalConnectedWatts, 2000);
+    const html = renderHeatTraceReportHTML(buildHeatTraceReport({ activeResult: open.result, activeInputs: open.inputs, circuitCases: [open, known] }));
+    assert.match(html, /Incomplete branches, not in the connected load<\/dt><dd>1</);
+    assert.match(html, /<dt>Installed connected load<\/dt><dd>Incomplete<\/dd>/);
+    assert.match(html, /Cable output at the maintain temperature/);
+    assert.match(describeHeatTrace(old.result).headline, /The cable is not checked/);
+    assert.match(describeHeatTraceBranches([open, known]).headline, /^1 of 2 branches needs the output of the cable on the warm pipe: HT-OPEN/);
   });
 });
 

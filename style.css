@@ -3280,7 +3280,8 @@ body.heattracesizing-page {
   font-weight: 800;
   white-space: nowrap;
 }
-.heattracesizing-page .heattrace-branch-status--warning {
+.heattracesizing-page .heattrace-branch-status--warning,
+.heattracesizing-page .heattrace-branch-status--incomplete {
   background: #fff6df;
   color: #936500;
 }

@@ -100,7 +100,7 @@
       <details id="page-help" class="page-help" open>
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Pipe size, insulation, lowest ambient temperature, wind, the temperature to maintain, supply voltage and circuit length.</dd></div>
+          <div><dt>What to enter</dt><dd>Pipe size, insulation, lowest ambient temperature, wind, the temperature to maintain, supply voltage and circuit length. For self-regulating cable on a pipe above 50 °F (10 °C), also its rating and its output at that temperature.</dd></div>
           <div><dt>What you get</dt><dd>The heat trace to use with its watts and amps, the heat lost against the heat installed, and a bill of materials.</dd></div>
           <div><dt>What it means</dt><dd>The heat installed must be at least the heat lost with your margin. If the circuit is too long for its limit, split it. A branch can be sent to the Load List.</dd></div>
         </dl>
@@ -122,7 +122,8 @@
             are applied before selecting a practical cable output (W/ft).</p>
             <pre>Q' = ΔT / (R_insulation + R_external)
 Q'final = Q' × materialFactor × (1 + designMargin)
-selectedWperFt = nearest standard cable rating ≥ required W/ft</pre>
+selectedWperFt = nearest standard cable rating ≥ required W/ft
+self-regulating or power-limiting cable above 50 °F (10 °C): your cable's output at the maintain temperature ≥ required W/ft</pre>
             <p>The model is intended for screening-level sizing. Final selections should be checked against
             manufacturer circuit-length limits, startup requirements, and control strategy.</p>
           </details>
@@ -289,6 +290,18 @@ selectedWperFt = nearest standard cable rating ≥ required W/ft</pre>
                   <option value="mineralInsulated">Mineral insulated</option>
                 </select>
                 <p id="heat-trace-cable-type-hint" class="field-hint">Defines the screening selection basis. Final manufacturer curves and circuit limits still need verification.</p>
+              </div>
+
+              <div class="field-row heattrace-output-field" hidden>
+                <label for="cable-rating-wft">Cable rating at 10&nbsp;&deg;C / 50&nbsp;&deg;F (W/ft)</label>
+                <input type="number" id="cable-rating-wft" data-base-unit="W/ft" min="0" step="any" aria-describedby="cable-rating-hint">
+                <p id="cable-rating-hint" class="field-hint">From the maker's data sheet. It sets the connected load.</p>
+              </div>
+
+              <div class="field-row heattrace-output-field" hidden>
+                <label for="cable-output-wft">Cable output at the maintain temperature (W/ft)</label>
+                <input type="number" id="cable-output-wft" data-base-unit="W/ft" min="0" step="any" aria-describedby="cable-output-hint">
+                <p id="cable-output-hint" class="field-hint">Read it from the maker's output curve. This type gives less heat on a warm pipe. The value goes blank when you change the maintain temperature or the cable type, because it belongs to both.</p>
               </div>
 
               <div class="field-row">
@@ -476,7 +489,7 @@ selectedWperFt = nearest standard cable rating ≥ required W/ft</pre>
           <section id="heattrace-panel-temp" class="heattrace-panel" role="tabpanel" aria-labelledby="heattrace-tab-temp" tabindex="0" hidden>
             <div class="card heattrace-dashboard-card">
               <h2>Temperature Profile Detail</h2>
-              <p>The profile is the steady-state pipe temperature the installed trace can hold: ambient plus the installed output times the total thermal resistance, limited to the set point. When the installed output covers the heat loss the line sits at the set point; when it does not, the line shows the lower temperature it can actually reach. It uses the cable's nominal output and is uniform along the run, so it does not show output falling off with voltage drop on a long circuit. Use the manufacturer's output curve for that.</p>
+              <p>The profile is the steady-state pipe temperature the installed trace can hold: ambient plus the installed output times the total thermal resistance, limited to the set point. When the installed output covers the heat loss the line sits at the set point; when it does not, the line shows the lower temperature it can actually reach. For self-regulating and power-limiting cable above 50 °F (10 °C) it uses the output that you entered, and stays blank without it. The line is uniform along the run, so it does not show the output falling with voltage drop on a long circuit. Check that with the maker.</p>
               <div id="heattrace-temperature-detail" class="heattrace-detail-grid"></div>
             </div>
           </section>

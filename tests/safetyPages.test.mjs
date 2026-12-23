@@ -30,8 +30,11 @@ const cases = {
     assert.match(text(page.byId('bess-sketch')), /Battery, 200 kWh.*Review when closer than 1\.5 m.*Review when closer than 3 m/);
     await run();
     assert.match(answer(page), /^! ?Partly checked|Partly checked/);
-    assert.match(answer(page), /1 of 3 checks was checked\. 2 were not\..*Distances: nothing nearby is entered.*Vent area: the pressure the room can withstand and the gas test value KG are not entered/);
+    assert.match(answer(page), /0 of 3 checks were checked\. 3 were not\..*Distances: nothing nearby is entered.*Vent area: the pressure the room can withstand and the gas test value KG are not entered.*Spread of a cell failure: the UL 9540A test result of the maker is not entered/);
     assert.doesNotMatch(answer(page), /Passes/);
+    // No built-in spread time: it was 896 min for a rack that nobody tested.
+    assert.match(text(page.byId('results')), /Incomplete\. Enter the time through the rack, or where the failure stopped, from the UL 9540A report/);
+    assert.doesNotMatch(text(page.byId('results')), /896|\d min\b(?! screening)/);
     // The next step adds a row and the drawing follows it.
     page.document.querySelector('[data-answer-action="nearby"]').click();
     const row = page.document.querySelector('.exposure-row');
@@ -47,7 +50,16 @@ const cases = {
     page.type('kg-barms', '200');
     await run();
     assert.match(answer(page), /Screening alert The room needs about 8\.1 m² of vent panels, and none is entered\. Office is 2 m away, and the review distance is 3 m\./);
-    assert.match(answer(page), /Time until a whole rack burns 896 min/, '20 min x 16 cells x 0.7 x 8 modules x 0.5');
+    page.type('rack-spread-min', '12');
+    await run();
+    assert.match(answer(page), /In the test a whole rack burned 12 min after one module, under the 30 min screening time\..*Time until a whole rack burns 12 min/);
+    page.type('spread-stop', 'module');
+    await run();
+    assert.match(text(page.byId('spread-stop').closest('label').nextElementSibling), /can't stay in the first module and also have a time/);
+    page.type('rack-spread-min', '');
+    await run();
+    assert.match(text(page.byId('results')), /In the test the failure stayed in the first module\./);
+    assert.doesNotMatch(answer(page), /Passes|Time until a whole rack burns/);
     // A blank or wrong input is named beside its field, and the old result doesn't come back.
     page.type('chemistry', '');
     page.type('volume-m3', '');
@@ -77,7 +89,7 @@ const cases = {
     page.type('chemistry', 'NMC');
     page.byId('calculate-btn').click();
     await page.wait(30);
-    assert.match(answer(page), /generic estimate for NMC/);
+    assert.match(answer(page), /How fast a failure spreads can only come from a test of this battery/);
     assert.deepEqual(page.problems, []);
   },
 
