@@ -1390,8 +1390,7 @@ function updateAmpacityReport(scroll=false){
  const countMap={};
  cables.forEach(c=>{countMap[c.conduit_id]=(countMap[c.conduit_id]||0)+1;});
  const known=value=>Number.isFinite(parseFloat(value))?parseFloat(value):null;
- const bankParams=inBank(params,cables);
- const terms=new Map(cables.map(c=>[c.tag,ampacityDetails(c,bankParams,countMap[c.conduit_id],total)]));
+ const terms=new Map(cables.map(c=>[c.tag,ampacityDetails(c,inBank(params,cables),countMap[c.conduit_id],total)]));
  const checked=showDuctbankResult(cables.map(c=>{
   const d=terms.get(c.tag);
   return {tag:c.tag,conduit:c.conduit_id,load:known(c.est_load),screening:known(reportNumber(d.ampacity,0)),finite:known(window.finiteAmpacity?.[c.tag]),
@@ -2495,8 +2494,7 @@ function formatDuctbankAmpacity(value){
 function collectDuctbankAmpacityOverEntries(context){
  if(!context.ampacityCables.size) return [];
  const params=inBank(currentDuctbankAmpacityParams(),context.cables);
- const total=context.cables.length;
- const countMap={};
+ const total=context.cables.length,countMap={};
  context.cables.forEach(cable=>{countMap[cable.conduit_id]=(countMap[cable.conduit_id]||0)+1;});
  return context.cables.map((cable,row)=>{
    const tag=normalizeDuctbankId(cable.tag);

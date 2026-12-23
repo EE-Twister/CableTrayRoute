@@ -802,22 +802,22 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Reads**
 - `cableSchedule`
   - src/pages/ductbankroute.js:1098 getCables()
-  - src/pages/ductbankroute.js:3814 getCables()
+  - src/pages/ductbankroute.js:3812 getCables()
 - `conduitSchedule`
-  - src/pages/ductbankroute.js:3813 getConduits()
+  - src/pages/ductbankroute.js:3811 getConduits()
 - `ductbankSchedule`
-  - src/pages/ductbankroute.js:3812 getDuctbanks()
+  - src/pages/ductbankroute.js:3810 getDuctbanks()
   - src/pages/ductbankroute.js:944 getDuctbanks()
 - `loadList`
   - src/pages/ductbankroute.js:1098 getLoads()
-  - src/pages/ductbankroute.js:3814 getLoads()
+  - src/pages/ductbankroute.js:3812 getLoads()
 - `settings.ductbankPanZoom`
   - src/pages/ductbankroute.js:150 getItem(ductbankPanZoom)
 - `settings.ductbankRouteData`
-  - src/pages/ductbankroute.js:3833 getItem(ductbankRouteData)
+  - src/pages/ductbankroute.js:3831 getItem(ductbankRouteData)
 - `settings.ductbankSession`
   - src/pages/ductbankroute.js:1034 getItem(ductbankSession)
-  - src/pages/ductbankroute.js:3816 getItem(ductbankSession)
+  - src/pages/ductbankroute.js:3814 getItem(ductbankSession)
 
 **Detected Writes**
 - `ductbankSchedule`
@@ -826,10 +826,10 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/pages/ductbankroute.js:176 setItem(ductbankPanZoom)
   - src/pages/ductbankroute.js:214 removeItem(ductbankPanZoom)
 - `settings.ductbankRouteData`
-  - src/pages/ductbankroute.js:3836 removeItem(ductbankRouteData)
+  - src/pages/ductbankroute.js:3834 removeItem(ductbankRouteData)
 - `settings.ductbankSession`
   - src/pages/ductbankroute.js:1030 setItem(ductbankSession)
-  - src/pages/ductbankroute.js:3548 removeItem(ductbankSession)
+  - src/pages/ductbankroute.js:3546 removeItem(ductbankSession)
 
 ### Tray Fill (`cabletrayfill.html`)
 
