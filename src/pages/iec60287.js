@@ -32,6 +32,7 @@ import { DEFAULT_SYSTEM_FREQUENCY_HZ } from '../../analysis/systemFrequency.mjs'
 import { createInputSketch } from '../components/inputSketch.mjs';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
 import { linkFieldsToProject } from '../components/valueSourceTag.js';
+import { studiesOfBindings } from '../quality/usedStudies.mjs';
 import { iec60287Sketch } from '../sizing/iec60287Sketch.mjs';
 import { showStudyAnswer } from '../sizing/studyAnswerView.mjs';
 

@@ -28,7 +28,7 @@ A cable with no size, material or length, or with a size Table 9 does not list (
 
 ## Load power
 
-A load drawn on the One-Line takes its Load List kW as the power it delivers. The network carries the electrical input, which is that kW divided by the efficiency. In the Project Workflow Core sample 145.4 kW of drawn motors draw 155.8 kW. A load that is in the Load List but not on the One-Line is not in the result.
+A load drawn on the One-Line takes its Load List kW as the power it delivers. The network carries the electrical input, which is that kW divided by the efficiency. In the Project Workflow Core sample 145.4 kW of drawn motors draw 155.8 kW. A load that is in the Load List but not on the One-Line is not in the result. A load whose symbol holds no kW is counted as left out too, because the study reads the symbol.
 
 ## Loads behind a cable, and devices in series
 

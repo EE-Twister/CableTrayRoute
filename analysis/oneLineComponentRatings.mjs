@@ -27,13 +27,9 @@ const round = value => Number(value.toPrecision(10));
 
 /** Schedule text such as '480/277', '120/208' or '13.8 kV' in kV. A plain number of 100 or more is volts. */
 function voltsToKv(value) {
-<<<<<<< HEAD
-  const text = String(value ?? '').replace(/,(?=\d{3}(?!\d))/g, '');
+  const text = withoutVoltageMarks(value);
   // Two numbers name one system, in either order: '120/208' is 208 V between lines.
   const volts = normalizeVoltageToVolts((text.match(/\d+(?:\.\d+)?/g) || []).length > 1 ? readSystemVoltage(text).volts : text);
-=======
-  const volts = normalizeVoltageToVolts(withoutVoltageMarks(value));
->>>>>>> claude/leftover-rv-c
   return volts > 0 ? round(volts / 1000) : null;
 }
 

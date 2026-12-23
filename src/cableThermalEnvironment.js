@@ -16,6 +16,7 @@ import { initStudyApprovalPanel } from './components/studyApproval.js';
 import { escapeHtml } from './htmlSafety.mjs';
 import { clearFieldMessages, showInputError } from './components/fieldMessage.js';
 import { neededNumber, numberOrBlank } from './components/neededNumber.mjs';
+import { usedStudies } from './quality/usedStudies.mjs';
 import { loadCheck } from '../analysis/answers/thermalEnvAnswer.mjs';
 import { mountChart } from './components/chartKit.mjs';
 import { createInputSketch } from './components/inputSketch.mjs';

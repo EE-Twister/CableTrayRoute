@@ -59,13 +59,15 @@ export function spectrumWarnings(parsedSpectrum, rawSpectrum) {
 }
 
 /**
- * The parts of a typed spectrum that parseSpectrum() leaves out, so that a page can ask for them.
+ * The parts of a typed spectrum that parseSpectrum() leaves out, so that a page can ask for them. Spectrum tables
+ * start with the fundamental, "1:100". That one is no mistake, and leaving it out changes nothing.
  * @param {any} text such as "5:20, 7;14" @returns {string[]} here "7" and "14"
  */
 export function unreadSpectrumParts(text) {
   return String(text ?? '').replace(/%/g, '').replace(/\s*([:=])\s*/g, '$1').split(/[,;\s]+/).filter(Boolean)
     .filter(part => {
       const [order, percent, ...more] = part.split(/[:=]/);
+      if (Number(order) === 1 && Number(percent) === 100 && !more.length) return false;
       return more.length > 0 || !Number.isInteger(Number(order)) || Number(order) < 2 || !percent || !(Number(percent) >= 0);
     });
 }
