@@ -561,7 +561,7 @@ function clearingTime(comp, evalKA, devices, protectiveComp, scResults, protecti
 // Per IEEE 1584-2018 the device
 // is evaluated at the ARCING current (evalKA), not the bolted fault current —
 // the arc current is lower, so it generally clears more slowly.
-function deviceClearingTime(comp, evalKA, devices, protectiveComp, scResults, protectiveDevice, { frequencyHz: studyFrequencyHz, maxArcDurationS, noDevice }) {
+function deviceClearingTime(comp, evalKA, devices, protectiveComp, scResults, protectiveDevice, { frequencyHz: studyFrequencyHz, maxArcDurationS, noDevice, tccSettings }) {
   const compClearing = parseNumeric(pickValue(comp, 'clearing_time'));
   if (compClearing !== null) {
     return { time: compClearing, source: 'equipment-explicit', curveStatus: null, issue: null, domain: null };
@@ -590,7 +590,7 @@ function deviceClearingTime(comp, evalKA, devices, protectiveComp, scResults, pr
   const readinessIssue = readiness.status === 'calculation_ready'
     ? null
     : `Protective-device record ${dev.id} is ${readiness.status}, not calculation-ready; its clearing time is screening-only.`;
-  const saved = getItem('tccSettings', { devices: [], settings: {}, componentOverrides: {} });
+  const saved = tccSettings === undefined ? getItem('tccSettings', { devices: [], settings: {}, componentOverrides: {} }) : tccSettings || {};
   const deviceOverride = saved.settings?.[dev.id] || {};
   const componentOverride = saved.componentOverrides?.[deviceComp.id] || {};
   const inlineOverride = deviceComp.tccOverrides && typeof deviceComp.tccOverrides === 'object'
@@ -875,7 +875,7 @@ function isLineSideOfMain(comp) {
 
 /** The study's maximum arc duration: the run option, else the Arc Flash page setting, else 2 s. */
 function maximumArcDuration(options) {
-  const entered = firstParsedNumeric(options?.maxArcDurationS, getItem('studySettings', null)?.arcFlash?.maxArcDurationS);
+  const entered = firstParsedNumeric(options?.maxArcDurationS, options?.oneLine ? null : getItem('studySettings', null)?.arcFlash?.maxArcDurationS);
   return entered !== null && entered > 0 ? entered : DEFAULT_MAX_ARC_DURATION_S;
 }
 
@@ -941,7 +941,10 @@ function worstTransformerSide(fault, evaluate) {
  * calculationStatus, clearingTime }
  * where energy is in cal/cm^2 and boundary in millimeters.
  */
-/** @param {Record<string, any>} [options] study options; `shortCircuit` holds short-circuit options */
+/**
+ * @param {Record<string, any>} [options] study options; `shortCircuit` holds short-circuit options. With `oneLine`
+ *   (and `cables` and `tccSettings`) that network is studied in place of the project's, and nothing is read from the project.
+ */
 export async function runArcFlash(options = {}) {
   const studyDate = new Date().toISOString().split('T')[0];
   let scOptions = {};
@@ -952,7 +955,8 @@ export async function runArcFlash(options = {}) {
       scOptions = options;
     }
   }
-  const oneLine = getOneLine();
+  const ownNetwork = Boolean(options?.oneLine);
+  const oneLine = ownNetwork ? options.oneLine : getOneLine();
   const { sheets } = oneLine;
   // Legacy saves hold a bare component array instead of sheets.
   const allComponents = /** @type {any[]} */ (Array.isArray(sheets[0]?.components)
@@ -967,10 +971,12 @@ export async function runArcFlash(options = {}) {
     ? options.deviceCatalog
     : (Array.isArray(scOptions?.deviceCatalog) ? scOptions.deviceCatalog : []);
   const devices = await loadDevices(deviceIds, providedDevices);
-  const studyFrequencyHz = resolveSystemFrequencyHz(comps, options, scOptions, { siteFrequencyHz: siteValue(getSiteData(), 'frequencyHz') });
+  const studyFrequencyHz = resolveSystemFrequencyHz(comps, options, scOptions, { siteFrequencyHz: ownNetwork ? null : siteValue(getSiteData(), 'frequencyHz') });
   const splitsCurrent = component => Boolean(component?.tccId) && isProtectiveComponent(component);
+  const tccSettings = ownNetwork ? options.tccSettings ?? null : undefined;
   const faultsSplitAt = splitCurrentAt => runShortCircuit({
     ...scOptions,
+    ...(ownNetwork ? { oneLine, cables: options.cables || [], tccSettings } : {}),
     frequencyHz: studyFrequencyHz,
     deviceCatalog: devices,
     splitCurrentAt,
@@ -978,8 +984,8 @@ export async function runArcFlash(options = {}) {
   const sc = faultsSplitAt(splitsCurrent);
   const componentById = new Map(comps.map(component => [component.id, component]));
   const nearestProtection = createProtectiveResolver(comps);
-  /** @type {{ frequencyHz: number, maxArcDurationS: number, noDevice: Record<string, any> }} */
-  const loadSideStudy = { frequencyHz: studyFrequencyHz, maxArcDurationS: maximumArcDuration(options), noDevice: NO_DEVICE_CLEARING };
+  /** @type {{ frequencyHz: number, maxArcDurationS: number, noDevice: Record<string, any>, tccSettings?: any }} */
+  const loadSideStudy = { frequencyHz: studyFrequencyHz, maxArcDurationS: maximumArcDuration(options), noDevice: NO_DEVICE_CLEARING, tccSettings };
   const results = {};
   /** @param {any} comp @param {any} fault @param {Record<string, any>} sc @param {number | null} [sideKV] winding voltage when `fault` is one side of a transformer */
   const evaluateLocation = (comp, fault, sc, sideKV = null, study = loadSideStudy, protection = nearestProtection) => {
