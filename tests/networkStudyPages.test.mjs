@@ -178,6 +178,93 @@ const cases = {
     assert.doesNotMatch(page.stored(), /contingency/);
     assert.deepEqual(page.problems, []);
   },
+
+  async quasiDynamic() {
+    const page = await openSample({ html: 'quasidynamic.html', scripts: ['src/quasiDynamic.js'] });
+    // The built-in weekday: peak 1.00 at hour 12, lowest 0.46 at hour 3, average 18.21 / 24 = 0.76.
+    assert.match(textOf(page.byId('profile-words')), /24 steps\. The highest load is 100% of what is drawn, at hour 12\. The lowest is 46%, at hour 3\. Load factor 0\.76/);
+    page.type('profile-text', '0, 0.5\n4, 1.5\n8, abc');
+    assert.match(textOf(page.byId('profile-words')), /2 steps\. The highest load is 150%.*1 row has no usable numbers and is left out/);
+    assert.equal(page.byId('profile-preset').value, 'none');
+    page.byId('qd-form').dispatchEvent(new Event('submit', { bubbles: true }));
+    await page.wait(200);
+    assert.match(answer(page), /Partly checked.*between 0\.95 and 1\.05 pu through the period.*at hour 4/);
+    const saved = page.store.getStudies().quasiDynamic;
+    assert.equal(saved.timeSeries.length, 2);
+    assert.equal(saved.timeSeries[0].buses, undefined, 'the buses of each hour are not saved');
+    assert.ok(saved.timeSeries[0].minVm < 1);
+    assert.ok(saved.peakStep.buses.length, 'those of the peak are');
+    page.type('profile-text', '');
+    page.byId('qd-form').dispatchEvent(new Event('submit', { bubbles: true }));
+    await page.wait(60);
+    assert.match(textOf(page.document.querySelector('.field-message')), /Enter a profile/);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async quasiDynamicOld() {
+    // A result as it was saved before, with every bus of every hour.
+    const { runQuasiDynamic } = await import('../analysis/quasiDynamic.mjs');
+    const page = await openSample({ html: 'quasidynamic.html', scripts: ['src/quasiDynamic.js'] }, { prepare: store => {
+      const profiles = [{ hour: 0, loadScale: 0.4, genScale: 1 }, { hour: 1, loadScale: 0.9, genScale: 1 }, { hour: 2, loadScale: 0.7, genScale: 1 }];
+      const result = runQuasiDynamic(null, profiles, { baseMVA: 10, balanced: true });
+      result.inputs._formState = { baseMVA: 10, balanced: true, profiles };
+      store.saveStudyResult('quasiDynamic', { ...result, persisted: true }, store.captureStudyRunContext('quasiDynamic', { inputs: result.inputs, options: {} }));
+    } });
+    assert.match(answer(page), /at hour 1/);
+    assert.equal(page.byId('base-mva').value, '10');
+    assert.match(page.byId('profile-text').value, /1, 0\.9000, 1\.0000/);
+    assert.match(textOf(page.byId('qd-voltage-chart')), /Lowest allowed 0\.95/);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async quasiDynamicBlank() {
+    const page = await openBlank({ html: 'quasidynamic.html', scripts: ['src/quasiDynamic.js'] });
+    page.byId('qd-form').dispatchEvent(new Event('submit', { bubbles: true }));
+    await page.wait(200);
+    assert.match(answer(page), /0\.975 pu at P-1, at hour 12.*network you typed/);
+    assert.equal(page.byId('export-csv-btn').disabled, true);
+    page.type('profile-preset', 'annual');
+    page.byId('qd-form').dispatchEvent(new Event('submit', { bubbles: true }));
+    for (let i = 0; i < 100 && !page.document.getElementById('qd-map'); i += 1) await page.wait(100);
+    assert.match(textOf(page.byId('results')), /Well inside: 8,760 hours/);
+    assert.match(answer(page), /at day 1, hour 12/);
+    assert.deepEqual(page.fired('ctr:project-required'), []);
+    assert.doesNotMatch(page.stored(), /quasiDynamic/);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async probabilistic() {
+    const page = await openSample({ html: 'probabilisticloadflow.html', scripts: ['src/probabilisticLoadFlow.js'] });
+    assert.match(textOf(page.byId('load-words')), /between 84% and 116% of what is drawn/);
+    page.type('load-preset', 'spread20');
+    assert.deepEqual([page.byId('load-type').value, page.byId('load-min').value, page.byId('load-max').value], ['uniform', '0.8', '1.2']);
+    // 5% and 95% of an even spread from 0.8 to 1.2.
+    assert.match(textOf(page.byId('load-words')), /between 82% and 118%/);
+    page.type('load-max', '0.5');
+    page.byId('mc-form').dispatchEvent(new Event('submit', { bubbles: true }));
+    await page.wait(60);
+    assert.match(textOf(page.document.querySelector('.field-message')), /Enter a highest value above the lowest one/);
+    page.type('load-max', '1.4');
+    page.type('samples', '200');
+    page.byId('mc-form').dispatchEvent(new Event('submit', { bubbles: true }));
+    await page.wait(400);
+    assert.match(answer(page), /All 200 runs keep every bus/);
+    assert.match(textOf(page.byId('mc-run-words')), /200 runs with seed 12345\. Load: anywhere from 0\.8 to 1\.4\. Generation: always 1\./);
+    assert.match(textOf(page.byId('mc-voltage-chart')), /Lowest allowed 0\.95/, 'the limit is on the axis though no run comes near it');
+    assert.deepEqual(page.problems, []);
+  },
+
+  async probabilisticReturn() {
+    const { runMonteCarloLoadFlow } = await import('../analysis/probabilisticLoadFlow.mjs');
+    const page = await openSample({ html: 'probabilisticloadflow.html', scripts: ['src/probabilisticLoadFlow.js'] }, { prepare: store => {
+      const result = runMonteCarloLoadFlow(null, { samples: 60, seed: 7, loadDist: { type: 'uniform', min: 0.8, max: 1.4 }, genDist: { type: 'constant', value: 1 } }, { baseMVA: 100, balanced: true });
+      delete result.belowLimitShare; // results of an older version don't have it
+      store.saveStudyResult('probabilisticLoadFlow', { ...result, persisted: true }, store.captureStudyRunContext('probabilisticLoadFlow', { inputs: result.inputs, options: {} }));
+    } });
+    assert.deepEqual(['load-type', 'load-min', 'load-max', 'samples', 'seed'].map(id => page.byId(id).value), ['uniform', '0.8', '1.4', '60', '7'], 'the inputs of the saved run come back');
+    assert.match(textOf(page.byId('results')), /0% of the runs go below 0\.95/);
+    assert.deepEqual(page.problems, []);
+  },
 };
 
 const inOwnProcess = await runCases(import.meta.url, cases);
@@ -189,3 +276,8 @@ it('Motor Starting takes one typed motor with no project', () => inOwnProcess('m
 it('Contingency puts the worst outage first and says when a load has no second path', () => inOwnProcess('contingency'));
 it('Contingency works on a typed network with no project', () => inOwnProcess('contingencyBlank'));
 it('Contingency draws the saved result again on return', () => inOwnProcess('contingencyReturn'));
+it('Quasi-Dynamic draws the profile while it is typed and saves no buses for each hour', () => inOwnProcess('quasiDynamic'));
+it('Quasi-Dynamic still opens a result saved with every bus of every hour', () => inOwnProcess('quasiDynamicOld'));
+it('Quasi-Dynamic runs a day and a year on a typed network', () => inOwnProcess('quasiDynamicBlank'));
+it('Probabilistic shows what is assumed and always marks the limit', () => inOwnProcess('probabilistic'));
+it('Probabilistic brings the inputs of the saved run back', () => inOwnProcess('probabilisticReturn'));

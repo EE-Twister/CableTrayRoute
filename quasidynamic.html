@@ -114,65 +114,69 @@ Pg_t = Pg_base × genScale_t</pre>
           <li>3 columns: <code>hour, loadScale, genScale</code></li>
         </ul>
         <p>Lines beginning with <code>#</code> and header rows starting with "hour" are skipped. Values are per-unit multipliers on the base-case load/generation in the one-line diagram.</p>
-        <p><strong>Energy loss:</strong> Each timestep is assumed to represent 1 hour. Total energy loss (kWh) is the sum of branch losses across all converged timesteps.</p>
+        <p><strong>Energy loss:</strong> A step lasts until the hour of the next one, so a row every four hours counts four hours. The energy lost (kWh) is the branch loss of each solved step times its hours.</p>
         <p><strong>References:</strong> IEEE Std 399-1997 §14; IEC 60364-8-1:2019 §8 (energy efficiency); CIGRÉ TB 577 (quasi-dynamic simulation of active distribution networks).</p>
       </details>
 
       <form id="qd-form" novalidate>
 
+        <div id="network-source"></div>
+
         <fieldset>
-          <legend><strong>Base Case</strong></legend>
-          <p class="field-hint">The base case is taken from the current project's one-line diagram. Open your project and draw the network on the <a href="oneline.html">One-Line</a> page before running this study. Loads and generation defined there will be scaled by the profile below.</p>
-          <div class="field-row">
-            <label for="base-mva">System base MVA</label>
-            <input type="number" id="base-mva" min="0.001" step="1" value="100" required aria-describedby="base-mva-hint">
-            <span class="field-unit">MVA</span>
-            <p id="base-mva-hint" class="field-hint">Per-unit system base. Use 100 MVA for large systems; 1 MVA for small distribution systems.</p>
-          </div>
-          <div class="field-row">
-            <label for="balanced-select">Phase model</label>
-            <select id="balanced-select">
-              <option value="balanced" selected>Balanced three-phase (positive-sequence)</option>
-              <option value="unbalanced">Unbalanced three-phase (A/B/C)</option>
-            </select>
+          <legend>Load profile</legend>
+          <div class="study-split">
+            <div>
+              <div class="field-group">
+                <label for="profile-preset">Start from</label>
+                <select id="profile-preset">
+                  <option value="none">My own numbers</option>
+                  <option value="daily">An example weekday of an office building, 24 hours</option>
+                  <option value="annual">That weekday through a year, 25% lower on weekends</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="profile-text">Hour, share of the load, share of the generation</label>
+                <textarea id="profile-text" rows="12" aria-describedby="profile-text-hint" spellcheck="false"></textarea>
+                <p id="profile-text-hint" class="field-hint">One row for each step. A share of 1 is the load drawn on the One-Line, and 0.5 is half of it. You can leave out the third number. The two examples are shapes to start from, not data of your site.</p>
+              </div>
+              <div class="field-group">
+                <label for="profile-file">Or read a CSV file</label>
+                <input type="file" id="profile-file" accept=".csv,.txt" aria-describedby="profile-file-hint">
+                <p id="profile-file-hint" class="field-hint">The same columns. It replaces the numbers above.</p>
+              </div>
+            </div>
+            <div>
+              <div id="profile-chart"></div>
+              <p id="profile-words" aria-live="polite"></p>
+            </div>
           </div>
         </fieldset>
 
-        <fieldset>
-          <legend><strong>Load Profile</strong></legend>
-
-          <div class="field-row">
-            <label for="profile-preset">Built-in profile</label>
-            <select id="profile-preset">
-              <option value="none">— use text input below —</option>
-              <option value="daily">Typical 24-hour commercial weekday</option>
-              <option value="annual">Representative 8760-hour annual (365 days)</option>
-            </select>
+        <details class="study-more">
+          <summary>Calculation settings</summary>
+          <div class="study-fields">
+            <div class="field-group">
+              <label for="base-mva">Base MVA</label>
+              <input type="number" id="base-mva" min="0" step="any" value="100" aria-describedby="base-mva-hint">
+              <p id="base-mva-hint" class="field-hint">Only the base of the calculation. It doesn’t change the answer, so 100 fits most networks.</p>
+            </div>
+            <div class="field-group">
+              <label for="balanced-select">Phases</label>
+              <select id="balanced-select">
+                <option value="balanced" selected>Balanced three-phase</option>
+                <option value="unbalanced">Phases A, B and C on their own</option>
+              </select>
+            </div>
           </div>
-
-          <div class="field-row">
-            <label for="profile-file">Upload CSV</label>
-            <input type="file" id="profile-file" accept=".csv,.txt" aria-describedby="profile-file-hint">
-            <p id="profile-file-hint" class="field-hint">Upload a CSV file with columns: hour, loadScale [, genScale]. Overwrites the text area below.</p>
-          </div>
-
-          <div class="field-row">
-            <label for="profile-text">Profile data</label>
-            <textarea id="profile-text" rows="8" placeholder="# hour, loadScale, genScale&#10;0, 0.55, 1.0&#10;1, 0.50, 1.0&#10;2, 0.48, 1.0&#10;..." aria-describedby="profile-text-hint" spellcheck="false"></textarea>
-            <p id="profile-text-hint" class="field-hint">Enter or paste profile data. One row per hour. loadScale and genScale are per-unit multipliers (1.0 = base case). Use a built-in profile above or upload a CSV to populate this field automatically.</p>
-          </div>
-        </fieldset>
+        </details>
 
         <div class="form-actions">
-          <button type="submit" id="run-btn" class="btn btn-primary">Run Quasi-Dynamic Study</button>
+          <button type="submit" id="run-btn" class="btn primary-btn">Run Quasi-Dynamic Study</button>
           <button type="button" id="export-csv-btn" class="btn" hidden>Export Results (CSV)</button>
         </div>
       </form>
 
-      <div id="study-readiness" class="study-readiness" aria-live="polite"></div>
-      <div id="calc-errors" class="result-fail" hidden aria-live="polite"></div>
-
-      <div id="results" aria-live="polite"></div>
+      <div id="results" data-study-result aria-live="polite"></div>
 
       <section class="card">
         <div id="study-basis-panel"></div>

@@ -25,5 +25,19 @@ export default {
     regions: ['contingency-output', 'network-sketch'],
     shows: [/250 kcmil, 61\.0 m/, /cuts off 100\.0 kW/],
     neverShows: [/\d ft\b/]
+  },
+  quasidynamic: {
+    press: '#qd-form',
+    type: { 'net-1-lengthFt': ['200', '60.96'], 'net-2-lengthFt': ['150', '45.72'] },
+    regions: ['results', 'network-sketch'],
+    shows: [/250 kcmil, 61\.0 m/, /0\.975 pu at P-1/],
+    neverShows: [/\d ft\b/]
+  },
+  probabilisticloadflow: {
+    press: '#mc-form',
+    type: { 'net-1-lengthFt': ['200', '60.96'], samples: '50' },
+    regions: ['results', 'network-sketch'],
+    shows: [/250 kcmil, 61\.0 m/, /All 50 runs/],
+    neverShows: [/\d ft\b/]
   }
 };

@@ -57,11 +57,12 @@ export function networkAnswer(studyKey, result, { typed = false, assessment = nu
  * @param {{
  *   studyKey: string, form: any, host: any, output: any, exportButton?: any, runButton?: any, live?: boolean, requireLoad?: boolean,
  *   readOptions: () => any, run: (input: { model: any, readiness: any, options: any, typed: boolean }) => any | Promise<any>,
- *   problem: (result: any) => string, show: (result: any, how: { typed: boolean, assessment: any }) => void, restore?: (result: any) => void
+ *   problem: (result: any) => string, show: (result: any, how: { typed: boolean, assessment: any }) => void, restore?: (result: any) => void,
+ *   recordOf?: (options: any) => { inputs: any, options: any }
  * }} options `readOptions` gives null after it wrote its messages. `problem` says why a result can't be used, or ''.
- *   `live` runs a typed network again while somebody types.
+ *   `recordOf` gives what the run's record keeps of the options. `live` runs a typed network again while somebody types.
  */
-export function mountNetworkStudy({ studyKey, form, host, output, exportButton = null, runButton = form.querySelector('[type="submit"]'), live = false, readOptions, run, problem, show, restore = () => {} }) {
+export function mountNetworkStudy({ studyKey, form, host, output, exportButton = null, runButton = form.querySelector('[type="submit"]'), live = false, readOptions, recordOf = options => ({ inputs: options, options }), run, problem, show, restore = () => {} }) {
   /** @type {{ result: any, typed: boolean } | null} */
   let current = null;
   let running = 0;
@@ -108,7 +109,7 @@ export function mountNetworkStudy({ studyKey, form, host, output, exportButton =
       return;
     }
     if (!network.readiness.ready) { block(`Study not run. ${network.readiness.errors.join(' ')}`); return; }
-    const context = network.typed ? null : captureStudyRunContext(studyKey, { inputs: options, options, warnings: network.readiness.warnings });
+    const context = network.typed ? null : captureStudyRunContext(studyKey, { ...recordOf(options), warnings: network.readiness.warnings });
     const label = runButton?.textContent;
     if (report && runButton) { runButton.disabled = true; runButton.textContent = 'Running…'; await pause(); }
     let result;

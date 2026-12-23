@@ -98,3 +98,10 @@
 .outage-cell[data-status="warn"] { background: var(--warning-bg); color: var(--warning-text); }
 .outage-cell[data-status="fail"] { background: var(--error-bg); color: var(--error-text); }
 .outage-cell[data-status="na"] { background: var(--status-na-bg); color: var(--status-na-text); }
+
+/* ---- quasi-dynamic ---- */
+.volt-map--pass { fill: color-mix(in srgb, var(--chart-pass) 35%, var(--color-surface-strong)); }
+.volt-map--warn { fill: var(--chart-warn); }
+.volt-map--fail { fill: var(--chart-fail); }
+.volt-map--na { fill: var(--color-text-muted); }
+#profile-text { width: 100%; font-family: var(--font-mono, monospace); }

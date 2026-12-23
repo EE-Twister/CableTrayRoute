@@ -1,26 +1,23 @@
-import {
-  runMonteCarloLoadFlow,
-  defaultLoadDist,
-  defaultGenDist,
-  DEFAULT_SAMPLES,
-  DEFAULT_SEED,
-  MAX_SAMPLES,
-  VOLTAGE_HIGH_PU,
-  VOLTAGE_LOW_PU,
-} from './analysis/probabilisticLoadFlow.mjs';
-import { buildLoadFlowModel } from './analysis/loadFlowModel.js';
-import {
-  createStudyRunMetadata,
-  evaluateConvergenceCoverage,
-  isStudyResultStale,
-  staleResultWords,
-  validatePowerFlowStudyModel
-} from './analysis/studyResultReadiness.mjs';
-import { getCables, getOneLine, getStudies, getStudyAssessments, captureStudyRunContext, saveStudyResult } from './dataStore.mjs';
+import { runMonteCarloLoadFlow, MAX_SAMPLES } from './analysis/probabilisticLoadFlow.mjs';
+import { createStudyRunMetadata, evaluateConvergenceCoverage } from './analysis/studyResultReadiness.mjs';
+import { getStudyAssessments } from './dataStore.mjs';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { initStudyBasisPanel } from './src/components/studyBasis.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
 import { studyLifecycleMetadataLines } from './analysis/studyExportMetadata.mjs';
+import { renderAnswer } from './src/components/answerStrip.mjs';
+import { mountChart } from './src/components/chartKit.mjs';
+import { showFieldMessage } from './src/components/fieldMessage.js';
+import { mountNetworkStudy, networkAnswer, readNumberField } from './src/network-studies/networkStudyForm.mjs';
+import { DISTRIBUTIONS, distributionChart, distributionProblems, distributionWords, lossChart, lowestVoltageChart, runWords } from './src/network-studies/chanceViews.mjs';
+
+/** What each choice under "Start from" fills in. Shapes to start from, not data of a site. */
+const PRESETS = {
+  spread10: { type: 'uniform', min: 0.9, max: 1.1 },
+  spread20: { type: 'uniform', min: 0.8, max: 1.2 },
+  bell: { type: 'normal', mean: 1, sd: 0.1 },
+  measured: { type: 'empirical', values: [0.8, 0.9, 1, 1.1, 1.2] },
+};
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -53,281 +50,123 @@ document.addEventListener('DOMContentLoaded', () => {
 
   initStudyApprovalPanel('probabilisticLoadFlow');
 
-  const form        = document.getElementById('mc-form');
-  const resultsDiv  = document.getElementById('results');
-  const errorsDiv   = document.getElementById('calc-errors');
-  const exportBtn   = document.getElementById('export-csv-btn');
-  const readinessDiv = document.getElementById('study-readiness');
+  const form = document.getElementById('mc-form');
+  const output = document.getElementById('results');
+  const exportBtn = document.getElementById('export-csv-btn');
+  const field = id => document.getElementById(id);
+  const pictures = { load: null, gen: null };
 
-  const getModelReadiness = () => {
-    const model = buildLoadFlowModel(getOneLine(), { cables: getCables() });
-    return { model, readiness: validatePowerFlowStudyModel(model) };
-  };
-
-  const renderReadiness = (readiness, options = {}) => {
-    const errors = readiness?.errors || [];
-    const warnings = readiness?.warnings || [];
-    const counts = readiness?.counts || {};
-    const stale = options.stale === true;
-    const cls = readiness?.ready && !stale ? 'result-ok' : 'result-warn';
-    let html = `<div class="result-card ${cls}"><strong>${stale ? staleResultWords(getStudyAssessments().probabilisticLoadFlow).headline : readiness?.ready ? 'Base network ready' : 'Base network review required'}</strong>`;
-    if (Number.isFinite(counts.buses)) html += `<p>${counts.buses} buses and ${counts.branches} branches detected.</p>`;
-    if (stale) html += `<p>${escapeHtml(staleResultWords(getStudyAssessments().probabilisticLoadFlow).why)} Run the study again before you export it.</p>`;
-    if (errors.length) html += `<ul>${errors.map(error => `<li>${escapeHtml(error)}</li>`).join('')}</ul>`;
-    if (warnings.length) html += `<ul>${warnings.map(warning => `<li>${escapeHtml(warning)}</li>`).join('')}</ul>`;
-    readinessDiv.innerHTML = `${html}</div>`;
-  };
-
-  // Show/hide distribution parameter fields based on the selected type.
-  function wireDistType(prefix) {
-    const sel = document.getElementById(`${prefix}-type`);
-    const update = () => {
-      const t = sel.value;
-      document.querySelectorAll(`[data-dist="${prefix}"]`).forEach(group => {
-        const forTypes = group.getAttribute('data-for').split(' ');
-        group.hidden = !forTypes.includes(t);
-      });
-    };
-    sel.addEventListener('change', update);
-    update();
-  }
-  wireDistType('load');
-  wireDistType('gen');
-
+  const numberIn = id => { const text = String(field(id).value).trim(); return text ? Number(text) : NaN; };
   function readDist(prefix) {
-    const num = id => parseFloat(document.getElementById(`${prefix}-${id}`)?.value);
-    const type = document.getElementById(`${prefix}-type`).value;
+    const type = field(`${prefix}-type`).value;
     const dist = { type };
-    if (type === 'constant') dist.value = num('mean');
-    if (type === 'normal') { dist.mean = num('mean'); dist.sd = num('sd'); }
-    if (type === 'uniform') { dist.min = num('min'); dist.max = num('max'); }
-    if (type === 'triangular') { dist.min = num('min'); dist.mode = num('mode'); dist.max = num('max'); }
-    if (type === 'beta') { dist.alpha = num('alpha'); dist.beta = num('beta'); }
-    if (type === 'empirical') {
-      dist.values = (document.getElementById(`${prefix}-values`)?.value || '')
-        .split(/[,\s]+/).map(Number).filter(Number.isFinite);
-    }
-    const cmin = num('clampmin');
-    const cmax = num('clampmax');
-    if (Number.isFinite(cmin)) dist.clampMin = cmin;
-    if (Number.isFinite(cmax)) dist.clampMax = cmax;
+    DISTRIBUTIONS[type].fields.forEach(name => {
+      if (name === 'values') dist.values = field(`${prefix}-values`).value.split(/[,;\s]+/).filter(Boolean).map(Number).filter(Number.isFinite);
+      else dist[type === 'constant' ? 'value' : name] = numberIn(`${prefix}-${name}`);
+    });
+    const [low, high] = [numberIn(`${prefix}-clampmin`), numberIn(`${prefix}-clampmax`)];
+    if (Number.isFinite(low)) dist.clampMin = low;
+    if (Number.isFinite(high)) dist.clampMax = high;
     return dist;
   }
 
-  // Restore a saved run, or leave defaults from the HTML.
-  const initialState = getModelReadiness();
-  const saved = getStudies().probabilisticLoadFlow;
-  if (saved && saved.inputs) {
-    renderResults(saved);
-    exportBtn.hidden = false;
-    const stale = isStudyResultStale(saved, initialState.readiness.sourceFingerprint, getStudyAssessments().probabilisticLoadFlow);
-    exportBtn.disabled = stale || saved.runMetadata?.valid !== true;
-    renderReadiness(initialState.readiness, { stale });
-  } else {
-    renderReadiness(initialState.readiness);
+  function writeDist(prefix, dist) {
+    if (!dist || !DISTRIBUTIONS[dist.type]) return;
+    field(`${prefix}-type`).value = dist.type;
+    DISTRIBUTIONS[dist.type].fields.forEach(name => {
+      const value = name === 'values' ? dist.values?.join(', ') : dist.type === 'constant' ? dist.value ?? dist.mean : dist[name];
+      if (value !== undefined && value !== null) field(`${prefix}-${name}`).value = value;
+    });
+  }
+  const writeCuts = (prefix, dist) => { field(`${prefix}-clampmin`).value = dist?.clampMin ?? ''; field(`${prefix}-clampmax`).value = dist?.clampMax ?? ''; };
+
+  /** The fields of the chosen distribution, its picture and its range in words. */
+  function drawDist(prefix) {
+    const what = prefix === 'load' ? 'load' : 'generation';
+    const type = field(`${prefix}-type`).value;
+    document.querySelectorAll(`[data-dist="${prefix}"]`).forEach(group => { group.hidden = !group.dataset.for.split(' ').includes(type); });
+    const dist = readDist(prefix);
+    field(`${prefix}-words`).textContent = distributionWords(dist, what) || distributionProblems(dist).map(([, text]) => text).join(' ');
+    const model = distributionChart(dist, what);
+    if (!model) { pictures[prefix]?.destroy(); pictures[prefix] = null; } else if (pictures[prefix]) pictures[prefix].update(model); else pictures[prefix] = mountChart(field(`${prefix}-chart`), model, { table: false });
   }
 
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    const runBtn = document.getElementById('run-btn');
-    runBtn.disabled = true;
-    runBtn.textContent = 'Sampling…';
-
-    let result;
-    try {
-      const samples = Math.floor(parseFloat(document.getElementById('samples').value));
-      const seed = Math.floor(parseFloat(document.getElementById('seed').value));
-      const baseMVA = parseFloat(document.getElementById('base-mva').value) || 100;
-      if (!Number.isFinite(samples) || samples < 1) throw new Error('Enter a positive number of scenarios.');
-      if (samples > MAX_SAMPLES) throw new Error(`Scenario count is capped at ${MAX_SAMPLES}.`);
-      if (!Number.isFinite(seed)) throw new Error('Enter an integer random seed.');
-      const config = { samples, seed, loadDist: readDist('load'), genDist: readDist('gen') };
-      const { model, readiness } = getModelReadiness();
-      renderReadiness(readiness);
-      if (!readiness.ready) throw new Error(readiness.errors.join(' '));
-      result = runMonteCarloLoadFlow(model, config, { baseMVA, balanced: true });
-      const coverage = evaluateConvergenceCoverage(result.convergedCount, result.sampleCount, {
-        minimumRatio: 0.95,
-        minimumConverged: Math.min(30, result.sampleCount)
-      });
-      result.runMetadata = createStudyRunMetadata('probabilisticLoadFlow', readiness, coverage, {
-        source: 'One-Line Diagram',
-        randomSeed: seed
-      });
-      if (!coverage.valid) {
-        result.persisted = false;
-        errorsDiv.hidden = false;
-        errorsDiv.textContent = `${coverage.message} No result was saved or enabled for export.`;
-        resultsDiv.innerHTML = `<div class="result-card result-fail"><h2>No valid probabilistic result</h2><p>${escapeHtml(coverage.message)}</p><p>Correct the base network or narrow the sampled operating range.</p></div>`;
-        exportBtn.hidden = false;
-        exportBtn.disabled = true;
-        runBtn.disabled = false;
-        runBtn.textContent = 'Run Monte Carlo';
-        return;
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to run the Monte Carlo study.';
-      errorsDiv.hidden = false;
-      errorsDiv.textContent = msg;
-      exportBtn.hidden = false;
-      exportBtn.disabled = true;
-      runBtn.disabled = false;
-      runBtn.textContent = 'Run Monte Carlo';
-      return;
-    }
-
-    errorsDiv.hidden = true;
-    errorsDiv.textContent = '';
-
-    result.persisted = true;
-    saveStudyResult('probabilisticLoadFlow', result, captureStudyRunContext('probabilisticLoadFlow', { inputs: result.inputs || {}, options: {} }));
-
-    renderResults(result);
-    exportBtn.hidden = false;
-    exportBtn.disabled = false;
-    runBtn.disabled = false;
-    runBtn.textContent = 'Run Monte Carlo';
+  ['load', 'gen'].forEach(prefix => {
+    field(`${prefix}-type`).innerHTML = Object.entries(DISTRIBUTIONS).map(([type, { name }]) => `<option value="${type}">${escapeHtml(name)}</option>`).join('');
+    field(`${prefix}-type`).value = prefix === 'load' ? 'normal' : 'constant';
+    field(`${prefix}-fields`).addEventListener('input', event => { if (event.target.id === 'load-preset') return; if (prefix === 'load') field('load-preset').value = 'own'; drawDist(prefix); });
+    field(`${prefix}-fields`).addEventListener('change', event => { if (event.target.id !== 'load-preset') drawDist(prefix); });
   });
+  field('load-preset').addEventListener('change', () => { writeDist('load', PRESETS[field('load-preset').value]); drawDist('load'); });
+
+  const readOptions = () => {
+    const options = {
+      baseMVA: readNumberField(field('base-mva'), { above: 0, unit: 'MVA' }),
+      samples: readNumberField(field('samples'), { min: 1, max: MAX_SAMPLES, whole: true }),
+      seed: readNumberField(field('seed'), { whole: true }),
+      loadDist: readDist('load'), genDist: readDist('gen'),
+    };
+    const wrong = [['load', options.loadDist], ['gen', options.genDist]].flatMap(([prefix, dist]) => distributionProblems(dist).map(([name, text]) => [`${prefix}-${name}`, text]));
+    wrong.forEach(([id, text]) => showFieldMessage(field(id), text));
+    return wrong.length || Object.values(options).includes(null) ? null : options;
+  };
+
+  function show(result, how) {
+    const lowest = lowestVoltageChart(result);
+    const loss = lossChart(result);
+    const words = runWords(result.inputs);
+    output.innerHTML = `<h2 id="results-heading">Results</h2><div id="mc-answer"></div>${words ? `<p id="mc-run-words">${escapeHtml(words)}</p>` : ''}
+      ${lowest ? `<div id="mc-voltage-chart"></div><p>${escapeHtml(lowest.words)}</p>` : ''}${loss ? '<div id="mc-loss-chart"></div>' : ''}
+      <h3>Each bus over all runs</h3>${busTable(result.busStats || [])}
+      ${result.warnings?.length ? `<details class="study-more"><summary>Notes from the run</summary><ul>${result.warnings.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul></details>` : ''}`;
+    renderAnswer(field('mc-answer'), networkAnswer('probabilisticLoadFlow', result, how));
+    if (lowest) mountChart(field('mc-voltage-chart'), lowest.chart, { table: false });
+    if (loss) mountChart(field('mc-loss-chart'), loss, { table: false });
+  }
+
+  function busTable(buses) {
+    const share = value => (value > 0 ? `${(value * 100).toFixed(1)}%` : 'Never');
+    const volts = value => (Number.isFinite(value) ? value.toFixed(4) : '–');
+    const status = bus => (Math.max(bus.pUnder, bus.pOver) > 0.5 ? 'fail' : Math.max(bus.pUnder, bus.pOver) > 0 ? 'warn' : 'pass');
+    const word = { fail: 'Mostly out', warn: 'Sometimes out', pass: 'Always inside' };
+    return `<div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">Bus</th><th scope="col">Verdict</th><th scope="col">Below 0.95 pu</th><th scope="col">Above 1.05 pu</th><th scope="col">Average (pu)</th>
+      <th scope="col">1 run in 20 is below (pu)</th><th scope="col">Lowest (pu)</th><th scope="col">Highest (pu)</th></tr></thead><tbody>${[...buses].sort((a, b) => Math.max(b.pUnder, b.pOver) - Math.max(a.pUnder, a.pOver) || a.min - b.min).map(bus => `<tr><th scope="row">${escapeHtml(bus.label)}</th>
+        <td><span class="outage-word" data-status="${status(bus)}">${word[status(bus)]}</span></td><td>${share(bus.pUnder)}</td><td>${share(bus.pOver)}</td><td>${volts(bus.mean)}</td><td>${volts(bus.p05)}</td><td>${volts(bus.min)}</td><td>${volts(bus.max)}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+
+  const study = mountNetworkStudy({
+    studyKey: 'probabilisticLoadFlow', form, host: field('network-source'), output, exportButton: exportBtn, readOptions, show,
+    recordOf: options => ({ inputs: options, options: {} }),
+    problem: result => (result?.inputs && result.runMetadata?.valid !== false && Number.isFinite(result.probabilityOfViolation) ? ''
+      : 'Too few runs have a solution, so there is no result. Check the network, or narrow the range of the load.'),
+    restore({ inputs = {} }) {
+      writeDist('load', inputs.loadDist);
+      writeDist('gen', inputs.genDist);
+      writeCuts('load', inputs.loadDist);
+      writeCuts('gen', inputs.genDist);
+      if (inputs.samples) field('samples').value = inputs.samples;
+      if (Number.isFinite(inputs.seed)) field('seed').value = inputs.seed;
+      if (inputs.opts?.baseMVA) field('base-mva').value = inputs.opts.baseMVA;
+      const same = Object.entries(PRESETS).find(([, preset]) => Object.entries(preset).every(([key, value]) => String(inputs.loadDist?.[key]) === String(value)));
+      field('load-preset').value = same ? same[0] : 'own';
+    },
+    run({ model, readiness, options: { baseMVA, ...config } }) {
+      const result = runMonteCarloLoadFlow(model, config, { baseMVA, balanced: true });
+      const coverage = evaluateConvergenceCoverage(result.convergedCount, result.sampleCount, { minimumRatio: 0.95, minimumConverged: Math.min(30, result.sampleCount) });
+      result.runMetadata = createStudyRunMetadata('probabilisticLoadFlow', readiness, coverage, { source: 'One-Line Diagram', randomSeed: config.seed });
+      if (!coverage.valid) throw new Error(coverage.message);
+      result.persisted = true;
+      return result;
+    },
+  });
+  drawDist('load');
+  drawDist('gen');
 
   exportBtn.addEventListener('click', () => {
-    const s = getStudies().probabilisticLoadFlow;
-    if (s) download('probabilistic-load-flow.csv', resultToCsv(s), 'text/csv');
+    const result = study.current()?.result;
+    if (result) download('probabilistic-load-flow.csv', resultToCsv(result), 'text/csv');
   });
 
-  // -------------------------------------------------------------------------
-  // Rendering
-  // -------------------------------------------------------------------------
-  function renderResults(result) {
-    const {
-      sampleCount, convergedCount, lossStats, minVoltageStats, maxVoltageStats,
-      busStats, probabilityOfViolation, lossHistogram, minVoltageHistogram, warnings,
-    } = result;
-
-    const pct = x => `${(x * 100).toFixed(1)}%`;
-    const f = (x, d = 3) => (Number.isFinite(x) ? x.toFixed(d) : '—');
-    const pviolClass = probabilityOfViolation > 0.05 ? 'result-fail'
-      : probabilityOfViolation > 0 ? 'result-warn' : 'result-ok';
-
-    const busRows = busStats.map(b => {
-      const risk = Math.max(b.pUnder, b.pOver);
-      const cls = risk > 0.05 ? 'result-fail' : risk > 0 ? 'result-warn' : 'result-ok';
-      return `<tr>
-        <td>${escapeHtml(b.label)}</td>
-        <td>${f(b.mean, 4)}</td>
-        <td>${f(b.std, 4)}</td>
-        <td>${f(b.min, 4)}</td>
-        <td>${f(b.p05, 4)}</td>
-        <td>${f(b.max, 4)}</td>
-        <td class="${b.pUnder > 0 ? 'result-warn' : ''}">${pct(b.pUnder)}</td>
-        <td class="${b.pOver > 0 ? 'result-warn' : ''}">${pct(b.pOver)}</td>
-        <td><span class="${cls}">${risk > 0 ? pct(risk) : 'OK'}</span></td>
-      </tr>`;
-    }).join('');
-
-    const warningHtml = warnings.length
-      ? `<ul class="drc-findings">${warnings.map(w =>
-          `<li class="drc-finding drc-warn"><span class="drc-msg">${escapeHtml(w)}</span></li>`).join('')}</ul>`
-      : '<p class="field-hint">No warnings — all converged scenarios stayed within voltage limits.</p>';
-
-    resultsDiv.innerHTML = `
-      <section class="results-panel" aria-labelledby="results-heading">
-        <h2 id="results-heading">Probabilistic Load Flow Results</h2>
-
-        <div class="result-group">
-          <h3>Summary</h3>
-          <div class="result-cards">
-            <div class="result-card">
-              <div class="result-card-label">P(voltage violation)</div>
-              <div class="result-card-value ${pviolClass}">${pct(probabilityOfViolation)}</div>
-              <div class="result-card-sub">any bus outside ${VOLTAGE_LOW_PU}–${VOLTAGE_HIGH_PU} pu</div>
-            </div>
-            <div class="result-card">
-              <div class="result-card-label">System loss</div>
-              <div class="result-card-value">${f(lossStats.mean, 1)}</div>
-              <div class="result-card-sub">kW mean · P95 ${f(lossStats.p95, 1)} kW</div>
-            </div>
-            <div class="result-card">
-              <div class="result-card-label">Min bus voltage</div>
-              <div class="result-card-value ${minVoltageStats.p05 < VOLTAGE_LOW_PU ? 'result-warn' : ''}">${f(minVoltageStats.mean, 3)}</div>
-              <div class="result-card-sub">pu mean · P5 ${f(minVoltageStats.p05, 3)} pu</div>
-            </div>
-            <div class="result-card">
-              <div class="result-card-label">Scenarios</div>
-              <div class="result-card-value ${convergedCount < sampleCount ? 'result-warn' : 'result-ok'}">${convergedCount}/${sampleCount}</div>
-              <div class="result-card-sub">converged</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="result-group">
-          <h3>System Loss Distribution (kW)</h3>
-          ${histogramSvg(lossHistogram, 'var(--chart-1)', 1)}
-        </div>
-
-        <div class="result-group">
-          <h3>Minimum Bus Voltage Distribution (pu)</h3>
-          ${histogramSvg(minVoltageHistogram, 'var(--chart-3)', 3, VOLTAGE_LOW_PU)}
-        </div>
-
-        <div class="result-group">
-          <h3>Per-Bus Voltage Statistics</h3>
-          <div class="table-scroll">
-            <table class="data-table" aria-label="Per-bus voltage statistics">
-              <thead>
-                <tr>
-                  <th>Bus</th><th>Mean (pu)</th><th>Std</th><th>Min</th><th>P5</th><th>Max</th>
-                  <th>P(V&lt;0.95)</th><th>P(V&gt;1.05)</th><th>Risk</th>
-                </tr>
-              </thead>
-              <tbody>${busRows}</tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="result-group">
-          <h3>Warnings</h3>
-          ${warningHtml}
-        </div>
-      </section>`;
-  }
-
-  // Simple SVG histogram. Optional markerX draws a reference line (e.g. limit).
-  function histogramSvg(bins, fill, decimals, markerX) {
-    if (!bins || bins.length === 0) return '<p class="field-hint">No data to plot.</p>';
-    const W = 700, H = 240, padL = 40, padR = 12, padT = 10, padB = 34;
-    const maxCount = Math.max(...bins.map(b => b.count)) || 1;
-    const xMin = bins[0].x0, xMax = bins[bins.length - 1].x1;
-    const span = xMax - xMin || 1;
-    const sx = x => padL + ((x - xMin) / span) * (W - padL - padR);
-    const sy = c => H - padB - (c / maxCount) * (H - padT - padB);
-
-    const bars = bins.map(b => {
-      const x0 = sx(b.x0), x1 = sx(b.x1);
-      const y = sy(b.count);
-      return `<rect x="${x0 + 0.5}" y="${y}" width="${Math.max(0, x1 - x0 - 1)}" height="${H - padB - y}" fill="${fill}" opacity="0.85"></rect>`;
-    }).join('');
-
-    const marker = Number.isFinite(markerX) && markerX >= xMin && markerX <= xMax
-      ? `<line x1="${sx(markerX)}" y1="${padT}" x2="${sx(markerX)}" y2="${H - padB}" stroke="var(--chart-fail)" stroke-width="1.5" stroke-dasharray="4 3"></line>
-         <text x="${sx(markerX)}" y="${padT + 10}" font-size="10" fill="currentColor" text-anchor="middle">limit</text>`
-      : '';
-
-    return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img"
-        aria-label="Histogram of Monte Carlo scenario outcomes">
-        <title>Probability distribution across ${bins.reduce((s, b) => s + b.count, 0)} converged scenarios</title>
-        ${bars}
-        ${marker}
-        <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="currentColor"></line>
-        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="currentColor"></line>
-        <text x="${padL}" y="${H - 8}" font-size="11" fill="currentColor">${xMin.toFixed(decimals)}</text>
-        <text x="${W - padR}" y="${H - 8}" text-anchor="end" font-size="11" fill="currentColor">${xMax.toFixed(decimals)}</text>
-        <text x="${padL - 6}" y="${padT + 8}" text-anchor="end" font-size="11" fill="currentColor">${maxCount}</text>
-      </svg>`;
-  }
-
-  // -------------------------------------------------------------------------
-  // CSV export
-  // -------------------------------------------------------------------------
   function resultToCsv(r) {
     const lines = [];
     lines.push('# Probabilistic Load Flow Results');
@@ -357,7 +196,4 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   }
-
-  // Expose defaults referenced by inline HTML hints (avoids magic numbers drift).
-  void [defaultLoadDist, defaultGenDist, DEFAULT_SAMPLES, DEFAULT_SEED];
 });
