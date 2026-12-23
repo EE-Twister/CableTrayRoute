@@ -10,6 +10,7 @@ import {
   selectMinWidth,
   requiredRatedLoad,
 } from '../../analysis/productConfig.mjs';
+import { showInputError } from '../components/fieldMessage.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -88,7 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
       };
       result = configure(configInputs);
     } catch (err) {
-      fail('Calculation Error', esc(err.message));
+      showInputError(err, { title: 'Tray not configured' });
       return;
     }
 

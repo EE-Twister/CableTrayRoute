@@ -1,3 +1,4 @@
+import { chartColors } from '../components/chartColors.mjs';
 import { showModal } from '../components/modal.js';
 import {
   pvArrayOutput,
@@ -10,6 +11,7 @@ import { captureStudyRunContext, getStudies, getStudyProvenance } from '../../da
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { fingerprintStudyValue } from '../../analysis/studyLifecycle.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
+import { showInputError } from '../components/fieldMessage.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -195,7 +197,7 @@ function initPVForm() {
     try {
       result = pvArrayOutput(inputs);
     } catch (err) {
-      showModal('Calculation Error', `<p>${escHtml(err.message)}</p>`, 'error');
+      showInputError(err, { title: 'Study not run' });
       return;
     }
     renderPVResults(result);
@@ -289,7 +291,7 @@ function initBESSForm() {
     try {
       result = bessDispatch(inputs);
     } catch (err) {
-      showModal('Calculation Error', `<p>${escHtml(err.message)}</p>`, 'error');
+      showInputError(err, { title: 'Study not run' });
       return;
     }
     renderBESSResults(result);
@@ -365,7 +367,7 @@ function initFaultForm() {
     try {
       result = ibrFaultContribution(inputs);
     } catch (err) {
-      showModal('Calculation Error', `<p>${escHtml(err.message)}</p>`, 'error');
+      showInputError(err, { title: 'Study not run' });
       return;
     }
     renderFaultResults(result);
@@ -438,7 +440,7 @@ function initVoltVarForm() {
     try {
       result = ibrPQCapability(inputs);
     } catch (err) {
-      showModal('Calculation Error', `<p>${escHtml(err.message)}</p>`, 'error');
+      showInputError(err, { title: 'Study not run' });
       return;
     }
     renderVoltVarResults(result);
@@ -519,12 +521,7 @@ function drawPQDiagram(inputs, result) {
   const cy = margin + plotH / 2;
   const scale = Math.min(plotW, plotH) / 2 / S;
 
-  const isDark = document.documentElement.getAttribute('data-theme') === 'dark'
-    || window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const textColor = isDark ? '#e0e0e0' : '#333';
-  const gridColor = isDark ? '#444' : '#ddd';
-  const circleColor = isDark ? '#5588cc' : '#2266aa';
-  const pointColor = '#ff6600';
+  const { text: textColor, axis: gridColor, series: [circleColor, pointColor] } = chartColors(canvas);
 
   // Axes
   ctx.strokeStyle = gridColor;

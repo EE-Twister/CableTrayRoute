@@ -1,0 +1,382 @@
+{
+  "404.html": {
+    "count": 1,
+    "reason": "A notice that must be readable even when the stylesheets did not load."
+  },
+  "analysis/chartExportUtils.mjs": {
+    "count": 6,
+    "reason": "Exported or printed sheets, which are light in every theme."
+  },
+  "analysis/hazAreaClassification.mjs": {
+    "count": 13,
+    "reason": "A fixed set of colors that tells zones, strings, devices or people apart."
+  },
+  "analysis/tcc.js": {
+    "count": 15,
+    "reason": "A fixed set of colors that tells zones, strings, devices or people apart."
+  },
+  "analysis/tcc/annotationModel.mjs": {
+    "count": 2,
+    "reason": "A fixed set of colors that tells zones, strings, devices or people apart."
+  },
+  "analysis/tcc/chartRenderer.mjs": {
+    "count": 5,
+    "reason": "A fixed set of colors that tells zones, strings, devices or people apart."
+  },
+  "analysis/tcc/coordinationOrderView.mjs": {
+    "count": 1,
+    "reason": "A fixed set of colors that tells zones, strings, devices or people apart."
+  },
+  "analysis/tcc/customCurveBuilderView.mjs": {
+    "count": 12,
+    "reason": "The One-Line sheet and its symbols, drawn on white paper in every theme."
+  },
+  "analysis/tcc/oneLinePreviewView.mjs": {
+    "count": 1,
+    "reason": "The One-Line sheet and its symbols, drawn on white paper in every theme."
+  },
+  "analysis/tcc/reportMarkupModel.mjs": {
+    "count": 5,
+    "reason": "Exported or printed sheets, which are light in every theme."
+  },
+  "analysis/tcc/reviewExportMarkupModel.mjs": {
+    "count": 18,
+    "reason": "Exported or printed sheets, which are light in every theme."
+  },
+  "app.mjs": {
+    "count": 19,
+    "reason": "The 3D and plan views of a route, which have their own scene background."
+  },
+  "cdnFallback.js": {
+    "count": 4,
+    "reason": "A notice that must be readable even when the stylesheets did not load."
+  },
+  "custom-components.js": {
+    "count": 4,
+    "reason": "The One-Line sheet and its symbols, drawn on white paper in every theme."
+  },
+  "differentialprotection.js": {
+    "count": 1,
+    "reason": "A transparent tint or shadow over the color of the theme."
+  },
+  "directburial.html": {
+    "count": 1,
+    "reason": "A transparent tint or shadow over the color of the theme."
+  },
+  "exporters/image.js": {
+    "count": 4,
+    "reason": "Exported or printed sheets, which are light in every theme."
+  },
+  "fieldview.html": {
+    "count": 3,
+    "reason": "A transparent tint or shadow over the color of the theme."
+  },
+  "lightningprotection.js": {
+    "count": 2,
+    "reason": "A drawing to scale or a picture of parts, on a sheet with its own background."
+  },
+  "oneline.js": {
+    "count": 21,
+    "reason": "The One-Line sheet and its symbols, drawn on white paper in every theme."
+  },
+  "projectStorage.js": {
+    "count": 7,
+    "reason": "A notice that must be readable even when the stylesheets did not load."
+  },
+  "reports/arcFlashReport.mjs": {
+    "count": 8,
+    "reason": "Exported or printed sheets, which are light in every theme."
+  },
+  "reports/labels.mjs": {
+    "count": 11,
+    "reason": "Exported or printed sheets, which are light in every theme."
+  },
+  "src/authProfile.js": {
+    "count": 8,
+    "reason": "A fixed set of colors that tells zones, strings, devices or people apart."
+  },
+  "src/collaborationConflict.js": {
+    "count": 3,
+    "reason": "A notice that must be readable even when the stylesheets did not load."
+  },
+  "src/components/chartColors.mjs": {
+    "count": 15,
+    "reason": "Fallbacks for a page without stylesheets."
+  },
+  "src/cpLayoutCanvas.js": {
+    "count": 4,
+    "reason": "A fixed set of colors that tells zones, strings, devices or people apart."
+  },
+  "src/design-synthesis/oneLinePreview.mjs": {
+    "count": 5,
+    "reason": "The One-Line sheet and its symbols, drawn on white paper in every theme."
+  },
+  "src/design-synthesis/reviewDraftBanner.js": {
+    "count": 3,
+    "reason": "A notice that must be readable even when the stylesheets did not load."
+  },
+  "src/lightningProtectionPdf.js": {
+    "count": 2,
+    "reason": "Exported or printed sheets, which are light in every theme."
+  },
+  "src/mccLineupModel.mjs": {
+    "count": 69,
+    "reason": "A drawing to scale or a picture of parts, on a sheet with its own background."
+  },
+  "src/mccLineupPage.js": {
+    "count": 1,
+    "reason": "A drawing to scale or a picture of parts, on a sheet with its own background."
+  },
+  "src/one-line/arcFlashBadgeModel.mjs": {
+    "count": 2,
+    "reason": "The One-Line sheet and its symbols, drawn on white paper in every theme."
+  },
+  "src/one-line/arcFlashBadgeView.mjs": {
+    "count": 4,
+    "reason": "The One-Line sheet and its symbols, drawn on white paper in every theme."
+  },
+  "src/one-line/builtInComponentCatalog.mjs": {
+    "count": 1,
+    "reason": "The One-Line sheet and its symbols, drawn on white paper in every theme."
+  },
+  "src/one-line/cableChooserModel.mjs": {
+    "count": 1,
+    "reason": "The One-Line sheet and its symbols, drawn on white paper in every theme."
+  },
+  "src/one-line/canvasOverlayModel.mjs": {
+    "count": 24,
+    "reason": "The One-Line sheet and its symbols, drawn on white paper in every theme."
+  },
+  "src/one-line/canvasOverlayView.mjs": {
+    "count": 4,
+    "reason": "The One-Line sheet and its symbols, drawn on white paper in every theme."
+  },
+  "src/one-line/canvasRenderModel.mjs": {
+    "count": 5,
+    "reason": "The One-Line sheet and its symbols, drawn on white paper in every theme."
+  },
+  "src/one-line/componentNodeRenderController.mjs": {
+    "count": 10,
+    "reason": "The One-Line sheet and its symbols, drawn on white paper in every theme."
+  },
+  "src/one-line/connectionRenderController.mjs": {
+    "count": 3,
+    "reason": "The One-Line sheet and its symbols, drawn on white paper in every theme."
+  },
+  "src/one-line/dataStateOverlayModel.mjs": {
+    "count": 9,
+    "reason": "The One-Line sheet and its symbols, drawn on white paper in every theme."
+  },
+  "src/one-line/protectionZones.mjs": {
+    "count": 8,
+    "reason": "The One-Line sheet and its symbols, drawn on white paper in every theme."
+  },
+  "src/one-line/reviewPackageModel.mjs": {
+    "count": 11,
+    "reason": "Exported or printed sheets, which are light in every theme."
+  },
+  "src/one-line/shapeDefaults.mjs": {
+    "count": 8,
+    "reason": "The One-Line sheet and its symbols, drawn on white paper in every theme."
+  },
+  "src/pages/battery.js": {
+    "count": 8,
+    "reason": "A fixed set of colors that tells zones, strings, devices or people apart."
+  },
+  "src/pages/cableFaultBracing.js": {
+    "count": 49,
+    "reason": "A drawing to scale or a picture of parts, on a sheet with its own background."
+  },
+  "src/pages/cabletrayfill.js": {
+    "count": 39,
+    "reason": "A drawing to scale or a picture of parts, on a sheet with its own background."
+  },
+  "src/pages/conduitfill.js": {
+    "count": 1,
+    "reason": "A drawing to scale or a picture of parts, on a sheet with its own background."
+  },
+  "src/pages/dissimilarmetals.js": {
+    "count": 15,
+    "reason": "A drawing to scale or a picture of parts, on a sheet with its own background."
+  },
+  "src/pages/ductbankroute.js": {
+    "count": 28,
+    "reason": "A drawing to scale or a picture of parts, on a sheet with its own background."
+  },
+  "src/pages/equipmentarrangements.js": {
+    "count": 46,
+    "reason": "A drawing to scale or a picture of parts, on a sheet with its own background."
+  },
+  "src/pages/groundgrid.js": {
+    "count": 9,
+    "reason": "A fixed set of colors that tells zones, strings, devices or people apart."
+  },
+  "src/pages/hazareaclassification.js": {
+    "count": 4,
+    "reason": "A fixed set of colors that tells zones, strings, devices or people apart."
+  },
+  "src/pages/heattracesizing.js": {
+    "count": 93,
+    "reason": "A drawing to scale or a picture of parts, on a sheet with its own background."
+  },
+  "src/pages/spoolsheets.js": {
+    "count": 39,
+    "reason": "Exported or printed sheets, which are light in every theme."
+  },
+  "src/projectreport.js": {
+    "count": 14,
+    "reason": "Exported or printed sheets, which are light in every theme."
+  },
+  "src/routing/plotlyRouteScene.mjs": {
+    "count": 13,
+    "reason": "The 3D and plan views of a route, which have their own scene background."
+  },
+  "src/routing/routeGraphTheme.mjs": {
+    "count": 12,
+    "reason": "The 3D and plan views of a route, which have their own scene background."
+  },
+  "src/routing/routePlanView.mjs": {
+    "count": 1,
+    "reason": "The 3D and plan views of a route, which have their own scene background."
+  },
+  "src/routing/routeVisualizationModel.mjs": {
+    "count": 11,
+    "reason": "The 3D and plan views of a route, which have their own scene background."
+  },
+  "src/routing/viewer/RouteViewer3D.js": {
+    "count": 9,
+    "reason": "The 3D and plan views of a route, which have their own scene background."
+  },
+  "src/styles/auth.css": {
+    "count": 19,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/base.css": {
+    "count": 6,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/components.css": {
+    "count": 35,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/context-menu.css": {
+    "count": 1,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/copilot.css": {
+    "count": 8,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/dashboard.css": {
+    "count": 10,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/dissimilar-metals.css": {
+    "count": 29,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/docs.css": {
+    "count": 2,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/ductbank.css": {
+    "count": 38,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/forms.css": {
+    "count": 8,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/groundgrid.css": {
+    "count": 7,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/homepage.css": {
+    "count": 12,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/isometric.css": {
+    "count": 16,
+    "reason": "The 3D and plan views of a route, which have their own scene background."
+  },
+  "src/styles/layout.css": {
+    "count": 7,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/lightningprotection.css": {
+    "count": 26,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/messages.css": {
+    "count": 8,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/modals.css": {
+    "count": 7,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/navigation.css": {
+    "count": 8,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/oneline-a11y.css": {
+    "count": 4,
+    "reason": "The One-Line sheet and its symbols, drawn on white paper in every theme."
+  },
+  "src/styles/oneline.css": {
+    "count": 65,
+    "reason": "The One-Line sheet and its symbols, drawn on white paper in every theme."
+  },
+  "src/styles/panel-schedule.css": {
+    "count": 187,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/result-viz.css": {
+    "count": 2,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/routing.css": {
+    "count": 98,
+    "reason": "The 3D and plan views of a route, which have their own scene background."
+  },
+  "src/styles/scenarioComparison.css": {
+    "count": 14,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/spoolsheets.css": {
+    "count": 49,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/tables.css": {
+    "count": 10,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/tcc.css": {
+    "count": 9,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/tray-fill.css": {
+    "count": 7,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/styles/workflow-core.css": {
+    "count": 1,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "src/tray-fill/expandedCableLabel.mjs": {
+    "count": 1,
+    "reason": "White text on a filled mark whose color is fixed too."
+  },
+  "style.css": {
+    "count": 231,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  },
+  "substationlayout.js": {
+    "count": 1,
+    "reason": "White text on a filled mark whose color is fixed too."
+  },
+  "tour.js": {
+    "count": 2,
+    "reason": "A transparent tint or shadow over the color of the theme."
+  }
+}

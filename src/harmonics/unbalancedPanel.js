@@ -99,8 +99,8 @@ runBtn.addEventListener('click', () => {
 
     const vthdValues = [r.phaseA.vthd, r.phaseB.vthd, r.phaseC.vthd].filter(Number.isFinite);
     const worstVthd = vthdValues.length ? Math.max(...vthdValues) : null;
-    const vthdStyle = worstVthd !== null && worstVthd > r.limit ? 'color:crimson;font-weight:600' : '';
-    const neutralStyle = r.neutral.overload_warning ? 'color:crimson;font-weight:600' : '';
+    const vthdStyle = worstVthd !== null && worstVthd > r.limit ? 'color:var(--color-error);font-weight:600' : '';
+    const neutralStyle = r.neutral.overload_warning ? 'color:var(--color-error);font-weight:600' : '';
 
     let statusParts = [];
     if (r.warning) statusParts.push('⚠ VTHD exceeds screening limit');

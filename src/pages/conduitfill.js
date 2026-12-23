@@ -520,13 +520,5 @@ checkPrereqs([{key:'conduitSchedule',page:'racewayschedule.html',label:'Raceway 
       if (stored) {
         removeItem('conduitFillData');
       }
-      document.querySelectorAll('.helpBtn').forEach(btn=>{
-        btn.addEventListener('click',()=>{
-          const doc=btn.getAttribute('data-doc');
-          if(doc && globalThis.showHelpDoc) showHelpDoc(doc);
-          else if(doc) window.open(doc,'_blank');
-          else showAlertModal('Help', btn.getAttribute('data-help') || '');
-        });
-      });
     });
   

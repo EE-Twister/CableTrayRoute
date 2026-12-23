@@ -29,10 +29,10 @@
       border-left: 4px solid var(--color-border, #ccc);
       min-width: 100px;
     }
-    .equip-kpi-card--pass       { border-left-color: #2e7d32; }
-    .equip-kpi-card--fail       { border-left-color: #c62828; }
-    .equip-kpi-card--incomplete { border-left-color: #616161; }
-    .equip-kpi-card--total      { border-left-color: #0277bd; }
+    .equip-kpi-card--pass       { border-left-color: var(--chart-pass); }
+    .equip-kpi-card--fail       { border-left-color: var(--chart-fail); }
+    .equip-kpi-card--incomplete { border-left-color: var(--chart-na); }
+    .equip-kpi-card--total      { border-left-color: var(--chart-1); }
     .equip-kpi-label { display: block; font-size: 0.78rem; color: var(--color-muted, #666); margin-bottom: 0.25rem; }
     .equip-kpi-value { display: block; font-size: 1.6rem; font-weight: 700; line-height: 1; }
 
@@ -54,9 +54,9 @@
       text-transform: uppercase;
       letter-spacing: 0.03em;
     }
-    .status-badge--pass       { background: #e8f5e9; color: #2e7d32; }
-    .status-badge--fail       { background: #ffebee; color: #c62828; }
-    .status-badge--incomplete { background: #f5f5f5; color: #616161; }
+    .status-badge--pass       { background: var(--success-bg); color: var(--success-text); }
+    .status-badge--fail       { background: var(--error-bg); color: var(--error-text); }
+    .status-badge--incomplete { background: var(--status-na-bg); color: var(--status-na-text); }
 
     .equip-notes { white-space: normal; min-width: 180px; max-width: 360px; font-size: 0.82rem; color: var(--color-muted, #666); }
     .equip-empty { text-align: center; padding: 2.5rem; color: var(--color-muted, #666); }
@@ -75,7 +75,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -95,8 +95,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -136,6 +136,16 @@
       <header class="page-header">
         <h1>Equipment Evaluation</h1>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Interrupting and withstand ratings on the One-Line, and a current Short Circuit result.</dd></div>
+          <div><dt>What you get</dt><dd>Rating, fault current and margin for each device, with pass, fail or incomplete.</dd></div>
+          <div><dt>What it means</dt><dd>A negative margin is equipment that is not rated for its place. Incomplete means that a rating or a result is missing, so it is not a pass.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>About This Study</summary>

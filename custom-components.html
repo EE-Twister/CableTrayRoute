@@ -20,7 +20,7 @@
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
-  <!-- page-shell {"compact":false,"help":false,"project":"none"} -->
+  <!-- page-shell {"compact": false, "project": "none"} -->
   <nav class="top-nav" aria-label="Primary">
     <button id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation" aria-controls="nav-links" aria-expanded="false" title="Toggle navigation">
       <img src="icons/toolbar/grid.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
@@ -29,7 +29,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -48,6 +48,10 @@
         <option value="metric">Metric</option>
       </select>
     </label>
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>Site Help</span>
+    </button>
   </div>
   <!-- /page-shell -->
   <div class="container">
@@ -56,6 +60,16 @@
         <h1>Custom Components</h1>
         <p>Create reusable palette entries that load directly into the One-Line diagram.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>A name, the kind of component, its symbol, where it connects and its default properties.</dd></div>
+          <div><dt>What you get</dt><dd>A new item in the One-Line palette.</dd></div>
+          <div><dt>What it means</dt><dd>It is saved in this browser. Studies treat it as the type you choose, so choose the type that behaves like it.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
       <section class="card component-builder-card">
         <h2>Create or Edit Component</h2>
         <p class="muted">Saved components are stored in this browser and appear under the appropriate palette category.</p>

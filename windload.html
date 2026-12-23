@@ -31,7 +31,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -51,8 +51,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -93,6 +93,16 @@
         <h1>Wind Load</h1>
         <p class="page-subtitle">Calculate wind pressure and side force on outdoor cable tray per ASCE 7-22.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Basic wind speed from the ASCE 7 Hazard Tool, the exposure category, the height, the tray width, its covers and the support span.</dd></div>
+          <div><dt>What you get</dt><dd>Design wind pressure and the side force per foot and on each support.</dd></div>
+          <div><dt>What it means</dt><dd>The side force is what the support and its bracing must resist. Speed counts most, because the force grows with its square. Tray height, covers and a longer span raise it too.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
@@ -124,7 +134,7 @@
         <p>Citations:
           <a href="docs/standards.html">ASCE 7-22 §26 and §29</a>,
           NEMA VE 1-2017, NEMA VE 2-2006.
-          See <a href="docs/wind-load.md">Wind Load Assumptions</a> for construction and cover handling.
+          See <a href="docs/guide.html?doc=wind-load">Wind Load Assumptions</a> for construction and cover handling.
         </p>
         <p>See also:
           <a href="supportspan.html">Support Span</a>,
@@ -325,7 +335,7 @@
       </fieldset>
 
       <div id="controls">
-        <button id="calc-btn" type="button">Calculate Wind Load</button>
+        <button class="btn primary-btn" id="calc-btn" type="button">Calculate Wind Load</button>
       </div>
 
       <div id="results" role="region" aria-live="polite" aria-label="Wind load results" data-study-result="windLoad"></div>

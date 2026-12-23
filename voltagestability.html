@@ -31,7 +31,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -45,8 +45,8 @@
       </select>
     </label>
     <label><input type="checkbox" id="compact-toggle" aria-label="Enable compact table mode"> Compact Mode</label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -79,6 +79,16 @@
         <h1>Voltage Stability</h1>
         <p class="page-subtitle">Sweep P-V and Q-V to see how the bus voltages respond to more load.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Buses with load, generation and shunts, branches with impedance, and how far to raise the load.</dd></div>
+          <div><dt>What you get</dt><dd>Bus voltage against load up to the last point that solves, and voltage against reactive power at one bus.</dd></div>
+          <div><dt>What it means</dt><dd>The distance between today’s load and the last solved point is the margin. A steep curve near today’s load means that a little more load can pull the voltage down fast.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
       <div class="alert warning"><strong>Screening only.</strong> This sequential Newton-Raphson sweep does not implement continuation power flow and cannot establish a physical P-V/Q-V nose, voltage-collapse point, or compliance margin.</div>
 
       <details class="method-panel">

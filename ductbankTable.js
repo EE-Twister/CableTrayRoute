@@ -1191,7 +1191,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
     }
     if(cableSummary){
       cableSummary.textContent=`Total Cable Area: ${cableArea.toFixed(2)} in², Fill: ${fill.toFixed(1)}%`;
-      cableSummary.style.color=fill>40?'red':'';
+      cableSummary.style.color=fill>40?'var(--color-error)':'';
     }
   }
 

@@ -7,6 +7,7 @@ import {
 } from '../../analysis/emf.mjs';
 import { showAlertModal } from '../components/modal.js';
 import { recalculateOnInput } from '../components/resultFreshness.js';
+import { drawToFit } from '../components/drawToFit.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -188,9 +189,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const occLimit = frequencyHz === 50 ? ICNIRP_LIMITS.occupational_50hz : ICNIRP_LIMITS.occupational_60hz;
     const gpLimit = frequencyHz === 50 ? ICNIRP_LIMITS.general_public_50hz : ICNIRP_LIMITS.general_public_60hz;
 
-    const svg = document.getElementById('emf-chart');
-    while (svg.firstChild && svg.firstChild.nodeName !== 'title') svg.removeChild(svg.firstChild);
+    drawToFit(document.getElementById('emf-chart'), () => drawProfile(profile, occLimit, gpLimit));
+  }
 
+  function drawProfile(profile, occLimit, gpLimit) {
+    const svg = document.getElementById('emf-chart');
     const W = parseInt(svg.getAttribute('width'), 10) || 680;
     const H = parseInt(svg.getAttribute('height'), 10) || 320;
     const m = { top: 20, right: 30, bottom: 45, left: 65 };
@@ -270,18 +273,18 @@ document.addEventListener('DOMContentLoaded', () => {
       const txt = document.createElementNS(ns, 'text');
       txt.setAttribute('x', m.left + iW - 4); txt.setAttribute('y', y - 4);
       txt.setAttribute('text-anchor', 'end'); txt.setAttribute('font-size', '10');
-      txt.setAttribute('fill', color); txt.textContent = label;
+      txt.setAttribute('fill', 'currentColor'); txt.textContent = label;
       g.appendChild(txt);
     }
-    limitLine(gpLimit, '#ff5722', `GP ${gpLimit} µT`);
-    limitLine(occLimit, '#ff9800', `Occ ${occLimit} µT`);
+    limitLine(gpLimit, 'var(--chart-fail)', `GP ${gpLimit} µT`);
+    limitLine(occLimit, 'var(--chart-warn)', `Occ ${occLimit} µT`);
 
     // Field curve
     const points = profile.map((p, i) => `${xScale(distancesIn[i])},${yScale(p.bRms_uT)}`).join(' ');
     const polyline = document.createElementNS(ns, 'polyline');
     polyline.setAttribute('points', points);
     polyline.setAttribute('fill', 'none');
-    polyline.setAttribute('stroke', 'steelblue');
+    polyline.setAttribute('stroke', 'var(--chart-1)');
     polyline.setAttribute('stroke-width', '2');
     g.appendChild(polyline);
 

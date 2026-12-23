@@ -152,7 +152,7 @@
 .spoolsheets-page .spool-view-preset.is-active {
   border-color: var(--primary-color, #2563eb);
   background: color-mix(in srgb, var(--primary-color, #2563eb) 12%, var(--card-bg, #ffffff));
-  color: var(--color-heading-accent, var(--primary-color));
+  color: var(--color-accent-strong);
 }
 
 .spoolsheets-page .spool-view-preset:disabled {
@@ -237,7 +237,7 @@
 .spoolsheets-page .spool-view-btn[aria-pressed="true"] {
   border-color: var(--primary-color, #2563eb);
   background: color-mix(in srgb, var(--primary-color, #2563eb) 12%, var(--card-bg, #ffffff));
-  color: var(--color-heading-accent, var(--primary-color));
+  color: var(--color-accent-strong);
 }
 
 .spoolsheets-page .spool-view-btn:disabled {
@@ -301,7 +301,7 @@
 .spoolsheets-page .spool-warning-list {
   margin: .5rem 0 0;
   padding-left: 1rem;
-  color: #92400e;
+  color: var(--warning-text);
 }
 
 .spoolsheets-page .spool-kpi-grid {
@@ -326,12 +326,12 @@
 
 .spoolsheets-page .spool-constraint-card.has-warnings {
   border-color: #d97706;
-  background: #fffbeb;
+  background: var(--warning-bg);
 }
 
 .spoolsheets-page .spool-constraint-card.is-clear {
   border-color: #0f766e;
-  background: #ecfdf5;
+  background: var(--success-bg);
 }
 
 .spoolsheets-page .spool-constraint-card strong,
@@ -356,7 +356,7 @@
   padding: .5rem .6rem;
   border: 1px solid rgba(100, 116, 139, .24);
   border-radius: 6px;
-  background: rgba(255, 255, 255, .72);
+  background: color-mix(in srgb, var(--color-surface-strong) 72%, transparent);
 }
 
 .spoolsheets-page .spool-constraint-item.is-warning {
@@ -401,11 +401,11 @@
 }
 
 .spoolsheets-page .is-positive {
-  color: #047857 !important;
+  color: var(--success-text) !important;
 }
 
 .spoolsheets-page .is-negative {
-  color: #b91c1c !important;
+  color: var(--error-text) !important;
 }
 
 .spoolsheets-page .is-muted {
@@ -545,7 +545,7 @@
 }
 
 .spoolsheets-page .spool-elevation-row rect {
-  fill: rgba(255, 255, 255, .72);
+  fill: color-mix(in srgb, var(--color-surface-strong) 72%, transparent);
   stroke: rgba(100, 116, 139, .32);
 }
 
@@ -667,7 +667,7 @@
 
 .spoolsheets-page .spool-split-note {
   margin: .5rem 0 0;
-  color: #92400e;
+  color: var(--warning-text);
   font-size: .78rem;
   font-weight: 700;
 }
@@ -747,8 +747,8 @@
 .spoolsheets-page .spool-detail-alerts li,
 .spoolsheets-page .spool-shop-alerts li {
   border-color: #d97706;
-  background: #fffbeb;
-  color: #78350f;
+  background: var(--warning-bg);
+  color: var(--warning-text);
   font-size: .8rem;
   font-weight: 700;
 }
@@ -867,8 +867,8 @@
   padding: .85rem;
   border: 1px solid #d97706;
   border-radius: 8px;
-  background: #fffbeb;
-  color: #78350f;
+  background: var(--warning-bg);
+  color: var(--warning-text);
 }
 
 .spoolsheets-page .spool-output-pending strong {
@@ -890,7 +890,7 @@
 .spoolsheets-page .spool-summary-table tbody tr.is-selected {
   outline: 2px solid #0f766e;
   outline-offset: -2px;
-  background: color-mix(in srgb, #ccfbf1 58%, transparent);
+  background: var(--success-bg);
 }
 
 .spoolsheets-page .spool-detail-card {
@@ -942,7 +942,7 @@
 }
 
 .spoolsheets-page .procurement-reel-header strong {
-  color: #0f766e;
+  color: var(--success-text);
 }
 
 .spoolsheets-page .procurement-util-bar {

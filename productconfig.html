@@ -52,7 +52,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -72,8 +72,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -122,6 +122,16 @@
         <h1>Product Configurator</h1>
         <p class="page-subtitle">Choose a cable tray type, NEMA load class, material and finish for the job.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Cable weight, support span, cable area, the environment and the kind of cable.</dd></div>
+          <div><dt>What you get</dt><dd>A tray type, NEMA load class, width, depth, material and finish, with the reason for each.</dd></div>
+          <div><dt>What it means</dt><dd>It is a specification to start from. Confirm it against a maker’s catalog, since classes and sizes in stock differ.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; References</summary>
@@ -284,7 +294,7 @@
         </fieldset>
 
         <div id="controls">
-          <button id="configure-btn" type="button">Configure Tray</button>
+          <button class="btn primary-btn" id="configure-btn" type="button">Configure Tray</button>
         </div>
       </section>
 

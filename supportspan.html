@@ -33,7 +33,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -53,8 +53,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -88,6 +88,16 @@
         <h1>Support Span</h1>
         <p class="page-subtitle">Find the longest support spacing a cable tray can take at its load.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>The NEMA load class of the tray and the weight of the cables per foot, or the list of cables.</dd></div>
+          <div><dt>What you get</dt><dd>The longest support spacing that the tray can take at this load.</dd></div>
+          <div><dt>What it means</dt><dd>The span is never more than the rated span of the class, even when the tray is lightly loaded. Wind, snow and a person’s weight are not in it.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
@@ -201,7 +211,7 @@
         </fieldset>
 
         <div id="controls">
-          <button id="calcBtn" type="button">Calculate Span</button>
+          <button class="btn primary-btn" id="calcBtn" type="button">Calculate Span</button>
         </div>
 
         <div id="results" role="region" aria-live="polite" aria-label="Span results" data-study-result="supportSpan"></div>

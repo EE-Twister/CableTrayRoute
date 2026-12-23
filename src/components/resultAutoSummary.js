@@ -10,7 +10,7 @@ function bodyRows(table) {
 }
 
 function anchorFor(table) {
-  return table.closest('.table-scroll, .table-scroll-container, .table-scroll-wrapper') || table;
+  return table.closest('.table-box, .table-scroll, .table-scroll-container, .table-scroll-wrapper') || table;
 }
 
 function enhanceTable(table) {

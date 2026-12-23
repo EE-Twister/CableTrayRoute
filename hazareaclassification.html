@@ -31,7 +31,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -45,8 +45,8 @@
       </select>
     </label>
     <label><input type="checkbox" id="compact-toggle" aria-label="Enable compact table mode"> Compact Mode</label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -88,6 +88,16 @@
         <h1>Hazardous Area Classification</h1>
         <p>Define classified areas (NEC 500–505 Class/Division or IEC 60079 Zone), assign Ex-rated equipment, and verify protection-type and T-class compatibility per NEC Article 500 and IEC 60079-0.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>The classified areas with class, zone or division, group and T-class, and the equipment with its protection type and T-rating.</dd></div>
+          <div><dt>What you get</dt><dd>A plan of the areas and a check of each item against the area it stands in.</dd></div>
+          <div><dt>What it means</dt><dd>Fail means that the item may not be installed there. Incomplete or a warning means that data is missing, so ask for the certificate.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Standards</summary>
@@ -190,7 +200,7 @@
         </section>
 
         <div class="action-row" style="margin:1.5rem 0; display:flex; gap:.75rem; flex-wrap:wrap">
-          <button type="button" id="run-study-btn" class="btn btn--primary">Run Classification Check</button>
+          <button type="button" id="run-study-btn" class="btn btn--primary primary-btn">Run Classification Check</button>
           <button type="button" id="export-csv-btn" class="btn" disabled aria-disabled="true">Export CSV</button>
         </div>
 

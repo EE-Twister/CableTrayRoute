@@ -47,7 +47,7 @@
         <!-- Populated dynamically by navigation.js -->
       </div>
       <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-        <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+        <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       </button>
     </nav>
 
@@ -67,8 +67,8 @@
           <option value="metric">Metric</option>
         </select>
       </label>
-      <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-        <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+        <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
         <span>Site Help</span>
       </button>
       <button id="new-project-btn" title="Start a new project">
@@ -286,6 +286,16 @@
                 <p>Validate routing inputs, calculate cable paths, and review why each route was selected.</p>
                 <button id="route-mode-toggle" class="btn route-mode-toggle" type="button" hidden>Edit setup</button>
             </header>
+            <!-- page-help -->
+            <details id="page-help" class="page-help">
+              <summary>How to use this page</summary>
+              <dl class="page-help__lines">
+                <div><dt>What to enter</dt><dd>Trays, conduits and ductbanks with coordinates, and cables with a start and an end point. All of them can come from the project.</dd></div>
+                <div><dt>What you get</dt><dd>The path of each cable, its length, the raceways it uses and how full they become, in a table and in 3D.</dd></div>
+                <div><dt>What it means</dt><dd>Failed means that no raceway with room and the right cable group reaches the end. A field length is the part outside any raceway: add a raceway if it is long.</dd></div>
+              </dl>
+            </details>
+            <!-- /page-help -->
             <details class="method-panel">
                 <summary>Method &amp; Assumptions</summary>
                 <p>Each cable, largest first, takes the path with the lowest cost C = &Sigma; w_i (Dijkstra), given the room left by the cables before it.</p>

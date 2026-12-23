@@ -52,15 +52,11 @@ select[aria-invalid="true"] {
     background: color-mix(in srgb, var(--error-bg, #f8d7da) 20%, transparent);
 }
 
-/* Native CSS validation — only show after user interaction */
-input:invalid:not(:placeholder-shown):not(:focus),
-select:invalid:not(:focus) {
+/* Native validation: marked after the field was edited, never on a default or an empty box. */
+input:user-invalid:not(:focus),
+select:user-invalid:not(:focus) {
     border-color: var(--color-error, #dc3545);
     background: color-mix(in srgb, var(--error-bg, #f8d7da) 15%, transparent);
-}
-
-input:valid:not(:placeholder-shown) {
-    border-color: var(--color-success, #28a745);
 }
 
 .manufacturer-input,
@@ -96,32 +92,54 @@ input:valid:not(:placeholder-shown) {
     display: block;
 }
 
-button, .primary-btn {
+/* One main button a page: .primary-btn (or .btn-primary), filled. Every other
+   button in the page body is quiet, so the main one is found at a glance.
+   docs/ui-look.md has the rules. */
+button, .primary-btn, .btn-primary {
     background-color: var(--button-bg);
     color: var(--button-text);
     padding: var(--button-padding);
     margin: var(--button-margin);
     min-height: 2.5rem;
     border: 1px solid var(--button-bg);
-    border-radius: 4px;
+    border-radius: var(--control-radius);
     cursor: pointer;
     font-size: 0.9rem;
     transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
 }
-/* Dark mode: the light teal --primary-color is right for text but gives white
-   button labels only 3:1, so the primary button fill is a darker teal. */
-body.dark-mode .primary-btn {
-    background-color: #0e7490;
-    border-color: #0e7490;
+main button,
+:where(main .btn) {
+    background: var(--button-quiet-bg);
+    color: var(--button-quiet-text);
+    border: 1px solid var(--button-quiet-border);
 }
-@media (prefers-color-scheme: dark) {
-    body:not(.theme-light):not(.theme-high-contrast) .primary-btn {
-        background-color: #0e7490;
-        border-color: #0e7490;
-    }
+main button:where(:hover),
+:where(main .btn:hover) {
+    background: color-mix(in srgb, var(--color-primary) 10%, var(--button-quiet-bg));
+    border-color: var(--color-primary);
+    box-shadow: none;
 }
-button:hover, .primary-btn:hover {
+/* The chosen one of a row of tabs or view buttons: tinted, bold and underlined, never by color alone. */
+main button:where([aria-pressed="true"], [aria-selected="true"], [aria-current]:not([aria-current="false"]), .active, .is-active) {
+    background: color-mix(in srgb, var(--color-primary) 16%, var(--button-quiet-bg));
+    border-color: var(--color-primary);
+    color: var(--color-accent-strong);
+    font-weight: 700;
+    box-shadow: inset 0 -3px 0 var(--color-primary);
+}
+button:where(:not(main *)):hover {
     background-color: var(--button-hover-bg);
+}
+.primary-btn,
+.btn-primary {
+    background: var(--button-bg);
+    border-color: var(--button-bg);
+    color: var(--button-text);
+}
+.primary-btn:hover,
+.btn-primary:hover {
+    background: var(--button-hover-bg);
+    border-color: var(--button-hover-bg);
 }
 button:focus-visible, .primary-btn:focus-visible {
     outline: 2px solid var(--focus-ring-color);
@@ -246,11 +264,22 @@ body.compact-mode #palette button .palette-icon {
     background-color: var(--button-hover-bg, #0056b3);
 }
 
-.primary-btn {
-    background-color: var(--primary-color);
-    font-size: 1.1rem;
-    width: 100%;
-    padding: 12px;
+/* Same height as its neighbors; it stands out by its fill. */
+.primary-btn,
+.btn-primary {
+    min-height: 2.75rem;
+    padding: 0.55rem 1.15rem;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+/* The row that holds a page's main button: right under the inputs, main button first. */
+.main-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-block: var(--space-4);
 }
 
 /* Next-action banners (workflow-core.css, layout layer) hold link-buttons.
@@ -277,10 +306,6 @@ body.compact-mode #palette button .palette-icon {
 .secondary-btn:hover {
     background-color: color-mix(in srgb, var(--secondary-color) 80%, var(--text-color));
 }
-.primary-btn:hover {
-    background-color: var(--button-hover-bg, #0056b3);
-}
-
 .add-row-btn {
     width: auto;
 }
@@ -567,24 +592,15 @@ body.compact-mode #palette button .palette-icon {
     left: auto;
 }
 
-.btn-accent {
-    background: #0f766e;
-    border-color: #0f766e;
-    color: #ffffff;
-}
-
+.btn-accent,
+.btn-accent:hover,
+.btn-accent:focus,
 .cable-toolbar .btn-accent.toolbar-btn,
 .cable-toolbar .btn-accent.toolbar-btn:hover,
 .cable-toolbar .btn-accent.toolbar-btn:focus {
-    background: #0f766e;
-    border-color: #0f766e;
-    color: #ffffff;
-}
-
-.btn-accent:hover,
-.btn-accent:focus {
-    background: #115e59;
-    border-color: #115e59;
+    background: var(--button-bg);
+    border-color: var(--button-bg);
+    color: var(--button-text);
 }
 
 body.dark-mode .toolbar-btn .control-icon {
@@ -850,7 +866,7 @@ body.dark-mode .btn-accent.toolbar-btn .control-icon {
 details {
     margin-bottom: 1rem;
 }
-details > summary {
+details > summary:not(.btn) {
     cursor: pointer;
     font-weight: bold;
     color: var(--color-heading-accent, var(--primary-color));
