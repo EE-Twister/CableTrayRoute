@@ -499,6 +499,7 @@ export function initCpLayoutCanvas({
 
     const attenuationValue = toNumber(attenuationRows[index]?.value ?? distributionSegments[index]?.attenuationFactor, 1);
     const demandRatio = toNumber(conservativeDemand[index]?.passMetricValue, 1);
+    const potentialKnown = conservativePotential.length > 0 || Number.isFinite(assessment.measuredInstantOffPotentialMv);
     const potentialMv = toNumber(conservativePotential[index]?.value, toNumber(assessment.measuredInstantOffPotentialMv, -850));
 
     const demandLimit = toNumber(thresholdBands?.currentDemandRatio?.passWhenLessThanOrEqual, 1);
@@ -550,7 +551,7 @@ export function initCpLayoutCanvas({
       lowSafetyMargin,
       demandRatio: roundTo(demandRatio, 3),
       attenuationValue: roundTo(attenuationValue, 3),
-      potentialMv: roundTo(potentialMv, 1),
+      potentialMv: potentialKnown ? roundTo(potentialMv, 1) : null,
       interferenceScore: roundTo(interferenceScore, 2),
       assumptions: {
         thresholdDemandRatio: demandLimit,
@@ -590,7 +591,7 @@ export function initCpLayoutCanvas({
       <ul>
         <li>Demand ratio: ${segmentAssessment.demandRatio} (limit ≤ ${segmentAssessment.assumptions.thresholdDemandRatio}).</li>
         <li>Attenuation factor: ${segmentAssessment.attenuationValue} (limit ≤ ${segmentAssessment.assumptions.thresholdAttenuation}).</li>
-        <li>Estimated instant-off potential: ${segmentAssessment.potentialMv} mV (limit ≤ ${segmentAssessment.assumptions.thresholdPotentialMv} mV).</li>
+        <li>Estimated instant-off potential: ${segmentAssessment.potentialMv === null ? 'not entered' : `${segmentAssessment.potentialMv} mV`} (limit ≤ ${segmentAssessment.assumptions.thresholdPotentialMv} mV).</li>
         <li>Interference score contribution: ${segmentAssessment.interferenceScore} / 20.</li>
         <li>Safety margin status: ${segmentAssessment.lowSafetyMargin ? 'Low safety margin flagged.' : 'Safety margin within preferred range.'}</li>
       </ul>

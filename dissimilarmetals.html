@@ -96,7 +96,7 @@
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>The two metals, the environment, how often the joint is wet, both exposed areas and how well they are isolated.</dd></div>
-          <div><dt>What you get</dt><dd>The driving voltage between the metals, a relative risk and what lowers it.</dd></div>
+          <div><dt>What you get</dt><dd>Which metal corrodes first, how long the allowance lasts by estimate, and how much each kind of isolation adds.</dd></div>
           <div><dt>What it means</dt><dd>A small anode beside a large cathode is the worst case. The risk ranks one joint against another and does not predict a corrosion rate.</dd></div>
         </dl>
       </details>
@@ -134,6 +134,8 @@
               <option value="stainless304Passive" selected>Stainless steel 304 (passive)</option>
             </select>
           </div>
+          <div id="metal-scale" class="metal-scale"></div>
+          <p class="field-hint">The shaded part shows how far from the first metal the other one may stand.</p>
           <details class="corrosion-inline-note">
             <summary>Metal role note</summary>
             <p>The tool identifies the anodic member automatically from galvanic potential. The metal lists include tray metals, base metals, lug platings, terminal platings, and hardware alloys.</p>
@@ -165,23 +167,23 @@
           </div>
           <div class="field-row">
             <label for="anode-area" id="anode-area-label">Estimated anodic exposed area (cm²)</label>
-            <input type="number" id="anode-area" min="1" step="1" value="120" required>
+            <input type="number" id="anode-area" data-base-unit="cm2" min="1" step="1" value="120" required>
           </div>
           <div class="field-row">
             <label for="cathode-area" id="cathode-area-label">Estimated cathodic exposed area (cm²)</label>
-            <input type="number" id="cathode-area" min="1" step="1" value="300" required>
+            <input type="number" id="cathode-area" data-base-unit="cm2" min="1" step="1" value="300" required>
           </div>
-          <p class="field-hint" id="area-role-hint">Role is auto-detected from the selected pair.</p>
+          <p class="field-hint" id="area-role-hint">Which metal corrodes first follows from the pair.</p>
           <div class="field-row">
             <label for="temperature-c">Operating temperature (°C)</label>
-            <input type="number" id="temperature-c" min="-40" max="120" step="1" value="30" required>
+            <input type="number" id="temperature-c" data-base-unit="degC" min="-40" max="120" step="1" value="30" required>
           </div>
         </fieldset>
 
         <fieldset class="corrosion-input-section">
           <legend><span>3</span><strong>Protection Inputs</strong></legend>
           <div class="field-row">
-            <label for="isolation-quality">Electrical isolation quality</label>
+            <label for="isolation-quality">Electrical isolation</label>
             <select id="isolation-quality" required>
               <option value="none">None</option>
               <option value="basic" selected>Basic washers/sleeves</option>
@@ -190,15 +192,15 @@
           </div>
           <div class="field-row">
             <label for="corrosion-allowance">Available corrosion allowance (mm)</label>
-            <input type="number" id="corrosion-allowance" min="0.1" step="0.1" value="1.5" required>
+            <input type="number" id="corrosion-allowance" data-base-unit="mm" min="0.1" step="0.1" value="1.5" required>
           </div>
           <div class="field-row">
             <label for="initial-thickness">Initial component thickness (mm, optional)</label>
-            <input type="number" id="initial-thickness" min="0.1" step="0.1" placeholder="Optional">
+            <input type="number" id="initial-thickness" data-base-unit="mm" min="0.1" step="0.1" placeholder="Optional">
           </div>
           <div class="field-row">
             <label for="minimum-thickness">Minimum acceptable thickness (mm, optional)</label>
-            <input type="number" id="minimum-thickness" min="0" step="0.1" placeholder="Optional">
+            <input type="number" id="minimum-thickness" data-base-unit="mm" min="0" step="0.1" placeholder="Optional">
           </div>
           <p class="field-hint">Optional: adds remaining-thickness projection.</p>
         </fieldset>
@@ -226,19 +228,19 @@ Heuristic rate = relative planning model for comparing exposure and mitigation c
               <p class="corrosion-timeline-kicker">Reference</p>
               <h2 id="reference-heading">Interpretation Guide</h2>
             </div>
+            <p class="field-hint" data-units-skip>Estimated corrosion rate, mm per year</p>
             <ol class="corrosion-severity-scale" aria-label="Corrosion severity guide">
-              <li><span>&lt; 0.01</span><strong>Negligible</strong></li>
-              <li><span>0.01 ≤ r &lt; 0.05</span><strong>Low</strong></li>
-              <li><span>0.05 ≤ r &lt; 0.20</span><strong>Moderate</strong></li>
-              <li><span>0.20 ≤ r &lt; 0.50</span><strong>High</strong></li>
-              <li><span>≥ 0.50</span><strong>Severe</strong></li>
+              <li><span>below 0.01</span><strong>Negligible</strong></li>
+              <li><span>0.01 to 0.05</span><strong>Low</strong></li>
+              <li><span>0.05 to 0.20</span><strong>Moderate</strong></li>
+              <li><span>0.20 to 0.50</span><strong>High</strong></li>
+              <li><span>0.50 and more</span><strong>Severe</strong></li>
             </ol>
           </section>
         </aside>
       </section>
 
-      <div id="calc-errors" class="alert-error" hidden role="alert"></div>
-      <div id="results" role="region" aria-live="polite" aria-label="Dissimilar metals assessment results"></div>
+      <div id="results" data-units-text="mm" role="region" aria-live="polite" aria-label="Dissimilar metals assessment results"></div>
     </main>
   </div>
 

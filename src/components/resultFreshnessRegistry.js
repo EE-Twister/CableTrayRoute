@@ -43,9 +43,9 @@ const RESULT_SCOPES = Object.freeze({
   'cablethermalenv.html': form('ctenv-form', { regions: ['ctenv-results'], run: ['ctenv-run-btn'] }),
 
   // Studies whose inputs are spread over the page.
-  'bessHazard.html': page(['calculate-btn'], { companions: ['warnings-panel'] }),
+  'bessHazard.html': page(['calculate-btn']),
   'busdust.html': page(['calculate-btn'], { companions: ['warnings-panel'] }),
-  'lighting.html': page(['calculate-btn'], { companions: ['warnings-panel'] }),
+  'lighting.html': page(['calculate-btn']),
   'sustainability.html': page(['calculate-btn']),
   'reliability.html': page(['run-btn'], { companions: ['chart-container'], ignore: ['reliability-notes'] }),
   'transientstability.html': page(['calc-btn', 'cct-btn'], { companions: ['plot-container'] }),
@@ -53,10 +53,10 @@ const RESULT_SCOPES = Object.freeze({
     regions: ['motorstart-results'], companions: ['motorstart-chart', 'motorstart-readiness'],
   }),
   'cybercompliance.html': page(['run-cyber-study-btn'], {
-    inputs: '#cyber-assets', regions: ['cyber-results-body'], companions: ['cyber-summary'], noted: ['cyber-summary'],
+    inputs: '#cyber-assets', regions: ['cyber-output'], companions: ['cyber-summary'], noted: ['cyber-summary'],
   }),
-  'hazareaclassification.html': page(['run-study-btn', 'check-equip-btn'], {
-    regions: ['area-results', 'equipment-results'], companions: ['warnings-panel'],
+  'hazareaclassification.html': page(['run-study-btn'], {
+    regions: ['equipment-results', 'area-results'], companions: ['warnings-panel'],
   }),
 
   // Pages with several calculations.

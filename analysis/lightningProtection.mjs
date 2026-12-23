@@ -1012,7 +1012,7 @@ export function runLightningProtection(config = {}) {
 
   const warnings = [];
   if (lpl.required) {
-    warnings.push(`Direct strikes Nd = ${nd.toExponential(2)}/yr exceed the tolerable ${nc.toExponential(2)}/yr — install an LPS class ${lpl.level} (${lpl.note}).`);
+    warnings.push(`The ${Number(nd.toPrecision(2))} expected strikes a year are more than the ${Number(nc.toPrecision(3))} accepted. Install a lightning protection system of class ${lpl.level}. ${lpl.note}`);
   }
   if (lpl.required && mastProtectiveRadius <= 0) {
     warnings.push(protectionMethod === 'roof-array'
