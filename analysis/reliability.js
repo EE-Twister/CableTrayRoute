@@ -335,7 +335,6 @@ export function runReliability(components = [], options = {}) {
   const loadNodeIds = new Set(diagramComponents
     .filter(component => LOAD_TYPES.has(`${component.type || ''}`.toLowerCase()))
     .map(component => component.id));
-  const baseProduct = Object.values(availabilityMap).reduce((product, value) => product * value.p, 1) || 1;
   const n1Failures = [];
   const n2Failures = [];
   const n1Impacts = [];
@@ -366,9 +365,9 @@ export function runReliability(components = [], options = {}) {
         n1Failures.push(component.id);
         n1FailureDetails[component.id] = { isolatedLoads: impacted.map(point => point.id) };
       }
-      const componentAvailability = availabilityMap[component.id] || { p: 1, q: 0 };
-      const probability = (componentAvailability.q / Math.max(componentAvailability.p, 1e-12))
-        * baseProduct;
+      // The share of the time that this item is out, whatever the rest of the drawing does. Adding the items in series
+      // (U = sum of rate x repair time) counts the rare overlap of two twice, so the total is never too low.
+      const probability = availabilityMap[component.id]?.q || 0;
       n1Impacts.push(impactRecord([component.id], impacted, probability, componentStats));
     });
 
@@ -390,11 +389,7 @@ export function runReliability(components = [], options = {}) {
         if (!impacted.length) continue;
         const pairId = `${firstId} + ${secondId}`;
         n2Failures.push(pairId);
-        const firstAvailability = availabilityMap[firstId] || { p: 1, q: 0 };
-        const secondAvailability = availabilityMap[secondId] || { p: 1, q: 0 };
-        const probability = (firstAvailability.q / Math.max(firstAvailability.p, 1e-12))
-          * (secondAvailability.q / Math.max(secondAvailability.p, 1e-12))
-          * baseProduct;
+        const probability = (availabilityMap[firstId]?.q || 0) * (availabilityMap[secondId]?.q || 0);
         n2Impacts.push(impactRecord([firstId, secondId], impacted, probability, componentStats));
       }
     }
