@@ -99,7 +99,7 @@ describe('One-Line short-circuit parity', () => {
     assert.ok(standalone.load_bus.threePhaseKA < standalone.source.threePhaseKA);
   });
 
-  // Two 800 kVA, 4%, 400 V transformers, one per bus. IEC gives 30.3 kA per bus and ANSI 29.5 kA, so a Transfer
+  // Two 800 kVA, 4%, 400 V transformers, one per bus. IEC gives 30.2 kA per bus and ANSI 29.5 kA, so a Transfer
   // Study that is not told the method differs from the Short Circuit study of the same drawing.
   it('the Transfer Study starts from the Short Circuit result, in the method of the project', async () => {
     const xfmr = (id, to) => ({ id, type: 'transformer', tag: id, kva: 800, percent_z: 4, xr_ratio: 6, voltage_primary: 20, voltage_secondary: 0.4, connections: [{ target: to, sourcePort: 1 }] });
@@ -124,6 +124,6 @@ describe('One-Line short-circuit parity', () => {
       for (const id of ['HV', 'A', 'B']) assert.equal(first[id].kA, governingFault(shortCircuit[id]).kA, `${method} ${id}`);
       busA[method] = shortCircuit.A.threePhaseKA;
     }
-    assert.ok(Math.abs(busA.IEC - 30.3) < 0.05 && Math.abs(busA.ANSI - 29.5) < 0.05, JSON.stringify(busA));
+    assert.ok(Math.abs(busA.IEC - 30.24) < 0.05 && Math.abs(busA.ANSI - 29.5) < 0.05, JSON.stringify(busA));
   });
 });

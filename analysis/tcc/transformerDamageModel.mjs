@@ -18,7 +18,10 @@ const LIQUID_THERMAL = Object.freeze([[2, 1800], [3, 300], [4.75, 60], [6.3, 30]
 const DRY_THERMAL = Object.freeze([[3.5, 100], [11.2, 10], [25, 2]]);
 const THERMAL_I2T = 1250;
 const MECHANICAL_SECONDS = 2;
-/** Prefault voltage factor of an ANSI Short Circuit result; an IEC result carries its own c factor. */
+/**
+ * Prefault voltage factor of an ANSI Short Circuit result. An IEC result needs none: the grid's impedance has the same
+ * c factor in it as the voltage, so the fault level is the one that was declared.
+ */
 const ANSI_PREFAULT_FACTOR = 1.05;
 
 /** @param {number} kva @param {number} phases */
@@ -83,7 +86,7 @@ export function transformerSourcePercentZ(result, kva) {
   const kv = Number(feed?.prefaultKV);
   const kA = Number(feed?.threePhaseKA);
   if (!(kv > 0 && kA > 0 && kva > 0)) return null;
-  const voltageFactor = Number(feed.cFactor) > 0 ? Number(feed.cFactor) : ANSI_PREFAULT_FACTOR;
+  const voltageFactor = Number(feed.cFactor) > 0 ? 1 : ANSI_PREFAULT_FACTOR;
   return (100 * voltageFactor * kva) / (Math.sqrt(3) * kv * kA * 1000);
 }
 
