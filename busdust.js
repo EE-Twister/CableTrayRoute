@@ -327,7 +327,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderWarnings(result) {
     const el = document.getElementById('warnings-panel');
-    const warnings = result.warnings || [];
+    // The answer above already says when the span or the voltage drop is over its limit or was not checked.
+    const warnings = (result.warnings || []).filter(text => !/^(Support span|The support span was not checked|Voltage drop)/.test(text));
     if (warnings.length === 0) {
       el.hidden = true;
       return;

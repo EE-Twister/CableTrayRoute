@@ -217,7 +217,7 @@ export function releaseProjectFields(fields, overrides) {
     if (!element) return;
     overrides.delete(name);
     element.value = element.localName === 'select'
-      ? (element.querySelector('option[selected]') || element.querySelector('option'))?.value ?? '' : element.defaultValue ?? '';
+      ? (element.querySelector('option[selected]') || element.querySelector('option'))?.value ?? '' : element.getAttribute('value') ?? '';
     delete element.dataset.projectLinkedValueAssigned;
     bindings[name] = { sourcePath: '', sourceLabel: 'Manual input' };
     applyLinkedValue(element, null, overrides, name, bindings[name]);
