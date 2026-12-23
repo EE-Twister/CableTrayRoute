@@ -575,6 +575,20 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'hazard map: choosing an area leaves the map where it was scrolled to'() {
+    const page = await open('hazareaclassification');
+    await press(page, 'haz-example-btn');
+    const map = page.byId('haz-map-canvas');
+    map.scrollLeft = 200;
+    map.querySelector('[data-map-type][data-map-id]').dispatchEvent(new Event('click', { bubbles: true }));
+    await page.wait(20);
+    // At 500 px the map is wider than its box. Before: each choice sent it back to its left edge.
+    assert.equal(map.scrollLeft, 200);
+    await press(page, 'haz-map-reset-view');
+    assert.equal(map.scrollLeft, 0);
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'bend: an example with a bend less is saved too'() {
     const page = await open('conduitbend', { project: 'Plant' });
     await press(page, 'example-btn');
