@@ -3,7 +3,7 @@ import {
   STANDARD_BUSWAY_RATINGS,
   BUSWAY_LIBRARY,
 } from './analysis/busDuctSizing.mjs';
-import { getStudies, getStudyAssessments, getStudyDependencySnapshots, getStudyProvenance, getLoads, getEquipment, getCables, getSiteProjectMeta, getDesignBasis, hasNamedProjectContext, captureStudyRunContext } from './dataStore.mjs';
+import { getStudies, getStudyAssessments, getLoads, getEquipment, getCables, getSiteProjectMeta, getDesignBasis, hasNamedProjectContext, captureStudyRunContext } from './dataStore.mjs';
 import { voltageDropLimits } from './analysis/designLimits.mjs';
 import { missingValue } from './analysis/valueRecord.mjs';
 import { clearFieldMessages, showFieldMessages } from './src/components/fieldMessage.js';
@@ -16,6 +16,7 @@ import { followSiteStrip, siteStartingValues } from './src/sizing/siteBindings.m
 import { showStudyAnswer } from './src/sizing/studyAnswerView.mjs';
 import { measureHtml, onUnitsChange } from './src/units/unitLayer.mjs';
 import { saveShownStudy } from './src/saveShownStudy.mjs';
+import { studiesOfBindings } from './src/quality/usedStudies.mjs';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
 import { statusBadgeHtml } from './src/components/resultViz.mjs';
@@ -136,12 +137,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (showFieldMessages(wrongFields())) return;
     const inputs = readInputs();
     inputs.voltageDropLimitPct = voltageDropLimits(getDesignBasis()).feeder;
-    const usesShortCircuit = !projectOverrides.has('faultCurrentKA')
-      && projectInputModel?.bindings?.faultCurrentKA?.sourcePath?.startsWith('studyResults.');
     const runContext = captureStudyRunContext('busDuctSizing', {
       inputs,
       options: inputs,
-      dependencies: usesShortCircuit ? getStudyDependencySnapshots('busDuctSizing', getStudies(), getStudyProvenance(), [projectInputModel.bindings.faultCurrentKA.sourcePath.split('.')[1]]) : [],
+      // The fault current of Short Circuit or IEC 60909, and the current that Load Flow gives a feeder.
+      dependencies: studiesOfBindings(projectInputModel?.bindings, projectOverrides),
     });
     const result = runBusDuctStudy(inputs);
 

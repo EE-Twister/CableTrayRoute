@@ -8,6 +8,7 @@ import {
   getDesignBasis, getOneLine, getSiteData, getSiteProjectMeta, hasNamedProjectContext, on, STORAGE_KEYS,
 } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
+import { studiesOfBindings } from '../quality/usedStudies.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { initStudyBasisPanel } from '../components/studyBasis.js';
 import {
@@ -177,15 +178,20 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // A result saved before cables in one raceway were counted, or for a cable without a size, keeps its rating
-  // on the page. The form takes today's project values, so the next run uses them.
+  // on the page. The form takes today's project values, so the next run uses them. The same goes for a current
+  // from Load Flow, which may have been run again since.
   function updateRestoredProjectValues() {
     if (!saved.projectLink?.scopeValue || saved.projectLink.scopeValue !== selectedScopeValue) return;
-    const { nCables, sizeMm2 } = projectInputModel.inputs;
+    const { nCables, sizeMm2, loadCurrentA } = projectInputModel.inputs;
     const countField = document.getElementById('n-cables');
     const countChanged = !projectOverrides.has('nCables') && Number(countField.value) !== nCables;
     if (countChanged) countField.value = String(nCables);
+    const currentField = document.getElementById('load-current-a');
+    const currentChanged = projectInputModel.bindings.loadCurrentA.sourceLabel === 'Load Flow' && !projectOverrides.has('loadCurrentA')
+      && Number(currentField.value) !== loadCurrentA;
+    if (currentChanged) applyLinkedValue(currentField, loadCurrentA, projectOverrides, 'loadCurrentA', projectInputModel.bindings.loadCurrentA);
     showProjectNotes();
-    if (countChanged || (sizeMm2 === null && !projectOverrides.has('sizeMm2'))) markResultOutdated();
+    if (countChanged || currentChanged || (sizeMm2 === null && !projectOverrides.has('sizeMm2'))) markResultOutdated();
   }
 
   // --- Show/hide burial / conduit fields based on installation method ---
@@ -250,6 +256,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const runContext = captureStudyRunContext('iec60287', {
       inputs,
       options: { scopeValue: selectedScopeValue },
+      // The current of a feeder comes from Load Flow, so a new run of it puts this result out of date.
+      dependencies: studiesOfBindings(projectInputModel?.bindings, projectOverrides),
     });
 
     let result;

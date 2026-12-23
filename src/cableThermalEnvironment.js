@@ -10,6 +10,7 @@ import '../site.js';
 import { runThermalEnvironment } from '../analysis/cableThermalEnvironment.mjs';
 import { getStudies, captureStudyRunContext } from '../dataStore.mjs';
 import { saveShownStudy } from './saveShownStudy.mjs';
+import { usedStudies } from './quality/usedStudies.mjs';
 import { initStudyBasisPanel } from './components/studyBasis.js';
 import { initStudyApprovalPanel } from './components/studyApproval.js';
 import { escapeHtml } from './htmlSafety.mjs';
@@ -109,6 +110,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const runContext = captureStudyRunContext(STUDY_KEY, {
         inputs: rawInputs,
         options: rawInputs,
+        // The current of a feeder comes from Load Flow.
+        dependencies: usedStudies(link.records()),
         assumptions: ['Steady-state thermal equilibrium at the selected operating point.'],
       });
       const study = runThermalEnvironment(rawInputs);
