@@ -2,13 +2,21 @@
  * Cable Tray Seismic Bracing Calculator
  * Nonstructural component seismic force — ASCE 7 Chapter 13 and IBC §1613.
  *
- * IMPORTANT — edition: The component force equation implemented here is the
- * ASCE 7-16 §13.3.1 form (the equation used in ASCE 7-05/-10/-16). ASCE 7-22
- * §13.3.1 replaced it with a revised equation that introduces Hf, Rμ, Car and
- * Rpo and drops ap/Rp; that 2022 equation is NOT implemented here. Results
- * therefore reflect ASCE 7-16, which remains widely adopted by jurisdictions.
+ * Edition: the caller chooses ASCE 7-16 (the default, and what every result saved without an edition was made with) or
+ * ASCE 7-22, which replaced ap and Rp with Hf, Rμ, CAR and Rpo.
  *
- * Methodology:
+ * ASCE 7-22 §13.3.1:
+ *     Fp = 0.4 × SDS × Ip × Wp × (Hf / Rμ) × (CAR / Rpo), with the same minimum and maximum as below
+ *     Hf = 1 + 2.5 z/h where the period of the building is not known. The formula with the period never gives more.
+ *     Rμ = 1.3 above grade where the structural system is not known, its smallest value. At grade Hf and Rμ are 1.0.
+ *   Equation, limits, Hf and Rμ: UFC 3-301-01 guide, steps 4 to 4e,
+ *     https://stg.wbdg.org/FFC/DOD/UFC/UFC_3-301-01_NONSTRUCTURAL_COMPONENT_DESIGN_RC_I_TO_IV.pdf
+ *   CAR 1.0 and Rpo 1.5 for supports of distribution systems with braces (tension-only, cable, cold-formed or hot-rolled
+ *   steel). Without braces, on rods in bending or on cantilever posts, CAR is 1.8 at grade and 2.2 above it:
+ *     https://hcai.ca.gov/document/scu-webinar-handout-cbc-2025-changes-to-the-hcai-preapprovals
+ *   The table's own row for the tray, apart from its supports, was not found in an open source.
+ *
+ * ASCE 7-16 method:
  *   The design seismic force for a nonstructural component (ASCE 7-16 §13.3.1):
  *
  *     Fp = (0.4 × ap × SDS × Wp) / (Rp / Ip) × (1 + 2z/h)
@@ -44,7 +52,8 @@
  *
  * References:
  *   ASCE 7-16 — Minimum Design Loads and Associated Criteria for Buildings and
- *               Other Structures, Chapter 13 (force equation implemented here)
+ *               Other Structures, Chapter 13
+ *   ASCE 7-22 — the same chapter of the next edition, which IBC 2024 uses
  *   IBC 2021  — §1613 Earthquake Loads
  *   NEMA VE 2  — Cable Tray Installation Guidelines (seismic / spacing guidance)
  */
@@ -153,11 +162,24 @@ export function maxBraceSpacing(sdc) {
 /** Factors of cable tray in ASCE 7-16 Table 13.6-1. */
 export const TRAY_AP = 2.5;
 export const TRAY_RP = 6;
+/** The editions the force can be worked out with. */
+export const ASCE_7_16 = 'ASCE 7-16';
+export const ASCE_7_22 = 'ASCE 7-22';
+/** ASCE 7-22 factors for a tray whose supports have braces, and Rμ above grade where the structural system isn't known. */
+export const BRACED_CAR = 1;
+export const BRACED_RPO = 1.5;
+export const UNKNOWN_SYSTEM_RMU = 1.3;
+/** The edition of a saved result. One without an edition was made with ASCE 7-16. @param {any} result */
+export const editionOf = result => (result?.edition === ASCE_7_22 ? ASCE_7_22 : ASCE_7_16);
+/** Said beside an ASCE 7-16 force, so that nobody takes it for the other edition. */
+export const NEWER_EDITION_NOTE = 'Where ASCE 7-22 applies, as under IBC 2024, choose that edition: it asks for up to 44% more force above grade.';
+/** What the ASCE 7-22 force counts on. */
+export const BRACED_NOTE = 'It is for supports with braces (CAR 1.0). On rods in bending or cantilever posts without braces the factor is 2.2 above grade.';
 /** For a result with the factors that these pages used to start with, which are not those of cable tray. */
 export const OLD_FACTORS_NOTE = 'This result has ap 1.0 and Rp 2.5. ASCE 7-16 has ap 2.5 and Rp 6 for cable tray, which gives up to 4% more earthquake force.';
 
 /**
- * ASCE 7-16 §13.3.1 component seismic force.
+ * ASCE 7 §13.3.1 component seismic force, in the edition chosen.
  *
  * @param {object} params
  * @param {number} params.sds        – Design spectral acceleration at short period (g)
@@ -167,11 +189,16 @@ export const OLD_FACTORS_NOTE = 'This result has ap 1.0 and Rp 2.5. ASCE 7-16 ha
  * @param {number} [params.ap=2.5]   – Component amplification factor
  * @param {number} [params.rp=6]     – Component response modification factor
  * @param {number} [params.ip=1.0]   – Component importance factor (1.0 or 1.5)
+ * @param {string} [params.edition='ASCE 7-16'] – or 'ASCE 7-22', which uses car and rpo in place of ap and rp
+ * @param {number} [params.car=1]    – Component resonance ductility factor CAR
+ * @param {number} [params.rpo=1.5]  – Component strength factor Rpo
  * @returns {{
  *   fp:         number,  // Design seismic force per unit weight (g), applied
  *   fpMin:      number,  // Minimum Fp (g)
  *   fpMax:      number,  // Maximum Fp (g)
- *   heightFactor: number, // (1 + 2z/h) height amplification
+ *   heightFactor: number, // height amplification: 1 + 2z/h, or Hf of ASCE 7-22
+ *   rmu:        number,  // Rμ of ASCE 7-22, 1 in ASCE 7-16
+ *   equation:   number,  // what the equation gives before its limits (g)
  * }}
  */
 export function calcComponentForceFactor(params) {
@@ -179,14 +206,20 @@ export function calcComponentForceFactor(params) {
   const ap = params.ap ?? TRAY_AP;
   const rp = params.rp ?? TRAY_RP;
   const ip = params.ip ?? 1.0;
+  const newer = params.edition === ASCE_7_22;
+  const car = params.car ?? BRACED_CAR;
+  const rpo = params.rpo ?? BRACED_RPO;
 
   if (!Number.isFinite(sds) || sds < 0) throw new Error('sds must be a non-negative number');
   if (!Number.isFinite(z) || z < 0)   throw new Error('z must be non-negative');
   if (!Number.isFinite(h) || h <= 0)  throw new Error('h must be positive');
   if (z > h) throw new Error('Attachment height z cannot exceed roof height h');
 
-  const heightFactor = 1 + 2 * (z / h);
-  const fp    = (0.4 * ap * sds / (rp / ip)) * heightFactor;
+  const heightFactor = 1 + (newer ? 2.5 : 2) * (z / h);
+  const rmu = newer && z > 0 ? UNKNOWN_SYSTEM_RMU : 1;
+  const fp    = newer
+    ? 0.4 * sds * ip * (heightFactor / rmu) * (car / rpo)
+    : (0.4 * ap * sds / (rp / ip)) * heightFactor;
   const fpMin = 0.3 * sds * ip;
   const fpMax = 1.6 * sds * ip;
 
@@ -195,6 +228,8 @@ export function calcComponentForceFactor(params) {
     fpMin:        Math.round(fpMin * 1e6) / 1e6,
     fpMax:        Math.round(fpMax * 1e6) / 1e6,
     heightFactor: Math.round(heightFactor * 1000) / 1000,
+    rmu,
+    equation:     fp,
   };
 }
 
@@ -212,10 +247,16 @@ export function calcComponentForceFactor(params) {
  * @param {number} [params.ap=2.5]
  * @param {number} [params.rp=6]
  * @param {number} [params.ip=1.0]
+ * @param {string} [params.edition='ASCE 7-16'] – or 'ASCE 7-22'
+ * @param {number} [params.car=1]      – CAR, for ASCE 7-22
+ * @param {number} [params.rpo=1.5]    – Rpo, for ASCE 7-22
  * @returns {{
  *   sdc:               string,  // Seismic Design Category
- *   ap:                number,  // factors used
- *   rp:                number,
+ *   edition:           string,
+ *   ap?:               number,  // factors used: ap and rp in ASCE 7-16, car and rpo in ASCE 7-22
+ *   rp?:               number,
+ *   car?:              number,
+ *   rpo?:              number,
  *   fpFactor:          number,  // Fp/Wp ratio (dimensionless g)
  *   wpPerFt:           number,  // lbs/ft
  *   lateralForce:      number,  // lbs per linear foot of tray
@@ -232,6 +273,10 @@ export function calcBraceForces(params) {
   const ip = params.ip ?? 1.0;
   const ap = params.ap ?? TRAY_AP;
   const rp = params.rp ?? TRAY_RP;
+  const edition = editionOf(params);
+  const car = params.car ?? BRACED_CAR;
+  const rpo = params.rpo ?? BRACED_RPO;
+  const factors = edition === ASCE_7_22 ? { car, rpo } : { ap, rp };
   if (!Number.isFinite(wp) || wp <= 0) {
     throw new Error('wp must be a finite positive number (lbs/ft).');
   }
@@ -242,8 +287,8 @@ export function calcBraceForces(params) {
   if (!spacing.required) {
     return {
       sdc,
-      ap,
-      rp,
+      edition,
+      ...factors,
       fpFactor:          0,
       wpPerFt:           wp,
       lateralForce:      0,
@@ -258,7 +303,7 @@ export function calcBraceForces(params) {
     };
   }
 
-  const { fp } = calcComponentForceFactor({ sds, z, h, ap, rp, ip });
+  const { fp } = calcComponentForceFactor({ sds, z, h, ip, edition, ...factors });
   const lateralForce      = Math.round(fp * wp * 100) / 100;    // lbs/ft
   // ASCE 7 §13.3.1 applies the full Fp independently in each horizontal direction.
   const longitudinalForce = lateralForce;
@@ -272,12 +317,12 @@ export function calcBraceForces(params) {
     `longitudinal at ≤ ${spacing.longitudinal} ft. ` +
     `Lateral force = ${lateralForce.toFixed(2)} lbs/ft, ` +
     `longitudinal = ${longitudinalForce.toFixed(2)} lbs/ft, ` +
-    `vertical = ±${verticalForce.toFixed(2)} lbs/ft (per ASCE 7-16 §13.3.1).`;
+    `vertical = ±${verticalForce.toFixed(2)} lbs/ft (per ${edition} §13.3.1).`;
 
   return {
     sdc,
-    ap,
-    rp,
+    edition,
+    ...factors,
     fpFactor:          fp,
     wpPerFt:           wp,
     lateralForce,

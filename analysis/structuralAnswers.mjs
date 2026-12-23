@@ -8,7 +8,7 @@
  *
  * @typedef {import('./answerModel.mjs').AnswerInput} StructuralAnswer
  */
-import { OLD_FACTORS_NOTE, sdcName, sdcNote } from './seismicBracing.mjs';
+import { ASCE_7_16, ASCE_7_22, BRACED_NOTE, NEWER_EDITION_NOTE, OLD_FACTORS_NOTE, editionOf, sdcName, sdcNote } from './seismicBracing.mjs';
 import { DEFAULT_SIDE_HEIGHT_IN, DEFAULT_SIDE_NOTE, OLD_WIND_NOTE, SCHEDULE_SIDE_NOTE, SIDE_FROM, SIDE_HEIGHT_NOTE, sideOf, windOnWidth, windRows } from './windLoad.mjs';
 
 /** @param {number | null | undefined} value @param {number} [digits] */
@@ -90,7 +90,8 @@ export function describeSeismicBracing(result) {
     return { status: 'info', headline: `No seismic bracing is required in ${category}.`, meaning: 'ASCE 7 exempts cable tray in categories A and B. Check with the authority that approves the project.', next };
   }
   const perBrace = (/** @type {any} */ row) => `Lateral: ${n(row.lateralForce * result.maxLateralSpacing, 0)} lb each, every ${result.maxLateralSpacing} ft. Longitudinal: ${n(row.longitudinalForce * result.maxLongSpacing, 0)} lb each, every ${result.maxLongSpacing} ft.`;
-  const rule = `Force from the ASCE 7-16 equation, ${category}. The spacing is NEMA VE 2 guidance.${result.ap ? '' : ` ${OLD_FACTORS_NOTE}`}${sdcNote(result.sdc) ? ` ${sdcNote(result.sdc)}` : ''}`;
+  const edition = editionOf(result);
+  const rule = `Force from the ${edition} equation, ${category}. ${edition === ASCE_7_22 ? BRACED_NOTE : NEWER_EDITION_NOTE} The spacing is NEMA VE 2 guidance.${result.ap || edition === ASCE_7_22 ? '' : ` ${OLD_FACTORS_NOTE}`}${sdcNote(result.sdc) ? ` ${sdcNote(result.sdc)}` : ''}`;
   if (result.mode === 'schedule') {
     const rows = result.trays || [];
     const ranked = worstFirst(rows, row => row.lateralForce);
@@ -179,7 +180,9 @@ export function describeStructuralCombinations(result) {
   const method = result.designMethod === 'ASD' ? 'allowable stress design (ASD)' : 'strength design (LRFD)';
   const windy = result.inputs.windSpeed_mph > 0;
   const oldWind = windy && windOnWidth(result);
-  const editions = `Every ASCE 7-22 combination for ${method}, with the earthquake force of ASCE 7-16.${result.inputs.sds > 0 && result.inputs.ap === 1 && result.inputs.rp === 2.5 ? ` ${OLD_FACTORS_NOTE}` : ''}${windy ? ` ${windSide(result)}` : ''}`;
+  const edition = editionOf({ edition: result.inputs.seismicEdition });
+  const shaken = result.inputs.sds > 0;
+  const editions = `Every ASCE 7-22 combination for ${method}${shaken ? `, with the earthquake force of ${edition}. ${edition === ASCE_7_22 ? BRACED_NOTE : NEWER_EDITION_NOTE}` : '.'}${shaken && edition === ASCE_7_16 && result.inputs.ap === 1 && result.inputs.rp === 2.5 ? ` ${OLD_FACTORS_NOTE}` : ''}${windy ? ` ${windSide(result)}` : ''}`;
   if (result.mode === 'schedule') {
     const rows = result.trays || [];
     if (!rows.length) return null;

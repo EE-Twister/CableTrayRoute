@@ -111,6 +111,9 @@ const round2 = value => Math.round(value * 100) / 100;
  * @param {number} [params.projectedAreaFactor=1] - Multiplies the area the wind sees
  * @param {number} [params.ap=2.5]                - Component amplification factor a_p
  * @param {number} [params.rp=6]                  - Component response modification factor R_p
+ * @param {string} [params.seismicEdition='ASCE 7-16'] - Edition of the earthquake force, or 'ASCE 7-22'
+ * @param {number} [params.car=1]                 - CAR of ASCE 7-22, in place of a_p
+ * @param {number} [params.rpo=1.5]               - R_po of ASCE 7-22, in place of R_p
  * @param {number} [params.verticalCapacity_lbs_ft] - Optional vertical support capacity
  * @param {number} [params.lateralCapacity_lbs_ft]  - Optional lateral support capacity
  * @param {string} [params.designMethod='LRFD']   - 'LRFD' or 'ASD'
@@ -158,6 +161,9 @@ export function calcStructuralCombinations(params) {
     projectedAreaFactor,
     ap,
     rp,
+    car,
+    rpo,
+    seismicEdition,
   } = params;
   const seismicWeight_lbs_ft = params.seismicWeight_lbs_ft ?? trayWeight_lbs_ft + cableWeight_lbs_ft;
   const windHeight_ft = params.windHeight_ft ?? height_ft;
@@ -215,6 +221,9 @@ export function calcStructuralCombinations(params) {
     ip,
     ap,
     rp,
+    car,
+    rpo,
+    edition: seismicEdition,
   });
   const Eh = seismicResult.lateralForce;   // horizontal seismic demand (lbs/ft)
 

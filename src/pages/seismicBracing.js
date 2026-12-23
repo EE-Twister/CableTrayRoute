@@ -1,5 +1,5 @@
 import { recalculateOnInput } from '../components/resultFreshness.js';
-import { calcBraceForces, calcComponentForceFactor, calcSeismicDesignCategory, maxBraceSpacing, sdcName, sdcNote } from '../../analysis/seismicBracing.mjs';
+import { ASCE_7_22, BRACED_NOTE, calcBraceForces, calcComponentForceFactor, calcSeismicDesignCategory, editionOf, maxBraceSpacing, sdcName, sdcNote } from '../../analysis/seismicBracing.mjs';
 import { getTrays, getCables, getStudies } from '../../dataStore.mjs';
 import { missingWeightMessage } from '../../analysis/supportSpan.mjs';
 import { projectTrayLoads, trayCountSentence } from '../../analysis/projectTrayLoads.mjs';
@@ -28,6 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const sd1Input           = document.getElementById('sd1');
   const riskCatSel         = document.getElementById('riskCategory');
   const ipSel              = document.getElementById('ip');
+  const editionSel         = document.getElementById('edition');
   const trayHeightInput    = document.getElementById('trayHeight');
   const buildingHeightInput= document.getElementById('buildingHeight');
   const wpPerFtInput       = document.getElementById('wpPerFt');
@@ -116,13 +117,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let result;
     try {
-      result = calcBraceForces({ sds, sd1, riskCategory: rc, wp, z, h, ip });
+      result = calcBraceForces({ sds, sd1, riskCategory: rc, wp, z, h, ip, edition: editionSel.value });
     } catch (err) {
       fail('Brace forces not calculated', err.message);
       return;
     }
 
-    const inputs = { mode: 'single', sds, sd1, riskCategory: rc, ip, z, h, wp, trayId: picker?.trayId() || '' };
+    const inputs = { mode: 'single', edition: editionSel.value, sds, sd1, riskCategory: rc, ip, z, h, wp, trayId: picker?.trayId() || '' };
     const saved = { mode: 'single', inputs, ...result };
     renderSingleResult(saved, inputs);
     saver[save](saved, inputs, { dependencies: usedStudies() });
@@ -131,13 +132,16 @@ document.addEventListener('DOMContentLoaded', () => {
   recalculateOnInput({ regions: ['results'], run: ['calcBtn'], recalculate: calculate });
 
   /** The equation, its limits and which of them governs. A result saved without its factors had 1.0 and 2.5. */
-  function forceWorking(params, { ap = 1, rp = 2.5 }) {
+  function forceWorking(params, result) {
     const { sds, ip, z, h } = params;
-    const { fpMin, fpMax, heightFactor } = calcComponentForceFactor({ sds, z, h, ip, ap, rp });
-    const equation = (0.4 * ap * sds) / (rp / ip) * (1 + (2 * z) / h);
+    const { ap = 1, rp = 2.5, car, rpo } = result;
+    const newer = editionOf(result) === ASCE_7_22;
+    const { fpMin, fpMax, heightFactor, rmu, equation } = calcComponentForceFactor({ sds, z, h, ip, ap, rp, car, rpo, edition: result.edition });
     const governs = equation < fpMin ? 'The minimum governs.' : equation > fpMax ? 'The maximum governs.' : 'The equation governs.';
-    return `Fp = (0.4 × ap × SDS × Wp) / (Rp / Ip) × (1 + 2z/h)
-   = (0.4 × ${ap} × ${sds.toFixed(3)} × Wp) / (${rp} / ${ip}) × (1 + 2×${z}/${h}), height factor ${heightFactor}
+    const steps = newer ? `Fp = 0.4 × SDS × Ip × Wp × (Hf / Rμ) × (CAR / Rpo)
+   = 0.4 × ${sds.toFixed(3)} × ${ip} × Wp × (${heightFactor} / ${rmu}) × (${car} / ${rpo}), with Hf = 1 + 2.5 × ${z}/${h}` : `Fp = (0.4 × ap × SDS × Wp) / (Rp / Ip) × (1 + 2z/h)
+   = (0.4 × ${ap} × ${sds.toFixed(3)} × Wp) / (${rp} / ${ip}) × (1 + 2×${z}/${h}), height factor ${heightFactor}`;
+    return `${steps}
    = ${(equation * 100).toFixed(3)}% × Wp
 Minimum 0.3 × SDS × Ip × Wp = ${(fpMin * 100).toFixed(3)}% × Wp
 Maximum 1.6 × SDS × Ip × Wp = ${(fpMax * 100).toFixed(3)}% × Wp
@@ -179,8 +183,9 @@ ${governs}`;
         <details class="method-note" data-units-skip>
           <summary>How this was calculated</summary>
           <p data-units-only="metric">Worked in US units.</p>
-          <p>Per the implemented ASCE 7-16 §13.3.1 method, the design seismic force is:</p>
+          <p>By ${esc(editionOf(r))} §13.3.1, the design seismic force is:</p>
           <pre>${esc(forceWorking(params, r))}</pre>
+          ${editionOf(r) === ASCE_7_22 ? `<p>The period and the structural system of the building are taken as not known, which gives the most force. ${BRACED_NOTE}</p>` : ''}
           <p>Lateral force = Fp × Wp = ${r.lateralForce.toFixed(2)} lbs/ft</p>
           <p>Longitudinal force = Fp × Wp = ${r.longitudinalForce.toFixed(2)} lbs/ft (ASCE 7 §13.3.1 applies the full Fp in each horizontal direction)</p>
           <p>These are forces per foot. Multiply by the length of tray each brace restrains to get the brace load:
@@ -216,7 +221,7 @@ ${governs}`;
       let result;
       try {
         // A tray above the roof height that was typed is braced as one on the roof, where the force is highest.
-        result = calcBraceForces({ sds, sd1, riskCategory: rc, wp, z: Math.min(height, h), h, ip });
+        result = calcBraceForces({ sds, sd1, riskCategory: rc, wp, z: Math.min(height, h), h, ip, edition: editionSel.value });
       } catch {
         result = null;
       }
@@ -226,10 +231,10 @@ ${governs}`;
     renderScheduleResults(rows);
     const done = rows.filter(row => row.result);
     if (!done.length) return;
-    const inputs = { mode: 'schedule', sds, sd1, riskCategory: rc, ip, z, h, useElevations: useElevations.checked };
-    const { sdc, ap, rp, bracingRequired, maxLateralSpacing, maxLongSpacing } = done[0].result;
+    const inputs = { mode: 'schedule', edition: editionSel.value, sds, sd1, riskCategory: rc, ip, z, h, useElevations: useElevations.checked };
+    const { sdc, edition, ap, rp, car, rpo, bracingRequired, maxLateralSpacing, maxLongSpacing } = done[0].result;
     const saved = {
-      mode: 'schedule', inputs, sdc, ap, rp, bracingRequired, maxLateralSpacing, maxLongSpacing,
+      mode: 'schedule', inputs, sdc, edition, ap, rp, car, rpo, bracingRequired, maxLateralSpacing, maxLongSpacing,
       trays: done.map(({ tray, wp, load, height, result }) => ({
         tray_id: `${tray.tray_id ?? tray.id ?? '?'}`, weight_lbs_ft: Number(wp.toFixed(2)), z_ft: height, cableCount: load.cableCount, weightMissing: load.missing.length > 0,
         lateralForce: result.lateralForce, longitudinalForce: result.longitudinalForce, verticalForce: result.verticalForce,
@@ -298,7 +303,7 @@ ${governs}`;
         </thead>
         <tbody>${tableRows}</tbody>
       </table>
-      <p class="method-note">Forces use the ASCE 7-16 §13.3.1 equation; this is not an ASCE 7-22 design. W<sub>p</sub> includes
+      <p class="method-note">Forces use the ${esc(editionSel.value)} §13.3.1 equation. W<sub>p</sub> includes
       an estimated ladder tray self-weight (add solid bottoms and covers yourself). Cable weights are the entered weights,
       or published 600 V copper cable weights by conductor count and size.</p>
       ${missingWeights.length ? `<h3>Cable weights to enter</h3><ul>${missingWeights.join('')}</ul>` : ''}`;
@@ -311,6 +316,7 @@ ${governs}`;
     sdsInput.value = sds;
     sd1Input.value = sd1;
     riskCatSel.value = riskCategory;
+    editionSel.value = editionOf(stored);
     ipSel.value = Number(ip).toFixed(1);
     trayHeightInput.value = z;
     buildingHeightInput.value = h;

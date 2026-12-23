@@ -13,6 +13,7 @@ import {
   calcComponentForceFactor,
   calcBraceForces,
   evaluateTraysBracing,
+  editionOf,
 } from '../analysis/seismicBracing.mjs';
 
 function describe(name, fn) {
@@ -347,6 +348,52 @@ describe('calcBraceForces — wp validation', () => {
       () => calcBraceForces({ ...base, wp: Number.POSITIVE_INFINITY }),
       /wp/i
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The edition of ASCE 7
+// ---------------------------------------------------------------------------
+describe('ASCE 7-22', () => {
+  const near = (actual, expected, tolerance, what) => assert.ok(Math.abs(actual - expected) <= tolerance, `${what}: ${actual}, not ${expected}`);
+  const site = { sds: 1, sd1: 0.6, riskCategory: 'II', wp: 100, h: 30, ip: 1 };
+  const force = (z, more) => calcBraceForces({ ...site, z, ...more }).lateralForce / 100;
+  const newer = { edition: 'ASCE 7-22' };
+
+  // HCAI's webinar on ASCE 7-22: above grade Hf / Rμ is at most 3.5 / 1.3 = 2.69, braces have CAR 1.0 and Rpo 1.5.
+  // https://hcai.ca.gov/document/scu-webinar-handout-cbc-2025-changes-to-the-hcai-preapprovals
+  // By hand at the roof: 0.4 x 1.0 x 1.0 x 2.692 x 1.0 / 1.5 = 0.718.
+  it('a brace at the roof takes 0.718 of the weight, where ASCE 7-16 has 0.5', () => {
+    const { heightFactor, rmu } = calcComponentForceFactor({ sds: 1, z: 30, h: 30, ...newer });
+    near(heightFactor / rmu, 2.69, 0.005, 'Hf / Rμ');
+    near(force(30, newer), 0.718, 0.0005, 'ASCE 7-22');
+    near(force(30), 0.5, 0.0005, 'ASCE 7-16');
+  });
+
+  // Simpson Strong-Tie's example: 12 ft up a 60 ft building with the period not known gives Hf 1.5.
+  // https://seblog.strongtie.com/2026/05/asce-7-22-shakes-things-up-changes-to-seismic-calculations-for-anchorage-of-equipment/
+  it('Hf is 1.5 at a fifth of the height', () => {
+    assert.strictEqual(calcComponentForceFactor({ sds: 0.8, z: 12, h: 60, ip: 1.5, ...newer }).heightFactor, 1.5);
+  });
+
+  it('at grade the minimum governs in both editions, and in between the newer one asks for more', () => {
+    // At grade Hf and Rμ are 1.0: 0.4 / 1.5 = 0.267, less than 0.3.
+    assert.deepStrictEqual([force(0, newer), force(0)], [0.3, 0.3]);
+    // Half way: 0.4 x 2.25 / 1.3 / 1.5 = 0.4615 against 0.4 x 2.5 / 6 x 2 = 0.3333.
+    near(force(15, newer), 0.4615, 0.0001, 'half way, ASCE 7-22');
+    near(force(15), 0.3333, 0.0001, 'half way, ASCE 7-16');
+    for (let z = 0; z <= 30; z += 1) assert.ok(force(z, newer) >= force(z), `never less at ${z} ft`);
+  });
+
+  it('supports without braces take CAR 2.2, up to the maximum', () => {
+    near(force(15, { ...newer, car: 2.2 }), 1.0154, 0.0001, '0.4615 x 2.2');
+    assert.strictEqual(force(30, { ...newer, car: 2.8 }), 1.6);
+  });
+
+  it('nothing chosen means ASCE 7-16, for a new result and a saved one', () => {
+    assert.strictEqual(calcBraceForces({ ...site, z: 15 }).edition, 'ASCE 7-16');
+    assert.strictEqual(editionOf({ lateralForce: 3 }), 'ASCE 7-16');
+    assert.match(calcBraceForces({ ...site, z: 15, ...newer }).recommendation, /per ASCE 7-22/);
   });
 });
 

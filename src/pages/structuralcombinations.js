@@ -8,7 +8,7 @@ import { showValueSource } from '../components/valueSourceTag.js';
 import { mountChart } from '../components/chartKit.mjs';
 import { createInputSketch } from '../components/inputSketch.mjs';
 import { calcStructuralCombinations, evaluateTrayCombinations } from '../../analysis/structuralLoadCombinations.mjs';
-import { calcSeismicDesignCategory, maxBraceSpacing, sdcName, sdcNote } from '../../analysis/seismicBracing.mjs';
+import { ASCE_7_16, ASCE_7_22, BRACED_NOTE, calcComponentForceFactor, calcSeismicDesignCategory, editionOf, maxBraceSpacing, sdcName, sdcNote } from '../../analysis/seismicBracing.mjs';
 import { OLD_WIND_NOTE, SCHEDULE_SIDE_NOTE, SIDE_HEIGHT_NOTE, calcVelocityPressure, windOnWidth } from '../../analysis/windLoad.mjs';
 import { missingWeightMessage } from '../../analysis/supportSpan.mjs';
 import { projectTrayLoads, snowOnTray, trayCountSentence, traySideForWind } from '../../analysis/projectTrayLoads.mjs';
@@ -33,17 +33,18 @@ const FIELDS = {
   trayConstruction: 'tray-construction', coverCondition: 'cover-condition', windHeight_ft: 'wind-height',
   forceCoefficientOverride: 'force-coefficient-override', projectedAreaFactor: 'projected-area-factor',
   sds: 'sds', sd1: 'sd1', riskCategory: 'risk-category', ip: 'ip', seismicWeight_lbs_ft: 'seismic-weight', ap: 'ap-factor', rp: 'rp-factor',
+  seismicEdition: 'seismic-edition', car: 'car-factor', rpo: 'rpo-factor',
   height_ft: 'height', buildingHeight_ft: 'building-height', trayWidth_in: 'tray-width', sideHeight_in: 'side-height', spanLength_ft: 'span-length',
   verticalCapacity_lbs_ft: 'vert-capacity', lateralCapacity_lbs_ft: 'lat-capacity',
 };
 /** Fields that open with a number of the page's own. */
-const WITH_DEFAULT = new Set(['trayWeight_lbs_ft', 'cableWeight_lbs_ft', 'height_ft', 'buildingHeight_ft', 'trayWidth_in', 'sideHeight_in', 'spanLength_ft', 'ap', 'rp']);
-const CHOICES = new Set(['windExposure', 'fillLevel', 'trayConstruction', 'coverCondition', 'riskCategory']);
+const WITH_DEFAULT = new Set(['trayWeight_lbs_ft', 'cableWeight_lbs_ft', 'height_ft', 'buildingHeight_ft', 'trayWidth_in', 'sideHeight_in', 'spanLength_ft', 'ap', 'rp', 'car', 'rpo']);
+const CHOICES = new Set(['windExposure', 'fillLevel', 'trayConstruction', 'coverCondition', 'riskCategory', 'seismicEdition']);
 const OPTIONAL = new Set(['windHeight_ft', 'forceCoefficientOverride', 'seismicWeight_lbs_ft', 'verticalCapacity_lbs_ft', 'lateralCapacity_lbs_ft']);
 const FIELD_NAMES = {
   height_ft: 'Tray height', windHeight_ft: 'Height for the wind', buildingHeight_ft: 'Roof height', spanLength_ft: 'Span', trayWidth_in: 'Tray width', sideHeight_in: 'Side height',
   fillLevel: 'Fill level', trayConstruction: 'Construction', coverCondition: 'Cover', forceCoefficientOverride: 'Cf override',
-  projectedAreaFactor: 'Area factor', trayWeight_lbs_ft: 'Tray weight', cableWeight_lbs_ft: 'Cable load',
+  projectedAreaFactor: 'Area factor', trayWeight_lbs_ft: 'Tray weight', cableWeight_lbs_ft: 'Cable load', seismicEdition: 'Earthquake edition',
 };
 
 /**
@@ -65,8 +66,13 @@ export function structuralInputChecks(p, everyTray = false) {
     ['sds', none(p.sds), 'Enter SDS for your site, or 0 to leave the earthquake out.'],
     ['sd1', none(p.sd1), 'Enter SD1 for your site, or 0 to leave the earthquake out.'],
     ['seismic-weight', p.seismicWeight_lbs_ft !== undefined && notPositive(p.seismicWeight_lbs_ft), 'The weight the earthquake moves must be more than 0, or blank.'],
-    ['ap-factor', notPositive(p.ap), 'The factor ap must be more than 0.'],
-    ['rp-factor', notPositive(p.rp), 'The factor Rp must be more than 0.'],
+    ...(p.seismicEdition === ASCE_7_22 ? [
+      ['car-factor', !(p.car >= 1), 'The factor CAR must be 1.0 or more.'],
+      ['rpo-factor', notPositive(p.rpo), 'The factor Rpo must be more than 0.'],
+    ] : [
+      ['ap-factor', notPositive(p.ap), 'The factor ap must be more than 0.'],
+      ['rp-factor', notPositive(p.rp), 'The factor Rp must be more than 0.'],
+    ]),
     ['height', none(p.height_ft), 'Enter the tray height, 0 or more.'],
     ['building-height', notPositive(p.buildingHeight_ft), 'Enter the roof height. It must be more than 0.'],
     ['height', p.height_ft > p.buildingHeight_ft, 'The tray can’t be higher than the roof.'],
@@ -213,6 +219,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function updateHints() {
     const p = readInputs();
+    document.querySelectorAll('[data-seismic-edition]').forEach(row => { row.hidden = row.dataset.seismicEdition !== p.seismicEdition; });
     const notes = [];
     if (p.windSpeed_mph === 0) notes.push(['wind-speed', 'qz-preview', 'No wind load: indoor or sheltered tray.']);
     else {
@@ -323,17 +330,24 @@ document.addEventListener('DOMContentLoaded', () => {
       <details class="card method-note" data-units-skip>
         <summary>Calculation method</summary>
         <p data-units-only="metric">Worked in US units, as these equations are written.</p>
-        <p class="alert warning"><strong>Edition notice:</strong> The sideways earthquake force uses the ASCE 7-16 equation. The revised ASCE 7-22 seismic equation is not implemented.</p>
         <p>D = tray + cables = ${inputs.trayWeight_lbs_ft.toFixed(2)} + ${inputs.cableWeight_lbs_ft.toFixed(2)} = ${r.deadLoad_lbs_ft.toFixed(2)} lbs/ft</p>
         ${r.windLateral_lbs_ft > 0 ? `<pre>q_z = 0.00256 × Kz × Kzt × V² = 0.00256 × ${r.windResult.Kz.toFixed(4)} × ${inputs.windK_zt} × ${inputs.windSpeed_mph}² = ${r.windResult.q_z_psf.toFixed(2)} lbs/ft²
 ${r.windResult.sideHeight_in ? `p   = q_z × Kd × G × C_f = ${r.windResult.q_z_psf.toFixed(2)} × ${r.windResult.K_d} × ${r.windResult.G} × ${r.windResult.Cf} = ${r.windResult.calculatedPressure_psf.toFixed(2)} lbs/ft²${r.windResult.minimumGoverns ? `, less than the minimum of 16 lbs/ft² (ASCE 7 §29.7), so ${r.windResult.windPressure_psf.toFixed(2)}` : ''}
 W   = p × side height × area factor = ${r.windResult.windPressure_psf.toFixed(2)} × ${(r.windResult.sideHeight_in / 12).toFixed(3)} × ${r.windResult.projectedAreaFactor}` : 'W   = q_z × G × C_f × width × area factor'} = ${r.windLateral_lbs_ft.toFixed(1)} lbs/ft</pre>` : '<p>W = 0: no wind on this tray.</p>'}
-        <pre>Eh = 0.4 × ap × SDS × Wp / (Rp / Ip) × (1 + 2z/h), at least 0.3 and at most 1.6 × SDS × Ip × Wp
-   = ${r.seismicLateral_lbs_ft.toFixed(2)} lbs/ft with ap ${inputs.ap}, Rp ${inputs.rp}, Ip ${inputs.ip}, SDS ${inputs.sds}, z/h ${inputs.height_ft}/${inputs.buildingHeight_ft}, Wp ${r.seismicResult.wpPerFt.toFixed(2)} lbs/ft${r.seismicResult.bracingRequired ? '' : '. Zero, because this category needs no bracing'}
+        <p>The sideways earthquake force is from ${editionOf(r.seismicResult)} §13.3.1.${editionOf(r.seismicResult) === ASCE_7_22 ? ` ${BRACED_NOTE}` : ''}</p>
+        <pre>${seismicWorking(r)}, Ip ${inputs.ip}, SDS ${inputs.sds}, z/h ${inputs.height_ft}/${inputs.buildingHeight_ft}, Wp ${r.seismicResult.wpPerFt.toFixed(2)} lbs/ft${r.seismicResult.bracingRequired ? '' : '. Zero, because this category needs no bracing'}
 Ev = 0.2 × SDS × Wp = ±${r.seismicVertical_lbs_ft.toFixed(2)} lbs/ft</pre>
         <ul>${r.loadCombinations.filter(row => row.applicable).map(row => `<li>${esc(row.id)}: ${esc(row.formula)}. ${esc(row.standard)}.</li>`).join('')}</ul>
       </details>`);
     drawCharts(r);
+  }
+
+  /** The equation of the edition, and its factors. */
+  function seismicWorking({ seismicResult, seismicLateral_lbs_ft: force, inputs }) {
+    const limits = 'at least 0.3 and at most 1.6 × SDS × Ip × Wp';
+    if (editionOf(seismicResult) === ASCE_7_16) return `Eh = 0.4 × ap × SDS × Wp / (Rp / Ip) × (1 + 2z/h), ${limits}\n   = ${force.toFixed(2)} lbs/ft with ap ${inputs.ap}, Rp ${inputs.rp}`;
+    const { heightFactor, rmu } = calcComponentForceFactor({ sds: inputs.sds, z: inputs.height_ft, h: inputs.buildingHeight_ft, edition: ASCE_7_22 });
+    return `Eh = 0.4 × SDS × Ip × Wp × (Hf / Rμ) × (CAR / Rpo), ${limits}\n   = ${force.toFixed(2)} lbs/ft with Hf ${heightFactor} (1 + 2.5z/h), Rμ ${rmu}, CAR ${seismicResult.car}, Rpo ${seismicResult.rpo}`;
   }
 
   /** Every combination against the capacity of the support, one chart down and one sideways. */

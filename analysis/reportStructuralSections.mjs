@@ -5,7 +5,7 @@
  * withheld there, as for every other study. Pure computation: no DOM and no dataStore import.
  */
 import { studySection } from './reportSupplementalSections.mjs';
-import { sdcName } from './seismicBracing.mjs';
+import { editionOf, sdcName } from './seismicBracing.mjs';
 import { SITE_FIELDS } from './siteDataFields.mjs';
 import { OLD_WIND_NOTE, SCHEDULE_SIDE_NOTE, SIDE_HEIGHT_NOTE, windOnWidth } from './windLoad.mjs';
 import {
@@ -48,7 +48,7 @@ const TABLES = {
         note: row.weightMissing ? 'Too low: a cable weight is missing.' : '',
       })),
       inputs: {
-        'Seismic Design Category': data.sdc && sdcName(data.sdc), Bracing: data.bracingRequired ? 'Required' : 'Not required',
+        'Edition of the force': editionOf(data), 'Seismic Design Category': data.sdc && sdcName(data.sdc), Bracing: data.bracingRequired ? 'Required' : 'Not required',
         'Most between lateral braces (ft)': data.bracingRequired ? data.maxLateralSpacing : null, 'Most between longitudinal braces (ft)': data.bracingRequired ? data.maxLongSpacing : null,
         'SDS (g)': inputs.sds, 'SD1 (g)': inputs.sd1, 'Risk category': inputs.riskCategory, Ip: inputs.ip, 'Tray height z (ft)': inputs.z, 'Roof height h (ft)': inputs.h,
       },
@@ -69,7 +69,7 @@ const TABLES = {
     const shared = {
       Method: data.designMethod === 'ASD' ? 'Allowable stress design (ASD)' : 'Strength design (LRFD)', 'Span (ft)': inputs.spanLength_ft,
       'Capacity down (lb/ft)': inputs.verticalCapacity_lbs_ft, 'Capacity sideways (lb/ft)': inputs.lateralCapacity_lbs_ft,
-      'Wind speed (mph)': inputs.windSpeed_mph, 'Side height for the wind (in)': windOnWidth(data) ? 'None, the wind was taken on the width' : data.mode === 'schedule' ? 'Depth of each tray' : inputs.sideHeight_in, 'SDS (g)': inputs.sds, 'Snow on the tray (lb/ft)': inputs.snow_lbs_ft || null,
+      'Wind speed (mph)': inputs.windSpeed_mph, 'Side height for the wind (in)': windOnWidth(data) ? 'None, the wind was taken on the width' : data.mode === 'schedule' ? 'Depth of each tray' : inputs.sideHeight_in, 'SDS (g)': inputs.sds, 'Edition of the earthquake force': inputs.sds > 0 ? editionOf({ edition: inputs.seismicEdition }) : null, 'Snow on the tray (lb/ft)': inputs.snow_lbs_ft || null,
     };
     if (data.mode === 'schedule') {
       return {

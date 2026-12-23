@@ -49,6 +49,7 @@ export function structuralInputsFromProject({ studies = {}, assessments = {}, tr
   const windHeight = from([['windLoad', 'z_ft']], 'ft');
   if (windHeight && found.height_ft && windHeight.value !== found.height_ft.value) found.windHeight_ft = windHeight;
   found.buildingHeight_ft = from([['seismicBracing', 'h']], 'ft');
+  found.seismicEdition = from([['seismicBracing', 'edition']]);
   found.spanLength_ft = from([['windLoad', 'spanLength_ft'], ['supportSpan', 'plannedSpan_ft']], 'ft');
   found.fillLevel = from([['windLoad', 'fillLevel']]);
   found.trayConstruction = from([['windLoad', 'trayConstruction']]);

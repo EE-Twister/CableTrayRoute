@@ -119,10 +119,11 @@
         <strong>Eh</strong> = earthquake sideways and <strong>Ev</strong> = 0.2 × S<sub>DS</sub> × weight, up or down.
         Live, roof live and rain loads are zero for a cable tray.</p>
 
-        <p class="alert warning"><strong>Edition notice:</strong> The sideways earthquake force uses the
-        ASCE 7-16 §13.3.1 equation, F<sub>p</sub> = (0.4·a<sub>p</sub>·S<sub>DS</sub>·W<sub>p</sub>) / (R<sub>p</sub>/I<sub>p</sub>)
-        × (1 + 2z/h). The revised ASCE 7-22 seismic equation is not implemented, so do not treat this as an
-        ASCE 7-22 seismic design.</p>
+        <p><strong>Edition of the earthquake force:</strong> the page starts with §13.3.1 of ASCE 7-16,
+        F<sub>p</sub> = (0.4·a<sub>p</sub>·S<sub>DS</sub>·W<sub>p</sub>) / (R<sub>p</sub>/I<sub>p</sub>) × (1 + 2z/h).
+        Choose ASCE 7-22 where your code names it, as IBC 2024 does. Then
+        F<sub>p</sub> = 0.4·S<sub>DS</sub>·I<sub>p</sub>·W<sub>p</sub> × (H<sub>f</sub>/R<sub>μ</sub>) × (CAR/R<sub>po</sub>), with
+        H<sub>f</sub> = 1 + 2.5z/h and R<sub>μ</sub> 1.3 above grade. High in a building that is up to 44% more for a tray with braces.</p>
 
         <p><strong>Strength design (LRFD)</strong> per §2.3.1 and §2.3.6:</p>
         <ul>
@@ -148,7 +149,7 @@
         </ul>
         <p>A combination whose own load is zero (snow, wind or earthquake) does not apply and never governs.
         For an indoor or sheltered tray, enter 0 for the wind speed.</p>
-        <p>Sources: ASCE 7-22 §2.3, §2.4, §12.4.2; ASCE 7-16 §13.3.1; NEMA VE 2.
+        <p>Sources: ASCE 7-22 §2.3, §2.4, §12.4.2; §13.3.1 of ASCE 7-16 and ASCE 7-22; NEMA VE 2.
           See also <a href="seismicBracing.html">Seismic Bracing</a>,
           <a href="windload.html">Wind Load</a> and
           <a href="supportspan.html">Support Span</a>.</p>
@@ -314,6 +315,17 @@
         <p class="field-hint">Enter 0 for S<sub>DS</sub> to leave the earthquake out.</p>
 
         <div class="field-row">
+          <label for="seismic-edition">Edition for the earthquake force</label>
+          <select id="seismic-edition" aria-describedby="seismicEditionHint">
+            <option value="ASCE 7-16" selected>ASCE 7-16 (IBC 2021)</option>
+            <option value="ASCE 7-22">ASCE 7-22 (IBC 2024)</option>
+          </select>
+          <p id="seismicEditionHint" class="field-hint">
+            The one that your building code names. Take S<sub>DS</sub> and S<sub>D1</sub> from the maps of the same edition.
+          </p>
+        </div>
+
+        <div class="field-row">
           <label for="sds">
             S<sub>DS</sub>: design spectral acceleration, short period (g)
             <button class="helpBtn" data-doc="docs/standards.html#seismic-parameters"
@@ -357,14 +369,23 @@
             <label for="seismic-weight">Weight the earthquake moves, if not the dead load (lbs/ft)</label>
             <input type="number" id="seismic-weight" data-base-unit="lb/ft" min="0" step="any" placeholder="Same as the dead load">
           </div>
-          <div class="field-row">
+          <div class="field-row" data-seismic-edition="ASCE 7-16">
             <label for="ap-factor">a<sub>p</sub>: component amplification factor</label>
             <input type="number" id="ap-factor" min="1" max="2.5" step="any" value="2.5" aria-describedby="apHint">
             <p id="apHint" class="field-hint">ASCE 7-16 Table 13.6-1: cable tray has 2.5, with R<sub>p</sub> 6.</p>
           </div>
-          <div class="field-row">
+          <div class="field-row" data-seismic-edition="ASCE 7-16">
             <label for="rp-factor">R<sub>p</sub>: component response modification factor</label>
             <input type="number" id="rp-factor" min="1" max="12" step="any" value="6">
+          </div>
+          <div class="field-row" data-seismic-edition="ASCE 7-22" hidden>
+            <label for="car-factor">CAR: component resonance ductility factor</label>
+            <input type="number" id="car-factor" min="1" max="4" step="any" value="1" aria-describedby="carHint">
+            <p id="carHint" class="field-hint">ASCE 7-22 Table 13.6-1: supports with braces have 1.0. On rods in bending or cantilever posts without braces, enter 2.2 above grade or 1.8 at grade.</p>
+          </div>
+          <div class="field-row" data-seismic-edition="ASCE 7-22" hidden>
+            <label for="rpo-factor">R<sub>po</sub>: component strength factor</label>
+            <input type="number" id="rpo-factor" min="1" max="4" step="any" value="1.5">
           </div>
         </details>
       </fieldset>

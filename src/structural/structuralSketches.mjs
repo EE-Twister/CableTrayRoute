@@ -66,7 +66,7 @@ export const windSketch = {
 // ---------------------------------------------------------------- Seismic Bracing
 
 const braceForces = values => (values.sds.number === null || values.sd1.number === null || !(values.roof.number > 0) || values.height.number === null || !(values.weight.number > 0) || values.height.number > values.roof.number
-  ? null : attempt(() => calcBraceForces({ sds: values.sds.number, sd1: values.sd1.number, riskCategory: values.risk.value, wp: values.weight.number, z: values.height.number, h: values.roof.number, ip: values.ip.num(1) })));
+  ? null : attempt(() => calcBraceForces({ sds: values.sds.number, sd1: values.sd1.number, riskCategory: values.risk.value, wp: values.weight.number, z: values.height.number, h: values.roof.number, ip: values.ip.num(1), edition: values.edition?.value })));
 
 export const seismicSketch = {
   title: 'Tray, braces and building',
@@ -79,6 +79,7 @@ export const seismicSketch = {
     everyTray: { input: '#modeSchedule', label: 'Every tray of the project' },
     risk: { input: '#riskCategory', label: 'Risk category' },
     ip: { input: '#ip', label: 'Importance factor' },
+    edition: { input: '#edition', label: 'Edition' },
   },
   draw(values, { width }) {
     const forces = braceForces(values);
