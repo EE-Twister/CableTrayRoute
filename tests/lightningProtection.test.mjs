@@ -29,6 +29,7 @@ import {
   recommendArrester,
   runLightningProtection,
 } from '../analysis/lightningProtection.mjs';
+import { describeLightning } from '../analysis/answers/lightningAnswer.mjs';
 import { buildLightningProtectionReportModel } from '../src/lightningProtectionPdf.js';
 
 const approx = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg} (got ${a}, expected ${b} ±${tol})`);
@@ -242,6 +243,35 @@ const approx = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg} (go
     'support spacing over 3 ft prevents design-ready status');
   assert.equal(supportFailure.bom.procurementReady, false,
     'a failed standards check prevents BOM procurement readiness');
+})();
+
+// NFPA 780 has one rolling sphere, 150 ft = 45.72 m, whatever the IEC class (ABB, NFPA/UL Standards: "single sphere radius of 150
+// feet", library.e.abb.com/public/d6115b12d41145fa87020f93d1cf8a91/NFPA%20UL%20Standards.pdf; EC&M article 20903840).
+(function testNfpaSphere() {
+  const run = (groundFlashDensity, more = {}) => runLightningProtection({
+    designStandard: 'nfpa-ul', protectionMethod: 'roof-array', groundFlashDensity, length: 20, width: 12, height: 8, airTerminalHeight: 8.5, protectedHeight: 0, tolerableFrequency: 1e-3,
+    bomAssumptions: { roofSupportSpacingM: 0.9, downConductorSupportSpacingM: 0.9, includePerimeterRing: true }, ...more,
+  });
+  const iv = run(0.8);
+  assert.equal(iv.lpl.level, 'IV');
+  assert.equal(iv.rollingSphereRadius, 45.72, 'class IV used to get 60 m');
+  // sqrt(0.5 x (2 x 45.72 - 0.5)) = 6.743 m, not the 7.730 m of a 60 m sphere.
+  approx(iv.terminalProtectiveRadiusM, Math.sqrt(0.5 * (2 * 45.72 - 0.5)), 1e-9, 'reach of a terminal');
+  approx(iv.minStrikeDistanceM, 45.72, 1e-9, 'the striking distance is the sphere');
+  approx(iv.minStrikeCurrentKa, 10.36, 0.01, '45.72 = 10 x I^0.65');
+  // The IEC screening keeps the sphere of the class.
+  assert.equal(run(0.8, { designStandard: 'iec-screening' }).rollingSphereRadius, 60);
+  assert.equal(run(0.8, { designStandard: 'iec-screening' }).nfpaSphereRadiusM, null);
+
+  // Class I keeps its 20 m sphere for the coverage, because the class promises more than NFPA 780 does. The NFPA check
+  // uses 150 ft: with 0.3 m terminals sqrt(0.3 x (91.44 - 0.3)) = 5.23 m covers the grid and sqrt(0.3 x (40 - 0.3)) = 3.45 m doesn't.
+  const one = run(20, { airTerminalHeight: 8.3 });
+  assert.equal(one.lpl.level, 'I');
+  assert.equal(one.rollingSphereRadius, 20);
+  assert.equal(one.designCompliance.criteria.find(item => item.id === 'rolling-sphere').pass, true);
+  assert.equal(one.coverageComplete, false);
+  assert.equal(one.bom.procurementReady, false);
+  assert.match(describeLightning(one).headline, /leaves part of the roof open/);
 })();
 
 // ---------------------------------------------------------------------------
