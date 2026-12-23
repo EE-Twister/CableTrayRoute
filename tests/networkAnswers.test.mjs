@@ -36,3 +36,19 @@ describe('Contingency', () => {
     assert.match(outageTableHtml(grid).body, /Low voltage/);
   });
 });
+
+describe('Transient stability', () => {
+  const study = (simulation, equalArea = { feasible: true, deltaMax_deg: 134, eac_cct_s: 0.13 }, more = {}) => ({ inputs: { f: 60, t_clear: 0.1 }, simulation: { stable: true, deltaMax_deg: 94, ...simulation }, equalArea, ...more });
+
+  it('compares the clearing time with the critical one, and says when there is none', () => {
+    const stable = describeStudyAnswer('transientStability', study({}));
+    assert.equal(stable.status, 'pass');
+    assert.match(stable.headline, /cleared in 0\.100 s, and could last up to 0\.130 s/);
+    const lost = describeStudyAnswer('transientStability', study({ stable: false, deltaMax_deg: 180 }, { feasible: false, note: '' }));
+    assert.equal(lost.status, 'fail');
+    assert.match(lost.headline, /no clearing time is short enough/);
+    // Infinity is null once a study was saved.
+    assert.match(describeStudyAnswer('transientStability', study({}, { feasible: true, deltaMax_deg: 150, eac_cct_s: null })).headline, /however long this fault lasts/);
+    assert.equal(describeStudyAnswer('transientStability', { inputs: {}, simulation: {} }).status, 'na');
+  });
+});

@@ -39,7 +39,7 @@ const RESULT_SCOPES = Object.freeze({
   'shortCircuit.html': form('shortcircuit-form', {
     regions: ['shortcircuit-summary'], companions: ['shortcircuit-freshness', 'shortcircuit-chart', 'shortcircuit-results-table'], ignore: ['shortcircuit-scope'],
   }),
-  'contingency.html': form('contingency-form', { regions: ['contingency-summary'], companions: ['contingency-tbody'] }),
+  'contingency.html': form('contingency-form', { regions: ['contingency-output'] }),
   'cablethermalenv.html': form('ctenv-form', {
     regions: ['ctenv-waterfalls'], companions: ['ctenv-kpi-grid', 'ctenv-compare-wrap', 'ctenv-timeline-section'], noted: ['ctenv-kpi-grid'], run: ['ctenv-run-btn'],
   }),
@@ -50,7 +50,7 @@ const RESULT_SCOPES = Object.freeze({
   'lighting.html': page(['calculate-btn'], { companions: ['warnings-panel'] }),
   'sustainability.html': page(['calculate-btn']),
   'reliability.html': page(['run-btn'], { companions: ['chart-container'], ignore: ['reliability-notes'] }),
-  'transientstability.html': page(['calc-btn', 'cct-btn'], { companions: ['plot-container'] }),
+  'transientstability.html': page(['calc-btn']),
   'motorStart.html': page(['run-motors-btn'], {
     regions: ['motorstart-results'], companions: ['motorstart-chart', 'motorstart-readiness'],
   }),

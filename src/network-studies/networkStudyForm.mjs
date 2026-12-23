@@ -10,31 +10,13 @@ import { answerCoverage } from '../../analysis/studyCoverage.mjs';
 import { describeStudyAnswer } from '../../analysis/studyAnswers.mjs';
 import '../../analysis/answers/power.mjs';
 import { validatePowerFlowStudyModel } from '../../analysis/studyResultReadiness.mjs';
-import { clearFieldMessages, showFieldMessage } from '../components/fieldMessage.js';
+import { clearFieldMessages } from '../components/fieldMessage.js';
 import { escapeHtml } from '../htmlSafety.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { mountNetworkSource, TYPED_NOTE } from './networkSource.mjs';
 import { loadCoverage } from './shownProject.mjs';
 
 const pause = () => new Promise(resolve => { setTimeout(resolve, 20); });
-
-/**
- * Reads a number field, and says beside it what is wrong.
- * @param {any} field @param {{ min?: number, max?: number, above?: number, whole?: boolean, unit?: string }} [limits] `above` is a limit that itself doesn't count
- * @returns {number | null}
- */
-export function readNumberField(field, { min, max, above, whole = false, unit = '' } = {}) {
-  const text = String(field?.value ?? '').trim();
-  const value = Number(text);
-  const suffix = unit ? ` ${unit}` : '';
-  const wrong = !text || !Number.isFinite(value) || (whole && !Number.isInteger(value))
-    || (min !== undefined && value < min) || (max !== undefined && value > max) || (above !== undefined && value <= above);
-  if (!wrong) return value;
-  const kind = whole ? 'a whole number' : 'a number';
-  const range = min !== undefined && max !== undefined ? ` from ${min} to ${max}${suffix}` : above !== undefined ? ` above ${above}${suffix}` : min !== undefined ? ` of ${min}${suffix} or more` : max !== undefined ? ` of ${max}${suffix} or less` : '';
-  showFieldMessage(field, `Enter ${kind}${range}.`);
-  return null;
-}
 
 /**
  * The answer of a result on this page: with the coverage of the load, and with a note when the network was typed.

@@ -27,21 +27,9 @@ import { runLoadFlow } from './loadFlow.js';
 import { buildLoadFlowModel } from './loadFlowModel.js';
 import { describeUnsolvedBuses, isUnsolvedBus } from './loadFlowBusStatus.mjs';
 import { getCables, getOneLine } from '../dataStore.mjs';
+import { hourText, VOLTAGE_HIGH_PU, VOLTAGE_LOW_PU, VOLTAGE_WARN_HIGH_PU, VOLTAGE_WARN_LOW_PU } from './voltageRange.mjs';
 
-/** ANSI C84.1 Range A upper voltage limit (pu). */
-export const VOLTAGE_HIGH_PU = 1.05;
-
-/** ANSI C84.1 Range A lower voltage limit (pu). */
-export const VOLTAGE_LOW_PU = 0.95;
-
-/** Marginal upper band start (pu) — warn before hitting hard limit. */
-export const VOLTAGE_WARN_HIGH_PU = 1.03;
-
-/** Marginal lower band end (pu) — warn before hitting hard limit. */
-export const VOLTAGE_WARN_LOW_PU = 0.97;
-
-/** "hour 14", or "day 3, hour 14" in a profile longer than two days. @param {number} hour @param {number} [last] the last hour */
-export const hourText = (hour, last = hour) => (last > 48 ? `day ${Math.floor(hour / 24) + 1}, hour ${hour % 24}` : `hour ${hour}`);
+export { hourText, VOLTAGE_HIGH_PU, VOLTAGE_LOW_PU, VOLTAGE_WARN_HIGH_PU, VOLTAGE_WARN_LOW_PU };
 
 // ---------------------------------------------------------------------------
 // Profile parsing

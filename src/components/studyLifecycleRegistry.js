@@ -91,7 +91,7 @@ const DOM_ADAPTERS = Object.freeze({
   },
   'reliability.html': { inputScope: 'page', runControlIds: ['run-btn'], exportControlIds: ['reliability-export-btn'] },
   'emf.html': { inputScope: 'page', runControlIds: ['calc-btn', 'profile-btn'], exportControlIds: [], requiredControlIds: ['frequency', 'load-current', 'n-cables', 'tray-width', 'cable-od', 'meas-distance'] },
-  'transientstability.html': { inputScope: 'page', runControlIds: ['calc-btn', 'cct-btn'], exportControlIds: [] },
+  'transientstability.html': { inputScope: 'page', runControlIds: ['calc-btn'], exportControlIds: [] },
   'contingency.html': { inputScope: 'form', formIds: ['contingency-form'], runControlIds: [], exportControlIds: ['export-contingency-btn'], optionalControlIds: ['generatorInertiaH', 'faultClearingTime_s'], optionalWhen: 'checkTransientStability' },
   'voltagedropstudy.html': { inputScope: 'page', runControlIds: ['run-btn'], exportControlIds: ['export-btn'] },
   'cybercompliance.html': { inputScope: 'page', runControlIds: ['run-cyber-study-btn'], exportControlIds: ['export-cyber-csv-btn'] },

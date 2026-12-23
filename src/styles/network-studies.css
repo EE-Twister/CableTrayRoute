@@ -112,3 +112,11 @@
 .study-table input[type="text"] { min-width: 8rem; }
 .study-table td { vertical-align: top; }
 .study-table .remove-row-btn { width: auto; margin: 0; }
+
+/* ---- transient stability ---- */
+.pa-faster { fill: color-mix(in srgb, var(--chart-fail) 45%, transparent); }
+.pa-slower { fill: color-mix(in srgb, var(--chart-pass) 40%, transparent); stroke: var(--chart-pass); stroke-dasharray: 3 3; }
+.pa-mark { stroke: var(--color-text-muted); stroke-width: 1.5px; stroke-dasharray: 3 4; }
+.pa-fault { fill: var(--chart-fail); }
+.ts-picture h2 { margin-top: 0; font-size: 1.1rem; }
+@media (min-width: 901px) { .ts-picture { position: sticky; top: 4.5rem; } }

@@ -305,6 +305,35 @@ const cases = {
     assert.doesNotMatch(answer(page), /comp-/);
     assert.deepEqual(page.problems, []);
   },
+
+  async transientStability() {
+    const oneLine = { activeSheet: 0, sheets: [{ name: 'Main', components: [
+      { id: 'gen', type: 'generator', subtype: 'synchronous', label: 'GEN-1', kw: 2000, kva: 2500, connections: [{ target: 'bus' }] }, { id: 'bus', type: 'bus', label: 'BUS-1', voltage: 480, connections: [] },
+    ], connections: [] }] };
+    const page = await openSample({ html: 'transientstability.html', scripts: ['src/transientstability.js'] }, { prepare: store => store.setOneLine(oneLine) });
+    assert.match(textOf(page.byId('transient-input-source')), /GEN-1 is on the One-Line/);
+    page.type('inertia', '3.5');
+    page.byId('import-transient-project-btn').click();
+    // 2,000 kW on 2,500 kVA is 0.8. Nothing on the One-Line says H or the clearing time, so what was typed stays.
+    assert.deepEqual(['mech-power', 'inertia', 't-clear', 'pmax-pre'].map(id => page.byId(id).value), ['0.8', '3.5', '0.100', '2.10']);
+    assert.match(textOf(page.byId('mech-power').closest('.field-group')), /From One-Line/);
+    assert.match(textOf(page.byId('t-clear').closest('.field-group')), /Default/);
+    // The limits follow the reactances: 1.05 / 0.775175 = 1.3545, 0 with the fault at the bus, 1.05 / 0.95 = 1.1053.
+    [['x-generator', '0.3'], ['x-transformer', '0.15'], ['x-line1', '0.5'], ['x-line2', '0.93']].forEach(([id, value]) => page.type(id, value));
+    assert.deepEqual(['pmax-pre', 'pmax-fault', 'pmax-post'].map(id => page.byId(id).value), ['1.3545', '0', '1.1053']);
+    assert.match(textOf(page.byId('pmax-pre').closest('.field-group')), /From the reactances below/);
+    page.type('t-clear', '0.2');
+    page.byId('calc-btn').click();
+    await page.wait(200);
+    assert.match(answer(page), /Unstable\. The generator falls out of step\. The fault has to be cleared within 0\.1\d+ s, and it takes 0\.200 s/);
+    const saved = page.store.getStudies().transientStability;
+    assert.ok(Array.isArray(saved.simulation.delta));
+    assert.equal(saved.inputs.reactances.xLine2, 0.93);
+    page.type('mech-power', '3');
+    page.byId('calc-btn').click();
+    assert.match(textOf(page.document.querySelector('.field-message')), /not above the most that reaches the grid before the fault/);
+    assert.deepEqual(page.problems, []);
+  },
 };
 
 const inOwnProcess = await runCases(import.meta.url, cases);
@@ -323,3 +352,4 @@ it('Probabilistic shows what is assumed and always marks the limit', () => inOwn
 it('Probabilistic brings the inputs of the saved run back', () => inOwnProcess('probabilisticReturn'));
 it('Voltage Stability starts from the One-Line under its tags, with a range that suits the load', () => inOwnProcess('voltageStability'));
 it('Voltage Stability opens a result with internal names and the old range', () => inOwnProcess('voltageStabilityOld'));
+it('Transient Stability fills in only what the project has and works the limits out from reactances', () => inOwnProcess('transientStability'));

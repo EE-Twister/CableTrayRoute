@@ -13,6 +13,12 @@ import { runVoltageStabilityStudy } from '../analysis/voltageStability.mjs';
 import { networkPictureNode } from '../src/network-studies/networkPicture.mjs';
 import { enteredPicture, loadCurve, reactiveCurve, reactiveRange } from '../src/network-studies/voltageStabilityView.mjs';
 
+import { equalAreaCriterion, initialRotorAngle, simulateSwingEquation } from '../analysis/transientStability.mjs';
+import { transferLimits } from '../analysis/transferLimits.mjs';
+import { drawPowerAngle, drawTransferPath, swingAngles } from '../src/network-studies/powerAngle.mjs';
+import { angleChart, savedSwing } from '../src/network-studies/swingChart.mjs';
+import { readSketchField, sketchNode } from '../src/components/inputSketch.mjs';
+
 const WIDTHS = [280, 320, 500, 640];
 export const clean = (model, name) => WIDTHS.forEach(width => assert.deepEqual(findLayoutProblems(chartNode(model, { width })), [], `${name} at ${width} px`));
 const { model } = typedNetworkModel(exampleNetwork());
@@ -88,4 +94,53 @@ it('draws the load and reactive power curves with today and both limits', () => 
   assert.ok(tight.summary.voltageLimitedMarginMW > 0);
   const band = loadCurve(tight).bands[0];
   assert.ok(Math.abs(band.to - band.from - tight.summary.voltageLimitedMarginMW) < 1e-9);
+});
+
+const swing = { H: 5, f: 60, Pm: 0.8, Pmax_pre: 2.1, Pmax_fault: 0.6, Pmax_post: 1.75, t_clear: 0.1, t_end: 2 };
+const values = given => Object.fromEntries(Object.entries(given).map(([key, value]) => [key, readSketchField(key, { label: key, unit: 'pu', value })]));
+
+it('draws power against angle from the same swing as the study', () => {
+  const angles = swingAngles(swing);
+  const { deltaMax_deg, stable } = simulateSwingEquation({ ...swing, delta0: initialRotorAngle(0.8, 2.1), t_fault: 0 });
+  assert.equal(angles.stable, stable);
+  assert.ok(Math.abs(angles.turns * 180 / Math.PI - deltaMax_deg) < 0.2, 'equal areas turn it back where the simulation does');
+  assert.ok(Math.abs(angles.limit * 180 / Math.PI - equalAreaCriterion(swing).deltaMax_deg) < 0.01);
+  assert.equal(swingAngles({ ...swing, t_clear: 0.6 }).stable, false);
+  assert.equal(swingAngles({ ...swing, Pmax_post: 0.5 }).limit, null);
+  assert.equal(swingAngles({ ...swing, Pm: 3 }), null);
+  const named = more => { const all = { ...swing, ...more }; return values({ pre: all.Pmax_pre, fault: all.Pmax_fault, post: all.Pmax_post, power: all.Pm, clear: all.t_clear, inertia: all.H, frequency: all.f }); };
+  const inputs = [{}, { t_clear: 0.4 }, { t_clear: 1.5 }, { Pmax_post: 0.5 }, { Pmax_fault: 0 }, { Pmax_pre: 123456.78, Pmax_post: 98765.43 }, { Pmax_pre: '', Pmax_fault: '', Pmax_post: '', Pm: '', t_clear: '', H: '' }];
+  for (const more of inputs) for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(sketchNode({ title: 'Power against rotor angle', draw: drawPowerAngle, width }, named(more))), [], `${JSON.stringify(more)} at ${width} px`);
+});
+
+it('works the transfer limits out from the reactances', () => {
+  // 0.30 + 0.15 = 0.45 in series, then 0.5 beside 0.93: 0.465 / 1.43 = 0.32517. X = 0.77517 before and 0.95 after.
+  const network = { ePrime: 1.1626, gridVoltage: 0.90081, xGenerator: 0.3, xTransformer: 0.15, xLine1: 0.5, xLine2: 0.93, faultPlace: 0 };
+  const limits = transferLimits(network);
+  assert.ok(Math.abs(limits.pre - 1.04728 / 0.775175) < 1e-4);
+  assert.equal(limits.fault, 0, 'a fault at the bus lets nothing through');
+  assert.ok(Math.abs(limits.post - 1.04728 / 0.95) < 1e-4);
+  // Half way along line 2: X = 0.45 + 0.5 + 0.45 x 0.5 / 0.465 = 1.43387.
+  assert.ok(Math.abs(transferLimits({ ...network, faultPlace: 0.5 }).reactances.fault - 1.433871) < 1e-5);
+  assert.deepEqual([transferLimits({ ...network, reclosed: true }).post, transferLimits({ ...network, xLine2: null }).post], [limits.pre, 0]);
+  const sketches = [{ xGenerator: 0.3, xTransformer: 0.15, xLine1: 0.5, xLine2: 0.93, faultPlace: 0.5, ePrime: 1.05, gridVoltage: 1 }, { xGenerator: '', xTransformer: '', xLine1: '', xLine2: '', faultPlace: '', ePrime: '', gridVoltage: '' }, { xGenerator: 123.456, xTransformer: 123.456, xLine1: 123.456, xLine2: 123.456, faultPlace: 1, ePrime: 1.23456, gridVoltage: 1.23456 }];
+  for (const given of sketches) for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(sketchNode({ title: 'From the generator to the grid', draw: drawTransferPath, width }, values(given))), [], `${JSON.stringify(given)} at ${width} px`);
+});
+
+it('draws the swing again from a result that storage turned into an object', () => {
+  const simulation = simulateSwingEquation({ ...swing, delta0: initialRotorAngle(0.8, 2.1), t_fault: 0 });
+  const equalArea = equalAreaCriterion(swing);
+  const kept = JSON.parse(JSON.stringify({ inputs: swing, equalArea, simulation: savedSwing(simulation) }));
+  const old = JSON.parse(JSON.stringify({ inputs: swing, equalArea, simulation }));
+  const bare = { inputs: swing, equalArea, simulation: { stable: true } };
+  for (const result of [kept, old, bare]) {
+    const chart = angleChart(result);
+    assert.equal(chart.limits[0].value, equalArea.deltaMax_deg, 'the line is at the limit that was used');
+    assert.ok(Math.max(...chart.series[0].points.map(point => point[1])) > 40);
+    clean(chart, 'the swing');
+  }
+  const lost = { ...swing, t_clear: 0.8 };
+  const away = angleChart({ inputs: lost, equalArea: equalAreaCriterion(lost), simulation: savedSwing(simulateSwingEquation({ ...lost, delta0: initialRotorAngle(0.8, 2.1), t_fault: 0 })) });
+  assert.ok(Math.max(...away.series[0].points.map(point => point[1])) < 230, 'it stops once it is out of step');
+  clean(away, 'out of step');
 });

@@ -1,7 +1,7 @@
 // @ts-check
 /** What the two studies of a load that varies say: Quasi-Dynamic through a profile, Probabilistic through random cases. */
 import { countOf, numberOrNull, tidyNumber, withUnit } from '../answerModel.mjs';
-import { hourText, VOLTAGE_HIGH_PU, VOLTAGE_LOW_PU } from '../quasiDynamic.mjs';
+import { hourText, VOLTAGE_HIGH_PU, VOLTAGE_LOW_PU } from '../voltageRange.mjs';
 
 /** @template T @param {T[]} rows @param {(row: T) => number | null} sizeOf @returns {T | null} */
 const smallest = (rows, sizeOf) => rows.reduce((/** @type {T | null} */ best, row) => ((sizeOf(row) ?? Infinity) < (best ? sizeOf(best) ?? Infinity : Infinity) ? row : best), null);

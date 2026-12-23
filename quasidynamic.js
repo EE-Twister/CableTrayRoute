@@ -16,7 +16,8 @@ import { renderAnswer } from './src/components/answerStrip.mjs';
 import { mountChart } from './src/components/chartKit.mjs';
 import { clearFieldMessage, showFieldMessage } from './src/components/fieldMessage.js';
 import { drawAtWidth, toMarkup } from './src/components/svgKit.mjs';
-import { mountNetworkStudy, networkAnswer, readNumberField } from './src/network-studies/networkStudyForm.mjs';
+import { mountNetworkStudy, networkAnswer } from './src/network-studies/networkStudyForm.mjs';
+import { readNumberField } from './src/network-studies/numberField.mjs';
 import { profileChart, profileWords, seriesCharts, stepVoltages, voltageMap, voltageMapNode } from './src/network-studies/profileViews.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {

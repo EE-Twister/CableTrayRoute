@@ -3,6 +3,7 @@ import { fingerprintStudySource } from './studyResultReadiness.mjs';
 
 function finite(...values) {
   for (const value of values) {
+    if (value === null || value === undefined || value === '') continue; // Number(null) is 0, which nobody entered
     const number = Number(value);
     if (Number.isFinite(number)) return number;
   }
@@ -48,13 +49,11 @@ export function buildTransientStabilityProjectInputs(oneLine = {}, studies = {},
     props.max_kw != null ? Number(props.max_kw) / 1000 : null,
     props.kw != null ? Number(props.kw) / 1000 : null
   );
-  const operatingMw = finite(
-    props.operating_mw,
-    props.pg_mw,
-    props.kw != null ? Number(props.kw) / 1000 : null
-  );
+  const enteredMw = finite(props.operating_mw, props.pg_mw);
+  const operatingMw = enteredMw ?? pmaxMw;
   const baseMva = finite(props.rated_mva, props.kva != null ? Number(props.kva) / 1000 : null);
-  const pm = pmaxMw > 0 && operatingMw > 0 ? Math.min(0.95, operatingMw / pmaxMw) : null;
+  // Per unit on the rating of the machine, as every input of the study.
+  const pm = operatingMw > 0 && (baseMva > 0 || pmaxMw > 0) ? Number((operatingMw / (baseMva > 0 ? baseMva : pmaxMw)).toFixed(4)) : null;
   const shortCircuit = shortCircuitEligible ? (studies.shortCircuit || {}) : {};
   // Arc Flash works out how long the device at each bus takes. Short Circuit only holds a time that was imported with it.
   const terminals = components.filter(component => component !== generator && (
@@ -75,7 +74,7 @@ export function buildTransientStabilityProjectInputs(oneLine = {}, studies = {},
     H: finite(props.h_constant_s, props.inertia_constant_s, props.inertia),
     f: finite(props.frequency_hz, props.frequency, 60) || 60,
     Pm: pm,
-    Pmax_pre: 1,
+    Pmax_pre: null,
     Pmax_fault: null,
     Pmax_post: null,
     t_clear: clearingSeconds,
@@ -84,10 +83,12 @@ export function buildTransientStabilityProjectInputs(oneLine = {}, studies = {},
     baseMva,
   };
   const warnings = [
-    'During-fault and post-fault transfer limits are network-reduction inputs and are not inferred from equipment nameplate data.',
+    'The three transfer limits are not inferred from nameplate data. Enter them, or the reactances they come from.',
   ];
   if (!Number.isFinite(inputs.H)) warnings.push('Generator inertia constant H is missing.');
-  if (!Number.isFinite(inputs.Pm)) warnings.push('Generator operating power could not be normalized to its maximum output.');
+  if (!Number.isFinite(inputs.Pm)) warnings.push('The generator has no power on the One-Line.');
+  else if (enteredMw === null) warnings.push('It is taken at full output, because the One-Line has no operating power.');
+  if (Number.isFinite(inputs.Pm) && !(baseMva > 0)) warnings.push('It has no kVA rating, so the power is a share of its largest output.');
   if (!Number.isFinite(inputs.t_clear)) warnings.push(studies.arcFlash && !arcFlashEligible
     ? 'The saved Arc Flash study is out of date or incomplete, so its clearing time is not used. Run it again, or enter the clearing time.'
     : `Arc Flash has no clearing time at ${terminals[0] ? labelOf(terminals[0]) : labelOf(generator)}. Link a protective device there and run Arc Flash, or enter the clearing time.`);

@@ -15,7 +15,7 @@ import { mountChart } from './src/components/chartKit.mjs';
 import { clearFieldMessages, showFieldMessage } from './src/components/fieldMessage.js';
 import { showValueSource } from './src/components/valueSourceTag.js';
 import { mountNetworkPicture } from './src/network-studies/networkPicture.mjs';
-import { readNumberField } from './src/network-studies/networkStudyForm.mjs';
+import { readNumberField } from './src/network-studies/numberField.mjs';
 import { enteredPicture, loadCurve, reactiveCurve, reactiveRange } from './src/network-studies/voltageStabilityView.mjs';
 
 const KINDS = { slack: 'Source', PQ: 'Load or bus', PV: 'Generator that holds its voltage' };

@@ -10,7 +10,8 @@ import { studyLifecycleMetadataLines } from '../analysis/studyExportMetadata.mjs
 import { renderAnswer } from '../src/components/answerStrip.mjs';
 import { showFieldMessage } from '../src/components/fieldMessage.js';
 import { outageGrid, outageTableHtml } from '../src/network-studies/contingencyView.mjs';
-import { mountNetworkStudy, networkAnswer, readNumberField } from '../src/network-studies/networkStudyForm.mjs';
+import { mountNetworkStudy, networkAnswer } from '../src/network-studies/networkStudyForm.mjs';
+import { readNumberField } from '../src/network-studies/numberField.mjs';
 
 /** The study of one network, with its limits and how it was checked. It saves nothing. */
 export function studyContingency(model, readiness, opts = {}) {

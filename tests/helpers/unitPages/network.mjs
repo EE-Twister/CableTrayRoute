@@ -1,4 +1,8 @@
-/** The network studies. Voltage in V and kV, power in kW and hp, current and per unit are the same in both systems. */
+/**
+ * The network studies. Voltage in V and kV, power in kW and hp, current, impedance in ohms and per unit are the same in both
+ * systems. Voltage Stability, Transient Stability, Optimal Power Flow, Reliability and TCC hold nothing else, so they have
+ * no entry here.
+ */
 export default {
   loadFlow: {
     press: '#loadflow-form',
@@ -39,7 +43,5 @@ export default {
     regions: ['results', 'network-sketch'],
     shows: [/250 kcmil, 61\.0 m/, /All 50 runs/],
     neverShows: [/\d ft\b/]
-  },
-  // kV, kW, kvar, per unit and ohms are the same in both systems. There is no length on this page.
-  voltagestability: { press: '#vs-form', type: { 'q-high-kvar': '4000' }, regions: ['results'], shows: [/B3 is the weakest bus/], neverShows: [/\d ft\b/] }
+  }
 };

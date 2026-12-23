@@ -119,8 +119,8 @@ test.describe('Transient Stability Analysis', () => {
     // Firefox does not report file:// subresource requests, so the script list is only observable in Chromium.
     if (browserName === 'chromium') {
       const startupScripts = startupScriptsByPage.get(page) || [];
-      expect(startupScripts).toHaveLength(3);
-      expect(startupScripts.some(pathname => pathname.endsWith('/dist/vendor/plotly.min.js'))).toBe(true);
+      expect(startupScripts).toHaveLength(2);
+      expect(startupScripts.some(pathname => pathname.endsWith('/dist/vendor/plotly.min.js'))).toBe(false);
       expect(startupScripts.some(pathname => /\/dist\/transientstability(?:\.[0-9a-f]{8,})?\.js$/.test(pathname))).toBe(true);
       expect(startupScripts.some(pathname => pathname.endsWith('/dist/vendor/fast-json-patch.mjs'))).toBe(true);
       expect(startupScripts.some(pathname => pathname.endsWith('/dirtyTracker.js'))).toBe(false);

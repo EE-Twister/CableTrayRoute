@@ -8,7 +8,8 @@ import { studyLifecycleMetadataLines } from './analysis/studyExportMetadata.mjs'
 import { renderAnswer } from './src/components/answerStrip.mjs';
 import { mountChart } from './src/components/chartKit.mjs';
 import { showFieldMessage } from './src/components/fieldMessage.js';
-import { mountNetworkStudy, networkAnswer, readNumberField } from './src/network-studies/networkStudyForm.mjs';
+import { mountNetworkStudy, networkAnswer } from './src/network-studies/networkStudyForm.mjs';
+import { readNumberField } from './src/network-studies/numberField.mjs';
 import { DISTRIBUTIONS, distributionChart, distributionProblems, distributionWords, lossChart, lowestVoltageChart, runWords } from './src/network-studies/chanceViews.mjs';
 
 /** What each choice under "Start from" fills in. Shapes to start from, not data of a site. */
