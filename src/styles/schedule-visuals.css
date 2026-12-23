@@ -208,3 +208,17 @@ body.dark-mode .job-tile img { filter: invert(0.92); }
 .reel-bars { display: grid; gap: 0.35rem; }
 .not-set { color: var(--color-text-muted); font-style: italic; }
 .high-waste { font-weight: 700; }
+
+/* ---- Switching Procedures ---- */
+.procedure-states { margin: 1rem 0; }
+.procedure-states[hidden] { display: none; }
+.procedure-states figcaption { margin-bottom: 0.4rem; color: var(--color-text); }
+.procedure-states__picture { overflow-x: auto; }
+.sw-chart { max-width: none; }
+.sw-band { fill: color-mix(in srgb, var(--color-text-muted) 10%, transparent); }
+.sw-changed { fill: none; stroke: var(--chart-1); stroke-width: 2px; }
+.sw-fed { fill: color-mix(in srgb, var(--chart-warn) 35%, var(--color-surface-strong)); stroke: var(--color-text); stroke-width: 1.5px; }
+.sw-cut { fill: var(--color-surface-strong); stroke: var(--color-text-muted); stroke-width: 1px; stroke-dasharray: 3 2; }
+.step-actions { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.step-row--target { outline: 2px solid var(--color-accent-strong); }
+.procedure-table small { display: block; color: var(--color-text-muted); }

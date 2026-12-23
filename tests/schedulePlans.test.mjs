@@ -4,6 +4,9 @@ import { buildAnswer } from '../analysis/answerModel.mjs';
 import { checkCables, chipText, describeCableChecks } from '../analysis/cableChecks.mjs';
 import { changeText, decidedOn, decisionState, describeCoach } from '../analysis/coachDecisions.mjs';
 import { fieldName, pairAnswers, pairedRows } from '../analysis/scenarioReport.mjs';
+import { exportSwitchingProcedureCsv, extractSwitchingDevices, validateSwitchingProcedure } from '../analysis/switchingProcedures.mjs';
+import { changingEquipment, checkAgainstDrawing, switchingStates } from '../analysis/switchingStates.mjs';
+import { narrowestChart, switchingChartNode } from '../src/components/switchingChart.mjs';
 import { buildRacewayPlan, describeRacewayPlan, gapText } from '../analysis/racewayPlan.mjs';
 import { racewayPlanNode } from '../src/components/racewayPlan.mjs';
 import { findLayoutProblems } from '../src/components/svgLayoutCheck.mjs';
@@ -123,4 +126,40 @@ test('two scenarios are compared by the same named results', () => {
   assert.equal(pairAnswers('x', answer(2, 97), null).length, 0);
   assert.equal(fieldName('conductor_size', 'cables'), 'Conductor Size');
   assert.equal(fieldName('someNew_field'), 'Some New field');
+});
+
+const oneLine = { sheets: [{ components: [
+  { id: 'u', type: 'source', subtype: 'utility_source', label: 'UTILITY', connections: [{ target: 'cb1' }] },
+  { id: 'cb1', type: 'breaker', label: '52-1', connections: [{ target: 'swgr' }] },
+  { id: 'swgr', type: 'bus', subtype: 'switchgear', label: 'SWGR-1', connections: [{ target: 'cb2' }] },
+  { id: 'cb2', type: 'breaker', label: '52-2', connections: [{ target: 'mcc' }] },
+  { id: 'mcc', type: 'mcc', label: 'MCC-1', connections: [] },
+] }] };
+
+test('each step shows what is open and what the drawing still connects to a source', () => {
+  const isolate = { title: 'Isolate MCC-1', steps: [{ type: 'operate', deviceId: 'cb2', action: 'open' }, { type: 'verify' }, { type: 'ground', deviceLabel: 'MCC-1' }] };
+  const result = switchingStates(isolate, oneLine);
+  assert.deepEqual(result.devices.map(row => [row.label, row.states]), [['52-2', ['closed', 'open', 'open', 'open']]]);
+  assert.deepEqual(result.equipment.map(row => [row.label, row.fed]), [['SWGR-1', [true, true, true, true]], ['MCC-1', [true, false, false, false]]]);
+  assert.deepEqual(changingEquipment(result).map(row => row.label), ['MCC-1']);
+  assert.equal(checkAgainstDrawing(validateSwitchingProcedure(isolate), result).ready, true);
+  // Grounding what the drawing still feeds is stopped.
+  const wrong = { title: 'Wrong breaker', steps: [{ type: 'operate', deviceLabel: 'typed 99', action: 'open' }, { type: 'verify' }, { type: 'ground', deviceLabel: 'MCC-1' }] };
+  const wrongResult = switchingStates(wrong, oneLine);
+  assert.deepEqual(wrongResult.devices[0].states, ['unknown', 'open', 'open', 'open']);
+  const checked = checkAgainstDrawing(validateSwitchingProcedure(wrong), wrongResult);
+  assert.equal(checked.ready, false);
+  assert.match(checked.issues[0].message, /still connects MCC-1 to a source/);
+  // A typed tag is a device, and switchgear is not one.
+  assert.equal(validateSwitchingProcedure(wrong).ready, true);
+  assert.deepEqual(extractSwitchingDevices(oneLine).map(device => device.label), ['52-1', '52-2']);
+  assert.match(exportSwitchingProcedureCsv({ ...isolate, preparedBy: 'A. Lee', notes: 'x' }), /prepared_by.*\r\n.*,A\. Lee,,x/);
+});
+
+test('the switching chart is clean at every width', () => {
+  const long = { title: 'Long', steps: Array.from({ length: 14 }, (_, index) => ({ type: ['operate', 'verify', 'ground', 'remove_ground'][index % 4], deviceLabel: ['52-1', '', 'MCC-1', ''][index % 4], action: index % 8 ? 'close' : 'open' })) };
+  [long, { title: 'One', steps: [{ type: 'operate', deviceLabel: 'A breaker with a very long name 52-1234', action: 'close' }] }].forEach(procedure => WIDTHS.forEach(width => {
+    const result = switchingStates(procedure, oneLine);
+    assert.deepEqual(findLayoutProblems(switchingChartNode(result, { width: Math.max(width, narrowestChart(result)) })), [], `${procedure.title} at ${width}`);
+  }));
 });

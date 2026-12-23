@@ -72,8 +72,8 @@ export const PAGE_HELP = Object.freeze({
     open: false
   },
   'switchingprocedures.html': {
-    enter: 'A title, who prepares and who reviews, then one step at a time: the kind of step, the device from the One-Line and what is done to it.',
-    get: 'A numbered procedure to review, print and record.',
+    enter: 'A title, who prepares and who reviews, then one step at a time: the kind of step, the device from the One-Line or a tag you type, and what is done to it.',
+    get: 'A numbered procedure to review, print and record, and a chart of what is open, closed or grounded after each step.',
     means: 'The checks look at the order of steps and at devices that are missing. This is a planning record: it does not confirm that anything is de-energized or safe to work on.'
   },
   'demandschedule.html': {

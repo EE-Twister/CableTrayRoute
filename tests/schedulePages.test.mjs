@@ -374,4 +374,33 @@ await runPageCases(import.meta.url, {
     assert.doesNotMatch(text(byId('lineItemsTable')), /Unspecified C/);
     assert.deepEqual(page.problems, []);
   },
+
+  async 'switching procedures alone'() {
+    const page = await openAlone({ html: 'switchingprocedures.html', scripts: ['src/switchingProcedures.js'] });
+    const { byId, document } = page;
+    byId('new-procedure').click();
+    const add = (type, tag, action = 'open') => {
+      byId('step-type').value = type; byId('step-device-typed').value = tag; byId('step-action').value = action;
+      byId('add-step').click();
+    };
+    add('operate', '52-1');
+    add('ground', 'MCC-1');
+    const steps = () => byId('procedure-steps-body').querySelectorAll('tr').map(row => text(row.querySelectorAll('td')[1]));
+    assert.match(text(byId('procedure-answer')), /Step 2: verify absence of voltage before applying protective grounds/);
+    // The missing step goes in between.
+    byId('procedure-steps-body').querySelectorAll('[data-insert-step]')[1].click();
+    assert.match(text(byId('step-form-title')), /before step 2/);
+    add('verify', '');
+    assert.deepEqual(steps(), ['Operate device', 'Verify absence of voltage', 'Apply protective grounds']);
+    assert.match(text(byId('procedure-answer')), /passes the planning checks/);
+    byId('procedure-steps-body').querySelectorAll('[data-move-step]')[1].click();
+    assert.deepEqual(steps()[0], 'Verify absence of voltage');
+    byId('procedure-steps-body').querySelectorAll('[data-edit-step]')[1].click();
+    assert.equal(byId('step-device-typed').value, '52-1');
+    byId('step-action').value = 'close';
+    byId('add-step').click();
+    assert.match(text(byId('procedure-steps-body').querySelectorAll('tr')[1]), /Close ?Close 52-1\./);
+    assert.equal(byId('procedure-states').hidden, false);
+    assert.deepEqual(page.problems, []);
+  },
 });
