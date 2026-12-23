@@ -264,6 +264,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - `studyResults` (study-result, optional): Saved study results available for reports, cross-checks, and downstream studies.
 - `settings.tccSettings` (setting, optional): Protective device selections, relay settings, chart options, and coordination context.
 - `settings.designSynthesisReviewDraft` (setting, optional): Persistent preliminary review-project status and issue restriction.
+- `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 - `settings.manufacturerDefaults` (setting, optional): Manufacturer default selections for one-line component properties.
 - `settings.diagramScale` (setting, optional): Diagram scale setting.
 - `settings.oneLineCableLengthsReviewed` (setting, optional): Scenarios whose cable lengths were checked for values taken from the drawing.
@@ -1678,9 +1679,17 @@ Coverage: 82 contracts for 82 navigation routes.
 **Project Inputs**
 - `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
+- `equipment` (schedule, optional): Equipment tags, ratings, locations, and physical metadata.
+- `oneLineDiagram` (model, optional): One-line components, connections, sheets, layers, and linked schedule references.
+- `traySchedule` (schedule, optional): Tray IDs, dimensions, fill limits, material, and route geometry.
+- `conduitSchedule` (schedule, optional): Conduit IDs, trade sizes, fill limits, material, and route geometry.
+- `ductbankSchedule` (schedule, optional): Ductbank segments, conduit groups, geometry, and underground routing metadata.
+- `studyResults` (study-result, optional): Saved study results available for reports, cross-checks, and downstream studies.
+- `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 
 **Outputs**
+- `cableSchedule` (schedule): Conductor size, sets, breaker and ground conductor that the user ticked for the picked cable. Consumers: `cableschedule.html`, `voltagedropstudy.html`.
 - `export-only` (export): NEC auto-size recommendations and sizing reports. Consumers: `cableschedule.html`, `projectreport.html`.
 
 **Readiness**
@@ -2596,6 +2605,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `studyResults.loadFlow` (study-result, optional): Prefault operating point context.
 - `studyResults.shortCircuit` (study-result, optional): Fault context for clearing checks.
+- `studyResults.arcFlash` (study-result, optional): Clearing time of the device at the generator bus.
 - `settings.projectMeta` (setting, optional): Canonical project identity, client, site, engineer, revision, and environmental context.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
