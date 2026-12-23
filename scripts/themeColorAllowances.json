@@ -115,6 +115,10 @@
     "count": 3,
     "reason": "A notice that must be readable even when the stylesheets did not load."
   },
+  "src/ductbank-route/crossSectionView.mjs": {
+    "count": 28,
+    "reason": "A drawing to scale or a picture of parts, on a sheet with its own background."
+  },
   "src/lightningProtectionPdf.js": {
     "count": 2,
     "reason": "Exported or printed sheets, which are light in every theme."
@@ -193,10 +197,6 @@
   },
   "src/pages/dissimilarmetals.js": {
     "count": 15,
-    "reason": "A drawing to scale or a picture of parts, on a sheet with its own background."
-  },
-  "src/pages/ductbankroute.js": {
-    "count": 28,
     "reason": "A drawing to scale or a picture of parts, on a sheet with its own background."
   },
   "src/pages/equipmentarrangements.js": {
