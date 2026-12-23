@@ -290,14 +290,16 @@ export function buildMotorStartProjectInputs({ oneLine = {}, equipment = [], loa
     loads: loadMotors.length,
     loadFlow: loadFlow?.persisted || loadFlow?.converged ? 1 : 0,
   };
+  // How many of the motors below take something from each list, so that the count agrees with the tag beside each motor.
+  const taking = label => { const count = motors.filter(motor => motor.projectSources.some(source => source.label === label)).length; return `${label} (${count} ${count === 1 ? 'motor' : 'motors'})`; };
   return {
     motors,
     bindingsById,
     sourceCounts,
     panelBindings: {
-      oneLine: { sourcePath: 'oneLineDiagram', sourceLabel: `One-Line (${sourceCounts.oneLine} motors)` },
-      equipment: { sourcePath: 'equipment', sourceLabel: `Equipment List (${sourceCounts.equipment} motors)` },
-      loads: { sourcePath: 'loadList', sourceLabel: `Load List (${sourceCounts.loads} motors)` },
+      oneLine: { sourcePath: 'oneLineDiagram', sourceLabel: taking('One-Line') },
+      equipment: { sourcePath: 'equipment', sourceLabel: taking('Equipment List') },
+      loads: { sourcePath: 'loadList', sourceLabel: taking('Load List') },
       ...(sourceCounts.loadFlow ? { loadFlow: { sourcePath: 'studyResults.loadFlow', sourceLabel: 'Load Flow' } } : {}),
     },
     missing: motors.length ? describeMissingSupply(withoutSupply) : ['Add a motor with horsepower to the One-Line, Equipment List, or Load List.'],
