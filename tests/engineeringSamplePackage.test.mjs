@@ -16,6 +16,7 @@ const reportScript = await readFile(new URL('../scripts/generateEngineeringSampl
 const tccRendererScript = await readFile(new URL('../analysis/tcc/chartRenderer.mjs', import.meta.url), 'utf8');
 const trayScript = await readFile(new URL('../src/tray-fill/largePicture.mjs', import.meta.url), 'utf8');
 const ductbankScript = await readFile(new URL('../src/pages/ductbankroute.js', import.meta.url), 'utf8');
+const ductbankDrawingScript = await readFile(new URL('../src/ductbank-route/crossSectionView.mjs', import.meta.url), 'utf8');
 
 assert.match(
   ductbankScript,
@@ -208,7 +209,7 @@ assert.match(reportScript, /ANSI Z535\.4 safety-alert symbol/);
 assert.match(trayScript, /DOTTED LINE - STACKING BOUNDARY/);
 assert.match(ductbankScript, /function renderDuctbankCableKey/);
 assert.match(ductbankScript, /data-ductbank-cable-key-group/);
-assert.match(ductbankScript, /cableMarkerByTag/);
+assert.match(ductbankDrawingScript, /cableMarkerByTag/);
 assert.match(captureScript, /\.ductbank-drawing-layout/);
 assert.match(captureScript, /datablock\.value = 'report'/);
 assert.match(captureScript, /perfectlyAlignedTransformerTerminalCount/);

@@ -126,3 +126,13 @@ test('incomplete route profile falls back to the single route inputs with a warn
   assert.equal(bom.summary.routeLengthFt,75);
   assert.match(bom.warnings.join(' '),/profile is incomplete/i);
 });
+
+test('clear space below the last row deepens the trench, and space above the first is in the conduit positions',()=>{
+  const depth=layout=>{
+    const bom=buildDuctbankBOM({lengthFt:100,depthIn:36,conduits,layout});
+    return Number(/x ([\d.]+) in D/.exec(bom.rows.find(row=>row.item==='Trench excavation').specification.replace('×','x'))[1]);
+  };
+  const plain=depth({});
+  assert.ok(Math.abs(depth({bottomPad:6})-plain-6)<0.02);
+  assert.equal(depth({topPad:6}),plain);
+});
