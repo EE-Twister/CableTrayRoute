@@ -51,8 +51,8 @@ function confirmOpen({ name, project, link }) {
   ];
   if (openProject.state === 'unsaved') {
     parts.push(`Changes to "${openProject.projectName}" since its last save will be lost. Cancel and save it first to keep them.`);
-  } else if (openProject.state === 'unnamed') {
-    parts.push('Work you have not saved as a project will be lost. Cancel and save it first to keep it.');
+  } else if (openProject.holdsWork) {
+    parts.push('What you typed with no project open stays in this browser.');
   }
   return openModal({
     title: 'Open shared project?',

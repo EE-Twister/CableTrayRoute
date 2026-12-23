@@ -5,6 +5,7 @@ import {
 } from './analysis/lightningProtection.mjs';
 import { getStudies, getStudyAssessments, captureStudyRunContext, hasNamedProjectContext } from './dataStore.mjs';
 import { saveShownStudy } from './src/saveShownStudy.mjs';
+import { isQuickCalculationOn } from './src/quickCalculation.mjs';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { initStudyBasisPanel } from './src/components/studyBasis.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
@@ -182,7 +183,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updateLiveVisual(result);
     exportBtn.hidden = false;
     const saved = saveShownStudy('lightningProtection', result, captureStudyRunContext('lightningProtection', { inputs: result.inputs || {}, options: {} }));
-    setStudyStatus(saved && hasNamedProjectContext() ? 'saved' : 'unsaved');
+    setStudyStatus(saved && hasNamedProjectContext() && !isQuickCalculationOn() ? 'saved' : 'unsaved');
   });
 
   exportBtn.addEventListener('click', () => {

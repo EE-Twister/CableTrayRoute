@@ -127,13 +127,15 @@ describe('a study run with no project open', () => {
     assert.deepEqual(namesOf('ctr:study-unsaved').at(-1).detail.studyKeys, []);
   });
 
-  it('still asks for a project when a schedule is edited, but not when one is read', () => {
+  it('is kept in the browser beside schedules typed with no project open', () => {
     store.setTrays([{ tray_id: 'T-1' }]);
-    assert.equal(namesOf('ctr:project-required').length, 1);
-    // A workspace from an older version can hold rows and no name.
-    storage.writeScenarioValue('equipment', [{ tag: 'MCC-1' }]);
-    store.getEquipment();
-    assert.equal(namesOf('ctr:project-required').length, 1);
+    run();
+    assert.equal(storage.readScenarioValue('studyResults', {})[KEY].rulingSpan, 552.2);
+    discardUnsavedStudies(); // as leaving the page does
+    assert.equal(store.getStudies()[KEY].rulingSpan, 552.2);
+    assert.equal(store.getStudyAssessment(KEY).freshness, 'current');
+    store.setTrays([{ tray_id: 'T-1' }, { tray_id: 'T-2' }]);
+    assert.equal(store.getStudyAssessment(KEY).freshness, 'stale');
   });
 
   it('saves into the open project as before', () => {
@@ -234,6 +236,26 @@ describe('Save to a project', () => {
     assert.deepEqual(namesOf('ctr:study-unsaved').at(-1).detail.studyKeys, [KEY], 'the line comes back');
     assert.equal(reloads, 0);
     assert.equal(tabStorage.length, 0);
+  });
+
+  it('takes the rows typed with no project open into a new project, and leaves them out of one that exists', async () => {
+    assert.equal(store.createNewProject('Plant'), true);
+    closeProject();
+    store.setTrays([{ tray_id: 'T-1' }]);
+    run();
+    let offered = '';
+    const pick = (name, isNew) => ({ chooseProject: async (_existing, typedRows) => { offered = typedRows; return { name, isNew }; } });
+    assert.equal(await saveUnsavedStudies(typed, pick('Plant', false)), true);
+    assert.equal(offered, '1 tray and 1 study result');
+    assert.deepEqual([store.getTrays(), store.getStudies()[KEY].rulingSpan], [[], 552.2]);
+    assert.equal(store.closeProject(), true);
+    assert.deepEqual(store.getTrays().map(tray => tray.tray_id), ['T-1'], 'they are back');
+
+    run();
+    assert.equal(await saveUnsavedStudies(typed, pick('Line 7', true)), true);
+    assert.deepEqual([store.getTrays().map(tray => tray.tray_id), store.getStudyAssessment(KEY).freshness], [['T-1'], 'current']);
+    assert.equal(store.closeProject(), true);
+    assert.deepEqual([store.getTrays(), store.scratch.list()], [[], []]);
   });
 
   it('keeps the result on the page when the choice is cancelled or the project cannot be opened', async () => {

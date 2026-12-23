@@ -567,16 +567,13 @@ test('one-line saves shared records automatically and opens the data-link review
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('base:loadList') || '[]').map(item => item.tag))).toContain('MTR-1');
 });
 
-test('core data entry requires a named project outside the test workspace', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.clear();
-    sessionStorage.clear();
-  });
+test('core data entry with no project open is kept in the browser and asks for nothing', async ({ page }) => {
   await page.goto(server.url('equipmentlist.html'), { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => Boolean(window.dataStore));
   await page.evaluate(() => window.dataStore.setEquipment([{ tag: 'ONE-OFF-1' }]));
-  await expect(page.getByRole('dialog', { name: 'Create New Project' })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('base:equipment') || '[]'))).toEqual([]);
+  await expect(page.locator('#workspace-lines')).toContainText('Not in a project. Kept in this browser.');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('base:equipment') || '[]').map(row => row.tag))).toEqual(['ONE-OFF-1']);
 });
 
 test('one-line drag recovers a named project when navigation omitted the URL hash', async ({ page }) => {

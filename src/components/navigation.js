@@ -134,8 +134,7 @@ function installProjectManagerBridge() {
   if (typeof window === 'undefined' || window.__ctrProjectManagerBridgeInstalled) return;
   window.__ctrProjectManagerBridgeInstalled = true;
   wireProjectManagerButtons();
-  const needsProjectRequiredBridge = !window.projectManager;
-  if (needsProjectRequiredBridge) {
+  if (!window.projectManager) {
     window.projectManager = {
       __ctrLazyProjectManager: true,
       newProject: (...args) => runProjectAction('newProject', ...args),
@@ -144,19 +143,10 @@ function installProjectManagerBridge() {
       openProjectByName: (...args) => runProjectAction('openProjectByName', ...args),
       deleteProject: (...args) => runProjectAction('deleteProject', ...args),
       renameProject: (...args) => runProjectAction('renameProject', ...args),
+      closeProject: (...args) => runProjectAction('closeProject', ...args),
+      saveKeptScratch: (...args) => runProjectAction('saveKeptScratch', ...args),
       saveUnsavedStudies: (...args) => runProjectAction('saveUnsavedStudies', ...args),
     };
-  }
-  if (needsProjectRequiredBridge && !window.__projectRequiredListenerWired) {
-    window.__projectRequiredListenerWired = true;
-    let projectPromptOpen = false;
-    document.addEventListener('ctr:project-required', () => {
-      if (projectPromptOpen) return;
-      projectPromptOpen = true;
-      runProjectAction('newProject')
-        .catch(console.error)
-        .finally(() => { projectPromptOpen = false; });
-    });
   }
   document.addEventListener('keydown', event => {
     if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
@@ -235,7 +225,8 @@ function buildProjectActionsControl(existingProjectDisplay) {
   const actions = [
     { label: 'New Project', action: 'newProject' },
     { label: 'Save Project', action: 'saveProject' },
-    { label: 'Load Project', action: 'loadProject' }
+    { label: 'Load Project', action: 'loadProject' },
+    { label: 'Close Project', action: 'closeProject' }
   ];
 
   for (const item of actions) {
@@ -244,6 +235,7 @@ function buildProjectActionsControl(existingProjectDisplay) {
     button.className = 'project-actions-item';
     button.setAttribute('role', 'menuitem');
     button.textContent = item.label;
+    button.dataset.projectMenuAction = item.action;
     button.addEventListener('click', async () => {
       wrapper.classList.remove('open');
       trigger.setAttribute('aria-expanded', 'false');
@@ -357,6 +349,8 @@ function refreshProjectActionsLabel() {
   const cloudText = cloudShown ? `Cloud: ${cloud.textContent}. ${cloud.title || ''}`.trim() : '';
   const statusText = [localText, cloudText].filter(Boolean).join(' ');
   trigger.dataset.projectState = noProject ? 'none' : 'open';
+  const closeItem = document.querySelector('[data-project-menu-action="closeProject"]');
+  if (closeItem) closeItem.style.display = noProject ? 'none' : '';
   if (noProject) {
     // One state, one label: the badge reads "No project", so the chip does
     // not also show the placeholder "Untitled" name.

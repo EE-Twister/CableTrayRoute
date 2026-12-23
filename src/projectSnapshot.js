@@ -54,9 +54,10 @@ export function createImportableProjectSnapshot(snapshot) {
  * project from there would replace the unsaved records, so Create New and the
  * sample are not offered beside it.
  * @param {{equipment?: number, loads?: number, cables?: number, raceways?: number, oneLineComponents?: number}} [counts]
+ * @param {{typedWithoutProject?: boolean}} [options] The records were typed with no project open. Opening another one keeps them aside.
  * @returns {{kind: 'unsaved-workspace'|'first-project', eyebrow: string, title: string, detail: string, actions: Array<{action?: string, href?: string, label: string, primary?: boolean}>}}
  */
-export function resolveEmptyProjectPrompt(counts = {}) {
+export function resolveEmptyProjectPrompt(counts = {}, { typedWithoutProject = false } = {}) {
   const records = ['equipment', 'loads', 'cables', 'raceways', 'oneLineComponents']
     .reduce((total, key) => total + (Number(counts?.[key]) || 0), 0);
   if (records > 0) {
@@ -64,7 +65,9 @@ export function resolveEmptyProjectPrompt(counts = {}) {
       kind: 'unsaved-workspace',
       eyebrow: 'Not saved yet',
       title: 'Save this workspace as a project',
-      detail: `This workspace holds ${records} unsaved record${records === 1 ? '' : 's'}. Save it to keep your work; creating or opening a project first would replace it.`,
+      detail: `This workspace holds ${records} unsaved record${records === 1 ? '' : 's'}. ${typedWithoutProject
+        ? 'It is kept in this browser and is in no project. Save it to give it a name and find it here.'
+        : 'Save it to keep your work; creating or opening a project first would replace it.'}`,
       actions: [
         { action: 'save', label: 'Save Project', primary: true },
         { action: 'load', label: 'Open Existing Project' }

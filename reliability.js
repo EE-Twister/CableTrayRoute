@@ -18,6 +18,7 @@ import {
 import { downloadCSV } from './reports/reporting.mjs';
 import { studyLifecycleMetadataRows } from './analysis/studyExportMetadata.mjs';
 import { showAlertModal } from './src/components/modal.js';
+import { describeWhereSaved } from './src/saveShownStudy.mjs';
 
 const INPUT_KEY = 'reliabilityInputs';
 const VISUAL_TYPES = new Set(['dimension', 'annotation']);
@@ -356,7 +357,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (stale) {
       setReadiness('warn', stale.headline, stale.why, 'Run the study again before you export or issue it.');
     } else if (result.runMetadata?.valid === true) {
-      setReadiness('ok', 'Complete governed result', `${result.analyzedCount} components and ${result.servicePoints?.length || 0} service points were evaluated.`, 'Result saved to this project.');
+      setReadiness('ok', 'Complete governed result', `${result.analyzedCount} components and ${result.servicePoints?.length || 0} service points were evaluated.`, describeWhereSaved());
     } else if (!result.ready) {
       setReadiness('warn', 'Reliability inputs incomplete', `${result.analyzedCount} of ${result.eligibleCount} eligible components have MTBF/MTTR data.`, 'No reliability result was saved.');
     } else {

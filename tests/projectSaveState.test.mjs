@@ -39,7 +39,7 @@ async function check(name, fn) {
 console.log('project save state');
 
 await check('reports no project until one is named', () => {
-  assert.deepEqual(dataStore.getProjectSaveState(), { state: 'unnamed', projectName: '', hasSavedVersion: false });
+  assert.deepEqual(dataStore.getProjectSaveState(), { state: 'unnamed', projectName: '', hasSavedVersion: false, holdsWork: false });
 });
 
 projectStorage.setProjectState({ ...projectStorage.getProjectState(), name: 'Plant A' });

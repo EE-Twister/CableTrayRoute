@@ -1,5 +1,5 @@
-import { exportProject, getProjectSaveState, saveProject } from '../dataStore.mjs';
-import { getAuthContextState, getProjectNameFromOtherTab, listSavedProjects, writeProjectSaveStatus } from '../projectStorage.js';
+import { exportProject, getProjectSaveState, saveProject, saveScratchAsProject, scratch } from '../dataStore.mjs';
+import { getAuthContextState, getProjectNameFromOtherTab, listSavedProjects, whenProjectStorageSettled, writeProjectSaveStatus } from '../projectStorage.js';
 import { normalizeActiveProjectName, uniqueProjectName } from './projectContext.js';
 import { openModal, showAlertModal } from './components/modal.js';
 
@@ -28,8 +28,22 @@ export function describeUnsavedWork() {
   return scenarios.some(holdsRecords) ? { projectName: '', inOtherTab } : null;
 }
 
+/** Whether what was typed with no project open can wait in this browser while a project is open. */
+async function canKeepScratchAside() {
+  const takeBack = scratch.putAside();
+  if (!takeBack) return false;
+  const stored = await whenProjectStorageSettled();
+  takeBack();
+  return stored;
+}
+
+function describeUnsavedScratch(typed, action, saveName) {
+  return `This browser has no room to keep what you typed with no project open (${typed}) while a project is open. `
+    + `If you ${action} without saving, it is lost. Save keeps it as the project "${saveName}".`;
+}
+
 /** @returns {Promise<'save'|'discard'|'cancel'>} */
-async function askAboutUnsavedWork({ projectName, inOtherTab }, action, saveName) {
+async function askAboutUnsavedWork({ projectName, inOtherTab, typed = '' }, action, saveName) {
   const subject = projectName ? `Project "${projectName}"` : 'This workspace';
   const where = inOtherTab ? ' It is open in another tab.' : '';
   const saving = projectName ? 'Save keeps them in this browser.' : `Save keeps it in this browser as "${saveName}".`;
@@ -37,7 +51,7 @@ async function askAboutUnsavedWork({ projectName, inOtherTab }, action, saveName
   let answer = 'cancel';
   await openModal({
     title: 'Save your changes first?',
-    description: `${subject} has changes that are not saved.${where} If you ${action} without saving, they are lost. ${saving}${cloud}`,
+    description: typed ? describeUnsavedScratch(typed, action, saveName) : `${subject} has changes that are not saved.${where} If you ${action} without saving, they are lost. ${saving}${cloud}`,
     primaryText: 'Save and continue',
     secondaryText: 'Cancel',
     onSubmit() {
@@ -64,18 +78,26 @@ async function askAboutUnsavedWork({ projectName, inOtherTab }, action, saveName
 /**
  * Call before anything that replaces the open project. Asks to save, discard
  * or cancel when the open project has unsaved changes, and saves it when told to.
+ * Work typed with no project open is not asked about: dataStore.mjs keeps it
+ * aside. Only when this browser has no room for that is it asked about too.
  * @param {string} action What the user is about to do, as in "open another project".
  * @param {{ask?: typeof askAboutUnsavedWork}} [options]
  * @returns {Promise<boolean>} Whether to go ahead. False means nothing may be replaced.
  */
 export async function confirmLeaveOpenProject(action, { ask = askAboutUnsavedWork } = {}) {
-  const work = describeUnsavedWork();
+  scratch.allowDiscard(false);
+  const typed = scratch.describe();
+  if (typed && await canKeepScratchAside()) return true;
+  const work = typed ? { projectName: '', inOtherTab: false, typed: typed.text } : describeUnsavedWork();
   if (!work) return true;
   const saveName = work.projectName || uniqueProjectName('Untitled project', listSavedProjects());
   const answer = await ask(work, action, saveName);
-  if (answer === 'discard') return true;
+  if (answer === 'discard') {
+    if (typed) scratch.allowDiscard();
+    return true;
+  }
   if (answer !== 'save') return false;
-  if (!saveProject(saveName)) {
+  if (!(typed ? saveScratchAsProject(saveName) : saveProject(saveName))) {
     await showAlertModal('Save Failed', `${work.projectName ? `Project "${saveName}"` : 'This workspace'} could not be saved in this browser, so nothing was opened and your changes are still here. Export the project to a file to keep a copy.`);
     return false;
   }

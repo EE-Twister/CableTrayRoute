@@ -132,13 +132,13 @@ describe('the other places work can be', () => {
     assert.deepEqual(await working(tab), ['P', ['P-1']]);
   });
 
-  it('keeps a workspace that was never named, under a name of its own', async () => {
+  it('asks nothing about work typed with no project open: it is kept aside', async () => {
     await tab(({ storage }) => storage.setProjectState({ ...storage.getProjectState(), name: '' }));
     await tab(({ window }) => { window.currentProjectId = ''; location.hash = ''; });
-    const result = await run(tab, 'openProjectByName', [[ASK, 'Save and continue']], 'Q');
-    assert.match(result.answered[0], /This workspace has changes.*Save keeps it in this browser as "Untitled project"/);
-    assert.equal(result.reloads, 1);
-    assert.deepEqual(await saved(), { P: ['P-1'], Q: ['Q-1'], 'Untitled project': ['P-1', 'P-UNSAVED'] });
+    const result = await run(tab, 'openProjectByName', [], 'Q');
+    assert.deepEqual([result.reloads, result.answered], [1, []]);
+    assert.deepEqual(await saved(), { P: ['P-1'], Q: ['Q-1'] });
+    assert.deepEqual(await tab(({ store }) => store.scratch.list().map(kept => kept.text)), ['2 cables']);
   });
 
   it('asks nothing in an empty workspace', async () => {

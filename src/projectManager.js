@@ -1,4 +1,4 @@
-import { saveProject as dsSaveProject, loadProject as dsLoadProject, createNewProject as dsCreateNewProject, exportProject, getStudies, importProject, deleteLocalProject, storeUnsavedStudies } from '../dataStore.mjs';
+import { saveProject as dsSaveProject, loadProject as dsLoadProject, createNewProject as dsCreateNewProject, closeProject as dsCloseProject, getLastProjectImportError, saveScratchAsProject, scratch, exportProject, getStudies, importProject, deleteLocalProject, storeUnsavedStudies } from '../dataStore.mjs';
 import { PROJECT_TEMPLATES } from './projectTemplates.js';
 import {
   getProjectState,
@@ -224,8 +224,12 @@ function loadLocalProjectWithoutEnvelopeMetadata(name) {
   const snapshot = createImportableProjectSnapshot(record);
   if (!snapshot) return false;
   const releaseWorkingCopy = claimWorkingCopy();
-  const imported = importProject(snapshot);
-  if (!imported) releaseWorkingCopy();
+  const takeScratchBack = scratch.putAside();
+  const imported = Boolean(takeScratchBack) && importProject(snapshot);
+  if (!imported) {
+    takeScratchBack?.();
+    releaseWorkingCopy();
+  }
   if (imported) {
     applyProjectStateName(name);
     if (typeof window !== 'undefined') window.currentProjectId = name;
@@ -483,7 +487,111 @@ async function selectProjectTemplate() {
   });
 }
 
+/**
+ * A new project replaces the working copy. When something was typed with no
+ * project open, ask whether it belongs in the new one.
+ * @param {string} typed What there is, as in "12 cables and 3 loads".
+ * @returns {Promise<'take'|'empty'|'cancel'>}
+ */
+async function askAboutScratchInNewProject(typed) {
+  /** @type {'take'|'empty'|'cancel'} */
+  let answer = 'cancel';
+  await openModal({
+    title: 'Start with what you typed?',
+    description: `You typed ${typed} with no project open. Put them in the new project, or start empty. If you start empty, they stay in this browser and come back when you close the project.`,
+    primaryText: 'Put them in',
+    secondaryText: 'Cancel',
+    onSubmit() {
+      answer = 'take';
+      return true;
+    },
+    render(container, controls) {
+      const empty = container.ownerDocument.createElement('button');
+      empty.type = 'button';
+      empty.className = 'btn secondary-btn';
+      empty.textContent = 'Start empty';
+      empty.addEventListener('click', () => {
+        answer = 'empty';
+        controls.close(true);
+      });
+      controls.primaryBtn.before(empty);
+      return controls.primaryBtn;
+    }
+  });
+  return answer;
+}
+
+/**
+ * Give what was typed with no project open a name, where it is: the page keeps
+ * its rows, its results and what is typed in its fields.
+ * @returns {Promise<string>} The project's name, or '' when it was cancelled or could not be stored.
+ */
+async function nameScratchWorkspace() {
+  const name = normalizeProjectName(await promptProjectName({
+    title: 'Save as a project',
+    confirmLabel: 'Save',
+    allowExisting: false,
+    message: 'Everything you typed with no project open goes into this new project.'
+  }));
+  // Another tab may have opened a project while the dialog was open.
+  if (!name || await reportOutOfDateTab('')) return '';
+  const transaction = captureProjectTransactionSnapshot();
+  const unsaved = copyUnsavedStudies();
+  const saved = saveScratchAsProject(name, unsaved);
+  if (saved && await whenProjectStorageSettled()) return name;
+  if (saved) {
+    restoreProjectTransactionSnapshot(transaction);
+    window.currentProjectId = 'default';
+    restoreUnsavedStudies(unsaved);
+  }
+  const reason = saved ? 'This browser could not store it.' : getLastProjectImportError();
+  await showAlertModal('Project Not Saved', `${reason} What you typed is still here, not in a project.`.trim());
+  return '';
+}
+
+/**
+ * Save work kept from before a project was opened as a project of its own. The open project stays open.
+ * @param {string} id From scratch.list().
+ * @returns {Promise<string>} The new project's name, or ''.
+ */
+async function saveKeptScratch(id) {
+  const name = normalizeProjectName(await promptProjectName({
+    title: 'Save as a project',
+    confirmLabel: 'Save',
+    allowExisting: false,
+    message: 'What you typed with no project open becomes a project of its own. The open project does not change.'
+  }));
+  if (!name) return '';
+  if (!scratch.saveAs(id, name) || !(await whenProjectStorageSettled())) {
+    await showAlertModal('Project Not Saved', 'This browser could not store it. What you typed is still kept in this browser.');
+    return '';
+  }
+  writeProjectSaveStatus(name, { localSavedAt: new Date().toISOString() });
+  return name;
+}
+
+async function closeProject() {
+  const name = currentProjectName();
+  if (!name || await reportOutOfDateTab('')) return false;
+  if (!(await confirmLeaveOpenProject('close it'))) return false;
+  if (!dsCloseProject()) {
+    await showAlertModal('Project Not Closed', `Project "${name}" is still open. This browser could not store the change.`);
+    return false;
+  }
+  await whenProjectStorageSettled();
+  // The page still names the project in its address and shows its rows.
+  history.replaceState(null, '', `${location.pathname}${location.search}`);
+  location.reload();
+  return true;
+}
+
 async function newProject() {
+  const typed = scratch.describe();
+  if (typed) {
+    const answer = await askAboutScratchInNewProject(typed.text);
+    if (answer === 'take') return saveProject({ skipManual: true });
+    if (answer !== 'empty') return false;
+  }
   if (!(await confirmLeaveOpenProject('create a new project'))) return false;
   const name = await promptProjectName({
     title: 'Create New Project',
@@ -524,7 +632,13 @@ function renameProject(name) {
   const existing = listProjects();
   const validation = validateProjectName(trimmed, existing, { allowExisting: false, currentName: current });
   if (validation) throw new Error(validation);
-  if (current && trimmed !== current) {
+  if (!current) {
+    // What was typed with no project open becomes a project under this name.
+    if (!saveScratchAsProject(trimmed, copyUnsavedStudies())) throw new Error(getLastProjectImportError() || 'It could not be stored in this browser.');
+    setProjectHash(trimmed);
+    return trimmed;
+  }
+  if (trimmed !== current) {
     try {
       const record = exportProject();
       renameSavedProject(current, trimmed, record);
@@ -789,12 +903,18 @@ async function serverLoadProject(name, { confirmReplaceLocal = confirmReplaceLoc
   // importProject needs the target project named first; put the previous
   // name back if the import is refused (for example a newer schema).
   const releaseWorkingCopy = claimWorkingCopy();
+  const takeScratchBack = scratch.putAside();
+  if (!takeScratchBack) {
+    releaseWorkingCopy();
+    return false;
+  }
   const previous = captureActiveProject();
   applyProjectStateName(name);
   if (typeof window !== 'undefined') window.currentProjectId = name;
   const imported = importProject(data, { sameProject: normalizeProjectName(previous.stateName) === name });
   if (!imported) {
     restoreActiveProject(previous, { hash: false });
+    takeScratchBack();
     releaseWorkingCopy();
     return false;
   }
@@ -825,7 +945,9 @@ async function saveProject(options = {}) {
   const { skipManual = false } = options || {};
   // Before the backup file is written: it would get the other tab's project.
   if (await reportOutOfDateTab(currentProjectName())) return;
-  if (!skipManual) {
+  let name = currentProjectName();
+  // The backup file is for a project; work without one gets its name first.
+  if (!skipManual && name) {
     const manualSaver = globalThis.manualSaveProject;
     if (typeof manualSaver === 'function') {
       let manualResult;
@@ -840,18 +962,7 @@ async function saveProject(options = {}) {
       }
     }
   }
-  let name = currentProjectName();
-  if (!name) {
-    let suggested = '';
-    try { suggested = getProjectState().name || ''; } catch (e) { console.warn('Failed to read project name for save dialog', e); }
-    name = await promptProjectName({
-      title: 'Save Project',
-      confirmLabel: 'Save',
-      allowExisting: true,
-      initialValue: suggested,
-      currentName: suggested
-    });
-  }
+  if (!name) name = await nameScratchWorkspace();
   if (!name) return;
   // Another tab may have opened a project while the dialogs above were open.
   if (await reportOutOfDateTab(name)) return;
@@ -933,6 +1044,7 @@ async function saveProject(options = {}) {
     });
   }
   await showAlertModal('Project Saved', message);
+  return true;
 }
 
 /** How the unsaved-changes question describes opening `name`. */
@@ -983,14 +1095,16 @@ async function loadProject() {
 /**
  * Ask which project a result worked out with no project open goes into.
  * @param {string[]} existing Projects the user can add it to.
+ * @param {string} [typed] What else was typed with no project open, as in "3 cables". A new project gets it too.
  * @returns {Promise<{name: string, isNew: boolean}|null>} null when cancelled.
  */
-async function promptResultProject(existing) {
+async function promptResultProject(existing, typed = '') {
   let choice = null;
   let readChoice = () => null;
   await openModal({
     title: 'Save to a project',
-    description: 'The result and what you entered are saved in the project, and it opens on this page.',
+    description: `The result and what you entered are saved in the project, and it opens on this page.${typed
+      ? ` A new project also gets the ${typed} you typed with no project open. If you choose a project you have, they stay in this browser.` : ''}`,
     primaryText: 'Save',
     onSubmit() {
       choice = readChoice();
@@ -1117,7 +1231,8 @@ async function saveUnsavedStudies(pageInputs, { chooseProject = promptResultProj
   const unsaved = copyUnsavedStudies();
   const studyKeys = Object.keys(unsaved.studies);
   if (!studyKeys.length) return false;
-  const choice = await chooseProject(sortProjectNames(await listAvailableProjects()));
+  const typed = scratch.describe();
+  const choice = await chooseProject(sortProjectNames(await listAvailableProjects()), typed?.text);
   if (!choice) return false;
   const { name, isNew } = choice;
   let replaceConfirmed = false;
@@ -1126,7 +1241,8 @@ async function saveUnsavedStudies(pageInputs, { chooseProject = promptResultProj
     if (!(await confirmReplace(name, names))) return false;
     replaceConfirmed = names.length > 0;
   }
-  if (!(await confirmLeaveOpenProject(isNew ? 'create a new project' : openingAction(name)))) return false;
+  const takesScratch = isNew && typed !== null;
+  if (!takesScratch && !(await confirmLeaveOpenProject(isNew ? 'create a new project' : openingAction(name)))) return false;
 
   const unitsInUse = () => getProjectState()?.settings?.units || 'imperial';
   const typedUnits = unitsInUse();
@@ -1141,10 +1257,11 @@ async function saveUnsavedStudies(pageInputs, { chooseProject = promptResultProj
   };
   let problem = '';
   try {
-    const opened = isNew ? dsCreateNewProject(name) : await openSavedCopy(name);
+    // The rows typed with no project open are what the result was worked out from.
+    const opened = takesScratch ? saveScratchAsProject(name) : isNew ? dsCreateNewProject(name) : await openSavedCopy(name);
     if (!opened) problem = `Project "${name}" could not be ${isNew ? 'created' : 'opened'}.`;
     // The account's copy can hold a result this browser's copy does not.
-    else if (!replaceConfirmed && !(await confirmReplace(name, replacedStudyNames(getStudies(), unsaved.studies)))) {
+    else if (!takesScratch && !replaceConfirmed && !(await confirmReplace(name, replacedStudyNames(getStudies(), unsaved.studies)))) {
       putBack();
       return false;
     } else {
@@ -1269,7 +1386,7 @@ function currentProjectSummary() {
 
 function renderProjectEmptyState(container) {
   const current = currentProjectSummary();
-  const prompt = resolveEmptyProjectPrompt(current.counts);
+  const prompt = resolveEmptyProjectPrompt(current.counts, { typedWithoutProject: scratch.describe() !== null });
   container.dataset.emptyKind = prompt.kind;
   container.innerHTML = `
     <div class="project-workspace-empty">
@@ -1313,6 +1430,7 @@ function renderProjectRows(container, summaries) {
             </div>
             <div class="project-workspace-row__actions">
               <button type="button" class="btn btn-sm" data-project-open="${escapeHtml(summary.name)}">${isCurrent ? 'Reload' : 'Open'}</button>
+              ${isCurrent ? '<button type="button" class="btn btn-sm" data-project-close>Close</button>' : ''}
               <button type="button" class="btn btn-sm btn-danger" data-project-delete="${escapeHtml(summary.name)}">Delete</button>
             </div>
           </article>
@@ -1371,6 +1489,10 @@ function mountProjectWorkspace() {
       const target = event.target instanceof Element ? event.target : null;
       const openButton = target?.closest('[data-project-open]');
       const deleteButton = target?.closest('[data-project-delete]');
+      if (target?.closest('[data-project-close]')) {
+        closeProject().catch(console.error);
+        return;
+      }
       const actionButton = target?.closest('[data-project-action]');
       if (openButton) {
         openProjectByName(openButton.getAttribute('data-project-open')).catch(console.error);
@@ -1632,17 +1754,6 @@ function initProjectManagerControls() {
   wireButton('new-project-btn', newProject);
   wireButton('save-project-btn', saveProject);
   wireButton('load-project-btn', loadProject);
-  if (!window.__projectRequiredListenerWired) {
-    window.__projectRequiredListenerWired = true;
-    let projectPromptOpen = false;
-    document.addEventListener('ctr:project-required', () => {
-      if (projectPromptOpen) return;
-      projectPromptOpen = true;
-      newProject()
-        .catch(console.error)
-        .finally(() => { projectPromptOpen = false; });
-    });
-  }
   mountShareControls();
   mountProfileControl();
   mountProjectWorkspace();
@@ -1704,6 +1815,8 @@ if (typeof window !== 'undefined') {
     saveProject,
     loadProject,
     openProjectByName,
+    closeProject,
+    saveKeptScratch,
     deleteProject,
     refreshProjectWorkspace: () => {
       document.querySelectorAll('[data-project-workspace]').forEach(container => {
@@ -1719,4 +1832,4 @@ if (typeof window !== 'undefined') {
 }
 
 // Exposed for unit tests of the cloud open/save conflict handling.
-export { serverLoadProject, saveProject, openProjectByName, saveUnsavedStudies };
+export { serverLoadProject, saveProject, openProjectByName, closeProject, newProject, saveKeptScratch, saveUnsavedStudies };

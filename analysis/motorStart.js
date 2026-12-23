@@ -22,6 +22,7 @@ import {
   validateMotorStartInput
 } from './motorStartCalc.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
+import { describeWhereSaved } from '../src/saveShownStudy.mjs';
 
 export {
   calculateMotorStartCase,
@@ -265,7 +266,7 @@ if (typeof document !== 'undefined') {
       }, snapshot);
       saveStudyResult('motorStart', lastStudy, runContext);
       const passes = results.filter(result => result.status === 'pass').length;
-      readiness.innerHTML = `<div class="result-card ${passes === results.length ? 'result-ok' : 'result-warn'}"><strong>${passes} of ${results.length} motors meet both screening criteria.</strong><p>Result saved to this project. Controlling starting demand: ${demand.startingKva.toFixed(1)} kVA / ${demand.startingKw.toFixed(1)} kW.</p></div>`;
+      readiness.innerHTML = `<div class="result-card ${passes === results.length ? 'result-ok' : 'result-warn'}"><strong>${passes} of ${results.length} motors meet both screening criteria.</strong><p>${describeWhereSaved()} Controlling starting demand: ${demand.startingKva.toFixed(1)} kVA / ${demand.startingKw.toFixed(1)} kW.</p></div>`;
       resultsElement.innerHTML = `<div class="table-scroll"><table class="data-table">
         <thead><tr><th>Motor</th><th>Method</th><th>FLA (A)</th><th>Start (kA)</th><th>Sag</th><th>Acceleration</th><th>Status</th></tr></thead>
         <tbody>${results.map(result => `<tr class="${result.status === 'pass' ? 'result-ok' : 'result-warn'}"><td>${escapeHtml(result.label)}</td><td>${escapeHtml(result.starterType.replace(/_/g, ' '))}</td><td>${result.fullLoadAmps.toFixed(1)}</td><td>${result.inrushKA.toFixed(3)}</td><td>${result.voltageSagPct.toFixed(2)}% ${result.checks.voltageSag ? '✓' : 'Review'}</td><td>${result.accelTime.toFixed(2)} s ${result.checks.accelerationTime ? '✓' : 'Review'}</td><td><strong>${result.status === 'pass' ? 'Pass' : 'Review'}</strong></td></tr>`).join('')}</tbody>
