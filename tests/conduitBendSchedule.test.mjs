@@ -489,6 +489,36 @@ describe('sizePullBox()', () => {
     assert.strictEqual(r.minWidth, 12);
   });
 
+  // Two 2 in conduits on one wall: 6 x 2 + 2 = 14 in deep, and 12 in between the entries plus 3 in for each locknut = 18 in.
+  // https://www.ecmag.com/magazine/articles/article-detail/codes-standards-pull-and-junction-box-calculations-part-v
+  it('U pull: 14 x 18 in for two 2 in conduits, not 14 x 0', () => {
+    const r = sizePullBox({ pullType: 'u', wallA: [2, 2], fittingWidth: 3 });
+    assert.deepStrictEqual([r.minLength, r.minWidth, r.entrySpacing, r.incomplete], [14, 18, 12, undefined]);
+    assert.deepStrictEqual(r.standardBox, { length: 18, width: 18, adequate: true });
+  });
+
+  it('U pull without the locknut width counts the conduits and is incomplete', () => {
+    const r = sizePullBox({ pullType: 'u', wallA: [2, 2] });
+    assert.deepStrictEqual([r.minLength, r.minWidth], [14, 16]);
+    assert.match(r.incomplete, /locknuts/);
+    assert.strictEqual(r.standardBox.width, 18, 'a 16 in box leaves no room for the locknuts');
+    assert.throws(() => sizePullBox({ pullType: 'u', wallA: [2] }), /both conduits/);
+    assert.throws(() => sizePullBox({ pullType: 'u', wallA: [2, 2], fittingWidth: 1 }), /at least the 2"/);
+  });
+
+  it('reads an angle pull saved with one wall as the U pull it was', () => {
+    assert.strictEqual(sizePullBox({ pullType: 'angle', wallA: [4, 4], wallB: [] }).pullType, 'u');
+    assert.strictEqual(sizePullBox({ pullType: 'angle', wallA: [], wallB: [4, 4] }).minWidth, 32);
+    assert.throws(() => sizePullBox({ pullType: 'angle', wallA: [2], wallB: [] }), /both walls/);
+  });
+
+  // Example 2 of EC&M: 3 and 2 in on the left, 3 in on top: 20 x 18 in, and 18 in between the two 3 in entries.
+  // https://www.ecmweb.com/national-electrical-code/code-basics/article/21234199/taking-the-mystery-out-of-sizing-pull-boxes-and-junction-boxes
+  it('angle pull states the distance between entries with the same conductors', () => {
+    const r = sizePullBox({ pullType: 'angle', wallA: [3, 2], wallB: [3] });
+    assert.deepStrictEqual([r.minLength, r.minWidth, r.entrySpacing], [20, 18, 18]);
+  });
+
   it('returns standardBox with adequate flag', () => {
     const r = sizePullBox({ label: 'PB-4', pullType: 'straight', largestTradeSize: 1 });
     assert.ok('adequate' in r.standardBox);

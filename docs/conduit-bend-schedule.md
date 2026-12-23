@@ -89,7 +89,14 @@ minimum dimension = **6 × largest trade size + sum of other trade sizes on the 
 
 Example: Wall A has 2", 1½", 1½" conduits → 6 × 2 + 1.5 + 1.5 = 15".
 
-Enter wall sizes as decimals, fractions or mixed numbers separated by commas (for example `2, 1-1/2, 3/4`). An unrecognised size or an empty entry is reported as an error rather than ignored, because a dropped conduit would undersize the box. The standard-box selection accepts a box turned on its side, so a required 24" × 30" is met by a 30" × 24" box. NEC 314.28(A)(2) also requires the distance between the entries of conduits carrying the same conductor to be at least 6 × the largest trade size; check that separately when laying out the wall.
+Enter wall sizes as decimals, fractions or mixed numbers separated by commas (for example `2, 1-1/2, 3/4`). An unrecognised size or an empty entry is reported as an error rather than ignored, because a dropped conduit would undersize the box. The standard-box selection accepts a box turned on its side, so a required 24" × 30" is met by a 30" × 24" box.
+
+NEC 314.28(A)(2) also asks for a distance of at least **6 × the larger trade size** between two entries that hold the same conductors, measured between the nearest edges of the openings. The page shows it for every angle and U pull.
+
+In a U pull the conduits enter and leave through one wall, so this distance sets the box along that wall:
+size along the wall = **6 × largest trade size + the width of a locknut or bushing for each conduit**, with all conduits in one row.
+
+Example: two 2" conduits on one wall, with 3" for each locknut. Depth: 6 × 2 + 2 = 14". Along the wall: 12 + 3 + 3 = 18" ([Electrical Contractor, part V](https://www.ecmag.com/magazine/articles/article-detail/codes-standards-pull-and-junction-box-calculations-part-v)). Without the width of the locknuts the page counts only the conduits, shows "more than 16"" and marks the box Incomplete. An older angle pull with every conduit on one wall opens as a U pull.
 
 ## Input Fields
 
@@ -118,7 +125,8 @@ Enter wall sizes as decimals, fractions or mixed numbers separated by commas (fo
 | Box X, Y, Z | Optional physical pull-box coordinates in feet for the 3D layout view |
 | Wall A / Wall B label | Optional physical wall orientation labels used in the 3D callouts |
 | Largest trade size | For straight pulls: the largest conduit entering |
-| Wall A / Wall B | For angle/U pulls: comma-separated list of all conduit trade sizes on each wall |
+| Wall A / Wall B | For angle pulls: comma-separated list of all conduit trade sizes on each wall. A U pull has one wall |
+| Width of each locknut or bushing | For U pulls, optional: the room each conduit takes on the wall |
 
 ## Output
 

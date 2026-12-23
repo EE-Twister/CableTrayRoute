@@ -33,6 +33,7 @@ export function describeConduitBendSchedule(result) {
   const short = bends.filter(tooShort);
   const custom = boxes.filter((/** @type {any} */ box) => box.standardBox && !box.standardBox.adequate);
   const wrong = boxes.filter((/** @type {any} */ box) => box.error);
+  const open = boxes.filter((/** @type {any} */ box) => box.incomplete);
   const largest = boxes.filter((/** @type {any} */ box) => box.minLength).sort((/** @type {any} */ a, /** @type {any} */ b) => Math.max(b.minLength, b.minWidth) - Math.max(a.minLength, a.minWidth))[0];
   const checked = runs.length - unsure.length - empty.length;
   const total = runs.length + boxes.length;
@@ -49,12 +50,13 @@ export function describeConduitBendSchedule(result) {
     ],
     worst: runs.length > 1 ? { item: most.label, text: `${most.totalDegrees}°` } : null,
     coverage: {
-      done: total - unsure.length - empty.length - wrong.length, total, unit: 'runs and boxes',
-      ...(unsure.length + empty.length + wrong.length ? {} : { text: boxes.length ? `${countOf(runs.length, 'runs')} and ${countOf(boxes.length, 'pull boxes', 'pull box')} checked.` : `${countOf(runs.length, 'runs')} checked. No pull box is entered.` }),
+      done: total - unsure.length - empty.length - wrong.length - open.length, total, unit: 'runs and boxes',
+      ...(unsure.length + empty.length + wrong.length + open.length ? {} : { text: boxes.length ? `${countOf(runs.length, 'runs')} and ${countOf(boxes.length, 'pull boxes', 'pull box')} checked.` : `${countOf(runs.length, 'runs')} checked. No pull box is entered.` }),
       missed: [
         ...unsure.map((/** @type {any} */ run) => ({ label: run.label, reason: 'a bend has no height' })),
         ...empty.map((/** @type {any} */ run) => ({ label: run.label, reason: 'it has no bends' })),
         ...wrong.map((/** @type {any} */ box) => ({ label: box.label, reason: box.error })),
+        ...open.map((/** @type {any} */ box) => ({ label: box.label, reason: box.incomplete })),
       ],
     },
     meaning: over.length ? 'Add a pull box or a conduit body between the bends. The count starts again at each pull point.'

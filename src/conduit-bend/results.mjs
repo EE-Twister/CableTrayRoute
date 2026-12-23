@@ -57,16 +57,18 @@ export function pullBoxTablesHtml(boxes) {
     const name = escapeHtml(box.label);
     if (box.error) return `<p class="error-msg">${name}: ${escapeHtml(box.error)}</p>`;
     const standard = box.standardBox;
+    const badge = !standard.adequate ? ['fill-over', 'Larger than the standard boxes. Order a custom box'] : box.incomplete ? ['fill-warn', `Incomplete: ${box.incomplete}`] : ['fill-ok', 'Standard size selected'];
     return `
           <div class="field-group">
-            <strong>${name}</strong> (${box.pullType === 'straight' ? 'Straight pull' : 'Angle or U pull'})
+            <strong>${name}</strong> (${{ straight: 'Straight pull', u: 'U pull' }[box.pullType] || 'Angle pull'})
             <table class="results-table" aria-label="Pull box sizing for ${name}">
               <tbody>
-                <tr><td>Min length</td><td>${box.minLength}"</td><td><em data-units-skip>${escapeHtml(box.formulaLength)}</em></td></tr>
-                <tr><td>Min width</td><td>${box.minWidth}"</td><td><em data-units-skip>${escapeHtml(box.formulaWidth)}</em></td></tr>
+                <tr><td>${box.pullType === 'u' ? 'Min depth from the wall' : 'Min length'}</td><td>${box.minLength}"</td><td><em data-units-skip>${escapeHtml(box.formulaLength)}</em></td></tr>
+                <tr><td>${box.pullType === 'u' ? 'Min size along the wall' : 'Min width'}</td><td>${box.incomplete ? 'More than ' : ''}${box.minWidth}"</td><td><em data-units-skip>${escapeHtml(box.formulaWidth)}</em></td></tr>
+                ${box.entrySpacing ? `<tr><td>Between entries with the same conductors</td><td>At least ${box.entrySpacing}"</td><td><em data-units-skip>${escapeHtml(box.formulaSpacing)}</em></td></tr>` : ''}
                 <tr>
                   <td>Standard box</td><td>${standard.length}" × ${standard.width}"</td>
-                  <td><span class="fill-badge ${standard.adequate ? 'fill-ok' : 'fill-over'}">${standard.adequate ? 'Standard size selected' : 'Larger than the standard boxes. Order a custom box'}</span></td>
+                  <td><span class="fill-badge ${badge[0]}">${escapeHtml(badge[1])}</span></td>
                 </tr>
               </tbody>
             </table>
