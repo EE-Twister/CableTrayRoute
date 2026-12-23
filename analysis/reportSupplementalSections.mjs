@@ -17,7 +17,7 @@
 
 import { assessStudyResult, decorateStudyRows } from './studyResultContext.mjs';
 import { insulationVerdict } from './insulationCoordination.mjs';
-import { NFPA_EGRESS_MAX_MIN_RATIO } from './lighting.mjs';
+import { NFPA_EGRESS_MAX_MIN_RATIO, usesOneSideOnly } from './lighting.mjs';
 
 const SECTION_TITLES = {
   sustainability: 'Sustainability Footprint',
@@ -620,9 +620,10 @@ export function buildLightingSection(studies = {}, approvals = {}, options = {})
   const roomLabel = text(inputs.label) || 'Egress area';
 
   const minFc = num(egress?.minFc);
-  // An average alone never shows the minimum, so it isn't a pass (older saves say it is).
-  const averageOnlyPass = egress?.status === 'incomplete' || (egress?.pass === true && minFc == null);
-  const egressResult = averageOnlyPass ? 'INCOMPLETE' : passLabel(egress?.pass);
+  // An average alone never shows the minimum, and one side of a luminaire says nothing of the others, so neither is a
+  // pass (older saves say it is).
+  const noPass = egress?.status === 'incomplete' || (egress?.pass === true && (minFc == null || usesOneSideOnly(data)));
+  const egressResult = noPass ? 'INCOMPLETE' : passLabel(egress?.pass);
   const maxFc = num(grid?.maxFc);
   const rows = [{
     label: roomLabel,
@@ -664,6 +665,9 @@ export function buildLightingSection(studies = {}, approvals = {}, options = {})
     'NFPA 101 max:min ratio limit': `${NFPA_EGRESS_MAX_MIN_RATIO}:1`,
     'Egress result': egressResult,
     'Photometric file': text(data._iesFileName),
+    'Direction of the 0° plane (degrees from the length)': grid && inputs.photometry
+      ? num(inputs.planeZeroDeg) ?? 'Not entered, taken as 0'
+      : null,
   } : {
     'Egress area': roomLabel,
     'Egress result': 'Not calculated (input errors)',

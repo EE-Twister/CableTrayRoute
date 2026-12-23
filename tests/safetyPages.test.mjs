@@ -164,6 +164,61 @@ const cases = {
     assert.deepEqual(page.problems, []);
   },
 
+  async lightingFile() {
+    // A made-up file: 2 lamps of 1000 lm, 1000 cd along its 0 degree plane and 500 cd across, at every angle down.
+    // Out of the luminaire: 2π x 750 cd = 4712 lm x ballast factor 0.5 = 2356 lm. Its lamps: 2000 x 0.5 = 1000 lm.
+    const file = 'IESNA:LM-63-2002\nTILT=NONE\n2 1000 1 2 2 1 1 0 0 0\n0.5 1 40\n0 90\n0 90\n1000 1000\n500 500\n';
+    const page = await open('lighting');
+    // The test page has no FileReader. This one hands over the text that the "file" holds.
+    globalThis.FileReader = class { readAsText(given) { queueMicrotask(() => this.onload({ target: { result: given.contents } })); } };
+    const load = async contents => {
+      Object.defineProperty(page.byId('ies-file'), 'files', { configurable: true, value: [{ name: 'wide.ies', contents }] });
+      page.byId('ies-file').dispatchEvent(new Event('change', { bubbles: true }));
+      await page.wait(60);
+    };
+    const run = async () => { page.byId('calculate-btn').click(); await page.wait(30); };
+    await load(file.replace('2 2 1 1', '2 2 2 1'));
+    assert.match(text(page.byId('ies-status')), /can't be read: its photometry is type B/);
+    await load(file);
+    assert.match(text(page.byId('ies-status')), /Loaded wide\.ies: 2356 lm out of the luminaire, 40 W\. The bare lamps give 1000 lm, which is less\. Check the file\. Its light is not the same all round, so enter the direction/);
+    const take = [...page.byId('ies-status').querySelectorAll('button')].find(button => text(button) === 'Use 2356 lm');
+    take.click();
+    assert.equal(String(page.byId('lumens-per-fixture').value), '2356');
+    await run();
+    assert.match(answer(page), /Partly checked The average of .* are enough if the 0° plane of the luminaires points along the room\. Their direction is not entered\./);
+    assert.match(text(page.byId('results')), /Overall result.*Incomplete.*Not checked.*Not checked/);
+    page.document.querySelector('[data-answer-action="direction"]').click();
+    assert.equal(page.document.activeElement.id, 'plane-zero');
+    page.type('plane-zero', '90');
+    await run();
+    assert.match(answer(page), /Passes The path is lit well enough/);
+    assert.match(text(page.byId('results')), /The tick on each luminaire points along its 0° plane/);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async lightingOldProject() {
+    // As the page saved it before it read every direction in the file: one list of candelas, and a pass.
+    const inputs = { label: 'Hall', roomLengthFt: 30, roomWidthFt: 10, ceilingHeightFt: 9, mountingHeightFt: 9, workplaneHeightFt: 0, numFixtures: 1, lumensPerFixture: 2000, llf: 0.8, ceilingReflPct: 80, wallReflPct: 70, fixturePositions: [{ x: 15, y: 5 }], vertAngles: [0, 90], candelas: { 0: 1000, 1: 1000 }, iesLumens: 2000 };
+    const { runLightingStudy } = await import('../analysis/lighting.mjs');
+    const page = await open('lighting', {
+      project: 'Plant',
+      before: store => {
+        const result = runLightingStudy(inputs);
+        const saved = { ...result, warnings: [], egressCheck: { ...result.egressCheck, status: 'pass', pass: true }, _inputs: inputs, _iesData: { totalLumens: 2000, horizAngles: [0, 90], vertAngles: [0, 90], candelaSets: [{ 0: 1000, 1: 1000 }, { 0: 100, 1: 100 }] }, _iesFileName: 'wing.ies' };
+        store.saveStudyResult('lighting', saved, store.captureStudyRunContext('lighting', { inputs, options: inputs, dependencies: [] }));
+      },
+    });
+    assert.equal(page.byId('room-length').value, '30');
+    assert.match(text(page.byId('ies-status')), /Load wing\.ies again\. The project was saved with one side of the luminaire only\./);
+    assert.match(answer(page), /Partly checked The light at each point comes from one side of the luminaire only, so it is not checked\./);
+    assert.doesNotMatch(text(page.byId('results')), /Passes/);
+    // Without the file it is an estimate again, as for any luminaire whose light is not known.
+    page.byId('calculate-btn').click();
+    await page.wait(30);
+    assert.match(answer(page), /by estimate/);
+    assert.deepEqual(page.problems, []);
+  },
+
   async groundGrid() {
     const page = await open('groundgrid', {
       project: 'Plant',

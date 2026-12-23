@@ -2,7 +2,7 @@
  * Tests for analysis/lighting.mjs
  *
  * Covers: IES LM-63 parser, roomCavityRatio, coefficientOfUtilization,
- * averageIlluminance, interpolateCandela, pointIlluminanceGrid,
+ * averageIlluminance, candelaLookup, pointIlluminanceGrid,
  * egressComplianceCheck, runLightingStudy integration, and input validation.
  */
 import assert from 'assert';
@@ -17,13 +17,19 @@ import {
   averageIlluminance,
   generateDefaultFixtureLayout,
   MAX_LIGHTING_FIXTURE_LAYOUT_COUNT,
-  interpolateCandela,
+  candelaLookup,
+  egressStatus,
+  floorPhotometry,
+  horizontalSpan,
+  lightDependsOnDirection,
+  sidesDiffer,
   pointIlluminanceGrid,
   egressComplianceCheck,
   indexedToArray,
   runLightingStudy,
 } from '../analysis/lighting.mjs';
 import { lightMapNode } from '../src/safety/lightLevels.mjs';
+import { describeLighting } from '../analysis/answers/lightingAnswer.mjs';
 
 function describe(name, fn) { console.log(name); fn(); }
 function it(name, fn) {
@@ -88,9 +94,9 @@ describe('GENERIC_CU_TABLE constants', () => {
 
 // ---------------------------------------------------------------------------
 describe('parseIES', () => {
-  it('parses lumens correctly — 1 lamp × 3000 lm × BF 1.0 = 3000 lm total', () => {
+  it('reads the lamp data — 1 lamp × 3000 lm × BF 1.0 = 3000 lm', () => {
     const result = parseIES(MINIMAL_IES);
-    assert.strictEqual(result.totalLumens, 3000);
+    assert.strictEqual(result.lampLumens, 3000);
     assert.strictEqual(result.numLamps, 1);
     assert.strictEqual(result.lumensPerLamp, 3000);
     assert.strictEqual(result.ballastFactor, 1.0);
@@ -236,25 +242,37 @@ describe('generateDefaultFixtureLayout', () => {
 });
 
 // ---------------------------------------------------------------------------
-describe('interpolateCandela', () => {
-  const angles   = [0, 30, 60, 90];
-  const candelas = [1000, 800, 500, 100];
+describe('candelaLookup', () => {
+  const vertAngles = [0, 30, 60, 90];
+  const round = candelaLookup({ vertAngles, horizAngles: [0], candelaSets: [[1000, 800, 500, 100]] });
 
-  it('exact match at 0° returns 1000', () => {
-    assert.strictEqual(interpolateCandela(angles, candelas, 0), 1000);
+  it('takes the measured value at a measured angle, all round for one plane', () => {
+    assert.strictEqual(round(0, 0), 1000);
+    assert.strictEqual(round(90, 123), 100);
   });
-  it('exact match at 90° returns 100', () => {
-    assert.strictEqual(interpolateCandela(angles, candelas, 90), 100);
+  it('goes straight between two vertical angles: 15° gives 900, 45° gives 650', () => {
+    assert.ok(approx(round(15, 0), 900));
+    assert.ok(approx(round(45, 77), 650));
   });
-  it('midpoint 15° interpolates between 1000 and 800 → 900', () => {
-    assert.ok(approx(interpolateCandela(angles, candelas, 15), 900));
+  it('gives no light outside the vertical angles of the file', () => {
+    assert.strictEqual(round(120, 0), 0);
+    // A file for uplight only starts at 90 degrees. It puts nothing on the floor.
+    assert.strictEqual(candelaLookup({ vertAngles: [90, 180], horizAngles: [0], candelaSets: [[1000, 1000]] })(30, 0), 0);
   });
-  it('midpoint 45° interpolates between 800 and 500 → 650', () => {
-    assert.ok(approx(interpolateCandela(angles, candelas, 45), 650));
-  });
-  it('out-of-range angle clamps to boundary', () => {
-    assert.strictEqual(interpolateCandela(angles, candelas, -10), 1000);
-    assert.strictEqual(interpolateCandela(angles, candelas, 180), 100);
+  it('mirrors the planes that a symmetric file leaves out, and goes straight between two of them', () => {
+    // One candela value a plane. The symmetry follows from the last horizontal angle:
+    // https://help.autodesk.com/cloudhelp/2023/ENU/AutoCAD-Core/files/GUID-45CAAF1C-7C9D-49A7-B18D-00CA5E2ED380.htm
+    // and from 90 to 270 about the 90 degree plane: https://docs.agi32.com/AGi32/Content/defining_luminaires/Photometric_File_Type_C-Concepts.htm
+    const around = (horizAngles, values) => {
+      const at = candelaLookup({ vertAngles: [0, 90], horizAngles, candelaSets: values.map(value => [value, value]) });
+      return [0, 45, 90, 135, 180, 225, 270, 315, -45].map(phi => Math.round(at(30, phi)));
+    };
+    assert.deepStrictEqual(around([0, 90], [100, 200]), [100, 150, 200, 150, 100, 150, 200, 150, 150]);
+    assert.deepStrictEqual(around([0, 90, 180], [100, 200, 400]), [100, 150, 200, 300, 400, 300, 200, 150, 150]);
+    assert.deepStrictEqual(around([90, 180, 270], [100, 200, 400]), [200, 150, 100, 150, 200, 300, 400, 300, 300]);
+    assert.deepStrictEqual(around([0, 90, 180, 270, 360], [100, 200, 300, 400, 100]), [100, 150, 200, 250, 300, 350, 400, 250, 250]);
+    // Some files leave the plane at 360 degrees out. It is the one at 0.
+    assert.deepStrictEqual(around([0, 90, 180, 270], [100, 200, 300, 400]), [100, 150, 200, 250, 300, 350, 400, 250, 250]);
   });
 });
 
@@ -548,5 +566,171 @@ describe('NFPA 101 uniformity and workplane notes', () => {
   it('flags an RCR beyond the CU table', () => {
     const r = runLightingStudy({ roomLengthFt: 4, roomWidthFt: 4, mountingHeightFt: 12, numFixtures: 1, lumensPerFixture: 3000 });
     assert.ok(r.warnings.some(w => /beyond the CU table/.test(w)));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The IES file: every direction, the ballast factor and the light out of the luminaire
+// ---------------------------------------------------------------------------
+
+/** A type C file in the smallest form, with one list of candelas for each horizontal angle. */
+const iesFile = ({ header = 'IESNA:LM-63-2002', lamps = '1 -1', type = 1, factors = '1 1', vert, horiz, candelas }) => [
+  header, 'TILT=NONE', `${lamps} 1 ${vert.length} ${horiz.length} ${type} 1 0 0 0`, `${factors} 50`,
+  vert.join(' '), horiz.join(' '), ...candelas.map(plane => plane.join(' ')), '',
+].join('\n');
+
+describe('IES file: ballast factor and what the other number on its line means', () => {
+  const nadir = more => parseIES(iesFile({ vert: [0, 90], horiz: [0], candelas: [[1000, 0]], ...more })).candelaSets[0][0];
+  it('multiplies the candelas by the ballast factor: 1000 cd and 0.88 give 880 cd', () => {
+    // Radiance reads a file the same way, ies2rad.c, dosource(): the multiplier times the ballast factor.
+    // https://raw.githubusercontent.com/NREL/Radiance/master/src/cv/ies2rad.c
+    assert.strictEqual(nadir({ factors: '0.88 1' }), 880);
+  });
+  it('takes the ballast-lamp factor in a file of 1986 or 1991, and no longer from 1995 on', () => {
+    // The same source: "part of the 1986 and 1991 standards", "in the 2019 standard it encodes information about the source of the file".
+    assert.ok(approx(nadir({ header: 'IESNA91', factors: '0.88 0.95' }), 836));
+    assert.ok(approx(nadir({ header: 'A maker without a format line', factors: '1 0.95' }), 950));
+    assert.strictEqual(nadir({ header: 'IESNA:LM-63-2002', factors: '1 0.95' }), 1000);
+    assert.strictEqual(nadir({ header: 'IES:LM-63-2019', factors: '1 1.10000' }), 1000);
+  });
+});
+
+describe('IES file: what it refuses', () => {
+  const read = more => () => parseIES(iesFile({ vert: [0, 90], horiz: [0], candelas: [[1000, 0]], ...more }));
+  it('photometry of type A and B, in plain words', () => {
+    assert.throws(read({ type: 2 }), /photometry is type B\. This page reads type C/);
+    assert.throws(read({ type: 3 }), /photometry is type A\./);
+  });
+  it('horizontal angles that cover no known part of the circle, and angles out of order', () => {
+    const two = { candelas: [[1000, 0], [1000, 0]] };
+    assert.throws(read({ ...two, horiz: [0, 45] }), /run from 0° to 45°/);
+    assert.throws(read({ ...two, horiz: [-90, 90] }), /run from -90° to 90°/);
+    assert.throws(read({ ...two, horiz: [90, 0] }), /not in rising order/);
+    // Full files may leave out the plane at 360 degrees, but not half of the circle.
+    assert.strictEqual(horizontalSpan([0, 90, 180, 270]), 'full');
+    assert.strictEqual(horizontalSpan([0, 45, 90, 135, 180, 225]), '');
+  });
+  it('a ballast factor of 0', () => {
+    assert.throws(read({ factors: '0 1' }), /must be more than 0/);
+  });
+});
+
+describe('IES file: the light out of the luminaire', () => {
+  it('is π times the candelas straight down for a Lambertian source, whatever its lamps are rated for', () => {
+    // I(θ) = I0 cos θ. The flux is the integral of I0 cos θ 2π sin θ from 0 to 90 degrees = π I0. With 1000 cd: 3141.6 lm.
+    const vert = Array.from({ length: 91 }, (_, angle) => angle);
+    const plane = vert.map(angle => (1000 * Math.cos(angle * Math.PI / 180)).toFixed(6));
+    for (const horiz of [[0], [0, 45, 90], [0, 90, 180], [90, 180, 270], [0, 90, 180, 270, 360], [0, 90, 180, 270]]) {
+      const ies = parseIES(iesFile({ lamps: '1 5000', vert, horiz, candelas: horiz.map(() => plane) }));
+      assert.ok(approxPct(ies.totalLumens, 1000 * Math.PI, 0.01), `${ies.totalLumens} lm for ${horiz}`);
+      assert.strictEqual(ies.lampLumens, 5000);
+      assert.strictEqual(lightDependsOnDirection(ies), false);
+    }
+    const dimmed = parseIES(iesFile({ lamps: '1 5000', factors: '0.88 1', vert, horiz: [0], candelas: [plane] }));
+    assert.ok(approxPct(dimmed.totalLumens, 880 * Math.PI, 0.01));
+    assert.strictEqual(dimmed.lampLumens, 4400);
+  });
+  it('counts each plane for the part of the circle it stands for', () => {
+    // Planes at 0, 45 and 90 degrees with 0, 100 and 0 cd. The one in the middle stands for half of the quadrant, so the mean is
+    // 50 cd and the flux of the lower half is 2π x 50 = 314.2 lm. Three equal shares gave 209.4 lm.
+    const flux = (horiz, values) => luminousFluxFromCandela([0, 90], values.map(value => [value, value]), horiz);
+    assert.ok(approx(flux([0, 45, 90], [0, 100, 0]), 314.16));
+    // Uneven steps: 0 to 30 has a mean of 50 and 30 to 90 too.
+    assert.ok(approx(flux([0, 30, 90], [0, 100, 0]), 314.16));
+    // A full turn without its last plane: 100 at 0 only, straight down to 0 at 90 and 270. The mean is 25 cd.
+    assert.ok(approx(flux([0, 90, 180, 270], [100, 0, 0, 0]), 157.08));
+    assert.ok(approx(flux([0, 90, 180, 270, 360], [100, 0, 0, 0, 100]), 157.08));
+  });
+});
+
+describe('light at a point comes from the side of the luminaire that faces it', () => {
+  // Along its 0 degree plane this luminaire gives 2000 cd at every angle, and across it 200 cd. It hangs 10 ft up in the middle of 30 x 30 ft.
+  const photometry = floorPhotometry({ vertAngles: [0, 90], horizAngles: [0, 90], candelaSets: [[2000, 2000], [200, 200]] });
+  const room = { roomLengthFt: 30, roomWidthFt: 30, mountingHeightFt: 10, workplaneHeightFt: 0, numFixtures: 1, lumensPerFixture: 2000, llf: 1, fixturePositions: [{ x: 15, y: 15 }], photometry };
+  const at = (result, x, y) => result.pointGrid.grid[Math.floor(y / 2) * 15 + Math.floor(x / 2)];
+
+  it('interpolates around the luminaire and follows the direction that is entered', () => {
+    // The point grid has 15 x 15 points, 2 ft apart, the middle one right under the luminaire.
+    // E = I x H / (H² + d²)^1.5. At 10 ft along: 2000 x 10 / 200^1.5 = 7.071 fc. At 10 ft across: 0.7071 fc.
+    // At 6 ft along and 6 ft across (45 degrees) the candelas are halfway, 1100: 1100 x 10 / 172^1.5 = 4.876 fc.
+    const along = runLightingStudy({ ...room, planeZeroDeg: 0 });
+    assert.ok(approx(at(along, 25, 15), 7.071, 0.001) && approx(at(along, 5, 15), 7.071, 0.001));
+    assert.ok(approx(at(along, 15, 25), 0.7071, 0.0005) && approx(at(along, 15, 5), 0.7071, 0.0005));
+    assert.ok(approx(at(along, 21, 21), 4.876, 0.001));
+    const across = runLightingStudy({ ...room, planeZeroDeg: 90 });
+    assert.ok(approx(at(across, 25, 15), 0.7071, 0.0005) && approx(at(across, 15, 25), 7.071, 0.001));
+  });
+
+  it('turns counterclockwise, seen from above with the length to the right', () => {
+    const half = floorPhotometry({ vertAngles: [0, 90], horizAngles: [0, 90, 180], candelaSets: [[2000, 2000], [200, 200], [200, 200]] });
+    const bright = deg => {
+      const result = runLightingStudy({ ...room, photometry: half, planeZeroDeg: deg });
+      return [[25, 15], [15, 25], [5, 15], [15, 5]].findIndex(([x, y]) => at(result, x, y) > 5);
+    };
+    assert.deepStrictEqual([0, 90, 180, 270, -90].map(bright), [0, 1, 2, 3, 3]);
+  });
+
+  it('holds a pass back until the direction is entered, and says so', () => {
+    // 2000 cd along and 1000 cd across is bright enough everywhere, whichever way it hangs.
+    const wide = { ...room, photometry: floorPhotometry({ vertAngles: [0, 90], horizAngles: [0, 90], candelaSets: [[2000, 2000], [1000, 1000]] }) };
+    const unset = runLightingStudy(wide);
+    assert.strictEqual(unset.egressCheck.status, 'incomplete');
+    assert.strictEqual(unset.egressCheck.pass, false);
+    assert.ok(unset.warnings.some(w => /direction of its 0° plane is not entered/.test(w)));
+    assert.match(describeLighting(unset).headline, /are enough if the 0° plane of the luminaires points along the room/);
+    assert.deepStrictEqual(describeLighting(unset).next.map(step => step.action), ['direction']);
+    const set = runLightingStudy({ ...wide, planeZeroDeg: 0 });
+    assert.deepStrictEqual(set.pointGrid, unset.pointGrid, 'a blank direction counts as 0');
+    assert.strictEqual(egressStatus(set), 'pass');
+    assert.strictEqual(describeLighting(set).status, 'pass');
+  });
+
+  it('asks no direction of a luminaire that is the same all round', () => {
+    const round = floorPhotometry({ vertAngles: [0, 90], horizAngles: [0, 90], candelaSets: [[2000, 2000], [2000, 2010]] });
+    const result = runLightingStudy({ ...room, photometry: round });
+    assert.strictEqual(egressStatus(result), 'pass');
+    assert.ok(!result.warnings.some(w => /0° plane/.test(w)));
+  });
+
+  it('warns when the light differs left and right of the 0 degree plane', () => {
+    // Which way round a file counts its angles is not said the same everywhere, and only here does it matter.
+    const twisted = floorPhotometry({ vertAngles: [0, 90], horizAngles: [0, 90, 180, 270, 360], candelaSets: [900, 2000, 900, 600, 900].map(cd => [cd, cd]) });
+    assert.strictEqual(sidesDiffer(twisted), true);
+    assert.strictEqual(sidesDiffer(photometry), false);
+    assert.ok(runLightingStudy({ ...room, photometry: twisted, planeZeroDeg: 0 }).warnings.some(w => /counterclockwise, seen from above/.test(w)));
+  });
+
+  it('gives the same grid from a project that has been saved and opened again', () => {
+    const input = { ...room, planeZeroDeg: 30 };
+    assert.deepStrictEqual(runLightingStudy(JSON.parse(JSON.stringify(input))).pointGrid, runLightingStudy(input).pointGrid);
+  });
+});
+
+describe('a project saved with one side of the luminaire', () => {
+  const inputs = { roomLengthFt: 30, roomWidthFt: 30, mountingHeightFt: 10, workplaneHeightFt: 0, numFixtures: 1, lumensPerFixture: 2000, llf: 1, fixturePositions: [{ x: 15, y: 15 }], vertAngles: [0, 90], candelas: { 0: 2000, 1: 2000 } };
+  it('never shows the pass that was saved with it, and asks for the file', () => {
+    const now = runLightingStudy(inputs);
+    const old = JSON.parse(JSON.stringify({ ...now, warnings: [], egressCheck: { ...now.egressCheck, status: 'pass', pass: true }, _inputs: inputs }));
+    assert.strictEqual(egressStatus(old), 'incomplete');
+    const answer = describeLighting(old);
+    assert.strictEqual(answer.status, 'warn');
+    assert.match(answer.headline, /one side of the luminaire only, so it is not checked/);
+    assert.deepStrictEqual(answer.next.map(step => step.label), ['Load the IES file']);
+  });
+  it('still shows a fail, and a new run on the old inputs is no pass either', () => {
+    assert.strictEqual(egressStatus(runLightingStudy({ ...inputs, candelas: [20, 20] })), 'fail');
+    const again = runLightingStudy(inputs);
+    assert.strictEqual(again.egressCheck.status, 'incomplete');
+    assert.ok(again.warnings.some(w => /Load the IES file again/.test(w)));
+  });
+});
+
+describe('advice on a low CU', () => {
+  it('says to hang the luminaires lower, not higher', () => {
+    // RCR = 5 x height x (L + W) / (L x W): more height is a higher RCR, and the CU falls with it (see the CU table test above).
+    const at = height => runLightingStudy({ roomLengthFt: 20, roomWidthFt: 10, mountingHeightFt: height, workplaneHeightFt: 0, numFixtures: 4, lumensPerFixture: 3000 });
+    assert.ok(at(18).lumenMethod.cu < at(12).lumenMethod.cu);
+    assert.ok(at(18).warnings.some(w => /A lower mounting height or lighter room surfaces raise it/.test(w)));
+    assert.ok(!at(18).warnings.some(w => /increasing/.test(w)));
   });
 });

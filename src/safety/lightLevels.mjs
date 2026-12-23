@@ -20,7 +20,7 @@ const bandOf = value => LIGHT_BANDS.reduce((found, band, index) => (value >= ban
 
 /**
  * @typedef {{ grid: any, rows: number, cols: number, minFc: number, maxFc: number, avgFc: number }} LightGrid
- * @typedef {{ length: number, width: number, positions?: Array<{ x: number, y: number }> }} Room in feet
+ * @typedef {{ length: number, width: number, positions?: Array<{ x: number, y: number }>, planeZeroDeg?: number | null }} Room in feet; the last is where the 0° plane of the luminaires points, counterclockwise from the length
  * @typedef {{ light: (fc: number) => string, distance: (feet: number) => string }} Say writes a value in the chosen unit
  */
 
@@ -60,9 +60,12 @@ export function lightMapNode(grid, room, { width, say }) {
   // The study's own rounded number, so that the map, the chart and the answer print the same.
   const words = dark ? `Darkest: ${say.light(grid.minFc)}` : '';
   const from = Math.min(Math.max(2, dx - textWidth(words) / 2), Math.max(2, width - textWidth(words) - 2));
+  const turn = ((room.planeZeroDeg || 0) * Math.PI) / 180;
+  const spots = (room.positions || []).map(spot => [x + (Math.min(room.length, Math.max(0, spot.x)) / room.length) * w, top + height - (Math.min(room.width, Math.max(0, spot.y)) / room.width) * height]);
   return drawing({ width, height: sy + 8, title: 'Light on the floor, from above', description: dark ? `The darkest spot gets ${say.light(grid.minFc)}, ${say.distance(dark.alongFt)} along and ${say.distance(dark.acrossFt)} across. The brightest gets ${say.light(grid.maxFc)}` : '', className: 'light-map' },
     cells, rect(x, top, w, height, 'light-map__edge'),
-    (room.positions || []).map(spot => circle(x + (Math.min(room.length, Math.max(0, spot.x)) / room.length) * w, top + height - (Math.min(room.width, Math.max(0, spot.y)) / room.width) * height, 3, 'sk-ink')),
+    spots.map(([px, py]) => circle(px, py, 3, 'sk-ink')),
+    Number.isFinite(room.planeZeroDeg) ? spots.map(([px, py]) => line(px, py, px + 11 * Math.cos(turn), py - 11 * Math.sin(turn), 'light-map__edge')) : null,
     dark ? [circle(dx, dy, 6, 'light-map__dark'), line(dx, dy + 6, dx, top + height + 6, 'sk-line'), label(from, top + height + 19, words, { bold: true })] : null,
     scaleKey);
 }
