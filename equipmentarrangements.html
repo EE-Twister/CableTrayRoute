@@ -238,7 +238,7 @@
             <p data-inside></p>
             <p>Correct X and Y in the <a href="equipmentlist.html">Equipment List</a>, or leave them if they are right.</p>
           </div>
-          <div id="clearance-detail-list" data-units-text="ft in" class="equipment-clearance-details" aria-live="polite"></div>
+          <div id="clearance-detail-list" data-units-text="ft in" class="equipment-clearance-details"></div>
         </aside>
 
         <div class="equipment-arrangement-canvas-wrap">
@@ -296,9 +296,9 @@
               <button id="export-layout-report" class="btn" type="button">Export Sheet SVG</button>
             </div>
           </div>
-          <div id="arrangement-answer" data-units-text="ft in" aria-live="polite"></div>
+          <div id="arrangement-answer" data-units-text="ft in" data-say-result></div>
           <div id="list-change-notice" data-units-text="ft in" class="project-offer" role="note" hidden></div>
-          <svg id="equipment-arrangement-canvas" data-units-text="ft in" viewBox="0 0 1000 700" role="img" aria-label="Equipment room layout canvas"></svg>
+          <div class="drawing-box"><svg id="equipment-arrangement-canvas" data-units-text="ft in" viewBox="0 0 1000 700" role="img" aria-label="Equipment room layout canvas"></svg></div>
           <div class="equipment-elevation-panel" aria-label="Equipment elevation view controls">
             <div class="equipment-elevation-toolbar">
               <h2>Elevation View</h2>
@@ -314,7 +314,7 @@
               <button id="download-elevation-svg" class="btn" type="button">Download SVG</button>
               <span id="elevation-status" class="small-text" aria-live="polite"></span>
             </div>
-            <svg id="equipment-elevation-canvas" data-units-text="ft in" viewBox="0 0 1000 320" role="img" aria-label="Equipment wall elevation view"></svg>
+            <div class="drawing-box"><svg id="equipment-elevation-canvas" data-units-text="ft in" viewBox="0 0 1000 320" role="img" aria-label="Equipment wall elevation view"></svg></div>
           </div>
           <div id="equipment-mcc-preview-panel" class="equipment-mcc-preview-panel" hidden aria-label="Selected MCC lineup detail">
             <div class="equipment-mcc-preview-toolbar">
