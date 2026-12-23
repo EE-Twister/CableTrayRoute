@@ -27,12 +27,16 @@ export default {
       assert.match(page.answer(), /Its conductor reaches \d+°F, and its insulation allows 194°F/);
       assert.match(page.answer(), /starting values: soil temperature, air temperature, soil thermal resistivity/);
       assert.match(text(page.document.querySelector('.ductbank-bars .viz-bar__label')), /CBL29 in C15/, 'the tightest is first');
-      assert.match(text(page.byId('heat-scale')), /the insulation allows/);
+      // The ground stays cool here while a conductor does not, so the scale must not call everything cool.
+      assert.doesNotMatch(text(page.byId('heat-scale')), /Everything is cooler/);
+      assert.match(text(page.byId('heat-scale')), /ground around the conduits, which stays below the 194°F/);
+      assert.match(text(page.byId('heat-scale')), /One cable is too hot\. The conductor of CBL29 in C15 reaches 2\d\d°F, and its insulation allows 194°F/);
       assert.equal(page.all('#ampacityReport .over-limit-row').length, 1);
       // Four times the load: the bank itself is too hot, and the page says so in words.
       page.all('#cableTable [name="est_load"]').forEach(field => { field.value = String(Number(field.value) * 4); });
       await page.thermal();
       assert.equal(page.headline(), 'All 30 cables are over their limit.');
+      assert.match(text(page.byId('heat-scale')), /30 cables are too hot/);
       assert.match(page.answer(), /The other cables already heat this conduit above 194°F, so no current is left for it/);
       page.clean();
     },
