@@ -347,6 +347,15 @@
             </div>
 
             <div class="field-row">
+              <label for="motor-temp">Insulation temperature rating (°C)</label>
+              <select id="motor-temp">
+                <option value="60">60°C (Type TW)</option>
+                <option value="75" selected>75°C (Type THWN, XHHW) — most common</option>
+                <option value="90">90°C (Type THHN, XHHW-2)</option>
+              </select>
+            </div>
+
+            <div class="field-row">
               <label for="motor-terminal-temp">Equipment terminal temperature rating</label>
               <select id="motor-terminal-temp">
                 <option value="">Infer (60 C to 100 A, 75 C above)</option>
@@ -409,11 +418,15 @@
       <!-- Panel 3: Transformer -->
       <div class="tab-panel" id="panel-xfmr" role="tabpanel" aria-labelledby="tab-xfmr" hidden>
         <details class="method-panel">
-          <summary>Method — NEC 450.3(B) (Transformers ≤ 600V)</summary>
+          <summary>Method — NEC 450.3 (Transformers)</summary>
           <p><strong>Transformer kVA:</strong> next standard kVA rating at or above the required load.</p>
-          <p><strong>Primary OCPD:</strong> ≤ 125% of primary rated current (or 167% if primary
-          current ≤ 9A) per NEC Table 450.3(B). Next standard OCPD size is selected.</p>
-          <p><strong>Secondary OCPD:</strong> ≤ 125% of secondary rated current per NEC 450.3(B).</p>
+          <p><strong>Primary OCPD, 1000 V or less:</strong> 125% of primary rated current per NEC Table 450.3(B), next
+          standard size up. Below 9 A it is 167%, and the next size down.</p>
+          <p><strong>Primary OCPD, above 1000 V:</strong> NEC Table 450.3(A) for any location. A circuit breaker may be up to
+          600% of primary rated current with an impedance of 6% or less, and 400% up to 10%. A fuse may be up to 300%.
+          These are the largest devices allowed. A smaller one may protect better if it holds the inrush. In a
+          supervised location the table has other limits, which are not used here.</p>
+          <p><strong>Secondary OCPD:</strong> 125% of secondary rated current for 1000 V or less, next standard size up.</p>
           <p><strong>Secondary conductors:</strong> copper with an ampacity at least equal to the secondary OCPD rating.
           NEC 240.21(C) does not allow the 240.4(B) next-size-up rule here. Parallel sets are listed where they apply.
           Check the 240.21(C) length limits for the installation.</p>
@@ -445,6 +458,12 @@
             <div class="field-row">
               <label for="xfmr-secondary">Secondary voltage (V)</label>
               <input type="number" id="xfmr-secondary" min="1" step="1" value="208">
+            </div>
+
+            <div class="field-row">
+              <label for="xfmr-impedance">Impedance on the nameplate (%)</label>
+              <input type="number" id="xfmr-impedance" min="0.1" max="20" step="0.05" placeholder="Optional">
+              <p class="field-hint">Used only for a primary above 1000 V, where the largest breaker is 600% at 6% or less and 400% up to 10% (NEC Table 450.3(A)). Blank takes 400%.</p>
             </div>
 
             <div class="field-row">
@@ -494,7 +513,7 @@
       <h3>Transformer</h3>
       <p>Enter required kVA, primary voltage, and secondary voltage. The tool selects the
       next NEMA-aligned standard transformer kVA (phase-specific U.S. preferred ratings)
-      and sizes primary and secondary overcurrent protection per NEC 450.3(B), Table 450.3(B).
+      and sizes primary and secondary overcurrent protection per NEC Table 450.3(B), or Table 450.3(A) with a primary above 1000 V.
       The secondary conductors are sized to the secondary breaker rating (NEC 240.21(C)), with parallel sets offered.</p>
     </div>
   </div>
