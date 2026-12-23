@@ -348,9 +348,9 @@ export const PAGE_HELP = Object.freeze({
     means: 'A relay must stay quiet for load, an outside fault and inrush, and trip for an inside fault. Test all four before you use the settings.'
   },
   'equipmentevaluation.html': {
-    enter: 'Interrupting and withstand ratings on the One-Line, and a current Short Circuit result.',
-    get: 'Rating, fault current and margin for each device, with pass, fail or incomplete.',
-    means: 'A negative margin is equipment that is not rated for its place. Incomplete means that a rating or a result is missing, so it is not a pass.'
+    enter: 'Interrupting and withstand ratings on the One-Line, and a current Short Circuit result. For one breaker, open “Check one item” and type them.',
+    get: 'How much of each rating is used, the failed ones first, and a list of what could not be checked.',
+    means: 'Above 100 percent the equipment is not rated for its place. A check that needs a value is not a pass.'
   },
   'bessHazard.html': {
     enter: 'Capacity, chemistry and arrangement of the batteries, the room, the vent, and the distance to each exposure.',

@@ -480,6 +480,56 @@ const cases = {
     assert.match(all.notes.join(' '), /Run again: Volt-VAR/);
     assert.deepEqual(page.problems, []);
   },
+  async 'equipmentevaluation alone'() {
+    const page = await open('equipmentevaluation.html', { script: 'src/equipmentEvaluation.js' });
+    const said = () => page.text('one-answer');
+    assert.match(said(), /The rating is high enough\. 22\.0 kA on a rating of 25 kA/);
+    // A UL 489 breaker above 20 kA is tested at X/R 4.9. At 15: (1 + e^(-pi/15)) / (1 + e^(-pi/4.9)) = 1.811 / 1.527 = 1.186.
+    page.type('one-xr', '15');
+    assert.match(said(), /The rating is too low\. 26\.1 kA on a rating of 25 kA/);
+    page.type('one-xr', '');
+    assert.match(said(), /Not checked Not decided yet\. No X\/R is known here/);
+    page.type('one-device', 'other');
+    page.type('one-rating', '');
+    page.type('one-withstand', '30');
+    page.type('one-time', '0.3');
+    assert.match(said(), /Enter how many cycles the withstand rating is for/);
+    // 30 kA for 3 cycles (0.05 s) is 30 x sqrt(0.05 / 0.3) = 12.2 kA for 0.3 s.
+    page.type('one-cycles', '3');
+    assert.match(said(), /22\.0 kA on a rating of 12\.3 kA/);
+    page.type('one-fault', '-1');
+    assert.match(page.text('one-item-form'), /Enter the fault current, above 0 kA/);
+    page.byId('equip-run-btn').click();
+    await page.wait(300);
+    assert.match(page.text('equip-answer'), /There is no equipment on the One-Line to check/);
+    assert.deepEqual(page.problems, []);
+  },
+  async 'equipmentevaluation project'() {
+    const page = await open('equipmentevaluation.html', { script: 'src/equipmentEvaluation.js', project: 'Core sample', fill: async store => { await coreSample(store); await runShortCircuit(store); } });
+    page.byId('equip-run-btn').click();
+    await page.wait(600);
+    const { evaluationChecks, evaluateEquipment } = await import('../analysis/equipmentEvaluation.mjs');
+    const components = page.store.getOneLine().sheets.flatMap(sheet => sheet.components);
+    const checks = evaluationChecks(evaluateEquipment(components, page.store.getCables(), page.store.getStudies()));
+    const passed = checks.filter(check => check.status === 'pass').length;
+    assert.ok(passed > 0, 'the sample has ratings');
+    // The checks are counted, not the items: a passed one is not hidden by a missing rating of the same item.
+    const strip = text(page.document.querySelector('#equip-answer'));
+    assert.match(strip, /Checks made: \d+ of \d+\. \d+ more need/);
+    assert.match(strip, /Run Arc Flash for the clearing times/);
+    assert.doesNotMatch(strip, /comp-/, 'names people gave, not ids of the drawing');
+    assert.doesNotMatch(page.text('equip-table'), /mm²/);
+    assert.equal(page.byId('equip-cable-table').hidden, false);
+    // An edit takes the answer, the bars and the tables away together.
+    page.store.setCables([...page.store.getCables(), { tag: 'NEW-1' }]);
+    await page.wait(30);
+    assert.deepEqual(['equip-results', 'equip-table', 'equip-cable-table'].map(id => page.byId(id).hidden), [true, true, true]);
+    assert.match(page.text('equip-empty-msg'), /inputs changed/);
+    page.byId('equip-run-btn').click();
+    await page.wait(600);
+    assert.match(page.text('equip-answer'), /because Short Circuit needs a new run/);
+    assert.deepEqual(page.problems, []);
+  },
   async 'insulationcoordination alone'() {
     const page = await open('insulationcoordination.html');
     const run = async () => { page.byId('inscoord-form').requestSubmit(); await page.wait(60); };

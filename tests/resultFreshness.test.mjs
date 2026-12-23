@@ -265,7 +265,7 @@ if (process.send) {
   // A new study page has to choose: be in the registry, calculate live, or mark its old result itself.
   const OWN = {
     'demandschedule.html': 'clears its result on every change',
-    'equipmentevaluation.html': 'has no inputs of its own, only filters',
+    'equipmentevaluation.html': 'has filters, and a form for one item that answers as you type',
     'groundgrid.html': 'clears its result on every change',
     'cathodicprotection.html': 'marks its result and offers to calculate again',
     'heattracesizing.html': 'draws a live preview',

@@ -34,6 +34,7 @@ const EXCEPTIONS = {
   harmonicScan: Object.fromEntries(ALL_PARTS.map(part => [part, 'the panel scans the network typed in it'])),
   harmonics: NOT_USED(['equipment', 'loads', ...RACEWAYS]),
   harmonicNetwork: NOT_USED(['equipment', 'loads', ...RACEWAYS]),
+  equipmentEvaluation: NOT_USED(['equipment', 'loads', ...RACEWAYS]),
   capacitorBank: NOT_USED(['cables', ...RACEWAYS]),
   insulationCoordination: NOT_USED(['cables', 'loads', ...RACEWAYS]),
   derInterconnect: NOT_USED(['loads', 'cables', ...RACEWAYS]),

@@ -1032,7 +1032,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'equipmentevaluation.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Manual equipment rating checks, protective device context, and acceptance selections.'],
-    projectInputs: [equipment, oneLine, cables, projectInput('studyResults.shortCircuit', 'study-result', true, 'Fault duty results used for equipment rating checks.'), projectInput('studyResults.arcFlash', 'study-result', false, 'Arc flash context for equipment safety review.'), tccSettings],
+    projectInputs: [equipment, oneLine, cables, projectInput('studyResults.shortCircuit', 'study-result', true, 'Fault duty results used for equipment rating checks.'), projectInput('studyResults.arcFlash', 'study-result', false, 'Arc flash context for equipment safety review.'), tccSettings, ...optionalUnless(sharedValueInputs, [equipment, oneLine, cables])],
     outputs: [
       exportOnly('Equipment duty, interrupting rating, and evaluation reports.', ['designcoach.html', 'projectreport.html'])
     ],
