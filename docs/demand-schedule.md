@@ -10,9 +10,23 @@ Use the demand schedule to size service entrances, main switchboards, and utilit
 
 Navigate to **Studies → Equipment Sizing → Demand Schedule**, or click **Demand Schedule** from the footer of the Load List page.
 
+## A quick sum without a project
+
+With no loads in the Load List the page shows a short table. Type a kind of load and its kVA, for example 40 kVA of lighting and 100 kVA of receptacles. With a project open, tick **Use loads typed here instead** for the same table. Typed loads and their result are never stored in the project.
+
+## Reading the result
+
+The answer gives the demand in kVA, its current at the service voltage, and the next standard main of NEC 240.6(A). The main is for the demand alone. Loads that run for 3 hours or more need another 25% first (NEC 230.42 and 215.3), and the page says so. IEC mode gives no main, because IEC ratings differ.
+
+Two stacked bars show the running load and the demand load, split by kind of load, with the main marked. The demand can be more than the running load, because the largest motor counts at 125%. The running load is each kW divided by its efficiency and times its load factor. The result table shows all three.
+
+A load in the wrong category can be moved in the result table. The choice is saved with the result. The Load List stays as it is.
+
+With a project open the result is saved with its options and is shown again when you come back. It says when the Load List has changed since.
+
 ## Prerequisites
 
-Populate the [Load List](../loadlist.html) with:
+For a project, fill in the [Load List](../loadlist.html) with:
 
 - **Source / Panel** — which panel or switchboard feeds the load (used for per-panel breakdown)
 - **Load Type** — free-text; keyword-matched to an NEC 220 category
@@ -53,7 +67,7 @@ The review panel is intentional. It prevents the estimator from silently applyin
 
 ### NEC 430.24 — Motor Loads
 
-All motor kW values are taken at 100% of full-load amperes. Exactly one motor, the one with the **largest connected kW** (ties go to the first in the list), receives an additional **25% adder** per NEC 430.24. If a single motor is present it receives the 125% factor.
+All motor kW values are taken at 100% of full-load amperes. Exactly one motor, the one with the **largest running kW** (ties go to the first in the list), receives an additional **25% adder** per NEC 430.24. If a single motor is present it receives the 125% factor.
 
 ### NEC 220.56 — Commercial Kitchen
 
@@ -103,7 +117,7 @@ A single diversity factor is applied to all loads based on total consumer count 
 
 ## Overriding the Category
 
-Add a `necCategory` property to a load row (via JSON import) to force a specific category. Valid values: `lighting`, `receptacle`, `motor`, `kitchen`, `hvac`, `ev`, `appliance`, `critical`, `general`.
+Pick the category beside the load in the result table, or add a `necCategory` property to a load row (via JSON import) to force a specific category. Valid values: `lighting`, `receptacle`, `motor`, `kitchen`, `hvac`, `ev`, `appliance`, `critical`, `general`.
 
 ## Results
 
@@ -111,7 +125,7 @@ Add a `necCategory` property to a load row (via JSON import) to force a specific
 
 | Metric | Description |
 |---|---|
-| Connected Load (kW / kVA) | Sum of connected kW from uniquely tagged Load List rows, before demand factors |
+| Running load (kW / kVA) | Sum of the running load of every Load List row, before demand factors |
 | Demand Load (kW / kVA) | Coincident demand after applying code factors |
 | Overall Demand Factor | Demand ÷ Connected (aggregate) |
 | Demand Profile | Selected project classification profile used to apply or withhold demand factors |
@@ -126,7 +140,7 @@ Demand totals are grouped by the **Source / Panel** field, and the demand rules 
 
 ### Detail Table
 
-One row per load showing: connected kW/kVA, demand factor, demand kW/kVA, and the specific code clause applied.
+One row per load showing: the kW as entered with its efficiency and load factor, running kW/kVA, demand factor, demand kW/kVA, and the specific code clause applied.
 
 ## Export
 

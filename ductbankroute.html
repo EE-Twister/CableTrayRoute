@@ -100,7 +100,7 @@
   <summary>How to use this page</summary>
   <dl class="page-help__lines">
     <div><dt>What to enter</dt><dd>Cover depth, concrete, soil and earth temperature, the conduits by row and column, and the cable with its current in each conduit.</dd></div>
-    <div><dt>What you get</dt><dd>Conduit fill, conductor temperature, and the ampacity of each cable with all of them loaded.</dd></div>
+    <div><dt>What you get</dt><dd>Whether every cable fits its limit and which one is closest, with conduit fill, temperatures and a heat map.</dd></div>
     <div><dt>What it means</dt><dd>A cable passes when its current is below its ampacity in this bank. The center conduits run hottest, so move the heaviest cables outward before you increase a size.</dd></div>
   </dl>
 </details>
@@ -181,7 +181,7 @@
     <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     Restore Defaults
    </button>
-   <button id="resetBtn" class="btn btn-danger toolbar-btn" type="button" title="Reset ductbank route inputs">
+   <button id="resetBtn" class="btn btn-danger toolbar-btn" type="button" title="Clear the conduits, cables and settings of this page">
     <img src="icons/toolbar/trash.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     Reset Inputs
    </button>
@@ -194,6 +194,8 @@
  <span id="ductbank-step-thermal" class="ductbank-workflow-step" data-step="thermal">3. Thermal</span>
  <span id="ductbank-step-export" class="ductbank-workflow-step" data-step="export">4. Export</span>
 </div>
+<div id="ductbank-schedule-changes" class="message warning" role="status" hidden></div>
+<div id="ductbank-answer" role="region" aria-live="polite" aria-label="Whether the cables fit their limits"></div>
 <section id="ductbank-next-action" class="workflow-next-action" aria-label="Ductbank next action" data-no-print></section>
 <details class="method-panel">
   <summary>Method &amp; Assumptions</summary>
@@ -494,6 +496,7 @@
   <span>Thermal Parameters</span>
   <small>Soil, spacing, and solver assumptions</small>
  </summary>
+ <div id="site-strip-place"></div>
  <div class="ductbank-field-grid">
  <label>Ambient Earth Temperature (&#176;F)
   <span class="help-icon" tabindex="0" role="button" aria-label="Help" aria-expanded="false" aria-describedby="earthTempHelp">?
@@ -641,6 +644,7 @@
  </div>
  <div id="warning-area" data-units-text="ft in C-cm/W" class="ductbank-warning-area" style="display:none;"></div>
  <div class="ductbank-drawing-layout">
+  <div id="heat-scale" class="heat-scale" hidden></div>
   <div id="gridWrapper" class="ductbank-grid-wrapper">
    <div id="gridContainer" class="ductbank-grid-container">
     <svg id="grid" class="paper-sheet" width="500" height="500" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -662,7 +666,7 @@
   </aside>
  </div>
  <details id="ampacityDetails" open class="ductbank-subdetails ductbank-ampacity-details">
-  <summary><strong>Ampacity Estimates</strong></summary>
+  <summary><strong>Load and limit of every cable</strong></summary>
   <div id="ampacityReport"></div>
  </details>
  <button id="scrollTopBtn" class="btn toolbar-btn ductbank-scroll-top" type="button" data-no-print>

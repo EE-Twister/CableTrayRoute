@@ -169,6 +169,12 @@ class Element extends Target {
     parse(html, holder);
     [...holder.childNodes].forEach(node => { if (node instanceof Element) this.insertAdjacentElement(position, node); });
   }
+  cloneNode(deep) {
+    const copy = new Element(this.tagName.toLowerCase());
+    this.attributes.forEach((value, name) => copy.attributes.set(name, value));
+    if (deep) this.childNodes.forEach(node => copy.append(node instanceof Element ? node.cloneNode(true) : node.textContent));
+    return copy;
+  }
   contains(node) { for (let up = node; up; up = up.parentNode) if (up === this) return true; return false; }
   matches(selector) { return matches(this, selector); }
   closest(selector) { for (let node = this; node instanceof Element; node = node.parentNode) if (node.matches(selector)) return node; return null; }

@@ -58,7 +58,7 @@ export function cableValuesOf(result, cable = {}) {
   return {
     conductor_size: result.conductorSize,
     conductor_material: result.material === 'aluminum' ? 'Aluminum' : 'Copper',
-    parallel_count: 1,
+    parallel_count: result.sets || 1,
     ...(result.ocpdRating ? { ocpd_rating: result.ocpdRating } : {}),
     ...(ground ? { ground_size: ground } : {}),
   };
@@ -141,7 +141,7 @@ export function initAutoSizeProject(prefix) {
       button.addEventListener('click', async () => {
         const outcome = await offerCableChanges({
           title: `Send this size to ${tag}`,
-          description: 'Only what you tick is written to the Cable Schedule. Conductors per phase become one set, as sized here.',
+          description: 'Only what you tick is written to the Cable Schedule. The number of sets for each phase is the one sized here.',
           results: [{ cable: tag, values: cableValuesOf(result, readCable(tag)), note: `Sized for ${Number(amps).toFixed(1)} A.` }],
           tick: 'all',
         });

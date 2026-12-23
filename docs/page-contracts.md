@@ -1330,6 +1330,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 
 **Outputs**
+- `studyResults.demandSchedule` (study-result): Saved demand of the service by category and panel, with the options and service voltage it was run with. Consumers: `projectreport.html`.
 - `export-only` (export): Demand schedule summaries and load aggregation exports. Consumers: `loadFlow.html`, `generatorsizing.html`, `projectreport.html`.
 
 **Readiness**
@@ -1502,6 +1503,7 @@ Coverage: 80 contracts for 80 navigation routes.
 **Outputs**
 - `studyResults.heatTraceSizing` (study-result): Saved heat trace sizing active result. Consumers: `projectreport.html`.
 - `studyResults.heatTraceSizingCircuits` (study-result): Saved heat trace circuit case schedule. Consumers: `projectreport.html`.
+- `loadList` (schedule): A load for each branch that the user sends to the Load List. Consumers: `demandschedule.html`, `panelschedule.html`, `generatorsizing.html`.
 - `settings.studyApprovals` (setting): Engineer approval records written by the shared study approval panel. Consumers: `projectreport.html`.
 - `export-only` (export): Heat trace calculation reports and circuit exports. Consumers: `projectreport.html`.
 
@@ -1531,8 +1533,16 @@ Coverage: 80 contracts for 80 navigation routes.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
 - `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
+- `equipment` (schedule, optional): Equipment tags, ratings, locations, and physical metadata.
+- `oneLineDiagram` (model, optional): One-line components, connections, sheets, layers, and linked schedule references.
+- `traySchedule` (schedule, optional): Tray IDs, dimensions, fill limits, material, and route geometry.
+- `conduitSchedule` (schedule, optional): Conduit IDs, trade sizes, fill limits, material, and route geometry.
+- `ductbankSchedule` (schedule, optional): Ductbank segments, conduit groups, geometry, and underground routing metadata.
+- `studyResults` (study-result, optional): Saved study results available for reports, cross-checks, and downstream studies.
+- `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
+- `cableSchedule` (schedule): Conductor size and material that the user ticked for the picked cable. Consumers: `cableschedule.html`, `voltagedropstudy.html`.
 - `export-only` (export): International cable sizing recommendations and reports. Consumers: `cableschedule.html`, `projectreport.html`.
 
 **Readiness**
@@ -1597,8 +1607,16 @@ Coverage: 80 contracts for 80 navigation routes.
 
 **Project Inputs**
 - `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
+- `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 - `settings.studyApprovals` (setting, optional): Engineer review records for study outputs.
+- `equipment` (schedule, optional): Equipment tags, ratings, locations, and physical metadata.
+- `loadList` (schedule, optional): Load tags, source relationships, demand values, and operating metadata.
+- `oneLineDiagram` (model, optional): One-line components, connections, sheets, layers, and linked schedule references.
+- `traySchedule` (schedule, optional): Tray IDs, dimensions, fill limits, material, and route geometry.
+- `conduitSchedule` (schedule, optional): Conduit IDs, trade sizes, fill limits, material, and route geometry.
+- `ductbankSchedule` (schedule, optional): Ductbank segments, conduit groups, geometry, and underground routing metadata.
+- `studyResults` (study-result, optional): Saved study results available for reports, cross-checks, and downstream studies.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
@@ -1628,8 +1646,19 @@ Coverage: 80 contracts for 80 navigation routes.
 
 **Project Inputs**
 - `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
+- `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
+- `equipment` (schedule, optional): Equipment tags, ratings, locations, and physical metadata.
+- `loadList` (schedule, optional): Load tags, source relationships, demand values, and operating metadata.
+- `oneLineDiagram` (model, optional): One-line components, connections, sheets, layers, and linked schedule references.
+- `traySchedule` (schedule, optional): Tray IDs, dimensions, fill limits, material, and route geometry.
+- `conduitSchedule` (schedule, optional): Conduit IDs, trade sizes, fill limits, material, and route geometry.
+- `ductbankSchedule` (schedule, optional): Ductbank segments, conduit groups, geometry, and underground routing metadata.
+- `studyResults` (study-result, optional): Saved study results available for reports, cross-checks, and downstream studies.
+- `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
+- `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 
 **Outputs**
+- `cableSchedule` (schedule): Conductor size and material that the user ticked for the picked cable. Consumers: `cableschedule.html`, `voltagedropstudy.html`.
 - `export-only` (export): Direct-burial size, spacing, circuit-count and cost comparison CSV. Consumers: `projectreport.html`.
 
 **Readiness**

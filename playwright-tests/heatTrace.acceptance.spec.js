@@ -75,7 +75,7 @@ test.describe('heat trace sizing acceptance', () => {
     assertHeatTraceResult(storedBeforeReload, HEAT_TRACE_FIXTURES.normal.expected);
 
     await page.reload({ waitUntil: 'networkidle' });
-    await expect(page.locator('#results')).toContainText('Required Heat Input');
+    await expect(page.locator('#results')).toContainText('Heat needed, with margin');
     await expect(page.locator('#heattrace-circuit-detail')).toContainText('760 W');
 
     const storedAfterReload = await readStoredHeatTraceResult(page);
@@ -94,12 +94,9 @@ test.describe('heat trace sizing acceptance', () => {
     await fillHeatTraceInputs(page, HEAT_TRACE_FIXTURES.normal);
     await runHeatTraceAnalysis(page);
 
-    await expect(page.locator('#results .heattrace-kpi-label')).toHaveText([
-      'Heat Loss',
-      'Required Heat Input',
-      'Installed Connected Load',
-      'Circuit Check',
-    ]);
+    await expect(page.locator('#heattrace-answer')).toContainText('Heat needed, with margin');
+    await expect(page.locator('#heattrace-answer')).toContainText('Length of the circuit');
+    await expect(page.locator('#heattrace-balance')).toContainText('Heat installed');
     await expect(page.locator('#heattrace-thermal-detail')).toContainText('Insulation resistance');
     await expect(page.locator('#heattrace-thermal-detail')).toContainText('External film resistance');
     await expect(page.locator('#heattrace-thermal-detail')).toContainText('Total resistance');
@@ -127,8 +124,8 @@ test.describe('heat trace sizing acceptance', () => {
     const warningResult = await readStoredHeatTraceResult(page);
     assertHeatTraceResult(warningResult, HEAT_TRACE_FIXTURES.warning.expected);
 
-    await expect(page.locator('#results .heattrace-status-banner')).toHaveClass(/heattrace-status-banner--error/);
-    await expect(page.locator('#results')).toContainText('Review');
+    await expect(page.locator('#heattrace-answer .viz-badge').first()).toContainText('Fails');
+    await expect(page.locator('#heattrace-answer')).toContainText('The circuit is too long');
     await expect(page.locator('#heattrace-side-warnings-list')).toContainText('Very low ambient temperature');
     await expect(page.locator('#heattrace-side-warnings-list')).toContainText('Long circuit length');
     await expect(page.locator('#heattrace-side-warnings-list')).toContainText('High wind speed');

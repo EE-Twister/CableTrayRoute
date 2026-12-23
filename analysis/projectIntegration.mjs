@@ -121,7 +121,9 @@ export function projectLoadRows(loads = []) {
       return {
         id: text(load.id || load.ref || load.tag, `load-${index + 1}`),
         equipmentId: text(load.equipmentId || load.equipmentRef || load.source),
+        tag: text(load.tag || load.ref),
         label,
+        group: text(load.source || load.panelId),
         kw: Number(power.inputKw.toFixed(3)),
         outputKw: Number(power.outputKw.toFixed(3)),
         demandFactor,
@@ -174,12 +176,28 @@ function studyIsEligible(studyAssessments, studyKey, allowUnassessedStudies = fa
     && validity === 'evaluated';
 }
 
-export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAssessments = {}, designBasis = {}, projectMeta = {}, allowUnassessedStudies = false } = {}) {
-  const linkedLoads = projectLoadRows(loads);
+/** The loads a study serves: all of them, or the ones ticked on its page. */
+function servedLoads(loads, ids) {
+  const rows = projectLoadRows(loads);
+  const served = Array.isArray(ids) ? rows.filter(row => ids.includes(row.id)) : rows;
+  return { rows, served, sourceLabel: served.length === rows.length ? `Load List (${rows.length} loads)` : `Load List (${served.length} of ${rows.length} loads)` };
+}
+
+/** The motor of the Motor Start study is one of these loads, or nothing says which one it is. */
+function servesMotor(motor, { rows, served }) {
+  const keys = [motor?.id, motor?.label].map(value => text(value).toLowerCase()).filter(Boolean);
+  const isMotor = row => [row.id, row.equipmentId, row.label, row.tag].some(value => value && keys.includes(value.toLowerCase()));
+  return served.length === rows.length || !rows.some(isMotor) || served.some(isMotor);
+}
+
+export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAssessments = {}, designBasis = {}, projectMeta = {}, allowUnassessedStudies = false, servedLoadIds = null } = {}) {
+  const choice = servedLoads(loads, servedLoadIds);
+  const linkedLoads = choice.served;
   const averageLoadKw = linkedLoads.reduce((sum, load) => sum + load.kw * load.demandFactor, 0);
   const motorStart = studyIsEligible(studyAssessments, 'motorStart', allowUnassessedStudies)
     && studies && typeof studies === 'object' ? studies.motorStart || {} : {};
-  const peakFromStudy = topLevelNumber(motorStart, ['peakLoadKw', 'startingKw', 'maximumKw', 'peakKw']);
+  const peakFromStudy = servesMotor(motorStart.controllingMotor, choice)
+    ? topLevelNumber(motorStart, ['peakLoadKw', 'startingKw', 'maximumKw', 'peakKw']) : 0;
   const sizingDefaults = designBasis?.sizingDefaults || {};
   const meta = normalizeProjectMeta(projectMeta);
   const rawMeta = projectMeta && typeof projectMeta === 'object' ? projectMeta : {};
@@ -207,20 +225,26 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
     inputs,
     bindings: {
       systemLabel: { sourcePath: meta.site ? 'projectMeta.site' : 'projectMeta.name', sourceLabel: 'Project metadata' },
-      averageLoadKw: { sourcePath: 'loads', sourceLabel: `Load List (${linkedLoads.length} loads)` },
-      peakLoadKw: { sourcePath: peakFromStudy ? 'studyResults.motorStart' : 'loads', sourceLabel: peakFromStudy ? 'Motor Starting' : `Load List (${linkedLoads.length} loads)` },
+      averageLoadKw: { sourcePath: 'loads', sourceLabel: choice.sourceLabel },
+      peakLoadKw: { sourcePath: peakFromStudy ? 'studyResults.motorStart' : 'loads', sourceLabel: peakFromStudy ? 'Motor Starting' : choice.sourceLabel },
       runtimeHours: { sourcePath: 'projectMeta.batteryRuntimeHours', sourceLabel: 'Project metadata' },
       ambientTempC: { sourcePath: 'siteData.ambientMinC', sourceLabel: 'Lowest ambient, site data' },
       upsPowerFactor: { sourcePath: 'designBasis.sizingDefaults.defaultPowerFactor', sourceLabel: 'Design Basis' }
     },
-    missing: linkedLoads.length ? [] : ['Add at least one load with a kW, kVA, watts, or horsepower value.']
+    missing: linkedLoads.length ? [] : [choice.rows.length ? 'No load is ticked. Tick the loads this UPS feeds.' : 'Add at least one load with a kW, kVA, watts, or horsepower value.']
   };
 }
 
-export function buildGeneratorProjectInputs({ loads = [], equipment = [], studies = {}, studyAssessments = {}, projectMeta = {}, allowUnassessedStudies = false } = {}) {
-  const linkedLoads = projectLoadRows(loads);
+export function buildGeneratorProjectInputs({ loads = [], equipment = [], studies = {}, studyAssessments = {}, projectMeta = {}, allowUnassessedStudies = false, servedLoadIds = null } = {}) {
+  const choice = servedLoads(loads, servedLoadIds);
+  const linkedLoads = choice.served;
+  const servedIds = new Set(linkedLoads.map(load => load.id));
+  // A motor that the generator doesn't feed can't set its size.
+  const servedRows = choice.served.length === choice.rows.length ? loads : loads.filter(load => { const id = text(load?.id || load?.ref || load?.tag); return !id || servedIds.has(id); });
+  const servedEquipment = choice.served.length === choice.rows.length ? equipment
+    : (Array.isArray(equipment) ? equipment : []).filter(item => linkedLoads.some(load => [item.id, item.ref, item.tag].filter(Boolean).some(key => [load.equipmentId, load.tag, load.id].includes(String(key)))));
   const motorStart = studyIsEligible(studyAssessments, 'motorStart', allowUnassessedStudies) && studies && typeof studies === 'object' ? studies.motorStart || {} : {};
-  const studiedMotor = motorStart.controllingMotor?.hp > 0 ? {
+  const studiedMotor = motorStart.controllingMotor?.hp > 0 && servesMotor(motorStart.controllingMotor, choice) ? {
     id: text(motorStart.controllingMotor.id, 'motor-start'),
     label: text(motorStart.controllingMotor.label, 'Motor Start controlling motor'),
     hp: finite(motorStart.controllingMotor.hp, 0),
@@ -228,7 +252,7 @@ export function buildGeneratorProjectInputs({ loads = [], equipment = [], studie
     efficiency: unitFactor(motorStart.controllingMotor.efficiency, 0.92),
     fromMotorStart: true,
   } : null;
-  const motor = studiedMotor || largestProjectMotor(equipment, loads);
+  const motor = studiedMotor || largestProjectMotor(servedEquipment, servedRows);
   const meta = normalizeProjectMeta(projectMeta);
   return {
     inputs: {
@@ -242,14 +266,14 @@ export function buildGeneratorProjectInputs({ loads = [], equipment = [], studie
     },
     bindings: {
       projectLabel: { sourcePath: meta.site ? 'projectMeta.site' : 'projectMeta.name', sourceLabel: 'Project metadata' },
-      loads: { sourcePath: 'loads', sourceLabel: `Load List (${linkedLoads.length} loads)` },
+      loads: { sourcePath: 'loads', sourceLabel: choice.sourceLabel },
       altitudeFt: { sourcePath: 'siteData.elevationFt', sourceLabel: 'Elevation, site data' },
       ambientC: { sourcePath: 'siteData.ambientMaxC', sourceLabel: 'Highest ambient, site data' },
       motorHp: { sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.hp' : motor ? `equipment.${motor.id}` : 'equipment', sourceLabel: motor?.fromMotorStart ? `Motor Start · ${motor.label}` : motor ? `Equipment · ${motor.label}` : 'Equipment' },
       motorPf: { state: motor ? undefined : 'default', sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.powerFactor' : motor ? `equipment.${motor.id}.powerFactor` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' },
       motorEff: { state: motor ? undefined : 'default', sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.efficiency' : motor ? `equipment.${motor.id}.efficiency` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' }
     },
-    missing: linkedLoads.length ? [] : ['Add at least one load with a usable power value.']
+    missing: linkedLoads.length ? [] : [choice.rows.length ? 'No load is ticked. Tick the loads this generator feeds.' : 'Add at least one load with a usable power value.']
   };
 }
 
@@ -632,18 +656,21 @@ export function buildBusDuctProjectInputs(scope, projectMeta = {}) {
     inputs: {
       label: scope.label,
       phases: scope.phases,
-      systemVoltageV: scope.voltageV,
-      currentA: scope.currentA,
-      lengthFt: scope.lengthFt,
+      // 0 here means that nothing is entered. It must not go into the page as a number.
+      systemVoltageV: scope.voltageV || null,
+      currentA: scope.currentA || null,
+      lengthFt: scope.lengthFt || null,
+      powerFactor: scope.sources?.powerFactor ? scope.powerFactor : null,
       ambientC: meta.maxAmbientTempC,
       faultCurrentKA: scope.faultCurrentKA,
     },
     bindings: {
       label: { sourcePath: scope.scopeValue, sourceLabel: 'Selected project scope' },
       phases: { sourcePath: `${scope.scopeValue}.phases`, sourceLabel: 'Selected project scope' },
-      systemVoltageV: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: scope.sources?.voltage || 'Selected project scope' },
-      currentA: { sourcePath: `${scope.scopeValue}.load`, sourceLabel: scope.sources?.current || 'Load List' },
-      lengthFt: { sourcePath: `${scope.scopeValue}.length`, sourceLabel: 'Cable Schedule' },
+      systemVoltageV: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: scope.sources?.voltage || 'Selected project scope', detail: scope.voltageV ? '' : `${scope.label} has no voltage. Enter it there or type it here.` },
+      currentA: { sourcePath: `${scope.scopeValue}.load`, sourceLabel: scope.sources?.current || 'Load List', detail: scope.currentA ? '' : `${scope.label} has no current, or no power and voltage to work it out from.` },
+      lengthFt: { sourcePath: `${scope.scopeValue}.length`, sourceLabel: 'Cable Schedule', detail: scope.lengthFt ? '' : `${scope.label} has no cable with a length. Type the length of the busway.` },
+      powerFactor: { sourcePath: `${scope.scopeValue}.powerFactor`, sourceLabel: scope.sources?.powerFactor || 'Load List', detail: scope.sources?.powerFactor ? '' : `${scope.label} has no power factor.` },
       ambientC: { sourcePath: 'siteData.ambientMaxC', sourceLabel: 'Maximum ambient' },
       faultCurrentKA: {
         sourcePath: faultCurrentLinked ? `studyResults.${scope.fault?.studyKey || 'shortCircuit'}` : 'manual.faultCurrentKA',
@@ -796,7 +823,7 @@ function describeCableGroup(cable, group, studyBasisCount) {
 function thermalSiteBasis({ buried, sampleInputs, assignedDuctbank, designBasis, project }) {
   const pick = (...candidates) => {
     const [value, sourcePath, sourceLabel] = candidates.find(([candidate]) => finite(candidate, null) !== null);
-    return { value: finite(value), binding: { sourcePath, sourceLabel } };
+    return { value: finite(value), binding: { ...(sourcePath.startsWith('default.') ? { state: 'default' } : {}), sourcePath, sourceLabel } };
   };
   const site = (key, label) => [siteValue(project.siteData, key), `siteData.${key}`, `${label}, site data`];
   const soilOf = value => normalizedSoilResistivity(value, null);
@@ -850,8 +877,11 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
     ids: [projectDuctbankId(assignedDuctbank), ...(assignedDuctbank.conduits || []).map(projectConduitId)],
   }] : []);
   const tradeSize = finite(assignedConduit?.trade_size || assignedConduit?.size || assignedDuctbank?.trade_size, 0);
-  const installMethod = inTray ? 'tray' : inConduit ? 'conduit' : text(designBasis.sizingDefaults?.installationType, 'air');
+  // Somebody can rate the cable for another installation. Its surroundings are then those of that one.
+  const installMethod = text(project.chosenInstallMethod) || (inTray ? 'tray' : inConduit ? 'conduit' : text(designBasis.sizingDefaults?.installationType, 'air'));
   const buried = installMethod === 'conduit' || installMethod === 'direct-burial';
+  // Each parallel set carries its share, and it is one cable that is rated.
+  const sets = cableRunCount(cable);
   const basis = thermalSiteBasis({ buried, sampleInputs, assignedDuctbank, designBasis, project });
   return {
     inputs: {
@@ -869,6 +899,7 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
       U0_kV: scope.lineToGroundV > 0 ? Number((scope.lineToGroundV / 1000).toFixed(3)) : 0,
       nCables: Math.max(1, Math.round(finite(sampleInputs.nCables, group.count))),
       groupArrangement: text(sampleInputs.groupArrangement, 'flat'),
+      loadCurrentA: scope.currentA ? Number((scope.currentA / sets).toFixed(2)) : null,
     },
     bindings: {
       sizeMm2: { sourcePath: `${scope.scopeValue}.conductor_size`, sourceLabel: 'Cable Schedule' },
@@ -880,8 +911,8 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
       },
       nCores: { state: finite(cable.conductors || cable.conductors_count, 0) > 0 ? undefined : 'default', sourcePath: `${scope.scopeValue}.conductors`, sourceLabel: 'Cable Schedule' },
       voltageClass: { sourcePath: `${scope.scopeValue}.voltage_rating`, sourceLabel: 'Cable Schedule' },
-      installMethod: { sourcePath: `${scope.scopeValue}.raceway_ids`, sourceLabel: 'Raceway assignment' },
-      burialDepthMm: { sourcePath: assignedDuctbank ? `ductbankSchedule.${projectDuctbankId(assignedDuctbank)}.coverDepth` : 'sampleStudyInputs.iec60287.installationDepth', sourceLabel: 'Ductbank / study basis' },
+      installMethod: { state: inTray || inConduit ? undefined : 'default', sourcePath: `${scope.scopeValue}.raceway_ids`, sourceLabel: 'Raceway assignment' },
+      burialDepthMm: { state: assignedDuctbank?.coverDepth || sampleInputs.installationDepth || sampleInputs.burialDepthMm ? undefined : 'default', sourcePath: assignedDuctbank ? `ductbankSchedule.${projectDuctbankId(assignedDuctbank)}.coverDepth` : 'sampleStudyInputs.iec60287.installationDepth', sourceLabel: 'Ductbank / study basis' },
       soilResistivity: basis.soilResistivity.binding,
       conduitOD_mm: { state: tradeSize || finite(sampleInputs.conduitOD_mm, 0) ? undefined : 'default', sourcePath: `${scope.scopeValue}.conduit`, sourceLabel: 'Raceway Schedule' },
       ambientTempC: basis.ambientTempC.binding,
@@ -891,6 +922,7 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
         ? { sourcePath: 'sampleStudyInputs.iec60287.nCables', sourceLabel: 'Study basis' }
         : { state: group.raceway ? undefined : 'default', sourcePath: `cableSchedule.raceway_ids.${group.raceway}`, sourceLabel: group.raceway ? `Cables in ${group.raceway}` : 'Rated alone' },
       groupArrangement: { state: text(sampleInputs.groupArrangement) ? undefined : 'default', sourcePath: 'sampleStudyInputs.iec60287.groupArrangement', sourceLabel: 'Study basis' },
+      loadCurrentA: { sourcePath: `${scope.scopeValue}.load`, sourceLabel: scope.sources?.current || 'Cable Schedule', detail: !scope.currentA ? 'No current is entered for this cable or its load.' : sets > 1 ? `${Number(scope.currentA.toFixed(1))} A shared by ${sets} parallel sets.` : '' },
     },
     sizeNote: rawSizeMm2 > 0 ? '' : `${text(cable.tag || cable.name || cable.id, 'This cable')} has no conductor size in the Cable Schedule that can be read. Enter it there or choose one here.`,
     groupNote: describeCableGroup(cable, group, finite(sampleInputs.nCables, 0)),

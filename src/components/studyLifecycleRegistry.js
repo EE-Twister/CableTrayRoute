@@ -7,7 +7,6 @@ import { STUDY_ROUTE_METADATA } from './studyLifecycleMetadata.js';
  * freshness layer.
  */
 const EPHEMERAL_ROUTES = new Set([
-  'demandschedule.html',
   'intlCableSize.html',
   'equipmentevaluation.html',
   'groundgrid.html',
