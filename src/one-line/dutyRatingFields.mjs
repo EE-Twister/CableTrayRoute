@@ -5,5 +5,5 @@ export const DUTY_RATING_FIELDS = Object.freeze({
   interrupting_rating_asym_ka: { label: 'Asymmetrical Interrupting Rating (kA rms)', type: 'number', help: 'For a fuse above 1 kV, from its data sheet. Entered beside the symmetrical rating.' },
   peak_rating_ka: { label: 'Peak Rating (kA peak)', type: 'number', help: 'Close and latch, making or peak withstand rating. A breaker above 1 kV left blank is taken at 2.6 times its interrupting rating (2.5 at 50 Hz).' },
   momentary_rating_ka: { label: 'Momentary Rating (kA rms asymmetrical)', type: 'number', help: 'Momentary or fault-closing rating. Enter a value given in kA peak as the Peak Rating instead.' },
-  through_fault_duty: { label: 'Through-Fault Duty', type: 'select', options: ['Frequent', 'Infrequent'], help: 'Frequent adds the mechanical limit to the TCC damage curve.' }
+  through_fault_duty: { label: 'Through-Fault Duty', type: 'select', options: ['Frequent', 'Infrequent'], help: 'Frequent adds the mechanical limit to the TCC damage curve. Above 30 MVA (10 MVA single-phase) the curve always includes it.' }
 });

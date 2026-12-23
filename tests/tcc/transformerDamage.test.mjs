@@ -77,6 +77,15 @@ describe('damage categories', () => {
     assert.match(alone.basis, /source impedance is not included/);
   });
 
+  it('keeps the mechanical limit of Category IV for infrequent faults', () => {
+    // SEL: above 30 MVA "the curve represents both the frequent and the infrequent fault occurrences". The Siemens
+    // PTI paper applies the fault count up to 30 MVA only, and SKM guide 11 table 5 has one heading for both.
+    const curve = transformerDamagePoints({ kva: 50000, percentZ: 8, frequentFaults: false });
+    assert.deepEqual(curve.points.slice(-2), [{ multiple: 6.25, time: 8 }, { multiple: 12.5, time: 2 }]);
+    assert.equal(curve.mechanical, true);
+    assert.match(curve.note, /frequent and infrequent/);
+  });
+
   it('knows dry type and asks for the impedance', () => {
     assert.equal(transformerDamageNameplate({ cooling: 'ONAN' }, 'LV', [13800, 480]).dry, false);
     assert.equal(transformerDamageNameplate({ insulation_medium: 'Dry type' }, 'LV', [13800, 480]).dry, true);

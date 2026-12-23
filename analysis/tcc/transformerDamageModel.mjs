@@ -106,7 +106,8 @@ export function transformerDamagePoints({ kva, phases = 3, percentZ = null, sour
   const end = Math.max(maximum, thermal[0][0]);
   const points = thermal.filter(point => point[0] < end).map(([multiple, time]) => ({ multiple, time }));
   points.push({ multiple: end, time: thermalTime(end, thermal) });
-  if (category === 'I' || !frequentFaults) {
+  // Category IV has one curve for frequent and infrequent faults, and it includes the mechanical limit.
+  if (category === 'I' || (category !== 'IV' && !frequentFaults)) {
     return { points, category, mechanical: false, sourceMissing, note: `${standard} Category ${category}${category === 'I' ? '' : ', infrequent faults (thermal limit only)'}${sourceNote}` };
   }
   if (z === null) {
@@ -120,5 +121,5 @@ export function transformerDamagePoints({ kva, phases = 3, percentZ = null, sour
   }
   const below = points.filter(point => point.multiple < start);
   below.push({ multiple: start, time: thermalTime(start, thermal) }, { multiple: start, time: mechanicalTime(start) }, { multiple: end, time: MECHANICAL_SECONDS });
-  return { points: below, category, mechanical: true, sourceMissing, note: `${standard} Category ${category}, frequent faults${sourceNote}` };
+  return { points: below, category, mechanical: true, sourceMissing, note: `${standard} Category ${category}, ${category === 'IV' ? 'frequent and infrequent' : 'frequent'} faults${sourceNote}` };
 }
