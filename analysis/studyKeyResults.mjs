@@ -8,6 +8,7 @@
  * repeated only when the study itself worked it out.
  */
 import { testedRackMinutes } from './answers/bessHazardAnswer.mjs';
+import { withCheckedOutput } from './heatTraceSizing.mjs';
 import { sdcName } from './seismicBracing.mjs';
 
 /** @typedef {{label: string, value: number|string, unit?: string, warn?: boolean}} KeyResult */
@@ -68,7 +69,10 @@ const READERS = {
   harmonics: r => [...extreme('Highest voltage distortion', records(r), 'vthd', '%'), ...extreme('Highest current distortion', records(r), 'ithd', '%')],
   harmonicNetwork: r => [number('Voltage distortion at the supply', r.pcc?.voltageThdPct, '%'), number('Limit there', r.pcc?.voltageLimitPct, '%')],
   hazAreaClassification: r => [number('Areas', r.summary?.totalAreas), number('Equipment', r.summary?.totalEquipment), number('Not suitable', r.summary?.failCount), number('Not fully checked', r.summary?.incompleteCount)],
-  heatTraceSizing: r => [number('Heat needed', r.requiredWPerFt, 'W/ft'), number('Installed', r.installedWPerFt, 'W/ft'), number('Installed load', r.installedTotalWatts, 'W')],
+  heatTraceSizing: r => {
+    const checked = withCheckedOutput(r);
+    return [number('Heat needed', r.requiredWPerFt, 'W/ft'), number('Installed', checked.installedWPerFt, 'W/ft'), number('Installed load', checked.installedTotalWatts, 'W')];
+  },
   heatTraceSizingCircuits: r => [number('Saved circuits', Array.isArray(r) ? r.length : null)],
   ibr: r => [number('PV output', r.pvResult?.pAC_kW, 'kW'), number('BESS output', r.bessResult?.pAC_kW, 'kW')],
   iec60287: r => [number('Rated current', r.I_rated, 'A'), number('Conductor size', r.sizeMm2, 'mm²'), number('Before grouping', r.I_base, 'A')],

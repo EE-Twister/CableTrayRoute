@@ -398,7 +398,7 @@ export const PAGE_HELP = Object.freeze({
     means: 'These are the smallest sizes that meet the rules listed. Voltage drop and fault rating are not in them, so check long runs in Voltage Drop.'
   },
   'heattracesizing.html': {
-    enter: 'Pipe size, insulation, lowest ambient temperature, wind, the temperature to maintain, supply voltage and circuit length.',
+    enter: 'Pipe size, insulation, lowest ambient temperature, wind, the temperature to maintain, supply voltage and circuit length. For self-regulating cable on a pipe above 50 °F (10 °C), also its rating and its output at that temperature.',
     get: 'The heat trace to use with its watts and amps, the heat lost against the heat installed, and a bill of materials.',
     means: 'The heat installed must be at least the heat lost with your margin. If the circuit is too long for its limit, split it. A branch can be sent to the Load List.'
   },

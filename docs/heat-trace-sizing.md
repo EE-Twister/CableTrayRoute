@@ -36,13 +36,14 @@ Typical scope limits for this simplified method:
 The calculator distinguishes **required heat load** from **installed connected load**:
 
 - Required heat load remains the calculated heat loss for the straight pipe run and is retained as `totalCircuitWatts` for compatibility.
-- Installed connected load is based on selected cable W/ft, parallel trace run count, and effective trace length.
+- Installed connected load is based on the rating of the selected cable in W/ft, parallel trace run count, and effective trace length.
+- Installed heat is the output of the cable on the pipe times the run count and the straight pipe length. It is compared with the required heat. The cable at valves and supports is not counted there, because it covers the extra loss of those parts.
 - Effective trace length equals straight pipe length plus component equivalent-length allowances.
 
 The installed-load screening formulas are:
 
 \[
-\text{installed W/ft} = \text{selected cable W/ft} \times \text{trace run count}
+\text{installed W/ft} = \text{cable output on the pipe in W/ft} \times \text{trace run count}
 \]
 
 \[
@@ -50,7 +51,7 @@ The installed-load screening formulas are:
 \]
 
 \[
-\text{installed W} = \text{installed W/ft} \times \text{effective length}
+\text{installed W} = \text{cable rating in W/ft} \times \text{trace run count} \times \text{effective length}
 \]
 
 Built-in equivalent-length defaults are:
@@ -145,7 +146,7 @@ Step 4: Material factor and design margin
 q_{\text{req}} = 6.9 \times 1.10 \times 1.10 = 8.4\,\text{W/ft}
 \]
 
-The next standard output at or above that is 10 W/ft. Then confirm circuit length, breaker sizing, controller strategy, and startup behavior.
+The next standard output at or above that is 10 W/ft for a constant-wattage cable. A self-regulating cable needs 8.4 W/ft or more at 100 °F on its maker's curve, so a cable rated 10 W/ft may be too weak. Then confirm circuit length, breaker sizing, controller strategy, and startup behavior.
 
 Compare it with a maker's table: the [nVent RAYCHEM design guide H56882](https://origin-nvent.nvent.com/sites/default/files/acquiadam_assets/2023-01/Raychem-DG-H56882-SelfRegulating-EN.pdf), Table 1, gives 6.8 W/ft for this pipe, insulation, temperature difference and wind, with 10% safety in it. Without the factor for steel the calculator gives 7.6 W/ft.
 
@@ -170,12 +171,27 @@ The calculator includes a **Heat trace cable type** input so the branch schedule
 
 | Cable type | Screening use | Final verification focus |
 | --- | --- | --- |
-| Self-regulating | Default for many freeze-protection and maintain-temperature applications | Temperature-dependent output curve, startup current, max circuit length |
+| Self-regulating | Default for many freeze-protection and maintain-temperature applications. Above 50 °F (10 °C) on the output you enter | Startup current, max circuit length |
 | Constant wattage | Fixed-output branch screening | Controller strategy, sheath temperature, over-temperature protection |
-| Power-limiting / zone | Industrial branch screening where zone-style cable is expected | Zone length, startup current, manufacturer output tables |
+| Power-limiting / zone | Industrial branch screening where zone-style cable is expected. Above 50 °F (10 °C) on the output you enter | Zone length, startup current |
 | Mineral insulated | Specialty or high-temperature branch screening | Resistance design, bend radius, terminations, sheath temperature |
 
-In this release, cable type changes the recorded basis and warning language; it does not replace manufacturer-specific output curves. The selected W/ft remains a screening-level standard rating that must be reconciled with the cable family, voltage, exposure, startup behavior, and maximum circuit length during final design.
+### Output on a warm pipe
+
+Makers rate self-regulating cable at a pipe temperature of 50 °F (10 °C): 3, 5, 8 and 10 W/ft ([Danfoss PX](https://assets.danfoss.com/documents/458652/AI000086449035en-US0104.pdf), [Tempco](https://www.tempco.com/Tempco/Resources/06-HTC-Resources/SlfLmtHtngCableCatalogPages.pdf)). On a warmer pipe the cable gives less. nVent therefore picks the cable by its output at the maintain temperature, and says the same fall holds for its power-limiting cable ([data sheet of VPL](https://www.nvent.com/sites/default/files/acquiadam_assets/2022-03/Raychem-DS-H56825-VPL-EN.pdf)).
+
+The calculator does the same:
+
+- **At or below 50 °F (10 °C)** the cable gives at least its rating, so the next standard rating is picked. In nVent's example 8.02 W/ft at 40 °F takes the cable rated 10 W/ft, which gives 10.2 W/ft there.
+- **Above 50 °F (10 °C)** two fields appear for self-regulating and power-limiting cable: the rating, and the output at the maintain temperature from the maker's curve. The heat, the coverage and the temperature reached use the output. The connected load uses the rating, because a cold start takes more than the warm cable.
+- **Without both values the result reads Incomplete.** It shows the W/ft that each run has to give, and no cable, load or temperature. The calculator holds no curves, because each maker prints its own for each cable.
+- The output goes blank when you change the maintain temperature or the cable type, because it belongs to both.
+- The product list proposes such a cable only when its rating is the one you entered. An Incomplete branch gets no product, isn't in the connected load, and can't be sent to the Load List.
+- Results and branches saved by earlier versions, which picked these cables on the rating, read as Incomplete until the output is entered.
+
+For example, a 2 in steel pipe with 1 in of fiberglass, held at 60 °C (140 °F) with 0 °F outside in a sheltered place, needs 10.5 W/ft with a 10% margin. Earlier versions picked a 12 W/ft self-regulating cable and said that it holds 60 °C. If that cable gives 7 W/ft at 140 °F, one run holds only about 45 °C and two runs are enough. The 7 W/ft is made up for the example: take yours from the curve.
+
+The selected W/ft remains a screening-level value that must be reconciled with the cable family, voltage, exposure, startup behavior, and maximum circuit length during final design.
 
 ## Heat Trace dashboard sections and interpretation
 
