@@ -283,7 +283,9 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   generateBtn.addEventListener('click', () => {
-    const model = currentPreviewModel || buildCurrentPreviewModel();
+    // A value typed just before the press counts, and its delayed preview must not clear the sheets again.
+    clearTimeout(previewTimer);
+    const model = buildCurrentPreviewModel();
     if (!model.hasTrayData) {
       showAlertModal('No trays yet', 'Add trays with coordinates in the Raceway Schedule, or type one run or show the example on this page.');
       return;

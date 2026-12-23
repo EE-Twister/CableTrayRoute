@@ -348,6 +348,20 @@ await runPageCases(import.meta.url, {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'spool sheets pressed right after typing'() {
+    const page = await openOnSample({ html: 'spoolsheets.html', scripts: ['src/spoolsheets.js'] });
+    const { byId, document } = page;
+    await page.wait(400);
+    page.type('clampKitsPerSupport', '3');
+    byId('generateBtn').click();
+    const rows = () => document.querySelectorAll('[data-spool-row]').length;
+    const made = [rows(), text(byId('results'))];
+    assert.ok(made[0] > 0);
+    await page.wait(600);
+    assert.deepEqual([rows(), text(byId('results'))], made, 'the sheets stay, and already count the value typed last');
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'procurement alone'() {
     const page = await openAlone({ html: 'procurementschedule.html', scripts: ['src/procurementschedule.js'] });
     const { byId, document, store } = page;
