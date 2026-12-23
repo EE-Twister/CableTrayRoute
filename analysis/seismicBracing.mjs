@@ -175,6 +175,8 @@ export const editionOf = result => (result?.edition === ASCE_7_22 ? ASCE_7_22 : 
 export const NEWER_EDITION_NOTE = 'Where ASCE 7-22 applies, as under IBC 2024, choose that edition: it asks for up to 44% more force above grade.';
 /** What the ASCE 7-22 force counts on. */
 export const BRACED_NOTE = 'It is for supports with braces (CAR 1.0). On rods in bending or cantilever posts without braces the factor is 2.2 above grade.';
+/** The same for a page that asks for CAR: with another factor the force is not for braces. @param {number} [car] */
+export const carNote = (car = BRACED_CAR) => (Number(car) === BRACED_CAR ? BRACED_NOTE : `It uses the CAR of ${car} that you entered.`);
 /**
  * Overstrength factor for the anchors of a tray support in concrete or masonry: 2.0 in both editions.
  * ASCE 7-16 Table 13.6-1, conduit and cable trays, in Eaton's OPM-0052, page MRH 1-18: "Ωo = 2.0" (https://hcai.ca.gov/document/OPM-0052).

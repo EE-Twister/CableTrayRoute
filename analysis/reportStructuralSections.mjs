@@ -5,11 +5,11 @@
  * withheld there, as for every other study. Pure computation: no DOM and no dataStore import.
  */
 import { studySection } from './reportSupplementalSections.mjs';
-import { editionOf, sdcName } from './seismicBracing.mjs';
+import { ASCE_7_22, BRACED_CAR, BRACED_RPO, editionOf, sdcName } from './seismicBracing.mjs';
 import { SITE_FIELDS } from './siteDataFields.mjs';
 import { OLD_WIND_NOTE, SCHEDULE_SIDE_NOTE, SIDE_HEIGHT_NOTE, windOnWidth } from './windLoad.mjs';
 import {
-  describeSeismicBracing, describeStructuralCombinations, describeSupportSpan, describeWindLoad,
+  anchorsNotChecked, describeSeismicBracing, describeStructuralCombinations, describeSupportSpan, describeWindLoad,
 } from './structuralAnswers.mjs';
 
 /** Report section key -> study key, title and what puts the answer into words. */
@@ -66,17 +66,19 @@ const TABLES = {
   structuralCombinations(data) {
     const { inputs } = data;
     const oldWind = windOnWidth(data);
+    const edition = inputs.sds > 0 ? editionOf({ edition: inputs.seismicEdition }) : null;
     const shared = {
       Method: data.designMethod === 'ASD' ? 'Allowable stress design (ASD)' : 'Strength design (LRFD)', 'Span (ft)': inputs.spanLength_ft,
       'Capacity down (lb/ft)': inputs.verticalCapacity_lbs_ft, 'Capacity sideways (lb/ft)': inputs.lateralCapacity_lbs_ft,
-      'Wind speed (mph)': inputs.windSpeed_mph, 'Side height for the wind (in)': windOnWidth(data) ? 'None, the wind was taken on the width' : data.mode === 'schedule' ? 'Depth of each tray' : inputs.sideHeight_in, 'SDS (g)': inputs.sds, 'Edition of the earthquake force': inputs.sds > 0 ? editionOf({ edition: inputs.seismicEdition }) : null, 'Snow on the tray (lb/ft)': inputs.snow_lbs_ft || null,
+      'Wind speed (mph)': inputs.windSpeed_mph, 'Side height for the wind (in)': windOnWidth(data) ? 'None, the wind was taken on the width' : data.mode === 'schedule' ? 'Depth of each tray' : inputs.sideHeight_in, 'SDS (g)': inputs.sds, 'Edition of the earthquake force': edition,
+      CAR: edition === ASCE_7_22 ? inputs.car ?? BRACED_CAR : null, Rpo: edition === ASCE_7_22 ? inputs.rpo ?? BRACED_RPO : null, 'Snow on the tray (lb/ft)': inputs.snow_lbs_ft || null,
     };
     if (data.mode === 'schedule') {
       return {
         headers: head({ id: 'Tray', weight: 'Weight (lb/ft)', down: 'Down (lb/ft)', downIn: 'Governed by', side: 'Sideways (lb/ft)', sideIn: 'Governed by', anchor: 'Sideways, anchor in concrete or masonry (lb/ft)', used: 'Capacity used', status: 'Result' }),
         rows: (data.trays || []).map((/** @type {any} */ row) => ({
           id: row.tray_id, weight: number(row.weight_lbs_ft), down: number(row.vertical_lbs_ft), downIn: row.governingVertical, side: number(row.lateral_lbs_ft), sideIn: row.governingLateral, anchor: Number.isFinite(row.anchor_lbs_ft) ? number(row.anchor_lbs_ft) : 'Not in this result',
-          used: percent(row.utilization), status: row.weightMissing || (oldWind && row.status === 'pass') ? 'Not checked' : row.anchorAdequate === false && !(row.utilization > 1) ? 'Check the anchors' : passFail(row),
+          used: percent(row.utilization), status: row.weightMissing || ((oldWind || anchorsNotChecked(data, row)) && row.status === 'pass') ? 'Not checked' : row.anchorAdequate === false && !(row.utilization > 1) ? 'Check the anchors' : passFail(row),
         })),
         inputs: shared,
       };

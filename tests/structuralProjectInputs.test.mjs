@@ -8,6 +8,7 @@ import { describeSeismicBracing, describeStructuralCombinations, describeSupport
 import { calcBraceForces, sdcName } from '../analysis/seismicBracing.mjs';
 import { calcWindForce } from '../analysis/windLoad.mjs';
 import { calcStructuralCombinations } from '../analysis/structuralLoadCombinations.mjs';
+import { buildStructuralSections } from '../analysis/reportStructuralSections.mjs';
 import { combinationCharts } from '../src/structural/combinationCharts.mjs';
 import { chartNode } from '../src/components/chartKit.mjs';
 import { toMarkup } from '../src/components/svgKit.mjs';
@@ -162,6 +163,50 @@ check('anchors in concrete or masonry are named with twice the earthquake, and a
   assert.equal(run({ sds: 0, sd1: 0 }).result.anchorSeismic_lbs_ft, 0);
   // The wind counts once: with more wind than twice the earthquake the anchor has no line of its own.
   assert.doesNotMatch(run({ windSpeed_mph: 180, sideHeight_in: 24 }).answer.meaning, /Anchors in concrete/);
+});
+
+/** The report section of a Load Combinations result that counts as current. */
+const reportOf = result => buildStructuralSections({ structuralCombinations: result }, {}, { precomputedAssessments: { structuralCombinations: { eligible: true, validity: 'evaluated', freshness: 'current' } } }).structuralCombinations;
+
+check('a result from before the anchors were checked is no pass, on the page or in the report', () => {
+  // 25 lb/ft as above, with 60 lb/ft down and 12 sideways: 9.72 / 12 = 81%, but an anchor in concrete takes 19.44 lb/ft.
+  const inputs = { ...BASE, trayWeight_lbs_ft: 5, cableWeight_lbs_ft: 20, windSpeed_mph: 0, sideHeight_in: 6, sds: 1, sd1: 0.6, height_ft: 20, buildingHeight_ft: 30, spanLength_ft: 10, verticalCapacity_lbs_ft: 60, lateralCapacity_lbs_ft: 12 };
+  const saved = extra => {
+    const values = { ...inputs, ...extra };
+    const { governingAnchor: _anchor, anchorSeismic_lbs_ft: _force, ...rest } = calcStructuralCombinations(values);
+    delete rest.capacityCheck.anchorAdequate;
+    return JSON.parse(JSON.stringify({ mode: 'single', status: 'pass', ...rest, inputs: values }));
+  };
+  const answer = describeStructuralCombinations(saved({}));
+  assert.deepEqual([answer.status, answer.label], ['warn', 'Incomplete']);
+  assert.match(answer.headline, /anchors in concrete or masonry\. Run the study again\.$/);
+  assert.equal(answer.measures.find(measure => measure.label === 'Sideways').status, 'na');
+  assert.equal(describeStructuralCombinations(saved({ lateralCapacity_lbs_ft: 9 })).status, 'fail', 'too much already');
+  assert.equal(describeStructuralCombinations(saved({ sds: 0, sd1: 0 })).status, 'pass', 'no earthquake, no difference');
+  assert.equal(describeStructuralCombinations(saved({ lateralCapacity_lbs_ft: undefined })).label, 'Partly checked');
+  assert.equal(reportOf(saved({})).summary.Check, 'Incomplete');
+
+  const row = { tray_id: 'T-1', sideHeight_in: 6, weight_lbs_ft: 25, vertical_lbs_ft: 35, lateral_lbs_ft: 9.72, utilization: 0.81, utilizationSide: 'sideways', utilizationCombination: 'LC-S1', status: 'pass' };
+  const schedule = { mode: 'schedule', designMethod: 'LRFD', inputs, trays: [row, { ...row, tray_id: 'T-2', utilization: 1.2, status: 'fail' }] };
+  const one = { ...schedule, trays: [row] };
+  assert.deepEqual([describeStructuralCombinations(one).status, describeStructuralCombinations(one).label], ['warn', 'Incomplete']);
+  assert.match(describeStructuralCombinations(one).headline, /Run the study again\.$/);
+  assert.equal(describeStructuralCombinations(schedule).status, 'fail');
+  assert.deepEqual(reportOf(schedule).rows.map(item => item.status), ['Not checked', 'FAIL']);
+});
+
+check('ASCE 7-22 says what its factor CAR is for, and the report lists both factors', () => {
+  const run = extra => {
+    const inputs = { ...BASE, windSpeed_mph: 0, sideHeight_in: 6, sds: 1, sd1: 0.6, seismicEdition: 'ASCE 7-22', car: 1, rpo: 1.5, ...extra };
+    const result = { mode: 'single', ...calcStructuralCombinations(inputs), inputs };
+    return { meaning: describeStructuralCombinations(result).meaning, summary: reportOf(result).summary };
+  };
+  assert.match(run({}).meaning, /It is for supports with braces \(CAR 1\.0\)/);
+  assert.match(run({ car: undefined }).meaning, /It is for supports with braces/, 'the factor that stands in when none is given');
+  assert.doesNotMatch(run({ car: 2.2 }).meaning, /with braces|CAR 1\.0/);
+  assert.match(run({ car: 2.2 }).meaning, /It uses the CAR of 2\.2 that you entered\./);
+  assert.deepEqual([run({ car: 2.2 }).summary.CAR, run({ car: 2.2 }).summary.Rpo], [2.2, 1.5]);
+  assert.equal(run({ seismicEdition: 'ASCE 7-16' }).summary.CAR, undefined, 'the other edition has no CAR');
 });
 
 check('the other pages answer in words, and nothing without a result', () => {
