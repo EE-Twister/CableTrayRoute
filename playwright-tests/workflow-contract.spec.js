@@ -221,7 +221,7 @@ test('legacy specialist sample hydrates every supporting project surface', async
   await gotoWorkflowPage(page, server, 'equipmentlist.html');
   await expect(page.locator('#equipment-table tbody tr')).toHaveCount(imported.equipmentTags.length);
   await gotoWorkflowPage(page, server, 'loadlist.html');
-  await expect(page.locator('#load-table tbody tr')).toHaveCount(3);
+  await expect(page.locator('#load-table tbody tr')).toHaveCount(imported.loadTags.length);
 });
 
 test('Underground Ductbank checklist loads the sample before opening its route tables', async ({ page }) => {
