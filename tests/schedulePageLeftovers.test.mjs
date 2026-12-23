@@ -70,4 +70,14 @@ await runPageCases(import.meta.url, {
     assert.match(shown, /Demand 2\.00 kVA/);
     assert.equal(page.store.getLoads()[0].kva, '1.8', 'the saved row stays as it is');
   },
+
+  /** A voltage entered as '480Y/277' was no plain number, so the card showed a dash. */
+  async fieldview() {
+    const page = await openOnSample({ html: 'fieldview.html', scripts: ['src/fieldview.js'], change(store) {
+      store.setCables(store.getCables().map(cable => (cable.tag === 'CBL-MCC-PMP-101' ? { ...cable, operating_voltage: '480Y/277' } : cable)));
+    } });
+    window.location.hash = '#cable=CBL-MCC-PMP-101';
+    window.dispatchEvent(new Event('hashchange'));
+    assert.match(text(page.byId('fv-content')), /Operating Voltage ?480Y\/277 V/);
+  },
 });
