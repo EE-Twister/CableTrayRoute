@@ -118,6 +118,7 @@ const CORRECTED_CALCULATION_REVISIONS = {
   bessHazard: 'bess-hazard-calculation-v2',
   capacitorBank: 'capacitor-bank-calculation-v2',
   harmonicScan: 'harmonic-scan-calculation-v2',
+  dissimilarMetals: 'dissimilar-metals-calculation-v2',
 };
 
 /**
