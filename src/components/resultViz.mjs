@@ -124,10 +124,16 @@ export function statusLegendHtml(keys = ['pass', 'warn', 'fail']) {
 const withOpenNote = (row, result) => (row && result.openDeviceNote ? { ...row, note: [/** @type {any} */ (row).note, result.openDeviceNote].filter(Boolean).join('. ').replace(/([.!?])\. /g, '$1 ') } : row);
 
 /**
+ * The one line above the bars of an old result (`old` in readiness), so it isn't said again on each of twenty bars.
+ * @param {string} state "Out of date" or "Not confirmed"
+ */
+export const oldBarsLineHtml = state => `<p class="field-hint"><strong>${escapeText(state)}.</strong> The striped gray bars show the last run, without a verdict. Run the study again before you rely on them.</p>`;
+
+/**
  * Short-circuit rows -> bar chart rows (value coloured by required AIC step).
  *
  * `readiness(id, result)` may return `{ ready: false, badge, reason }` for a
- * location whose saved result is stale or whose required inputs are missing.
+ * location whose saved result is stale (`old: true`) or whose required inputs are missing.
  * Such rows keep their bar for context but carry a "Not evaluated" badge and
  * the reason instead of a pass/review/fail verdict.
  *
@@ -158,7 +164,8 @@ export function shortCircuitBarRows(entries, ratings = {}, { readiness = null, d
         ...(rating !== null && rating > 0 ? { limit: rating } : {}),
         status: 'na',
         badgeLabel: state.badge || 'Not evaluated',
-        note: [state.reason || 'Not ready', aic ? `Needs ≥ ${aic} kA interrupting rating if this value holds` : ''].filter(Boolean).join(' · '),
+        ...(state.old ? { noBadge: true } : {}),
+        note: [state.old ? '' : state.reason || 'Not ready', aic ? `Needs ≥ ${aic} kA interrupting rating if this value holds` : ''].filter(Boolean).join(' · '),
         notReady: true,
       };
     }
@@ -222,7 +229,8 @@ export function arcFlashBarRows(entries, { readiness = null } = {}) {
         status: 'na',
         badgeLabel: state.badge || 'Not evaluated',
         valueLabel: `${energy.toFixed(2)} cal/cm² · ${need}`,
-        note: [state.reason || 'Not ready for labels', boundaryNote].filter(Boolean).join(' · '),
+        ...(state.old ? { noBadge: true } : {}),
+        note: [state.old ? '' : state.reason || 'Not ready for labels', boundaryNote].filter(Boolean).join(' · '),
         notReady: true,
       };
     }

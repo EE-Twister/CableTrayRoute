@@ -170,11 +170,11 @@ export const nothingChecked = (headline = 'Not run yet.', next = []) => buildAns
 /**
  * The same answer after its inputs changed. It keeps what the last run said, but no longer as a verdict.
  * @param {Answer} answer
- * @param {{ savedAt?: string, reason?: string }} [why] `reason` says what changed, in words
+ * @param {{ savedAt?: string, reason?: string, label?: string }} [why] `reason` says what changed, in words
  * @returns {Answer}
  */
-export const outdatedAnswer = (answer, { savedAt = '', reason = '' } = {}) => ({
-  ...answer, status: 'na', label: OUT_OF_DATE, outdated: { savedAt, reason: reason || 'Inputs changed after this run.' },
+export const outdatedAnswer = (answer, { savedAt = '', reason = '', label = OUT_OF_DATE } = {}) => ({
+  ...answer, status: 'na', label, outdated: { savedAt, reason: reason || 'Inputs changed after this run.' },
 });
 
 // ------------------------------------------------------------------ the bar
@@ -245,7 +245,7 @@ export function answerRows(answer) {
   return /** @type {Array<[string, string]>} */ ([
     ['Answer', answer.label],
     ['In words', answer.headline],
-    ...(answer.outdated ? [['Out of date', answer.outdated.reason]] : []),
+    ...(answer.outdated ? [[answer.label, answer.outdated.reason]] : []),
     ...answer.measures.map(measure => [`${measure.label}${measure.item ? ` at ${measure.item}` : ''}`, [measure.valueText, measure.limitText].filter(Boolean).join(', ')]),
     ...(answer.worst ? [['Worst item', [answer.worst.item, answer.worst.text].filter(Boolean).join(', ')]] : []),
     ...(answer.coverage ? [['Checked', answer.coverage.text]] : []),

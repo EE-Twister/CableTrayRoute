@@ -831,7 +831,8 @@ test('sample project satisfies contract handoffs from equipment through delivera
     .filter(row => row && typeof row === 'object' && Number.isFinite(Number(row.threePhaseKA))).length);
   await expect(page.locator('#shortcircuit-summary')).toContainText(`${savedShortCircuitCount} location(s) calculated`);
   // The sample's saved result has no record of its inputs, so the page cannot call it current or stale.
-  await expect(page.locator('#shortcircuit-freshness')).toContainText('Not confirmed');
+  await expect(page.locator('.study-global-freshness')).toContainText('Not confirmed');
+  await expect(page.locator('#shortcircuit-freshness')).toBeHidden();
   await expect(page.locator('#shortcircuit-results-table')).toBeVisible();
   await expect(page.locator('#shortcircuit-results-table tbody tr')).toHaveCount(savedShortCircuitCount);
   await expect(page.locator('#shortcircuit-details')).toContainText('Calculation details and provenance');
@@ -841,7 +842,7 @@ test('sample project satisfies contract handoffs from equipment through delivera
   await expect(page.locator('#shortcircuit-export-btn')).toBeDisabled();
   await expect(page.locator('#shortcircuit-status')).toContainText('Saved study result loaded');
   await page.getByRole('button', { name: 'Run Study' }).click();
-  await expect(page.locator('#shortcircuit-freshness')).toContainText(/Up to date|Not complete/);
+  await expect(page.locator('.study-global-freshness')).toContainText(/up to date|Not complete/i);
   await expect(page.locator('#shortcircuit-results-table')).toBeVisible();
   await expect(page.locator('#shortcircuit-results-table tbody tr')).not.toHaveCount(0);
   await expect(page.locator('#shortcircuit-export-btn')).toBeEnabled();

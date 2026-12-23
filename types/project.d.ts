@@ -137,4 +137,6 @@ export interface ChartReadiness {
   badge?: string;
   reason?: string;
   invalid?: boolean;
+  /** The result is an old one: the bar is shown without a verdict, and one line above the chart says why. */
+  old?: boolean;
 }

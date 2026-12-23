@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { describeStudyChanges } from '../analysis/studyChanges.mjs';
 import { summarizeStudyAssessments } from '../src/components/studyLifecycle.js';
 import { assessStudyValidity, captureStudyRunContext, getStudyDefinition } from '../analysis/studyLifecycle.mjs';
 
@@ -13,6 +14,8 @@ test('lifecycle separates current, stale, incomplete, and unknown states', () =>
   assert.equal(summarizeStudyAssessments([assessment('a', 'stale')]).state, 'stale');
   assert.equal(summarizeStudyAssessments([assessment('a', 'current', 'unevaluated')]).state, 'incomplete');
   assert.equal(summarizeStudyAssessments([assessment('a', 'unknown')]).state, 'unknown');
+  const noRecord = assessment('a', 'unknown', 'unknown');
+  assert.equal(summarizeStudyAssessments([noRecord]).state, describeStudyChanges(noRecord.assessment).state, 'one word for one state');
   assert.equal(summarizeStudyAssessments([assessment('a', 'current'), assessment('b', 'stale')]).state, 'stale');
   assert.equal(summarizeStudyAssessments([assessment('a', 'current')], { dirty: true }).state, 'stale');
 });

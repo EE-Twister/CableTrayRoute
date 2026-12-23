@@ -19,6 +19,8 @@
 .viz-bar__label { font-weight: 600; overflow-wrap: anywhere; }
 .viz-bar__track { position: relative; height: 0.9rem; border-radius: 999px; background: var(--border-color); overflow: visible; }
 .viz-bar__fill { display: block; height: 100%; border-radius: 999px; background: var(--viz-bar); min-width: 2px; }
+/* Length without a verdict: stripes, so it isn't taken for a color of one. */
+.viz-bar--na .viz-bar__fill { background: repeating-linear-gradient(135deg, var(--viz-bar) 0 5px, color-mix(in srgb, var(--viz-bar) 45%, var(--color-surface-strong)) 5px 9px); }
 .viz-bar__limit { position: absolute; top: -0.25rem; bottom: -0.25rem; width: 2px; background: var(--text-color); }
 .viz-bar__value { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
 .viz-bar__note { grid-column: 2 / -1; font-size: 0.78rem; color: var(--text-muted); }

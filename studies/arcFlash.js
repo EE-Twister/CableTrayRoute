@@ -4,7 +4,7 @@ import { isStudyResultCurrent } from '../analysis/studyResultContext.mjs';
 import { staleResultWords } from '../analysis/studyResultReadiness.mjs';
 import { getProjectState } from '../projectStorage.js';
 import { generateArcFlashReport } from '../reports/arcFlashReport.mjs';
-import { arcFlashBarRows, barChartHtml, statusLegendHtml } from '../src/components/resultViz.mjs';
+import { arcFlashBarRows, barChartHtml, oldBarsLineHtml, statusLegendHtml } from '../src/components/resultViz.mjs';
 import { describeStudyAnswer } from '../analysis/studyAnswers.mjs';
 import '../analysis/answers/network.mjs';
 import { tidyNumber } from '../analysis/answerModel.mjs';
@@ -81,7 +81,7 @@ export async function runArcFlashStudy() {
 function arcFlashChartReadiness(result, { stale = false } = {}) {
   const plausibility = assessArcFlashResultPlausibility(result);
   if (!plausibility.plausible) return { ready: false, badge: 'Invalid', reason: plausibility.reason, invalid: true };
-  if (stale) return { ready: false, badge: 'Out of date', reason: 'Run the study again before you rely on it' };
+  if (stale) return { ready: false, old: true };
   if (!isArcFlashLabelEligible(result)) return { ready: false, badge: 'Not label-ready', reason: arcFlashReadinessLabel(result) };
   return { ready: true };
 }
@@ -102,8 +102,9 @@ function renderArcFlashChart(entries, { stale = false } = {}) {
   }
   const invalidCount = rows.filter(row => row.invalid).length;
   chart.innerHTML = `<h3 class="study-chart__title">Incident energy by equipment</h3>
+  ${stale ? oldBarsLineHtml(staleResultWords(getStudyAssessments().arcFlash).headline) : ''}
   ${barChartHtml(rows, { unit: 'cal/cm²', ariaLabel: 'Incident energy by equipment' })}
-  ${statusLegendHtml()}
+  ${stale ? '' : statusLegendHtml()}
   ${invalidCount ? `<p class="field-hint">${invalidCount} ${invalidCount === 1 ? "result contradicts itself" : "results contradict themselves"} and can’t be used. Check the units of the boundary.</p>` : ""}
   <p class="field-hint">The upright line is 40 cal/cm², above which energized work is generally not permitted. Below that, clothing and PPE need an arc rating of at least the energy. These are ratings for the energy method of NFPA 70E, not PPE categories.</p>`;
 }
