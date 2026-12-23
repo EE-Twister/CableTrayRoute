@@ -1668,6 +1668,12 @@ export function runDRC(input, options = {}) {
   const conduitUse = assignConduitCables({ conduits, ductbanks, cables, conduitCableMap: rawConduitMap });
   addScheduleAssignments(trayMap, trays, conduitUse.names, cables, routedCableNames);
   const conduitMap = conduitUse.cablesById;
+  // The conductor count of DRC-09 goes by the same conduits as the fill of DRC-10.
+  const conduitsByCable = new Map();
+  conduitMap.forEach((held, id) => held.forEach(cable => {
+    const name = cable.name ?? cable.tag;
+    if (name) conduitsByCable.set(name, [...(conduitsByCable.get(name) ?? []), id]);
+  }));
   const routedNames = routedCableNames instanceof Set
     ? new Set(routedCableNames)
     : new Set(routedCableNames ? [...routedCableNames] : []);
@@ -1696,7 +1702,7 @@ export function runDRC(input, options = {}) {
     ...checkSegregation(trays, trayMap, track),
     ...unless(options.skipAmpacity, 'DRC-03', checkAmpacity(cables, trayMap, track, currents)),
     ...unless(options.skipGrounding, 'DRC-04', checkGrounding(cables, motorTags, track)),
-    ...unless(options.skipOcpdProtection, 'DRC-09', checkOcpdProtection(cables, motorTags, collectTransformerTags(equipment), createConduitConductorCounter(cables, collectRacewayOptions({ conduits, ductbanks })), track)),
+    ...unless(options.skipOcpdProtection, 'DRC-09', checkOcpdProtection(cables, motorTags, collectTransformerTags(equipment), createConduitConductorCounter(cables, collectRacewayOptions({ conduits, ductbanks }), cable => conduitsByCable.get(cable.name ?? cable.tag) ?? []), track)),
     ...unless(options.skipConduitFill, 'DRC-10', checkConduitFill(conduitUse.conduits, conduitMap, track, conduitUse.unclear.size > 0)),
     ...checkUnroutedCables(cables, trayMap, routedNames, track),
     ...checkDataCableSegregation(trayMap, track),

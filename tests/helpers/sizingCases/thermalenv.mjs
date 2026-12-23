@@ -60,7 +60,7 @@ export default {
       ['ct-inst-duct', 'ct-inst-burial'].forEach(id => page.type(id, false));
       assert.equal(page.byId('ct-soil-rho').closest('[data-ct-used]').hidden, false);
       await page.run('#ctenv-run-btn');
-      assert.match(page.headline(), /in none of the 2 installations\.$/);
+      assert.match(page.headline(), /in 1 of 2 installations: in a tray\.$/);
       page.clean();
     },
   },

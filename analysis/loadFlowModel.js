@@ -1621,10 +1621,12 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
     if (!held || rank < held.rank) referenceByIsland.set(island, { rank, bus: sourceBus, source });
   });
   // The study holds one reference per network. A second utility on it gives nothing, so say which ones those are.
+  // Utilities on the reference bus itself are counted together, by their fault levels.
   const unusedSources = [...utilitiesByIsland].flatMap(([island, utilities]) => {
-    const held = referenceByIsland.get(island)?.source;
-    const unused = utilities.filter(source => source !== held);
-    return utilities.length > 1 ? [{ used: describeComponent(held || buses.find(bus => isSlackBus(bus) && islandByNode.get(bus.id) === island)), unused: unused.map(describeComponent) }] : [];
+    const { source: held, bus: heldBus, rank } = referenceByIsland.get(island) ?? {};
+    const shares = source => rank === 0 && Boolean(gridFaultLevel(source)) && (nearestBusByNode.get(source.id) || source.id) === heldBus?.id;
+    const unused = utilities.filter(source => source !== held && !shares(source));
+    return utilities.length > 1 && unused.length ? [{ used: describeComponent(held || buses.find(bus => isSlackBus(bus) && islandByNode.get(bus.id) === island)), unused: unused.map(describeComponent) }] : [];
   });
   warnings.push(...unusedSourceNotes({ unusedSources }));
   referenceByIsland.forEach(({ bus, rank, source }, island) => {

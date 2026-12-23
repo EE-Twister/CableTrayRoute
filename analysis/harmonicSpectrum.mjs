@@ -51,12 +51,13 @@ const HOW_TO_TYPE = 'Use "order:percent" pairs such as 5:20, 7:14, 11:9.';
 export function spectrumProblem(rawSpectrum, parsed = parseSpectrum(rawSpectrum)) {
   if (!Object.keys(parsed).length) {
     // "5:0" says that there is none, which is an answer.
-    if (typeof rawSpectrum === 'string' && partsOf(rawSpectrum).length && !unreadSpectrumParts(rawSpectrum).length) return '';
+    if (typeof rawSpectrum === 'string' && partsOf(rawSpectrum).length && partsOf(rawSpectrum).every(readPart)) return '';
     const blank = rawSpectrum && typeof rawSpectrum === 'object' ? !Object.keys(rawSpectrum).length : !String(rawSpectrum ?? '').trim();
     return blank ? 'No harmonic spectrum was entered, so distortion is 0% by default. Enter "order:percent" pairs such as 5:20, 7:14, 11:9.'
       : `The harmonic spectrum could not be read. ${HOW_TO_TYPE}`;
   }
-  const unread = unreadSpectrumParts(rawSpectrum);
+  // Only what the study leaves out. An order between two others is counted in the distortion.
+  const unread = typeof rawSpectrum === 'string' ? partsOf(rawSpectrum).filter(part => !readPart(part)) : [];
   return unread.length ? `Part of the harmonic spectrum could not be read and was left out: ${unread.join(', ')}. ${HOW_TO_TYPE}` : '';
 }
 
