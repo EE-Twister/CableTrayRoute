@@ -77,7 +77,7 @@ test.describe('shared project data integration', () => {
     await seedProject(page, 'motorStart.html');
     await expect(page.getByRole('region', { name: 'Project data sources' })).toContainText('One-Line (0 motors)');
     await expect(page.getByRole('region', { name: 'Project data sources' })).toContainText('Equipment List');
-    await expect(page.getByRole('region', { name: 'Project data sources' })).toContainText('Load List (1 motors)');
+    await expect(page.getByRole('region', { name: 'Project data sources' })).toContainText('Load List (1 motor)');
     await expect(page.locator('#motor-inputs tbody tr')).toHaveCount(1);
     await expect(page.locator('#motor-inputs tbody tr')).toContainText('PMP-101');
     await expect(page.locator('#motor-inputs tbody tr')).toContainText('Equipment List');
@@ -173,7 +173,7 @@ test.describe('shared project data integration', () => {
 
     await page.goto(pageUrl('submittal.html'));
     await expect(page.locator('#sub-project-name')).toHaveValue('Project Alpha');
-    await expect(page.getByLabel('Linked source: Project metadata')).toBeVisible();
+    await expect(page.locator('#sub-project-name ~ .value-source').first()).toContainText('Project metadata');
   });
 
   test('specialized studies bind to selected loads, circuits, and upstream results', async ({ page }) => {

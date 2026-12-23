@@ -623,7 +623,7 @@ test.describe('Battery / UPS Sizing', () => {
     await expect(page.locator('.result-row').filter({ hasText: 'Minimum corrected capacity' })).toContainText('206.3 Ah');
     await expect(page.locator('.result-row').filter({ hasText: 'Required parallel strings' })).toContainText('3');
     await expect(page.getByText('Example manufacturer manual, Rev A, Table 4')).toBeVisible();
-    await expect(page.getByRole('note')).toContainText('does not certify IEEE compliance');
+    await expect(page.locator('#results .drc-findings')).toContainText('does not certify IEEE compliance');
   });
 });
 

@@ -51,7 +51,7 @@ const kwStart = kwRows.findIndex(row => row[0] === 'Circuit');
 assert.equal(kwRows[kwStart][4], 'Demand (kVA)');
 assert.equal(kwRows[kwStart + 1][2], 'Heater');
 assert.equal(kwRows[kwStart + 1][4], '', 'a kW-only load leaves Demand (kVA) blank');
-assert.equal(kwRows.find(row => row[0] === 'Connected Load (kVA)')[1], 0);
+assert.equal(kwRows.find(row => row[0] === 'Connected Load (kVA)')[1], 13.33, '12 kW / 0.90');
 assert.equal(kwRows.find(row => row[0] === 'Connected Load (kW)')[1], 12);
 const notesAt = kwRows.findIndex(row => row[0] === 'Notes');
 assert.ok(notesAt > 0, 'kW-only loads are flagged in a notes row');
