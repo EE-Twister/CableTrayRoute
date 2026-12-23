@@ -71,15 +71,18 @@ export function normalizeSwitchingProcedure(procedure = {}) {
   };
 }
 
+const SWITCHING_KIND = /breaker|disconnect|load_?break|transfer_?switch|\bats\b|(^|_)switch($|_)|^switch|fuse|recloser|contactor|mccb|icb\b/i;
+
+/** By the kind of symbol, not by its name: a switchboard or switchgear has "switch" in it and can't be opened. */
+export function isSwitchingComponent(component) {
+  const kind = [component?.subtype, component?.type].map(value => text(value).toLowerCase().replace(/[\s-]+/g, '_')).filter(Boolean);
+  return kind.some(value => SWITCHING_KIND.test(value) && !/switch_?(gear|board)/.test(value));
+}
+
 export function extractSwitchingDevices(oneLine = {}) {
   const sheets = Array.isArray(oneLine?.sheets) ? oneLine.sheets : [];
   return sheets.flatMap((sheet, sheetIndex) => (Array.isArray(sheet?.components) ? sheet.components : [])
-    .filter(component => /breaker|switch|disconnect|fuse|recloser|contactor/i.test([
-      component?.subtype,
-      component?.type,
-      component?.category,
-      component?.label,
-    ].join(' ')))
+    .filter(isSwitchingComponent)
     .map(component => ({
       id: text(component?.id),
       label: text(component?.label) || text(component?.id),
@@ -102,8 +105,8 @@ export function validateSwitchingProcedure(procedure = {}) {
   let protectiveGroundsApplied = false;
   normalized.steps.forEach((step, index) => {
     const stepNumber = index + 1;
-    if (step.type === SWITCHING_STEP_TYPES.operate && !step.deviceId) {
-      issues.push({ severity: 'error', code: 'device-required', stepNumber, message: `Step ${stepNumber}: choose the device to operate.` });
+    if (step.type === SWITCHING_STEP_TYPES.operate && !step.deviceId && !step.deviceLabel) {
+      issues.push({ severity: 'error', code: 'device-required', stepNumber, message: `Step ${stepNumber}: choose the device to operate, or type its tag.` });
     }
     // Any switching operation changes the energized state, so an earlier test
     // no longer proves the equipment is dead: verification must follow the last operation.
@@ -123,7 +126,7 @@ export function validateSwitchingProcedure(procedure = {}) {
 
 export function exportSwitchingProcedureCsv(procedure = {}) {
   const normalized = normalizeSwitchingProcedure(procedure);
-  const header = 'procedure_id,procedure_title,status,step,step_type,device_id,device_label,action,instruction';
+  const header = 'procedure_id,procedure_title,status,step,step_type,device_id,device_label,action,instruction,completed,completed_by,completed_at,prepared_by,reviewed_by,notes';
   const rows = normalized.steps.map((step, index) => [
     normalized.id,
     normalized.title,
@@ -134,6 +137,12 @@ export function exportSwitchingProcedureCsv(procedure = {}) {
     step.deviceLabel,
     step.type === SWITCHING_STEP_TYPES.operate ? step.action : '',
     step.instruction,
+    step.completed ? 'yes' : 'no',
+    step.completedBy,
+    step.completedAt,
+    normalized.preparedBy,
+    normalized.reviewedBy,
+    normalized.notes,
   ].map(csvCell).join(','));
   return [header, ...rows].join('\r\n');
 }

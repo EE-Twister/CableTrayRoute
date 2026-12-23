@@ -1,4 +1,4 @@
-import { generateSpoolSheets } from './spoolSheets.mjs';
+import { DEFAULT_SUPPORT_SPACING_FT, generateSpoolSheets, piecesOf } from './spoolSheets.mjs';
 import { cableFrom, cableLengthFt, cableTo } from './cableScheduleFields.mjs';
 
 const DEFAULT_SECTION_LENGTH_FT = 12;
@@ -162,6 +162,8 @@ function normalizeOptions(options = {}) {
     spareHardwarePct: nonNegative(options.spareHardwarePct, DEFAULT_SPARE_HARDWARE_PCT),
     maxShippingLengthFt: positive(options.maxShippingLengthFt, DEFAULT_MAX_SHIPPING_LENGTH_FT),
     maxHandlingWeightLb: positive(options.maxHandlingWeightLb, DEFAULT_MAX_HANDLING_WEIGHT_LB),
+    supportSpacingFt: positive(options.supportSpacingFt, DEFAULT_SUPPORT_SPACING_FT),
+    splitLongRuns: options.splitLongRuns === true,
   };
 }
 
@@ -295,7 +297,7 @@ export function summarizeSpoolImpact(previousSummary, nextSummary) {
 
 export function buildSpoolSheetVisualModel(trays = [], cables = [], options = {}) {
   const normalizedOptions = normalizeOptions(options);
-  const safeTrays = Array.isArray(trays) ? trays : [];
+  const safeTrays = piecesOf(Array.isArray(trays) ? trays : [], normalizedOptions);
   const safeCables = Array.isArray(cables) ? cables : [];
   const generated = generateSpoolSheets(safeTrays, safeCables, normalizedOptions);
   const warnings = [];
@@ -320,7 +322,7 @@ export function buildSpoolSheetVisualModel(trays = [], cables = [], options = {}
   if (trayMeta.some(meta => meta.geometry.hasCoordinates && meta.geometry.lengthFt <= 0.01)) {
     warnings.push('One or more trays have zero-length coordinates and may not be visible in the preview.');
   }
-  const trayIds = new Set(trayMeta.map(meta => String(meta.id)));
+  const trayIds = new Set(trayMeta.map(meta => String(meta.tray.spool_piece?.run ?? meta.id)));
   const unmatchedCableCount = safeCables.filter(cable => {
     const routePreference = String(cable.route_preference || '');
     return routePreference && !trayIds.has(routePreference);

@@ -9,10 +9,10 @@ installFakeTableDom();
 const { readSheetRow } = await import('../tableUtils.mjs');
 const { mapRowsToEquipment } = await import('../analysis/equipmentWorkflow.mjs');
 const source = fs.readFileSync(new URL('../src/pages/equipmentlist.js', import.meta.url), 'utf8');
-const columns = [...source.matchAll(/\{ key: '(\w+)', label: '[^']+', type: '(\w+)'/g)].map(([, key, type]) => ({ key, type }));
+const columns = [...source.matchAll(/\{ key: '(\w+)', label: '[^']+',[^}]*? type: '(\w+)'/g)].map(([, key, type]) => ({ key, type }));
 
 test('an equipment file gives numbers for quantities and text for tags', () => {
-  assert.match(source, /mapRowsToEquipment\(rows, headers, mapping\)\.map\(row => readSheetRow\(row, table\.columns\)\)/);
+  assert.match(source, /mapRowsToEquipment\(rowsInBaseUnits\(rows, headers, mapping, table\.columns\), headers, mapping\)\.map\(row => readSheetRow\(row, table\.columns\)\)/);
   const headers = ['EquipmentID', 'Tag', 'Voltage', 'Phases', 'Electrical Input (kW)', 'Power Factor', 'Motor Nameplate Horsepower', 'Width', 'X', 'Notes'];
   const [row] = mapRowsToEquipment([[7, 501, 480, 3, '6.5', '0.88', '1,250', '4 ft', '0', '12']], headers)
     .map(entry => readSheetRow(entry, columns));

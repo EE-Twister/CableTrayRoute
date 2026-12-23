@@ -219,6 +219,19 @@ describe('unit layer', () => {
     assert.equal(byId('unit-select-note').hidden, true);
   });
 
+  it('leaves a part inside a results box to its own unit, once', async () => {
+    byId('out').innerHTML = '<div>Over 10 ft <b id="one" data-base-unit="ft">12 ft</b><table><thead><tr><th data-base-unit="ft">Length (ft)</th></tr></thead><tbody><tr><td id="cell">20 ft</td></tr></tbody></table></div>';
+    metric();
+    let writes = 0;
+    new MutationObserver(records => { writes += records.length; }).observe(byId('out'), { childList: true, subtree: true, characterData: true });
+    await turn();
+    byId('cell').textContent = '30 ft';
+    for (let i = 0; i < 5; i += 1) await turn();
+    assert.equal(byId('cell').textContent, '9.14 m');
+    assert.equal(byId('one').textContent, '3.66 m');
+    assert.ok(writes < 6, `${writes} writes: the box and its table undo each other`);
+  });
+
   it('tells a page to redraw its charts', () => {
     const heard = [];
     const stop = layer.onUnitsChange(system => heard.push([system, layer.unitLabel('ft')]));

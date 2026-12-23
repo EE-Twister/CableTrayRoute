@@ -9,7 +9,7 @@ The page keeps the editable schedule in the primary viewport. Project context is
 - Use **Add Equipment** for four core fields: tag, description, voltage, and category. A collapsed **More details** section includes arrangement, lineup, manufacturer, model, phases, electrical input kW, power factor, duty, power rating basis, and notes. Select **Save and add another** when entering several records in sequence.
 - Use **Load Starter Equipment** to seed a realistic switchboard, MCC, transformer, panel, and process equipment set.
 - Use **Core** for day-to-day tag, description, voltage, category, arrangement, lineup, and phase review. **Layout**, **Procurement**, and **Full** expose the corresponding specialist columns without forcing the full schedule into the default view.
-- Summary cards track total equipment, missing tags, duplicate tags, missing voltage, missing manufacturer, and assigned arrangements.
+- The page first says how many items are complete enough for the next steps, with one bar for each field. A press on a bar filters the table to the rows without that field, and a marked cell says why it is marked. A missing manufacturer is advice and not a fault. The kW of the Load List is shown beside the item and is edited there. Summary cards track total equipment, missing tags, duplicate tags, missing voltage, missing manufacturer, and assigned arrangements.
 - Empty projects show one focused start panel for adding equipment, importing an equipment list, or loading starter equipment. The populated-list toolbar, summary, filters, and empty table stay hidden until a record exists.
 - Right-click an equipment row (or press Shift+F10 while the row is focused) and choose **View on One-Line**. The action is kept out of the tag cell so every row remains compact and editable.
 
@@ -18,6 +18,8 @@ The page keeps the editable schedule in the primary viewport. Project context is
 Select rows and use the bulk actions to update category, arrangement, or lineup through modals. This avoids prompt-based edits and makes the affected row count visible before applying the change.
 
 ## Import Behavior
+
+A size or position under a heading in another unit, such as "Width (m)", is stored in feet. A heading with no unit means feet.
 
 CSV, XLSX, and XML imports show a mapping preview before applying data. After mapping, the import preview shows replace and merge counts. Merge matches existing records by `ref`, `id`, or `tag` and does not delete rows that are absent from the import.
 

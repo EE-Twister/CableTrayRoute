@@ -129,11 +129,11 @@ describe('stylesheet rules', () => {
 const pick = ({ color: text, background, 'background-color': fill = background }) => ({ ...(text && { text }), ...(fill && { fill }) });
 
 describe('rules that set only one half of a pair', () => {
-  // Marks, dots, bars and swatches hold no text. Drawings that show a printed sheet stay white (--paper-bg).
+  // Marks, dots, bars and swatches hold no text (the words on a stack-part stand on a plate of their own). Drawings that show a printed sheet stay white (--paper-bg).
   const NO_TEXT = new RegExp([
     'swatch', 'legend', 'dot\\b', '::(before|after|-webkit|-moz)', 'bar-?(fill|marker)?\\b', 'progress', 'slider', 'splitter', 'divider', 'resize', 'risk-(safe|caution|danger)',
     'fill-\\d', 'bg-\\d', 'timeline', 'containment', 'comparison-row', 'marker', 'device-tie', 'switch::', 'minimap', 'viz-bar', 'answer-coverage', '#grid', 'track', 'canvas', 'cable-key',
-    'overlay', 'Overlay', '\\.is-disabled', '\\.(prop-)?modal$', 'chart-modal$', 'scale i$', 'switch$', 'visual-attack', 'label-leader'
+    'overlay', 'Overlay', '\\.is-disabled', '\\.(prop-)?modal$', 'chart-modal$', 'scale i$', 'switch$', 'visual-attack', 'label-leader', 'stack-part', 'rw-key--', '(gap|pair)-bar__fill'
   ].join('|'));
   // `.card--warn:hover b` takes what it does not say from `.card b`.
   const plain = selector => selector.replace(/^body(\.(theme-[\w-]+|dark-mode))+ /, '').replace(/:(hover|focus|focus-visible|active)\b|:where\([^)]*\)+|--[\w-]+(?=[ >:]|$)|\.is-[\w-]+/g, '').trim();

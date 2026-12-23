@@ -107,6 +107,8 @@ describe('shown text', () => {
   it('leaves text in base units alone', () => {
     assert.equal(convertText('12 ft', 'ft', 'imperial'), '12 ft');
     assert.equal(convertText('300 mm', 'mm', 'metric'), '300 mm');
+    // The quote after a tag is not an inch mark.
+    assert.equal(convertText('Cable "CBL-101" is 12 in long', 'in', 'metric'), 'Cable "CBL-101" is 305 mm long');
     assert.equal(convertText('300 mm', 'mm', 'imperial'), '11.8 in');
   });
   it('converts a bare number only when asked', () => {

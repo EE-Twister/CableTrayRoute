@@ -71,7 +71,7 @@ const emptyGuided = buildGuidedWorkflowRunner({
   deliverables: []
 });
 
-assert.equal(emptyGuided.currentStep.id, 'designBasis');
+assert.equal(emptyGuided.currentStep.id, 'equipmentList', 'the guided list leads with the same step as Home and the Dashboard');
 assert.equal(emptyGuided.readyForAutoBuild, false);
 assert(emptyGuided.prompts.some(item => item.label.includes('Design Basis')));
 assert(emptyGuided.compliance.summary.fail > 0);
@@ -124,7 +124,8 @@ const autoBuildGuided = buildGuidedWorkflowRunner({
 });
 assert.equal(autoBuildGuided.readyForAutoBuild, true);
 assert.equal(autoBuildGuided.autoBuildRecommended, true);
-assert.equal(autoBuildGuided.currentStep.id, 'autoBuild');
+assert.equal(autoBuildGuided.currentStep.id, 'oneLineDiagram', 'the first step with something missing');
+assert.equal(autoBuildGuided.currentStep.autoBuild, true, 'and Auto-Build is offered for it');
 
 const autoBuildMatrix = buildComplianceMatrix({
   equipment: [{ tag: 'SWBD-101', voltage: '480', manufacturer: 'Square D' }],
@@ -439,7 +440,7 @@ console.log('✓ project workflow core');
 
   const diagnostics = buildWorkflowCoreDiagnostics({});
   assert.deepEqual([diagnostics.designRules.status, diagnostics.designRules.passed], ['not-checked', false]);
-  assert.deepEqual(diagnostics.trayFill, { checked: 0, notChecked: 0, over: 0, averagePercent: null });
+  assert.deepEqual(diagnostics.trayFill, { checked: 0, notChecked: 0, over: 0, near: 0, highest: null, averagePercent: null });
 }
 console.log('✓ nothing to check is not ready');
 

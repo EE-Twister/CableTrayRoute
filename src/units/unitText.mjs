@@ -36,8 +36,8 @@ function patternsFor(key) {
     const words = [...unitOf(key).aliases].sort((a, b) => b.length - a.length);
     const any = words.map(aliasPattern).join('|');
     patterns.set(key, {
-      // A number, maybe a range, then the unit.
-      withNumber: new RegExp(`(?<![\\w.,/])(${VALUE}(?:${JOIN}${VALUE})*)(\\s*-?\\s*)(${any})`, 'g'),
+      // A number, maybe a range, then the unit. A number that ends a tag, such as "CBL-101" in quotes, is no measure.
+      withNumber: new RegExp(`(?<![\\w.,/]|[A-Za-z]-)(${VALUE}(?:${JOIN}${VALUE})*)(\\s*-?\\s*)(${any})`, 'g'),
       // The unit alone: the whole text, in brackets, or last after a comma.
       whole: new RegExp(`^(\\s*)(${any})(\\s*)$`),
       bracket: new RegExp(`(\\(\\s*)(${any})(?=\\s*[),;]|\\s+(?:of|per|each|from|at|above|below)\\b)|(\\([^()]*,\\s*)(${any})(?=\\s*\\))`, 'g'),

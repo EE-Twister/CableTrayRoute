@@ -1,3 +1,4 @@
+import { isUnknownSource, kwFromHorsepower, linkHorsepower, renderLoadInsights } from '../loadListInsights.js';
 import * as dataStore from '../../dataStore.mjs';
 import { escapeHtml as escapeAttr, escapeHtml } from '../htmlUtils.mjs';
 import { openModal, showAlertModal } from '../components/modal.js';
@@ -78,8 +79,9 @@ class ContextMenu {
 export function calculateDerived(load) {
   // HP is kept beside the kW and is not turned into it here.
   const power = loadPower({ ...load, hp: '', kva: '' }, { defaultPowerFactor: 1 });
+  // At full load, because a cable and a breaker carry the load at full load whatever its load factor.
   const current = currentFromInputKw({
-    inputKw: power.runningKw, volts: parseFloat(load.voltage), phases: load.phases, powerFactor: power.usedPowerFactor
+    inputKw: power.inputKw, volts: parseFloat(load.voltage), phases: load.phases, powerFactor: power.usedPowerFactor
   });
   return {
     kva: power.runningKw / power.usedPowerFactor,
@@ -237,16 +239,17 @@ if (typeof window !== 'undefined') {
       { value: '', label: 'Auto' },
       ...MCC_BUCKET_TYPE_CHOICES
     ];
+    // Fed from the starter rows of the Equipment List (analysis/equipmentWorkflow.mjs), so the two make one project.
     const starterLoads = [
-      { source: 'SWBD-1', tag: 'MTR-101', description: 'Process pump motor', voltage: '480', kw: '18.6', hp: '25', mccUnitType: 'starter', starterType: 'fvnr', controlScheme: 'hoa', circuit: 'MCC-1-01', ...loadTypeDefaults.Motor },
-      { source: 'PNL-L1', tag: 'LTG-101', description: 'Office lighting zone', voltage: '120', kw: '3.2', circuit: 'L1-03', ...loadTypeDefaults.Lighting },
-      { source: 'PNL-L1', tag: 'REC-101', description: 'General receptacle allowance', voltage: '120', kw: '2.16', circuit: 'L1-05', ...loadTypeDefaults.Receptacle },
-      { source: 'MCC-1', tag: 'AHU-101', description: 'Air handling unit', voltage: '480', kw: '22', mccUnitType: 'vfd', controlScheme: 'network-speed-control', circuit: 'MCC-1-05', ...loadTypeDefaults.HVAC },
-      { source: 'SWBD-1', tag: 'UPS-101', description: 'Controls UPS input', voltage: '480', kw: '12', circuit: 'SWBD-1-12', ...loadTypeDefaults.UPS }
+      { source: 'MCC-101', tag: 'MTR-101', description: 'Process pump motor', voltage: '480', kw: '18.6', hp: '25', mccUnitType: 'starter', starterType: 'fvnr', controlScheme: 'hoa', circuit: 'MCC-101-01', ...loadTypeDefaults.Motor },
+      { source: 'LP-101', tag: 'LTG-101', description: 'Office lighting zone', voltage: '120', kw: '3.2', circuit: 'LP-101-03', ...loadTypeDefaults.Lighting },
+      { source: 'LP-101', tag: 'REC-101', description: 'General receptacle allowance', voltage: '120', kw: '2.16', circuit: 'LP-101-05', ...loadTypeDefaults.Receptacle },
+      { source: 'MCC-101', tag: 'AHU-101', description: 'Air handling unit', voltage: '480', kw: '22', mccUnitType: 'vfd', controlScheme: 'network-speed-control', circuit: 'MCC-101-05', ...loadTypeDefaults.HVAC },
+      { source: 'SWBD-101', tag: 'UPS-101', description: 'Controls UPS input', voltage: '480', kw: '12', circuit: 'SWBD-101-12', ...loadTypeDefaults.UPS }
     ];
     const viewPresets = {
-      basic: ['select', 'source', 'tag', 'description', 'voltage', 'loadType', 'mccUnitType', 'starterType', 'controlScheme', 'breakerTripA', 'breakerFrameA', 'duty', 'kw', 'hp', 'powerFactor', 'phases', 'circuit', 'kva', 'current', 'actions'],
-      electrical: ['select', 'source', 'tag', 'description', 'voltage', 'mccUnitType', 'starterType', 'controlScheme', 'breakerTripA', 'breakerFrameA', 'kw', 'hp', 'powerFactor', 'phases', 'kva', 'current', 'circuit', 'actions'],
+      basic: ['select', 'source', 'tag', 'description', 'kw', 'hp', 'voltage', 'phases', 'powerFactor', 'kva', 'current', 'loadType', 'duty', 'circuit', 'mccUnitType', 'starterType', 'controlScheme', 'breakerTripA', 'breakerFrameA', 'actions'],
+      electrical: ['select', 'source', 'tag', 'description', 'kw', 'hp', 'voltage', 'phases', 'powerFactor', 'kva', 'current', 'mccUnitType', 'starterType', 'controlScheme', 'breakerTripA', 'breakerFrameA', 'circuit', 'actions'],
       demand: ['select', 'source', 'tag', 'demandFactor', 'demandKva', 'demandKw', 'kw', 'hp', 'loadFactor', 'description', 'loadType', 'mccUnitType', 'starterType', 'controlScheme', 'breakerTripA', 'breakerFrameA', 'duty', 'actions'],
       procurement: ['select', 'source', 'tag', 'description', 'manufacturer', 'model', 'voltage', 'hp', 'loadType', 'mccUnitType', 'starterType', 'controlScheme', 'breakerTripA', 'breakerFrameA', 'notes', 'actions'],
       full: ['select', 'source', 'tag', 'description', 'manufacturer', 'model', 'voltage', 'loadType', 'mccUnitType', 'starterType', 'controlScheme', 'breakerTripA', 'breakerFrameA', 'duty', 'kw', 'hp', 'powerFactor', 'loadFactor', 'efficiency', 'demandFactor', 'phases', 'circuit', 'notes', 'kva', 'current', 'demandKva', 'demandKw', 'actions']
@@ -521,6 +524,13 @@ if (typeof window !== 'undefined') {
     const stored = dataStore.getLoads()[idx] || {};
     const message = rejectedEntriesMessage(rejected, load, stored);
     Object.keys(rejected).forEach(name => { load[name] = stored[name] ?? ''; });
+    // A motor typed in horsepower only: its kW is the same number in another unit. A kW that is there is never touched.
+    const kwInput = tr.querySelector('[name="kw"]');
+    if (!String(load.kw ?? '').trim() && Number(load.hp) > 0 && kwInput) {
+      load.kw = kwFromHorsepower(load.hp);
+      kwInput.value = load.kw;
+      kwInput.title = `Worked out from ${load.hp} hp.`;
+    }
     const computed = calculateDerived(load);
     Object.assign(load, computed);
     savingRow = true;
@@ -1037,6 +1047,7 @@ if (typeof window !== 'undefined') {
   }
 
   function updateSummary(loads = dataStore.getLoads()) {
+    renderLoadInsights({ loads: getVisibleLoads(loads), showUnknown: () => { activeQuickFilter = 'unknownSource'; showQuickFilter(); render(); } });
     if (!summaryDiv) return;
     const visibleLoads = getVisibleLoads(loads);
     const grouped = aggregateLoadsBySource(visibleLoads);
@@ -1062,7 +1073,12 @@ if (typeof window !== 'undefined') {
     summaryDiv.innerHTML = html;
   }
 
+  function showQuickFilter() {
+    quickFilterButtons.forEach(chip => chip.classList.toggle('active', chip.dataset.filter === activeQuickFilter));
+  }
+
   function matchesQuickFilter(load) {
+    if (activeQuickFilter === 'unknownSource') return isUnknownSource(load);
     if (activeQuickFilter === 'missingSource') {
       return isMeaningfulLoad(load) && !String(load.source || '').trim();
     }
@@ -1656,6 +1672,7 @@ if (typeof window !== 'undefined') {
       controlSchemeSelect.disabled = !controlEnabled;
       if (!controlEnabled) controlSchemeSelect.value = '';
     };
+    linkHorsepower(form.querySelector('[name="hp"]'), form.querySelector('[name="kw"]'));
     typeSelect.addEventListener('change', () => {
       const next = applyLoadTypeDefaults(collectFormLoad(form), typeSelect.value);
       Object.entries(next).forEach(([key, value]) => {

@@ -150,7 +150,7 @@
 
 #panel-sticky-summary {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
     position: sticky;
     top: 0.5rem;
     z-index: 7;
@@ -784,17 +784,17 @@ body.dark-mode .panel-breaker-toolbox-item {
 
 .panel-device-slot[data-phase="A"],
 .panel-device-slot-marker[data-phase="A"] {
-    --panel-phase-color: #4a90e2;
+    --panel-phase-color: var(--panel-phase-a);
 }
 
 .panel-device-slot[data-phase="B"],
 .panel-device-slot-marker[data-phase="B"] {
-    --panel-phase-color: #43a047;
+    --panel-phase-color: var(--panel-phase-b);
 }
 
 .panel-device-slot[data-phase="C"],
 .panel-device-slot-marker[data-phase="C"] {
-    --panel-phase-color: #f57c00;
+    --panel-phase-color: var(--panel-phase-c);
 }
 
 .panel-device-slot[data-phase="+"],
@@ -808,15 +808,15 @@ body.dark-mode .panel-breaker-toolbox-item {
 }
 
 .panel-device-rail-line[data-phase="A"]::before {
-    background: linear-gradient(180deg, #4a90e2, #2f6cb3);
+    background: var(--panel-phase-a);
 }
 
 .panel-device-rail-line[data-phase="B"]::before {
-    background: linear-gradient(180deg, #43a047, #2e7d32);
+    background: var(--panel-phase-b);
 }
 
 .panel-device-rail-line[data-phase="C"]::before {
-    background: linear-gradient(180deg, #f57c00, #e65100);
+    background: var(--panel-phase-c);
 }
 
 .panel-device-rail-line[data-phase="+"]::before {
