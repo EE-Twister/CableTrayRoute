@@ -101,7 +101,7 @@ Required minimum margins:
   standard switching levels up to Um = 245 kV, so a study at those voltages reads Not fully checked.
 - **FAIL**: at least one check missed its limit.
 - **INCOMPLETE**: a switched-on check has a blank field, no impulse check was made, or the switching
-  check is off above Um = 245 kV. The warnings list what is missing.
+  check is off above Um = 245 kV, or the study does not hold the levels (Um = 1200 kV). The warnings list what is missing.
 
 The page and the project report name the checks that were not made. A study saved earlier as PASS also reads
 Not fully checked when one of its checks was not made.
@@ -154,6 +154,20 @@ TOV magnitude at the equipment per IEC 60071-2 Table 1:
 | 123 | 450 / 550 | 230 |
 | 145 | 550 / 650 | 275 |
 | 245 | 850 / 950 / 1050 | 395 / 460 |
+
+### Range II, top voltages
+
+| Um (kV) | Standard BIL (kV peak) | Standard SIL (kV peak) |
+|---|---|---|
+| 550 | 1175 / 1300 / 1425 / 1550 | 950 / 1050 / 1175 |
+| 800 | 1675 / 1800 / 1950 / 2100 | 1300 / 1425 / 1550 |
+| 1200 | Not held here | Not held here |
+
+The study does not hold the levels for Um = 1200 kV. It shows the withstand voltage that is needed, chooses
+no level and reads Incomplete. Take the levels from IEC 60071-1 Table 3.
+
+The BIL and the SIL are chosen one by one. IEC 60071-1 pairs each SIL with certain BIL values, so check that
+the chosen pair is a standard one.
 
 ---
 

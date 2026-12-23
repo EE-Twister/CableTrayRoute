@@ -12,7 +12,7 @@ export const sparePct = (have, need) => (Number(have) > 0 && Number(need) > 0 ? 
 /** @param {any} result the checks that were made and those that were not, in words */
 export function insulationChecks(result) {
   const checks = [
-    ['Lightning', result?.liResult && (result.liResult.selectedBilKv === null || result.liResult.protectiveMargin)],
+    ['Lightning', result?.liResult && !result.standardRow?.levelsNotHeld && (result.liResult.selectedBilKv === null || result.liResult.protectiveMargin)],
     ['Switching', result?.siResult?.availableSiwv?.length && (result.siResult.selectedSilKv === null || result.siResult.protectiveMargin)],
     ...(result?.standardRow?.rangeII ? [] : [['Power frequency', result?.tovResult]]),
     ['Arrester voltage rating (MCOV)', result?.mcovCheck],
@@ -41,7 +41,7 @@ export function describeInsulationCoordination(result) {
     }] : []),
   ];
   const problems = [
-    li && li.selectedBilKv === null ? `no standard lightning level at Um ${standardRow.um} kV reaches the ${kv(li.ucwKvPeak)} needed` : '',
+    li && li.selectedBilKv === null && !standardRow.levelsNotHeld ? `no standard lightning level at Um ${standardRow.um} kV reaches the ${kv(li.ucwKvPeak)} needed` : '',
     si && si.availableSiwv?.length && si.selectedSilKv === null ? `no standard switching level at Um ${standardRow.um} kV reaches the ${kv(si.ucwKvPeak)} needed` : '',
     li?.protectiveMargin?.pass === false ? `the lightning margin is ${tidyNumber(li.protectiveMargin.marginPct)}%, below 20%` : '',
     si?.protectiveMargin?.pass === false ? `the switching margin is ${tidyNumber(si.protectiveMargin.marginPct)}%, below 15%` : '',
@@ -56,12 +56,14 @@ export function describeInsulationCoordination(result) {
     // A pass turns into "Partly checked" by itself when a check was left out.
     status: verdict === 'fail' ? 'fail' : !chosen ? 'na' : undefined,
     headline: problems.length ? `${first}.${problems.length > 1 ? ` ${problems.length - 1} more ${problems.length === 2 ? 'check fails' : 'checks fail'}.` : ''}`
-      : chosen ? `Choose equipment with ${chosen}.` : 'No insulation level was chosen, because a surge voltage is missing.',
+      : chosen ? `Choose equipment with ${chosen}.`
+        : standardRow.levelsNotHeld ? `No insulation level was chosen. This study does not hold the standard levels for Um ${standardRow.um} kV.` : 'No insulation level was chosen, because a surge voltage is missing.',
     measures,
     coverage: checks.done < checks.total || !measures.length ? { ...checks, text: `${checks.done} of ${checks.total} checks were made.` } : null,
     meaning: [
       li?.selectedBilKv ? `The lightning surge needs ${kv(li.ucwKvPeak)} with safety and altitude. ${kv(li.selectedBilKv)} is the next standard level.` : '',
       si?.selectedSilKv ? `The switching surge needs ${kv(si.ucwKvPeak)}. ${kv(si.selectedSilKv)} is the next standard level.` : '',
+      standardRow.levelsNotHeld ? `Take the levels from IEC 60071-1 Table 3 and compare them with the ${[li ? `${kv(li.ucwKvPeak)} for lightning` : '', si ? `${kv(si.ucwKvPeak)} for switching` : ''].filter(Boolean).join(' and the ') || 'surge'} needed.` : '',
       problems.length ? 'Choose an arrester with a lower residual voltage, or equipment for a higher voltage class.' : '',
     ].filter(Boolean).join(' '),
     next: [

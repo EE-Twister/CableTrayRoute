@@ -60,9 +60,11 @@ export const IEC60071_RANGE_II = [
   { um: 300,  liwv: [850, 950, 1050],           siwv: [750, 850] },
   { um: 362,  liwv: [950, 1050, 1175],           siwv: [850, 950] },
   { um: 420,  liwv: [1050, 1175, 1300, 1425],   siwv: [850, 950, 1050] },
-  { um: 550,  liwv: [1175, 1300, 1425, 1550],   siwv: [950, 1050] },
-  { um: 800,  liwv: [1425, 1550, 1800],          siwv: [1050, 1175] },
-  { um: 1200, liwv: [1800, 2100],                siwv: [1300, 1425] },
+  { um: 550,  liwv: [1175, 1300, 1425, 1550],   siwv: [950, 1050, 1175] },
+  { um: 800,  liwv: [1675, 1800, 1950, 2100],   siwv: [1300, 1425, 1550] },
+  // The levels at 1200 kV could not be confirmed in two readable sources, so none are given and the study
+  // stays incomplete there. Take them from IEC 60071-1 Table 3.
+  { um: 1200, liwv: [],                          siwv: [], levelsNotHeld: true },
 ];
 
 /** Minimum protective margin for lightning impulse (%) per IEEE 1313.2 §6. */
@@ -100,7 +102,8 @@ function round(v, d = 3) {
  * Returns the exact match or the next higher Um in the combined Range I + II tables.
  *
  * @param {number} umKv  Highest voltage for equipment (kV rms)
- * @returns {{ um: number, liwv: number[], pfwv?: number[], siwv?: number[], rangeII: boolean } | null}
+ * @returns {{ um: number, liwv: number[], pfwv?: number[], siwv?: number[], rangeII: boolean, levelsNotHeld?: boolean } | null}
+ *   `levelsNotHeld` marks a voltage whose standard levels this module does not hold: nothing is chosen there.
  */
 export function getStandardLevels(umKv) {
   if (!Number.isFinite(umKv) || umKv <= 0) throw new Error('umKv must be a positive number');
@@ -390,6 +393,10 @@ export function runInsulationCoordinationStudy(inputs) {
     );
   }
 
+  if (standardRow.levelsNotHeld) {
+    missingInputs.push(`Standard insulation levels for Um = ${standardRow.um} kV (this study does not hold them; take them from IEC 60071-1 Table 3)`);
+  }
+
   // 2. Atmospheric correction factor
   const ks = approach === 'statistical' ? SAFETY_FACTOR_STATISTICAL : SAFETY_FACTOR_DETERMINISTIC;
   const kaLI = atmosphericCorrectionFactor(altitudeM, 1.0);
@@ -448,7 +455,7 @@ export function runInsulationCoordinationStudy(inputs) {
       }
     }
 
-    if (selectedBilKv === null) {
+    if (selectedBilKv === null && !standardRow.levelsNotHeld) {
       warnings.push(
         `No standard BIL in IEC 60071-1 Table 2/3 for Um = ${standardRow.um} kV satisfies the required Ucw = ${ucwLI} kV. Consider a higher voltage class.`
       );
@@ -511,7 +518,7 @@ export function runInsulationCoordinationStudy(inputs) {
       }
     }
 
-    if (availableSiwv.length === 0) {
+    if (availableSiwv.length === 0 && !standardRow.levelsNotHeld) {
       warnings.push(
         `IEC 60071-1 lists no standard switching impulse withstand voltage for Um = ${standardRow.um} kV (Range I). The switching-impulse stress was not assessed against a standard level; verify it in a detailed study.`
       );
@@ -560,7 +567,7 @@ export function runInsulationCoordinationStudy(inputs) {
   }
 
   // Summary
-  const liPass = liResult
+  const liPass = liResult && !standardRow.levelsNotHeld
     ? (liResult.selectedBilKv !== null && (liResult.protectiveMargin ? liResult.protectiveMargin.pass : true))
     : null;
   // With no standard switching level for this Um (Range I) there is nothing to pass.
@@ -574,7 +581,7 @@ export function runInsulationCoordinationStudy(inputs) {
   if (liPass === null && siPass === null && !missingInputs.length) {
     missingInputs.push('A lightning or switching impulse check');
   }
-  if (siResult && siResult.availableSiwv.length === 0) {
+  if (siResult && siResult.availableSiwv.length === 0 && !standardRow.levelsNotHeld) {
     notChecked.push(`Switching impulse (no standard level for Um = ${standardRow.um} kV)`);
   }
   // A failed check decides the result even when others are blank; a pass needs
@@ -607,6 +614,7 @@ export function runInsulationCoordinationStudy(inputs) {
       pfwv: standardRow.pfwv ?? null,
       siwv: standardRow.siwv ?? null,
       rangeII: standardRow.rangeII,
+      ...(standardRow.levelsNotHeld ? { levelsNotHeld: true } : {}),
     },
     atmosphericCorrection: { kaLI, kaPF, altitudeM },
     safetyFactor: ks,

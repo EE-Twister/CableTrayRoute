@@ -465,7 +465,8 @@ function marginStatus(margin) {
   return isRecord(margin) ? passLabel(margin.pass) : null;
 }
 
-function impulseNote(selectedKv, margin, levelName) {
+function impulseNote(selectedKv, margin, levelName, levelsNotHeld = false) {
+  if (levelsNotHeld) return 'Not checked: this study does not hold the standard levels for this Um. Take them from IEC 60071-1 Table 3';
   if (selectedKv == null) return `No standard ${levelName} meets the required withstand`;
   return margin ? null : 'Arrester protective margin not checked';
 }
@@ -479,20 +480,22 @@ export function buildInsulationCoordSection(studies = {}, approvals = {}, option
   const correction = isRecord(data.atmosphericCorrection) ? data.atmosphericCorrection : {};
   const rows = [];
   let unassessedChecks = 0;
+  const levelsNotHeld = standardRow.levelsNotHeld === true;
 
   const li = isRecord(data.liResult) ? data.liResult : null;
   if (li) {
+    if (levelsNotHeld) unassessedChecks += 1;
     const margin = isRecord(li.protectiveMargin) ? li.protectiveMargin : null;
     rows.push({
       check: 'Lightning impulse (BIL)',
       voltageBasis: 'kV peak',
       representativeKv: num(li.representativeKvPeak),
       requiredKv: num(li.ucwKvPeak),
-      selectedKv: num(li.selectedBilKv) ?? 'None found',
+      selectedKv: num(li.selectedBilKv) ?? (levelsNotHeld ? 'Not checked' : 'None found'),
       marginPct: num(margin?.marginPct),
       minMarginPct: num(margin?.minMarginPct),
       status: marginStatus(margin),
-      note: impulseNote(num(li.selectedBilKv), margin, 'BIL'),
+      note: impulseNote(num(li.selectedBilKv), margin, 'BIL', levelsNotHeld),
     });
   }
 
@@ -506,13 +509,13 @@ export function buildInsulationCoordSection(studies = {}, approvals = {}, option
       voltageBasis: 'kV peak',
       representativeKv: num(si.representativeKvPeak),
       requiredKv: num(si.ucwKvPeak),
-      selectedKv: num(si.selectedSilKv) ?? (noStandardLevel ? 'No standard SIWV for this Um' : 'None found'),
+      selectedKv: num(si.selectedSilKv) ?? (levelsNotHeld ? 'Not checked' : noStandardLevel ? 'No standard SIWV for this Um' : 'None found'),
       marginPct: num(margin?.marginPct),
       minMarginPct: num(margin?.minMarginPct),
       status: marginStatus(margin),
-      note: noStandardLevel
+      note: noStandardLevel && !levelsNotHeld
         ? 'Not assessed against a standard level (IEC 60071-1 Range I)'
-        : impulseNote(num(si.selectedSilKv), margin, 'SIL'),
+        : impulseNote(num(si.selectedSilKv), margin, 'SIL', levelsNotHeld),
     });
   }
 

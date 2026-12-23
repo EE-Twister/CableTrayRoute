@@ -18,6 +18,7 @@ import {
   SAFETY_FACTOR_DETERMINISTIC,
   SAFETY_FACTOR_STATISTICAL,
 } from '../analysis/insulationCoordination.mjs';
+import { describeInsulationCoordination } from '../analysis/answers/insulationCoordinationAnswer.mjs';
 
 // ---------------------------------------------------------------------------
 // Module constants
@@ -472,6 +473,42 @@ import {
   assert.equal(insulationVerdict(every), 'pass');
 
   console.log('✓ blank checks are incomplete, never a pass');
+})();
+
+// Standard levels above 245 kV, from two published tables:
+//   ABB Switchgear Manual, chapter 4, table 4-2 (from IEC 60071-1), files.engineering.com/files/e177fa9f-1694-479d-a95d-ad354d39b263/Chapter_4.pdf
+//     525 kV: switching 950, 1050, 1175. 765 kV: switching 1300, 1425, 1550 with lightning 1675, 1800, 1950, 2100.
+//   IS/IEC 60071-1:2006 with amendment 1, law.resource.org/pub/in/bis/S05/is.iec.60071.1.2006.pdf
+//     550 kV: switching up to 1175. 800 kV: switching 1300, 1425, 1550 with lightning up to 2100.
+(function testLevelsAbove245kV() {
+  const study = (nominalVoltageKv, umKv, lightning, switching) => runInsulationCoordinationStudy({
+    nominalVoltageKv, umKv, surgeArresterMcovKv: umKv,
+    lightningImpulse: { representativeKvPeak: lightning, arresterResidualKvPeak: lightning },
+    switchingImpulse: { representativeKvPeak: switching, arresterResidualKvPeak: switching },
+  });
+  // 1000 x 1.15 = 1150 kV: 1175 exists at 550 kV, and nothing under 1300 exists at 800 kV.
+  assert.equal(study(500, 550, 1200, 1000).siResult.selectedSilKv, 1175);
+  const at765 = study(765, 800, 1200, 1000);
+  assert.equal(at765.siResult.selectedSilKv, 1300);
+  // 1200 x 1.15 = 1380 kV: the lowest lightning level at 800 kV is 1675.
+  assert.equal(at765.liResult.selectedBilKv, 1675);
+  assert.equal(at765.status, 'pass');
+  // The higher stress has a level too: 1650 x 1.15 = 1897.5 and 1230 x 1.15 = 1414.5.
+  const high = study(765, 800, 1650, 1230);
+  assert.deepEqual([high.liResult.selectedBilKv, high.siResult.selectedSilKv], [1950, 1425]);
+
+  // At 1200 kV no level is held, so the study chooses none and is incomplete, not failed and not passed.
+  for (const um of [1100, 1200]) {
+    const uhv = study(1150, um, 1200, 1000);
+    assert.deepEqual([uhv.liResult.selectedBilKv, uhv.siResult.selectedSilKv, uhv.status, uhv.allPassed], [null, null, 'incomplete', false]);
+    assert.ok(uhv.missingInputs.some(text => /Um = 1200 kV/.test(text)));
+    assert.ok(!uhv.warnings.some(text => /No standard/.test(text)));
+    const answer = describeInsulationCoordination(uhv);
+    assert.equal(answer.status, 'na');
+    assert.match(answer.headline, /does not hold the standard levels for Um 1200 kV/);
+    assert.equal(answer.coverage.done, 1, 'only the arrester rating was checked');
+  }
+  console.log('✓ standard levels above 245 kV');
 })();
 
 console.log('\nAll insulationCoordination tests passed.');

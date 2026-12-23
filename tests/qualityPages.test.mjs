@@ -550,6 +550,13 @@ const cases = {
     page.type('um-select', '420');
     page.type('nominal-kv', '345');
     assert.equal(page.byId('um-select').value, '420');
+    // The standard levels at 1200 kV are not held, so nothing is chosen and nothing reads as a pass or a fail there.
+    page.type('um-select', '1200');
+    page.type('arrester-mcov', '');
+    await run();
+    assert.match(page.answer().headline, /^No insulation level was chosen\. This study does not hold the standard levels for Um 1200 kV\./);
+    assert.match(page.text('results'), /Not held here/);
+    assert.doesNotMatch(page.answer().badge, /Pass|Fail/);
     page.type('li-ures', '-3');
     await run();
     assert.match(page.text('inscoord-form'), /Enter a voltage above 0 kV\./);
