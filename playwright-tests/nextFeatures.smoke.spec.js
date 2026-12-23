@@ -48,6 +48,9 @@ test.describe('next features smoke: page boot and controls', () => {
   test('smoke: voltage drop page loads and run/export controls are present', async ({ page }) => {
     await navigateForE2E(page, 'voltagedropstudy.html');
     await expect(page.locator('h1')).toContainText('Voltage Drop');
+    // With an empty Cable Schedule the page opens on the typed cables.
+    await expect(page.locator('#typed-cables')).toBeVisible();
+    await page.click('#page-view-switch [data-show-view="project"]');
     await expect(page.locator('#run-btn')).toBeVisible();
     await expect(page.locator('#export-btn')).toBeVisible();
     await expect(page.locator('#export-btn')).toBeDisabled();

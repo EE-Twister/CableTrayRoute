@@ -131,7 +131,7 @@ After saving branch `HT-A101`, `Export Package (.xlsx)` downloads a workbook nam
 **Acceptance goal:** deterministic totals produced from known fixture data and formula outputs.
 
 #### Journey CE-02 — Pricing override and contingency sensitivity
-1. User expands **Price Overrides**.
+1. User expands **Prices and labor rates**.
 2. User enters labor overrides and/or fitting price.
 3. User changes contingency from default to another valid value (e.g., 0%, 25%, 100%).
 4. User runs estimate.

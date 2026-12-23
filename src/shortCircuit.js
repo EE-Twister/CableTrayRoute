@@ -4,6 +4,8 @@ import '../studies/shortCircuit.js';
 import './workflowStatus.js';
 import { initStudyApprovalPanel } from './components/studyApproval.js';
 import { initStudyBasisPanel } from './components/studyBasis.js';
+import { getOneLineComponents } from './quick-network/drawnNetwork.js';
+import { mountQuickShortCircuit } from './quick-network/quickShortCircuit.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initStudyBasisPanel('shortCircuit', {
@@ -18,4 +20,9 @@ document.addEventListener('DOMContentLoaded', () => {
     benchmarkId: 'short-circuit-project-model',
   });
   initStudyApprovalPanel('shortCircuit');
+  mountQuickShortCircuit({
+    host: document.getElementById('quick-network'),
+    startQuick: !getOneLineComponents().length,
+    method: () => 'ANSI',
+  });
 });
