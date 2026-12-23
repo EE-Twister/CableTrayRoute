@@ -1,0 +1,91 @@
+/**
+ * The harmonics, inverter, protection check and insulation pages as a person sees them, with no project and in one.
+ * Each case opens in a process of its own, because the app's modules keep the page's state.
+ * QUALITY_PAGE=emf,ibr runs only the cases whose name starts with one of these.
+ */
+import assert from 'node:assert/strict';
+import { fork } from 'node:child_process';
+import { it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const text = element => element.textContent.replace(/\s+/g, ' ').trim();
+const tagOf = (page, id) => text(page.byId(id).closest('label,.form-row,.form-field,.field-row,td')?.querySelector('.value-source__text') || page.byId(id).nextElementSibling);
+
+async function open(html, { script = `src/${html.replace('.html', '.js')}`, project = '', fill } = {}) {
+  const { openBlankPage } = await import('./helpers/blankPage.mjs');
+  let store;
+  const page = await openBlankPage({ html, scripts: [script].flat(), project, before: async dataStore => { store = dataStore; await fill?.(dataStore); } });
+  const answer = () => ({
+    headline: text(page.document.querySelector('.answer__headline')), badge: text(page.document.querySelector('.answer .viz-badge')), all: text(page.document.querySelector('.answer'))
+  });
+  return Object.assign(page, { store, answer, text: id => text(page.byId(id)), tag: id => tagOf(page, id) });
+}
+
+const cases = {
+  async 'emf alone'() {
+    const page = await open('emf.html');
+    assert.match(page.tag('load-current'), /^Default/, 'nobody typed 100 A');
+    assert.equal(page.byId('emf-project').hidden, true, 'no project, no list');
+    page.byId('calc-btn').click();
+    await page.wait(30);
+    // 100 A, phases 1 in apart, 36 in away and 24 in up: 0.589 µT, 0.3% of 200 µT.
+    assert.equal(page.answer().headline, 'The field is 0.59 µT at 36 in from the tray, less than 1% of the public limit.');
+    assert.match(page.answer().badge, /Passes$/);
+    assert.match(page.text('results'), /0\.589 µT/);
+    // The answer follows the inputs, and the height counts.
+    page.type('load-current', '20000');
+    await page.wait(30);
+    assert.match(page.tag('load-current'), /^Typed here/);
+    assert.match(page.answer().headline, /The field is 118 µT/);
+    page.type('meas-distance', '6');
+    await page.wait(30);
+    assert.match(page.answer().badge, /Above the public limit$/);
+    assert.match(page.answer().all, /above the public limit up to [\d.]+ in from the tray edge/);
+    page.type('meas-height', '60');
+    await page.wait(30);
+    assert.match(page.answer().badge, /Passes|Near the limit/);
+    assert.deepEqual(page.problems, []);
+    // A blank field says so beside itself, not in a window.
+    page.type('tray-width', '');
+    page.byId('calc-btn').click();
+    await page.wait(30);
+    assert.match(page.text('main-content'), /Enter a tray width above 0 in\./);
+  },
+  async 'emf project'() {
+    const page = await open('emf.html', {
+      project: 'Plant',
+      fill: store => {
+        store.setTrays([{ tray_id: 'TR-1', inside_width: 24, tray_depth: 4 }]);
+        const row = { cable_type: 'Power', conductors: 3, operating_voltage: 480, cable_phases: 3, raceway_ids: ['TR-1'] };
+        store.setCables([
+          { ...row, tag: 'CBL-1', cable_od: 1.5, est_load: 120 }, { ...row, tag: 'CBL-2', cable_od: 2, est_load: 210, parallel_count: 2 }, { ...row, tag: 'CBL-3', cable_od: 1 }
+        ]);
+      }
+    });
+    page.type('emf-project-item', 'tray:TR-1');
+    // CBL-1 is one set and CBL-2 two; the highest current and the largest diameter count.
+    assert.deepEqual(['tray-width', 'n-cables', 'load-current', 'cable-od'].map(id => Number(page.byId(id).value)), [24, 3, 210, 2]);
+    assert.match(page.tag('tray-width'), /^From Raceway Schedule/);
+    assert.match(page.tag('n-cables'), /CBL-3 \(no current\)/);
+    page.type('emf-project-item', 'tray:TR-1');
+    page.byId('calc-btn').click();
+    await page.wait(30);
+    assert.match(page.answer().badge, /Passes$/);
+    assert.deepEqual(page.problems, []);
+  },
+};
+
+const [, , only] = process.argv;
+if (only && cases[only]) {
+  cases[only]().then(() => process.exit(0), error => { process.stderr.write(`${error.stack}\n`); process.exit(1); });
+} else {
+  const wanted = (process.env.QUALITY_PAGE || '').split(',').filter(Boolean);
+  for (const name of Object.keys(cases).filter(item => !wanted.length || wanted.some(start => item.startsWith(start)))) {
+    it(name, () => new Promise((resolve, reject) => {
+      let output = '';
+      const child = fork(fileURLToPath(import.meta.url), [name], { stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
+      child.stderr.on('data', chunk => { output += chunk; });
+      child.on('exit', code => (code === 0 ? resolve() : reject(new Error(`${name}: ${output}`))));
+    }));
+  }
+}

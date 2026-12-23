@@ -2548,9 +2548,15 @@ Coverage: 80 contracts for 80 navigation routes.
 - `conduitSchedule` (schedule, required): Conduit IDs, trade sizes, fill limits, material, and route geometry.
 - `studyResults.loadFlow` (study-result, optional): Operating current context for routed conductors.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
+- `equipment` (schedule, optional): Equipment tags, ratings, locations, and physical metadata.
+- `loadList` (schedule, optional): Load tags, source relationships, demand values, and operating metadata.
+- `oneLineDiagram` (model, optional): One-line components, connections, sheets, layers, and linked schedule references.
+- `ductbankSchedule` (schedule, optional): Ductbank segments, conduit groups, geometry, and underground routing metadata.
+- `studyResults` (study-result, optional): Saved study results available for reports, cross-checks, and downstream studies.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
+- `settings.siteData` (setting): Site values saved from the strip on this page. Consumers: `frequencyscan.html`, `cablethermalenv.html`, `directburial.html`.
 - `export-only` (export): EMF profile plots, exposure checks, and reports. Consumers: `projectreport.html`.
 
 **Readiness**

@@ -143,15 +143,46 @@ export function buildThreePhaseConductors(currentA, nCables, trayWidthM, cableOd
  * @param {Array} conductors - Conductor array
  * @param {number} trayWidthM - Half-width offset for measurement point (m)
  * @param {Array<number>} distancesM - Array of perpendicular distances from tray edge (m)
+ * @param {number} [heightM] - Height of the measured points above the tray floor (m)
  * @returns {Array<{distanceM, bPeak_uT, bRms_uT}>}
  */
-export function fieldProfile(conductors, trayWidthM, distancesM) {
+export function fieldProfile(conductors, trayWidthM, distancesM, heightM = 0.6) {
   return distancesM.map(d => {
-    const measurePoint = { x: trayWidthM / 2 + d, y: 0.6 }; // 0.6 m above tray floor (body height)
+    const measurePoint = { x: trayWidthM / 2 + d, y: heightM };
     // Errors propagate: reporting 0 µT for a failed point would read as a passing result.
     const { bPeak_uT, bRms_uT } = fieldFromConductorArray(conductors, measurePoint);
     return { distanceM: d, bPeak_uT, bRms_uT };
   });
+}
+
+/**
+ * How far from the tray edge a field level is no longer reached, at a given height. It looks from far away inwards,
+ * so nothing beyond the answer is above the level.
+ *
+ * @param {Array} conductors - Conductor array
+ * @param {number} trayWidthM
+ * @param {number} level_uT
+ * @param {number} heightM
+ * @returns {number} metres from the tray edge, 0 when even the edge is below the level
+ */
+export function distanceBelowField(conductors, trayWidthM, level_uT, heightM) {
+  const at = distance => fieldProfile(conductors, trayWidthM, [distance], heightM)[0].bRms_uT;
+  const STEP = 0.0254;
+  let far = 1;
+  while (at(far) > level_uT) {
+    far *= 2;
+    if (far > 1e4) return far;
+  }
+  let near = far;
+  while (near > 0 && at(near) <= level_uT) near = Math.max(0, near - STEP);
+  if (near === 0 && at(0) <= level_uT) return 0;
+  let above = near;
+  let below = Math.min(far, near + STEP);
+  for (let step = 0; step < 40; step += 1) {
+    const middle = (above + below) / 2;
+    if (at(middle) > level_uT) above = middle; else below = middle;
+  }
+  return below;
 }
 
 /**

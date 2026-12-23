@@ -408,8 +408,8 @@ export const PAGE_HELP = Object.freeze({
     means: 'A single failure at the top of the list is where redundancy helps most. The figures are only as good as the failure data, so record its source.'
   },
   'emf.html': {
-    enter: 'Phase current, number of cable sets, tray width, cable diameter and the distance from the tray.',
-    get: 'The magnetic field at that distance and a curve out to 120 inches.',
+    enter: 'Phase current, number of cable sets, tray width, cable diameter, and where the field is measured. In a project, pick a tray or a cable to fill them.',
+    get: 'The magnetic field at that point against both limits, and a curve of the field against distance.',
     means: 'The ICNIRP 2010 reference levels are 200 µT for the public and 1000 µT at work. A trefoil arrangement or more distance lowers the field.'
   },
   'transientstability.html': {

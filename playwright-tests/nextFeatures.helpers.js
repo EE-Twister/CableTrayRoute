@@ -245,14 +245,10 @@ export async function runEMFCalculate(page) {
   await page.getByRole('button', { name: 'Calculate Field' }).click();
 }
 
-export async function runEMFProfile(page) {
-  await page.getByRole('button', { name: /Field Profile/ }).click();
-}
-
 export async function assertEMFSmokeControls(page) {
   await expect(page.getByRole('heading', { level: 1, name: /EMF/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Calculate Field' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Field Profile/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Tray seen end-on/ })).toBeVisible();
 }
 
 export async function getResultText(page, selector = '#results') {

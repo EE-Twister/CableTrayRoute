@@ -1,6 +1,7 @@
 @import "./src/styles/tokens.css" layer(tokens);
 @import "./src/styles/base.css" layer(base);
 @import "./src/styles/layout.css" layer(layout);
+@import "./src/styles/tool-columns.css" layer(layout);
 @import "./src/styles/navigation.css" layer(components);
 @import "./src/styles/auth.css" layer(components);
 @import "./src/styles/forms.css?v=dark-palette-icons" layer(components);

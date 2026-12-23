@@ -96,8 +96,8 @@
       <details id="page-help" class="page-help" open>
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Phase current, number of cable sets, tray width, cable diameter and the distance from the tray.</dd></div>
-          <div><dt>What you get</dt><dd>The magnetic field at that distance and a curve out to 120 inches.</dd></div>
+          <div><dt>What to enter</dt><dd>Phase current, number of cable sets, tray width, cable diameter, and where the field is measured. In a project, pick a tray or a cable to fill them.</dd></div>
+          <div><dt>What you get</dt><dd>The magnetic field at that point against both limits, and a curve of the field against distance.</dd></div>
           <div><dt>What it means</dt><dd>The ICNIRP 2010 reference levels are 200 µT for the public and 1000 µT at work. A trefoil arrangement or more distance lowers the field.</dd></div>
         </dl>
       </details>
@@ -121,74 +121,82 @@
         WHO EHC 238 (2007).</p>
       </details>
 
-      <!-- Inputs -->
-      <fieldset>
-        <legend><strong>Cable Tray Configuration</strong></legend>
-        <div class="form-row">
-          <label for="frequency">Power Frequency
-            <select id="frequency">
-              <option value="60">60 Hz (North America)</option>
-              <option value="50">50 Hz (Europe/Asia)</option>
-            </select>
-          </label>
-        </div>
-        <div class="form-row">
-          <label for="load-current">Load Current per Phase (A)
-            <button class="helpBtn" data-doc="docs/standards.html"
-                    aria-label="Help — load current">?</button>
-          </label>
-          <input type="number" id="load-current" min="0.1" step="1" value="100"
-                 aria-describedby="current-hint">
-          <p id="current-hint" class="field-hint">RMS current per phase in each cable set.</p>
-        </div>
-        <div class="form-row">
-          <label for="n-cables">Number of 3-Phase Cable Sets</label>
-          <input type="number" id="n-cables" min="1" max="20" step="1" value="1">
-        </div>
-        <div class="form-row">
-          <label for="tray-width">Tray Inside Width (in)</label>
-          <input type="number" id="tray-width" min="1" max="48" step="0.5" value="12"
-                 aria-describedby="tray-width-hint">
-          <p id="tray-width-hint" class="field-hint">Cable tray inside width in inches.</p>
-        </div>
-        <div class="form-row">
-          <label for="cable-od">Cable Outer Diameter (in)</label>
-          <input type="number" id="cable-od" min="0.1" max="6" step="0.05" value="1.0">
-        </div>
-      </fieldset>
+      <div id="site-strip-place"></div>
 
-      <fieldset>
-        <legend><strong>Measurement</strong></legend>
-        <div class="form-row">
-          <label for="meas-distance">Distance from Tray Edge (in)
-            <button class="helpBtn" data-doc="docs/standards.html"
-                    aria-label="Help — measurement distance">?</button>
-          </label>
-          <input type="number" id="meas-distance" min="0" step="1" value="36"
-                 aria-describedby="dist-hint">
-          <p id="dist-hint" class="field-hint">
-            Perpendicular distance from the outer edge of the tray to the measurement point.
-            IEC 62110 recommends 0.3 m (≈12 in) for close-field assessment; 1 m (≈39 in)
-            for general workplace compliance.
-          </p>
+      <div class="tool-columns">
+        <div class="tool-columns__sketch">
+          <div id="emf-sketch"></div>
         </div>
-      </fieldset>
 
-      <div id="controls" class="controls-row">
-        <button class="btn primary-btn" id="calc-btn" type="button">Calculate Field</button>
-        <button id="profile-btn" type="button">Field Profile (0–120 in)</button>
-      </div>
+        <!-- Inputs -->
+        <div class="tool-columns__inputs">
+          <div id="emf-project" hidden></div>
+          <fieldset>
+            <legend><strong>Cable Tray Configuration</strong></legend>
+            <div class="form-row">
+              <label for="frequency">Power Frequency
+                <select id="frequency">
+                  <option value="60">60 Hz (North America)</option>
+                  <option value="50">50 Hz (Europe/Asia)</option>
+                </select>
+              </label>
+            </div>
+            <div class="form-row">
+              <label for="load-current">Load Current per Phase (A)
+                <button class="helpBtn" data-doc="docs/standards.html"
+                        aria-label="Help — load current">?</button>
+              </label>
+              <input type="number" id="load-current" min="0.1" step="any" value="100"
+                     aria-describedby="current-hint">
+              <p id="current-hint" class="field-hint">RMS current per phase in each cable set. All sets carry the same current.</p>
+            </div>
+            <div class="form-row">
+              <label for="n-cables">Number of 3-Phase Cable Sets</label>
+              <input type="number" id="n-cables" min="1" max="20" step="1" value="1">
+            </div>
+            <div class="form-row">
+              <label for="tray-width">Tray Inside Width (in)</label>
+              <input type="number" id="tray-width" min="1" max="48" step="any" value="12" data-base-unit="in">
+            </div>
+            <div class="form-row">
+              <label for="cable-od">Cable Outer Diameter (in)</label>
+              <input type="number" id="cable-od" min="0.1" max="6" step="any" value="1.0" data-base-unit="in"
+                     aria-describedby="cable-od-hint">
+              <p id="cable-od-hint" class="field-hint">The three phases of a set lie this far apart. Closer phases make a weaker field.</p>
+            </div>
+          </fieldset>
 
-      <!-- Results -->
-      <div id="results" role="region" aria-live="polite" aria-label="EMF analysis results"></div>
+          <fieldset>
+            <legend><strong>Where It Is Measured</strong></legend>
+            <div class="form-row">
+              <label for="meas-distance">Distance from Tray Edge (in)
+                <button class="helpBtn" data-doc="docs/standards.html"
+                        aria-label="Help — measurement distance">?</button>
+              </label>
+              <input type="number" id="meas-distance" min="0" step="any" value="36" data-base-unit="in"
+                     aria-describedby="dist-hint">
+              <p id="dist-hint" class="field-hint">
+                Sideways from the outer edge of the tray to the measured point.
+                IEC 62110 recommends 12 in for close-field assessment. 39 in is common at a workplace.
+              </p>
+            </div>
+            <div class="form-row">
+              <label for="meas-height">Height above the Tray Floor (in)</label>
+              <input type="number" id="meas-height" min="0" step="any" value="24" data-base-unit="in"
+                     aria-describedby="height-hint">
+              <p id="height-hint" class="field-hint">For a tray under a floor or above a ceiling, use the distance to the nearest place where people are.</p>
+            </div>
+          </fieldset>
 
-      <!-- Profile chart -->
-      <div id="profile-container" hidden aria-label="Field profile chart">
-        <h2>Field Profile vs. Distance from Tray Edge</h2>
-        <svg id="emf-chart" width="680" height="320"
-             role="img" aria-label="Line chart of magnetic field vs. distance">
-          <title>Magnetic field vs. distance</title>
-        </svg>
+          <div id="controls" class="controls-row">
+            <button class="btn primary-btn" id="calc-btn" type="button">Calculate Field</button>
+          </div>
+        </div>
+
+        <!-- Results: the answer, the field against distance, the numbers -->
+        <div class="tool-columns__answer">
+          <div id="results" role="region" aria-live="polite" aria-label="EMF analysis results"></div>
+        </div>
       </div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
@@ -205,14 +213,17 @@
       <p>Enter the cable tray configuration and current level, then click <em>Calculate Field</em>
       to determine the magnetic flux density at the specified measurement distance.
       After that, the result follows every change you make.</p>
-      <p><strong>Layout:</strong> each cable set is modelled as three phases one cable diameter apart, with the sets spread evenly across the tray width. Balanced currents are assumed; shielding and the tray height above the floor are ignored.</p>
+      <p><strong>In a project:</strong> pick a tray or a cable to fill the width, diameter, number of sets and current from the schedules.
+      A tray is taken with the highest current of its three-phase cables, so the field isn't underestimated.
+      The tag under each field says where its value is from.</p>
+      <p><strong>Layout:</strong> each cable set is modelled as three phases one cable diameter apart, with the sets spread evenly across the tray width. Balanced currents are assumed, and shielding is ignored.</p>
       <p><strong>Compliance check:</strong> Results are compared to ICNIRP 2010 reference levels
       for occupational (1000 µT) and general public (200 µT) exposure at power frequency.</p>
-      <p><strong>Field Profile:</strong> Plots the field strength from 0 to 120 inches from the
-      tray edge, showing where ICNIRP limits are met.</p>
+      <p><strong>Field against distance:</strong> the curve shows the field from the tray edge outwards, at the
+      height you entered, with both limits. Drag the marker, or use the arrow keys, to read any distance.</p>
       <p><strong>Typical results:</strong> A fully loaded 12-inch tray with 100 A per phase will
       produce &lt;2 µT at 1 metre — well within ICNIRP general public limits. Fields drop rapidly
-      with distance due to the inverse-distance relationship.</p>
+      with distance.</p>
     </div>
   </div>
 

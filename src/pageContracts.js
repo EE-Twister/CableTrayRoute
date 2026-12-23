@@ -1177,8 +1177,9 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'emf.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Conductor geometry, current, phase arrangement, exposure criteria, and profile settings.'],
-    projectInputs: [siteData, cables, trays, conduits, projectInput('studyResults.loadFlow', 'study-result', false, 'Operating current context for routed conductors.'), designBasis],
+    projectInputs: [siteData, cables, trays, conduits, projectInput('studyResults.loadFlow', 'study-result', false, 'Operating current context for routed conductors.'), designBasis, ...optionalUnless(sharedValueInputs, [cables, trays, conduits, designBasis])],
     outputs: [
+      output('settings.siteData', 'setting', 'Site values saved from the strip on this page.', ['frequencyscan.html', 'cablethermalenv.html', 'directburial.html']),
       exportOnly('EMF profile plots, exposure checks, and reports.', ['projectreport.html'])
     ],
     readiness: ready('Ready when conductor geometry and current inputs are valid.', ['Missing conductor coordinates, invalid current, or unsupported phase arrangement.']),

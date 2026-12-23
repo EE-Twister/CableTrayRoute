@@ -1,0 +1,69 @@
+/* A calculator page in two columns on a wide screen: inputs at the left, the drawing and the answer at the right.
+   Put the parts in the order drawing, inputs, answer. In a narrow window they stand under each other in that order.
+
+     <div class="tool-columns">
+       <div class="tool-columns__sketch">…</div>
+       <div class="tool-columns__inputs">…</div>
+       <div class="tool-columns__answer">…</div>
+     </div>                                                                                                       */
+.tool-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0 1.5rem;
+}
+
+.tool-columns > * {
+    min-width: 0;
+}
+
+@media (min-width: 1100px) {
+    .tool-columns {
+        grid-template-areas: "inputs sketch" "inputs answer";
+        grid-template-columns: minmax(18rem, 5fr) minmax(0, 7fr);
+        grid-template-rows: auto 1fr;
+        align-items: start;
+    }
+
+    .tool-columns__sketch {
+        grid-area: sketch;
+    }
+
+    .tool-columns__inputs {
+        grid-area: inputs;
+    }
+
+    .tool-columns__answer {
+        grid-area: answer;
+    }
+
+    .tool-columns__sketch > :first-child,
+    .tool-columns__inputs > :first-child {
+        margin-top: 0;
+    }
+}
+
+@media print {
+    .tool-columns {
+        display: block;
+    }
+}
+
+/* A list that picks something of the project to fill the fields below it. */
+.project-picker {
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-strong);
+    color: var(--color-text);
+}
+
+.project-picker select {
+    display: block;
+    max-width: 100%;
+    margin-top: 0.25rem;
+}
+
+.project-picker__hint {
+    margin: 0.5rem 0 0;
+}
