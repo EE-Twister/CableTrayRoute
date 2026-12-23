@@ -10,6 +10,7 @@ import {
   calcLoadabilityMargin,
   runVoltageStabilityStudy,
 } from '../analysis/voltageStability.mjs';
+import { describeVoltageStability } from '../analysis/answers/voltageStabilityAnswer.mjs';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -275,6 +276,17 @@ function threeBusSys() {
   assert.ok(result.summary.qvPointCount > 0, 'qvPointCount must be positive');
   assert.ok(Array.isArray(result.warnings), 'warnings must be an array');
   console.log('PASS: runVoltageStabilityStudy full integration');
+})();
+
+// The sweep doesn't scale the load at a bus that holds its voltage, so the answer may not say that all loads grow.
+(function testAnswerNamesTheFixedLoad() {
+  const buses = threeBusSys();
+  const answerFor = list => describeVoltageStability(runVoltageStabilityStudy({ buses: list, lambdaMax: 1.5, lambdaStep: 0.1 }));
+  assert.match(answerFor(buses).meaning, /^All loads grow together/);
+  assert.deepEqual(answerFor(buses).notes, []);
+  const held = answerFor(buses.map(bus => (bus.id === 'B3' ? { ...bus, type: 'PV' } : bus)));
+  assert.match(held.meaning, /^The loads grow together/);
+  assert.match(held.notes[0], /^The load at B3 stays as it is while the others grow/);
 })();
 
 // ---------------------------------------------------------------------------
