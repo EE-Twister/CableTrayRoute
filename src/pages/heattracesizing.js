@@ -897,8 +897,8 @@ document.addEventListener('DOMContentLoaded', () => {
       ${traceCablePaths}
       ${renderNumberMarker(1, startX + 138, centerY - pipeRadius - 8)}
       ${renderNumberMarker(2, startX + 425, centerY - pipeRadius - insulationWidth + 12)}
-      ${renderNumberMarker(3, startX + 520, centerY + pipeRadius + 28)}
-      ${renderNumberMarker(4, endX - 110, centerY + pipeRadius + 2)}
+      ${renderNumberMarker(3, startX + 370, centerY + pipeRadius + 13)}
+      ${renderNumberMarker(4, Math.min(endX + 60, 832), centerY - 50)}
     `;
     }
 

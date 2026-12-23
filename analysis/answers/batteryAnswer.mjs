@@ -37,6 +37,14 @@ const upsWords = result => (result.upsAdequate === false || !positive(result.sta
 const startNote = result => (positive(result.startingPeak?.startKva)
   ? `The start of ${result.startingPeak.motor || 'the largest motor'} alone takes ${withUnit(result.startingPeak.startKva, 'kVA', 0)}. Have the maker confirm that the UPS carries it on top of the other loads.` : '');
 
+/** A larger motor that Motor Starting did not study makes the UPS size only partly checked. @param {any} result */
+function peakCoverage(result) {
+  const peak = result.startingPeak;
+  if (!peak?.leftOut) return {};
+  const motor = `${peak.leftOut.motor || 'A motor'} (${withUnit(peak.leftOut.hp, 'hp')})`;
+  return { coverage: { done: 0, total: 1, text: `The UPS size does not count the start of ${motor}. It is larger than ${peak.motor || 'the motor that was counted'} and has no result in Motor Starting. Study it there, or type the peak load here.` } };
+}
+
 /** @type {import('../studyAnswers.mjs').DescribeStudy} */
 export function describeBatterySizing(result) {
   const bank = positive(result?.selectedBankKwh);
@@ -48,6 +56,7 @@ export function describeBatterySizing(result) {
     return {
       headline: `Use ${countOf(Number(duty.requiredParallelStrings), 'strings')} of ${withUnit(Number(duty.candidateCellCapacityAh), 'Ah')} cells and ${upsWords(result)}.`,
       label: result.upsAdequate === false ? undefined : 'Large enough',
+      ...peakCoverage(result),
       measures: [
         { label: 'Capacity needed', value: numberOrNull(duty.requiredCapacityAh), unit: 'Ah', digits: 0, max: numberOrNull(duty.installedCapacityAh), limitName: 'installed', warnAt: 1 },
         upsMeasure(result),
@@ -67,6 +76,7 @@ export function describeBatterySizing(result) {
       ? `No single standard bank holds the ${withUnit(needed, 'kWh', 0)} that is needed. The largest is ${withUnit(bank, 'kWh')}.`
       : `Use ${aOrAn(withUnit(bank, 'kWh'))} battery bank and ${upsWords(result)}.`,
     label: tooSmall || result.upsAdequate === false ? undefined : 'Large enough',
+    ...peakCoverage(result),
     measures: [
       { label: 'Time it runs the average load', value: runtime, unit: 'h', digits: 2, min: asked, limitName: 'needed', warnAt: 1, note: `At the end of its life and at ${withUnit(Number(result.ambientTempC), '°C')}.` },
       { label: 'Energy needed', value: needed, unit: 'kWh', digits: 0, max: bank, limitName: 'bank', warnAt: 1 },

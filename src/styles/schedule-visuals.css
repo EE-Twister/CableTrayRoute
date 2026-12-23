@@ -131,6 +131,7 @@ body.dark-mode .job-tile img { filter: invert(0.92); }
   .schedule-overview { margin: 0.25rem 0; }
   .schedule-overview > summary { flex-wrap: nowrap; padding: 0.15rem 0.6rem; font-size: 0.85rem; }
   .schedule-overview__line { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #cableScheduleTable .cable-chip { overflow: hidden; margin-top: 0.1rem; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; box-sizing: border-box; }
 }
 .cable-checks { margin: 1rem 0; }
 .cable-checks h2 { margin: 0 0 0.25rem; font-size: 1.05rem; }

@@ -468,7 +468,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/harmonicNetwork.mjs:264 getCables()
+  - analysis/harmonicNetwork.mjs:266 getCables()
   - analysis/loadFlow.js:1528 getCables()
   - analysis/shortCircuit.mjs:1532 getCables()
   - oneline.js:2804 getCables()
@@ -490,7 +490,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - ... 1 more
 - `oneLineDiagram`
   - analysis/arcFlash.mjs:959 getOneLine()
-  - analysis/harmonicNetwork.mjs:261 getOneLine()
+  - analysis/harmonicNetwork.mjs:263 getOneLine()
   - analysis/harmonics.js:254 getOneLine()
   - analysis/harmonics.js:328 getOneLine()
   - analysis/loadFlow.js:1528 getOneLine()

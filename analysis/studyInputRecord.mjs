@@ -118,7 +118,9 @@ const lower = (/** @type {any} */ value) => text(value).toLowerCase();
 const UNCOUNTED = {
   cables: field => IGNORED.cables.has(field),
   oneLine: field => panelCircuit(field) || (field.startsWith('cable.') && IGNORED.cables.has(field.slice(6))),
-  panels: panelCircuit,
+  // The Panel Schedule writes the last two down by itself: that a panel has breakers, and its source under a second name.
+  panels: (field, fields) => panelCircuit(field) || (field === 'branchDeviceType' && fields.branchDeviceType === 'breaker')
+    || (field === 'fedFrom' && lower(fields.fedFrom) === lower(fields.source || fields.fed_from)),
   loads: (field, fields) => IGNORED.loads.has(field) || (field === 'panelId' && lower(fields.panelId) === lower(fields.source)),
 };
 

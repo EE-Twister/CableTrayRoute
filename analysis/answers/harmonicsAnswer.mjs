@@ -23,6 +23,13 @@ export function describeHarmonicNetwork(network) {
     };
   }
   const sources = network.topology?.sourceCount ?? Object.keys(network.sources || {}).length;
+  const unmarked = Array.isArray(network.topology?.unmarkedSources) ? network.topology.unmarkedSources : [];
+  if (!sources && unmarked.length) {
+    return {
+      status: 'na', headline: `${unmarked.slice(0, 3).join(', ')}${unmarked.length > 3 ? ` and ${unmarked.length - 3} more` : ''} ${unmarked.length === 1 ? 'is' : 'are'} drawn with no harmonic spectrum, so there is no distortion to work out.`,
+      meaning: 'Mark it as a harmonic source on the One-Line and enter its spectrum from the maker.', next: [{ label: 'Open the One-Line', href: 'oneline.html' }],
+    };
+  }
   if (!sources) {
     return {
       status: 'na', headline: 'No harmonic source is drawn, so there is no distortion to work out.',

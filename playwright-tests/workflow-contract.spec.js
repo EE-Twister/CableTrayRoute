@@ -433,10 +433,16 @@ test('generated sample navigation preserves project identity and accessible tabl
   await expect(routeKpi.locator('.dash-kpi-value')).toHaveText('14');
   await expect(routeKpi.locator('.dash-kpi-helper')).toContainText('match');
 
-  await page.evaluate(() => {
+  // A note is no routing input, so the routes stay current. The end of a cable is one.
+  const changeFirstCable = change => page.evaluate(fields => {
     const cables = window.dataStore.getCables();
-    window.dataStore.setCables(cables.map((cable, index) => index === 0 ? { ...cable, notes: 'Input changed after routing' } : cable));
-  });
+    window.dataStore.setCables(cables.map((cable, index) => index === 0 ? { ...cable, ...fields } : cable));
+  }, change);
+  await changeFirstCable({ notes: 'Checked on site' });
+  await page.goto(server.url('optimalRoute.html?e2e=1'), { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#route-readiness-status')).toContainText('14 saved routes ready');
+  await changeFirstCable({ end_x: 999 });
+  await page.goto(server.url('workflowdashboard.html?e2e=1'), { waitUntil: 'domcontentloaded' });
   await page.goto(server.url('optimalRoute.html?e2e=1'), { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#route-readiness-status')).toContainText('rerun required');
   await expect(page.locator('#results-section')).toBeHidden();
