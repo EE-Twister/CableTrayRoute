@@ -1559,7 +1559,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
   <p class="report-empty">This section is not available from the current project data.</p>
 </section>`;
 
-  const approvalBadgeHTML = (approval, metadata = null) => {
+  const approvalBadgeHTML = (approval, metadata = /** @type {any} */ (null)) => {
     if (!approval || !approval.status) return '';
     const older = reviewBeforeRunText(approval, metadata?.runAt);
     const cls = approval.status === 'approved' ? 'badge-ok' : approval.status === 'flagged' ? 'badge-error' : 'badge-warn';

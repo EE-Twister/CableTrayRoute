@@ -1613,8 +1613,8 @@ body.dark-mode #tcc-controls button:disabled:focus {
 }
 
 .tcc-action-menu summary {
-    min-height: 2.5rem;
-    padding: 0.5rem 0.85rem;
+    min-height: 2.3rem;
+    padding: 0.4rem 0.85rem;
     border: 1px solid var(--border-color, #d1d5db);
     border-radius: 8px;
     background: var(--color-surface, #ffffff);
@@ -2737,10 +2737,6 @@ body.dark-mode .tcc-oneline-preview {
     .tcc-action-menu {
         flex: 1 1 calc(50% - 0.25rem);
         min-width: 0;
-    }
-
-    .tcc-action-menu summary {
-        width: 100%;
     }
 
     .tcc-action-menu .tcc-print-controls,

@@ -49,6 +49,10 @@
 .device-search { display: grid; gap: 0.2rem; margin: 0; font-size: 0.85rem; }
 .device-search input { width: 100%; margin: 0; }
 .device-model-nocurve { color: var(--color-text-muted); font-size: 0.75rem; white-space: nowrap; }
+.tcc-action-menu > summary { box-sizing: border-box; width: 100%; }
+.tcc-no-curve { grid-column: 1 / -1; margin: 0; font-size: 0.85rem; }
+#tcc-trip-times > .field-hint { margin: 0; }
+.tcc-curve-end { paint-order: stroke; stroke: var(--color-surface-strong); stroke-width: 3px; }
 .tcc-fault-fields { display: flex; flex-wrap: wrap; align-items: start; gap: 0.5rem 1.25rem; margin: 0.75rem 0; }
 .tcc-fault-fields .field-group { flex: 0 1 13rem; margin: 0; }
 .tcc-fault-fields > .field-hint { flex: 1 1 18rem; margin: 0; }
