@@ -268,6 +268,21 @@ export function runHarmonics() {
 }
 
 /**
+ * Neutral current of one harmonic order, from the current of that order in each phase.
+ *
+ * "The sum of the three phase currents returns through the neutral conductor", and "if a system is not balanced,
+ * then each harmonic can have positive, negative, and zero sequence components": Grady, Understanding Power System
+ * Harmonics, sections 5.2 and 3.8,
+ * https://web.ecs.baylor.edu/faculty/grady/understanding_power_system_harmonics_grady_april_2012.pdf
+ * The phases of the 3rd, 6th, 9th ... are in step and add up. Those of any other order are 120° apart, so only equal
+ * currents cancel. Each phase is taken with the same angle to its own voltage, because no angles are entered.
+ * @param {number} order @param {number} a @param {number} b @param {number} c amperes
+ */
+function neutralOfOrder(order, a, b, c) {
+  return order % 3 === 0 ? a + b + c : Math.sqrt(Math.max(0, a * a + b * b + c * c - a * b - b * c - c * a));
+}
+
+/**
  * Per-phase unbalanced harmonic study.
  *
  * Each harmonic source component may carry independent per-phase spectra via
@@ -345,7 +360,7 @@ export function runHarmonicsUnbalanced(phaseData = {}) {
     const phaseC = phaseResult(specC);
 
     // Neutral current: the sum of the three phase currents, order by order (neutralOfOrder).
-    const allOrders = new Set([...Object.keys(specA), ...Object.keys(specB), ...Object.keys(specC)].map(Number).filter(h => h > 1 && h % 3 === 0));
+    const allOrders = new Set([...Object.keys(specA), ...Object.keys(specB), ...Object.keys(specC)].map(Number).filter(h => h > 1));
     let neutralI2 = 0;
     let dominantOrder = 0;
     let dominantContrib = 0;
@@ -353,7 +368,7 @@ export function runHarmonicsUnbalanced(phaseData = {}) {
       const IAh = I1 * ((specA[h] || 0) / 100);
       const IBh = I1 * ((specB[h] || 0) / 100);
       const ICh = I1 * ((specC[h] || 0) / 100);
-      const INh = IAh + IBh + ICh;
+      const INh = neutralOfOrder(h, IAh, IBh, ICh);
       neutralI2 += INh * INh;
       if (INh > dominantContrib) { dominantContrib = INh; dominantOrder = h; }
     });

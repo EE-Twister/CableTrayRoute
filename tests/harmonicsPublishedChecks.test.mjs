@@ -281,3 +281,24 @@ describe('a harmonic source without a readable spectrum', () => {
     assert.equal(runHarmonics().D.vthd, null);
   });
 });
+
+describe('the neutral of an unbalanced load', () => {
+  // Grady, sections 3.8 and 5.2: the three phase currents return through the neutral, and an unbalanced harmonic of any
+  // order has a zero sequence part. https://web.ecs.baylor.edu/faculty/grady/understanding_power_system_harmonics_grady_april_2012.pdf
+  const neutral = spectra => {
+    setOneLine({ activeSheet: 0, sheets: [{ name: 'n', components: [{ id: 'P', type: 'load', harmonicSource: true, voltage: 208, amps: 100, scMVA: 10, ...spectra }] }] });
+    return runHarmonicsUnbalanced().P.neutral;
+  };
+  it('carries the 5th of one phase whole: 40% of 100 A is 40 A', () => {
+    const result = neutral({ harmonicsA: '5:40', harmonicsB: '5:0', harmonicsC: '5:0' });
+    assert.deepEqual([result.rms_amps, result.dominant_order], [40, 5]);
+  });
+  it('carries what is left of unequal phases, like the phasor sum', () => {
+    // 40, 30 and 20 A at 0, 120 and 240 degrees: sqrt(1600 + 900 + 400 - 1200 - 600 - 800) = 17.32 A.
+    assert.equal(neutral({ harmonicsA: '7:40', harmonicsB: '7:30', harmonicsC: '7:20' }).rms_amps, 17.32);
+  });
+  it('still gives the published balanced cases: 80% 3rd is 240% (Grady), 30% 3rd is 90 A (Schneider), and no 5th', () => {
+    assert.equal(neutral({ harmonics: '3:80' }).ithd_pct_of_phase, 240);
+    assert.equal(neutral({ harmonics: '3:30, 5:20' }).rms_amps, 90);
+  });
+});
