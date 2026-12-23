@@ -24,6 +24,7 @@ import { getProjectState } from '../projectStorage.js';
 import { normalizeProjectMeta } from '../analysis/projectIntegration.mjs';
 import { buildArtifactRegisterRows, normalizeDeliverableArtifact } from '../analysis/deliverableArtifacts.mjs';
 import { renderProjectInputPanel } from './components/projectInputBinding.js';
+import { conduitFacts, trayFacts } from '../analysis/scheduleFacts.mjs';
 import { buildDesignBasisReview } from '../analysis/designBasis.mjs';
 import { buildDeliverableReadinessDiagnostics } from '../analysis/deliverableWorkflow.mjs';
 import { normalizeRouteResultState } from '../analysis/routeResults.mjs';
@@ -302,6 +303,7 @@ function loadProjectData() {
     loads: getLoads(),
     equipment: getEquipment(),
     routeResults: getItem('latestRouteResults', null),
+    designBasis: getDesignBasis(),
   }, { acceptedFindings: getDrcAcceptedFindings() });
 
   return {
@@ -386,26 +388,8 @@ function sectionRows(value) {
 
 function constructionSectionData(projectData) {
   const racewayRows = [
-    ...projectData.trays.map(row => ({
-      kind: 'Tray',
-      id: firstValue(row, ['tray_id', 'id', 'tag']),
-      type: firstValue(row, ['type', 'tray_type']),
-      size: [firstValue(row, ['inside_width', 'width']), firstValue(row, ['tray_depth', 'depth'])].filter(Boolean).join(' × '),
-      material: firstValue(row, ['material']),
-      from: firstValue(row, ['from', 'start']),
-      to: firstValue(row, ['to', 'end']),
-      lengthFt: firstValue(row, ['length', 'length_ft']),
-    })),
-    ...projectData.conduits.map(row => ({
-      kind: 'Conduit',
-      id: firstValue(row, ['conduit_id', 'id', 'tag']),
-      type: firstValue(row, ['type', 'material']),
-      size: firstValue(row, ['trade_size', 'tradeSize', 'size']),
-      material: firstValue(row, ['material']),
-      from: firstValue(row, ['from', 'start']),
-      to: firstValue(row, ['to', 'end']),
-      lengthFt: firstValue(row, ['length', 'length_ft']),
-    })),
+    ...projectData.trays.map(row => ({ kind: 'Tray', ...trayFacts(row) })),
+    ...projectData.conduits.map(row => ({ kind: 'Conduit', ...conduitFacts(row) })),
     ...projectData.ductbanks.map(row => ({
       kind: 'Ductbank',
       id: firstValue(row, ['ductbank_id', 'id', 'tag']),

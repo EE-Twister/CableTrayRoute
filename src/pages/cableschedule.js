@@ -27,6 +27,7 @@ import {
   todayStamp,
   writeAoaWorkbook
 } from '../cable-schedule/io.js';
+import { designLimits } from '../../analysis/designLimits.mjs';
 import { renderCablePrintReport as renderCablePrintReportTo } from '../cable-schedule/printReport.js';
 import { applyCableSizingHighlight } from '../cable-schedule/sizingHighlight.js';
 import { replacedDimensionNotes } from '../../utils/cableDimensions.mjs';
@@ -1843,8 +1844,7 @@ async function initCableSchedule() {
 
   // Retrieve existing cables from project storage.
   let tableData = dataStore.getCables();
-  const DEFAULT_VD_LIMIT = 3;
-  const getVoltageDropLimit = () => DEFAULT_VD_LIMIT;
+  const getVoltageDropLimit = () => designLimits(dataStore.getDesignBasis()).voltageDropLimitPct.value;
 
   function applySizingHighlight(rows = null) {
     applyCableSizingHighlight({ tbody: table.tbody, table, tableData, limit: getVoltageDropLimit(), rows,

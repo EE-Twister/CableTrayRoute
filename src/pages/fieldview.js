@@ -11,6 +11,7 @@
  * Schedule data and execution records use the centralized project data store.
  */
 
+import { cableFacts, trayFacts } from '../../analysis/scheduleFacts.mjs';
 import {
   getCables,
   getFieldExecutionRecords,
@@ -215,19 +216,12 @@ function renderObservationPanel(sourceType, sourceId, options = {}) {
 }
 
 function renderCableCard(cable, trays, options = {}) {
-  const trayList = Array.isArray(cable.tray_ids) && cable.tray_ids.length
-    ? cable.tray_ids.join(' → ')
-    : (cable.tray_id || '—');
-
-  // Attempt to resolve tray labels from schedule
-  let trayDisplay = trayList;
-  if (trays.length && Array.isArray(cable.tray_ids) && cable.tray_ids.length) {
-    const labels = cable.tray_ids.map(id => {
-      const t = trays.find(tr => String(tr.tray_id || tr.id) === String(id));
-      return t ? (t.label || t.tray_id || id) : id;
-    });
-    trayDisplay = labels.join(' → ');
-  }
+  const facts = cableFacts(cable);
+  const raceways = Array.isArray(cable.tray_ids) && cable.tray_ids.length ? cable.tray_ids : facts.raceways;
+  const trayDisplay = raceways.map(id => {
+    const tray = trays.find(record => trayFacts(record).id.toLowerCase() === String(id).toLowerCase());
+    return tray?.label || id;
+  }).join(' → ') || '—';
 
   const typeClass = {
     Power: 'fv-type-power',
@@ -266,13 +260,13 @@ function renderCableCard(cable, trays, options = {}) {
         ${cable.cable_type ? `<span class="fv-type-badge ${typeClass}">${esc(cable.cable_type)}</span>` : ''}
       </header>
       <div class="fv-fields">
-        ${fieldRow('From', cable.from_tag || cable.from || '')}
-        ${fieldRow('To', cable.to_tag || cable.to || '')}
+        ${fieldRow('From', facts.from)}
+        ${fieldRow('To', facts.to)}
         ${fieldRow('Conductors', cable.conductors)}
-        ${fieldRow('Conductor Size', cable.conductor_size)}
-        ${fieldRow('Cable OD', cable.cable_od ? `${cable.cable_od} in` : '')}
+        ${fieldRow('Conductor Size', facts.size)}
+        ${fieldRow('Cable OD', facts.diameterIn ? `${facts.diameterIn} in` : '')}
         ${fieldRow('Voltage Group', cable.allowed_cable_group)}
-        ${fieldRow('Tray Path', trayDisplay)}
+        ${fieldRow(facts.racewaySource === 'Optimal Route' ? 'Tray Path (routed)' : 'Tray Path', trayDisplay)}
         ${fieldRow('Notes', cable.notes || cable.note || '')}
       </div>
       <div class="fv-actions">
@@ -285,6 +279,7 @@ function renderCableCard(cable, trays, options = {}) {
 
 function renderTrayCard(tray) {
   const trayTag = tray.tray_id || tray.id || '-';
+  const facts = trayFacts(tray);
   return `
     <article class="fv-card" aria-label="Tray detail: ${esc(trayTag)}">
       <header class="fv-card-header">
@@ -292,13 +287,13 @@ function renderTrayCard(tray) {
         ${tray.label ? `<span class="fv-tray-label">${esc(tray.label)}</span>` : ''}
       </header>
       <div class="fv-fields">
-        ${fieldRow('Type', tray.type)}
-        ${fieldRow('Width', tray.width ? `${tray.width} in` : '')}
-        ${fieldRow('Depth', tray.depth ? `${tray.depth} in` : '')}
-        ${fieldRow('Material', tray.material)}
-        ${fieldRow('From', tray.from || tray.start || '')}
-        ${fieldRow('To', tray.to || tray.end || '')}
-        ${fieldRow('Length', tray.length ? `${tray.length} ft` : '')}
+        ${fieldRow('Type', facts.type)}
+        ${fieldRow('Width', facts.widthIn ? `${facts.widthIn} in` : '')}
+        ${fieldRow('Depth', facts.depthIn ? `${facts.depthIn} in` : '')}
+        ${fieldRow('Material', facts.material)}
+        ${fieldRow('From', facts.from)}
+        ${fieldRow('To', facts.to)}
+        ${fieldRow('Length', facts.lengthFt ? `${facts.lengthFt} ft` : '')}
         ${fieldRow('Notes', tray.notes || '')}
       </div>
       <div class="fv-actions">

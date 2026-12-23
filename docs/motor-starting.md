@@ -11,6 +11,8 @@ The Motor Starting page is a deliberate study workflow. It automatically assembl
 5. Select a starting method and enter its setting and time.
 6. Run the selected motors. A valid run is saved to the project and can be exported to CSV.
 
+Horsepower comes from the motor's own rating, or from its kW at 0.746 kW per hp. Source resistance and reactance come from a current Short Circuit study at the motor, and the power factor from the Load List.
+
 Linked fields have a green source edge. Editing one marks it as a local study override so project values and study-only assumptions remain distinguishable. The page uses 0.90 power factor, 0.90 efficiency, and 6× locked-rotor current as visible screening defaults where the project has no value. Source impedance and non-VFD inertia are required rather than silently assumed.
 
 A successful run stores its input provenance and the controlling motor's starting kVA and approximate starting kW. Battery / UPS Sizing uses the starting-kW summary as peak-load context, and Generator Sizing uses the controlling motor record ahead of a schedule-only largest-motor estimate.

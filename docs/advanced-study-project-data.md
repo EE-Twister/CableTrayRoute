@@ -9,7 +9,7 @@ The advanced power-system pages share a project-data adapter rather than maintai
 | Voltage Stability | One-Line buses, bus types, loads, generation, branch R/X | Sweep limits, study MVA base, final continuation-power-flow assumptions |
 | Optimal Power Flow | Generator min/max output and connected real-power load | Missing quadratic cost coefficients, unit commitment, ramp and network constraints |
 | Frequency Scan | Bus voltage, Short Circuit strength/X/R, capacitor/filter data, cable R/X/length | Evaluation bus selection where the project has multiple possible PCCs, manufacturer frequency-dependent data |
-| Transient Stability | Generator inertia/frequency/operating power and saved clearing time when available | During-fault and post-fault transfer limits from a validated network reduction |
+| Transient Stability | Generator inertia/frequency/operating power, and the clearing time that Arc Flash found at the generator's bus | During-fault and post-fault transfer limits from a validated network reduction |
 
 The adapter never fills missing cost curves or dynamic transfer limits with authoritative-looking defaults. It reports the unresolved assumptions beside the import action.
 
