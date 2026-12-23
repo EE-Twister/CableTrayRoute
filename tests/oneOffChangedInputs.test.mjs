@@ -44,7 +44,8 @@ function firstInput(page, name) {
   return [...scope.querySelectorAll('input[type="number"]'), ...page.document.querySelector('main').querySelectorAll('input[type="number"]')]
     .find(field => !field.disabled && !field.closest('[hidden]'));
 }
-const nextValue = value => (Number.isFinite(Number(value)) ? String(Number((Number(value) * 1.02 + 0.01).toPrecision(6))) : `${value}-B`);
+/** Another value that the field accepts. A battery has a whole number of cells. */
+const nextValue = (value, field) => (field.getAttribute('step') === '1' && Number.isInteger(Number(value)) ? String(Number(value) + 1) : Number.isFinite(Number(value)) ? String(Number((Number(value) * 1.02 + 0.01).toPrecision(6))) : `${value}-B`);
 
 async function useOnce(name, stored) {
   const { openBlankPage } = await import('./helpers/blankPage.mjs');
@@ -70,7 +71,7 @@ async function useOnce(name, stored) {
   expectCurrent('after the first run');
   const field = firstInput(page, name);
   const first = field.value;
-  await setField(page, field, nextValue(first));
+  await setField(page, field, nextValue(first, field));
   expectChanged('after an input changed');
   await run();
   expectCurrent('after the second run');
