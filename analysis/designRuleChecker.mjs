@@ -40,6 +40,7 @@ import { EGC_SIZE_FIELDS, conductorCircularMils, proportionalEgcSize, requiredEg
 import { cableLengthFt, cableRunCount } from './cableScheduleFields.mjs';
 import { isAluminumName } from './conductorData.mjs';
 import { getCableAssignedRacewayIds } from './scheduleWorkflow.mjs';
+import { addToGroup } from '../utils/addToGroup.mjs';
 import { awgSizeProblem, conductorMaterialOf, conductorSizeLabel, parseConductorSize } from '../utils/conductorSize.mjs';
 import { collectMotorTags, isMotorCircuitCable } from './motorCircuit.mjs';
 import { cableGroupKey } from './cableGroups.mjs';
@@ -1504,12 +1505,15 @@ function addScheduleAssignments(trayMap, trays, conduitNames, cables, routedCabl
   const isRaceway = id => trayIds.has(String(id).toLowerCase()) || conduitNames.has(String(id).toLowerCase());
   for (const [id, assigned] of trayMap) if (!isRaceway(id)) assigned.forEach(cable => placed.delete(nameOf(cable)));
   for (const [id, assigned] of trayMap) if (isRaceway(id)) assigned.forEach(cable => placed.add(nameOf(cable)));
+  /** @type {Map<string, object[]>} */
+  const added = new Map();
   cables.forEach(cable => {
     if (!cable || placed.has(nameOf(cable))) return;
     new Set(getCableAssignedRacewayIds(cable).map(id => trayIds.get(id.toLowerCase())).filter(Boolean)).forEach(id => {
-      trayMap.set(id, [...(trayMap.get(id) ?? []), cable]);
+      addToGroup(added, id, cable);
     });
   });
+  for (const [id, assigned] of added) trayMap.set(id, [...(trayMap.get(id) ?? []), ...assigned]);
 }
 
 /** Whether a fill area was typed for the tray itself, without its cables. */

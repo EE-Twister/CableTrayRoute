@@ -146,8 +146,9 @@ export function currentFromLoad(load = {}, voltageOverride = 0, phaseOverride = 
  * @param {Object<string, any>} [source]
  */
 export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult = null, source = {}) {
-  const expectedFingerprint = source?.sourceFingerprint || fingerprintStudySource({ cables, loads, loadFlow: source?.loadFlow || undefined });
   const savedFingerprint = loadFlowResult?.runMetadata?.sourceFingerprint || loadFlowResult?.sourceFingerprint;
+  // Reads every cable and load, so only a result that says what it ran on asks for it.
+  const expectedFingerprint = () => source?.sourceFingerprint || fingerprintStudySource({ cables, loads, loadFlow: source?.loadFlow || undefined });
   const savedInputHash = loadFlowResult?.runMetadata?.inputHash
     || loadFlowResult?.inputHash
     || loadFlowResult?.studyProvenance?.inputHash;
@@ -159,7 +160,7 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
   const loadFlowValidityAllowed = !loadFlowValidity || loadFlowValidity === 'evaluated';
   const provenanceValid = !provenanceHash || provenanceHash === expectedInputHash;
   const fingerprintValid = provenanceValid
-    && (!savedFingerprint || savedFingerprint === expectedFingerprint)
+    && (!savedFingerprint || savedFingerprint === expectedFingerprint())
     && (!expectedInputHash ? true : savedInputHash ? savedInputHash === expectedInputHash : true);
   const validLoadFlow = loadFlowEligible
     && loadFlowValidityAllowed
@@ -302,16 +303,39 @@ function markFeeders(cables, loads) {
   });
   const loadSources = new Set((Array.isArray(loads) ? loads : [])
     .flatMap(load => aliases(load, ['source', 'panelId', 'panel_id'])));
+  /** @type {Map<string, ReturnType<typeof summarizeOutgoing>>} what leaves each far end, looked at once for all the cables that end there */
+  const summaries = new Map();
   return cables.map(cable => {
     const ends = aliases(cable, CABLE_TO_KEYS);
-    const downstream = [...new Set(ends.flatMap(end => outgoing.get(end) || []))].filter(next => next !== cable);
-    const circuits = new Set(downstream.map(next => aliases(next, CABLE_TO_KEYS)[0] || next));
+    const place = JSON.stringify(ends);
+    const leaving = summaries.get(place) || summarizeOutgoing(ends.flatMap(end => outgoing.get(end) || []));
+    summaries.set(place, leaving);
+    const { downstream, circuits, lowest, highest } = leaving;
+    // A cable that ends where it starts is not its own next circuit.
+    const others = circuits.size - (downstream.has(cable) && circuits.get(circuitOf(cable)) === 1 ? 1 : 0);
     const current = finiteNumber(cable.est_load);
-    const continues = circuits.size === 1
-      && downstream.every(next => Math.abs(finiteNumber(next.est_load) - current) <= 0.01 * current);
-    const feeds = ends.some(end => loadSources.has(end)) || circuits.size > 1 || (circuits.size === 1 && !continues);
+    const continues = others === 1 && Math.max(Math.abs(lowest - current), Math.abs(highest - current)) <= 0.01 * current;
+    const feeds = ends.some(end => loadSources.has(end)) || others > 1 || (others === 1 && !continues);
     return feeds ? { ...cable, _feedsDownstream: true } : cable;
   });
+}
+
+/** Cables to the same place are one circuit. @param {any} cable */
+const circuitOf = cable => aliases(cable, CABLE_TO_KEYS)[0] || cable;
+
+/** @param {any[]} cables that leave one place, some of them listed under two of its names */
+function summarizeOutgoing(cables) {
+  const downstream = new Set(cables);
+  const circuits = new Map();
+  let lowest = Infinity;
+  let highest = -Infinity;
+  downstream.forEach(next => {
+    circuits.set(circuitOf(next), (circuits.get(circuitOf(next)) || 0) + 1);
+    const current = finiteNumber(next.est_load);
+    lowest = Math.min(lowest, current);
+    highest = Math.max(highest, current);
+  });
+  return { downstream, circuits, lowest, highest };
 }
 
 export function classifyCircuit(cable) {

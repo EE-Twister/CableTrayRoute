@@ -9,6 +9,7 @@
  * Only describeStudyChanges() is meant for pages: describeStudyChanges(getStudyAssessment('shortCircuit')).
  */
 
+import { addToGroup } from '../utils/addToGroup.mjs';
 import { PART_NAMES, describeInputField, isLinkField } from './studyInputFields.mjs';
 import { listInputChanges } from './studyInputRecord.mjs';
 import { studyName } from './studyNames.mjs';
@@ -133,7 +134,7 @@ function groupSentences(named) {
   const groups = new Map();
   named.forEach(item => {
     const key = item.name ? `${item.where}\u0001${item.change.kind}\u0001${item.label}` : `\u0001${item.text}`;
-    groups.set(key, [...(groups.get(key) || []), item]);
+    addToGroup(groups, key, item);
   });
   return [...groups.values()].flatMap(items => {
     const names = [...new Set(items.map(item => item.name))];
