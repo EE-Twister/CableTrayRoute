@@ -279,8 +279,8 @@ export const PAGE_HELP = Object.freeze({
   },
   'derinterconnect.html': {
     enter: 'Rating of the resource, strength and voltage at the connection point, existing fault duty, trip settings and harmonic currents.',
-    get: 'A result for each of the six IEEE 1547 screens, with the limit and the calculated value.',
-    means: 'One failed screen usually leads the utility to ask for a detailed study. A pass here does not replace the utility’s own review.'
+    get: 'Six checks against IEEE 1547 and ANSI C84.1, the failed ones first and then those nearest to their limit.',
+    means: 'This is a screening. One failed check usually leads the utility to ask for a detailed study, and a pass here does not replace its own review.'
   },
   'motorStart.html': {
     enter: 'The largest voltage sag and acceleration time you accept, then for each motor its size, locked-rotor current, inertia, load torque and starter.',

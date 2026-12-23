@@ -1,13 +1,29 @@
-import { showModal } from '../components/modal.js';
-import {
-  runDERInterconnectStudy,
-  harmonicLimitPct,
-} from '../../analysis/derInterconnect.mjs';
-import { getStudies, getStudyAssessments, captureStudyRunContext } from '../../dataStore.mjs';
-import { saveShownStudy } from '../saveShownStudy.mjs';
-import { initStudyApprovalPanel } from '../components/studyApproval.js';
+import { derChecks } from '../../analysis/answers/derInterconnectAnswer.mjs';
+import { harmonicLimitPct, impedanceMva, runDERInterconnectStudy, sourceImpedancePu, SOURCE_TOLERANCE } from '../../analysis/derInterconnect.mjs';
+import { tidyNumber } from '../../analysis/answerModel.mjs';
 import { studyLifecycleMetadataLines } from '../../analysis/studyExportMetadata.mjs';
+import { captureStudyRunContext, getStudies, getStudyAssessments } from '../../dataStore.mjs';
 import { showInputError } from '../components/fieldMessage.js';
+import { createInputSketch } from '../components/inputSketch.mjs';
+import { needNumber, readNumber, reportProblems } from '../components/numberFields.js';
+import { mountProjectPicker } from '../components/projectPicker.js';
+import { statusBadgeHtml } from '../components/resultViz.mjs';
+import { mountSiteDataStrip } from '../components/siteDataStrip.js';
+import { initStudyApprovalPanel } from '../components/studyApproval.js';
+import { linkFieldsToProject } from '../components/valueSourceTag.js';
+import { escapeHtml } from '../htmlUtils.mjs';
+import { readProjectValues } from '../projectValues.js';
+import { connectionFields, inverterFields, inverterValues } from '../quality/derProject.mjs';
+import { placeOptions } from '../quality/placeOptions.mjs';
+import { draw, fields, title } from '../quality/rideWindow.mjs';
+import { goToField, showStudyAnswer } from '../quality/studyAnswer.mjs';
+import { usedStudies } from '../quality/usedStudies.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
+import { siteFieldsFor } from '../siteFieldMap.mjs';
+
+const byId = id => document.getElementById(id);
+/** The last result on the page: { inputs, result }. */
+let shown = null;
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -23,323 +39,194 @@ document.addEventListener('DOMContentLoaded', () => {
     cell.textContent = harmonicLimitPct(cell.dataset.order).toFixed(1);
   });
 
-  const form = document.getElementById('der-study-form');
-  form.addEventListener('submit', handleStudySubmit);
+  const site = mountSiteDataStrip({ before: byId('site-strip-place'), fields: siteFieldsFor('derinterconnect.html') });
+  const saved = getStudies().derInterconnect;
+  if (saved?.inputs) restoreForm(saved.inputs);
+  site.restored();
 
-  document.getElementById('reset-form-btn').addEventListener('click', () => {
-    form.reset();
-    document.getElementById('study-results').classList.add('hidden');
+  // --- The connection point from the One-Line and Short Circuit, the unit from the inverter study ---
+  const values = readProjectValues();
+  const places = placeOptions(values);
+  const savedPlace = places.some(place => place.value === saved?.inputs?.connection_item) ? saved.inputs.connection_item : '';
+  const link = linkFieldsToProject({ fields: connectionFields(values, savedPlace), keep: saved ? 'all' : [] });
+  const picker = mountProjectPicker({
+    host: byId('der-project'), id: 'der-project-item', label: 'Bus where the DER connects', options: places, value: savedPlace,
+    hint: 'Fills the voltage and the fault level from Short Circuit.',
+    onPick: place => {
+      ['line-r', 'line-x'].forEach(id => { byId(id).value = ''; });
+      link.update(connectionFields(values, place), { force: true });
+      checkSource();
+    },
+  });
+  const sketch = createInputSketch({ host: byId('der-sketch'), title, fields, draw });
+
+  const form = byId('der-study-form');
+  form.addEventListener('input', checkSource);
+  checkSource();
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const problems = [];
+    const inputs = readInputs(problems);
+    if (reportProblems(problems)) return;
+    inputs.connection_item = picker.value;
+    const runContext = captureStudyRunContext('derInterconnect', { inputs, options: inputs, dependencies: usedStudies(link.records()) });
+    let result;
+    try {
+      result = runStudy(inputs);
+    } catch (error) {
+      showInputError(error, { title: 'Study not run', form });
+      return;
+    }
+    renderResults({ inputs, result });
+    saveShownStudy('derInterconnect', { inputs, result }, runContext);
   });
 
-  document.getElementById('import-ibr-btn').addEventListener('click', importFromIBR);
-  document.getElementById('export-csv-btn').addEventListener('click', exportCSV);
+  byId('reset-form-btn').addEventListener('click', () => {
+    form.reset();
+    byId('study-results').classList.add('hidden');
+    byId('ibr-changes').textContent = '';
+    checkSource();
+    sketch.refresh();
+  });
 
-  // Restore saved state
-  const saved = getStudies().derInterconnect;
-  if (saved) {
-    if (saved.inputs) restoreForm(saved.inputs);
-    if (saved.result) renderResults(saved.result);
-  }
+  byId('import-ibr-btn').addEventListener('click', () => fillFromInverter(link));
+  byId('export-csv-btn').addEventListener('click', exportCSV);
+
+  if (saved?.result) renderResults(saved, { restored: true });
 });
 
 // ---------------------------------------------------------------------------
-// Form submission
+// Inputs
 // ---------------------------------------------------------------------------
 
-function handleStudySubmit(e) {
-  e.preventDefault();
+const typedImpedance = () => Boolean(byId('line-r').value.trim() || byId('line-x').value.trim());
 
-  const inputs = readInputs();
-  if (!inputs) return;
-
-  let result;
-  const runContext = captureStudyRunContext('derInterconnect', { inputs, options: inputs });
-  try {
-    result = runDERInterconnectStudy({
-      pcc_voltage: {
-        v_pcc_pu: inputs.v_pcc_pu,
-        der_rated_kW: inputs.der_kw,
-        der_rated_kVAR: inputs.der_kvar,
-        sc_MVA: inputs.sc_mva,
-        r_pu: inputs.line_r,
-        x_pu: inputs.line_x,
-      },
-      fault_impact: {
-        der_rated_kVA: inputs.der_kva,
-        v_ll_kV: inputs.pcc_kv,
-        existing_fault_kA: inputs.existing_fault_ka,
-        device_interrupting_kA: inputs.device_int_ka,
-        k_limit: inputs.k_limit,
-      },
-      anti_islanding: {
-        trip_time_s: inputs.ai_trip_time,
-        agreed_limit_s: inputs.ai_agreed_limit,
-        monitoring_type: inputs.ai_method,
-      },
-      ride_through: {
-        category: inputs.rt_category,
-        v_rt_lo_pu: inputs.v_rt_lo,
-        v_rt_hi_pu: inputs.v_rt_hi,
-        f_rt_lo_hz: inputs.f_rt_lo,
-        f_rt_hi_hz: inputs.f_rt_hi,
-        frequency_hz: inputs.freq_hz,
-      },
-      harmonics: {
-        thd_pct: inputs.thd_pct,
-        individual_harmonics: inputs.individual_harmonics,
-      },
-    });
-  } catch (err) {
-    showInputError(err, { title: 'Study not run' });
-    return;
+/** Says what fault level the entries stand for, and when two of them don't fit together. */
+function checkSource() {
+  const [mva, kv, faultKa] = ['sc-mva', 'pcc-kv', 'existing-fault-ka'].map(readNumber);
+  const lines = [];
+  const far = (a, b) => Math.abs(a / b - 1) > SOURCE_TOLERANCE;
+  if (mva > 0 && kv > 0) {
+    const amps = mva / (Math.sqrt(3) * kv);
+    lines.push(`${tidyNumber(mva)} MVA at ${tidyNumber(kv)} kV is ${tidyNumber(amps, 2)} kA.${faultKa > 0 && far(faultKa, amps) ? ` The existing fault current below is ${tidyNumber(faultKa, 2)} kA. Check which one is right.` : ''}`);
   }
-
-  renderResults(result);
-
-  saveShownStudy('derInterconnect', { inputs, result }, runContext);
+  const own = typedImpedance() ? impedanceMva(readNumber('line-r') ?? 0, readNumber('line-x') ?? 0) : null;
+  if (own && mva > 0 && far(own, mva)) lines.push(`The impedance you entered stands for ${tidyNumber(own)} MVA, not ${tidyNumber(mva)} MVA. The voltage is worked out with the impedance.`);
+  byId('source-check').textContent = lines.join(' ');
 }
 
-// ---------------------------------------------------------------------------
-// Read form inputs
-// ---------------------------------------------------------------------------
-
-function readInputs() {
-  const derKw = parseFloat(document.getElementById('der-kw').value);
-  const derKva = parseFloat(document.getElementById('der-kva').value);
-  const pccKv = parseFloat(document.getElementById('pcc-kv').value);
-  const scMva = parseFloat(document.getElementById('sc-mva').value);
-  const deviceIntKa = parseFloat(document.getElementById('device-int-ka').value);
-  const existingFaultKa = parseFloat(document.getElementById('existing-fault-ka').value);
-
-  if (!Number.isFinite(derKw) || derKw <= 0) {
-    showInputError('Rated active power Prated must be greater than zero.', { field: 'der-kw' });
-    return null;
-  }
-  if (!Number.isFinite(derKva) || derKva <= 0) {
-    showInputError('Inverter apparent power Srated must be greater than zero.', { field: 'der-kva' });
-    return null;
-  }
-  if (!Number.isFinite(pccKv) || pccKv <= 0) {
-    showInputError('PCC line-to-line voltage must be greater than zero.');
-    return null;
-  }
-  if (!Number.isFinite(scMva) || scMva <= 0) {
-    showInputError('Short-circuit MVA must be greater than zero.');
-    return null;
-  }
-  if (!Number.isFinite(deviceIntKa) || deviceIntKa <= 0) {
-    showInputError('Device interrupting rating must be greater than zero.');
-    return null;
-  }
-  if (!Number.isFinite(existingFaultKa) || existingFaultKa <= 0) {
-    showInputError('Existing fault current must be greater than zero.');
-    return null;
-  }
-
-  const individualHarmonics = [];
-  document.querySelectorAll('.harm-input').forEach(el => {
-    const order = parseInt(el.dataset.order, 10);
-    const pct = parseFloat(el.value) || 0;
-    individualHarmonics.push({ order, pct });
-  });
-
-  return {
-    der_type: document.getElementById('der-type').value,
-    der_label: document.getElementById('der-label').value,
-    der_kw: derKw,
-    der_kva: derKva,
-    der_kvar: parseFloat(document.getElementById('der-kvar').value) || 0,
-    category_1547: document.getElementById('der-1547-category').value,
-    rt_category: document.getElementById('der-rt-category').value,
-    pcc_kv: pccKv,
-    v_pcc_pu: parseFloat(document.getElementById('pcc-v-pu').value) || 1.0,
-    sc_mva: scMva,
-    line_r: parseFloat(document.getElementById('line-r').value) || 0,
-    line_x: parseFloat(document.getElementById('line-x').value) || 0,
-    device_int_ka: deviceIntKa,
-    existing_fault_ka: existingFaultKa,
-    k_limit: parseFloat(document.getElementById('k-limit').value) || 1.1,
-    freq_hz: parseFloat(document.getElementById('system-freq').value) || 60,
-    ai_trip_time: parseFloat(document.getElementById('ai-trip-time').value),
-    ai_agreed_limit: parseFloat(document.getElementById('ai-agreed-limit').value),
-    ai_method: document.getElementById('ai-method').value,
-    v_rt_lo: parseFloat(document.getElementById('v-rt-lo').value),
-    v_rt_hi: parseFloat(document.getElementById('v-rt-hi').value),
-    f_rt_lo: parseFloat(document.getElementById('f-rt-lo').value),
-    f_rt_hi: parseFloat(document.getElementById('f-rt-hi').value),
-    thd_pct: parseFloat(document.getElementById('harm-thd').value) || 0,
-    individual_harmonics: individualHarmonics,
+/** @param {Array<[string, string]>} problems */
+function readInputs(problems) {
+  const above = (id, text) => needNumber(id, problems, text, value => value > 0);
+  const inputs = {
+    der_type: byId('der-type').value,
+    der_label: byId('der-label').value.trim(),
+    der_kw: above('der-kw', 'Enter the rated power, above 0 kW.'),
+    der_kva: above('der-kva', 'Enter the rating of the inverter, above 0 kVA.'),
+    der_kvar: byId('der-kvar').value.trim() ? needNumber('der-kvar', problems, 'Enter a number, or leave it blank for 0.') : 0,
+    category_1547: byId('der-1547-category').value,
+    rt_category: byId('der-rt-category').value,
+    pcc_kv: above('pcc-kv', 'Enter the voltage, above 0 kV.'),
+    v_pcc_pu: needNumber('pcc-v-pu', problems, 'Enter the voltage before the DER, about 0.9 to 1.1 pu.', value => value > 0.5 && value < 1.5),
+    sc_mva: above('sc-mva', 'Enter the short-circuit MVA, above 0.'),
+    source_xr: null,
+    source_typed: typedImpedance(),
+    device_int_ka: above('device-int-ka', 'Enter the interrupting rating, above 0 kA.'),
+    existing_fault_ka: above('existing-fault-ka', 'Enter the fault current without the DER, above 0 kA.'),
+    k_limit: needNumber('k-limit', problems, 'Enter a factor of 1 or more.', value => value >= 1),
+    freq_hz: Number(byId('system-freq').value),
+    ai_trip_time: needNumber('ai-trip-time', problems, 'Enter the clearing time, 0 s or more.', value => value >= 0),
+    ai_agreed_limit: needNumber('ai-agreed-limit', problems, 'Enter 2 to 5 s.', value => value >= 2 && value <= 5),
+    ai_method: byId('ai-method').value,
+    v_rt_lo: above('v-rt-lo', 'Enter a voltage above 0 pu.'),
+    v_rt_hi: above('v-rt-hi', 'Enter a voltage above 0 pu.'),
+    f_rt_lo: above('f-rt-lo', 'Enter a frequency above 0 Hz.'),
+    f_rt_hi: above('f-rt-hi', 'Enter a frequency above 0 Hz.'),
+    thd_pct: needNumber('harm-thd', problems, 'Enter the total distortion, 0% or more.', value => value >= 0),
+    individual_harmonics: [...document.querySelectorAll('.harm-input')].map(input => ({ order: Number(input.dataset.order), pct: parseFloat(input.value) || 0 })),
   };
-}
-
-// ---------------------------------------------------------------------------
-// Render results
-// ---------------------------------------------------------------------------
-
-function renderResults(result) {
-  const section = document.getElementById('study-results');
-  section.classList.remove('hidden');
-
-  // Overall badge
-  const badge = document.getElementById('overall-badge');
-  if (result.overall_pass) {
-    badge.className = 'compliance-badge result-ok';
-    badge.textContent = '✓ INTERCONNECTION APPROVED — All criteria pass';
+  if (inputs.source_typed) {
+    inputs.line_r = needNumber('line-r', problems, 'Enter the resistance too, 0 or more.', value => value >= 0);
+    inputs.line_x = needNumber('line-x', problems, 'Enter the reactance too, 0 or more.', value => value >= 0);
   } else {
-    badge.className = 'compliance-badge result-fail';
-    badge.textContent = '✗ INTERCONNECTION REJECTED — One or more criteria fail';
+    inputs.source_xr = needNumber('source-xr', problems, 'Enter the X/R of the source, 0 or more.', value => value >= 0);
+    if (inputs.sc_mva > 0 && inputs.source_xr !== null && inputs.source_xr >= 0) {
+      const { r_pu: r, x_pu: x } = sourceImpedancePu(inputs.sc_mva, inputs.source_xr);
+      Object.assign(inputs, { line_r: r, line_x: x });
+    }
   }
-
-  // Summary table
-  const tbody = document.getElementById('summary-tbody');
-  const rows = [
-    {
-      name: 'PCC Voltage Impact',
-      standard: 'ANSI C84.1-2020',
-      limit: 'Range A: 0.95–1.05 pu',
-      actual: `${fmt(result.pcc_voltage.v_with_der_pu, 4)} pu (Δ${fmt(result.pcc_voltage.delta_v_pct, 3)}%)`,
-      pass: result.pcc_voltage.pass,
-    },
-    {
-      name: 'Fault Current Contribution',
-      standard: 'IEEE 1547-2018 §6.4',
-      limit: `≤ ${fmt(result.fault_impact.total_fault_kA + (result.fault_impact.interrupting_margin_pct / 100) * (result.fault_impact.total_fault_kA / (1 - result.fault_impact.interrupting_margin_pct / 100)), 1)} kA device rating`,
-      actual: `${fmt(result.fault_impact.total_fault_kA, 3)} kA total (margin: ${fmt(result.fault_impact.interrupting_margin_pct, 1)}%)`,
-      pass: result.fault_impact.pass,
-    },
-    {
-      name: 'Anti-Islanding',
-      standard: 'IEEE 1547-2018 §8.1',
-      limit: `≤ ${result.anti_islanding.limit_s} s${result.anti_islanding.extended ? ' (agreed with the utility, standard limit 2 s)' : ''}`,
-      actual: `${fmt(result.anti_islanding.trip_time_s, 2)} s, method: ${result.anti_islanding.monitoring_method_valid ? 'valid' : 'NONE'}`,
-      pass: result.anti_islanding.pass,
-    },
-    {
-      name: 'Voltage Ride-Through',
-      standard: 'IEEE 1547-2018 Tables 14 to 16',
-      limit: `${result.ride_through.v_requirement.lo}–${result.ride_through.v_requirement.hi} pu (Cat ${result.ride_through.category})`,
-      actual: result.ride_through.voltage_rt_pass ? 'Settings compliant' : 'Settings too narrow',
-      pass: result.ride_through.voltage_rt_pass,
-    },
-    {
-      name: 'Frequency Ride-Through',
-      standard: 'IEEE 1547-2018 Table 19',
-      limit: `${result.ride_through.f_requirement.lo}–${result.ride_through.f_requirement.hi} Hz (all categories)`,
-      actual: result.ride_through.freq_rt_pass ? 'Settings compliant' : 'Settings too narrow',
-      pass: result.ride_through.freq_rt_pass,
-    },
-    {
-      name: 'Harmonic Compliance (THD)',
-      standard: 'IEEE 1547-2018 §7.3',
-      limit: '≤ 5.0%',
-      actual: `${fmt(result.harmonics.thd_pct, 2)}%`,
-      pass: result.harmonics.thd_pass,
-    },
-  ];
-
-  tbody.innerHTML = rows.map(r => `
-    <tr>
-      <td>${escHtml(r.name)}</td>
-      <td>${escHtml(r.standard)}</td>
-      <td>${escHtml(r.limit)}</td>
-      <td>${escHtml(r.actual)}</td>
-      <td class="${r.pass ? 'result-ok' : 'result-fail'}">${r.pass ? 'PASS' : 'FAIL'}</td>
-    </tr>
-  `).join('');
-
-  // Detail cards
-  const cards = document.getElementById('detail-cards');
-  cards.innerHTML = `
-    <div class="result-card ${result.pcc_voltage.rangeA_pass ? '' : 'result-card--warn'}">
-      <span class="result-label">V with DER</span>
-      <span class="result-value">${fmt(result.pcc_voltage.v_with_der_pu, 4)} pu</span>
-    </div>
-    <div class="result-card">
-      <span class="result-label">Voltage Rise</span>
-      <span class="result-value">${fmt(result.pcc_voltage.delta_v_pct, 3)}%</span>
-    </div>
-    <div class="result-card">
-      <span class="result-label">ANSI Range A</span>
-      <span class="result-value ${result.pcc_voltage.rangeA_pass ? 'result-ok' : 'result-fail'}">${result.pcc_voltage.rangeA_pass ? 'PASS' : 'FAIL'}</span>
-    </div>
-    <div class="result-card">
-      <span class="result-label">ANSI Range B</span>
-      <span class="result-value ${result.pcc_voltage.rangeB_pass ? 'result-ok' : 'result-fail'}">${result.pcc_voltage.rangeB_pass ? 'PASS' : 'FAIL'}</span>
-    </div>
-    <div class="result-card">
-      <span class="result-label">IBR Rated Current</span>
-      <span class="result-value">${fmt(result.fault_impact.ibr_rated_A, 1)} A</span>
-    </div>
-    <div class="result-card">
-      <span class="result-label">IBR Fault Current</span>
-      <span class="result-value">${fmt(result.fault_impact.ibr_fault_A, 1)} A</span>
-    </div>
-    <div class="result-card ${result.fault_impact.pass ? '' : 'result-card--warn'}">
-      <span class="result-label">Total Fault at PCC</span>
-      <span class="result-value">${fmt(result.fault_impact.total_fault_kA, 3)} kA</span>
-    </div>
-    <div class="result-card">
-      <span class="result-label">Interrupting Margin</span>
-      <span class="result-value">${fmt(result.fault_impact.interrupting_margin_pct, 1)}%</span>
-    </div>
-    <div class="result-card ${result.harmonics.thd_pass ? '' : 'result-card--warn'}">
-      <span class="result-label">THD</span>
-      <span class="result-value">${fmt(result.harmonics.thd_pct, 2)}%</span>
-    </div>
-    ${result.harmonics.violations.length > 0 ? `
-    <div class="result-card result-card--warn">
-      <span class="result-label">Harmonic Violations</span>
-      <span class="result-value">${result.harmonics.violations.map(v => escHtml(`${v.order}th: ${v.actual_pct}% > ${v.limit_pct}%`)).join('; ')}</span>
-    </div>` : ''}
-  `;
+  return inputs;
 }
 
-// ---------------------------------------------------------------------------
-// Import from IBR study
-// ---------------------------------------------------------------------------
+const runStudy = inputs => runDERInterconnectStudy({
+  pcc_voltage: { v_pcc_pu: inputs.v_pcc_pu, der_rated_kW: inputs.der_kw, der_rated_kVAR: inputs.der_kvar, sc_MVA: inputs.sc_mva, r_pu: inputs.line_r, x_pu: inputs.line_x },
+  fault_impact: { der_rated_kVA: inputs.der_kva, v_ll_kV: inputs.pcc_kv, existing_fault_kA: inputs.existing_fault_ka, device_interrupting_kA: inputs.device_int_ka, k_limit: inputs.k_limit },
+  anti_islanding: { trip_time_s: inputs.ai_trip_time, agreed_limit_s: inputs.ai_agreed_limit, monitoring_type: inputs.ai_method },
+  ride_through: { category: inputs.rt_category, v_rt_lo_pu: inputs.v_rt_lo, v_rt_hi_pu: inputs.v_rt_hi, f_rt_lo_hz: inputs.f_rt_lo, f_rt_hi_hz: inputs.f_rt_hi, frequency_hz: inputs.freq_hz },
+  harmonics: { thd_pct: inputs.thd_pct, individual_harmonics: inputs.individual_harmonics },
+});
 
-function importFromIBR() {
-  const ibrStudy = getStudies().ibr;
-  if (!ibrStudy) {
-    showModal('No IBR Study', '<p>No saved IBR study found. Run the <a href="ibr.html">Inverter-Based Resources (PV / BESS)</a> study first, then return here to import settings.</p>', 'info');
+/** Takes the unit's values from the inverter study, and lists each with its old and new value. */
+function fillFromInverter(link) {
+  const host = byId('ibr-changes');
+  const found = inverterValues(getStudies().ibr);
+  const page = '<a href="ibr.html">Inverter-Based Resources</a>';
+  if (!found.some(item => item.value !== null)) {
+    host.innerHTML = `<p class="field-hint">There is no inverter study in this project. Run ${page} first, or type the values.</p>`;
     return;
   }
-
-  // Pull ride-through category and limits from IBR fault contribution inputs
-  const faultInputs = ibrStudy.faultInputs;
-  if (faultInputs) {
-    if (faultInputs.sRated_kVA) setValue('der-kva', faultInputs.sRated_kVA);
-    if (faultInputs.v_ll_kV) setValue('pcc-kv', faultInputs.v_ll_kV);
-    if (faultInputs.k_limit) setValue('k-limit', faultInputs.k_limit);
-  }
-
-  showModal('IBR Settings Imported', '<p>Inverter rating and fault current settings imported from the saved IBR study. Review and adjust system data fields as needed.</p>', 'success');
+  const old = Object.fromEntries(found.map(item => [item.id, byId(item.id).value]));
+  link.update(inverterFields(found), { force: true });
+  const text = value => escapeHtml(value === '' || value === null ? 'blank' : String(value));
+  const stale = getStudyAssessments().ibr?.freshness === 'stale';
+  host.innerHTML = `
+    ${stale ? `<p class="field-hint">Something changed after the inverter study was run. Check ${page}.</p>` : ''}
+    <table class="results-table" aria-label="Values from the inverter study">
+      <thead><tr><th scope="col">Value</th><th scope="col">Was</th><th scope="col">Now</th></tr></thead>
+      <tbody>${found.map(item => `<tr><th scope="row">${escapeHtml(item.label)}${item.unit ? ` (${item.unit})` : ''}</th><td>${text(old[item.id])}</td><td>${item.value === null
+        ? `Not found. Run the ${escapeHtml(item.tab)} tab` : `${text(item.value)}${String(item.value) === old[item.id] ? ', the same' : ''}`}</td></tr>`).join('')}</tbody>
+    </table>`;
 }
 
 // ---------------------------------------------------------------------------
-// Export CSV
+// Results
 // ---------------------------------------------------------------------------
+
+/** @param {{ restored?: boolean }} [options] `restored` for the result that was saved earlier */
+function renderResults(saved, { restored = false } = {}) {
+  shown = saved;
+  const { result } = saved;
+  byId('study-results').classList.remove('hidden');
+  byId('summary-tbody').innerHTML = derChecks(saved).map(check => `<tr>
+    <th scope="row">${escapeHtml(check.name)}</th>
+    <td>${check.pass ? statusBadgeHtml('pass', 'Pass') : statusBadgeHtml('fail', 'Fail')}</td>
+    <td>${escapeHtml(check.value)}</td><td>${escapeHtml(check.limit)}</td><td>${escapeHtml(check.standard)}</td>
+  </tr>`).join('');
+  const { pcc_voltage: volts, fault_impact: fault, harmonics } = result;
+  const number = (value, digits) => (Number.isFinite(value) ? value.toFixed(digits) : '–');
+  const rows = [
+    ['Voltage change by the DER', `${number(volts.delta_v_pct, 3)}%`],
+    ['ANSI C84.1 Range B, for short times', volts.rangeB_pass ? 'Inside 0.917 to 1.083 pu' : 'Outside 0.917 to 1.083 pu'],
+    ['Rated current of the inverter', `${number(fault.ibr_rated_A, 1)} A`],
+    ['Fault current of the inverter', `${number(fault.ibr_fault_A, 1)} A`],
+    ['Spare interrupting rating of the device', `${number(fault.interrupting_margin_pct, 1)}%`],
+    ['Total harmonic distortion', `${number(harmonics.thd_pct, 2)}%, limit ${number(harmonics.thd_limit_pct, 0)}%`],
+    ['Harmonic orders above their limit', harmonics.violations.length ? harmonics.violations.map(item => `order ${item.order}: ${item.actual_pct}% against ${item.limit_pct}%`).join('; ') : 'None'],
+  ];
+  byId('detail-tbody').innerHTML = rows.map(([name, value]) => `<tr><th scope="row">${escapeHtml(name)}</th><td>${escapeHtml(value)}</td></tr>`).join('');
+  showStudyAnswer(byId('der-answer'), 'derInterconnect', saved, { restored, onAction: goToField });
+}
 
 function exportCSV() {
-  const saved = getStudies().derInterconnect;
-  if (!saved || !saved.result) {
-    showModal('No Results', '<p>Run the study first, then export.</p>', 'info');
-    return;
-  }
-
-  const r = saved.result;
+  if (!shown?.result) return;
+  const cell = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
   const lines = [
-    'Criterion,Standard,Limit,Actual,Status',
-    `PCC Voltage Impact,ANSI C84.1-2020,"Range A: 0.95-1.05 pu","${r.pcc_voltage.v_with_der_pu} pu (delta ${r.pcc_voltage.delta_v_pct}%)",${r.pcc_voltage.pass ? 'PASS' : 'FAIL'}`,
-    `Fault Current,IEEE 1547-2018 §6.4,Device interrupting rating,"${r.fault_impact.total_fault_kA} kA total",${r.fault_impact.pass ? 'PASS' : 'FAIL'}`,
-    `Anti-Islanding,IEEE 1547-2018 §8.1,"<= ${r.anti_islanding.limit_s} s","${r.anti_islanding.trip_time_s} s",${r.anti_islanding.pass ? 'PASS' : 'FAIL'}`,
-    `Voltage Ride-Through,IEEE 1547-2018 Tables 14 to 16,"${r.ride_through.v_requirement.lo}-${r.ride_through.v_requirement.hi} pu",${r.ride_through.voltage_rt_pass ? 'Compliant' : 'Non-compliant'},${r.ride_through.voltage_rt_pass ? 'PASS' : 'FAIL'}`,
-    `Frequency Ride-Through,IEEE 1547-2018 Table 19,"${r.ride_through.f_requirement.lo}-${r.ride_through.f_requirement.hi} Hz",${r.ride_through.freq_rt_pass ? 'Compliant' : 'Non-compliant'},${r.ride_through.freq_rt_pass ? 'PASS' : 'FAIL'}`,
-    `Harmonic THD,IEEE 1547-2018 §7.3,<= 5.0%,"${r.harmonics.thd_pct}%",${r.harmonics.thd_pass ? 'PASS' : 'FAIL'}`,
-    `Overall,,,,${r.overall_pass ? 'PASS' : 'FAIL'}`,
-    ...studyLifecycleMetadataLines(r, { assessment: getStudyAssessments().derInterconnect }),
+    'Check,Standard,Limit,Value,Result',
+    ...derChecks(shown).map(check => [cell(check.name), cell(check.standard), cell(check.limit), cell(check.value), check.pass ? 'PASS' : 'FAIL'].join(',')),
+    `Screening,,,,${shown.result.overall_pass ? 'PASS' : 'FAIL'}`,
+    ...studyLifecycleMetadataLines(shown.result, { assessment: getStudyAssessments().derInterconnect }),
   ];
-
   downloadText(lines.join('\n'), 'der-interconnect-study.csv', 'text/csv');
 }
 
@@ -359,8 +246,12 @@ function restoreForm(inputs) {
   setValue('pcc-kv', inputs.pcc_kv);
   setValue('pcc-v-pu', inputs.v_pcc_pu);
   setValue('sc-mva', inputs.sc_mva);
-  setValue('line-r', inputs.line_r);
-  setValue('line-x', inputs.line_x);
+  // Studies saved before X/R was asked for hold an impedance that somebody typed.
+  const typed = inputs.source_typed ?? inputs.line_r !== undefined;
+  setValue('line-r', typed ? inputs.line_r : '');
+  setValue('line-x', typed ? inputs.line_x : '');
+  byId('own-impedance').open = typed;
+  setValue('source-xr', inputs.source_xr);
   setValue('device-int-ka', inputs.device_int_ka);
   setValue('existing-fault-ka', inputs.existing_fault_ka);
   setValue('k-limit', inputs.k_limit);
@@ -384,14 +275,6 @@ function restoreForm(inputs) {
 // ---------------------------------------------------------------------------
 // Utilities
 // ---------------------------------------------------------------------------
-
-function fmt(v, dec = 2) {
-  return Number.isFinite(v) ? v.toFixed(dec) : '—';
-}
-
-function escHtml(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
 
 function setValue(id, val) {
   const el = document.getElementById(id);

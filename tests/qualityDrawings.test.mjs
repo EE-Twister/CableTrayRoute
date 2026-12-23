@@ -14,6 +14,7 @@ import * as capacitor from '../src/quality/capacitorDrawing.mjs';
 import * as dc from '../src/quality/dcDrawing.mjs';
 import { runDifferentialStudy } from '../analysis/differentialProtection.mjs';
 import { relayCurveModel } from '../src/quality/differentialChart.mjs';
+import * as rideWindow from '../src/quality/rideWindow.mjs';
 import * as emf from '../src/quality/emfDrawing.mjs';
 import * as insulation from '../src/quality/insulationDrawing.mjs';
 import { flickerCurveModel } from '../src/quality/flickerCurve.mjs';
@@ -174,5 +175,20 @@ describe('differential protection', () => {
     assert.deepEqual(model({ iaA: 209, ibA: -694 }).series[0].points.slice(0, 3), [[0, 0.2], [0.8, 0.2], [3, 0.75]]);
     assert.match(checkChart(model({ iaA: 12000, ibA: 0, unrestrainedPu: 8 })), /Always trips 8/);
     checkChart(model({ iaA: 0, ibA: 0 }));
+  });
+});
+
+describe('DER interconnection', () => {
+  const usual = { category: 'I', vLow: 0.7, vHigh: 1.1, frequency: '60', fLow: 57, fHigh: 61.8 };
+  it('says which window is too narrow', () => {
+    assert.equal(checkSketch(rideWindow, usual).match(/Wide enough/g).length, 2);
+    // Category III asks for 0.50 to 1.20 pu.
+    assert.match(checkSketch(rideWindow, { ...usual, category: 'III' }), /Voltage[^]*Too narrow[^]*Needed 0\.50 to 1\.20 pu[^]*Frequency[^]*Wide enough/);
+    assert.match(checkSketch(rideWindow, { ...usual, frequency: '50', fLow: 47.5, fHigh: 51.5 }), /Needed 47\.5 to 51\.5 Hz/);
+  });
+  it('stays readable with nothing entered and with any number', () => {
+    checkSketch(rideWindow, {});
+    checkSketch(rideWindow, { ...usual, vLow: 1.2, vHigh: 0.2, fLow: 99, fHigh: 1 });
+    checkSketch(rideWindow, { ...usual, vLow: 0.95, vHigh: 0.96, fLow: 59.9, fHigh: 60.1 });
   });
 });

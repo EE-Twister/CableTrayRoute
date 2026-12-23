@@ -844,7 +844,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'derinterconnect.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['DER size, utility limits, protection settings, voltage/frequency ride-through, and checklist inputs.'],
-    projectInputs: [equipment, oneLine, projectInput('studyResults.ibr', 'study-result', false, 'IBR model results used for DER checks.'), designBasis, approvals],
+    projectInputs: [siteData, equipment, oneLine, projectInput('studyResults.ibr', 'study-result', false, 'IBR model results used for DER checks.'), designBasis, approvals, ...optionalUnless(sharedValueInputs, [oneLine, equipment, designBasis])],
     outputs: [
       output('studyResults.derInterconnect', 'study-result', 'Saved DER interconnection screening, checklist, and pass/fail result.', ['projectreport.html']),
       studyApprovalOutput,

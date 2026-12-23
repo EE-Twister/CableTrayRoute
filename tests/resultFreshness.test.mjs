@@ -189,13 +189,13 @@ const EXTRA = {
     const { openPage, settle } = await import('./helpers/calculatorPage.mjs');
     const page = await openPage('derinterconnect.html', 'src/pages/derinterconnect.js', { registry: true });
     await page.click('run-study-btn');
-    assert.match(page.shown('overall-badge'), /pass/);
+    assert.match(page.shown('der-answer'), /pass/);
     await page.set('der-label', 'Roof PV');
-    assert.match(page.shown('overall-badge'), /pass/, 'a label changes no result');
+    assert.match(page.shown('der-answer'), /pass/, 'a label changes no result');
     await page.set('ai-trip-time', '3');
     assert.equal(page.shown('study-results'), '');
     // A result drawn now belongs to the inputs from before this edit.
-    page.byId('overall-badge').textContent = 'late';
+    page.byId('der-answer').textContent = 'late';
     await settle();
     assert.equal(page.shown('study-results'), '');
     await page.click('run-study-btn');

@@ -92,8 +92,8 @@
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>Rating of the resource, strength and voltage at the connection point, existing fault duty, trip settings and harmonic currents.</dd></div>
-          <div><dt>What you get</dt><dd>A result for each of the six IEEE 1547 screens, with the limit and the calculated value.</dd></div>
-          <div><dt>What it means</dt><dd>One failed screen usually leads the utility to ask for a detailed study. A pass here does not replace the utility’s own review.</dd></div>
+          <div><dt>What you get</dt><dd>Six checks against IEEE 1547 and ANSI C84.1, the failed ones first and then those nearest to their limit.</dd></div>
+          <div><dt>What it means</dt><dd>This is a screening. One failed check usually leads the utility to ask for a detailed study, and a pass here does not replace its own review.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
@@ -142,11 +142,18 @@ Odd harmonics, each: 4.0% below the 11th, 2.0% from the 11th to the 16th</pre>
       <!-- ================================================================
            Main Study Form
       ================================================================ -->
-      <form id="der-study-form" novalidate>
+      <div id="site-strip-place"></div>
+      <div class="tool-columns">
+      <div class="tool-columns__sketch">
+        <div id="der-sketch"></div>
+      </div>
+      <form id="der-study-form" class="tool-columns__inputs" novalidate>
 
         <!-- 1. DER Configuration -->
         <fieldset>
           <legend><strong>1. DER Configuration</strong></legend>
+          <p><button type="button" class="btn" id="import-ibr-btn">Fill from the inverter study</button></p>
+          <div id="ibr-changes" role="status"></div>
 
           <div class="field-row">
             <label for="der-label">Study label (optional)</label>
@@ -167,7 +174,7 @@ Odd harmonics, each: 4.0% below the 11th, 2.0% from the 11th to the 16th</pre>
             <label for="der-kw">P<sub>rated</sub> — Rated active power (kW)
               <button type="button" class="helpBtn" aria-label="Help — DER rated power">?</button>
             </label>
-            <input type="number" id="der-kw" min="1" step="10" value="500" required
+            <input type="number" id="der-kw" min="1" step="any" value="500" required
                    aria-describedby="der-kw-hint">
             <p id="der-kw-hint" class="field-hint">
               Nameplate rated active power output at the point of common coupling (PCC).
@@ -178,7 +185,7 @@ Odd harmonics, each: 4.0% below the 11th, 2.0% from the 11th to the 16th</pre>
             <label for="der-kva">S<sub>rated</sub> — Inverter apparent power (kVA)
               <button type="button" class="helpBtn" aria-label="Help — inverter rating">?</button>
             </label>
-            <input type="number" id="der-kva" min="1" step="10" value="500" required
+            <input type="number" id="der-kva" min="1" step="any" value="500" required
                    aria-describedby="der-kva-hint">
             <p id="der-kva-hint" class="field-hint">
               Inverter AC apparent power rating. Used to calculate rated current and fault contribution.
@@ -187,7 +194,7 @@ Odd harmonics, each: 4.0% below the 11th, 2.0% from the 11th to the 16th</pre>
 
           <div class="field-row">
             <label for="der-kvar">Q<sub>rated</sub> — Reactive power injection (kVAR, + = capacitive)</label>
-            <input type="number" id="der-kvar" step="10" value="0"
+            <input type="number" id="der-kvar" step="any" value="0"
                    aria-describedby="der-kvar-hint">
             <p id="der-kvar-hint" class="field-hint">
               Reactive power at rated conditions. Positive = capacitive injection (raises voltage).
@@ -229,12 +236,13 @@ Odd harmonics, each: 4.0% below the 11th, 2.0% from the 11th to the 16th</pre>
         <!-- 2. System Data -->
         <fieldset>
           <legend><strong>2. System Data at PCC</strong></legend>
+          <div id="der-project" hidden></div>
 
           <div class="field-row">
             <label for="pcc-kv">V<sub>LL</sub> — PCC line-to-line voltage (kV)
               <button type="button" class="helpBtn" aria-label="Help — PCC voltage">?</button>
             </label>
-            <input type="number" id="pcc-kv" min="0.1" step="0.1" value="12.47" required
+            <input type="number" id="pcc-kv" min="0.1" step="any" value="12.47" required
                    aria-describedby="pcc-kv-hint">
             <p id="pcc-kv-hint" class="field-hint">
               Line-to-line voltage at the point of common coupling. Common: 0.48 kV, 4.16 kV,
@@ -246,7 +254,7 @@ Odd harmonics, each: 4.0% below the 11th, 2.0% from the 11th to the 16th</pre>
             <label for="pcc-v-pu">V<sub>pre</sub> — Pre-DER PCC voltage (pu)
               <button type="button" class="helpBtn" aria-label="Help — pre-DER voltage">?</button>
             </label>
-            <input type="number" id="pcc-v-pu" min="0.9" max="1.1" step="0.001" value="1.0"
+            <input type="number" id="pcc-v-pu" min="0.9" max="1.1" step="any" value="1.0"
                    aria-describedby="pcc-v-pu-hint">
             <p id="pcc-v-pu-hint" class="field-hint">
               Steady-state voltage at the PCC before connecting the DER. From a load flow study
@@ -258,7 +266,7 @@ Odd harmonics, each: 4.0% below the 11th, 2.0% from the 11th to the 16th</pre>
             <label for="sc-mva">S<sub>SC</sub> — Short-circuit MVA at PCC
               <button type="button" class="helpBtn" aria-label="Help — short-circuit MVA">?</button>
             </label>
-            <input type="number" id="sc-mva" min="0.1" step="1" value="100" required
+            <input type="number" id="sc-mva" min="0.1" step="any" value="100" required
                    aria-describedby="sc-mva-hint">
             <p id="sc-mva-hint" class="field-hint">
               Three-phase fault MVA at the PCC (grid stiffness indicator). Obtained from the
@@ -267,34 +275,35 @@ Odd harmonics, each: 4.0% below the 11th, 2.0% from the 11th to the 16th</pre>
           </div>
 
           <div class="field-row">
-            <label for="line-r">R<sub>th</sub> — Thevenin source resistance (pu on 1 MVA base)
-              <button type="button" class="helpBtn" aria-label="Help — source resistance">?</button>
-            </label>
-            <input type="number" id="line-r" min="0" step="0.0001" value="0.01"
-                   aria-describedby="line-r-hint">
-            <p id="line-r-hint" class="field-hint">
-              Source resistance looking from the PCC toward the utility. Determines voltage
-              sensitivity to active power injection. Approximate from feeder impedance data.
+            <label for="source-xr">X/R of the source</label>
+            <input type="number" id="source-xr" min="0" max="100" step="any" value="5" aria-describedby="source-xr-hint">
+            <p id="source-xr-hint" class="field-hint">
+              Splits the short-circuit MVA into resistance and reactance. The resistance decides how far power raises the voltage.
+              Typical for a distribution feeder: 1 to 5, near a substation 10 or more.
             </p>
           </div>
 
-          <div class="field-row">
-            <label for="line-x">X<sub>th</sub> — Thevenin source reactance (pu on 1 MVA base)
-              <button type="button" class="helpBtn" aria-label="Help — source reactance">?</button>
-            </label>
-            <input type="number" id="line-x" min="0" step="0.0001" value="0.05"
-                   aria-describedby="line-x-hint">
-            <p id="line-x-hint" class="field-hint">
-              Source reactance looking from the PCC toward the utility. Determines voltage
-              sensitivity to reactive power injection (Volt-VAR support). Typical X/R ratio: 3–10.
-            </p>
-          </div>
+          <details class="field-row" id="own-impedance">
+            <summary>Enter the source impedance yourself</summary>
+            <div class="field-row">
+              <label for="line-r">R<sub>th</sub> — Source resistance (pu on 1 MVA base)</label>
+              <input type="number" id="line-r" min="0" step="any" value="" aria-describedby="line-r-hint">
+            </div>
+            <div class="field-row">
+              <label for="line-x">X<sub>th</sub> — Source reactance (pu on 1 MVA base)</label>
+              <input type="number" id="line-x" min="0" step="any" value="" aria-describedby="line-r-hint">
+              <p id="line-r-hint" class="field-hint">
+                Looking from the connection toward the utility. Leave both blank to work them out from the short-circuit MVA and X/R.
+              </p>
+            </div>
+          </details>
+          <p id="source-check" class="field-hint" role="status"></p>
 
           <div class="field-row">
             <label for="device-int-ka">I<sub>int</sub> — Device interrupting rating (kA sym.)
               <button type="button" class="helpBtn" aria-label="Help — interrupting rating">?</button>
             </label>
-            <input type="number" id="device-int-ka" min="0.1" step="1" value="16" required
+            <input type="number" id="device-int-ka" min="0.1" step="any" value="16" required
                    aria-describedby="device-int-ka-hint">
             <p id="device-int-ka-hint" class="field-hint">
               Symmetrical interrupting rating of the most limiting protective device at or near the PCC
@@ -306,7 +315,7 @@ Odd harmonics, each: 4.0% below the 11th, 2.0% from the 11th to the 16th</pre>
             <label for="existing-fault-ka">I<sub>SC,pre</sub> — Existing fault current at PCC (kA sym.)
               <button type="button" class="helpBtn" aria-label="Help — existing fault current">?</button>
             </label>
-            <input type="number" id="existing-fault-ka" min="0.01" step="0.1" value="5.0" required
+            <input type="number" id="existing-fault-ka" min="0.01" step="any" value="5.0" required
                    aria-describedby="existing-fault-ka-hint">
             <p id="existing-fault-ka-hint" class="field-hint">
               Three-phase symmetric fault current at the PCC without the DER. From a short-circuit study
@@ -318,12 +327,9 @@ Odd harmonics, each: 4.0% below the 11th, 2.0% from the 11th to the 16th</pre>
             <label for="k-limit">k<sub>limit</sub> — IBR fault current limit factor (pu)
               <button type="button" class="helpBtn" aria-label="Help — fault current limit factor">?</button>
             </label>
-            <input type="number" id="k-limit" min="1.0" max="1.5" step="0.05" value="1.1"
+            <input type="number" id="k-limit" min="1.0" max="1.5" step="any" value="1.1"
                    aria-describedby="k-limit-hint">
-            <p id="k-limit-hint" class="field-hint">
-              Ratio of inverter fault current to rated current. IEEE 1547-2018 §6.4: default 1.1 (1.05–1.2).
-              IEEE 2800-2022 (transmission IBR): up to 1.2. Synchronous machine equivalent: up to 1.5.
-            </p>
+            <p id="k-limit-hint" class="field-hint">Fault current of the inverter over its rated current, from its data sheet. Usually 1.05 to 1.2.</p>
           </div>
 
           <div class="field-row">
@@ -343,7 +349,7 @@ Odd harmonics, each: 4.0% below the 11th, 2.0% from the 11th to the 16th</pre>
             <label for="ai-trip-time">Configured island clearing time (s)
               <button type="button" class="helpBtn" aria-label="Help — trip time">?</button>
             </label>
-            <input type="number" id="ai-trip-time" min="0" step="0.01" value="2.0" required
+            <input type="number" id="ai-trip-time" min="0" step="any" value="2.0" required
                    aria-describedby="ai-trip-hint">
             <p id="ai-trip-hint" class="field-hint">
               Time from the start of the island until the DER has tripped. IEEE 1547-2018 §8.1 allows
@@ -353,7 +359,7 @@ Odd harmonics, each: 4.0% below the 11th, 2.0% from the 11th to the 16th</pre>
 
           <div class="field-row">
             <label for="ai-agreed-limit">Clearing time limit (s)</label>
-            <input type="number" id="ai-agreed-limit" min="2" max="5" step="0.1" value="2" required
+            <input type="number" id="ai-agreed-limit" min="2" max="5" step="any" value="2" required
                    aria-describedby="ai-agreed-limit-hint">
             <p id="ai-agreed-limit-hint" class="field-hint">
               Leave this at 2 s. The utility and the DER operator can agree on a longer time, up to 5 s.
@@ -370,11 +376,7 @@ Odd harmonics, each: 4.0% below the 11th, 2.0% from the 11th to the 16th</pre>
               <option value="passive">Passive (under/over voltage or frequency relay)</option>
               <option value="none">None (no islanding detection)</option>
             </select>
-            <p id="ai-method-hint" class="field-hint">
-              Active methods provide non-detection-zone (NDZ) elimination per IEEE 1547 §8.1.3.
-              Passive methods are acceptable but may have a non-detection zone.
-              "None" is non-compliant.
-            </p>
+            <p id="ai-method-hint" class="field-hint">Active methods find nearly every island. Passive ones can miss an island whose load matches the DER. A unit with none does not comply.</p>
           </div>
         </fieldset>
 
@@ -390,22 +392,22 @@ Odd harmonics, each: 4.0% below the 11th, 2.0% from the 11th to the 16th</pre>
 
           <div class="field-row">
             <label for="v-rt-lo">V<sub>RT,lo</sub> — Low-voltage ride-through limit (pu)</label>
-            <input type="number" id="v-rt-lo" min="0.4" max="1.0" step="0.01" value="0.70" required>
+            <input type="number" id="v-rt-lo" min="0.4" max="1.0" step="any" value="0.70" required>
           </div>
 
           <div class="field-row">
             <label for="v-rt-hi">V<sub>RT,hi</sub> — High-voltage ride-through limit (pu)</label>
-            <input type="number" id="v-rt-hi" min="1.0" max="1.3" step="0.01" value="1.10" required>
+            <input type="number" id="v-rt-hi" min="1.0" max="1.3" step="any" value="1.10" required>
           </div>
 
           <div class="field-row">
             <label for="f-rt-lo">f<sub>RT,lo</sub> — Low-frequency ride-through limit (Hz)</label>
-            <input type="number" id="f-rt-lo" min="45" max="60" step="0.1" value="57.0" required>
+            <input type="number" id="f-rt-lo" min="45" max="60" step="any" value="57.0" required>
           </div>
 
           <div class="field-row">
             <label for="f-rt-hi">f<sub>RT,hi</sub> — High-frequency ride-through limit (Hz)</label>
-            <input type="number" id="f-rt-hi" min="60" max="70" step="0.1" value="61.8" required>
+            <input type="number" id="f-rt-hi" min="60" max="70" step="any" value="61.8" required>
           </div>
         </fieldset>
 
@@ -417,7 +419,7 @@ Odd harmonics, each: 4.0% below the 11th, 2.0% from the 11th to the 16th</pre>
             <label for="harm-thd">Total Harmonic Distortion (% of fundamental current)
               <button type="button" class="helpBtn" aria-label="Help — THD">?</button>
             </label>
-            <input type="number" id="harm-thd" min="0" max="100" step="0.1" value="3.0" required
+            <input type="number" id="harm-thd" min="0" max="100" step="any" value="3.0" required
                    aria-describedby="harm-thd-hint">
             <p id="harm-thd-hint" class="field-hint">
               Measured or manufacturer-specified total harmonic distortion at rated output.
@@ -438,27 +440,27 @@ Odd harmonics, each: 4.0% below the 11th, 2.0% from the 11th to the 16th</pre>
               <tbody id="harm-tbody">
                 <tr>
                   <td>3rd</td>
-                  <td><input type="number" class="harm-input" data-order="3" min="0" step="0.1" value="0.5" aria-label="3rd harmonic"></td>
+                  <td><input type="number" class="harm-input" data-order="3" min="0" step="any" value="0.5" aria-label="3rd harmonic"></td>
                   <td class="harm-limit" data-order="3">4.0</td>
                 </tr>
                 <tr>
                   <td>5th</td>
-                  <td><input type="number" class="harm-input" data-order="5" min="0" step="0.1" value="1.0" aria-label="5th harmonic"></td>
+                  <td><input type="number" class="harm-input" data-order="5" min="0" step="any" value="1.0" aria-label="5th harmonic"></td>
                   <td class="harm-limit" data-order="5">4.0</td>
                 </tr>
                 <tr>
                   <td>7th</td>
-                  <td><input type="number" class="harm-input" data-order="7" min="0" step="0.1" value="1.0" aria-label="7th harmonic"></td>
+                  <td><input type="number" class="harm-input" data-order="7" min="0" step="any" value="1.0" aria-label="7th harmonic"></td>
                   <td class="harm-limit" data-order="7">4.0</td>
                 </tr>
                 <tr>
                   <td>11th</td>
-                  <td><input type="number" class="harm-input" data-order="11" min="0" step="0.1" value="0.5" aria-label="11th harmonic"></td>
+                  <td><input type="number" class="harm-input" data-order="11" min="0" step="any" value="0.5" aria-label="11th harmonic"></td>
                   <td class="harm-limit" data-order="11">2.0</td>
                 </tr>
                 <tr>
                   <td>13th</td>
-                  <td><input type="number" class="harm-input" data-order="13" min="0" step="0.1" value="0.5" aria-label="13th harmonic"></td>
+                  <td><input type="number" class="harm-input" data-order="13" min="0" step="any" value="0.5" aria-label="13th harmonic"></td>
                   <td class="harm-limit" data-order="13">2.0</td>
                 </tr>
               </tbody>
@@ -467,47 +469,41 @@ Odd harmonics, each: 4.0% below the 11th, 2.0% from the 11th to the 16th</pre>
         </fieldset>
 
         <div class="btn-row">
-          <button type="submit" class="btn btn-primary" id="run-study-btn">Run DER Interconnection Study</button>
+          <button type="submit" class="btn btn-primary" id="run-study-btn">Run the six checks</button>
           <button type="button" class="btn" id="reset-form-btn">Reset</button>
-          <button type="button" class="btn" id="import-ibr-btn" title="Import inverter rating, voltage and fault current factor from the saved IBR study">
-            Import from IBR Study
-          </button>
         </div>
       </form>
 
       <!-- ================================================================
            Results
       ================================================================ -->
-      <section id="study-results" class="results-panel hidden" aria-live="polite">
-        <h2>Interconnection Study Results</h2>
-
-        <!-- Overall compliance badge -->
-        <div id="overall-badge" class="compliance-badge" role="status"></div>
-
-        <!-- Summary table -->
-        <table class="results-table" aria-label="DER interconnection screening criteria summary">
-          <thead>
-            <tr>
-              <th scope="col">Criterion</th>
-              <th scope="col">Standard</th>
-              <th scope="col">Limit / Requirement</th>
-              <th scope="col">Calculated / Configured</th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody id="summary-tbody"></tbody>
-        </table>
-
-        <!-- Detailed results by criterion -->
-        <div id="detail-cards" class="result-cards"></div>
-
-        <div class="btn-row export-row" style="margin-top: 1.5rem;">
+      <section id="study-results" class="results-panel hidden tool-columns__answer" aria-live="polite" aria-label="Interconnection screening results">
+        <div id="der-answer"></div>
+        <h2>The six checks</h2>
+        <div class="table-scroll-x">
+          <table class="results-table" aria-label="DER interconnection checks">
+            <thead>
+              <tr>
+                <th scope="col">Check</th>
+                <th scope="col">Result</th>
+                <th scope="col">Value</th>
+                <th scope="col">Limit</th>
+                <th scope="col">Standard</th>
+              </tr>
+            </thead>
+            <tbody id="summary-tbody"></tbody>
+          </table>
+        </div>
+        <h2>More numbers</h2>
+        <table class="results-table" aria-label="Details"><tbody id="detail-tbody"></tbody></table>
+        <div class="btn-row export-row">
           <button type="button" class="btn" id="export-csv-btn">
             <img src="icons/toolbar/export.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
             Export CSV
           </button>
         </div>
       </section>
+      </div>
 
       <div id="study-approval-container"></div>
 

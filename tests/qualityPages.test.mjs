@@ -362,6 +362,63 @@ const cases = {
     assert.equal(page.store.getStudyAssessments().differentialProtection.freshness, 'current');
     assert.deepEqual(page.problems, []);
   },
+  async 'derinterconnect alone'() {
+    const page = await open('derinterconnect.html');
+    const run = async () => { page.byId('der-study-form').requestSubmit(); await page.wait(60); };
+    await run();
+    assert.match(page.answer().headline, /^Screening: all 6 checks pass/);
+    assert.match(page.answer().all, /The utility decides/);
+    // 100 MVA at 12.47 kV is 4.63 kA. 1 MVA with the same X/R moves the voltage a hundred times as far, out of Range A.
+    assert.match(page.text('source-check'), /^100 MVA at 12\.5 kV is 4\.63 kA\./);
+    page.type('sc-mva', '1');
+    assert.match(page.text('source-check'), /The existing fault current below is 5\.00 kA/);
+    await run();
+    assert.match(page.answer().headline, /^Screening: 1 of 6 checks fails\. Voltage at the connection: 1\.0981 pu/);
+    assert.match(page.text('summary-tbody'), /^Voltage at the connection ✕Fail/);
+    page.type('sc-mva', '100');
+    // One order above its limit fails the harmonic check, also when the total passes.
+    page.document.querySelector('.harm-input[data-order="11"]').value = '2.4';
+    page.type('der-kvar', '0');
+    await run();
+    assert.match(page.answer().headline, /Harmonic current: 2\.4% \(11th harmonic\), and the limit is 2%/);
+    page.type('line-r', '0.01');
+    page.type('line-x', '0.05');
+    assert.match(page.text('source-check'), /stands for 19\.6 MVA, not 100 MVA/);
+    page.type('device-int-ka', '');
+    await run();
+    assert.match(page.text('der-study-form'), /Enter the interrupting rating, above 0 kA/);
+    page.byId('import-ibr-btn').click();
+    assert.match(page.text('ibr-changes'), /There is no inverter study in this project/);
+    assert.deepEqual(page.problems, []);
+  },
+  async 'derinterconnect project'() {
+    const page = await open('derinterconnect.html', {
+      project: 'Core sample',
+      fill: async store => {
+        await coreSample(store);
+        await runShortCircuit(store);
+        const inputs = { sRated_kVA: 750, vLL_kV: 0.48, vBus_pu: 0.2, limitFactor: 1.2, rideThrough: true };
+        store.saveStudyResult('ibr', { faultInputs: inputs, faultResult: { Ifault_A: 1 } }, store.captureStudyRunContext('ibr', { inputs, options: { activeTab: 'fault' } }));
+      }
+    });
+    const place = [...page.byId('der-project-item').options].find(option => /SWBD-101/.test(option.textContent));
+    page.type('der-project-item', place.value);
+    const at = (await import('../src/projectValues.js')).readProjectValues().location(place.value);
+    assert.equal(Number(page.byId('sc-mva').value), at.supplyMva.value);
+    assert.equal(Number(page.byId('existing-fault-ka').value), at.faultKA.value);
+    assert.match(page.tag('device-int-ka'), /^Missing/);
+    page.byId('import-ibr-btn').click();
+    const listed = page.text('ibr-changes');
+    assert.match(listed, /Inverter apparent power \(kVA\)500750/);
+    assert.match(listed, /Fault current limit factor1\.11\.2/);
+    assert.match(listed, /Rated active power \(kW\)500Not found\. Run the BESS tab/);
+    assert.deepEqual(['der-kva', 'pcc-kv', 'k-limit', 'der-kw'].map(id => page.byId(id).value), ['750', '0.48', '1.2', '500']);
+    page.type('device-int-ka', '65');
+    page.byId('der-study-form').requestSubmit();
+    await page.wait(60);
+    assert.deepEqual(page.store.getStudyProvenance().derInterconnect.dependencies.map(entry => entry.studyKey).sort(), ['ibr', 'shortCircuit']);
+    assert.deepEqual(page.problems, []);
+  },
   async 'insulationcoordination alone'() {
     const page = await open('insulationcoordination.html');
     const run = async () => { page.byId('inscoord-form').requestSubmit(); await page.wait(60); };

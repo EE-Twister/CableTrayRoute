@@ -2302,11 +2302,18 @@ Coverage: 80 contracts for 80 navigation routes.
 - DER size, utility limits, protection settings, voltage/frequency ride-through, and checklist inputs.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `oneLineDiagram` (model, required): One-line components, connections, sheets, layers, and linked schedule references.
 - `studyResults.ibr` (study-result, optional): IBR model results used for DER checks.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 - `settings.studyApprovals` (setting, optional): Engineer review records for study outputs.
+- `loadList` (schedule, optional): Load tags, source relationships, demand values, and operating metadata.
+- `cableSchedule` (schedule, optional): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
+- `traySchedule` (schedule, optional): Tray IDs, dimensions, fill limits, material, and route geometry.
+- `conduitSchedule` (schedule, optional): Conduit IDs, trade sizes, fill limits, material, and route geometry.
+- `ductbankSchedule` (schedule, optional): Ductbank segments, conduit groups, geometry, and underground routing metadata.
+- `studyResults` (study-result, optional): Saved study results available for reports, cross-checks, and downstream studies.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**

@@ -36,6 +36,7 @@ const EXCEPTIONS = {
   harmonicNetwork: NOT_USED(['equipment', 'loads', ...RACEWAYS]),
   capacitorBank: NOT_USED(['cables', ...RACEWAYS]),
   insulationCoordination: NOT_USED(['cables', 'loads', ...RACEWAYS]),
+  derInterconnect: NOT_USED(['loads', 'cables', ...RACEWAYS]),
   differentialProtection: NOT_USED(['equipment', 'loads', 'cables', ...RACEWAYS]),
   dcShortCircuit: NOT_USED(['equipment', 'loads', 'oneLine', ...RACEWAYS]),
   cableThermalDetailed: Object.fromEntries(ALL_PARTS.map(part => [part, 'the panel runs on its own typed form; the page\'s other study reads the project'])),

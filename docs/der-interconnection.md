@@ -140,6 +140,7 @@ import {
 | `sc_MVA` | number | Short-circuit MVA at PCC (> 0) |
 | `r_pu` | number | Thevenin R in pu on 1 MVA base |
 | `x_pu` | number | Thevenin X in pu on 1 MVA base |
+| `source_agrees` (result) | true/false/null | Whether R and X stand for the same fault level as `sc_MVA`, within 10%. The page works R and X out from the MVA and an X/R value unless you enter them. |
 
 Returns: `{ v_nominal_pu, v_with_der_pu, delta_v_pct, rangeA_pass, rangeB_pass, pass }`
 

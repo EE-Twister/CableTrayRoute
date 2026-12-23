@@ -114,6 +114,24 @@ export function harmonicLimitPct(order) {
   return isEven ? 0.25 * base : base;
 }
 
+/**
+ * Resistance and reactance of the source on a 1 MVA base, from its fault level and X/R: Z = 1 / S_sc.
+ * 100 MVA with X/R 5: Z = 0.01, R = 0.01 / sqrt(26) = 0.00196, X = 0.00981.
+ * @param {number} scMva @param {number} xr
+ */
+export function sourceImpedancePu(scMva, xr) {
+  if (!(Number(scMva) > 0)) throw new Error('sc_MVA must be > 0');
+  if (!(Number(xr) >= 0)) throw new Error('source X/R must be ≥ 0');
+  const r = 1 / Number(scMva) / Math.sqrt(1 + Number(xr) ** 2);
+  return { r_pu: r, x_pu: r * Number(xr) };
+}
+
+/** Fault level that a source impedance stands for, in MVA, or null for none. @param {number} rPu @param {number} xPu */
+export const impedanceMva = (rPu, xPu) => (Math.hypot(rPu, xPu) > 0 ? 1 / Math.hypot(rPu, xPu) : null);
+
+/** Two entries for the same source agree when they are within this share of each other. */
+export const SOURCE_TOLERANCE = 0.1;
+
 // ---------------------------------------------------------------------------
 // 1. Steady-State PCC Voltage Impact
 // ---------------------------------------------------------------------------
@@ -139,7 +157,10 @@ export function harmonicLimitPct(order) {
  *   v_with_der_pu: number,
  *   delta_v_pct: number,
  *   rangeA_pass: boolean,
- *   rangeB_pass: boolean
+ *   rangeB_pass: boolean,
+ *   impedance_MVA: number | null,
+ *   source_agrees: boolean | null,
+ *   pass: boolean
  * }}
  */
 export function checkPCCVoltage({
@@ -184,6 +205,9 @@ export function checkPCCVoltage({
     delta_v_pct: Math.round(delta_v_pct * 1000) / 1000,
     rangeA_pass,
     rangeB_pass,
+    // The fault level that R and X stand for. It says whether they belong to the same source as sc_MVA.
+    impedance_MVA: impedanceMva(R, X),
+    source_agrees: impedanceMva(R, X) === null ? null : Math.abs(/** @type {number} */ (impedanceMva(R, X)) / Ssc - 1) <= SOURCE_TOLERANCE,
     pass: rangeA_pass,
   };
 }

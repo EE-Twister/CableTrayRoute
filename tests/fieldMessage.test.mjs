@@ -73,7 +73,7 @@ describe('the wording of a calculation error', () => {
 
 describe('every message the pages write themselves', () => {
   const SOURCES = ['src/trayhardwarebom.js',
-    ...['battery', 'clashdetect', 'derinterconnect', 'designrulechecker', 'iec60287', 'spoolsheets', 'transientstability'].map(name => `src/pages/${name}.js`)];
+    ...['battery', 'clashdetect', 'designrulechecker', 'iec60287', 'spoolsheets', 'transientstability'].map(name => `src/pages/${name}.js`)];
 
   it('finds its field', () => {
     const lost = [];
