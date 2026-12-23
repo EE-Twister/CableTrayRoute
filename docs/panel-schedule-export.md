@@ -8,6 +8,6 @@ The worksheet is named after the panel id. Characters Excel does not allow in sh
 
 ## The panel at a glance
 
-Three bars show phases A, B and C against the main device, and a line says how far apart they are. **Place loads** puts loads that name this panel, and have no circuit yet, on free circuits after a preview. Opening the page changes nothing in the project.
+Three bars show phases A, B and C against the main device, and a line says how far apart they are. A 1-pole load draws its VA divided by the volts to neutral. A 2-pole load draws its whole VA divided by the line-to-line volts on both of its phases, so 6 kVA at 208 V is 28.8 A. **Place loads** puts loads that name this panel, and have no circuit yet, on free circuits after a preview. Opening the page changes nothing in the project.
 
 A load that has only kW counts as kW over efficiency and power factor, times its load factor and demand factor. Such a load counted as zero in the panel totals before December 2026.

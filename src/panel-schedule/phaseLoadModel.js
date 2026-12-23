@@ -120,6 +120,9 @@ export function calculatePhaseSummary(panel, panelId, loads, circuitCount) {
   ensureBreakerDetails(panel);
   const totals = Object.fromEntries(phases.map(phase => [phase, 0]));
   const seenLoads = new Set();
+  // VA on each phase of every 2-pole circuit, which is connected line to line: { A: 900, B: 900 }.
+  const twoPole = new Map();
+  const addTwoPole = (start, phase, va) => twoPole.set(start, { ...twoPole.get(start), [phase]: (twoPole.get(start)?.[phase] || 0) + va });
   const totalBreakers = Number.isFinite(circuitCount) && circuitCount > 0 ? circuitCount : panel.breakers?.length || 0;
 
   for (let circuit = 1; circuit <= totalBreakers; circuit++) {
@@ -133,6 +136,7 @@ export function calculatePhaseSummary(panel, panelId, loads, circuitCount) {
     if (load == null) continue;
     if (!(phase in totals)) totals[phase] = 0;
     totals[phase] += load;
+    if (Number(block?.size) === 2) addTwoPole(start, phase, load);
   }
 
   loads.forEach(load => {
@@ -152,6 +156,7 @@ export function calculatePhaseSummary(panel, panelId, loads, circuitCount) {
       const phaseKey = getPhaseLoadKey(phase, getBreakerBlock(panel, slot));
       if (detail && getDetailPhaseLoad(detail, phaseKey) != null) return;
       totals[phase] += share;
+      if (span.length === 2) addTwoPole(span[0], phase, share);
     });
   });
 
@@ -170,6 +175,7 @@ export function calculatePhaseSummary(panel, panelId, loads, circuitCount) {
     system,
     phases,
     totals,
+    twoPole: [...twoPole.values()],
     deviations,
     unit: system === "dc" ? "W" : "VA",
     title: system === "dc" ? "Polarity Load (W)" : "Phase Load (VA)"

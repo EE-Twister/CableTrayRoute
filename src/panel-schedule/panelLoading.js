@@ -27,6 +27,24 @@ export function phaseVoltage(panel) {
   return system.lineToGroundV;
 }
 
+/** Volts between two poles of the panel. */
+export function poleToPoleVoltage(panel) {
+  const system = readSystemVoltage(panel?.voltage, 3);
+  return getPanelSystem(panel) === "dc" ? system.volts : system.lineToLineV;
+}
+
+/**
+ * The current a 2-pole circuit takes on one of its phases. Its load sits between two lines, so both carry its whole VA
+ * over the line-to-line volts: 1800 VA on 208Y/120 V is 8.65 A, not 900 / 120 = 7.5 A. On 120/240 V the two are equal.
+ * Where the VA typed for one phase alone draws more, that decides.
+ *   https://help.autodesk.com/cloudhelp/2020/ENU/Revit-Model/files/GUID-2266E299-35D3-4A1A-8E76-EC17616F2C75.htm
+ *   https://www.fs.usda.gov/database/acad/elec/greenbook/4_panelandload.pdf
+ */
+function twoPoleAmps(phaseVa, totalVa, volts, betweenPoles) {
+  const own = phaseVa / volts;
+  return betweenPoles && betweenPoles < volts * 1.99 ? Math.max(own, totalVa / betweenPoles) : own;
+}
+
 /** The rating of the main, or that of the bus when no main is entered. */
 export function panelRating(panel) {
   const main = numberOrNull(panel?.mainRating);
@@ -63,7 +81,7 @@ export function disagreeingLoads(panel, panelId, loads) {
 }
 
 /** Each breaker with a load: what it carries and whether its rating covers it. */
-function breakerChecks(panel, panelId, loads, volts) {
+function breakerChecks(panel, panelId, loads, volts, betweenPoles) {
   const count = getPanelCircuitCount(panel);
   const seen = new Set();
   const checks = [];
@@ -78,7 +96,8 @@ function breakerChecks(panel, panelId, loads, volts) {
     const perPhase = slots.map(slot => getDetailPhaseLoad(detail, getPhaseLoadKey(getPhaseLabel(panel, slot), getBreakerBlock(panel, slot)))
       ?? (share === null ? null : (share * 1000) / slots.length)).filter(value => value !== null);
     if (!perPhase.length || !volts) continue;
-    const amps = Math.max(...perPhase) / volts;
+    const total = perPhase.reduce((sum, value) => sum + value, 0);
+    const amps = slots.length === 2 ? twoPoleAmps(Math.max(...perPhase), total, volts, betweenPoles) : Math.max(...perPhase) / volts;
     const continuous = /continuous/i.test(String(load?.duty || "")) && !/non/i.test(String(load?.duty || ""));
     const needed = amps * (continuous ? CONTINUOUS_FACTOR : 1);
     const rating = numberOrNull(detail?.rating);
@@ -92,17 +111,24 @@ function breakerChecks(panel, panelId, loads, volts) {
 export function panelLoading(panel, panelId, loads) {
   const summary = calculatePhaseSummary(panel, panelId, loads, getPanelCircuitCount(panel));
   const volts = phaseVoltage(panel);
+  const betweenPoles = poleToPoleVoltage(panel);
   const rating = panelRating(panel);
+  /** What the 2-pole circuits draw on a phase beyond that phase's own VA over the volts to neutral. */
+  const lineToLineExtra = phase => (summary?.twoPole || []).reduce((sum, circuit) => {
+    if (!(phase in circuit)) return sum;
+    const total = Object.values(circuit).reduce((all, va) => all + va, 0);
+    return sum + twoPoleAmps(circuit[phase], total, volts, betweenPoles) - circuit[phase] / volts;
+  }, 0);
   const phases = (summary?.phases || []).map(phase => {
     const va = summary.totals[phase] || 0;
-    return { phase, va, amps: volts ? va / volts : null };
+    return { phase, va, amps: volts ? va / volts + lineToLineExtra(phase) : null };
   });
   const amps = phases.map(entry => entry.amps).filter(value => value !== null);
   const highest = phases.reduce((worst, entry) => (entry.amps !== null && (!worst || entry.amps > worst.amps) ? entry : worst), null);
   const average = amps.length ? amps.reduce((sum, value) => sum + value, 0) / amps.length : 0;
-  const breakers = breakerChecks(panel, panelId, loads, volts);
+  const breakers = breakerChecks(panel, panelId, loads, volts, betweenPoles);
   return {
-    system: getPanelSystem(panel), volts, rating, phases, highest, average,
+    system: getPanelSystem(panel), volts, lineToLine: Boolean(volts) && phases.some(entry => lineToLineExtra(entry.phase) > 0), rating, phases, highest, average,
     unevenPct: average > 0 && phases.length > 1 ? ((highest.amps - average) / average) * 100 : null,
     breakers, small: breakers.filter(check => check.small),
     unrated: breakers.filter(check => check.rating === null),
@@ -123,7 +149,7 @@ export function describePanel(loading, name) {
   const notes = [
     unplaced.length ? `${unplaced.map(entry => entry.tag).slice(0, 5).join(", ")}${unplaced.length > 5 ? ` and ${unplaced.length - 5} more` : ""} ${unplaced.length === 1 ? "is" : "are"} fed from this panel in the Load List and not on a circuit yet, so ${unplaced.length === 1 ? "it isn’t" : "they aren’t"} counted.` : "",
     ...disagreeing.slice(0, 3).map(entry => `${entry.tag} is on a circuit here, but the Load List feeds it from ${entry.source}.`),
-    loading.hasLoad && loading.volts ? "Amperes are the demand VA of each phase divided by the volts to neutral." : ""
+    loading.hasLoad && loading.volts ? `Amperes are the demand VA of each phase divided by the volts to neutral.${loading.lineToLine ? ` A 2-pole load draws its whole VA divided by the ${loading.system === "dc" ? "volts between the poles" : "line-to-line volts"} on both of its ${loading.system === "dc" ? "poles" : "phases"}.` : ""}` : ""
   ];
   const place = unplaced.length ? [{ label: unplaced.length === 1 ? "Place it on a circuit" : `Place ${unplaced.length} loads on circuits`, action: "place" }] : [];
   if (!loading.hasLoad) {
