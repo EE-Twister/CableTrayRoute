@@ -41,6 +41,7 @@ The largest browser entry points are orchestration layers. New domain, state, an
 | `src/pages/ductbankroute.js` | Calculation report as a Word document, with the drawing as an image | `src/ductbank-route/calcReportView.mjs` |
 | `src/pages/ductbankroute.js` | Cross-section drawing: earth context, sizes, cable packing and cable key order; the SVG | `src/ductbank-route/crossSectionModel.mjs`, `src/ductbank-route/crossSectionView.mjs` |
 | `src/pages/ductbankroute.js` | Heat map colours, scale and conduit temperatures over the drawing | `src/ductbank-route/heatMapView.mjs` |
+| `src/pages/ductbankroute.js` | Bill of materials settings, optional items and Excel sheets; the totals and table | `src/ductbank-route/bomModel.mjs`, `src/ductbank-route/bomView.mjs` |
 | `src/pages/cableschedule.js` | Spreadsheet I/O and print rendering | `src/cable-schedule/io.js`, `src/cable-schedule/printReport.js` |
 | `src/pages/cableschedule.js` | Raceway and panel selector option model | `src/cable-schedule/optionModel.js` |
 | `src/pages/cableschedule.js` | Template normalization, tag parsing, and schedule configuration | `src/cable-schedule/templateModel.js`, `src/cable-schedule/tagModel.js`, `src/cable-schedule/scheduleConfig.js` |
@@ -67,7 +68,7 @@ The original line counts are immutable baselines. The current budgets equal the 
 | `oneline.js` | 20,852 | 12,775 | 38.7% |
 | `analysis/tcc.js` | 11,308 | 4,306 | 61.9% |
 | `app.mjs` | 6,734 | 4,453 | 33.9% |
-| `src/pages/ductbankroute.js` | 5,377 | 3,862 | 28.2% |
+| `src/pages/ductbankroute.js` | 5,377 | 3,691 | 31.4% |
 | `src/pages/cableschedule.js` | 3,644 | 3,266 | 10.4% |
 | `src/pages/cathodicprotection.js` | 3,401 | 2,764 | 18.7% |
 | `src/panelSchedule.js` | 3,234 | 2,725 | 15.7% |

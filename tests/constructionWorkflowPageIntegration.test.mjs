@@ -12,8 +12,8 @@ const pullCardsScript = fs.readFileSync(
   new URL('../src/pages/pullcards.js', import.meta.url),
   'utf8'
 );
-const ductbankScript = fs.readFileSync(
-  new URL('../src/pages/ductbankroute.js', import.meta.url),
+const ductbankBomScript = fs.readFileSync(
+  new URL('../src/ductbank-route/bomView.mjs', import.meta.url),
   'utf8'
 );
 
@@ -31,6 +31,8 @@ test('pull cards imports the shared alert modal used by empty and error states',
 });
 
 test('ductbank BOM empty guidance reflects whether route geometry already exists', () => {
-  assert.match(ductbankScript, /const hasRouteLength=summary\.routeLengthFt > 0;/);
-  assert.match(ductbankScript, /Add at least one conduit to calculate the ductbank BOM\./);
+  assert.match(
+    ductbankBomScript,
+    /summary\.routeLengthFt > 0\s*\? 'Add at least one conduit to calculate the ductbank BOM\.'\s*: 'Enter a route length and add conduits to calculate the ductbank BOM\.'/
+  );
 });
