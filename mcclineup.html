@@ -163,31 +163,31 @@
               <input type="text" data-mcc-lineup-field="voltage" placeholder="e.g. 480V, 600V, 4160V">
             </label>
             <label>Horizontal Bus (A)
-              <input type="number" min="1" step="1" data-mcc-lineup-field="horizontalBusRatingA" placeholder="e.g. 1600">
+              <input type="number" min="1" step="any" data-mcc-lineup-field="horizontalBusRatingA" placeholder="e.g. 1600">
             </label>
             <label>Vertical Bus (A)
-              <input type="number" min="1" step="1" data-mcc-lineup-field="verticalBusRatingA" placeholder="e.g. 600">
+              <input type="number" min="1" step="any" data-mcc-lineup-field="verticalBusRatingA" placeholder="e.g. 600">
             </label>
             <label>Arrangement
               <input type="text" data-mcc-lineup-field="arrangement" placeholder="e.g. Front accessible, left-to-right">
             </label>
             <label>Unit Height (in)
-              <input data-base-unit="in" type="number" min="1" step="0.5" data-mcc-lineup-field="unitHeightIn" placeholder="6">
+              <input data-base-unit="in" type="number" min="1" step="any" data-mcc-lineup-field="unitHeightIn" placeholder="6">
             </label>
             <label>Section Height (in)
-              <input data-base-unit="in" type="number" min="12" step="0.5" data-mcc-lineup-field="sectionHeightIn" placeholder="90">
+              <input data-base-unit="in" type="number" min="12" step="any" data-mcc-lineup-field="sectionHeightIn" placeholder="90">
             </label>
             <label>Top Horizontal Wireway (in)
-              <input data-base-unit="in" type="number" min="0" step="0.5" data-mcc-lineup-field="topHorizontalWirewayHeightIn" placeholder="9">
+              <input data-base-unit="in" type="number" min="0" step="any" data-mcc-lineup-field="topHorizontalWirewayHeightIn" placeholder="9">
             </label>
             <label>Bottom Horizontal Wireway (in)
-              <input data-base-unit="in" type="number" min="0" step="0.5" data-mcc-lineup-field="bottomHorizontalWirewayHeightIn" placeholder="9">
+              <input data-base-unit="in" type="number" min="0" step="any" data-mcc-lineup-field="bottomHorizontalWirewayHeightIn" placeholder="9">
             </label>
             <label>Usable Bucket Stack (in)
-              <input data-base-unit="in" type="number" min="6" step="0.5" data-mcc-lineup-field="usableBucketHeightIn" placeholder="72">
+              <input data-base-unit="in" type="number" min="6" step="any" data-mcc-lineup-field="usableBucketHeightIn" placeholder="72">
             </label>
             <label>Section Depth (in)
-              <input data-base-unit="in" type="number" min="6" step="0.5" data-mcc-lineup-field="sectionDepthIn" placeholder="20">
+              <input data-base-unit="in" type="number" min="6" step="any" data-mcc-lineup-field="sectionDepthIn" placeholder="20">
             </label>
           </div>
 
@@ -202,7 +202,7 @@
                 <input type="number" min="2" max="5" step="1" data-mcc-system-field="wires" placeholder="e.g. 3 or 4">
               </label>
               <label>Frequency (Hz)
-                <input type="number" min="1" step="1" data-mcc-system-field="frequencyHz" placeholder="e.g. 60">
+                <input type="number" min="1" step="any" data-mcc-system-field="frequencyHz" placeholder="e.g. 60">
               </label>
               <label>Grounding Configuration
                 <input type="text" data-mcc-system-field="groundingConfiguration" placeholder="e.g. Solidly grounded wye">
@@ -211,7 +211,7 @@
                 <input type="text" data-mcc-system-field="neutralRequirement" placeholder="e.g. No neutral, or full-rated neutral">
               </label>
               <label>Available Fault Current (kA rms sym.)
-                <input type="number" min="0" step="0.01" data-mcc-system-field="availableFaultCurrentKa">
+                <input type="number" min="0" step="any" data-mcc-system-field="availableFaultCurrentKa">
               </label>
               <label>Fault-Current Method
                 <input type="text" data-mcc-system-field="faultCurrentMethod" placeholder="e.g. ANSI or IEC 60909">
@@ -277,7 +277,7 @@
                 <input type="text" data-mcc-spec-field="busPlatingOther">
               </label>
               <label>Short-Circuit Rating (kA)
-                <input type="number" min="0" step="1" data-mcc-spec-field="shortCircuitRatingKa">
+                <input type="number" min="0" step="any" data-mcc-spec-field="shortCircuitRatingKa">
               </label>
               <label>Incoming Line Power
                 <select data-mcc-spec-field="incomingLinePower"></select>
@@ -387,22 +387,22 @@
                 </select>
               </label>
               <label>Front Working Clearance (in)
-                <input data-base-unit="in" type="number" min="0" step="1" data-mcc-installation-field="frontWorkingClearanceIn">
+                <input data-base-unit="in" type="number" min="0" step="any" data-mcc-installation-field="frontWorkingClearanceIn">
               </label>
               <label>Rear Working Clearance (in)
-                <input data-base-unit="in" type="number" min="0" step="1" data-mcc-installation-field="rearWorkingClearanceIn">
+                <input data-base-unit="in" type="number" min="0" step="any" data-mcc-installation-field="rearWorkingClearanceIn">
               </label>
               <label class="mcc-spec-notes">Shipping Split Requirements
                 <textarea rows="3" data-mcc-installation-field="shippingSplitRequirements"></textarea>
               </label>
               <label>Maximum Shipping Width (in)
-                <input data-base-unit="in" type="number" min="0" step="1" data-mcc-installation-field="maxShippingWidthIn">
+                <input data-base-unit="in" type="number" min="0" step="any" data-mcc-installation-field="maxShippingWidthIn">
               </label>
               <label>Maximum Shipping Height (in)
-                <input data-base-unit="in" type="number" min="0" step="1" data-mcc-installation-field="maxShippingHeightIn">
+                <input data-base-unit="in" type="number" min="0" step="any" data-mcc-installation-field="maxShippingHeightIn">
               </label>
               <label>Maximum Shipping Depth (in)
-                <input data-base-unit="in" type="number" min="0" step="1" data-mcc-installation-field="maxShippingDepthIn">
+                <input data-base-unit="in" type="number" min="0" step="any" data-mcc-installation-field="maxShippingDepthIn">
               </label>
               <label class="mcc-spec-notes">Building-Entry Restrictions
                 <textarea rows="3" data-mcc-installation-field="buildingEntryRestrictions"></textarea>
@@ -415,7 +415,7 @@
                 </select>
               </label>
               <label>Housekeeping Pad Height (in)
-                <input data-base-unit="in" type="number" min="0" step="0.5" data-mcc-installation-field="housekeepingPadHeightIn">
+                <input data-base-unit="in" type="number" min="0" step="any" data-mcc-installation-field="housekeepingPadHeightIn">
               </label>
               <label class="mcc-spec-notes">Anchorage Requirements
                 <textarea rows="3" data-mcc-installation-field="anchorageRequirements"></textarea>
@@ -424,13 +424,13 @@
                 <textarea rows="3" data-mcc-installation-field="floorOpeningRequirements"></textarea>
               </label>
               <label>Site Altitude (ft)
-                <input data-base-unit="ft" type="number" min="0" step="1" data-mcc-installation-field="altitudeFt">
+                <input data-base-unit="ft" type="number" min="0" step="any" data-mcc-installation-field="altitudeFt">
               </label>
               <label>Minimum Ambient (°C)
-                <input type="number" step="1" data-mcc-installation-field="minAmbientTempC">
+                <input type="number" step="any" data-mcc-installation-field="minAmbientTempC">
               </label>
               <label>Maximum Ambient (°C)
-                <input type="number" step="1" data-mcc-installation-field="maxAmbientTempC">
+                <input type="number" step="any" data-mcc-installation-field="maxAmbientTempC">
               </label>
               <label>Environmental Classification
                 <input type="text" data-mcc-installation-field="environmentClassification" placeholder="e.g. Indoor, dry, non-corrosive">

@@ -192,9 +192,9 @@ document.addEventListener('DOMContentLoaded', () => {
     tr.innerHTML = `
       <td><input type="text" class="load-label" value="${escHtml(String(label))}"
           placeholder="Load description" aria-label="Load label"></td>
-      <td><input type="number" class="load-kw" min="0" step="0.1"
+      <td><input type="number" class="load-kw" min="0" step="any"
           value="${escHtml(String(kw))}" required aria-label="Load kW"></td>
-      <td><input type="number" class="load-df" min="0" max="1" step="0.01"
+      <td><input type="number" class="load-df" min="0" max="1" step="any"
           value="${escHtml(String(demandFactor))}" aria-label="Demand factor"></td>
       <td><button type="button" class="remove-load-btn btn-icon"
           aria-label="Remove row" title="Remove row">×</button></td>`;

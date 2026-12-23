@@ -613,10 +613,10 @@ function renderSections(lineup) {
           <input type="text" data-section-field="name" value="${escapeXml(section.name)}">
         </label>
         <label>Width (in)
-          <input type="number" data-base-unit="in" step="0.5" min="6" data-section-field="widthIn" value="${escapeXml(formatNumber(section.widthIn))}">
+          <input type="number" data-base-unit="in" step="any" min="6" data-section-field="widthIn" value="${escapeXml(formatNumber(section.widthIn))}">
         </label>
         <label>Vertical Wireway (in)
-          <input type="number" data-base-unit="in" step="0.5" min="0" data-section-field="verticalWirewayWidthIn" value="${escapeXml(formatNumber(section.verticalWirewayWidthIn))}">
+          <input type="number" data-base-unit="in" step="any" min="0" data-section-field="verticalWirewayWidthIn" value="${escapeXml(formatNumber(section.verticalWirewayWidthIn))}">
         </label>
         <div class="mcc-section-editor__actions">
           <button class="btn" type="button" data-section-action="add-bucket">Add Bucket</button>
@@ -653,15 +653,15 @@ function renderSections(lineup) {
                 <td><input type="text" data-bucket-field="equipmentTag" value="${escapeXml(bucket.equipmentTag)}"></td>
                 <td><input type="text" data-bucket-field="equipmentDescription" value="${escapeXml(bucket.equipmentDescription)}"></td>
                 <td><select data-bucket-field="type">${bucketTypeOptionList(bucket)}</select></td>
-                <td><input type="number" step="0.25" min="0.25" data-bucket-field="sizeUnits" value="${escapeXml(formatNumber(bucket.sizeUnits))}"></td>
-                <td><input type="number" step="0.5" min="1" data-bucket-field="heightIn" value="${escapeXml(formatNumber(bucket.heightIn))}"></td>
+                <td><input type="number" step="any" min="0.25" data-bucket-field="sizeUnits" value="${escapeXml(formatNumber(bucket.sizeUnits))}"></td>
+                <td><input type="number" step="any" min="1" data-bucket-field="heightIn" value="${escapeXml(formatNumber(bucket.heightIn))}"></td>
                 <td><input type="text" data-bucket-field="hp" value="${escapeXml(bucket.hp)}"></td>
                 <td><input type="text" data-bucket-field="breakerA" value="${escapeXml(bucket.breakerA)}" placeholder="100AT/250AF" title="Enter trip/frame as 100AT/250AF. A lone number is treated as trip amps only."></td>
                 <td><select data-bucket-field="starterType"${bucket.type === 'starter' ? '' : ' disabled'}>${starterTypeOptionList(bucket.starterType)}</select></td>
                 <td><select data-bucket-field="controlScheme"${['starter', 'vfd'].includes(bucket.type) ? '' : ' disabled'} title="Operator control arrangement; choices follow the unit and starter type.">${controlSchemeOptionList(bucket)}</select></td>
                 <td><input type="text" data-bucket-field="starterSize" value="${escapeXml(bucket.starterSize)}"></td>
                 <td class="mcc-bucket-check-cell"><input type="checkbox" data-bucket-field="motorSpaceHeaterRequired"${bucket.motorSpaceHeaterRequired ? ' checked' : ''} aria-label="Motor space heater feed required"></td>
-                <td><input type="number" min="0" step="1" data-bucket-field="motorSpaceHeaterVa" value="${escapeXml(bucket.motorSpaceHeaterVa)}"${bucket.motorSpaceHeaterRequired ? '' : ' disabled'}></td>
+                <td><input type="number" min="0" step="any" data-bucket-field="motorSpaceHeaterVa" value="${escapeXml(bucket.motorSpaceHeaterVa)}"${bucket.motorSpaceHeaterRequired ? '' : ' disabled'}></td>
                 <td><input type="text" data-bucket-field="notes" value="${escapeXml(bucket.notes)}"></td>
                 <td class="mcc-bucket-actions">
                   <span class="btn mcc-bucket-icon-btn mcc-bucket-drag-handle" role="button" tabindex="0" data-bucket-drag-handle aria-label="${state.pendingBucketMove && !pendingBucketMoveMatches(sectionIndex, bucketIndex) ? 'Place bucket here' : 'Drag bucket to reorder'}" title="${state.pendingBucketMove && !pendingBucketMoveMatches(sectionIndex, bucketIndex) ? 'Place bucket here' : 'Drag bucket to reorder'}">${state.pendingBucketMove && !pendingBucketMoveMatches(sectionIndex, bucketIndex) ? iconMarkup('icons/toolbar/validate.svg', 'Place bucket here') : iconMarkup('icons/toolbar/hand.svg', 'Drag bucket to reorder')}</span>

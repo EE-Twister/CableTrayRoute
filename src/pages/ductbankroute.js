@@ -4403,7 +4403,7 @@ function ductbankBomSpecificationCell(row){
    </select>
   </label>
   <label>Allowance (%)
-   <input type="number" min="0" step="0.5" value="${escapeHtml(ductbankBomOptionState.groundWireWastePct)}" data-bom-option-input="groundWireWastePct" aria-label="Ground wire allowance percent" ${disabled}>
+   <input type="number" min="0" step="any" value="${escapeHtml(ductbankBomOptionState.groundWireWastePct)}" data-bom-option-input="groundWireWastePct" aria-label="Ground wire allowance percent" ${disabled}>
   </label>
  </div>`;
 }

@@ -91,7 +91,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return `<tr class="equip-row">
       <td><input type="text" class="e-tag" value="${escapeHtml(String(e.tag ?? ''))}" aria-label="Equipment tag" placeholder="TX-1"></td>
       <td><select class="e-type" aria-label="Equipment type">${opts}</select></td>
-      <td><input type="number" class="e-kv" value="${e.voltageKv > 0 ? e.voltageKv : ''}" step="any" min="0" aria-label="Voltage in kV"></td>
+      <td><input type="number" class="e-kv" step="any" min="0" value="${e.voltageKv > 0 ? e.voltageKv : ''}" aria-label="Voltage in kV"></td>
       <td><button type="button" class="btn btn-small remove-row" aria-label="Remove ${escapeHtml(String(e.tag || 'this item'))}">✕</button></td>
     </tr>`;
   }

@@ -226,14 +226,14 @@ document.addEventListener('DOMContentLoaded', () => {
         <td>${registerInput(record, 'quote_number')}</td>
         <td>${registerInput(record, 'quote_date', 'date')}</td>
         <td>${registerInput(record, 'need_by_date', 'date')}</td>
-        <td>${registerInput(record, 'lead_time_weeks', 'number', 'min="0" step="0.5"')}</td>
+        <td>${registerInput(record, 'lead_time_weeks', 'number', 'min="0" step="any"')}</td>
         <td>${registerInput(record, 'po_number')}</td>
         <td>${registerInput(record, 'po_date', 'date')}</td>
         <td><select data-register-field="status" aria-label="${escAttr(`status for ${label}`)}">${statusOptions}</select></td>
         <td>${registerInput(record, 'promised_delivery_date', 'date')}</td>
         <td>${registerInput(record, 'actual_delivery_date', 'date')}</td>
-        <td>${registerInput(record, 'ordered_quantity_ft', 'number', 'min="0" step="1"')}</td>
-        <td>${registerInput(record, 'received_quantity_ft', 'number', 'min="0" step="1"')}</td>
+        <td>${registerInput(record, 'ordered_quantity_ft', 'number', 'min="0" step="any"')}</td>
+        <td>${registerInput(record, 'received_quantity_ft', 'number', 'min="0" step="any"')}</td>
         <td>${registerInput(record, 'received_date', 'date')}</td>
         <td>${registerInput(record, 'notes')}</td>
       </tr>`;

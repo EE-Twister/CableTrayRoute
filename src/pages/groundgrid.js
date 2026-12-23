@@ -807,8 +807,8 @@ document.addEventListener('DOMContentLoaded', () => {
     tbody.innerHTML = soilMeasurements.map((m, i) => `
       <tr data-row="${i}">
         <td>${i + 1}</td>
-        <td><input type="number" class="sm-a" step="0.5" min="0.1" value="${m.a}" aria-label="Electrode spacing row ${i+1}"></td>
-        <td><input type="number" class="sm-rho" step="1" min="1" value="${m.rhoA}" aria-label="Apparent resistivity row ${i+1}"></td>
+        <td><input type="number" class="sm-a" step="any" min="0.1" value="${m.a}" aria-label="Electrode spacing row ${i+1}"></td>
+        <td><input type="number" class="sm-rho" step="any" min="1" value="${m.rhoA}" aria-label="Apparent resistivity row ${i+1}"></td>
         <td><button type="button" class="sm-del btn btn--small" aria-label="Delete row ${i+1}">×</button></td>
       </tr>`).join('');
 
@@ -974,8 +974,8 @@ document.addEventListener('DOMContentLoaded', () => {
     tbody.innerHTML = polygonVertices.map((v, i) => `
       <tr data-vrow="${i}">
         <td>${i + 1}</td>
-        <td><input type="number" class="pv-x" step="1" value="${v.x}" aria-label="X vertex ${i+1}"></td>
-        <td><input type="number" class="pv-y" step="1" value="${v.y}" aria-label="Y vertex ${i+1}"></td>
+        <td><input type="number" class="pv-x" step="any" value="${v.x}" aria-label="X vertex ${i+1}"></td>
+        <td><input type="number" class="pv-y" step="any" value="${v.y}" aria-label="Y vertex ${i+1}"></td>
         <td><button type="button" class="pv-del btn btn--small" aria-label="Delete vertex ${i+1}">×</button></td>
       </tr>`).join('');
 

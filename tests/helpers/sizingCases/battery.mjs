@@ -15,6 +15,7 @@ export default {
       const page = await openPage('battery');
       assert.equal(page.document.querySelector('.project-input-panel'), null, 'no box about project data without a project');
       assert.equal(page.byId('battery-loads').hidden, true);
+      assert.equal(page.document.querySelector('.study-review-panel').closest('[hidden]') !== null, true, 'nobody reviews a page without a project');
       assert.equal(page.document.querySelector('.site-strip'), null, 'the site has no temperature for the battery room');
       assert.match(page.tag('ambient-temp-c'), /^Default/);
       assert.equal(page.tag('system-label'), '', 'an empty optional label is no warning');
@@ -41,6 +42,8 @@ export default {
     title: 'Battery Sizing takes its loads from the Load List, and only the ticked ones',
     async run() {
       const page = await openPage('battery', store => { store.setLoads(LOADS); store.updateSiteData({ ambientMinC: -10 }); });
+      const review = page.document.querySelector('.study-review-panel');
+      assert.deepEqual([review.closest('[hidden]') !== null, review.hasAttribute('open')], [false, false], 'the review form is there, folded');
       assert.equal(page.byId('avg-load-kw').value, '100');
       assert.match(page.tag('avg-load-kw'), /From Load List \(3 loads\)/);
       assert.equal(page.byId('ambient-temp-c').value, '25', 'the site\'s winter low of -10 °C is outdoor air');

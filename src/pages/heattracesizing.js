@@ -416,7 +416,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
         <div class="field-row">
           <label>Eq. length each (ft)</label>
-          <input type="number" min="0" step="0.5" value="${escHtml(lengthEach)}" aria-label="Equivalent length each (ft)" data-base-unit="ft" data-component-length>
+          <input type="number" min="0" step="any" value="${escHtml(lengthEach)}" aria-label="Equivalent length each (ft)" data-base-unit="ft" data-component-length>
         </div>
         <div class="field-row">
           <label>Label / note</label>
