@@ -225,7 +225,7 @@ export function getAvailableSections({
  * Build a normalized cover sheet data object from user-entered fields.
  *
  * @param {object} fields
- * @returns {{ projectName, client, engineer, license, date, revisionNumber, notes }}
+ * @returns {{ projectName, projectNumber, client, site, location, engineer, license, date, revisionNumber, notes }}
  */
 export function buildCoverSheet(fields = {}) {
   return {
