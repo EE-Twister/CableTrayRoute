@@ -353,7 +353,7 @@ export const PAGE_HELP = Object.freeze({
     means: 'A negative margin is equipment that is not rated for its place. Incomplete means that a rating or a result is missing, so it is not a pass.'
   },
   'bessHazard.html': {
-    enter: 'Capacity, chemistry and arrangement of the batteries, the room, the vent, and the distance to each exposure.',
+    enter: 'Capacity, chemistry and arrangement of the batteries, the room, the vent, and what stands nearby with its distance.',
     get: 'Distances that need review, an estimate of how a cell failure spreads and a first vent area.',
     means: 'These are triggers for review and not code clearances. The UL 9540A test report and the adopted fire code decide.'
   },
@@ -368,28 +368,28 @@ export const PAGE_HELP = Object.freeze({
     means: 'The lightning margin should be 20 percent or more. If it is lower, choose an arrester with a lower residual voltage or move it closer to the equipment.'
   },
   'lighting.html': {
-    enter: 'Room size, mounting height, reflectances, number of luminaires, lumens and the light loss factor. Add an IES file for a point check.',
-    get: 'Average maintained light on the floor and, with an IES file, the lowest point.',
-    means: 'NFPA 101 asks for an average of 1 fc and at least 0.1 fc at any point when the lights start on battery. Without an IES file the lowest point is not checked.'
+    enter: 'Room size, mounting height, reflectances, number of luminaires, lumens and the light loss factor. Add the IES file of the luminaire if you have it.',
+    get: 'Average light on the floor, a map of the light, and the darkest point. Without an IES file the darkest point is an estimate.',
+    means: 'NFPA 101 asks for an average of 1 fc and at least 0.1 fc at any point when the lights start on emergency power. An estimate is never a pass.'
   },
   'groundgrid.html': {
-    enter: 'Soil resistivity from a Wenner test, the size of the grid, its conductors and rods, the grid current, the clearing time and the surface rock.',
-    get: 'Grid resistance, ground potential rise, and touch and step voltages with their tolerable limits.',
+    enter: 'Soil resistivity from a Wenner test, the size of the grid, its conductors and rods, and the surface rock. Pick the place of the earth fault to take its current and clearing time from the project, or type them.',
+    get: 'Touch and step voltage against their limits, the rise of the whole grid, and a map with the voltage in colors.',
     means: 'Touch and step voltage must both be below the limit. If touch voltage fails, put conductors closer together or add rods at the edge. Crushed rock raises the limit.'
   },
   'lightningprotection.html': {
     enter: 'Flash density for the site, the size and use of the structure, and the air terminals or mast. The surge arrester is optional.',
-    get: 'Expected strikes per year against what is tolerable, the protection level and what the terminals cover.',
-    means: 'More strikes than tolerable means that protection is needed. An area outside the coverage can be hit, so move or add terminals there.'
+    get: 'How often lightning strikes against what you accept, the protection level, what the terminals cover and a list of parts.',
+    means: 'The layout can pass while the risk target is not met. Then add bonding and surge protection. An area outside the coverage can be hit, so move or add terminals there.'
   },
   'cathodicprotection.html': {
     enter: 'Soil resistivity and pH, the pipe or tank surface, the coating, the design life and the kind of anodes.',
-    get: 'The current that is needed, the number and mass of anodes or the rectifier rating, and a layout.',
-    means: 'This is a preliminary size. Whether the structure is protected is shown only by potentials measured in the field, which you can add as evidence.'
+    get: 'The current that is needed, whether the anodes last long enough, and where along the pipe the protection falls short.',
+    means: 'Enough anode in total does not mean enough everywhere, so look at the stretches that fall short. Only potentials measured in the field show that the structure is protected.'
   },
   'dissimilarmetals.html': {
     enter: 'The two metals, the environment, how often the joint is wet, both exposed areas and how well they are isolated.',
-    get: 'The driving voltage between the metals, a relative risk and what lowers it.',
+    get: 'Which metal corrodes first, how long the allowance lasts by estimate, and how much each kind of isolation adds.',
     means: 'A small anode beside a large cathode is the worst case. The risk ranks one joint against another and does not predict a corrosion rate.'
   },
   'autosize.html': {
@@ -445,7 +445,7 @@ export const PAGE_HELP = Object.freeze({
   },
   'cybercompliance.html': {
     enter: 'Each networked device with its class, zone, firmware, protocols, remote access and the evidence you hold.',
-    get: 'A matrix of NERC CIP and IEC 62443 controls with what is missing for each device.',
+    get: 'A table of your devices against the NERC CIP and IEC 62443 rules, with what is recorded and what is missing.',
     means: 'It finds gaps in evidence. The asset owner decides which rules apply and accepts the evidence.'
   },
   'fieldview.html': {

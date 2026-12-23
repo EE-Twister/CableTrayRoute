@@ -6,9 +6,11 @@
 
 The Egress Lighting study calculates average maintained illuminance using the lumen method and checks NFPA 101 §7.9.2.1 egress compliance requirements for emergency lighting systems.
 
-When an IES photometric file and fixture positions are provided, the tool also performs a point-by-point illuminance grid calculation using the cosine-cube method and displays a pseudo-colour isolux map.
+The answer comes first: average light and darkest point against their limits, and where the darkest point is. A map of the floor and a line along the path show where a luminaire has to move. Both limits are marked.
 
-The page includes a live sample layout preview that scales the room from the entered length and width, places luminaires from the entered fixture coordinates when available, and otherwise shows an auto-spaced layout based on the number of luminaires. The preview also shows the egress path, room dimensions, and a height reference for ceiling, mounting, and workplane elevations.
+With an IES file of the luminaire the light at each point is worked out with the cosine-cube method. Without one the page estimates it, see below.
+
+The drawing beside the inputs shows the room from above and from the side. Luminaires stand where they are entered, and evenly spaced otherwise. The page follows Settings > Units (feet and footcandles, or metres and lux). The CSV file stays in feet and footcandles.
 
 ## Standards
 
@@ -43,7 +45,7 @@ where H_c = fixture mounting height − workplane height.
 
 ## Point-by-Point Grid
 
-When fixture positions and an IES LM-63 photometric file are provided, the tool calculates a 10×10 workplane illuminance grid using:
+With an IES LM-63 file the tool calculates the light at a grid of points using:
 
 ```
 E = I(θ) × cos(θ) / D²   [fc]
@@ -65,13 +67,17 @@ Per NFPA 101-2021 §7.9.2.1, emergency egress lighting must provide:
 
 The minimum and uniformity checks require a point-by-point grid (IES file + fixture positions). Without one the egress result is **Incomplete**, never Pass, because a room average hides the dark end of a corridor. Egress illuminance is measured at the floor, so set the workplane height to 0 ft for an egress check; the study warns when it is raised. The point-by-point grid applies the light loss factor to the candela values and counts direct light only. Its points are 2 ft apart or closer in rooms up to 100 ft long (50 points per side at most). A summary of the same limits from the IBC and NFPA 101 is in [Consulting-Specifying Engineer](https://www.csemag.com/articles/emergency-lighting-whats-required-and-how-its-designed/).
 
+## Estimate without an IES file
+
+Without the file the page uses an evenly diffuse luminaire (Lambert's cosine law): I(θ) = Φ / π × cos θ, with Φ the lumens per luminaire. It counts direct light only and applies the light loss factor. The result is marked as an estimate everywhere. It can say that a path is likely too dark, but it never makes a pass: the egress result stays **Incomplete** until an IES file is loaded.
+
 ## IES files with absolute photometry
 
-LED luminaire files often give lumens per lamp as -1 (absolute photometry). The loaded luminaire output is then found by integrating the candela data over the angles in the file (zonal method), so the lumens-per-luminaire field is filled in correctly.
+LED luminaire files often give lumens per lamp as -1 (absolute photometry). The loaded luminaire output is then found by integrating the candela data over the angles in the file (zonal method), so the lumens-per-luminaire field is filled in correctly. If another number was typed there, the page shows both and offers to use the one in the file.
 
-## Sample Layout Preview
+## Positions
 
-The layout preview is intended as a quick visual check of the user's input parameters. In lumen-method-only mode, fixture positions are generated from the room aspect ratio and luminaire count so a corridor produces a centerline row while wider rooms produce multiple rows. After an IES file is loaded and fixture coordinates are entered, the same preview switches to those explicit coordinates and flags positions that fall outside the room boundary.
+Without entered positions the luminaires are spaced evenly from the shape of the room and their number. "Start from the even spacing" fills in those positions so that you can move them. A luminaire outside the room is pointed out while you type.
 
 ## CU Table
 

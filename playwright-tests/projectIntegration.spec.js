@@ -219,7 +219,8 @@ test.describe('shared project data integration', () => {
     await expect(page.locator('#chemistry')).toHaveValue('lead-acid');
     await expect(page.locator('#cells-per-module')).toHaveValue('12');
     await expect(page.locator('#modules-per-rack')).toHaveValue('40');
-    await expect(page.locator('#ambient-c')).toHaveValue('46');
+    // 46 °C, shown in the browser's US units.
+    await expect(page.locator('#ambient-c')).toHaveValue('114.8');
 
     await page.goto(pageUrl('insulationcoordination.html'));
     await expect(page.getByRole('combobox', { name: 'Insulation coordination project scope' })).toContainText('MCC-101');

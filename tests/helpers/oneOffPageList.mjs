@@ -29,7 +29,7 @@ export const PAGES = {
     start: page => { page.byId('add-load-btn').click(); rows(page, '.load-kw', ['250', '80']); }
   },
   harmonics: { press: '#fs-run-btn', key: 'harmonicScan' },
-  hazareaclassification: { press: '#run-study-btn', key: 'hazAreaClassification' },
+  hazareaclassification: { press: '#run-study-btn', key: 'hazAreaClassification', start: page => page.byId('haz-example-btn').click() },
   heattracesizing: { press: '#heat-trace-form', key: 'heatTraceSizing' },
   ibr: { press: '#bess-form', key: 'ibr', start: page => page.byId('btn-bess').click() },
   iec60287: { press: '#iec60287-form', key: 'iec60287' },

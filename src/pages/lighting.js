@@ -1,15 +1,31 @@
 import {
   runLightingStudy,
   parseIES,
-  generateDefaultFixtureLayout,
-  indexedToArray,
-  MAX_LIGHTING_FIXTURE_LAYOUT_COUNT,
 } from '../../analysis/lighting.mjs';
 import { getStudies, getStudyAssessments, captureStudyRunContext } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
 import { studyLifecycleMetadataRows } from '../../analysis/studyExportMetadata.mjs';
+import { describeStudyAnswer } from '../../analysis/studyAnswers.mjs';
+import '../../analysis/answers/equipment.mjs';
+import { egressStatus } from '../../analysis/answers/lightingAnswer.mjs';
+import { countOf, nothingChecked } from '../../analysis/answerModel.mjs';
+import { renderAnswer } from '../components/answerStrip.mjs';
+import { statusBadgeHtml } from '../components/resultViz.mjs';
+import { clearFieldMessages, showFieldMessages } from '../components/fieldMessage.js';
+import { createInputSketch } from '../components/inputSketch.mjs';
+import { mountChart } from '../components/chartKit.mjs';
+import { drawAtWidth, toMarkup } from '../components/svgKit.mjs';
+import { drawLightingRoom, placedLuminaires } from '../safety/lightingSketch.mjs';
+import { lightAlongPath, lightMapNode } from '../safety/lightLevels.mjs';
+import { measured, sayMeasure } from '../safety/measureField.mjs';
+import { inUnits, measure, onUnitsChange, unitLabel } from '../units/unitLayer.mjs';
+
+const EGRESS_WORDS = { pass: ['pass', 'Pass'], fail: ['fail', 'Fail'], incomplete: ['warn', 'Incomplete'] };
+
+/** The study names its inputs in its own words. Each message goes under the field it is about. */
+const FIELD_OF_ERROR = [[/room length/i, 'room-length'], [/room width/i, 'room-width'], [/mounting/i, 'mounting-height'], [/number of fixtures/i, 'num-fixtures'], [/lumens/i, 'lumens-per-fixture'], [/LLF/, 'llf']];
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -25,23 +41,37 @@ document.addEventListener('DOMContentLoaded', () => {
   const iesStatus    = document.getElementById('ies-status');
   const fixPosSect   = document.getElementById('fixture-positions-section');
   const addFixBtn    = document.getElementById('add-fixture-btn');
-  const layoutPreview = document.getElementById('lighting-layout-preview');
-  const layoutSummary = document.getElementById('lighting-layout-summary');
   const layoutStats   = document.getElementById('lighting-layout-stats');
 
   let iesData = null; // parsed IES result
 
-  const EGRESS_STATUS = {
-    pass: { label: 'Pass', mark: '✓', badge: 'fill-ok', stat: 'lighting-layout-stat--pass' },
-    fail: { label: 'Fail', mark: '✗', badge: 'fill-over', stat: 'lighting-layout-stat--fail' },
-    incomplete: { label: 'Incomplete', mark: '!', badge: 'fill-warn', stat: '' },
-  };
+  let iesFileName = null;
+  let lastResult = null;
+  let mapSize = null;
+
+  const sketch = createInputSketch({
+    host: document.getElementById('lighting-sketch'), title: 'The room and its luminaires',
+    fields: {
+      length: measured('#room-length', 'Room length', 'ft', { min: 0.1 }), width: measured('#room-width', 'Room width', 'ft', { min: 0.1 }),
+      ceiling: measured('#ceiling-height', 'Ceiling height', 'ft'), mounting: measured('#mounting-height', 'Mounting height', 'ft'), plane: measured('#workplane-height', 'Workplane height', 'ft'),
+      count: { input: '#num-fixtures', label: 'Number of luminaires' },
+      // Not a field: it makes the drawing follow the positions that are entered by hand.
+      placed: { label: 'Positions', choice: true, optional: true, get value() { return JSON.stringify(readFixturePositions()); } },
+    },
+    draw: drawLightingRoom({ positions: readFixturePositions }),
+  });
 
   calculateBtn.addEventListener('click', calculate);
   exportBtn.addEventListener('click', exportCsv);
   iesFileInput.addEventListener('change', loadIES);
-  addFixBtn.addEventListener('click', addFixtureRow);
-  document.getElementById('fixture-positions-list').addEventListener('input', renderLayoutPreviewFromInputs);
+  addFixBtn.addEventListener('click', () => { addFixtureRow(); renderLayoutStats(); });
+  document.getElementById('fill-fixtures-btn').addEventListener('click', () => {
+    const { roomLengthFt, roomWidthFt, numFixtures } = readInputs();
+    if (!(roomLengthFt > 0 && roomWidthFt > 0 && numFixtures >= 1)) return;
+    restoreFixturePositions(placedLuminaires(roomLengthFt, roomWidthFt, numFixtures).positions);
+    document.getElementById('fixture-positions-list').dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  document.getElementById('fixture-positions-list').addEventListener('input', renderLayoutStats);
   [
     'room-label',
     'room-length',
@@ -57,28 +87,52 @@ document.addEventListener('DOMContentLoaded', () => {
   ].forEach((id) => {
     const control = document.getElementById(id);
     if (!control) return;
-    control.addEventListener('input', renderLayoutPreviewFromInputs);
-    control.addEventListener('change', renderLayoutPreviewFromInputs);
+    control.addEventListener('input', renderLayoutStats);
+    control.addEventListener('change', renderLayoutStats);
   });
 
   // Restore previously saved state
   const saved = getStudies().lighting;
   if (saved && saved._inputs) {
     restoreInputs(saved._inputs);
+    restoreFixturePositions(saved._inputs.fixturePositions || []);
     if (saved._iesData) {
       iesData = saved._iesData;
-      iesStatus.textContent = `Loaded: ${saved._iesFileName || 'fixture.ies'} — ${iesData.totalLumens.toFixed(0)} lm`;
-      fixPosSect.hidden = false;
-      restoreFixturePositions(saved._inputs.fixturePositions || []);
+      iesFileName = saved._iesFileName || 'fixture.ies';
+      sayIes();
     }
     renderResults(saved);
-    exportBtn.disabled = false;
+    exportBtn.disabled = !saved.valid;
   }
-  renderLayoutPreviewFromInputs(saved?.valid ? saved : null);
+  renderLayoutStats();
+  document.getElementById('lumens-per-fixture').addEventListener('input', sayIes);
+  onUnitsChange(() => {
+    renderLayoutStats();
+    if (lastResult) drawLight(lastResult);
+  });
 
   // -------------------------------------------------------------------
   // IES file loading
   // -------------------------------------------------------------------
+
+  /** What the file gives, and a way to take its lumens over when the field says something else. */
+  function sayIes(problem = '') {
+    if (typeof problem === 'string' && problem) { iesStatus.textContent = problem; return; }
+    if (!iesData) { iesStatus.textContent = 'No file loaded'; return; }
+    const lumens = Math.round(iesData.totalLumens);
+    const field = document.getElementById('lumens-per-fixture');
+    iesStatus.textContent = `Loaded ${iesFileName}: ${lumens} lm${iesData.inputWatts ? `, ${iesData.inputWatts} W` : ''}. `;
+    if (Math.abs(Number(field.value) - lumens) <= lumens * 0.01) return;
+    const take = document.createElement('button');
+    take.type = 'button';
+    take.className = 'btn';
+    take.textContent = `Use ${lumens} lm`;
+    take.addEventListener('click', () => {
+      field.value = lumens;
+      ['input', 'change'].forEach(type => field.dispatchEvent(new Event(type, { bubbles: true })));
+    });
+    iesStatus.append(`The average uses the ${field.value || 'blank'} lm typed above. `, take);
+  }
 
   function loadIES() {
     const file = iesFileInput.files[0];
@@ -87,24 +141,20 @@ document.addEventListener('DOMContentLoaded', () => {
     reader.onload = (e) => {
       try {
         iesData = parseIES(e.target.result);
-        iesStatus.textContent = `Loaded: ${escapeHtml(file.name)} — ${iesData.totalLumens.toFixed(0)} lm initial, ${iesData.inputWatts} W`;
-        // Pre-fill lumens from IES if field is at its default
-        const lmEl = document.getElementById('lumens-per-fixture');
-        if (lmEl && parseFloat(lmEl.value) === 1600) {
-          lmEl.value = Math.round(iesData.totalLumens);
-        }
-        fixPosSect.hidden = false;
-        // Add default fixture row if none exist
-        if (document.querySelectorAll('.fixture-pos-row').length === 0) {
-          addFixtureRow();
-        }
-        renderLayoutPreviewFromInputs();
+        iesFileName = file.name;
+        // The number the page starts with was typed by nobody, so the file's own takes its place.
+        const lumens = document.getElementById('lumens-per-fixture');
+        if (lumens.value === lumens.defaultValue) lumens.value = Math.round(iesData.totalLumens);
+        // The file is only of use with positions, and the drawing already shows some.
+        if (!readFixturePositions().length) document.getElementById('fill-fixtures-btn').click();
+        fixPosSect.open = true;
+        sayIes();
       } catch (err) {
         iesData = null;
-        iesStatus.textContent = `Parse error: ${escapeHtml(err.message)}`;
-        fixPosSect.hidden = true;
-        renderLayoutPreviewFromInputs();
+        iesFileName = null;
+        sayIes(`This file can't be read: ${err.message}`);
       }
+      renderLayoutStats();
     };
     reader.readAsText(file);
   }
@@ -120,20 +170,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const idx = list.children.length + 1;
     row.innerHTML = `
       <label>Fixture ${idx} X (ft)
-        <input type="number" class="fix-x" value="${escapeHtml(String(x))}" min="0" step="0.5" aria-label="Fixture ${idx} X position">
+        <input type="number" class="fix-x" data-base-unit="ft" value="${escapeHtml(String(x))}" min="0" step="any" aria-label="Fixture ${idx} X position">
       </label>
       <label>Fixture ${idx} Y (ft)
-        <input type="number" class="fix-y" value="${escapeHtml(String(y))}" min="0" step="0.5" aria-label="Fixture ${idx} Y position">
+        <input type="number" class="fix-y" data-base-unit="ft" value="${escapeHtml(String(y))}" min="0" step="any" aria-label="Fixture ${idx} Y position">
       </label>
       <button type="button" class="btn remove-fix-btn" aria-label="Remove fixture ${idx}">✕</button>`;
     row.querySelector('.remove-fix-btn').addEventListener('click', () => {
       row.remove();
       renumberFixtureRows();
-      renderLayoutPreviewFromInputs();
+      renderLayoutStats();
     });
     list.appendChild(row);
     renumberFixtureRows();
-    renderLayoutPreviewFromInputs();
+    renderLayoutStats();
   }
 
   function renumberFixtureRows() {
@@ -174,18 +224,15 @@ document.addEventListener('DOMContentLoaded', () => {
   // -------------------------------------------------------------------
 
   function calculate() {
+    clearFieldMessages();
     const inputs = readInputs();
     const runContext = captureStudyRunContext('lighting', { inputs, options: inputs });
     const result = runLightingStudy(inputs);
-
-    const toStore = {
-      ...result,
-      _inputs:      inputs,
-      _iesData:     iesData,
-      _iesFileName: iesFileInput.files[0]?.name || null,
-    };
+    const toStore = { ...result, _inputs: inputs, _iesData: iesData, _iesFileName: iesFileName };
     renderResults(toStore);
-    renderLayoutPreview(inputs, toStore);
+    if (!result.valid) {
+      showFieldMessages(result.errors.map(text => [document.getElementById(FIELD_OF_ERROR.find(([words]) => words.test(text))?.[1] || 'room-length'), inUnits(text.replace(' (ft)', ''), 'ft')]));
+    }
     exportBtn.disabled = !result.valid;
     saveShownStudy('lighting', toStore, runContext);
   }
@@ -195,7 +242,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // -------------------------------------------------------------------
 
   function readInputs() {
-    const positions = iesData ? readFixturePositions() : null;
+    const positions = readFixturePositions();
     return {
       label:               document.getElementById('room-label').value.trim() || 'Egress Area',
       roomLengthFt:        parseFloat(document.getElementById('room-length').value),
@@ -208,9 +255,10 @@ document.addEventListener('DOMContentLoaded', () => {
       llf:                 parseFloat(document.getElementById('llf').value),
       ceilingReflPct:      parseInt(document.getElementById('ceiling-refl').value, 10),
       wallReflPct:         parseInt(document.getElementById('wall-refl').value, 10),
-      fixturePositions:    positions,
+      fixturePositions:    positions.length ? positions : null,
       vertAngles:          iesData ? iesData.vertAngles : null,
       candelas:            iesData ? iesData.candelaSets[0] : null,
+      iesLumens:           iesData ? iesData.totalLumens : null,
     };
   }
 
@@ -234,388 +282,134 @@ document.addEventListener('DOMContentLoaded', () => {
   // Rendering
   // -------------------------------------------------------------------
 
-  function renderLayoutPreviewFromInputs(result = null) {
-    renderLayoutPreview(readInputs(), result);
+  /** What follows from the inputs before the run: area, spacing, and luminaires outside the room. */
+  function renderLayoutStats() {
+    sketch.refresh();
+    const { roomLengthFt: length, roomWidthFt: width, numFixtures } = readInputs();
+    if (!(length > 0 && width > 0)) { layoutStats.replaceChildren(); return; }
+    const entered = readFixturePositions();
+    const outside = entered.filter(spot => spot.x < 0 || spot.x > length || spot.y < 0 || spot.y > width).length;
+    layoutStats.innerHTML = [
+      ['Area', sayMeasure(length * width, 'ft2')],
+      ['Luminaires', entered.length ? `${countOf(entered.length, 'positions')} entered` : spacingWords(length, width, numFixtures)],
+      outside ? ['Look again', `${countOf(outside, 'luminaires')} outside the room`, 'lighting-layout-stat--fail'] : null,
+      entered.length && entered.length !== numFixtures ? ['Look again', `${numFixtures} counted, ${entered.length} placed`, 'lighting-layout-stat--fail'] : null,
+    ].filter(Boolean).map(([label, value, cls = '']) => `<span class="lighting-layout-stat ${cls}"><strong>${escapeHtml(label)}</strong> ${escapeHtml(value)}</span>`).join('');
   }
 
-  function renderLayoutPreview(inputs, result = null) {
-    if (!layoutPreview) return;
+  function spacingWords(length, width, count) {
+    const { positions } = placedLuminaires(length, width, count);
+    const steps = key => [...new Set(positions.map(spot => spot[key]))].sort((a, b) => a - b);
+    const [along, across] = [steps('x'), steps('y')];
+    const gap = list => (list.length > 1 ? sayMeasure(list[1] - list[0], 'ft') : '');
+    return [gap(along) && `every ${gap(along)}`, gap(across) && `rows ${gap(across)} apart`].filter(Boolean).join(', ') || 'one in the middle';
+  }
 
-    const lengthFt = positiveNumber(inputs.roomLengthFt, 60);
-    const widthFt = positiveNumber(inputs.roomWidthFt, 10);
-    const ceilingHeightFt = positiveNumber(inputs.ceilingHeightFt, Math.max(9, positiveNumber(inputs.mountingHeightFt, 9)));
-    const mountingHeightFt = positiveNumber(inputs.mountingHeightFt, ceilingHeightFt);
-    const workplaneHeightFt = nonNegativeNumber(inputs.workplaneHeightFt, 0);
-    const fixtureCount = Math.min(
-      MAX_LIGHTING_FIXTURE_LAYOUT_COUNT,
-      Math.max(1, Math.floor(positiveNumber(inputs.numFixtures, 1)))
-    );
-    const lumens = positiveNumber(inputs.lumensPerFixture, 0);
-    const area = lengthFt * widthFt;
-    const enteredPositions = Array.isArray(inputs.fixturePositions)
-      ? inputs.fixturePositions
-        .slice(0, MAX_LIGHTING_FIXTURE_LAYOUT_COUNT)
-        .filter(pos => isFinite(pos.x) && isFinite(pos.y))
-      : [];
+  /** What the next steps of the answer do on this page. */
+  function goTo(action) {
+    const field = document.getElementById(action === 'ies' ? 'ies-file' : 'num-fixtures');
+    field.scrollIntoView({ block: 'center' });
+    field.focus({ preventScroll: true });
+  }
 
-    let layoutSource = 'Auto-spaced preview';
-    let layout;
-    if (enteredPositions.length > 0) {
-      layoutSource = 'Entered fixture positions';
-      layout = { rows: null, cols: null, positions: enteredPositions };
-    } else {
-      layout = generateDefaultFixtureLayout(lengthFt, widthFt, fixtureCount);
-    }
-
-    const viewW = 760;
-    const viewH = 420;
-    const planMaxW = 550;
-    const planMaxH = 245;
-    const planOriginX = 58;
-    const planOriginY = 58;
-    const planScale = Math.min(planMaxW / lengthFt, planMaxH / widthFt);
-    const planW = lengthFt * planScale;
-    const planH = widthFt * planScale;
-    const planX = planOriginX + (planMaxW - planW) / 2;
-    const planY = planOriginY + (planMaxH - planH) / 2;
-    const toX = x => planX + x * planScale;
-    const toY = y => planY + planH - y * planScale;
-    const pathH = Math.min(planH * 0.72, Math.max(18, planH * 0.30));
-    const pathY = planY + planH / 2 - pathH / 2;
-    const markerRadius = Math.max(4, Math.min(8, Math.sqrt((planW * planH) / Math.max(1, layout.positions.length)) * 0.035));
-    const showFixtureNumbers = layout.positions.length <= 24;
-
-    const fixtures = layout.positions.map((pos, idx) => {
-      const outOfBounds = pos.x < 0 || pos.x > lengthFt || pos.y < 0 || pos.y > widthFt;
-      const drawX = clamp(pos.x, 0, lengthFt);
-      const drawY = clamp(pos.y, 0, widthFt);
-      return {
-        ...pos,
-        idx,
-        outOfBounds,
-        sx: toX(drawX),
-        sy: toY(drawY),
-      };
-    });
-    const outOfBoundsCount = fixtures.filter(pos => pos.outOfBounds).length;
-
-    const gridLines = buildPreviewGrid(planX, planY, planW, planH);
-    const fixtureSvg = fixtures.map(pos => `
-      <g class="lighting-layout-fixture${pos.outOfBounds ? ' lighting-layout-fixture--error' : ''}">
-        <circle cx="${round(pos.sx)}" cy="${round(pos.sy)}" r="${round(markerRadius + 5)}" class="lighting-layout-fixture-glow"></circle>
-        <circle cx="${round(pos.sx)}" cy="${round(pos.sy)}" r="${round(markerRadius)}" class="lighting-layout-fixture-core"></circle>
-        ${showFixtureNumbers ? `<text x="${round(pos.sx)}" y="${round(pos.sy + 3.2)}" class="lighting-layout-fixture-label">${pos.idx + 1}</text>` : ''}
-        <title>Fixture ${pos.idx + 1}: ${formatFt(pos.x)} ft, ${formatFt(pos.y)} ft${pos.outOfBounds ? ' outside room boundary' : ''}</title>
-      </g>`).join('');
-
-    const egress = result?.valid ? sanitizeEgressCheck(result.egressCheck) : null;
-    const statusText = egress
-      ? `${EGRESS_STATUS[egress.status].label} at ${formatFc(egress.avgFc)} fc average`
-      : 'Preview only';
-    const statusClass = egress ? EGRESS_STATUS[egress.status].stat : '';
-    const roomLabel = inputs.label || 'Egress Area';
-    const luminaireSummary = enteredPositions.length > 0 && enteredPositions.length !== fixtureCount
-      ? `${enteredPositions.length} positioned / ${fixtureCount} total`
-      : `${layout.positions.length} luminaires`;
-
-    layoutSummary.textContent = `${formatFt(lengthFt)} ft x ${formatFt(widthFt)} ft | ${luminaireSummary} | ${layoutSource}`;
-    layoutStats.innerHTML = [
-      ['Area', `${formatArea(area)} sq ft`],
-      ['Layout', fixtureSpacingLabel(layout, lengthFt, widthFt, enteredPositions.length > 0)],
-      ['Mounting', `${formatFt(mountingHeightFt)} ft AFF`],
-      ['Luminaire', lumens > 0 ? `${formatArea(lumens)} lm each` : 'Not set'],
-      ['Status', statusText, statusClass],
-      outOfBoundsCount > 0 ? ['Position check', `${outOfBoundsCount} outside room`, 'lighting-layout-stat--fail'] : null,
-    ].filter(Boolean).map(([label, value, cls = '']) => `
-      <span class="lighting-layout-stat ${cls}">
-        <strong>${escapeHtml(label)}</strong>
-        ${escapeHtml(value)}
-      </span>`).join('');
-
-    layoutPreview.setAttribute(
-      'aria-label',
-      `${roomLabel} sample layout, ${formatFt(lengthFt)} feet by ${formatFt(widthFt)} feet, ${luminaireSummary}, ${layoutSource}.`,
-    );
-    layoutPreview.innerHTML = `
-      <svg class="lighting-layout-svg" viewBox="0 0 ${viewW} ${viewH}" focusable="false" aria-hidden="true">
-        <defs>
-          <marker id="lighting-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 0 L 10 5 L 0 10 z" class="lighting-layout-arrow"></path>
-          </marker>
-        </defs>
-        <text x="${planX}" y="28" class="lighting-layout-title">${escapeHtml(roomLabel)}</text>
-        <text x="${planX}" y="46" class="lighting-layout-subtitle">${escapeHtml(layoutSource)}</text>
-        <g class="lighting-layout-plan">
-          <rect x="${round(planX)}" y="${round(planY)}" width="${round(planW)}" height="${round(planH)}" class="lighting-layout-room"></rect>
-          ${gridLines}
-          <rect x="${round(planX)}" y="${round(pathY)}" width="${round(planW)}" height="${round(pathH)}" class="lighting-layout-egress-path"></rect>
-          <line x1="${round(planX + 16)}" y1="${round(planY + planH / 2)}" x2="${round(planX + planW - 16)}" y2="${round(planY + planH / 2)}" class="lighting-layout-path-center" marker-end="url(#lighting-arrow)"></line>
-          <text x="${round(planX + planW / 2)}" y="${round(planY + planH / 2 - pathH / 2 - 8)}" class="lighting-layout-path-label">Egress path</text>
-          ${fixtureSvg}
-          <line x1="${round(planX)}" y1="${round(planY + planH + 28)}" x2="${round(planX + planW)}" y2="${round(planY + planH + 28)}" class="lighting-layout-dimension" marker-start="url(#lighting-arrow)" marker-end="url(#lighting-arrow)"></line>
-          <text x="${round(planX + planW / 2)}" y="${round(planY + planH + 48)}" class="lighting-layout-dimension-label">${formatFt(lengthFt)} ft</text>
-          <line x1="${round(planX - 28)}" y1="${round(planY)}" x2="${round(planX - 28)}" y2="${round(planY + planH)}" class="lighting-layout-dimension" marker-start="url(#lighting-arrow)" marker-end="url(#lighting-arrow)"></line>
-          <text x="${round(planX - 38)}" y="${round(planY + planH / 2)}" class="lighting-layout-dimension-label lighting-layout-dimension-label--vertical">${formatFt(widthFt)} ft</text>
-        </g>
-        ${renderElevationPreview(650, 74, 70, 224, ceilingHeightFt, mountingHeightFt, workplaneHeightFt)}
-      </svg>`;
+  /** The map and the line of the light. They are drawn again when the unit changes. */
+  function drawLight(result) {
+    const grid = result.pointGrid || result.pointEstimate;
+    const mapHost = document.getElementById('light-map');
+    mapSize?.stop();
+    if (!grid || !mapHost) return;
+    const inputs = result._inputs;
+    const room = {
+      length: inputs.roomLengthFt, width: inputs.roomWidthFt,
+      positions: placedLuminaires(inputs.roomLengthFt, inputs.roomWidthFt, inputs.numFixtures, inputs.fixturePositions || []).positions,
+    };
+    const say = { light: value => sayMeasure(value, 'fc'), distance: value => sayMeasure(value, 'ft') };
+    mapSize = drawAtWidth(mapHost, width => { mapHost.innerHTML = toMarkup(lightMapNode(grid, room, { width, say })); }, { min: 280, max: 760 });
+    mountChart(document.getElementById('light-path'), lightAlongPath(grid, room, {
+      feet: value => measure(value, 'ft').value, light: value => measure(value, 'fc').value, distanceUnit: unitLabel('ft'), lightUnit: unitLabel('fc'),
+    }));
   }
 
   function renderResults(result) {
-    renderWarnings(result);
-
     const el = document.getElementById('results');
+    lastResult = result.valid ? result : null;
+    el.hidden = false;
     if (!result.valid) {
-      el.hidden = false;
-      el.innerHTML = `<div class="error-msg" role="alert"><strong>Input errors:</strong><ul>${
-        result.errors.map(e => `<li>${escapeHtml(e)}</li>`).join('')
-      }</ul></div>`;
+      el.innerHTML = '<div id="lighting-answer"></div>';
+      renderAnswer(document.getElementById('lighting-answer'), nothingChecked(`Not worked out. ${countOf(result.errors?.length || 1, 'inputs')} above ${result.errors?.length > 1 ? 'need' : 'needs'} another look.`));
       return;
     }
-
     const lm = sanitizeLumenMethod(result.lumenMethod);
     const eg = sanitizeEgressCheck(result.egressCheck);
-    const pg = sanitizePointGrid(result.pointGrid);
+    const grid = result.pointGrid || result.pointEstimate;
+    const pg = grid ? sanitizePointGrid(grid) : null;
+    const estimate = !result.pointGrid;
+    const row = (name, value, status = '') => `<tr><th scope="row">${name}</th><td>${value}</td><td>${status}</td></tr>`;
+    const badge = ok => statusBadgeHtml(ok ? 'pass' : 'fail', ok ? 'Pass' : 'Fail');
 
-    const avgOk = lm.avgFc >= 1.0;
-    const avgClass = avgOk ? 'fill-ok' : 'fill-over';
-    const avgLabel = avgOk ? '✓ Pass' : '✗ Fail';
-    const overall = EGRESS_STATUS[eg.status];
-
-    el.hidden = false;
     el.innerHTML = `
-      <h2>${escapeHtml(result._inputs?.label || 'Egress Area')}</h2>
-
-      <!-- Lumen method card -->
-      <section class="field-group" aria-label="Lumen method results" style="margin-bottom:1.5rem">
-        <h3>Lumen Method (IES HB-10)</h3>
-        <table class="results-table" aria-label="Lumen method summary">
-          <tbody>
-            <tr>
-              <td>Average illuminance</td>
-              <td><strong>${lm.avgFc} fc</strong></td>
-              <td><span class="fill-badge ${avgClass}">${avgLabel} (≥ 1.0 fc)</span></td>
-            </tr>
-            <tr><td>Room area</td><td>${lm.roomAreaSqFt} ft²</td><td></td></tr>
-            <tr><td>Room Cavity Ratio (RCR)</td><td>${lm.rcr}</td><td></td></tr>
-            <tr><td>Cavity height</td><td>${lm.cavityHeightFt} ft</td><td></td></tr>
-            <tr><td>Coefficient of Utilization (CU)</td><td>${lm.cu}</td><td></td></tr>
-            <tr><td>Light Loss Factor (LLF)</td><td>${lm.llf}</td><td></td></tr>
-            <tr><td>Ceiling / wall reflectance</td><td>${lm.ceilingReflPct}% / ${lm.wallReflPct}%</td><td></td></tr>
-          </tbody>
-        </table>
+      <p class="field-hint">${escapeHtml(result._inputs?.label || 'Egress Area')}</p>
+      <div id="lighting-answer"></div>
+      ${pg ? `<section class="field-group" aria-labelledby="light-map-title">
+        <h2 id="light-map-title">Where the light falls${estimate ? ', by estimate' : ''}</h2>
+        <p class="field-hint">Dots are luminaires. The ring marks the darkest spot. ${estimate ? 'The estimate takes an evenly diffuse luminaire and no reflections.' : 'Worked out from the IES file, without reflections.'}</p>
+        <div id="light-map" data-units-skip></div>
+        <div id="light-path" data-units-skip></div>
+        <table class="results-table" aria-label="Grid summary"><tbody>
+          ${row('Average of the points', `${pg.avgFc} fc`)}
+          ${row('Brightest point', `${pg.maxFc} fc`)}
+          ${row('Darkest point', `${pg.minFc} fc`)}
+          ${row('Darkest over average', pg.avgFc > 0 ? (pg.minFc / pg.avgFc).toFixed(2) : '—')}
+          ${row('Points', `${pg.rows} × ${pg.cols}`)}
+        </tbody></table>
+      </section>` : ''}
+      <section class="field-group" aria-labelledby="light-egress-title">
+        <h2 id="light-egress-title">NFPA 101 §7.9.2.1, light on the way out</h2>
+        <table class="results-table" aria-label="Egress compliance summary"><tbody>
+          ${row('Overall result', '', statusBadgeHtml(...EGRESS_WORDS[eg.status]))}
+          ${row(`Average, at least ${eg.avgThresholdFc} fc`, `<strong>${eg.avgFc} fc</strong>`, badge(eg.avgFc >= 1))}
+          ${eg.minFc !== null ? row(`Darkest point, at least ${eg.minThresholdFc} fc`, `<strong>${eg.minFc} fc</strong>`, badge(eg.minFc >= 0.1)) : row('Darkest point, at least 0.1 fc', 'Needs the IES file of the luminaire', statusBadgeHtml('na', 'Not checked'))}
+        </tbody></table>
+        ${eg.violations.length ? `<div class="warning-panel warning-panel--error"><strong>Not met:</strong><ul>${eg.violations.map(v => `<li>${escapeHtml(v)}</li>`).join('')}</ul></div>` : ''}
       </section>
-
-      ${pg ? renderGridCard(pg, eg) : ''}
-
-      <!-- Egress compliance card -->
-      <section class="field-group" aria-label="NFPA 101 egress compliance" style="margin-bottom:1.5rem">
-        <h3>NFPA 101 §7.9.2.1 Egress Compliance</h3>
-        <table class="results-table" aria-label="Egress compliance summary">
-          <tbody>
-            <tr>
-              <td>Overall result</td>
-              <td></td>
-              <td><span class="fill-badge ${overall.badge}">${overall.mark} ${overall.label}</span></td>
-            </tr>
-            <tr>
-              <td>Average illuminance</td>
-              <td><strong>${eg.avgFc} fc</strong></td>
-              <td><span class="fill-badge ${eg.avgFc >= 1.0 ? 'fill-ok' : 'fill-over'}">${eg.avgFc >= 1.0 ? `✓ ≥ ${eg.avgThresholdFc} fc` : `✗ < ${eg.avgThresholdFc} fc`}</span></td>
-            </tr>
-            ${eg.minFc !== null ? `
-            <tr>
-              <td>Minimum illuminance</td>
-              <td><strong>${eg.minFc} fc</strong></td>
-              <td><span class="fill-badge ${eg.minFc >= 0.1 ? 'fill-ok' : 'fill-over'}">${eg.minFc >= 0.1 ? `✓ ≥ ${eg.minThresholdFc} fc` : `✗ < ${eg.minThresholdFc} fc`}</span></td>
-            </tr>` : '<tr><td colspan="3"><em>Minimum illuminance not checked. Add an IES file and fixture positions to finish the egress check.</em></td></tr>'}
-          </tbody>
-        </table>
-        ${eg.violations.length > 0 ? `
-        <div class="warning-panel warning-panel--error" role="alert">
-          <strong>Non-compliance:</strong>
-          <ul>${eg.violations.map(v => `<li>${escapeHtml(v)}</li>`).join('')}</ul>
-        </div>` : ''}
-      </section>`;
-    if (pg) drawIsoluxCanvas(pg);
-  }
-
-  function renderGridCard(pg, eg) {
-    const uniformity = pg.avgFc > 0 ? (pg.minFc / pg.avgFc).toFixed(2) : '—';
-    return `
-      <section class="field-group" aria-label="Point-by-point illuminance grid" style="margin-bottom:1.5rem">
-        <h3>Point-by-Point Grid (Cosine-Cube Method)</h3>
-        <table class="results-table" aria-label="Grid summary">
-          <tbody>
-            <tr><td>Average illuminance (with the light loss factor)</td><td><strong>${pg.avgFc} fc</strong></td><td></td></tr>
-            <tr><td>Maximum illuminance</td><td>${pg.maxFc} fc</td><td></td></tr>
-            <tr><td>Minimum illuminance</td><td>${pg.minFc} fc</td><td></td></tr>
-            <tr><td>Uniformity ratio (min/avg)</td><td>${uniformity}</td><td></td></tr>
-            <tr><td>Grid resolution</td><td>${pg.rows} × ${pg.cols} cells</td><td></td></tr>
-          </tbody>
-        </table>
-        <canvas id="isolux-canvas" width="300" height="200"
-          style="display:block;margin-top:.75rem;border:1px solid var(--color-border)"
-          aria-label="Pseudo-colour isolux grid"></canvas>
-      </section>`;
+      <section class="field-group" aria-labelledby="light-average-title">
+        <h2 id="light-average-title">How the average is worked out</h2>
+        <p class="field-hint">Lumen method of the IES handbook: luminaires × lumens × CU × LLF, divided by the area.</p>
+        <table class="results-table" aria-label="Lumen method summary"><tbody>
+          ${row('Average light', `<strong>${lm.avgFc} fc</strong>`, badge(lm.avgFc >= 1))}
+          ${row('Room area', `${lm.roomAreaSqFt} ft²`)}
+          ${row('Room cavity ratio (RCR)', lm.rcr)}
+          ${row('Luminaire above the workplane', `${lm.cavityHeightFt} ft`)}
+          ${row('Coefficient of utilization (CU)', lm.cu)}
+          ${row('Light loss factor (LLF)', lm.llf)}
+          ${row('Ceiling and wall reflectance', `${lm.ceilingReflPct}% and ${lm.wallReflPct}%`)}
+        </tbody></table>
+      </section>
+      ${result.warnings?.length ? `<section class="field-group" aria-label="Lighting warnings"><div class="warning-panel"><strong>Please note</strong><ul>${result.warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul></div></section>` : ''}`;
+    renderAnswer(document.getElementById('lighting-answer'), describeStudyAnswer('lighting', result), { onAction: goTo });
+    drawLight(result);
   }
 
   function sanitizeLumenMethod(value) {
     const lm = value && typeof value === 'object' ? value : {};
-    return {
-      avgFc: finiteDisplay(lm.avgFc),
-      roomAreaSqFt: finiteDisplay(lm.roomAreaSqFt),
-      rcr: finiteDisplay(lm.rcr),
-      cavityHeightFt: finiteDisplay(lm.cavityHeightFt),
-      cu: finiteDisplay(lm.cu),
-      llf: finiteDisplay(lm.llf),
-      ceilingReflPct: finiteDisplay(lm.ceilingReflPct),
-      wallReflPct: finiteDisplay(lm.wallReflPct),
-    };
+    return Object.fromEntries(['avgFc', 'roomAreaSqFt', 'rcr', 'cavityHeightFt', 'cu', 'llf', 'ceilingReflPct', 'wallReflPct'].map(key => [key, finiteDisplay(lm[key])]));
   }
 
   function sanitizeEgressCheck(value) {
     const eg = value && typeof value === 'object' ? value : {};
-    const avgFc = finiteNumber(eg.avgFc, 0);
-    const minFc = eg.minFc === null ? null : finiteNumber(eg.minFc, null);
-    // Studies saved before the minimum was required can hold a pass on the average alone.
-    let status = 'fail';
-    if (eg.pass) status = minFc === null ? 'incomplete' : 'pass';
-    else if (eg.status === 'incomplete') status = 'incomplete';
     return {
-      status,
-      avgFc,
+      status: egressStatus(eg),
+      avgFc: finiteNumber(eg.avgFc, 0),
       avgThresholdFc: finiteDisplay(eg.avgThresholdFc),
-      minFc,
+      minFc: eg.minFc === null ? null : finiteNumber(eg.minFc, null),
       minThresholdFc: finiteDisplay(eg.minThresholdFc),
-      violations: Array.isArray(eg.violations)
-        ? eg.violations.map(v => String(v))
-        : [],
+      violations: Array.isArray(eg.violations) ? eg.violations.map(v => String(v)) : [],
     };
   }
 
   function sanitizePointGrid(value) {
-    if (!value || typeof value !== 'object') return null;
-    return {
-      avgFc: finiteNumber(value.avgFc, 0),
-      maxFc: finiteNumber(value.maxFc, 0),
-      minFc: finiteNumber(value.minFc, 0),
-      rows: Math.max(1, Math.floor(finiteNumber(value.rows, 1))),
-      cols: Math.max(1, Math.floor(finiteNumber(value.cols, 1))),
-      grid: indexedToArray(value.grid).map(cell => finiteNumber(cell, 0)),
-    };
-  }
-
-  function renderWarnings(result) {
-    const el = document.getElementById('warnings-panel');
-    const warnings = result.warnings || [];
-    if (warnings.length === 0) { el.hidden = true; return; }
-    el.hidden = false;
-    el.innerHTML = `
-      <div class="warning-panel">
-        <strong>⚠ Notices</strong>
-        <ul>${warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul>
-      </div>`;
-  }
-
-  function drawIsoluxCanvas(pg) {
-    const canvas = document.getElementById('isolux-canvas');
-    if (!canvas) return;
-    const ctx  = canvas.getContext('2d');
-    const cw   = canvas.width;
-    const ch   = canvas.height;
-    const cw1  = cw / pg.cols;
-    const ch1  = ch / pg.rows;
-    const min  = pg.minFc;
-    const range = pg.maxFc - min || 1;
-
-    for (let r = 0; r < pg.rows; r++) {
-      for (let c = 0; c < pg.cols; c++) {
-        const val = pg.grid[r * pg.cols + c];
-        const t   = Math.min(1, (val - min) / range);
-        // Blue (low) → yellow → red (high)
-        const R = Math.round(t < 0.5 ? 0 : (t - 0.5) * 2 * 255);
-        const G = Math.round(t < 0.5 ? t * 2 * 255 : (1 - (t - 0.5) * 2) * 255);
-        const B = Math.round(t < 0.5 ? 255 - t * 2 * 255 : 0);
-        ctx.fillStyle = `rgb(${R},${G},${B})`;
-        ctx.fillRect(c * cw1, r * ch1, cw1, ch1);
-      }
-    }
-  }
-
-  function renderElevationPreview(x, y, w, h, ceilingHeightFt, mountingHeightFt, workplaneHeightFt) {
-    const maxHeight = Math.max(1, ceilingHeightFt, mountingHeightFt, workplaneHeightFt);
-    const floorY = y + h;
-    const heightY = value => y + h - clamp(value, 0, maxHeight) / maxHeight * h;
-    const ceilingY = heightY(ceilingHeightFt);
-    const mountingY = heightY(mountingHeightFt);
-    const workplaneY = heightY(workplaneHeightFt);
-    const mountLabelY = Math.min(floorY - 8, mountingY + (Math.abs(mountingY - ceilingY) < 14 ? 18 : -6));
-    const workLabelY = Math.max(y + 12, workplaneY - (Math.abs(workplaneY - floorY) < 14 ? 8 : 6));
-
-    return `
-      <g class="lighting-layout-elevation">
-        <text x="${x}" y="46" class="lighting-layout-subtitle">Height reference</text>
-        <line x1="${x}" y1="${floorY}" x2="${x + w}" y2="${floorY}" class="lighting-layout-floor"></line>
-        <line x1="${x}" y1="${ceilingY}" x2="${x + w}" y2="${ceilingY}" class="lighting-layout-ceiling"></line>
-        <line x1="${x + w / 2}" y1="${ceilingY}" x2="${x + w / 2}" y2="${floorY}" class="lighting-layout-height-axis"></line>
-        <circle cx="${x + w / 2}" cy="${mountingY}" r="7" class="lighting-layout-elevation-fixture"></circle>
-        <line x1="${x + 8}" y1="${workplaneY}" x2="${x + w - 8}" y2="${workplaneY}" class="lighting-layout-workplane"></line>
-        <text x="${x + w + 10}" y="${Math.max(y + 12, ceilingY - 6)}" class="lighting-layout-elevation-label">Ceiling ${formatFt(ceilingHeightFt)} ft</text>
-        <text x="${x + w + 10}" y="${mountLabelY}" class="lighting-layout-elevation-label">Mount ${formatFt(mountingHeightFt)} ft</text>
-        <text x="${x + w + 10}" y="${workLabelY}" class="lighting-layout-elevation-label">Workplane ${formatFt(workplaneHeightFt)} ft</text>
-      </g>`;
-  }
-
-  function buildPreviewGrid(planX, planY, planW, planH) {
-    const lines = [];
-    for (let i = 1; i < 4; i++) {
-      const x = planX + planW * i / 4;
-      const y = planY + planH * i / 4;
-      lines.push(`<line x1="${round(x)}" y1="${round(planY)}" x2="${round(x)}" y2="${round(planY + planH)}" class="lighting-layout-grid"></line>`);
-      lines.push(`<line x1="${round(planX)}" y1="${round(y)}" x2="${round(planX + planW)}" y2="${round(y)}" class="lighting-layout-grid"></line>`);
-    }
-    return lines.join('');
-  }
-
-  function fixtureSpacingLabel(layout, lengthFt, widthFt, explicit) {
-    if (explicit) return `${layout.positions.length} entered positions`;
-    if (layout.positions.length <= 1) return 'Single fixture';
-    const xSpacing = lengthFt / ((layout.cols || 1) + 1);
-    if ((layout.rows || 1) <= 1) return `${formatFt(xSpacing)} ft along centerline`;
-    const ySpacing = widthFt / ((layout.rows || 1) + 1);
-    return `${formatFt(xSpacing)} ft x ${formatFt(ySpacing)} ft grid`;
-  }
-
-  function positiveNumber(value, fallback) {
-    return isFinite(value) && value > 0 ? value : fallback;
-  }
-
-  function nonNegativeNumber(value, fallback) {
-    return isFinite(value) && value >= 0 ? value : fallback;
-  }
-
-  function clamp(value, min, max) {
-    return Math.max(min, Math.min(max, value));
-  }
-
-  function round(value) {
-    return Number(value).toFixed(2);
-  }
-
-  function formatFt(value) {
-    if (!isFinite(value)) return '0';
-    return Math.abs(value - Math.round(value)) < 0.05 ? String(Math.round(value)) : value.toFixed(1);
-  }
-
-  function formatArea(value) {
-    if (!isFinite(value)) return '0';
-    return Math.round(value).toLocaleString('en-US');
-  }
-
-  function formatFc(value) {
-    if (!isFinite(value)) return '0';
-    return value >= 10 ? value.toFixed(1) : value.toFixed(2);
+    const count = number => Math.max(1, Math.floor(finiteNumber(number, 1)));
+    return { avgFc: finiteNumber(value.avgFc, 0), maxFc: finiteNumber(value.maxFc, 0), minFc: finiteNumber(value.minFc, 0), rows: count(value.rows), cols: count(value.cols) };
   }
 
   function finiteNumber(value, fallback) {
@@ -633,8 +427,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // -------------------------------------------------------------------
 
   function exportCsv() {
-    const saved = getStudies().lighting;
-    if (!saved || !saved.valid) return;
+    const saved = lastResult;
+    if (!saved?.valid) return;
 
     const lm = saved.lumenMethod;
     const eg = sanitizeEgressCheck(saved.egressCheck);
@@ -661,7 +455,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ['Lumen Method', 'LLF',                     lm.llf,                      '',     ''],
       ['Lumen Method', 'Average illuminance',     lm.avgFc,                    'fc',   lm.avgFc >= 1.0 ? 'Pass' : 'FAIL'],
       // Egress compliance
-      ['Egress (NFPA 101 §7.9.2.1)', 'Overall result', '', '', eg.status === 'fail' ? 'FAIL' : EGRESS_STATUS[eg.status].label],
+      ['Egress (NFPA 101 §7.9.2.1)', 'Overall result', '', '', eg.status === 'fail' ? 'FAIL' : EGRESS_WORDS[eg.status][1]],
       ['Egress (NFPA 101 §7.9.2.1)', 'Average illuminance', eg.avgFc, 'fc', eg.avgFc >= 1.0 ? 'Pass' : 'FAIL'],
     ];
 
@@ -674,6 +468,11 @@ document.addEventListener('DOMContentLoaded', () => {
       rows.push(['Point Grid', 'Maximum illuminance', pg.maxFc, 'fc', '']);
       rows.push(['Point Grid', 'Minimum illuminance', pg.minFc, 'fc', '']);
       rows.push(['Point Grid', 'Grid rows × cols', `${pg.rows} × ${pg.cols}`, '', '']);
+    }
+
+    if (saved.pointEstimate) {
+      rows.push(['Estimate (diffuse luminaire)', 'Brightest point', saved.pointEstimate.maxFc, 'fc', 'Estimate']);
+      rows.push(['Estimate (diffuse luminaire)', 'Darkest point', saved.pointEstimate.minFc, 'fc', 'Estimate']);
     }
 
     studyLifecycleMetadataRows(saved, { assessment: getStudyAssessments().lighting }).forEach(([key, value]) => rows.push(['Lifecycle', key, value, '', '']));

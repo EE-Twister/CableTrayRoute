@@ -538,6 +538,28 @@ function _validateInput(input) {
 }
 
 /**
+ * The candelas of a flat, evenly diffuse luminaire (Lambert's cosine law): I(θ) = I₀ cos θ. Its flux over the lower
+ * hemisphere is Φ = π I₀, so I₀ = Φ / π. Real egress fixtures throw their light further or less far.
+ * @param {number} lumens
+ */
+export function diffuseCandelas(lumens) {
+  const vertAngles = Array.from({ length: 46 }, (_, index) => index * 2);
+  return { vertAngles, candelas: vertAngles.map(angle => (lumens / Math.PI) * Math.cos((angle * Math.PI) / 180)) };
+}
+
+/** Where a grid is darkest: feet along the room and across it, and the light there. */
+export function darkestPoint(grid, roomLengthFt, roomWidthFt) {
+  const values = indexedToArray(grid?.grid);
+  if (!values.length || !(grid.cols > 0) || !(grid.rows > 0)) return null;
+  const index = values.reduce((low, value, at) => (value < values[low] ? at : low), 0);
+  return {
+    fc: values[index],
+    alongFt: ((index % grid.cols) + 0.5) * (roomLengthFt / grid.cols),
+    acrossFt: (Math.floor(index / grid.cols) + 0.5) * (roomWidthFt / grid.rows),
+  };
+}
+
+/**
  * Unified entry point for the lighting study.
  *
  * @param {{
@@ -553,9 +575,10 @@ function _validateInput(input) {
  *   fixturePositions?: {x,y}[],   // for point-by-point (optional)
  *   vertAngles?: number[],         // from IES file (optional)
  *   candelas?: number[]|Float32Array, // from IES file (optional)
+ *   iesLumens?: number|null,        // output in the IES file, to compare with lumensPerFixture
  * }} input
  * @returns {{ valid: boolean, errors: string[], warnings: string[],
- *             lumenMethod: object, pointGrid: object|null,
+ *             lumenMethod: object, pointGrid: object|null, pointEstimate: object|null,
  *             egressCheck: object, _inputs: object }}
  */
 export function runLightingStudy(input) {
@@ -597,18 +620,21 @@ export function runLightingStudy(input) {
 
   const warnings = [];
 
+  // Points are 2 ft apart or closer up to 100 ft, so the dark end of a corridor isn't
+  // averaged into a 20 ft cell.
+  const points = feet => Math.min(50, Math.max(10, Math.ceil(feet / 2)));
+  const gridSize = { rows: points(roomWidthFt), cols: points(roomLengthFt), llf };
+
   // Point-by-point (optional — requires fixture positions and candela data)
   let pointGrid = null;
+  let pointEstimate = null;
   if (fixturePositions && fixturePositions.length > 0 && vertAngles && candelas) {
     // The cosine-cube method needs the fixture height above the workplane, not above the floor.
-    // Points are 2 ft apart or closer up to 100 ft, so the dark end of a corridor isn't
-    // averaged into a 20 ft cell.
-    const points = feet => Math.min(50, Math.max(10, Math.ceil(feet / 2)));
     pointGrid = pointIlluminanceGrid(
       fixturePositions, mountingHeightFt - workplaneHeightFt,
       indexedToArray(vertAngles), indexedToArray(candelas),
       roomLengthFt, roomWidthFt,
-      { rows: points(roomWidthFt), cols: points(roomLengthFt), llf },
+      gridSize,
     );
     // Plain numbers survive saving; a typed array comes back from storage as an object.
     pointGrid.grid = Array.from(pointGrid.grid);
@@ -618,10 +644,21 @@ export function runLightingStudy(input) {
         'make the two agree before comparing results.',
       );
     }
+    if (input.iesLumens > 0 && Math.abs(input.iesLumens - lumensPerFixture) > lumensPerFixture * 0.01) {
+      warnings.push(`The average uses ${lumensPerFixture} lm for each luminaire, and the point grid uses the ${Math.round(input.iesLumens)} lm of the IES file. Make them the same before you compare the results.`);
+    }
   } else {
+    // Without the fixture's own data the darkest point is only estimated, and never decides the egress check.
+    const placed = fixturePositions?.length ? fixturePositions : generateDefaultFixtureLayout(roomLengthFt, roomWidthFt, numFixtures).positions;
+    const diffuse = diffuseCandelas(lumensPerFixture);
+    pointEstimate = pointIlluminanceGrid(placed, mountingHeightFt - workplaneHeightFt, diffuse.vertAngles, diffuse.candelas, roomLengthFt, roomWidthFt, gridSize);
+    pointEstimate.grid = Array.from(pointEstimate.grid, value => Number(value.toPrecision(4)));
+    pointEstimate.basis = 'diffuse-luminaire';
+    pointEstimate.positions = fixturePositions?.length ? 'entered' : 'even';
     warnings.push(
-      'Point-by-point grid not computed — no fixture positions or IES photometric data provided. ' +
-      'Upload an IES file and add fixture positions for minimum-illuminance calculations.',
+      'The light at each point is an estimate for an evenly diffuse luminaire, without reflections' +
+      `${pointEstimate.positions === 'even' ? ', with the luminaires evenly spaced' : ''}. ` +
+      'Upload the IES file of the luminaire to calculate it.',
     );
   }
 
@@ -631,7 +668,7 @@ export function runLightingStudy(input) {
     : { avgFc };
   const egressCheck = egressComplianceCheck(egressInput);
   if (egressCheck.status === 'incomplete') {
-    warnings.push('The egress check is not complete: the average alone does not show the darkest point. Add an IES file and fixture positions to check the minimum and the 40:1 ratio.');
+    warnings.push('The egress check is not complete: the average alone does not show the darkest point. Add an IES file and fixture positions to check the minimum and the 40:1 ratio. The estimate of the darkest point does not count.');
   }
 
   if (llf < 0.70) warnings.push('Light loss factor below 0.70 — verify maintenance schedule and cleaning interval.');
@@ -645,6 +682,7 @@ export function runLightingStudy(input) {
     warnings,
     lumenMethod,
     pointGrid,
+    pointEstimate,
     egressCheck,
     _inputs:     input,
   };
