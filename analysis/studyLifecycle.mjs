@@ -7,6 +7,9 @@
  * store records when, from which inputs, and with which model it was produced.
  */
 
+import { captureInputRecord, changedInputParts } from './studyInputRecord.mjs';
+import { changedDependencies, nameStudyChanges, namedSettingChanges } from './studyChanges.mjs';
+
 export const STUDY_LIFECYCLE_SCHEMA_VERSION = 2;
 export const STUDY_LIFECYCLE_MODEL_REVISION = 'study-model-v1';
 
@@ -263,7 +266,8 @@ export function captureStudyRunContext(studyKey, options = {}) {
     capturedAt: options.capturedAt || new Date().toISOString(),
     scenario,
     projectIdentity,
-    projectSnapshotHash: projectSnapshot === null ? null : fingerprintStudyValue(projectSnapshot),
+    projectSnapshotHash: projectSnapshot === null ? options.projectSnapshotHash || null : fingerprintStudyValue(projectSnapshot),
+    inputRecord: projectSnapshot === null ? options.inputRecord || null : captureInputRecord(projectSnapshot),
     inputFingerprint: inputs === null ? null : fingerprintStudyValue(inputs),
     optionsFingerprint: studyOptions === null ? null : fingerprintStudyValue(studyOptions),
     manualInputFingerprint: inputs === null && studyOptions === null
@@ -479,6 +483,7 @@ export function buildStudyProvenance(studyKey, result, context, options = {}) {
     projectIdentity: runContext.projectIdentity || null,
     resultHash: fingerprintStudyValue(result),
     projectSnapshotHash: runContext.projectSnapshotHash || null,
+    inputRecord: runContext.inputRecord || null,
     inputFingerprint: runContext.inputFingerprint || null,
     optionsFingerprint: runContext.optionsFingerprint || null,
     manualInputFingerprint: runContext.manualInputFingerprint || null,
@@ -512,6 +517,49 @@ function unknownReason(provenance) {
 }
 
 /**
+ * What differs between a run and the project as it is now, as reasons. Only the data the study reads counts, and a
+ * study it used counts only when its result is another one. A run saved without an input record is compared with
+ * the whole project, as before: that can call it out of date too early, never too late.
+ * @param {string} studyKey
+ * @param {any} provenance of the run
+ * @param {any} currentContext
+ * @returns {{ reasons: string[], missing: string[], compared: boolean }} `missing`: fields of the run that have nothing
+ *   to compare with; `compared`: the data the study reads was compared part by part
+ */
+export function listRunDifferences(studyKey, provenance, currentContext) {
+  const parts = changedInputParts(studyKey, provenance.inputRecord, currentContext.inputRecord);
+  /** @type {Record<string, boolean | undefined>} fields for which there is a closer look than the fingerprint */
+  const differs = {
+    ...(parts ? { projectSnapshotHash: parts.length > 0 } : {}),
+    settingsFingerprint: withAnswer(namedSettingChanges(studyKey, provenance.settingsSnapshot, currentContext.settingsSnapshot)),
+    dependencyFingerprint: withAnswer(changedDependencies(provenance.dependencies, currentContext.dependencies)),
+  };
+  /** @type {string[]} */
+  const reasons = [];
+  /** @type {string[]} */
+  const missing = [];
+  [
+    ['projectSnapshotHash', 'project_inputs_changed'],
+    ['inputFingerprint', 'manual_inputs_changed'],
+    ['optionsFingerprint', 'study_options_changed'],
+    ['manualInputFingerprint', 'manual_inputs_changed'],
+    ['settingsFingerprint', 'study_settings_changed'],
+    ['dependencyFingerprint', 'dependencies_changed'],
+    ['calculationRevision', 'calculation_revision_changed'],
+    ['modelRevision', 'model_revision_changed'],
+  ].forEach(([field, reason]) => {
+    if (!provenance[field]) return;
+    if (!currentContext[field]) missing.push(field);
+    else if (provenance[field] !== currentContext[field] && differs[field] !== false) reasons.push(reason);
+    else if (field === 'projectSnapshotHash' && differs[field]) reasons.push(reason);
+  });
+  return { reasons: [...new Set(reasons)], missing, compared: parts !== null };
+}
+
+/** @param {any[] | null} changes @returns {boolean | undefined} undefined when the two could not be compared */
+const withAnswer = changes => (changes ? changes.length > 0 : undefined);
+
+/**
  * @param {string} studyKey
  * @param {any} result
  * @param {any} [provenance] saved provenance record; its shape varies by project revision
@@ -532,18 +580,7 @@ export function assessStudyResult(studyKey, result, provenance = null, currentCo
   } else if (!currentContext?.projectSnapshotHash || !currentContext.modelRevision) {
     reasons.push('current_context_unavailable');
   } else {
-    const fields = [
-      ['projectSnapshotHash', 'project_inputs_changed'],
-      ['inputFingerprint', 'manual_inputs_changed'],
-      ['optionsFingerprint', 'study_options_changed'],
-      ['manualInputFingerprint', 'manual_inputs_changed'],
-      ['settingsFingerprint', 'study_settings_changed'],
-      ['dependencyFingerprint', 'dependencies_changed'],
-      ['calculationRevision', 'calculation_revision_changed'],
-      ['modelRevision', 'model_revision_changed'],
-    ];
-    const missingCurrent = fields.filter(([field]) => provenance[field] && !currentContext[field]);
-    const mismatches = fields.filter(([field]) => provenance[field] && currentContext[field] && provenance[field] !== currentContext[field]);
+    const { reasons: differences, missing, compared } = listRunDifferences(studyKey, provenance, currentContext);
     const savedIdentity = provenance.projectIdentity;
     const currentIdentity = currentContext.projectIdentity;
     const identityMissing = !currentIdentity
@@ -559,17 +596,18 @@ export function assessStudyResult(studyKey, result, provenance = null, currentCo
     } else if (provenance.scenario !== currentContext.scenario) {
       freshness = 'stale';
       reasons.push('scenario_changed');
-    } else if (identityMismatch) {
+    } else if (identityMismatch && !compared) {
+      // With an input record the data itself is compared, so a project that was renamed keeps its results.
       freshness = 'stale';
       reasons.push('project_changed');
-    } else if (missingCurrent.length) {
-      missingCurrent.forEach(([field]) => reasons.push(`current_${field}_unavailable`));
+    } else if (missing.length) {
+      missing.forEach(field => reasons.push(`current_${field}_unavailable`));
     } else if (provenance.resultHash && provenance.resultHash !== fingerprintStudyValue(result)) {
       freshness = 'stale';
       reasons.push('result_changed');
-    } else if (mismatches.length) {
+    } else if (differences.length) {
       freshness = 'stale';
-      mismatches.forEach(([, message]) => reasons.push(message));
+      reasons.push(...differences);
     } else {
       const dependencies = provenance.dependencies || [];
       const dependencyStates = dependencies.map(entry => dependencyAssessments[entry.studyKey]?.freshness || 'unknown');
@@ -602,6 +640,22 @@ export function assessStudyResult(studyKey, result, provenance = null, currentCo
     reasons: [...new Set(reasons)],
     provenance,
   };
+}
+
+/**
+ * assessStudyResult(), with what changed put in words when the result is out of date. Any run can be assessed,
+ * also one that is not the study's active result: only its result and provenance count.
+ * @param {string} studyKey
+ * @param {any} result
+ * @param {any} provenance
+ * @param {any} currentContext
+ * @param {Object<string, any>} [dependencyAssessments]
+ * @param {any} [recordStore] the project's `studyInputRecords`
+ */
+export function assessStudyRun(studyKey, result, provenance, currentContext, dependencyAssessments = {}, recordStore = null) {
+  const assessment = assessStudyResult(studyKey, result, provenance, currentContext, dependencyAssessments);
+  if (assessment.freshness !== 'stale') return assessment;
+  return { ...assessment, changes: nameStudyChanges(assessment, currentContext, { store: recordStore, dependencies: dependencyAssessments }) };
 }
 
 export function getStudyDependencies(studyKey) {

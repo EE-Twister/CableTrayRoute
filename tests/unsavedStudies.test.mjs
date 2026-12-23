@@ -39,6 +39,7 @@ const store = await import('../dataStore.mjs');
 const { discardUnsavedStudies, listUnsavedStudyKeys } = await import('../src/unsavedStudies.mjs');
 const { CARRY_MAX_AGE_MS, readPageInputs, stashPageInputs, takePageInputs, writePageInputs } = await import('../src/pageInputCarryOver.mjs');
 const { saveUnsavedStudies } = await import('../src/projectManager.js');
+const { describeStudyChanges } = await import('../analysis/studyChanges.mjs');
 // Without a document the dialogs answer "cancel" at once; these tests answer them directly.
 const page = globalThis.document;
 
@@ -162,15 +163,18 @@ describe('Save to a project', () => {
     assert.equal(takePageInputs({ page: 'sagtension.html', project: 'Line 7' }), null, 'used once');
   });
 
-  it('reads out of date in a project whose data differs', async () => {
+  it('reads out of date in a project whose data differs, when the study reads that data', async () => {
     assert.equal(store.createNewProject('Plant', { cables: [{ tag: 'C-1', from_tag: 'A', to_tag: 'B' }] }), true);
     closeProject();
     run();
+    run({ results: [{ tag: 'C-9', dropPct: 1 }], status: 'pass' }, 'voltageDropStudy');
     assert.equal(await saveUnsavedStudies(typed, choose('Plant', false)), true);
     assert.deepEqual(store.getCables().map(cable => cable.tag), ['C-1']);
-    const assessment = store.getStudyAssessment(KEY);
+    assert.equal(store.getStudyAssessment(KEY).freshness, 'current', 'sag and tension runs on what is typed on its page');
+    const assessment = store.getStudyAssessment('voltageDropStudy');
     assert.equal(assessment.freshness, 'stale');
     assert.deepEqual(assessment.reasons, ['project_inputs_changed']);
+    assert.deepEqual(describeStudyChanges(assessment).items, ['C-1 was added to the Cable Schedule.']);
   });
 
   it('asks before replacing a saved result, names it, and changes nothing on Cancel', async () => {

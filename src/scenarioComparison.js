@@ -164,14 +164,11 @@ function studyState(study, side) {
   const summary = study[side];
   const approval = study[`${side}Approval`];
   if (!summary.present) return 'Not run';
-  const validity = summary.validity === 'evaluated'
-    ? 'evaluated'
-    : (summary.validity === 'partial' ? 'partial' : 'unevaluated');
-  const freshness = summary.freshness || 'unknown';
   const approvalText = approval?.status
     || approval?.decision
     || (approval?.approved === true ? 'approved' : 'not approved');
-  return `${validity}; ${freshness}; ${summary.eligibility || 'withheld'}; ${approvalText}`;
+  const sentence = approvalText.charAt(0).toUpperCase() + approvalText.slice(1).replaceAll('_', ' ');
+  return `${summary.resultStatusReason || `${summary.resultStatus}.`} ${sentence}.`;
 }
 
 function metricText(summary) {

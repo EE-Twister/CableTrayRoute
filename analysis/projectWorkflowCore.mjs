@@ -7,6 +7,8 @@ import { conduitsOutsideDuctbanks } from './projectConduits.mjs';
 import { runProjectDesignRules } from './projectDesignRules.mjs';
 import { countOneLineComponents, getCableReadiness, workflowOrder } from '../src/workflowStatus.js';
 import { runValidation } from '../validation/rules.js';
+import { describeStudyChanges } from './studyChanges.mjs';
+import { studyName } from './studyNames.mjs';
 
 function hasValue(value) {
   if (Array.isArray(value)) return value.some(hasValue);
@@ -183,10 +185,16 @@ function savedStudyState(project, studyKey) {
 const STUDY_STATE_ITEM = {
   missing: ['not-checked', 'No arc-flash study is saved.'],
   current: ['pass', 'An arc-flash study is saved and matches the project.'],
-  stale: ['warn', 'The saved arc-flash study is out of date. Run it again.'],
+  stale: ['warn', 'The saved arc-flash study is out of date.'],
   incomplete: ['warn', 'The saved arc-flash study is not complete. Open it to see what is missing.'],
   unknown: ['warn', 'An arc-flash study is saved, but the app cannot tell whether it still matches the project. Run it again.']
 };
+
+/** What changed since a study was run, in the words its own page uses. */
+function whatChanged(project, studyKey, limit) {
+  const { first, moreText } = describeStudyChanges(project.studyAssessments?.[studyKey], { limit });
+  return [...first, moreText].filter(Boolean).join(' ');
+}
 
 const PROTECTION_LABEL = 'Protective-device settings confirmed';
 const ARC_FLASH_LABEL = 'Arc-flash prerequisites confirmed';
@@ -200,7 +208,9 @@ function reviewedGateNote(designReview, gateId) {
 /** Protective-device settings and arc flash: an open gate blocks, otherwise the saved data decides. */
 function protectionItems(project, designReview) {
   const isOpen = id => (designReview.openGates || []).some(gate => gate.id === id);
-  const [arcStatus, arcDetail] = STUDY_STATE_ITEM[savedStudyState(project, 'arcFlash')];
+  const arcState = savedStudyState(project, 'arcFlash');
+  const [arcStatus, arcText] = STUDY_STATE_ITEM[arcState];
+  const arcDetail = arcState === 'stale' ? `${arcText} ${whatChanged(project, 'arcFlash', 2)} Run it again.` : arcText;
   const hasSettings = hasProtectiveDeviceSettings(project);
   return [
     isOpen('protective-device-settings')
@@ -224,7 +234,7 @@ function studiesRunItem(project, count) {
     .filter(key => ['stale', 'incomplete', 'unknown'].includes(savedStudyState(project, key)));
   const detail = !count
     ? 'No saved study results are available yet.'
-    : `${count} saved study result set(s) found.${outOfDate.length ? ` ${outOfDate.length} out of date, not complete or not confirmed: ${outOfDate.join(', ')}.` : ''}`;
+    : `${count} saved study result set(s) found.${outOfDate.length ? ` ${outOfDate.length} out of date, not complete or not confirmed: ${outOfDate.map(studyName).join(', ')}.` : ''}`;
   return matrixItem('studies-run', count > 0 && !outOfDate.length ? 'pass' : 'warn', 'Study results saved', detail, 'demandschedule.html');
 }
 

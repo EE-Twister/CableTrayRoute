@@ -28,7 +28,7 @@ import {
   assessStudyResult,
   buildStudyProvenance,
 } from '../analysis/studyLifecycle.mjs';
-import { studyExportMetadata } from '../analysis/studyExportMetadata.mjs';
+import { studyExportMetadata, unsavedRunAssessment } from '../analysis/studyExportMetadata.mjs';
 import { createCrossProbeLink } from './crossProbe.js';
 import { stackedBarHtml } from './components/resultViz.mjs';
 import { createProtectiveDeviceCatalogLoader } from './protectiveDevices/catalogLoader.mjs';
@@ -115,18 +115,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!lastEvaluations) return;
     const rows  = buildEquipmentReport(lastEvaluations);
     const assessedRun = getCurrentRunAssessment();
-    const assessment = assessedRun ? {
-      ...assessedRun,
-      label: assessedRun.eligible
-        ? 'Current in-memory run'
-        : `In-memory run withheld (${assessedRun.reasons.join(', ') || 'freshness not verified'})`,
-    } : {
-      validity: { state: 'unevaluated' },
-      freshness: 'unknown',
-      eligible: false,
-      label: 'In-memory run withheld (missing run context)',
-      reasons: ['missing_run_context'],
-    };
+    const assessment = unsavedRunAssessment(assessedRun);
     const metadata = studyExportMetadata(lastEvaluations, { assessment });
     const lines = [REPORT_HEADERS, ...rows, ['Lifecycle Field', 'Value'], ...Object.entries(metadata)]
       .map(r => r.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','))

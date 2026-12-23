@@ -212,6 +212,29 @@ test.describe('calculation selection and validation corrections', () => {
     await expect(page.locator('.study-global-freshness')).toHaveAttribute('data-study-lifecycle-state', 'current');
   });
 
+  test('battery names a changed load, greys the old result, and runs again from the notice', async ({ page }) => {
+    await gotoSeeded(page, server, 'battery.html');
+    await page.evaluate(() => window.dataStore.setLoads([{ id: 'L-1', description: 'Pump', kw: '10' }]));
+    await page.locator('#runtime-hours').fill('6');
+    await page.locator('#battery-form button[type="submit"]').click();
+    const notice = page.locator('.study-global-freshness');
+    await expect(notice).toHaveAttribute('data-study-lifecycle-state', 'current');
+
+    await page.evaluate(() => window.dataStore.setLoads([{ id: 'L-1', description: 'Pump', kw: '12' }]));
+    await page.reload();
+    await expect(notice).toContainText('Out of date');
+    await expect(notice.getByRole('listitem')).toContainText(['went from 10 to 12 kW.']);
+    const old = page.locator('[data-result-stale]');
+    await expect(old).toBeVisible();
+    await expect(old).toHaveAttribute('data-result-stale', /^Old result, run /);
+    await expect(old).toHaveCSS('filter', 'grayscale(1)');
+    await expect(old).toContainText('Preliminary Battery / UPS Screening Results');
+
+    await notice.getByRole('button', { name: 'Run again' }).click();
+    await expect(notice).toHaveAttribute('data-study-lifecycle-state', 'current');
+    await expect(old).toHaveCount(0);
+  });
+
   test('IBR rerunning one tab qualifies it and withholds a changed sibling', async ({ page }) => {
     await gotoSeeded(page, server, 'ibr.html');
     await page.locator('#pv-run-btn').click();

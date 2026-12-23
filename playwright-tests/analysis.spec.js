@@ -148,7 +148,7 @@ test.describe('Arc Flash', () => {
       window.dataStore.setOneLine(oneLine);
     });
     await page.reload();
-    await expect(page.locator('#arcflash-status')).toContainText('One-Line has changed');
+    await expect(page.locator('#arcflash-status')).toContainText('Out of date');
 
     await page.evaluate(() => {
       const exportButton = document.getElementById('arcflash-export-btn');

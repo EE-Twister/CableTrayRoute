@@ -2,7 +2,8 @@ import { initStudyApprovalPanel } from './components/studyApproval.js';
 import { initStudyBasisPanel } from './components/studyBasis.js';
 import { usedVoltageFactors } from '../analysis/iec60909.mjs';
 import { runShortCircuit } from '../analysis/shortCircuit.mjs';
-import { getCables, getOneLine, getStudies, captureStudyRunContext, getProjectInputFingerprint } from '../dataStore.mjs';
+import { getCables, getOneLine, getStudies, getStudyAssessments, captureStudyRunContext, getProjectInputFingerprint } from '../dataStore.mjs';
+import { isStudyResultStale, staleResultWords } from '../analysis/studyResultReadiness.mjs';
 import { saveShownStudy } from './saveShownStudy.mjs';
 import { barChartHtml, shortCircuitBarRows } from './components/resultViz.mjs';
 import { downloadIEC60909PDF } from '../reports/iec60909Report.mjs';
@@ -69,10 +70,21 @@ const csvCell = value => {
   return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 };
 
-function resultFreshness(result) {
-  if (!result?.inputFingerprint) return 'unknown';
-  return result.inputFingerprint === buildInputFingerprint() ? 'fresh' : 'stale';
+/** Whether a shown result matches the project and the options on the page, and if not, why. */
+function resultStatus(result) {
+  if (!result?.inputFingerprint) return { freshness: 'unknown', text: staleResultWords(null).text };
+  const [savedProject, savedOptions] = result.inputFingerprint.split('|iec60909:');
+  const [project, options] = buildInputFingerprint().split('|iec60909:');
+  if (savedOptions !== options) return { freshness: 'stale', text: 'Out of date. An option on this page changed after the run.' };
+  if (savedProject === project) return { freshness: 'fresh', text: 'Up to date.' };
+  // The project changed. Whether this study reads what changed is on the record of its run.
+  const assessment = getStudyAssessments().iec60909;
+  const isSaved = Object.values(getStudies().iec60909 || {}).find(isFaultResult)?.inputFingerprint === result.inputFingerprint;
+  return isSaved && !isStudyResultStale(result, project, assessment) && assessment?.provenance?.inputRecord
+    ? { freshness: 'fresh', text: 'Up to date.' }
+    : { freshness: 'stale', text: staleResultWords(isSaved ? assessment : { present: true, freshness: 'stale', reasons: ['project_inputs_changed'] }).text };
 }
+const resultFreshness = result => resultStatus(result).freshness;
 
 const isFaultResult = value => value && typeof value === 'object' && !Array.isArray(value)
   && ['threePhaseKA', 'lineToGroundKA', 'lineToLineKA', 'doubleLineGroundKA', 'validity', 'calculationStatus', 'requiredInputs'].some(key => Object.prototype.hasOwnProperty.call(value, key));
@@ -103,7 +115,7 @@ function renderResults(res) {
   metaEl.textContent =
     `Method: IEC 60909-0:2016 | c = ${usedVoltageFactors(entries.map(([, value]) => value))} | ` +
     `Voltage factor mode: ${sampleEntry.studyOptions?.cMode === 'max' ? 'Maximum (c_max)' : 'Minimum (c_min)'} | ` +
-    `Status: ${sampleEntry.calculationStatus || 'screening-only'} | Freshness: ${resultFreshness(sampleEntry)}${sampleEntry.inputFingerprint && sampleEntry.inputFingerprint !== buildInputFingerprint() ? ' | STALE INPUTS' : ''}`;
+    `Status: ${sampleEntry.calculationStatus || 'screening-only'} | ${resultStatus(sampleEntry).text}`;
 
   for (const [id, r] of faultResultRows(entries)) {
     const tr = document.createElement('tr');

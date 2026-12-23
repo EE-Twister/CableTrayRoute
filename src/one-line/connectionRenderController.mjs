@@ -196,8 +196,8 @@ export function renderConnections({
             : null;
         if (overlays.length && provenanceKey) {
           const provenance = getStudyProvenance(provenanceKey);
-          if (provenance.status === 'stale') overlays.push('[stale]');
-          if (provenance.status === 'unknown') overlays.push('[freshness unknown]');
+          if (provenance.status === 'stale') overlays.push('[out of date]');
+          if (provenance.status === 'unknown') overlays.push('[not confirmed]');
         }
         if (overlays.length) labelText += ` ${overlays.join(' / ')}`;
       }

@@ -10,6 +10,9 @@ import {
   getStudyLifecycleRoute,
 } from './studyLifecycleRegistry.js';
 import { RESULT_FRESHNESS_EVENT, initResultFreshness, outdatedInputHosts } from './resultFreshness.js';
+import { getResultScopes } from './resultFreshnessRegistry.js';
+import { drawStudyNotice, markStaleResults, studyNoticeContent } from './studyChangeNotice.js';
+import { describeStudyChanges } from '../../analysis/studyChanges.mjs';
 
 const SHELL_CONTROL_IDS = new Set([
   'theme-select',
@@ -74,17 +77,6 @@ function aggregateAssessments(route, resultKeys = route.resultKeys) {
   return { ...aggregate, assessments };
 }
 
-function bannerText(state, assessments) {
-  if (state === 'stale') return 'Inputs or project data changed since this study was run. Re-run the study before relying on or issuing this result.';
-  if (state === 'incomplete') return 'This saved study is incomplete or contains invalid required inputs. Resolve the listed inputs and re-run before relying on or issuing this result.';
-  if (state === 'unknown') return 'Saved result freshness is unknown. Re-run this study to link it to the current project inputs and options.';
-  const capturedAt = assessments.find(item => item.assessment?.provenance?.capturedAt)?.assessment?.provenance?.capturedAt;
-  const when = capturedAt ? new Date(capturedAt).toLocaleString() : '';
-  const run = when ? ` (run ${when})` : '';
-  if (!hasNamedProjectContext()) return `Result matches the inputs on this page${run}.`;
-  return `Result is current with the linked project inputs${run}.`;
-}
-
 function ensureBanner() {
   if (lifecycleState.banner?.isConnected) return lifecycleState.banner;
   const banner = document.createElement('section');
@@ -114,10 +106,47 @@ function renderBanner(route, aggregate) {
   banner.dataset.studyLifecycle = 'true';
   banner.dataset.studyLifecycleState = state;
   banner.dataset.studyKeys = route.resultKeys.join(',');
-  const color = state === 'current' ? '#16803c' : state === 'stale' ? '#d97706' : '#64748b';
-  const background = state === 'current' ? 'rgba(22,128,60,.08)' : state === 'stale' ? 'rgba(245,158,11,.1)' : 'rgba(100,116,139,.1)';
-  banner.style.cssText = `border:1px solid ${color};border-left-width:4px;border-radius:7px;padding:.65rem .8rem;margin:.75rem 0;background:${background}`;
-  banner.textContent = bannerText(state, assessments);
+  const content = studyNoticeContent(state, assessments, { inProject: hasNamedProjectContext(), single: route.resultKeys.length === 1 });
+  drawStudyNotice(banner, content, state === 'current' ? null : runControlFor(route, assessments, state));
+}
+
+/** The one button that runs what is out of date again, or null where the page has several to choose from. */
+function runControlFor(route, assessments, state) {
+  const keys = assessments.filter(item => item.assessment?.present
+    && (item.dirty || state !== 'stale' || item.assessment.freshness === 'stale')).map(item => item.studyKey);
+  const scopes = (route.inputScopes || []).filter(scope => scope.resultKeys.some(key => keys.includes(key)));
+  const controls = candidateRunControls(route).filter(control => !scopes.length
+    || scopes.some(scope => scope.selectors.some(selector => control.closest(selector))));
+  // Transient Stability has a second button for its critical clearing time; the tabs of IBR are four studies in one.
+  return (scopes.length < 2 && controls.length <= 2 && controls[0]) || null;
+}
+
+// Where a page draws its result when nothing says which study it belongs to.
+const RESULT_AREAS = ['results-section', 'results', 'study-results'];
+
+/** The elements that show a study's result. */
+function resultRegions(route, studyKey) {
+  const main = mainElement();
+  if (!main) return [];
+  const claimed = [...main.querySelectorAll(`[data-study-result~="${studyKey}"]`)];
+  const scoped = getResultScopes(route.href)
+    .filter(scope => {
+      const host = scope.inputs ? main.querySelector(scope.inputs) : main;
+      return host && resultKeysForInput(host, route).includes(studyKey);
+    })
+    .flatMap(scope => [...scope.regions, ...(scope.companions || [])].map(id => document.getElementById(id)));
+  const regions = [...claimed, ...scoped].filter(Boolean);
+  const found = regions.length || route.resultKeys.length > 1 ? regions : RESULT_AREAS.map(id => document.getElementById(id)).filter(Boolean).slice(0, 1);
+  // A starting hint or an empty box is no result.
+  // The date is drawn above a table, which can't be done above a table body.
+  return found.filter(region => region.childElementCount || region.textContent.trim())
+    .map(region => (region.localName === 'tbody' ? region.closest('table') : region));
+}
+
+/** Grey each saved result that is out of date. One whose inputs were just edited is hidden by resultFreshness.js. */
+function greyStaleResults(route, assessments) {
+  markStaleResults(assessments.filter(item => item.assessment?.present && item.assessment.freshness === 'stale' && !item.dirty)
+    .flatMap(item => resultRegions(route, item.studyKey).map(region => ({ region, capturedAt: item.assessment.provenance?.capturedAt || null }))));
 }
 
 function candidateExportControls(route, controlIds = route.exportControlIds, discover = true) {
@@ -169,20 +198,26 @@ function gateControls(controls, gate, message) {
   });
 }
 
-function setExportEligibility(route, state, ephemeralInvalid = false) {
+/** Why an export is held back, in the words of the notice. */
+function exportRefusal({ state, assessments = [] }) {
+  const stale = assessments.find(item => item.assessment?.freshness === 'stale');
+  if (stale) return `Not exported. ${describeStudyChanges(stale.assessment).text} Run the study again first.`;
+  if (state === 'stale') return 'Not exported. An input changed after the run. Run the study again first.';
+  if (state === 'unknown') return 'Not exported. Run the study first, so that the result belongs to the inputs on this page.';
+  return 'Not exported. Fill in the required inputs and run the study first.';
+}
+
+function setExportEligibility(route, aggregate) {
+  const { state, ephemeralInvalid = false } = aggregate;
   if (route.exportPolicy === 'controller-managed') return;
-  const message = state === 'stale'
-    ? 'Re-run this study after changing inputs before exporting.'
-    : 'Resolve required inputs and run the study before exporting.';
+  const message = exportRefusal(aggregate);
   if (route.exportScopes?.length) {
     route.exportScopes.forEach(scope => {
       const scopeAssessment = aggregateAssessments(route, scope.resultKeys);
       gateControls(
         candidateExportControls(route, scope.controlIds, false),
         scopeAssessment.state !== 'current',
-        scopeAssessment.state === 'stale'
-          ? 'Re-run this study after changing inputs before exporting.'
-          : 'Run this study scope before exporting.',
+        exportRefusal(scopeAssessment),
       );
     });
   } else {
@@ -216,15 +251,10 @@ function handleExportClick(event) {
     : aggregate.state !== 'current';
   if (!blocked) return;
 
-  const message = aggregate.state === 'stale'
-    ? 'Re-run this study after changing inputs before exporting.'
-    : aggregate.state === 'unknown'
-      ? 'Run this study to establish current inputs before exporting.'
-      : 'Resolve required inputs and run the study before exporting.';
   // Controllers may re-enable a button after their own render pass. The
   // capture-phase guard remains authoritative for anchors and such buttons,
   // and stops their exporter from seeing a stale or unknown result.
-  gateControls([control], true, message);
+  gateControls([control], true, exportRefusal(aggregate));
   event.preventDefault();
   event.stopImmediatePropagation();
 }
@@ -273,7 +303,8 @@ function refreshStudyLifecycle() {
     : summarizeStudyAssessments(aggregate.assessments
       .filter(({ assessment }) => assessment?.present && assessment.validity.state !== 'unevaluated'));
   renderBanner(lifecycleState.route, shown);
-  setExportEligibility(lifecycleState.route, aggregate.state, aggregate.ephemeralInvalid === true);
+  if (lifecycleState.route.mode !== 'ephemeral') greyStaleResults(lifecycleState.route, aggregate.assessments);
+  setExportEligibility(lifecycleState.route, aggregate);
   return aggregate;
 }
 
