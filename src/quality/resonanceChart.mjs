@@ -1,6 +1,6 @@
 /** Impedance against harmonic order, with a band around each order that the loads make and each resonance named. Used by Frequency Scan and Harmonics. */
 import { tidyNumber } from '../../analysis/answerModel.mjs';
-import { judgeResonance, RESONANCE_DANGER } from '../../analysis/resonanceRisk.mjs';
+import { judgeResonance, orderName, RESONANCE_DANGER } from '../../analysis/resonanceRisk.mjs';
 
 const RISK_STATUS = { danger: 'fail', caution: 'warn', low: 'pass', safe: 'pass' };
 
@@ -9,8 +9,8 @@ export function placeInWords(order, present) {
   const { risk, nearest } = judgeResonance(order, present);
   const at = tidyNumber(order, 1);
   if (risk === 'unjudged') return at;
-  if (risk === 'danger') return `${at}, on the ${nearest}th`;
-  if (risk === 'caution') return `${at}, near the ${nearest}th`;
+  if (risk === 'danger') return `${at}, on the ${orderName(nearest)}`;
+  if (risk === 'caution') return `${at}, near the ${orderName(nearest)}`;
   const below = present.filter(item => item < order).pop();
   const above = present.find(item => item > order);
   return `${at}, clear of ${[below, above].filter(Boolean).join(' and ')}`;

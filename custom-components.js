@@ -147,6 +147,7 @@ function ensureIconCanvas() {
     pattern.setAttribute('patternUnits', 'userSpaceOnUse');
     const path = document.createElementNS(SVG_NS, 'path');
     path.setAttribute('d', 'M 10 0 L 0 0 0 10');
+    path.setAttribute('fill', 'none');
     path.setAttribute('stroke', '#e0e5ea');
     path.setAttribute('stroke-width', '0.4');
     pattern.appendChild(path);

@@ -234,7 +234,7 @@ body.dark-mode .filter-btn:focus-visible {
     align-items: center;
     justify-content: center;
     font-size: 0.65rem;
-    opacity: 0.35;
+    opacity: 0.65;
     transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
@@ -658,7 +658,7 @@ body.ductbank-page h1 {
 }
 
 .ductbank-bom-row--optional.is-excluded td:not(:first-child) {
-    opacity: 0.58;
+    opacity: 0.86;
 }
 
 .ductbank-bom-row--optional .ductbank-bom-category {
@@ -1115,6 +1115,8 @@ body.ductbank-page .main-content input[type="checkbox"] {
     color: var(--color-primary, var(--primary-color));
 }
 
+.ductbank-clear-filter-btn:hover { color: var(--link-color); }
+
 .ductbank-clear-filter-btn[hidden] {
     display: none;
 }
@@ -1422,7 +1424,7 @@ body.ductbank-page .toolbar-btn[aria-disabled="true"] {
 .ductbank-cable-key-header span {
     display: block;
     margin-bottom: 0.15rem;
-    color: var(--color-primary, #1d4ed8);
+    color: var(--color-accent-strong);
     font-size: var(--font-size-xs, 0.75rem);
     font-weight: 800;
     letter-spacing: 0.04em;
@@ -1553,6 +1555,7 @@ body.ductbank-page .toolbar-btn[aria-disabled="true"] {
     border: 1px solid #0f172a;
     border-radius: 50%;
     background: #bae6fd;
+    color: var(--paper-text);
     font-size: 0.68rem;
     font-weight: 900;
 }

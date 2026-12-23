@@ -33,6 +33,32 @@ assert.deepEqual(seen(pump.conductorSize), ['#4 AWG', '', 'project', 'Cable Sche
 assert.deepEqual(seen(values.load('PMP-101').inputKw).slice(1), ['kW', 'project', 'Load List']);
 near(values.load('PMP-101').inputKw.value, 20.217, 0.001, 'pump input');
 
+// A feeder has no load of its own. Its current is the one that Voltage Drop takes from the same Load Flow:
+// 60.222 kW at 0.871 into MCC-101, 60222 / (1.732 x 480 x 0.871) = 83.2 A.
+const feeder = values.cable('CBL-SWBD-MCC-101');
+assert.deepEqual([feeder.currentA.value, feeder.currentA.state, feeder.currentA.source], [83.19, 'study', 'Load Flow']);
+near(feeder.loadKw.value, 60.222, 0.01, 'power of the feeder');
+assert.deepEqual([feeder.powerFactor.value, feeder.powerFactor.source], [0.871, 'Load Flow']);
+{
+  const { resolveCableStudyInputs } = await import('../analysis/voltageDropStudy.mjs');
+  const rows = resolveCableStudyInputs(store.getCables(), store.getLoads(), store.getStudies().loadFlow);
+  store.getCables().forEach((row, index) => {
+    const same = values.cable(row.tag).currentA;
+    const used = rows[index]._voltageDropInputSource.current;
+    near(Number(same.value || 0), Number(rows[index].est_load || 0), 0.006, row.tag);
+    assert.equal(used === 'missing' ? 'Cable Schedule' : used, same.source, row.tag);
+  });
+}
+// Without a Load Flow it is the sum of the loads behind MCC-101, a little lower because the cables' own losses are not in it.
+const withoutFlow = loads => createProjectValues({ cables: store.getCables(), loads, equipment: store.getEquipment() }).cable('CBL-SWBD-MCC-101').currentA;
+const summed = withoutFlow(store.getLoads());
+assert.deepEqual([summed.value, summed.state, summed.source], [82.81, 'project', 'Load List']);
+assert.match(summed.detail, /^Sum of the \d+ loads it feeds\. Run Load Flow/);
+// With no loads either, it says what to run and makes nothing up.
+const nothing = withoutFlow([]);
+assert.deepEqual([nothing.value, nothing.state], [null, 'missing']);
+assert.match(nothing.detail, /Run Load Flow to get the current of a feeder/);
+
 // What a sizing page needs beside the load: 18.6 kW is a 25 hp motor, and the pump cable is alone in its conduit.
 const motor = values.load('PMP-101');
 assert.deepEqual([motor.motorHp.value, motor.cableTag, motor.continuous.value, motor.continuous.source], [25, 'CBL-MCC-PMP-101', true, 'Load List']);

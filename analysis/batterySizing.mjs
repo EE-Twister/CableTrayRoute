@@ -736,8 +736,8 @@ export function runBatterySizingAnalysis(inputs) {
   }
   if (cap.kTempFactor < 0.85) {
     warnings.push(
-      `Temperature correction factor K_temp = ${cap.kTempFactor} (>${Math.round((1 / cap.kTempFactor - 1) * 100)}% ` +
-      'capacity increase needed). Consider a battery room heating system to reduce bank size.'
+      `Temperature correction factor K_temp = ${cap.kTempFactor}, so ${Math.round((1 / cap.kTempFactor - 1) * 100)}% ` +
+      'more capacity is needed. Consider a battery room heating system to reduce bank size.'
     );
   }
   if (cap.kwhFinal > 750) {

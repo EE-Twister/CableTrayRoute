@@ -11,6 +11,7 @@ import {
   normalizedKey
 } from './racewayAssignments.mjs';
 import { cableLengthFt } from '../utils/cableLength.mjs';
+import { isRacewayAssigned, namedDuctbank, racewaysWithRepeatedId } from './racewayIdentity.mjs';
 
 export { getCableAssignedRacewayIds };
 
@@ -355,17 +356,15 @@ export function summarizeRacewayWorkflow({ ductbanks = [], trays = [], conduits 
     ['tray', meaningfulRecords(trays)],
     ['conduit', meaningfulRecords(conduits)]
   ];
-  const all = groups.flatMap(([type, rows]) => rows.map(row => ({ type, row, id: normalized(racewayId(row, type)) })));
-  const idCounts = new Map();
-  all.forEach(item => {
-    if (item.id) idCounts.set(normalizedKey(item.id), (idCounts.get(normalizedKey(item.id)) || 0) + 1);
-  });
-  const duplicateIds = Array.from(idCounts.values()).reduce((sum, count) => sum + (count > 1 ? count : 0), 0);
+  const all = groups.flatMap(([type, rows]) => rows.map(row => (
+    { type, row, id: normalized(racewayId(row, type)), ductbank: type === 'conduit' ? namedDuctbank(row) : '' }
+  )));
+  const duplicateIds = racewaysWithRepeatedId(all).size;
   const missingIds = all.filter(item => !item.id).length;
   const missingGeometry = all.filter(item => !hasCompleteGeometry(item.row)).length;
   const missingDimensions = all.filter(item => !racewayHasDimensions(item.row, item.type)).length;
-  const assignedRaceways = all.filter(item => item.id && normalizedAssigned.has(item.id)).length;
-  const unusedRaceways = all.filter(item => item.id && !normalizedAssigned.has(item.id)).length;
+  const assignedRaceways = all.filter(item => isRacewayAssigned(normalizedAssigned, item.id, item.ductbank)).length;
+  const unusedRaceways = all.filter(item => item.id).length - assignedRaceways;
 
   return {
     total: all.length,

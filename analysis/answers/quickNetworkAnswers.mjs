@@ -1,6 +1,6 @@
 // @ts-check
 /** What the quick network says. The verdicts are those of the project studies, for one place. */
-import { tidyNumber, withUnit } from '../answerModel.mjs';
+import { pairWithUnit, tidyNumber, withUnit } from '../answerModel.mjs';
 import { enteredInterruptingRatingKA } from '../equipmentRatings.mjs';
 import { interruptingDuty } from '../interruptingDuty.mjs';
 import { QUICK_IDS, governingPart, impedanceShares } from '../quickNetwork.mjs';
@@ -40,11 +40,12 @@ export function describeQuickShortCircuit({ bus, components }, { arcLink = '' } 
   const enough = ratingKA !== null && dutyKA <= ratingKA;
   const unsure = enough && duty?.needsReview;
   const needs = nextStandardAicKa(dutyKA);
-  const top = `The fault current at the equipment is ${withUnit(bus.threePhaseKA, 'kA', 1)}.`;
-  const higher = dutyKA > bus.threePhaseKA + 0.05 ? ` The rating has to cover ${withUnit(dutyKA, 'kA', 1)}, which counts the highest fault type and the X/R the rating was tested at.` : '';
+  const [faultText, ratingText] = pairWithUnit(bus.threePhaseKA, ratingKA, 'kA', 1);
+  const top = `The fault current at the equipment is ${faultText}.`;
+  const higher = dutyKA > bus.threePhaseKA + 0.05 ? ` The rating has to cover ${pairWithUnit(dutyKA, ratingKA, 'kA', 1)[0]}, which counts the highest fault type and the X/R the rating was tested at.` : '';
   return {
     ...(ratingKA === null ? { status: /** @type {'info'} */ ('info') } : unsure ? { status: /** @type {'na'} */ ('na'), label: 'Rating not checked' } : {}),
-    headline: ratingKA === null ? top : enough ? (unsure ? `${top} The rating needs a review.` : `${top} The rating of ${withUnit(ratingKA, 'kA')} covers it.`) : `${top} The rating of ${withUnit(ratingKA, 'kA')} is too low.`,
+    headline: ratingKA === null ? top : enough ? (unsure ? `${top} The rating needs a review.` : `${top} The rating of ${ratingText} covers it.`) : `${top} The rating of ${ratingText} is too low.`,
     measures: ratingKA === null
       ? [{ label: 'Three-phase fault current', value: bus.threePhaseKA, unit: 'kA', digits: 1 }]
       : [{ label: 'What the equipment must interrupt', value: unsure ? null : dutyKA, unit: 'kA', digits: 1, max: ratingKA, limitName: 'rating' }],

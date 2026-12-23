@@ -19,13 +19,13 @@
  *   NEMA VE 2-2013 §8.4 — Tray clearances
  */
 
-import { reviewBeforeRunText } from './reviewAge.mjs';
 import { LENGTH_MISMATCH_TOLERANCE_FRACTION, LENGTH_MISMATCH_TOLERANCE_FT, lengthsDisagree } from './cableLengthGap.mjs';
 import { checkedCountText, DRC_RULE_STATUS_TEXT } from './designRuleCoverage.mjs';
 import { detectClashes, overallSeverity } from './clashDetect.mjs';
 import { buildHeatTraceReport } from './heatTraceReport.mjs';
 import { generateSpoolSheets } from './spoolSheets.mjs';
 import { faultResultRows } from './transformerFaultSides.mjs';
+import { openPlaceNote, openPlaceSentences, placesBehindOpenDevices } from './openDevicePlaces.mjs';
 import { withCurrentVentArea } from './bessHazard.mjs';
 import {
   assessStudyResult,
@@ -598,6 +598,10 @@ ${heatTrace ? `<section class="report-section" id="rpt-heat-trace">
 // Study section builders (added for report package builder)
 // ---------------------------------------------------------------------------
 
+/** The places behind an open device on the drawing a result was run on. An out of date result may be of another switch position. */
+const openPlacesFor = (options, assessment) => (assessment.freshness === 'stale' ? new Map()
+  : placesBehindOpenDevices((options.oneLine?.sheets || []).flatMap(sheet => sheet?.components || [])));
+
 /**
  * Build an arc flash section from study results.
  * @param {object} studies
@@ -616,6 +620,7 @@ export function buildArcFlashSection(studies = {}, approvals = {}, options = {})
         .filter(([k]) => !k.startsWith('_'))
         .map(([id, v]) => (typeof v === 'object' && v !== null ? { id, ...v } : { id, value: v }));
 
+  const openPlaces = openPlacesFor(options, assessment);
   const rows = entries.map(e => {
     // A boundary that contradicts its incident energy (typically inches read as
     // mm) is withheld as invalid rather than issued in the report.
@@ -667,6 +672,7 @@ export function buildArcFlashSection(studies = {}, approvals = {}, options = {})
     title: 'Arc Flash Study',
     rows: decorateStudyRows(rows, assessment, options),
     studyMetadata: metadata,
+    placeNotes: openPlaceSentences(openPlaces, entries.map(entry => entry.id), 'incident energy'),
     approval,
   };
 }
@@ -695,7 +701,8 @@ function resultFreshness(inputFingerprint, currentInputFingerprint) {
  */
 export function buildShortCircuitSection(studies = {}, approvals = {}, options = undefined) {
   options = options || {};
-  const approval = approvals.shortCircuit || null;
+  // Each fault study has review notes of its own.
+  const approval = (studies.shortCircuit ? approvals.shortCircuit : approvals.iec60909 || approvals.shortCircuit) || null;
   const rowFields = [
     'threePhaseKA', 'i3ph_kA', 'threePhase', 'symmetrical',
     'lineToGroundKA', 'iSlg_kA', 'slg',
@@ -710,8 +717,11 @@ export function buildShortCircuitSection(studies = {}, approvals = {}, options =
 
   const rows = [];
   const summaries = [];
+  const placeNotes = new Set();
   for (const { data, defaultMethod, key } of datasets) {
     const assessment = assessStudyResult(key, data, options.studyProvenance?.[key], options);
+    const openPlaces = openPlacesFor(options, assessment);
+    openPlaceSentences(openPlaces, Object.keys(data)).forEach(note => placeNotes.add(note));
     const arrays = [data.results, data.buses, data.busResults].find(Array.isArray);
     let raw = Array.isArray(data) ? data : (arrays || []);
     if (!raw.length && typeof data === 'object') {
@@ -748,7 +758,8 @@ export function buildShortCircuitSection(studies = {}, approvals = {}, options =
       if (Object.prototype.hasOwnProperty.call(e, 'validity')) row.validity = e.validity;
       if (Object.prototype.hasOwnProperty.call(e, 'calculationStatus')) row.calculationStatus = e.calculationStatus;
       if (Array.isArray(e.requiredInputs)) row.requiredInputs = e.requiredInputs;
-      if (Array.isArray(e.warnings)) row.warnings = e.warnings;
+      const openNote = openPlaceNote(openPlaces.get(String(e.id ?? '').replace(/ \((primary|secondary|tertiary)\)$/, '')));
+      if (Array.isArray(e.warnings) || openNote) row.warnings = [...(openNote ? [openNote] : []), ...(e.warnings || [])];
       if (Object.prototype.hasOwnProperty.call(e, 'provenance')) row.provenance = e.provenance;
       if (Object.prototype.hasOwnProperty.call(e, 'modelLimits')) row.modelLimits = e.modelLimits;
       if (Object.prototype.hasOwnProperty.call(e, 'studyOptions')) row.studyOptions = e.studyOptions;
@@ -808,7 +819,9 @@ export function buildShortCircuitSection(studies = {}, approvals = {}, options =
     rows,
     summary: hasSummary ? summary : null,
     empty: rows.length === 0 && !hasSummary,
+    placeNotes: [...placeNotes],
     approval,
+    ...(studies.shortCircuit && studies.iec60909 ? { iecApproval: approvals.iec60909 || null } : {}),
     studyMetadata: buildStudyContextIndex(studies, options.studyProvenance, options),
   };
 }
@@ -1055,7 +1068,7 @@ export function buildVoltageDropSection(studies = {}, approvals = {}, options = 
       'Sizing recommendations': data.summary?.recommendations ?? '—',
     } : {
       'Result summary': assessment.label,
-      'Historical summary (withheld)': JSON.stringify(data.summary || {}),
+      'Historical summary (withheld)': plainWords(data.summary) || 'None recorded',
     },
     warnings: Array.isArray(data.warnings) ? data.warnings : [],
   };
@@ -1121,7 +1134,7 @@ export function buildReliabilitySection(studies = {}, approvals = {}, options = 
     cutSets: decorateStudyRows(cutSets, assessment, { ...options, preserve: ['order', 'failed'] }),
     summary: assessment.eligible ? reliabilitySummary : {
       'Result summary': assessment.label,
-      'Historical summary (withheld)': JSON.stringify(reliabilitySummary),
+      'Historical summary (withheld)': plainWords(reliabilitySummary) || 'None recorded',
     },
     warnings: Array.isArray(data.warnings) ? data.warnings : [],
     readiness: advancedStudyStatus(data, 'reliability', options),
@@ -1156,7 +1169,7 @@ function advancedSection({ key, title, data, approvals, headers, rows, summary =
     ? summary
     : {
       'Result summary': assessment.label,
-      'Historical summary (withheld)': JSON.stringify(summary),
+      'Historical summary (withheld)': plainWords(summary) || 'None recorded',
     };
   return {
     key,
@@ -1476,8 +1489,8 @@ export function buildBessHazardSection(studies = {}, approvals = {}) {
 // Full package HTML renderer
 // ---------------------------------------------------------------------------
 
-/** "minArcDurationS" reads "min arc duration s": a record's own names in words, for a line in the report. */
-const spokenKey = key => String(key).replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_.]+/g, ' ').toLowerCase();
+/** "minArcDurationS" reads "min arc duration s": a record's own names in words, for a line in the report. A name with spaces is in words already. */
+const spokenKey = key => (/\s/.test(key) ? String(key) : String(key).replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_.]+/g, ' ').toLowerCase());
 
 const UNIT_ENDINGS = /** @type {Record<string, string>} */ ({ Ft: 'ft', In: 'in', Lbf: 'lbf', LbfFt: 'lbf/ft', Kw: 'kW', Kva: 'kVA', Pct: '%', M: 'm', Mm: 'mm', Lbs: 'lb', A: 'A', V: 'V' });
 /** The heading of a column that has none of its own: "maxTensionLbf" reads "Max tension (lbf)". @param {string} key */
@@ -1567,16 +1580,17 @@ export function renderPackageHTML(pkg, baseReport = {}) {
   <p class="report-empty">This section is not available from the current project data.</p>
 </section>`;
 
-  const approvalBadgeHTML = (approval, metadata = /** @type {any} */ (null)) => {
+  const approvalBadgeHTML = (approval) => {
     if (!approval || !approval.status) return '';
-    const older = reviewBeforeRunText(approval, metadata?.runAt);
-    const cls = approval.status === 'approved' ? 'badge-ok' : approval.status === 'flagged' ? 'badge-error' : 'badge-warn';
+    // A review that no longer belongs to this result isn't stamped over it (analysis/studyReview.mjs).
+    const status = approval.problem && approval.status !== 'flagged' ? 'Needs a new review' : approval.status.toUpperCase();
+    const cls = approval.status === 'flagged' ? 'badge-error' : approval.status === 'approved' && !approval.problem ? 'badge-ok' : 'badge-warn';
     return `<p class="report-approval">
-      <span class="badge ${cls}">${esc(approval.status.toUpperCase())}</span>
+      <span class="badge ${cls}">${esc(status)}</span>
       ${approval.reviewedBy ? ` &nbsp; Reviewed by: <strong>${esc(approval.reviewedBy)}</strong>` : ''}
       ${approval.approvedAt ? ` &nbsp; Date: ${esc(approval.approvedAt)}` : ''}
+      ${approval.problem ? `<br>${esc(approval.problem)}` : ''}
       ${approval.note ? `<br><em>${esc(approval.note)}</em>` : ''}
-      ${older ? `<br><strong>${esc(older)}</strong>` : ''}
     </p>`;
   };
 
@@ -1642,7 +1656,9 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     html += `
 <header class="report-cover report-section" id="rpt-cover">
   <h1 class="report-title">${esc(cover.projectName)}</h1>
+  ${cover.projectNumber ? `<p class="report-cover-field"><strong>Project number:</strong> ${esc(cover.projectNumber)}</p>` : ''}
   ${cover.client   ? `<p class="report-cover-field"><strong>Client:</strong> ${esc(cover.client)}</p>` : ''}
+  ${cover.site || cover.location ? `<p class="report-cover-field"><strong>Site:</strong> ${esc([cover.site, cover.location].filter(Boolean).join(', '))}</p>` : ''}
   ${cover.engineer ? `<p class="report-cover-field"><strong>Engineer:</strong> ${esc(cover.engineer)}${cover.license ? ` &nbsp;·&nbsp; License: ${esc(cover.license)}` : ''}</p>` : ''}
   <p class="report-cover-field"><strong>Date:</strong> ${esc(cover.date)} &nbsp;·&nbsp; <strong>Rev:</strong> ${esc(cover.revisionNumber)}</p>
   ${cover.notes    ? `<p class="report-cover-notes">${esc(cover.notes)}</p>` : ''}
@@ -1791,14 +1807,16 @@ export function renderPackageHTML(pkg, baseReport = {}) {
 
   // ── Study sections ────────────────────────────────────────────────────────
 
+  const placeNotesHTML = (notes = []) => notes.map(note => `<p class="report-note">${esc(note)}</p>`).join('');
   if (sections.arcFlash) {
     const s = sections.arcFlash;
     html += `
 <section class="report-section" id="rpt-arcFlash">
   <h2>Arc Flash Study</h2>
-  ${approvalBadgeHTML(s.approval, s.studyMetadata?.shortCircuit || s.studyMetadata)}
+  ${approvalBadgeHTML(s.approval)}
   ${studyMetadataHTML(s.studyMetadata)}
   ${s.empty ? emptySection('Arc Flash') : `
+  ${placeNotesHTML(s.placeNotes)}
   <div class="report-scroll"><table class="report-table">
     <thead><tr><th>Bus / Component</th><th>Incident Energy (cal/cm²)</th><th>PPE Selection</th><th>Boundary (mm)</th><th>Clearing Time (s)</th><th>Voltage</th></tr></thead>
     <tbody>${(s.rows || []).map(r => `<tr>
@@ -1820,9 +1838,11 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     html += `
 <section class="report-section" id="rpt-shortCircuit">
   <h2>Short Circuit Analysis</h2>
-  ${approvalBadgeHTML(s.approval, s.studyMetadata?.shortCircuit || s.studyMetadata)}
+  ${approvalBadgeHTML(s.approval)}
+  ${s.iecApproval ? `<p class="report-note">IEC 60909 result:</p>${approvalBadgeHTML(s.iecApproval)}` : ''}
   ${studyMetadataHTML(s.studyMetadata?.shortCircuit || s.studyMetadata?.iec60909)}
   ${s.empty ? emptySection('Short Circuit') : `${summaryHtml}
+  ${placeNotesHTML(s.placeNotes)}
   ${(s.rows || []).length ? `
    <div class="report-scroll"><table class="report-table">
      <thead><tr><th>Bus</th><th>Method</th><th>3-Phase (kA)</th><th>SLG (kA)</th><th>L-L (kA)</th><th>DLG max (kA)</th><th>DLG phase B (kA)</th><th>DLG phase C (kA)</th><th>DLG earth (kA)</th><th>Voltage (kV)</th><th>Validity</th><th>Calculation status</th></tr></thead>
@@ -1851,7 +1871,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     html += `
 <section class="report-section" id="rpt-loadFlow">
   <h2>Load Flow Analysis</h2>
-  ${approvalBadgeHTML(s.approval, s.studyMetadata?.shortCircuit || s.studyMetadata)}
+  ${approvalBadgeHTML(s.approval)}
   ${studyMetadataHTML(s.studyMetadata)}
   ${s.empty ? emptySection('Load Flow') : `
   <h3>Bus Results</h3>
@@ -1880,7 +1900,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     html += `
 <section class="report-section" id="rpt-harmonics">
   <h2>Harmonics Analysis</h2>
-  ${approvalBadgeHTML(s.approval, s.studyMetadata?.shortCircuit || s.studyMetadata)}
+  ${approvalBadgeHTML(s.approval)}
   ${studyMetadataHTML(s.studyMetadata)}
   ${s.empty ? emptySection('Harmonics') : `
   <div class="report-scroll"><table class="report-table">
@@ -1898,7 +1918,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     html += `
 <section class="report-section" id="rpt-motorStart">
   <h2>Motor Starting Study</h2>
-  ${approvalBadgeHTML(s.approval, s.studyMetadata?.shortCircuit || s.studyMetadata)}
+  ${approvalBadgeHTML(s.approval)}
   ${studyMetadataHTML(s.studyMetadata)}
   ${s.empty ? emptySection('Motor Starting') : `
   <div class="report-scroll"><table class="report-table">
@@ -1916,7 +1936,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     html += `
 <section class="report-section" id="rpt-voltageDrop">
   <h2>Voltage Drop Study</h2>
-  ${approvalBadgeHTML(s.approval, s.studyMetadata?.shortCircuit || s.studyMetadata)}
+  ${approvalBadgeHTML(s.approval)}
   ${studyMetadataHTML(s.studyMetadata)}
   ${s.empty ? emptySection('Voltage Drop') : `
   <p class="report-readiness-note ${s.readiness?.valid ? 'report-readiness-note--ready' : 'report-readiness-note--warning'}">
@@ -1965,7 +1985,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     html += `
 <section class="report-section" id="rpt-${esc(key)}">
   <h2>${esc(s.title || key)}</h2>
-  ${approvalBadgeHTML(s.approval, s.studyMetadata?.shortCircuit || s.studyMetadata)}
+  ${approvalBadgeHTML(s.approval)}
   ${studyMetadataHTML(s.studyMetadata)}
   ${s.empty ? emptySection(s.title || key) : `
   <p class="report-readiness-note ${readinessClass}">

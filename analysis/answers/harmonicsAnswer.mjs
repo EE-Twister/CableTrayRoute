@@ -1,7 +1,7 @@
 // @ts-check
 /** What the harmonic studies say: distortion on the network, at each source, and where a scan finds a resonance. */
 import { countOf, numberOrNull, tidyNumber, withUnit } from '../answerModel.mjs';
-import { DRIVE_ORDERS, judgeResonance, RESONANCE_CAUTION, RESONANCE_DANGER } from '../resonanceRisk.mjs';
+import { DRIVE_ORDERS, judgeResonance, orderName, RESONANCE_CAUTION, RESONANCE_DANGER } from '../resonanceRisk.mjs';
 
 /** @param {any} value */
 const isNumber = value => typeof value === 'number' && Number.isFinite(value);
@@ -96,10 +96,10 @@ function describeScan({ peaks, points, shunts, present, from, to, unit }) {
   const neighbors = [present.filter(order => order < worst.order).pop(), present.find(order => order > worst.order)].filter(Boolean).join(' and ');
   return {
     label: worst.risk === 'danger' ? 'Resonance danger' : worst.risk === 'caution' ? 'Resonance caution' : undefined,
-    headline: worst.risk === 'danger' ? `Danger: a resonance at order ${at} falls on the ${worst.nearest}th harmonic.` : worst.risk === 'caution' ? `Caution: a resonance at order ${at} is near the ${worst.nearest}th harmonic.` : `The resonance at order ${at} is clear of ${neighbors}.`,
+    headline: worst.risk === 'danger' ? `Danger: a resonance at order ${at} falls on the ${orderName(Number(worst.nearest))} harmonic.` : worst.risk === 'caution' ? `Caution: a resonance at order ${at} is near the ${orderName(Number(worst.nearest))} harmonic.` : `The resonance at order ${at} is clear of ${neighbors}.`,
     measures: [{
-      label: 'Distance of the nearest resonance from a harmonic that is present', value: worst.distance, unit: 'orders', digits: 2, min: RESONANCE_DANGER, from: 0, to: Math.max(2, Number(worst.distance) * 1.1),
-      limitName: 'needed', status, note: `Order ${tidyNumber(worst.order, 2)} against the ${worst.nearest}th, ${withUnit(worst.z, unit)}. Caution starts within ${RESONANCE_CAUTION} order.`,
+      label: 'Distance of the nearest resonance from a harmonic that is present', value: worst.distance, unit: 'orders', digits: 2, min: RESONANCE_DANGER, above: true, from: 0, to: Math.max(2, Number(worst.distance) * 1.1),
+      limitName: 'needed', status, note: `Order ${tidyNumber(worst.order, 2)} against the ${orderName(Number(worst.nearest))}, ${withUnit(worst.z, unit)}. Caution starts within ${RESONANCE_CAUTION} order.`,
     }],
     meaning: status === 'pass' ? `Harmonics of orders ${present.join(', ')} are not amplified there. A change of the bank, of the fault level or of a switched stage moves the resonance.`
       : `Harmonic current of order ${worst.nearest} is amplified between the bank and the supply. Use a detuned reactor, or another bank size.`,

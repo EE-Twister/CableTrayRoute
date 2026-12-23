@@ -37,7 +37,7 @@ import { conductorMaterialOf } from '../utils/conductorSize.mjs';
 
 /**
  * NEMA VE 1 load-class definitions.
- * ratedLoad  – working load in lbs per linear foot of tray
+ * ratedLoad  – working load in lb per linear foot of tray
  * ratedSpan  – standard test span in feet
  *
  * In the traditional designation, the numeric prefix is the support span in
@@ -331,12 +331,12 @@ export function estimateTraySelfWeight(tray = {}) {
 /**
  * Calculate the maximum allowable support span.
  *
- * @param {number} actualLoad  – Cable weight per linear foot of tray (lbs/ft)
+ * @param {number} actualLoad  – Cable weight per linear foot of tray (lb/ft)
  * @param {string} loadClass   – NEMA load class identifier (e.g. '16A')
  * @returns {{
  *   maxSpan:         number,   // ft, rounded to 2 decimal places; never above ratedSpan
  *   ratedSpan:       number,   // ft — the class reference span
- *   ratedLoad:       number,   // lbs/ft — the class rated load
+ *   ratedLoad:       number,   // lb/ft — the class rated load
  *   utilizationRatio:number,   // actualLoad / ratedLoad (dimensionless)
  *   status:          string,   // 'OK' | 'OVERLOADED'
  *   recommendation:  string,   // human-readable guidance
@@ -365,10 +365,10 @@ export function calcMaxSpan(actualLoad, loadClass) {
       .filter(([, c]) => c.ratedLoad >= actualLoad && c.ratedSpan >= cls.ratedSpan)
       .sort(([, a], [, b]) => a.ratedLoad - b.ratedLoad || a.ratedSpan - b.ratedSpan)[0];
     const suggestion = adequate
-      ? ` Consider upgrading to Class ${adequate[0]} (rated ${adequate[1].ratedLoad} lbs/ft).`
+      ? ` Consider upgrading to Class ${adequate[0]} (rated ${adequate[1].ratedLoad} lb/ft).`
       : ' No standard NEMA load class covers this load — use a custom heavy-duty tray.';
     recommendation =
-      `Load exceeds Class ${loadClass} rating (${cls.ratedLoad} lbs/ft).${suggestion}` +
+      `Load exceeds Class ${loadClass} rating (${cls.ratedLoad} lb/ft).${suggestion}` +
       ` On this tray the load needs supports no more than ${maxSpan.toFixed(2)} ft apart; confirm that with the manufacturer.`;
   }
 
@@ -387,7 +387,7 @@ export function calcMaxSpan(actualLoad, loadClass) {
  * cable has no usable weight; use trayCableLoad() to list those cables instead.
  *
  * @param {Array<{conductors?: number|string, size?: string, quantity?: number, weight_lb_ft?: number}>} cables
- * @returns {number} total lbs per linear foot of tray
+ * @returns {number} total lb per linear foot of tray
  */
 export function sumCableWeights(cables) {
   const load = trayCableLoad(cables);

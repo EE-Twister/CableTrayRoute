@@ -14,6 +14,7 @@ import { studyLifecycleMetadataLines } from './analysis/studyExportMetadata.mjs'
 import { describeStudyAnswer } from './analysis/studyAnswers.mjs';
 import './analysis/answers/equipment.mjs';
 import { sayStrikes } from './analysis/answers/lightningAnswer.mjs';
+import { setExportReady } from './src/components/studyLifecycle.js';
 import { nothingChecked, tidyNumber } from './analysis/answerModel.mjs';
 import { renderAnswer } from './src/components/answerStrip.mjs';
 import { clearFieldMessages, showInputError } from './src/components/fieldMessage.js';
@@ -435,7 +436,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return true;
     } catch (err) {
       liveAssessment = null;
-      exportBomBtn.disabled = true;
+      setExportReady(exportBomBtn, false);
       const message = err instanceof Error ? err.message : 'Complete the inputs to see the protection concept.';
       renderAnswer(answerHost, nothingChecked(message));
       renderPreviewPlaceholder(message);
@@ -582,7 +583,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const bom = r.bom;
     if (!panel || !content || !status || !intro) return;
 
-    exportBomBtn.disabled = !bom?.ready;
+    setExportReady(exportBomBtn, bom?.ready === true);
     if (!bom?.ready) {
       status.className = 'lp-status-pill lp-status-pill--pending';
       status.textContent = r.lpl.required ? 'Select roof array' : 'LPS not indicated';

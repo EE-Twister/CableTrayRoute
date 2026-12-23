@@ -5,6 +5,7 @@
  * Everything here returns plain data or HTML strings so the helpers can be
  * unit tested in Node and reused by any page without DOM dependencies.
  */
+import { digitsApart } from '../../analysis/roundApart.mjs';
 
 const STATUS_META = {
   pass: { icon: '✓', label: 'Pass' },
@@ -119,6 +120,9 @@ export function statusLegendHtml(keys = ['pass', 'warn', 'fail']) {
   return `<p class="viz-legend" aria-label="Status legend">${keys.map(key => statusBadgeHtml(key)).join(' ')}</p>`;
 }
 
+/** A place behind an open device says so under its bar (analysis/openDevicePlaces.mjs). @template T @param {T} row @param {any} result @returns {T} */
+const withOpenNote = (row, result) => (row && result.openDeviceNote ? { ...row, note: [/** @type {any} */ (row).note, result.openDeviceNote].filter(Boolean).join('. ').replace(/([.!?])\. /g, '$1 ') } : row);
+
 /**
  * Short-circuit rows -> bar chart rows (value coloured by required AIC step).
  *
@@ -162,15 +166,16 @@ export function shortCircuitBarRows(entries, ratings = {}, { readiness = null, d
       const duty = dutyFor?.(id, result, rating) ?? null;
       const dutyKA = duty?.dutyKA ?? ka;
       const over = dutyKA > rating;
-      const base = { label: result.equipmentTag || id, value: ka, limit: rating };
+      const digits = digitsApart(ka, rating, 2);
+      const base = { label: result.equipmentTag || id, value: ka, limit: rating, ...(digits > 2 ? { valueLabel: `${ka.toFixed(digits)} kA` } : {}) };
       if (!over && duty?.needsReview) return { ...base, status: 'na', badgeLabel: 'Not checked', note: duty.note };
-      const dutyText = dutyKA > ka ? ` Duty ${dutyKA.toFixed(1)} kA, with the highest fault type and the X/R the rating was tested at.` : '';
+      const dutyText = dutyKA > ka ? ` Duty ${dutyKA.toFixed(digitsApart(dutyKA, rating, 1))} kA, with the highest fault type and the X/R the rating was tested at.` : '';
       return {
         ...base,
         status: over ? 'fail' : dutyKA > rating * 0.8 ? 'warn' : 'pass',
         note: (over
           ? `Fault exceeds the ${rating} kA interrupting rating entered for this equipment`
-          : `Within the ${rating} kA interrupting rating (${(rating - dutyKA).toFixed(1)} kA margin)`) + (dutyText && `.${dutyText}`),
+          : `Within the ${rating} kA interrupting rating (${(rating - dutyKA).toFixed(digitsApart(rating - dutyKA, 0, 1))} kA margin)`) + (dutyText && `.${dutyText}`),
       };
     }
     return {
@@ -181,7 +186,7 @@ export function shortCircuitBarRows(entries, ratings = {}, { readiness = null, d
       noBadge: true,
       note: aic ? `No rating entered. Equipment needs ≥ ${aic} kA interrupting rating` : 'Exceeds standard ratings',
     };
-  }).filter(row => row !== null);
+  }).map((row, index) => withOpenNote(row, entries[index][1])).filter(row => row !== null);
 }
 
 /**
@@ -242,7 +247,7 @@ export function arcFlashBarRows(entries, { readiness = null } = {}) {
       valueLabel: `${energy.toFixed(2)} cal/cm² · ${need}`,
       note: boundaryNote,
     };
-  }).filter(row => row !== null);
+  }).map((row, index) => withOpenNote(row, entries[index][1])).filter(row => row !== null);
 }
 
 /** Voltage-drop results -> bar rows, each with its own limit tick. */
@@ -260,7 +265,7 @@ export function voltageDropBarRows(results, { stale = '' } = {}) {
 }
 
 /** Load-flow bus results -> per-unit voltage rows (ANSI C84.1 style 0.95-1.05 band). */
-export function loadFlowVoltageRows(buses, labelFor = bus => bus.displayLabel || bus.id, { stale = false } = {}) {
+export function loadFlowVoltageRows(buses, labelFor = bus => bus.displayLabel || bus.id, { stale = false, staleWord = 'Out of date' } = {}) {
   return (buses || []).map(bus => {
     const vm = finite(bus?.Vm);
     if (vm === null) return null;
@@ -270,7 +275,7 @@ export function loadFlowVoltageRows(buses, labelFor = bus => bus.displayLabel ||
       value: vm,
       limit: vm < 1 ? 0.95 : 1.05,
       status: stale ? 'na' : off > 0.05 ? 'fail' : off > 0.03 ? 'warn' : 'pass',
-      ...(stale ? { badgeLabel: 'Out of date', note: 'Run the study again before you rely on it', notReady: true } : {}),
+      ...(stale ? { badgeLabel: staleWord, note: 'Run the study again before you rely on it', notReady: true } : {}),
       valueLabel: `${vm.toFixed(3)} pu`,
     };
   }).filter(Boolean);

@@ -6,6 +6,7 @@ import { cableLengthFt, drawnSymbolLengthFt } from '../utils/cableLength.mjs';
 import { table9Impedance } from '../src/necTable9.mjs';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
 import { isSwitchOpen } from './switchState.mjs';
+import { unusedSourceNotes } from './unusedSources.mjs';
 import { createCableScheduleResolver, hasImpedance, isConductorSegment, toImpedance } from './drawnCableImpedance.mjs';
 import { loadPower } from './loadPower.mjs';
 import { joinSeriesPaths } from './loadFlowSeriesPaths.mjs';
@@ -1409,16 +1410,25 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
   const drawnSources = components.filter(isGeneratorDevice);
   const sourceDrawn = fedIslands.size > 0 || drawnSources.length > 0;
   const referenceByIsland = new Map();
+  const utilitiesByIsland = new Map();
   drawnSources.forEach(source => {
     const sourceBusId = nearestBusByNode.get(source.id) || findNearestBusId(source, busMap, adjacency);
     const sourceBus = sourceBusId ? busMap.get(sourceBusId) : null;
     if (!sourceBus) return;
     const island = islandByNode.has(source.id) ? islandByNode.get(source.id) : islandByNode.get(sourceBusId);
-    if (fedIslands.has(island)) return;
     const rank = slackSourceRank(source);
+    if (rank === 0) utilitiesByIsland.set(island, [...(utilitiesByIsland.get(island) || []), source]);
+    if (fedIslands.has(island)) return;
     const held = referenceByIsland.get(island);
     if (!held || rank < held.rank) referenceByIsland.set(island, { rank, bus: sourceBus, source });
   });
+  // The study holds one reference per network. A second utility on it gives nothing, so say which ones those are.
+  const unusedSources = [...utilitiesByIsland].flatMap(([island, utilities]) => {
+    const held = referenceByIsland.get(island)?.source;
+    const unused = utilities.filter(source => source !== held);
+    return utilities.length > 1 ? [{ used: describeComponent(held || buses.find(bus => isSlackBus(bus) && islandByNode.get(bus.id) === island)), unused: unused.map(describeComponent) }] : [];
+  });
+  warnings.push(...unusedSourceNotes({ unusedSources }));
   referenceByIsland.forEach(({ bus, rank, source }, island) => {
     bus.busType = 'slack';
     fedIslands.add(island);
@@ -1502,12 +1512,15 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
     const fromBus = busMap.get(fromId);
     if (fromBus) {
       if (!Array.isArray(fromBus.connections)) fromBus.connections = [];
-      const existing = fromBus.connections.find(conn => conn.target === toId && String(conn.componentId || conn.id || '').toLowerCase() === id.toLowerCase());
+      // A drawing can hold the same circuit in this list and on the bus. Without an id on the bus, the cable's tag tells.
+      const existing = fromBus.connections.find(conn => conn.target === toId && String(conn.componentId || conn.id || '').toLowerCase() === id.toLowerCase())
+        || (cable.tag ? fromBus.connections.find(conn => conn.target === toId && !conn.componentId && !conn.id && conn.cable?.tag === cable.tag) : undefined);
       const rating = cable.ampacityA ?? link.rating ?? link.ampacityA;
       if (existing) Object.assign(existing, { impedance: cloneData(impedance), rating, phases: cable.phases, componentId: id, componentType: 'cable', idealTie: isZeroImpedance(impedance) });
       else fromBus.connections.push({ target: toId, impedance: cloneData(impedance), rating, phases: cable.phases, componentId: id, componentType: 'cable', idealTie: isZeroImpedance(impedance) });
     }
   });
+  branches.push(...busToBusWires(buses, busMap, branches));
   components.forEach(comp => {
     // A device standing in for a bus is not also a branch around itself, in parallel with its own cables.
     if (!isBranchDevice(comp) || busMap.has(comp.id)) return;
@@ -1727,7 +1740,7 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
 
   warnings.push(...cableReader.warnings());
   markUnsolvedBuses({ buses, branches, busMap, islandByNode, fedIslands, sourceDrawn });
-  return { buses, branches, warnings };
+  return { buses, branches, warnings, ...(unusedSources.length ? { unusedSources } : {}) };
 }
 
 /**
@@ -1757,6 +1770,42 @@ export function busesFromSupply(buses) {
     }
   }
   return supplyBus ? { supplyBus, buses: buses.filter(bus => !ahead.has(bus.id)) } : { supplyBus: slack, buses };
+}
+
+/** Voltages within this ratio are one level: 440 V and 480 V are, 208 V and 240 V, or 480 V and 600 V, are not. */
+const SAME_LEVEL = 1.1;
+
+/**
+ * The wires that run straight from one bus to another. The solver reads them from the bus. Listed as branches, they
+ * also count as connections before the run, and each has its name and its own outage. A wire without ohms is a tie,
+ * as the solver has it, unless it joins two voltage levels: there a transformer is missing.
+ * @param {any[]} buses
+ * @param {Map<string, any>} busMap
+ * @param {any[]} known branches already made from the drawing
+ */
+function busToBusWires(buses, busMap, known) {
+  const taken = new Set(known.map(branch => branch.id));
+  const found = [];
+  buses.forEach(bus => (bus.connections || []).forEach(conn => {
+    const far = conn?.target === bus.id ? null : busMap.get(conn?.target);
+    if (!far) return;
+    const idealTie = !hasImpedance(conn.impedance);
+    if (idealTie && Math.max(bus.baseKV / far.baseKV, far.baseKV / bus.baseKV) > SAME_LEVEL) return;
+    const own = conn.componentId || conn.id;
+    // With its own record it is there already, made from the list of circuits.
+    if (own && taken.has(own)) return;
+    const tag = conn.cable?.tag || conn.cableRef || conn.cable_tag;
+    const id = own || [tag, `${bus.id}->${far.id}`, `${bus.id}->${far.id} ${found.length}`].find(candidate => candidate && !taken.has(candidate));
+    taken.add(id);
+    const type = conn.componentType || (tag || !idealTie ? 'cable' : 'wire');
+    const name = conn.componentName || tag || `${describeComponent(bus)} to ${describeComponent(far)}`;
+    Object.assign(conn, { componentId: id, componentName: name }, idealTie ? {} : { componentType: type });
+    found.push({
+      id, type, from: bus.id, to: far.id, impedance: idealTie ? { r: 0, x: 0 } : cloneData(conn.impedance),
+      rating: conn.rating ?? conn.cable?.ampacityA, phases: conn.phases, name, label: name, idealTie
+    });
+  }));
+  return found;
 }
 
 /**

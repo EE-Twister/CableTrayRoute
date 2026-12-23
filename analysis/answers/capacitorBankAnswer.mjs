@@ -1,11 +1,10 @@
 // @ts-check
 /** What the capacitor bank study says: the bank to buy, the power factor with it, and how far its resonance is from a harmonic. */
 import { CAUTION_BAND, DANGER_BAND, STANDARD_KVAR_SIZES } from '../capacitorBank.mjs';
+import { orderName } from '../resonanceRisk.mjs';
 import { numberOrNull, tidyNumber, withUnit } from '../answerModel.mjs';
 
 const RISK_STATUS = /** @type {const} */ ({ safe: 'pass', caution: 'warn', danger: 'fail' });
-/** @param {number} order */
-const orderName = order => `${order}${order === 3 ? 'rd' : 'th'}`;
 /** @param {number[]} orders "5th and 7th" */
 const orderList = orders => orders.map(orderName).join(', ').replace(/, ([^,]*)$/, ' and $1');
 
@@ -66,7 +65,7 @@ export function describeCapacitorBank(result) {
     headline: `Install ${bankText}${place}. ${resonance}`,
     measures: [
       {
-        label: 'Distance of the resonance from a harmonic that is present', value: distance, unit: 'orders', digits: 2, min: DANGER_BAND, from: 0,
+        label: 'Distance of the resonance from a harmonic that is present', value: distance, unit: 'orders', digits: 2, min: DANGER_BAND, above: true, from: 0,
         to: Math.max(2, (distance ?? 0) * 1.1), status: risk ? RISK_STATUS[risk] : 'na', limitName: 'needed',
         note: distance === null ? '' : `Order ${tidyNumber(order, 2)} against the ${orderName(Number(near))}. Caution starts within ${tidyNumber(CAUTION_BAND, 0)} order.`,
       },

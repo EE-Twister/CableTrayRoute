@@ -1,25 +1,9 @@
+import { getPanelIdentifierCandidates } from "./panelIds.js";
+
+export { findPanelByIdentifier, getPanelIdentifierCandidates, isOnPanel, panelMatchesIdentifier, samePanelId } from "./panelIds.js";
+
 export const DEFAULT_PANEL_CIRCUIT_COUNT = 42;
 export const MAX_PANEL_CIRCUITS = 512;
-
-export function getPanelIdentifierCandidates(panel) {
-  if (!panel) return [];
-  return [panel.id, panel.ref, panel.panel_id, panel.tag]
-    .map(value => (value == null ? null : String(value)))
-    .filter(Boolean);
-}
-
-export function panelMatchesIdentifier(panel, identifier) {
-  if (!panel || identifier == null) return false;
-  const normalized = String(identifier).toLowerCase();
-  if (!normalized) return false;
-  return getPanelIdentifierCandidates(panel)
-    .some(value => value.toLowerCase() === normalized);
-}
-
-export function findPanelByIdentifier(panels, identifier) {
-  if (!Array.isArray(panels) || !identifier) return null;
-  return panels.find(panel => panelMatchesIdentifier(panel, identifier)) || null;
-}
 
 export function generatePanelId(panels) {
   const used = new Set();

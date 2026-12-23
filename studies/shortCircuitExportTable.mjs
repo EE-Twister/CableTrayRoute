@@ -74,7 +74,7 @@ export function buildShortCircuitExportTable(entries = [], lifecycle = {}) {
       validity: result.validity ?? '',
       calculationStatus: result.calculationStatus ?? '',
       requiredInputs: listText(result.requiredInputs),
-      warnings: listText(result.warnings),
+      warnings: listText([result.openDeviceNote, ...(Array.isArray(result.warnings) ? result.warnings : [result.warnings])]),
       studyValidity: lifecycle.resultValidity ?? '',
       freshness: lifecycle.freshness ?? '',
       eligibility: lifecycle.resultEligibility ?? '',

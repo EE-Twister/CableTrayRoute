@@ -49,7 +49,7 @@ export function measureBarHtml(measure) {
   const name = measure.limitName || 'limit';
   const words = limit => (min && max
     ? (limit.kind === 'min' ? `${name} ${withUnit(limit.value)}` : measure.maxText)
-    : `${name} ${limit.kind === 'min' ? measure.minText : measure.maxText}`);
+    : `${name} ${measure.above ? 'more than ' : ''}${limit.kind === 'min' ? measure.minText : measure.maxText}`);
   const turned = limit => (min && max ? limit.kind === 'min' : limit.at > 50);
   const limits = bar.limits.map(limit => `<span class="answer-bar__limit${turned(limit) ? ' answer-bar__limit--before' : ''}" style="left:${limit.at.toFixed(2)}%"><span>${escapeText(words(limit))}</span></span>`).join('');
   const value = bar.filled

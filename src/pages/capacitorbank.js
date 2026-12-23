@@ -32,7 +32,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // --- Restore previous results from project store ---
   const saved = getStudies().capacitorBank;
   if (saved) {
-    restoreFormInputs(getStudyProvenance().capacitorBank?.inputsSnapshot);
+    // A study from before runs were recorded holds its own inputs. The page's example must not stand beside its result.
+    restoreFormInputs(getStudyProvenance().capacitorBank?.inputsSnapshot || saved);
     renderResults(saved, { restored: true });
   }
 
@@ -89,18 +90,18 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  /** The result holds no form values; the record of its run does. */
   function restoreFormInputs(inputs) {
     if (!inputs) return;
     const fields = {
       'bus-label': inputs.busLabel, 'p-kw': inputs.pKw, 'pf-existing': inputs.pfExisting,
-      'pf-target': inputs.pfTarget, 'voltage-kv': inputs.voltageKv, 'kva-sc-mva': inputs.kvaScMva || '',
+      'pf-target': inputs.pfTarget, 'voltage-kv': inputs.voltageKv ?? '', 'kva-sc-mva': inputs.kvaScMva || '',
     };
     Object.entries(fields).forEach(([id, value]) => {
       if (value !== null && value !== undefined) document.getElementById(id).value = value;
     });
-    document.querySelectorAll('.harmonic-cb').forEach(checkbox => {
-      checkbox.checked = (inputs.dominantHarmonics || []).includes(parseInt(checkbox.value, 10));
+    // Older results don't say which orders they looked at.
+    if (Array.isArray(inputs.dominantHarmonics)) document.querySelectorAll('.harmonic-cb').forEach(checkbox => {
+      checkbox.checked = inputs.dominantHarmonics.includes(parseInt(checkbox.value, 10));
     });
   }
 
@@ -116,6 +117,9 @@ document.addEventListener('DOMContentLoaded', () => {
       kvaScMva: readNumber('kva-sc-mva') || 0,
       dominantHarmonics: [...document.querySelectorAll('.harmonic-cb:checked')].map(checkbox => Number(checkbox.value)),
     };
+    // A blank says that it isn't known. A number that can't be right is no blank.
+    [['voltage-kv', 'Enter a voltage above 0 kV, or leave it blank.'], ['kva-sc-mva', 'Enter a short-circuit MVA above 0, or leave it blank to size the bank without the resonance.']]
+      .forEach(([id, text]) => { if (byId(id).value.trim() && !(readNumber(id) > 0)) problems.push([id, text]); });
     return reportProblems(problems) ? null : inputs;
   }
 

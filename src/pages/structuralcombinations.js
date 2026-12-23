@@ -61,6 +61,7 @@ export function structuralInputChecks(p, everyTray = false) {
     ['wind-speed', none(p.windSpeed_mph), 'Enter the basic wind speed for your site, or 0 for an indoor or sheltered tray.'],
     ['wind-kzt', !(p.windK_zt >= 1), 'The topographic factor Kzt must be 1.0 or more.'],
     ['wind-height', p.windHeight_ft !== undefined && none(p.windHeight_ft), 'The height for the wind must be 0 or more, or blank.'],
+    ['force-coefficient-override', p.forceCoefficientOverride !== undefined && notPositive(p.forceCoefficientOverride), 'The force coefficient must be more than 0, or blank.'],
     ['projected-area-factor', notPositive(p.projectedAreaFactor), 'The projected area factor must be more than 0.'],
     ['sds', none(p.sds), 'Enter SDS for your site, or 0 to leave the earthquake out.'],
     ['sd1', none(p.sd1), 'Enter SD1 for your site, or 0 to leave the earthquake out.'],
@@ -72,6 +73,9 @@ export function structuralInputChecks(p, everyTray = false) {
     ['height', p.height_ft > p.buildingHeight_ft, 'The tray can’t be higher than the roof.'],
     ['tray-width', notPositive(p.trayWidth_in), 'Enter the tray inside width. It must be more than 0.'],
     ['span-length', notPositive(p.spanLength_ft), 'Enter the support span. It must be more than 0.'],
+    // Left out in silence, a wrong capacity would read as one that nobody entered.
+    ['vert-capacity', p.verticalCapacity_lbs_ft !== undefined && notPositive(p.verticalCapacity_lbs_ft), 'The vertical capacity must be more than 0, or blank.'],
+    ['lat-capacity', p.lateralCapacity_lbs_ft !== undefined && notPositive(p.lateralCapacity_lbs_ft), 'The lateral capacity must be more than 0, or blank.'],
   ];
 }
 
@@ -159,7 +163,7 @@ document.addEventListener('DOMContentLoaded', () => {
     pullPanel.innerHTML = `
       ${trays.length && !everyTray() ? `<label for="tray-picker">Take the weight and width of a tray</label>
         <select id="tray-picker" data-study-lifecycle-ignore="true"><option value="">Type them myself</option>${trays.map(row =>
-    `<option value="${esc(row.tray_id)}"${row.tray_id === chosenTray ? ' selected' : ''}>${esc(row.tray_id)}: ${(row.trayWeight_lbs_ft + row.cableWeight_lbs_ft).toFixed(1)} lbs/ft, ${row.load.cableCount} cable${row.load.cableCount === 1 ? '' : 's'}</option>`).join('')}</select>` : ''}
+    `<option value="${esc(row.tray_id)}"${row.tray_id === chosenTray ? ' selected' : ''}>${esc(row.tray_id)}: ${(row.trayWeight_lbs_ft + row.cableWeight_lbs_ft).toFixed(1)} lb/ft, ${row.load.cableCount} cable${row.load.cableCount === 1 ? '' : 's'}</option>`).join('')}</select>` : ''}
       ${waiting.length ? `<p class="project-input-panel__summary">Other pages have: ${waiting.map(([key, record]) => `${esc(FIELD_NAMES[key] || key)} ${esc(record.value)}${record.unit ? ` ${esc(record.unit)}` : ''} (${esc(record.source)})`).join(', ')}.</p>` : ''}`;
     const picker = pullPanel.querySelector('#tray-picker');
     picker?.addEventListener('change', () => {
@@ -209,7 +213,7 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         const height = p.windHeight_ft ?? p.height_ft;
         const q = calcVelocityPressure({ V: p.windSpeed_mph, z_ft: height, exposure: p.windExposure, K_zt: p.windK_zt });
-        notes.push(['wind-speed', 'qz-preview', Number.isFinite(q) ? `Wind pressure q_z = ${q.toFixed(2)} lbs/ft² at ${height} ft.` : '']);
+        notes.push(['wind-speed', 'qz-preview', Number.isFinite(q) ? `Wind pressure q_z = ${q.toFixed(2)} lb/ft² at ${height} ft.` : '']);
       } catch { notes.push(['wind-speed', 'qz-preview', '']); }
     }
     if (Number.isFinite(p.sds) && Number.isFinite(p.sd1)) {
@@ -293,33 +297,33 @@ document.addEventListener('DOMContentLoaded', () => {
         <h2>ASCE 7-22 ${esc(r.designMethod)} Load Combinations</h2>
         <div class="combo-charts" data-units-skip><div id="combo-down"></div><div id="combo-side"></div></div>
         <div class="table-responsive"><table class="result-table lc-table" aria-label="Load combination demands">
-          <thead><tr><th scope="col">ID</th><th scope="col">Combination</th><th scope="col">What leads</th><th scope="col" data-base-unit="lbf/ft">Vertical Demand (lbs/ft)</th><th scope="col" data-base-unit="lbf/ft">Lateral Demand (lbs/ft)</th><th scope="col" data-base-unit="lbf/ft">Resultant (lbs/ft)</th><th scope="col">Governs</th></tr></thead>
+          <thead><tr><th scope="col">ID</th><th scope="col">Combination</th><th scope="col">What leads</th><th scope="col" data-base-unit="lbf/ft">Vertical Demand (lb/ft)</th><th scope="col" data-base-unit="lbf/ft">Lateral Demand (lb/ft)</th><th scope="col" data-base-unit="lbf/ft">Resultant (lb/ft)</th><th scope="col">Governs</th></tr></thead>
           <tbody>${rows}</tbody>
         </table></div>
         <div class="governing-summary">
-          <p><strong>Least downward load:</strong> ${esc(r.lightest.id)}, ${r.lightest.demand_lbs_ft.toFixed(2)} lbs/ft. ${r.lightest.demand_lbs_ft < 0 ? 'It is uplift: tie the tray down.' : 'No combination lifts the tray.'}</p>
+          <p><strong>Least downward load:</strong> ${esc(r.lightest.id)}, ${r.lightest.demand_lbs_ft.toFixed(2)} lb/ft. ${r.lightest.demand_lbs_ft < 0 ? 'It is uplift: tie the tray down.' : 'No combination lifts the tray.'}</p>
         </div>
       </section>
       <section class="card" aria-label="Load effects summary">
         <h2>Load Effects (per linear foot of tray)</h2>
         <div class="table-responsive"><table class="result-table" aria-label="Individual load effects"><tbody>
-          <tr><th scope="row">Weight (D)</th><td>${r.deadLoad_lbs_ft.toFixed(2)} lbs/ft, tray and cables</td></tr>
-          <tr><th scope="row">Snow (S)</th><td>${r.snow_lbs_ft.toFixed(2)} lbs/ft</td></tr>
-          <tr><th scope="row">Wind (W)</th><td>${r.windLateral_lbs_ft.toFixed(2)} lbs/ft sideways, ${(r.windLateral_lbs_ft * span).toFixed(0)} lbs per span. q_z = ${r.windResult.q_z_psf.toFixed(2)} psf, C_f = ${r.windResult.Cf}</td></tr>
-          <tr><th scope="row">Earthquake sideways (E<sub>h</sub>)</th><td>${r.seismicLateral_lbs_ft.toFixed(2)} lbs/ft. Seismic Design Category ${esc(sdcName(r.seismicResult.sdc))}${r.seismicResult.bracingRequired ? `, F_p/W_p = ${(r.seismicResult.fpFactor * 100).toFixed(2)}%` : ', bracing not required'}</td></tr>
-          <tr><th scope="row">Earthquake vertical (E<sub>v</sub>)</th><td>±${r.seismicVertical_lbs_ft.toFixed(2)} lbs/ft</td></tr>
+          <tr><th scope="row">Weight (D)</th><td>${r.deadLoad_lbs_ft.toFixed(2)} lb/ft, tray and cables</td></tr>
+          <tr><th scope="row">Snow (S)</th><td>${r.snow_lbs_ft.toFixed(2)} lb/ft</td></tr>
+          <tr><th scope="row">Wind (W)</th><td>${r.windLateral_lbs_ft.toFixed(2)} lb/ft sideways, ${(r.windLateral_lbs_ft * span).toFixed(0)} lbs per span. q_z = ${r.windResult.q_z_psf.toFixed(2)} psf, C_f = ${r.windResult.Cf}</td></tr>
+          <tr><th scope="row">Earthquake sideways (E<sub>h</sub>)</th><td>${r.seismicLateral_lbs_ft.toFixed(2)} lb/ft. Seismic Design Category ${esc(sdcName(r.seismicResult.sdc))}${r.seismicResult.bracingRequired ? `, F_p/W_p = ${(r.seismicResult.fpFactor * 100).toFixed(2)}%` : ', bracing not required'}</td></tr>
+          <tr><th scope="row">Earthquake vertical (E<sub>v</sub>)</th><td>±${r.seismicVertical_lbs_ft.toFixed(2)} lb/ft</td></tr>
         </tbody></table></div>
       </section>
       <details class="card method-note" data-units-skip>
         <summary>Calculation method</summary>
         <p data-units-only="metric">Worked in US units, as these equations are written.</p>
         <p class="alert warning"><strong>Edition notice:</strong> The sideways earthquake force uses the ASCE 7-16 equation. The revised ASCE 7-22 seismic equation is not implemented.</p>
-        <p>D = tray + cables = ${inputs.trayWeight_lbs_ft.toFixed(2)} + ${inputs.cableWeight_lbs_ft.toFixed(2)} = ${r.deadLoad_lbs_ft.toFixed(2)} lbs/ft</p>
-        ${r.windLateral_lbs_ft > 0 ? `<pre>q_z = 0.00256 × Kz × Kzt × V² = 0.00256 × ${r.windResult.Kz.toFixed(4)} × ${inputs.windK_zt} × ${inputs.windSpeed_mph}² = ${r.windResult.q_z_psf.toFixed(2)} lbs/ft²
-W   = q_z × G × C_f × width × area factor = ${r.windResult.q_z_psf.toFixed(2)} × ${r.windResult.G} × ${r.windResult.Cf} × ${(inputs.trayWidth_in / 12).toFixed(2)} × ${r.windResult.projectedAreaFactor} = ${r.windLateral_lbs_ft.toFixed(1)} lbs/ft</pre>` : '<p>W = 0: no wind on this tray.</p>'}
+        <p>D = tray + cables = ${inputs.trayWeight_lbs_ft.toFixed(2)} + ${inputs.cableWeight_lbs_ft.toFixed(2)} = ${r.deadLoad_lbs_ft.toFixed(2)} lb/ft</p>
+        ${r.windLateral_lbs_ft > 0 ? `<pre>q_z = 0.00256 × Kz × Kzt × V² = 0.00256 × ${r.windResult.Kz.toFixed(4)} × ${inputs.windK_zt} × ${inputs.windSpeed_mph}² = ${r.windResult.q_z_psf.toFixed(2)} lb/ft²
+W   = q_z × G × C_f × width × area factor = ${r.windResult.q_z_psf.toFixed(2)} × ${r.windResult.G} × ${r.windResult.Cf} × ${(inputs.trayWidth_in / 12).toFixed(2)} × ${r.windResult.projectedAreaFactor} = ${r.windLateral_lbs_ft.toFixed(1)} lb/ft</pre>` : '<p>W = 0: no wind on this tray.</p>'}
         <pre>Eh = 0.4 × ap × SDS × Wp / (Rp / Ip) × (1 + 2z/h), at least 0.3 and at most 1.6 × SDS × Ip × Wp
-   = ${r.seismicLateral_lbs_ft.toFixed(2)} lbs/ft with ap ${inputs.ap}, Rp ${inputs.rp}, Ip ${inputs.ip}, SDS ${inputs.sds}, z/h ${inputs.height_ft}/${inputs.buildingHeight_ft}, Wp ${r.seismicResult.wpPerFt.toFixed(2)} lbs/ft${r.seismicResult.bracingRequired ? '' : '. Zero, because this category needs no bracing'}
-Ev = 0.2 × SDS × Wp = ±${r.seismicVertical_lbs_ft.toFixed(2)} lbs/ft</pre>
+   = ${r.seismicLateral_lbs_ft.toFixed(2)} lb/ft with ap ${inputs.ap}, Rp ${inputs.rp}, Ip ${inputs.ip}, SDS ${inputs.sds}, z/h ${inputs.height_ft}/${inputs.buildingHeight_ft}, Wp ${r.seismicResult.wpPerFt.toFixed(2)} lb/ft${r.seismicResult.bracingRequired ? '' : '. Zero, because this category needs no bracing'}
+Ev = 0.2 × SDS × Wp = ±${r.seismicVertical_lbs_ft.toFixed(2)} lb/ft</pre>
         <ul>${r.loadCombinations.filter(row => row.applicable).map(row => `<li>${esc(row.id)}: ${esc(row.formula)}. ${esc(row.standard)}.</li>`).join('')}</ul>
       </details>`);
     drawCharts(r);
@@ -401,8 +405,8 @@ Ev = 0.2 × SDS × Wp = ±${r.seismicVertical_lbs_ft.toFixed(2)} lbs/ft</pre>
       <section class="card" aria-label="Every tray">
         <h2>Every tray, ${esc(result.designMethod)}</h2>
         <div class="table-responsive"><table class="result-table" aria-label="Schedule combined load results">
-          <thead><tr><th scope="col">Tray ID</th><th scope="col" data-base-unit="in">Width (in)</th><th scope="col">Cables</th><th scope="col" data-base-unit="lb/ft">Weight (lbs/ft)</th><th scope="col" data-base-unit="lbf/ft">Wind W (lbs/ft)</th><th scope="col" data-base-unit="lbf/ft">Seismic E (lbs/ft)</th>
-            <th scope="col" data-base-unit="lbf/ft">Vertical (lbs/ft)</th><th scope="col" data-base-unit="lbf/ft">Lateral (lbs/ft)</th><th scope="col" data-base-unit="lbf/ft">Resultant (lbs/ft)</th>${limited ? '<th scope="col">Capacity used</th>' : ''}</tr></thead>
+          <thead><tr><th scope="col">Tray ID</th><th scope="col" data-base-unit="in">Width (in)</th><th scope="col">Cables</th><th scope="col" data-base-unit="lb/ft">Weight (lb/ft)</th><th scope="col" data-base-unit="lbf/ft">Wind W (lb/ft)</th><th scope="col" data-base-unit="lbf/ft">Seismic E (lb/ft)</th>
+            <th scope="col" data-base-unit="lbf/ft">Vertical (lb/ft)</th><th scope="col" data-base-unit="lbf/ft">Lateral (lb/ft)</th><th scope="col" data-base-unit="lbf/ft">Resultant (lb/ft)</th>${limited ? '<th scope="col">Capacity used</th>' : ''}</tr></thead>
           <tbody>${rows}</tbody>
         </table></div>
         ${empty ? `<p class="alert warning">${esc(empty)}</p>` : ''}

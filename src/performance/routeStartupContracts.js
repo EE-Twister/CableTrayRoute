@@ -4,7 +4,8 @@ export const ROUTE_STARTUP_CONTRACTS = Object.freeze({
   'arcFlash.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 2, maxCatalogRequests: 0, maxShardRequests: 0 }),
   // PDF.js loads only when a curve PDF is imported, so it is not a startup request.
   'tcc.html': Object.freeze({ maxReadyMs: 2000, maxScriptRequests: 3, maxCatalogRequests: 1, maxShardRequests: 0 }),
-  'library.html': Object.freeze({ maxReadyMs: 2500, maxScriptRequests: 2, maxCatalogRequests: 1, maxShardRequests: 0 }),
+  // The page bundle, the spreadsheet library and the undo patch library of the shared header.
+  'library.html': Object.freeze({ maxReadyMs: 2500, maxScriptRequests: 3, maxCatalogRequests: 1, maxShardRequests: 0 }),
   // The next four load dist/vendor/fast-json-patch.mjs with the shared header, as the pages above do.
   'harmonics.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 4, maxCatalogRequests: 0, maxShardRequests: 0 }),
   'loadFlow.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 2, maxCatalogRequests: 0, maxShardRequests: 0 }),

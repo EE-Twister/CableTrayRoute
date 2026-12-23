@@ -146,7 +146,9 @@ function countGeneratedRecords(project = {}) {
 function hasEquipmentCoordinates(equipment = []) {
   const rows = meaningfulRecords(equipment);
   if (!rows.length) return true;
-  return rows.every(row => Number.isFinite(Number(row.x)) && Number.isFinite(Number(row.y)));
+  // A blank coordinate is no position. Number('') is 0, which would place the item at the origin.
+  const placed = value => hasValue(value) && Number.isFinite(Number(value));
+  return rows.every(row => placed(row.x) && placed(row.y));
 }
 
 export function hasProtectiveDeviceSettings(project = {}) {

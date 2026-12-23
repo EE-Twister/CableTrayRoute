@@ -73,7 +73,7 @@ Without the file the page uses an evenly diffuse luminaire (Lambert's cosine law
 
 ## IES files with absolute photometry
 
-LED luminaire files often give lumens per lamp as -1 (absolute photometry). The loaded luminaire output is then found by integrating the candela data over the angles in the file (zonal method), so the lumens-per-luminaire field is filled in correctly. If another number was typed there, the page shows both and offers to use the one in the file.
+LED luminaire files often give lumens per lamp as -1 (absolute photometry). The loaded luminaire output is then found by integrating the candela data over the angles in the file (zonal method), so the lumens-per-luminaire field is filled in correctly. A newer file replaces the lumens of an earlier one. If another number was typed there, the page shows both and offers to use the one in the file.
 
 ## Positions
 

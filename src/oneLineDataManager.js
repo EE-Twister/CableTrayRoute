@@ -1,8 +1,6 @@
-import { getOneLine, setOneLine } from '../dataStore.mjs';
+import { getOneLine } from '../dataStore.mjs';
 import {
   DATA_MANAGER_FIELDS,
-  applyOneLineDataEdit,
-  applyOneLineDataImport,
   filterOneLineDataRows,
   listOneLineDataRows,
   parseOneLineDataCsv,
@@ -13,6 +11,7 @@ import {
   readOneLineDataWorkbook,
   writeOneLineDataWorkbook,
 } from '../analysis/oneLineDataSpreadsheet.mjs';
+import { saveOneLineDataEdits } from './oneLineDataSave.mjs';
 import { downloadCSV } from '../reports/reporting.mjs';
 import { mountPersistentNavigation } from './components/navigation.js';
 import '../site.js';
@@ -100,7 +99,9 @@ function renderRows() {
         <td><input data-dm-field="label" value="${esc(row.label)}" aria-label="Label for ${esc(row.componentId)}"></td>
         <td><input data-dm-field="tag" value="${esc(row.tag)}" aria-label="Tag for ${esc(row.componentId)}"></td>
         <td>${esc(row.type)}${row.subtype ? `<span class="dm-subtype">${esc(row.subtype)}</span>` : ''}</td>
-        <td><input data-dm-field="voltageKv" type="number" min="0.001" step="any" value="${esc(valueForInput(row.voltageKv))}" aria-label="Rated voltage for ${esc(row.componentId)}"></td>
+        <td>${'windings' in row
+    ? `<span title="Set the winding voltages on the One-Line.">${esc(row.windings) || 'Not set'}</span>`
+    : `<input data-dm-field="voltageKv" type="number" min="0.001" step="any" value="${esc(valueForInput(row.voltageKv))}" aria-label="Rated voltage for ${esc(row.componentId)}">`}</td>
         <td><input data-dm-field="currentA" type="number" min="0.001" step="any" value="${esc(valueForInput(row.currentA))}" aria-label="Rated current for ${esc(row.componentId)}"></td>
         <td><input data-dm-field="layer" value="${esc(row.layer)}" aria-label="Layer for ${esc(row.componentId)}"></td>
         <td><input data-dm-field="locked" type="checkbox" aria-label="Position locked for ${esc(row.componentId)}" ${row.locked ? 'checked' : ''}></td>
@@ -111,16 +112,23 @@ function renderRows() {
   });
 }
 
-function saveEdit(componentId, field, value) {
-  const model = getOneLine();
-  const result = applyOneLineDataEdit(model, [componentId], field, value);
-  if (!result.changed) {
-    setStatus('No valid data change was applied. Numeric voltage and current values must be greater than zero.', 'warn');
-    renderRows();
-    return;
+/** What a change did, also where it went besides the One-Line, and what was left out. */
+function describeSave(result, done) {
+  const parts = [];
+  if (result.changed) {
+    parts.push(done);
+    if (result.schedules.length) parts.push(`Also changed in the ${result.schedules.join(' and the ')}.`);
+    parts.push('The prior One-Line state is retained in revisions.');
   }
-  setOneLine(result.oneLine);
-  setStatus(`Updated ${componentId}. The prior One-Line state is retained in revisions.`, 'success');
+  parts.push(...result.refused.map(item => item.message));
+  return parts.join(' ');
+}
+
+function saveEdit(componentId, field, value) {
+  const result = saveOneLineDataEdits([{ componentId, field, value }]);
+  setStatus(result.changed || result.refused.length
+    ? describeSave(result, `Updated ${componentId}.`)
+    : 'No valid data change was applied. Numeric voltage and current values must be greater than zero.', result.changed && !result.refused.length ? 'success' : 'warn');
   renderRows();
 }
 
@@ -155,13 +163,14 @@ function applyBatchEdit() {
   const value = definition.kind === 'boolean'
     ? document.getElementById('dm-batch-boolean-value')?.value === 'true'
     : document.getElementById('dm-batch-value')?.value;
-  const result = applyOneLineDataEdit(getOneLine(), [...state.selected], field, value);
+  const windings = field === 'voltageKv' ? listOneLineDataRows(getOneLine()).filter(row => state.selected.has(row.componentId) && 'windings' in row).length : 0;
+  const skipped = windings ? ` ${windings === 1 ? 'A transformer was' : `${windings} transformers were`} left out. Set the winding voltages on the One-Line.` : '';
+  const result = saveOneLineDataEdits([...state.selected].map(componentId => ({ componentId, field, value })));
   if (!result.changed) {
-    setStatus('No valid batch change was applied. Numeric voltage and current values must be greater than zero.', 'warn');
+    setStatus(`No valid batch change was applied. Numeric voltage and current values must be greater than zero.${skipped}`, 'warn');
     return;
   }
-  setOneLine(result.oneLine);
-  setStatus(`Updated ${result.changed} selected component${result.changed === 1 ? '' : 's'}. The prior One-Line state is retained in revisions.`, 'success');
+  setStatus(`${describeSave(result, `Updated ${result.changed} selected component${result.changed === 1 ? '' : 's'}.`)}${skipped}`, skipped ? 'warn' : 'success');
   renderRows();
 }
 
@@ -279,12 +288,11 @@ function applyImportedPlan() {
     setStatus('The One-Line changed after this CSV was previewed. The preview has been refreshed; review it again before applying.', 'warn');
     return;
   }
-  const result = applyOneLineDataImport(currentModel, state.importPlan.updates);
+  const result = saveOneLineDataEdits(state.importPlan.updates);
   if (!result.changed) {
-    setStatus('No imported values changed the current One-Line.', 'warn');
+    setStatus(['No imported values changed the current One-Line.', ...result.refused.map(item => item.message)].join(' '), 'warn');
     return;
   }
-  setOneLine(result.oneLine);
   state.importPlan = null;
   state.importRows = null;
   state.importModel = null;
@@ -293,7 +301,7 @@ function applyImportedPlan() {
   if (input) input.value = '';
   renderImportPlan();
   renderRows();
-  setStatus(`Applied ${result.changed} reviewed spreadsheet update${result.changed === 1 ? '' : 's'}. The prior One-Line state is retained in revisions.`, 'success');
+  setStatus(describeSave(result, `Applied ${result.changed} reviewed spreadsheet update${result.changed === 1 ? '' : 's'}.`), result.refused.length ? 'warn' : 'success');
 }
 
 function bindEvents() {

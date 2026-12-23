@@ -3,7 +3,7 @@
  * What each plotted device does at one fault current, and the time between neighbors. It reads the curves with the
  * same evaluator as Auto-Coordinate and the coordination report, so all three agree.
  */
-import { buildAnswer, countOf, tidyNumber, withUnit } from '../answerModel.mjs';
+import { buildAnswer, countOf, pairWithUnit, tidyNumber, withUnit } from '../answerModel.mjs';
 import { checkCoordination, evaluateOperatingTime, instantaneousCeiling } from '../tccAutoCoord.mjs';
 import { deviceHasCurveData } from './deviceCurveData.mjs';
 
@@ -51,9 +51,14 @@ export function faultLineReading({ plotted, currentA, marginS = 0.3, referenceVo
   if (!(Number(currentA) > 0)) return { rows: [], gaps: [] };
   const amps = Number(currentA);
   const rows = plotted.map(entry => tripAt(entry, amps));
+  // A curve drawn at the chart's own voltage carries no voltage. Said here, or a pair across a transformer reads as unknown.
   const scaledOf = entry => {
     const count = deltaWyeCountOf(entry);
-    return count === null || count === undefined ? entry.scaled : { ...entry.scaled, deltaWyeCount: count };
+    return {
+      ...entry.scaled,
+      ...(referenceVoltageV && !entry.scaled?.voltageV ? { voltageV: referenceVoltageV } : {}),
+      ...(count === null || count === undefined ? {} : { deltaWyeCount: count }),
+    };
   };
   const gaps = rows.slice(1).map((up, index) => {
     const down = rows[index];
@@ -67,7 +72,8 @@ export function faultLineReading({ plotted, currentA, marginS = 0.3, referenceVo
     const gapS = worst ? worst.gap : up.fastS - down.slowS;
     const across = worst?.faultType === 'line-to-line' ? 'A line-to-line fault across the delta-wye transformer is the worse case. ' : '';
     if (gapS < 0) return { ...pair, gapS, state: worst ? /** @type {const} */ ('close') : /** @type {const} */ ('holds'), text: `Overlap of ${secondsText(-gapS)}`, note: `${across}Both can open, or ${up.name} can open first.` };
-    return { ...pair, gapS, state: worst ? /** @type {const} */ ('close') : /** @type {const} */ ('holds'), text: `${secondsText(gapS)} apart`, note: `${across}${worst ? `Less than the ${withUnit(marginS, 's')} margin.` : `At least the ${withUnit(marginS, 's')} margin.`}` };
+    const [gapText, marginText] = gapS < SHORTEST_S ? [secondsText(gapS), withUnit(marginS, 's')] : pairWithUnit(gapS, marginS, 's');
+    return { ...pair, gapS, state: worst ? /** @type {const} */ ('close') : /** @type {const} */ ('holds'), text: `${gapText} apart`, note: `${across}${worst ? `Less than the ${marginText} margin.` : `At least the ${marginText} margin.`}` };
   });
   return { rows, gaps };
 }

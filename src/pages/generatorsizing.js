@@ -17,6 +17,7 @@ import {
 } from '../components/projectInputBinding.js';
 import { clearFieldMessages, showFieldMessages, showInputError } from '../components/fieldMessage.js';
 import { mountChart } from '../components/chartKit.mjs';
+import { needNumber, readNumber, reportProblems } from '../components/numberFields.js';
 import { mountLoadPicker } from '../components/projectLoadPicker.js';
 import { reportFieldChanges } from '../components/studyLifecycle.js';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
@@ -205,51 +206,52 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function readFormInputs() {
     const get = id => document.getElementById(id);
-    const getFloat = id => parseFloat(get(id).value);
 
     // Collect load rows
     const loads = [];
     const open = [];
-    loadTableBody.querySelectorAll('tr').forEach(row => {
+    const loadRows = [...loadTableBody.querySelectorAll('tr')];
+    loadRows.forEach(row => {
       const label = row.querySelector('.load-label').value.trim();
-      const typed = parseFloat(row.querySelector('.load-kw').value);
-      // A named load without its kW must not drop out of the size unseen.
-      if ((label && !Number.isFinite(typed)) || typed < 0) open.push([row.querySelector('.load-kw'), 'Enter the kW of this load, or remove the row.']);
-      const kw = typed || 0;
-      const df = parseFloat(row.querySelector('.load-df').value);
-      const demandFactor = Number.isFinite(df) ? df : 1.0;
-      if (kw > 0) {
-        loads.push({ label, kw, demandFactor });
-      }
+      const [kwField, factorField] = [row.querySelector('.load-kw'), row.querySelector('.load-df')];
+      const kw = kwField.value.trim() ? Number(kwField.value) : NaN;
+      // A load without its kW must not drop out of the size unseen. A row that nobody touched holds no load.
+      const touched = label || kwField.value.trim() || factorField.value !== factorField.getAttribute('value');
+      if (!(kw >= 0) && touched) open.push([kwField, 'Enter the kW of this load, or remove the row.']);
+      const demandFactor = factorField.value.trim() ? Number(factorField.value) : NaN;
+      if (kw > 0 && !(demandFactor >= 0 && demandFactor <= 1)) open.push([factorField, 'Enter a demand factor from 0 to 1.']);
+      // A named load of 0 kW adds nothing, but stays in the table.
+      if (kw > 0 || (label && kw === 0)) loads.push({ label, kw, demandFactor: demandFactor >= 0 && demandFactor <= 1 ? demandFactor : 1 });
     });
 
     if (showFieldMessages(open)) return null;
-    if (loads.length === 0) {
+    if (!loads.some(load => load.kw > 0)) {
       showInputError('At least one load with kW > 0 must be entered.');
       return null;
     }
 
-    const altitudeFt = getFloat('altitude-ft') || 0;
-    const ambientC = getFloat('ambient-c');
-    if (!Number.isFinite(ambientC)) {
-      showInputError('Ambient temperature (°C) is required.');
-      return null;
-    }
+    /** @type {Array<[string, string]>} a blank must not be worked out with a number that nobody sees */
+    const problems = [];
+    const altitudeFt = needNumber('altitude-ft', problems, 'Enter the altitude of the site, 0 ft or more. Below sea level counts as 0.', value => value >= 0);
+    const ambientC = needNumber('ambient-c', problems, 'Enter the ambient temperature in °C.');
+    const motorHp = readNumber('motor-hp') ?? 0;
+    if (motorHp < 0 || (get('motor-hp').value.trim() && readNumber('motor-hp') === null)) problems.push(['motor-hp', 'Enter the size of the motor, or 0 for no motor start.']);
+    /** What only a motor start or a tank needs is asked for only then. */
+    const only = (needed, id, usual, text, valid) => (needed ? needNumber(id, problems, text, valid) : readNumber(id) ?? usual);
+    const starts = motorHp > 0;
+    const share = value => value > 0 && value <= 1;
+    const motorPf = only(starts, 'motor-pf', 0.85, 'Enter a power factor above 0 and up to 1.', share);
+    const motorEff = only(starts, 'motor-eff', 0.92, 'Enter an efficiency above 0 and up to 1.', share);
+    const lrcMultiplier = only(starts, 'lrc-multiplier', 6, 'Enter the starting current as 1 or more times the running current.', value => value >= 1);
+    const xdPrimePct = only(starts, 'xd-prime', 25, 'Enter the generator transient reactance X\'d (%), between 0 and 100. The motor-start voltage dip depends on it.', value => value > 0 && value < 100);
+    const voltageDipLimitPct = only(starts, 'voltage-dip-limit', 35, 'Enter a voltage dip above 0 and below 100%.', value => value > 0 && value < 100);
+    const fuelCapGal = readNumber('fuel-cap-gal') ?? 0;
+    if (fuelCapGal < 0) problems.push(['fuel-cap-gal', 'Enter the size of the tank, or 0 for no tank.']);
+    const sfcLbPerHpHr = only(fuelCapGal > 0, 'sfc', 0.38, 'Enter the fuel consumption, above 0 lb/hp-hr.', value => value > 0);
+    if (reportProblems(problems)) return null;
 
     const aspiration = get('aspiration').value;
     const nfpa110Type = get('nfpa110-type').value;
-    const motorHp = getFloat('motor-hp') || 0;
-    const motorPf = getFloat('motor-pf') || 0.85;
-    const motorEff = getFloat('motor-eff') || 0.92;
-    const lrcMultiplier = getFloat('lrc-multiplier') || 6;
-    const xdPrimePct = getFloat('xd-prime');
-    if (motorHp > 0 && !(xdPrimePct > 0 && xdPrimePct < 100)) {
-      showInputError('Enter the generator transient reactance X\'d (%), between 0 and 100. The motor-start voltage dip depends on it.', { field: 'xd-prime' });
-      return null;
-    }
-    const voltageDipLimitPct = getFloat('voltage-dip-limit') || 35;
-    const fuelCapGal = getFloat('fuel-cap-gal') || 0;
-    const sfcLbPerHpHr = getFloat('sfc') || 0.38;
     const projectLabel = get('project-label').value.trim();
 
     return {

@@ -42,7 +42,7 @@ function round(value, places = 2) {
 function positiveNumber(overrides, key, fallback, warnings, label, options = {}) {
   const raw = overrides?.[key];
   const value = finite(raw);
-  if (value === null || value <= 0) {
+  if (value === null || value < 0 || (value === 0 && !options.zero)) {
     if (raw !== undefined && raw !== null && raw !== '') {
       warnings.push(`${label} was invalid and defaulted to ${fallback}.`);
     }
@@ -188,8 +188,8 @@ export function normalizeBatteryRackLayoutInputs(sizingResult = {}, overrides = 
     rackHeightFt: round(positiveNumber(overrides, 'rackHeightFt', DEFAULT_LAYOUT.rackHeightFt, warnings, 'Rack height'), 3),
     racksPerRow: positiveNumber(overrides, 'racksPerRow', DEFAULT_LAYOUT.racksPerRow, warnings, 'Racks per row', { integer: true, max: MAX_RACKS_PER_ROW }),
     frontAisleFt: round(positiveNumber(overrides, 'frontAisleFt', DEFAULT_LAYOUT.frontAisleFt, warnings, 'Front aisle'), 3),
-    rearClearanceFt: round(positiveNumber(overrides, 'rearClearanceFt', DEFAULT_LAYOUT.rearClearanceFt, warnings, 'Rear clearance'), 3),
-    sideClearanceFt: round(positiveNumber(overrides, 'sideClearanceFt', DEFAULT_LAYOUT.sideClearanceFt, warnings, 'Side clearance'), 3),
+    rearClearanceFt: round(positiveNumber(overrides, 'rearClearanceFt', DEFAULT_LAYOUT.rearClearanceFt, warnings, 'Rear clearance', { zero: true }), 3),
+    sideClearanceFt: round(positiveNumber(overrides, 'sideClearanceFt', DEFAULT_LAYOUT.sideClearanceFt, warnings, 'Side clearance', { zero: true }), 3),
     rowSpacingFt: round(positiveNumber(overrides, 'rowSpacingFt', DEFAULT_LAYOUT.rowSpacingFt, warnings, 'Row spacing'), 3),
     terminalSide,
     includeStringProtection: booleanValue(overrides.includeStringProtection, DEFAULT_LAYOUT.includeStringProtection),

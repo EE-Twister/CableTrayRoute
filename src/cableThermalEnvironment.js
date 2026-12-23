@@ -10,10 +10,12 @@ import '../site.js';
 import { runThermalEnvironment } from '../analysis/cableThermalEnvironment.mjs';
 import { getStudies, captureStudyRunContext } from '../dataStore.mjs';
 import { saveShownStudy } from './saveShownStudy.mjs';
+import { usedStudies } from './quality/usedStudies.mjs';
 import { initStudyBasisPanel } from './components/studyBasis.js';
 import { initStudyApprovalPanel } from './components/studyApproval.js';
 import { escapeHtml } from './htmlSafety.mjs';
 import { clearFieldMessages, showInputError } from './components/fieldMessage.js';
+import { neededNumber, numberOrBlank } from './components/neededNumber.mjs';
 import { loadCheck } from '../analysis/answers/thermalEnvAnswer.mjs';
 import { mountChart } from './components/chartKit.mjs';
 import { createInputSketch } from './components/inputSketch.mjs';
@@ -108,6 +110,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const runContext = captureStudyRunContext(STUDY_KEY, {
         inputs: rawInputs,
         options: rawInputs,
+        // The current of a feeder comes from Load Flow.
+        dependencies: usedStudies(link.records()),
         assumptions: ['Steady-state thermal equilibrium at the selected operating point.'],
       });
       const study = runThermalEnvironment(rawInputs);
@@ -116,7 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
       renderAll(study);
       saveShownStudy(STUDY_KEY, study, runContext);
     } catch (err) {
-      showInputError(err, { title: 'Study not run', form: document.getElementById('ctenv-form') });
+      showInputError(err, { title: 'Study not run', form: document.getElementById('ctenv-form'), field: err.field || null });
     }
   });
 
@@ -150,79 +154,64 @@ document.addEventListener('DOMContentLoaded', () => {
 // ---------------------------------------------------------------------------
 
 /** {key: value} when the field holds a number, {} when it is blank (use the default). */
-function optionalNumber(id, key) {
-  const raw = document.getElementById(id)?.value;
-  if (raw == null || String(raw).trim() === '') return {};
-  const value = Number(raw);
-  return Number.isFinite(value) ? { [key]: value } : {};
-}
-
-/** A temperature that one of the ticked installations uses. A blank one is not 0 °C. */
-function temperature(id, name) {
-  const field = document.getElementById(id);
-  if (field.value.trim() === '' && !field.closest('[hidden]')) throw new Error(`${name} must be a number`);
-  return Number(field.value);
-}
-
-/** More than the field allows would keep the browser busy for minutes. */
-function cableCount() {
-  const count = Number(document.getElementById('ct-ncables').value);
-  if (count > 50) throw new Error('Number of cables in group must be 50 or less');
-  return count;
-}
+const optionalNumber = (id, key, limits) => { const value = numberOrBlank(id, limits); return value === null ? {} : { [key]: value }; };
 
 function readForm() {
   const hourlyRaw = (document.getElementById('ct-profile-hourly').value || '').trim();
   const hourly = hourlyRaw
-    ? hourlyRaw.split(/[,\s]+/).map(v => Number(v)).filter(v => !Number.isNaN(v))
+    ? hourlyRaw.split(/[,\s]+/).filter(Boolean).map(Number)
     : null;
+  if (hourly?.some(value => !(value >= 0))) {
+    throw Object.assign(new Error('Enter one number for each hour, 0 or more, with commas between them'), { field: 'ct-profile-hourly' });
+  }
 
   return {
     cable: {
-      sizeMm2:      Number(document.getElementById('ct-size').value),
+      sizeMm2:      neededNumber('ct-size', { above: 0 }),
       material:     document.getElementById('ct-material').value,
       insulation:   document.getElementById('ct-insulation').value,
       nCores:       Number(document.getElementById('ct-cores').value),
       voltageClass: document.getElementById('ct-voltageclass').value,
     },
     ambient: {
-      tempC:       temperature('ct-ambient-air', 'Air ambient temperature'),
-      soilTempC:   temperature('ct-ambient-soil', 'Soil ambient temperature'),
+      tempC:       neededNumber('ct-ambient-air'),
+      soilTempC:   neededNumber('ct-ambient-soil'),
       frequencyHz: Number(document.getElementById('ct-frequency').value),
     },
     grouping: {
-      nCables:     cableCount(),
+      // More than 50 would keep the browser busy for minutes.
+      nCables:     neededNumber('ct-ncables', { atLeast: 1, atMost: 50 }),
       arrangement: document.getElementById('ct-arrangement').value,
     },
     installations: {
       tray:            { included: document.getElementById('ct-inst-tray').checked },
       conduit:         {
         included:       document.getElementById('ct-inst-conduit').checked,
-        conduitOD_mm:   Number(document.getElementById('ct-conduit-od').value),
-        burialDepthMm:  Number(document.getElementById('ct-burial-depth').value),
+        conduitOD_mm:   neededNumber('ct-conduit-od', { above: 0 }),
+        burialDepthMm:  neededNumber('ct-burial-depth', { above: 0 }),
       },
       'duct-bank':     {
         included:       document.getElementById('ct-inst-duct').checked,
-        ductCount:      Number(document.getElementById('ct-duct-count').value),
-        spacingMm:      Number(document.getElementById('ct-duct-spacing').value),
-        ...optionalNumber('ct-duct-rows', 'rows'),
-        ...optionalNumber('ct-duct-cols', 'cols'),
-        conduitOD_mm:   Number(document.getElementById('ct-conduit-od').value),
-        burialDepthMm:  Number(document.getElementById('ct-burial-depth').value),
+        ductCount:      neededNumber('ct-duct-count', { atLeast: 1 }),
+        spacingMm:      neededNumber('ct-duct-spacing', { atLeast: 0 }),
+        ...optionalNumber('ct-duct-rows', 'rows', { atLeast: 1 }),
+        ...optionalNumber('ct-duct-cols', 'cols', { atLeast: 1 }),
+        conduitOD_mm:   neededNumber('ct-conduit-od', { above: 0 }),
+        burialDepthMm:  neededNumber('ct-burial-depth', { above: 0 }),
       },
       'direct-burial': {
         included:        document.getElementById('ct-inst-burial').checked,
-        burialDepthMm:   Number(document.getElementById('ct-burial-depth').value),
-        soilResistivity: Number(document.getElementById('ct-soil-rho').value),
-        ...optionalNumber('ct-burial-spacing', 'spacingMm'),
+        burialDepthMm:   neededNumber('ct-burial-depth', { above: 0 }),
+        soilResistivity: neededNumber('ct-soil-rho', { above: 0 }),
+        ...optionalNumber('ct-burial-spacing', 'spacingMm', { atLeast: 0 }),
       },
     },
     loadProfile: hourly && hourly.length > 0 ? {
       hourly,
       basis:    document.getElementById('ct-profile-basis').value,
-      peakAmps: Number(document.getElementById('ct-profile-peak').value) || null,
+      peakAmps: numberOrBlank('ct-profile-peak', { above: 0 }),
     } : null,
-    designCurrentA: Number(document.getElementById('ct-design-current').value) || null,
+    designCurrentA: numberOrBlank('ct-design-current', { atLeast: 0 }) || null,
     plannedInstallation: document.getElementById('ct-planned').value,
   };
 }
@@ -301,12 +290,12 @@ function comparisonHtml(study) {
     return `<tr${item.key === planned ? ' class="ctenv-row--planned"' : ''}>
       <th scope="row">${escapeHtml(item.label)}${item.key === planned ? ' (planned)' : ''}</th>
       <td>${status}</td>
-      <td class="num"><strong>${formatNumber(source.deratedAmpacity_A)}</strong></td>
+      <td class="num"><strong>${item.rating === null ? '—' : formatNumber(source.deratedAmpacity_A)}</strong></td>
       <td class="num">${item.usedPct === null ? '—' : item.usedPct.toFixed(0)}</td>
       <td class="num">${load === null || item.rating === null ? '—' : (item.rating - load).toFixed(Math.abs(item.rating - load) < 1 ? 1 : 0)}</td>
       <td class="num">${item.tempAtLoadC === null ? '—' : item.tempAtLoadC.toFixed(0)}</td>
       <td>${escapeHtml(note || item.limit || 'Nothing takes it down')}</td>
-      <td class="num">${formatNumber(source.baseAmpacity_A)}</td>
+      <td class="num">${item.rating === null ? '—' : formatNumber(source.baseAmpacity_A)}</td>
     </tr>`;
   }).join('');
   return `<table id="ctenv-compare" class="results-table" aria-label="Installations against the load">

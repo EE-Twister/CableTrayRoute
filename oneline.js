@@ -6,9 +6,8 @@ import { scheduleNoncriticalWork } from './src/one-line/deferredStartup.js';
 import { createOneLineRenderPerformance, prepareAtomicRenderLayer, snapComponentsToGrid } from './src/one-line/renderPerformance.js';
 import { createProtectiveDeviceCatalogLoader } from './src/protectiveDevices/catalogLoader.mjs';
 import { loadReferencedProtectiveDevices } from './src/protectiveDevices/calculationCatalog.mjs';
-import { getOneLine, setOneLine, getEquipment, setEquipment, getPanels, setPanels, getLoads, setLoads, getCables, getOneLineScheduleCollections, setCables, setProjectEntityCollections, addRaceway, getItem, setItem, migrateLegacyItem, getStudies, setStudies, getDesignBasis, getStudyAssessment, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudyProjectIdentity, on, getCurrentScenario, switchScenario, STORAGE_KEYS, openProject, saveProject, keepSavedState, isRemoteChange, haveRunInputsChanged, rebaseStudyRunContext, getSiteData } from './dataStore.mjs';
+import { getOneLine, setOneLine, getEquipment, setEquipment, getPanels, setPanels, getLoads, setLoads, getCables, getOneLineScheduleCollections, setCables, setProjectEntityCollections, addRaceway, getItem, setItem, migrateLegacyItem, getStudies, setStudies, getDesignBasis, getStudyAssessment, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudyProjectIdentity, on, getCurrentScenario, switchScenario, STORAGE_KEYS, openProject, saveProject, keepSavedState, isRemoteChange, haveRunInputsChanged, hasNamedProjectContext, rebaseStudyRunContext, getSiteData } from './dataStore.mjs';
 import { projectNameFromHash } from './src/projectContext.js';
-import { buildStudyProvenance } from './analysis/studyLifecycle.mjs';
 import { previewScheduleReconcile, applyScheduleReconcilePreview } from './analysis/scheduleReconcile.mjs';
 import { runLoadFlow } from './analysis/loadFlow.js';
 import { renderLoadFlowResultsHtml } from './analysis/loadFlowResultsRenderer.js';
@@ -3221,7 +3220,6 @@ const studyExecutionController = createStudyExecutionController({
   rebaseStudyRunContext,
   getStudyProjectIdentity,
   getCurrentScenario,
-  buildStudyProvenance,
   getStudySettings: () => studySettings,
   getStudyAssessment,
   getActiveSheet: () => activeSheet,
@@ -6184,6 +6182,7 @@ let settleCableLengthReview = null;
 function getSheetPersistenceController() {
   if (!sheetPersistenceController) {
     sheetPersistenceController = createSheetPersistenceController({
+      isInProject: hasNamedProjectContext,
       documentRef: document,
       getState: () => ({ sheets, activeSheet, components, connections, layers }),
       onActivateSheet: (index, sheet, { resetHistory = true } = {}) => {

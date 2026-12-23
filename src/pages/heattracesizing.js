@@ -47,11 +47,14 @@ import { openModal, showModal } from '../components/modal.js';
 import { mountChart } from '../components/chartKit.mjs';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
 import { siteFieldsFor } from '../siteFieldMap.mjs';
-import { heatChart, loadRowOf, lossCaption, temperatureCaption } from '../sizing/heatTraceView.mjs';
+import { heatChart, loadRowOf, lossCaption, panelPlaceHtml, temperatureCaption } from '../sizing/heatTraceView.mjs';
 import { showStudyAnswer } from '../sizing/studyAnswerView.mjs';
 import { guardSpreadsheetText } from '../../utils/csv.mjs';
 import { getUnitSystem } from '../../units.js';
 import { chooseUnits, onUnitsChange } from '../units/unitLayer.mjs';
+
+/** Words on the drawings, whose sheet is white in every theme. */
+const SHEET_INK = '#111827';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -877,10 +880,10 @@ document.addEventListener('DOMContentLoaded', () => {
       <text x="${(startX + endX) / 2}" y="46" text-anchor="middle" fill="#111827" font-size="20" font-weight="800">${escHtml(lengthText)}</text>
       <line x1="${startX}" y1="48" x2="${startX}" y2="86" stroke="#cbd5e1"></line>
       <line x1="${endX}" y1="48" x2="${endX}" y2="86" stroke="#cbd5e1"></line>
-      <line x1="${startX - 56}" y1="${centerY - pipeRadius}" x2="${startX - 56}" y2="${centerY + pipeRadius}" stroke="#98a2b3" stroke-width="1.3" marker-start="url(#ht-arrow)" marker-end="url(#ht-arrow)"></line>
+      <line x1="${startX - 36}" y1="${centerY - pipeRadius}" x2="${startX - 36}" y2="${centerY + pipeRadius}" stroke="#98a2b3" stroke-width="1.3" marker-start="url(#ht-arrow)" marker-end="url(#ht-arrow)"></line>
       <line x1="${startX - 44}" y1="${centerY - pipeRadius}" x2="${startX - 4}" y2="${centerY - pipeRadius}" stroke="#cbd5e1"></line>
       <line x1="${startX - 44}" y1="${centerY + pipeRadius}" x2="${startX - 4}" y2="${centerY + pipeRadius}" stroke="#cbd5e1"></line>
-      <text x="26" y="${centerY + pipeRadius + 28}" fill="#111827" font-size="16">${escHtml(npsText)}</text>
+      <text x="26" y="${centerY + pipeRadius + 28}" fill="${SHEET_INK}" font-size="16">${escHtml(npsText)}</text>
 
       <rect x="${startX + 118}" y="${insulationTop}" width="${lineBodyWidth - 112}" height="${insulationBottom - insulationTop}" rx="44" fill="url(#ht-insulation-grad)" stroke="#30343a" stroke-width="2.4"></rect>
       <rect x="${startX + 118}" y="${insulationTop}" width="${lineBodyWidth - 112}" height="${insulationBottom - insulationTop}" rx="44" fill="url(#ht-insulation-lines)" opacity="0.78"></rect>
@@ -894,8 +897,8 @@ document.addEventListener('DOMContentLoaded', () => {
       ${traceCablePaths}
       ${renderNumberMarker(1, startX + 138, centerY - pipeRadius - 8)}
       ${renderNumberMarker(2, startX + 425, centerY - pipeRadius - insulationWidth + 12)}
-      ${renderNumberMarker(3, startX + 520, centerY + pipeRadius + 28)}
-      ${renderNumberMarker(4, endX - 110, centerY + pipeRadius + 2)}
+      ${renderNumberMarker(3, startX + 370, centerY + pipeRadius + 13)}
+      ${renderNumberMarker(4, Math.min(endX + 60, 832), centerY - 50)}
     `;
     }
 
@@ -993,8 +996,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <path d="M ${x} ${pipeTouchY} L ${x} ${markerY + 17}" stroke="${visual.color}" stroke-width="2.4" stroke-dasharray="4 4"></path>
         ${renderComponentIcon(item.type || 'custom', x, markerY, visual)}
         <rect x="${tagX}" y="${tagY}" width="${tagWidth}" height="30" rx="15" fill="${visual.fill}" stroke="${visual.color}" stroke-width="1.6"></rect>
-        <circle cx="${tagX + 17}" cy="${tagY + 15}" r="10" fill="${visual.color}"></circle>
-        <text x="${tagX + 17}" y="${tagY + 19}" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">${escHtml(visual.shortLabel)}</text>
+        <circle cx="${tagX + 17}" cy="${tagY + 15}" r="9" fill="#ffffff" stroke="${visual.color}" stroke-width="2.4"></circle>
+        <text x="${tagX + 17}" y="${tagY + 19}" text-anchor="middle" font-size="11" font-weight="900" fill="${SHEET_INK}">${escHtml(visual.shortLabel)}</text>
         <text x="${tagX + 33}" y="${tagY + 19}" font-size="12" font-weight="800" fill="#111827">${escHtml(label)}</text>
       `;
     }).join('');
@@ -1030,7 +1033,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     return `
       <path d="M ${x - 16} ${y - 10} L ${x} ${y - 19} L ${x + 16} ${y - 10} L ${x + 16} ${y + 10} L ${x} ${y + 19} L ${x - 16} ${y + 10} Z" fill="${visual.fill}" stroke="${visual.color}" stroke-width="3"></path>
-      <text x="${x}" y="${y + 5}" text-anchor="middle" font-size="13" font-weight="900" fill="${visual.color}">+</text>
+      <text x="${x}" y="${y + 5}" text-anchor="middle" font-size="13" font-weight="900" fill="${SHEET_INK}">+</text>
     `;
   }
 
@@ -1752,7 +1755,7 @@ document.addEventListener('DOMContentLoaded', () => {
       setLoads(loads.map((load, at) => (at === index ? row : load)));
     } else addLoad(row);
     const said = document.getElementById('heattrace-circuit-said');
-    if (said) said.textContent = `${branch.name} is in the Load List with ${row.kw} kW at ${row.voltage} V.`;
+    if (said) said.innerHTML = `${escHtml(branch.name)} is in the Load List with ${escHtml(row.kw)} kW at ${escHtml(row.voltage)} V. ${panelPlaceHtml(row)}`;
   }
 
   function attachCircuitCaseHandlers() {

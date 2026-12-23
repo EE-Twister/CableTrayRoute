@@ -20,7 +20,7 @@ export default {
   arcFlash: {
     ...quick,
     type: { 'qn-known-v': '480', 'qn-known-ka': '30', 'qn-electrodes': 'VCB', 'qn-gap-mm': '32', 'qn-working-distance-mm': ['24', '609.6'], 'qn-height-mm': ['20', '508'], 'qn-width-mm': ['20', '508'], 'qn-depth-mm': ['20', '508'], 'qn-clearing-time-s': '0.2' },
-    shows: [/7\.08 cal\/cm²/, /1\.85 m|1850 mm|1,850 mm/],
+    shows: [/7\.08 cal\/cm²/, /1\.85 m/], neverShows: [/1,?850 mm/],
   },
   voltagedropstudy: {
     regions: ['typed-cables-answer', 'typed-cables-results', 'typed-path'], press: '#typed-cables',

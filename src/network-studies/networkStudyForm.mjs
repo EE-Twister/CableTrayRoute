@@ -13,6 +13,7 @@ import { clearFieldMessages } from '../components/fieldMessage.js';
 import { escapeHtml } from '../htmlSafety.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { mountNetworkSource, TYPED_NOTE } from './networkSource.mjs';
+import { showProgress } from './runProgress.mjs';
 import { withLoadShare } from './shownProject.mjs';
 
 const pause = () => new Promise(resolve => { setTimeout(resolve, 20); });
@@ -31,16 +32,19 @@ export function networkAnswer(studyKey, result, { typed = false, assessment = nu
 /**
  * @param {{
  *   studyKey: string, form: any, host: any, output: any, exportButton?: any, runButton?: any, live?: boolean, requireLoad?: boolean,
- *   readOptions: () => any, run: (input: { model: any, readiness: any, options: any, typed: boolean }) => any | Promise<any>,
+ *   readOptions: () => any, run: (input: { model: any, readiness: any, options: any, typed: boolean, work: { progress: (done: number, total: number) => void, stopped: () => boolean } }) => any | Promise<any>,
  *   problem: (result: any) => string, show: (result: any, how: { typed: boolean, assessment: any }) => void, restore?: (result: any) => void,
  *   recordOf?: (options: any) => { inputs: any, options: any }
  * }} options `readOptions` gives null after it wrote its messages. `problem` says why a result can't be used, or ''.
+ *   A long `run` tells `work.progress` how far it is and ends when `work.stopped()`. The page then offers Cancel.
  *   `recordOf` gives what the run's record keeps of the options. `live` runs a typed network again while somebody types.
  */
 export function mountNetworkStudy({ studyKey, form, host, output, exportButton = null, runButton = form.querySelector('[type="submit"]'), live = false, readOptions, recordOf = options => ({ inputs: options, options }), run, problem, show, restore = () => {} }) {
   /** @type {{ result: any, typed: boolean } | null} */
   let current = null;
   let running = 0;
+  /** Puts the page back after the run under way. */
+  let endRun = () => {};
 
   const readProject = () => {
     try {
@@ -72,8 +76,11 @@ export function mountNetworkStudy({ studyKey, form, host, output, exportButton =
     else { say(''); allowExport(); }
   };
 
+  /** A new run, a change of the network or Cancel ends the run under way. */
+  const nextTurn = () => { endRun(); running += 1; return running; };
+
   async function start(report) {
-    const turn = running += 1;
+    const turn = nextTurn();
     clearFieldMessages(form);
     const network = source.read({ report });
     const options = readOptions();
@@ -85,18 +92,26 @@ export function mountNetworkStudy({ studyKey, form, host, output, exportButton =
     }
     if (!network.readiness.ready) { block(`Study not run. ${network.readiness.errors.join(' ')}`); return; }
     const context = network.typed ? null : captureStudyRunContext(studyKey, { ...recordOf(options), warnings: network.readiness.warnings });
-    const label = runButton?.textContent;
-    if (report && runButton) { runButton.disabled = true; runButton.textContent = 'Running…'; await pause(); }
+    const work = report && runButton ? showProgress(runButton, { onCancel: () => { nextTurn(); block('You cancelled the run. Nothing was saved.'); runButton.focus(); } }) : null;
+    if (report && runButton) {
+      const label = runButton.textContent;
+      endRun = () => { endRun = () => {}; runButton.disabled = false; runButton.textContent = label; work?.end(); };
+      runButton.disabled = true;
+      runButton.textContent = 'Running…';
+      await pause();
+      if (turn !== running) return;
+    }
     let result;
     let trouble = '';
     try {
-      result = await run({ model: network.model, readiness: network.readiness, options, typed: network.typed });
+      result = await run({ model: network.model, readiness: network.readiness, options, typed: network.typed, work: { progress: (done, total) => work?.progress(done, total), stopped: () => turn !== running } });
+      if (turn !== running) return;
       trouble = problem(result);
     } catch (error) {
       trouble = error?.message || String(error);
     }
-    if (report && runButton) { runButton.disabled = false; runButton.textContent = label; }
     if (turn !== running) return;
+    endRun();
     if (trouble) { block(`${trouble} Nothing was saved.`); return; }
     if (network.typed) { place(result, { typed: true, assessment: null }); return; }
     place(result, { typed: false, assessment: null });
@@ -108,9 +123,9 @@ export function mountNetworkStudy({ studyKey, form, host, output, exportButton =
     host, readProject, studyKey,
     onChange: ({ typed, switched }) => {
       clearFieldMessages(form);
-      if (!typed) { running += 1; showSaved(); return; }
+      if (!typed) { nextTurn(); showSaved(); return; }
       if (live && (switched || current || output.childElementCount)) { start(false); return; }
-      if (current || switched) { running += 1; current = null; say('Press the run button to see the result for the typed network.', 'result-ok'); allowExport(); }
+      if (current || switched) { nextTurn(); current = null; say('Press the run button to see the result for the typed network.', 'result-ok'); allowExport(); }
     },
   });
   form.addEventListener('submit', event => { event.preventDefault(); start(true); });

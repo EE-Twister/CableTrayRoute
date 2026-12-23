@@ -276,6 +276,25 @@ const cases = {
     page.type('battery-resistance', '');
     await run();
     assert.match(page.text('dc-sc-form'), /Enter the resistance of one string/);
+    page.type('battery-resistance', '10');
+    // A blank resistance was counted as 0: 250 V over 11 mohm gives 22,727 A in place of 250 / 21 mohm = 11,905 A.
+    const before = page.answer().headline;
+    assert.match(before, /11,905 A/);
+    page.type('cable-resistance', '');
+    assert.match(page.text('dc-sketch'), /\? A/, 'the drawing gives no current either');
+    page.type('bus-resistance', '');
+    page.type('cell-count', '2.5');
+    assert.equal(page.byId('battery-voltage').value, '250', 'half a cell sets no voltage');
+    await run();
+    assert.match(page.text('dc-sc-form'), /With no cable, enter 0/);
+    assert.match(page.text('dc-sc-form'), /Enter the resistance of the bus/);
+    assert.match(page.text('dc-sc-form'), /Enter a whole number of cells/);
+    assert.equal(page.answer().headline, before, 'no new result');
+    page.type('cable-resistance', '0');
+    page.type('bus-resistance', '1');
+    page.type('cell-count', '');
+    await run();
+    assert.match(page.answer().headline, /22,727 A/);
     assert.deepEqual(page.problems, []);
   },
   async 'dcshortcircuit project'() {

@@ -123,7 +123,7 @@ test('create, edit, reload, study, export, and re-import a project in fresh brow
   const editorDrop = await row.locator('[name="voltage_drop_pct"]').inputValue();
   expect(editorDrop).toBe(expectedDropPct.toFixed(2));
 
-  // 3. Save the schedule (it validates required fields first), then reload:
+  // 3. Save the schedule (it also marks required fields that are empty), then reload:
   //    the cable and its calculated drop persist.
   await page.locator('#save-schedule-btn').click();
   await expect(page.getByRole('dialog', { name: /Fields Missing/ })).toHaveCount(0);

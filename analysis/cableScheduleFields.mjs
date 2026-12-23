@@ -8,6 +8,7 @@
  */
 import { racewayRunLength } from '../src/routing/racewayGeometry.mjs';
 import { parseConductorSize } from '../utils/conductorSize.mjs';
+import { withoutThousandsMarks } from '../utils/numberText.mjs';
 
 export { cableLengthFt } from '../utils/cableLength.mjs';
 
@@ -19,7 +20,7 @@ const RUN_FIELDS = [
 /** @param {any} record @param {string[]} fields @returns {number|null} first positive number among the fields */
 function firstPositive(record, fields) {
   for (const field of fields) {
-    const value = Number.parseFloat(record?.[field]);
+    const value = Number.parseFloat(withoutThousandsMarks(record?.[field]));
     if (Number.isFinite(value) && value > 0) return value;
   }
   return null;

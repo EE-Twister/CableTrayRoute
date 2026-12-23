@@ -7,6 +7,7 @@
 import { formatKeyResult, getStudyKeyResults } from './studyKeyResults.mjs';
 
 import { describeStudyChanges } from './studyChanges.mjs';
+import { reviewProblem } from './studyReview.mjs';
 
 /** @typedef {{key: 'none'|'unevaluated'|'changed'|'stale'|'incomplete'|'unknown'|'current', text: string, icon: string, detail: string, why?: string}} CaseState `why` names what changed since the run */
 
@@ -101,7 +102,7 @@ export function buildStudyCaseRows(studies) {
         state: state.text,
         why: usable ? '' : state.detail,
         runAt: entry.provenance?.capturedAt ? `${String(entry.provenance.capturedAt).slice(0, 16).replace('T', ' ')} UTC` : '',
-        review: entry.approval?.status === 'flagged' ? `Flagged by ${entry.approval.reviewedBy || 'a reviewer'}` : entry.approval?.reviewedBy ? `Reviewed by ${entry.approval.reviewedBy}` : '',
+        review: entry.approval?.status === 'flagged' ? `Flagged by ${entry.approval.reviewedBy || 'a reviewer'}` : entry.approval?.reviewedBy ? `Reviewed by ${entry.approval.reviewedBy}${reviewProblem(entry.approval, entry.provenance, entry.assessment) ? ', needs a new review' : ''}` : '',
         note: entry.note || ''
       };
     }));

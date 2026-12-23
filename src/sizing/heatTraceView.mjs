@@ -1,6 +1,7 @@
 // @ts-check
 /** What Heat Trace Sizing draws and says beside its numbers. */
 import { withUnit } from '../../analysis/answerModel.mjs';
+import { escapeHtml } from '../htmlUtils.mjs';
 import { heatBalance } from '../../analysis/answers/heatTraceAnswer.mjs';
 
 /** Heat lost, needed with the margin, and installed, in watts. @param {any} result @returns {import('../components/chartKit.mjs').BuildUpModel | null} */
@@ -42,14 +43,25 @@ export function lossCaption(result) {
     : `The insulation gives only ${Math.round(share)}% of the resistance, and ${outside} the rest. Even a little more insulation makes a clear difference.`;
 }
 
+/** What a Load List row worked out from its old kW and voltage. The Load List works them out again. */
+const FROM_OLD_KW = new Set(['kva', 'kVA', 'kv_a', 'current', 'demandKw', 'demandKva', 'hp']);
+
 /**
  * The Load List row of a branch. Heat trace is a resistance, so its power factor is 1.
  * @param {any} branch @param {any} [existing] the row that has this tag now
  */
 export function loadRowOf(branch, existing = null) {
   const watts = heatBalance(branch.result)?.installed || 0;
+  const kept = existing && Object.fromEntries(Object.entries(existing).filter(([key]) => !FROM_OLD_KW.has(key)));
   return {
-    ...(existing || { tag: branch.name, description: `Heat trace, ${branch.name}`, loadType: 'Heat trace', duty: 'Continuous', efficiency: '100', loadFactor: '100', demandFactor: '100' }),
+    ...(kept || { tag: branch.name, description: `Heat trace, ${branch.name}`, loadType: 'Heat trace', duty: 'Continuous', efficiency: '100', loadFactor: '100', demandFactor: '100' }),
     kw: String(Number((watts / 1000).toFixed(3))), powerFactor: '1', phases: '1', voltage: String(branch.result?.voltageV || ''),
   };
+}
+
+/** Where a sent branch stands on a panel, as markup. @param {any} row the Load List row */
+export function panelPlaceHtml(row) {
+  const place = '<a href="panelschedule.html">Panel Schedule</a>';
+  if (!row?.panelId || !row.breaker) return `It is on no panel yet. Choose its panel and circuit in the ${place}.`;
+  return `It stays on circuit ${escapeHtml(row.breaker)} of its panel. Check the breaker and the voltage in the ${place}.`;
 }

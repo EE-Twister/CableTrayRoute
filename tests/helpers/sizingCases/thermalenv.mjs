@@ -32,6 +32,51 @@ export default {
       page.clean();
     },
   },
+  thermalEnvBlankBoxes: {
+    title: 'Cable Thermal Environment asks for a box that a ticked installation needs and was left blank',
+    async run() {
+      const page = await openPage('cablethermalenv');
+      page.type('ct-design-current', '250');
+      await page.run('#ctenv-run-btn');
+      // Six loaded ducts: 177.9 A. A blank count was read as one circuit, which gives 249.5 A.
+      assert.match(page.all('#ctenv-compare tbody tr').map(text)[2], /Too small ?177\.9/);
+      for (const [id, words] of [['ct-duct-count', /Circuits in the duct bank must be a number/], ['ct-burial-depth', /Burial depth must be a number/], ['ct-duct-spacing', /Clear distance between ducts must be a number/], ['ct-soil-rho', /Soil thermal resistivity must be a number/], ['ct-ncables', /Number of cables in group must be a number/]]) {
+        const before = page.byId(id).value;
+        page.type(id, '');
+        page.byId('ctenv-run-btn').click();
+        assert.match(text(page.document.querySelector('.field-message')), words, id);
+        page.type(id, before);
+      }
+      page.type('ct-design-current', '-5');
+      page.byId('ctenv-run-btn').click();
+      assert.match(text(page.document.querySelector('.field-message')), /must be 0 or more/, 'a negative load is not "no load"');
+      page.type('ct-design-current', '250');
+      page.type('ct-profile-hourly', '0.5, half, 1');
+      page.byId('ctenv-run-btn').click();
+      assert.match(text(page.document.querySelector('.field-message')), /Enter one number for each hour/, 'an hour was dropped in silence');
+      page.type('ct-profile-hourly', '');
+      // An installation that isn't ticked needs nothing. All that lie in the ground use the soil, so its box stays.
+      page.type('ct-duct-count', '');
+      ['ct-inst-duct', 'ct-inst-burial'].forEach(id => page.type(id, false));
+      assert.equal(page.byId('ct-soil-rho').closest('[data-ct-used]').hidden, false);
+      await page.run('#ctenv-run-btn');
+      assert.match(page.headline(), /in none of the 2 installations\.$/);
+      page.clean();
+    },
+  },
+  thermalEnvUnrated: {
+    title: 'Cable Thermal Environment names an installation that could not be rated in its answer',
+    async run() {
+      const { runThermalEnvironment } = await import('../../../analysis/cableThermalEnvironment.mjs');
+      const { describeCableThermalEnvironment } = await import('../../../analysis/answers/thermalEnvAnswer.mjs');
+      const inputs = { cable: { sizeMm2: 95 }, designCurrentA: 200, installations: { conduit: { burialDepthMm: 0 }, 'duct-bank': { included: false } } };
+      const { headline } = describeCableThermalEnvironment(runThermalEnvironment(inputs));
+      assert.equal(headline, 'The 95 mm² copper cable carries 200 A in all 2 installations that could be rated. No rating could be worked out for the cable in a buried conduit.');
+      const planned = describeCableThermalEnvironment(runThermalEnvironment({ ...inputs, plannedInstallation: 'conduit' }));
+      assert.equal(planned.headline, 'No rating could be worked out for the cable in a buried conduit, the installation you plan.');
+      assert.equal(planned.label, 'Not rated');
+    },
+  },
   thermalEnvProject: {
     title: 'Cable Thermal Environment starts from a project cable and the site data',
     async run() {

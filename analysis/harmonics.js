@@ -2,7 +2,7 @@ import { getOneLine } from '../dataStore.mjs';
 import { resolveCtForComponent } from './ctMetadata.mjs';
 import { loadPower } from './loadPower.mjs';
 import { voltageDistortionLimits } from './harmonicLimits.mjs';
-import { DRIVE_ORDERS, judgeResonance } from './resonanceRisk.mjs';
+import { DRIVE_ORDERS, judgeResonance, orderName } from './resonanceRisk.mjs';
 
 // Convert spectrum description to a map of harmonic order to percent
 export function parseSpectrum(spec) {
@@ -25,7 +25,8 @@ export function parseSpectrum(spec) {
     return parsed;
   }
   // Accept the notations people naturally type: "5:20%", "5=20", "5:20; 7:14".
-  String(spec).replace(/%/g, '').split(/[,;\s]+/).forEach(token => {
+  // A space around the colon belongs to the pair: "5: 20" was read as order 20 at 20%.
+  String(spec).replace(/%/g, '').replace(/\s*([:=])\s*/g, '$1').split(/[,;\s]+/).forEach(token => {
     if (!token) return;
     const [orderValue, percentValue] = token.split(/[:=]/);
     const order = Number(orderValue);
@@ -55,6 +56,20 @@ export function spectrumWarnings(parsedSpectrum, rawSpectrum) {
     warnings.push('Every harmonic magnitude is 1% or less. Spectrum values are percent of the fundamental (20 means 20%, not 0.2).');
   }
   return warnings;
+}
+
+/**
+ * The parts of a typed spectrum that parseSpectrum() leaves out, so that a page can ask for them. Spectrum tables
+ * start with the fundamental, "1:100". That one is no mistake, and leaving it out changes nothing.
+ * @param {any} text such as "5:20, 7;14" @returns {string[]} here "7" and "14"
+ */
+export function unreadSpectrumParts(text) {
+  return String(text ?? '').replace(/%/g, '').replace(/\s*([:=])\s*/g, '$1').split(/[,;\s]+/).filter(Boolean)
+    .filter(part => {
+      const [order, percent, ...more] = part.split(/[:=]/);
+      if (Number(order) === 1 && Number(percent) === 100 && !more.length) return false;
+      return more.length > 0 || !Number.isInteger(Number(order)) || Number(order) < 2 || !percent || !(Number(percent) >= 0);
+    });
 }
 
 const limitForVoltage = kv => voltageDistortionLimits(kv).thd;
@@ -516,9 +531,9 @@ export function frequencyScan({
 
       let rec = null;
       if (risk === 'danger') {
-        rec = `Parallel resonance at order ${h.toFixed(1)} falls on the ${nearestHarmonic}th harmonic. Add a detuning reactor to move it away from this order.`;
+        rec = `Parallel resonance at order ${h.toFixed(1)} falls on the ${orderName(nearestHarmonic)} harmonic. Add a detuning reactor to move it away from this order.`;
       } else if (risk === 'caution') {
-        rec = `Resonance at order ${h.toFixed(1)} is near the ${nearestHarmonic}th harmonic. Measure the harmonics, and consider detuning when that order is strong.`;
+        rec = `Resonance at order ${h.toFixed(1)} is near the ${orderName(nearestHarmonic)} harmonic. Measure the harmonics, and consider detuning when that order is strong.`;
       }
 
       resonances.push({ hOrder: h, zPu: curr, type: 'parallel', risk, nearestHarmonic, detuneRecommendation: rec });

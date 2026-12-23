@@ -39,7 +39,7 @@ Factors: [TP-6 Tables 1 to 4](https://www.wbdg.org/FFC/DOD/STC/twewg_tp6.pdf). T
 
 - **Pass:** `duty kA ≤ interruptRating kA`
 - **Fail:** Device is undersized — replace with a higher-rated device.
-- **Incomplete:** No interrupt rating entered, or Short Circuit study not run. Also when the device's **Rated Voltage** is not entered or is more than 10% below the system voltage: a short-circuit rating holds only up to its voltage, so it can fail here but not pass. The same applies to an SCCR. A linked device's rating is read at the system voltage and needs no entered voltage.
+- **Incomplete:** No interrupt rating entered, or Short Circuit study not run. Also when the device's **Rated Voltage** is not entered or is more than 10% below the system voltage: a short-circuit rating holds only up to its voltage, so it can fail here but not pass. The same goes for a saved Short Circuit result that holds no system voltage, as an imported one can. The same applies to an SCCR. A linked device's rating is read at the system voltage and needs no entered voltage.
 
 Applies to: Breakers, fuses, relays, disconnects, reclosers, panels (via `main_interrupting_ka`), switchboards (via `interrupting_ka`), busways (via `short_circuit_rating_ka`).
 

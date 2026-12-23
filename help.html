@@ -97,11 +97,7 @@
     </section>
     <section>
       <h2>Sample Projects</h2>
-      <p>Download sample data sets to explore the application. Use <strong>Load Project</strong> in the settings menu (the gear at the top right) to open a downloaded file.</p>
-      <ul>
-        <li><a id="tray-sample-link" href="#" aria-disabled="true">Tray routing sample project</a> <span id="tray-sample-status" class="help-sample-status"></span></li>
-        <li><a id="ductbank-sample-link" href="#" aria-disabled="true">Ductbank sample project</a> <span id="ductbank-sample-status" class="help-sample-status"></span></li>
-      </ul>
+      <p>The <a href="samplegallery.html">Sample Gallery</a> opens a complete example as a project of its own, with equipment, cables, raceways and studies filled in. Save your own project first.</p>
     </section>
     <section>
       <h2>Saving Projects</h2>
@@ -242,7 +238,7 @@
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>Filter the One-Line components, tick the ones to change, then pick a field and a value. Or send the table to Excel, edit it and import it again.</dd></div>
           <div><dt>What you get</dt><dd>The common data of every component in one table, and a list of the changes to review before they are applied.</dd></div>
-          <div><dt>What it means</dt><dd>Changes go straight to the One-Line of the active scenario and make studies that used the old values out of date.</dd></div>
+          <div><dt>What it means</dt><dd>Changes go straight to the One-Line of the active scenario and make studies that used the old values out of date. A component with a row in the Equipment List, Load List or Panel Schedule shares its voltage and tag with that row, so both change.</dd></div>
         </dl>
         <p><a href="datamanager.html">Open One-Line Data Manager</a></p>
       </details>
@@ -644,7 +640,7 @@
       <details class="page-help page-help--index">
         <summary>Arc Flash</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>For one place: the fault current, the gap, the enclosure, the working distance and the clearing time, typed on the page. For a project: Short Circuit results and devices with settings.</dd></div>
+          <div><dt>What to enter</dt><dd>For one place: the fault current, the gap, the enclosure, the working distance and the clearing time, typed on the page. For a project: the One-Line with its supply, transformers, cables and devices with settings. Arc Flash works out the fault currents itself.</dd></div>
           <div><dt>What you get</dt><dd>The energy at the worker, the arc flash boundary, the arc rating the clothing needs, how the energy grows with the clearing time, and a draft label.</dd></div>
           <div><dt>What it means</dt><dd>The clearing time drives the energy, so check where it came from. A label is a draft until its data is complete and an engineer has approved it.</dd></div>
         </dl>
@@ -1016,7 +1012,6 @@
     </nav>
   </footer>
   <script type="module" src="dist/index.js" defer></script>
-  <script type="module" src="src/page-scripts/helpSamples.js"></script>
 </body>
 </html>
 

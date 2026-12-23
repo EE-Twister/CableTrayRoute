@@ -1,5 +1,6 @@
 import '../cdnFallback.js';
 import './components/navigation.js';
+import '../site.js';
 import './library/libraryPage.js';
 
 window.addEventListener('load', () => {

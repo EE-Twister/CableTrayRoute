@@ -104,7 +104,7 @@ header h1, header h2 {
     border: 1px solid color-mix(in srgb, var(--primary-color) 18%, var(--border-color));
     padding: var(--space-4);
     background:
-        radial-gradient(circle at 90% -30%, color-mix(in srgb, var(--primary-color) 24%, transparent), transparent 58%),
+        radial-gradient(circle at 90% -30%, color-mix(in srgb, var(--primary-color) var(--page-header-glow, 24%), transparent), transparent 58%),
         linear-gradient(130deg, color-mix(in srgb, var(--secondary-color) 94%, #ffffff 6%), color-mix(in srgb, var(--secondary-color) 98%, var(--primary-color) 2%));
     box-shadow: 0 18px 35px -32px rgba(15, 23, 42, 0.55);
     isolation: isolate;

@@ -212,7 +212,7 @@ export function namedSettingChanges(studyKey, saved, current) {
     return [...new Set([...Object.keys(old), ...Object.keys(now)])].filter(field => JSON.stringify(old[field]) !== JSON.stringify(now[field])).map(field => {
       if (key === 'tccSettings') {
         const [group, device, ...rest] = field.split('.');
-        if (!['settings', 'componentOverrides'].includes(group) || !device || !rest.length) return 'The choices on the TCC page changed.';
+        if (!['settings', 'componentOverrides', 'chartSettings'].includes(group) || !device || !rest.length) return 'The choices on the TCC page changed.';
         const { label, unit } = describeInputField(rest.join('.'));
         return valueSentence(`The trip setting ${label} of ${device}`, old[field] ?? null, now[field] ?? null, unit);
       }
@@ -297,6 +297,13 @@ function reasonSentences(reasons) {
   return items;
 }
 
+/** @param {any} provenance */
+function failedRunSentences(provenance) {
+  if (!provenance?.failedRunAt) return [];
+  const day = new Date(provenance.failedRunAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  return [`A later run on ${day} gave no usable result, so this is the last result that could be used.`];
+}
+
 /** @param {any} assessment @param {string[]} reasons */
 function unknownSentence(assessment, reasons) {
   if (reasons.includes('dependency_freshness_unknown')) return 'The app can\'t tell whether a study this one uses still matches the project.';
@@ -331,7 +338,7 @@ export function describeStudyChanges(assessment, { limit = 3 } = {}) {
     return say('stale', 'Out of date', [...named, ...(unnamed ? [UNNAMED_CHANGE] : [])], Math.max(total, named.length) + (unnamed ? 1 : 0));
   }
   if (assessment.freshness !== 'current') return say('unknown', 'Not confirmed', [unknownSentence(assessment, reasons)]);
-  if (assessment.eligible === true) return say('current', 'Up to date', []);
+  if (assessment.eligible === true) return say('current', 'Up to date', failedRunSentences(assessment.provenance));
   return say('incomplete', 'Not complete', [reasons.some((/** @type {string} */ reason) => reason.startsWith('dependency_'))
     ? 'A study this one uses is not complete.' : 'The saved result is not complete.']);
 }

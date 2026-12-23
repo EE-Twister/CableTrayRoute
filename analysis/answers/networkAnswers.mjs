@@ -1,10 +1,11 @@
 // @ts-check
 /** What Load Flow, Short Circuit and Arc Flash say, from their saved results. */
-import { countOf, numberOrNull, tidyNumber, withUnit } from '../answerModel.mjs';
+import { countOf, numberOrNull, pairWithUnit, tidyNumber, withUnit } from '../answerModel.mjs';
 import { ppeCategoryForEnergy, nextStandardAicKa } from '../../src/components/resultViz.mjs';
 import { arcFlashReadinessLabel, arcFlashResultEntries, isArcFlashLabelEligible, isArcFlashResultPlausible } from '../../studies/arcFlashReadiness.mjs';
 import { enteredInterruptingRatingKA } from '../equipmentRatings.mjs';
 import { interruptingDuty } from '../interruptingDuty.mjs';
+import { openPlaceSentences, placesBehindOpenDevices } from '../openDevicePlaces.mjs';
 import { busStatusLabel, isUnsolvedBus } from '../loadFlowBusStatus.mjs';
 
 /** @typedef {import('../answerModel.mjs').AnswerInput} AnswerInput */
@@ -89,6 +90,9 @@ export function describeLoadFlow(result, context = {}) {
 /** The locations of a fault study that hold a three-phase current. @param {any} result @returns {Array<[string, any]>} */
 const faultEntries = result => Object.entries(result || {}).filter(([id, row]) => !id.startsWith('_') && row && typeof row === 'object' && 'threePhaseKA' in row);
 
+/** Which of the places shown are off because a device is open. @param {any[]} components @param {any[]} rows @param {string} value */
+const behindOpenDevices = (components, rows, value) => openPlaceSentences(placesBehindOpenDevices(components), rows.map(row => row.id), value);
+
 /** @param {any} result a saved shortCircuit result @param {AnswerContext} [context] with the One-Line `components`, each fault is held against the rating entered there @returns {AnswerInput | null} */
 export function describeShortCircuit(result, { components = [] } = {}) {
   const entries = faultEntries(result);
@@ -116,7 +120,7 @@ export function describeShortCircuit(result, { components = [] } = {}) {
     measures: tightest
       ? [{ label: 'Fault duty closest to its rating', value: tightest.dutyKA, unit: 'kA', digits: 1, max: tightest.ratingKA, item: tightest.name, limitName: 'rating' }]
       : [{ label: 'Highest three-phase fault', value: highest.kA, unit: 'kA', digits: 1, item: highest.name }],
-    worst: tightest ? { item: tightest.name, text: `${withUnit(tightest.dutyKA, 'kA', 1)} against a rating of ${withUnit(tightest.ratingKA, 'kA')}` } : { item: highest.name, text: withUnit(highest.kA, 'kA', 1) },
+    worst: tightest ? { item: tightest.name, text: pairWithUnit(tightest.dutyKA, tightest.ratingKA, 'kA', 1).join(' against a rating of ') } : { item: highest.name, text: withUnit(highest.kA, 'kA', 1) },
     coverage: { done: rated.length, total: rows.length, unit: 'locations', missed, ...(rated.length < rows.length ? { text: `${tidyNumber(rated.length, 0)} of ${countOf(rows.length, 'locations')} compared with a rating.` } : {}) },
     meaning: needs ? `Equipment at ${highest.name} needs an interrupting rating of at least ${needs} kA, the next standard size.` : `The fault at ${highest.name} is above every standard rating.`,
     next: [
@@ -124,6 +128,7 @@ export function describeShortCircuit(result, { components = [] } = {}) {
       ...(missed.length ? [{ label: 'Enter ratings on the One-Line', href: 'oneline.html' }] : []),
       { label: 'Run Arc Flash', href: 'arcFlash.html' },
     ],
+    notes: behindOpenDevices(components, rows, 'fault current'),
   };
 }
 
@@ -141,7 +146,7 @@ export function describeIec60909(result, context = {}) {
     ...answer,
     // A minimum fault is for the protection. Holding it against an interrupting rating would pass equipment it shouldn't.
     ...(minimum ? { status: /** @type {'info'} */ ('info'), headline: answer.headline.replace(/^.*(The highest three-phase fault)/, '$1').replace('fault is', 'minimum fault is'), measures: [], worst: null, coverage: null, meaning: 'Protection has to pick this current up. For interrupting and peak ratings, run the maximum.' } : {}),
-    notes: ['Arc Flash and Equipment Evaluation take their fault currents from the Short Circuit page, not from here.'],
+    notes: [...(answer.notes || []), 'Arc Flash and Equipment Evaluation take their fault currents from the Short Circuit page, not from here.'],
     next: [{ label: 'Open Short Circuit', href: 'shortCircuit.html' }],
   };
 }
@@ -181,5 +186,6 @@ export function describeArcFlash(result, { components = [] } = {}) {
       : small ? 'A second-degree burn on bare skin starts at about 1.2 cal/cm².'
         : `Work there needs clothing and PPE with an arc rating of at least ${withUnit(roundedUp(rating), 'cal/cm²', 1)}.${boundary ? ` So does everyone within ${withUnit(boundary / MM_PER_FOOT, 'ft', 1)} of it.` : ''}`,
     next,
+    notes: behindOpenDevices(components, rows.filter(item => item.energy !== null), 'incident energy'),
   };
 }

@@ -14,7 +14,9 @@ import {
   generatePanelId,
   getPanelDisplayName,
   getPanelIdentifierCandidates,
-  panelMatchesIdentifier
+  isOnPanel,
+  panelMatchesIdentifier,
+  samePanelId
 } from "./panel-schedule/panelModel.js";
 import {
   DC_PHASE_LABELS,
@@ -63,6 +65,7 @@ import {
   getPhasePowerValue
 } from "./panel-schedule/phaseLoadModel.js";
 
+import { loadKva } from "./panel-schedule/loadKva.js";
 import { missingText, renderPanelLoading } from "./panel-schedule/loadingView.js";
 import { panelLoading, planPlacement, wantedCircuit } from "./panel-schedule/panelLoading.js";
 
@@ -86,7 +89,7 @@ function clearLoadsForPanel(panel) {
   loads.forEach(load => {
     if (!load || load.panelId == null) return;
     const normalized = String(load.panelId).toLowerCase();
-    if (identifiers.has(normalized)) {
+    if (identifiers.has(normalized) || isOnPanel(load, panel.id)) {
       delete load.panelId;
       delete load.breaker;
       delete load.breakerPoles;
@@ -314,7 +317,7 @@ export function assignLoadToBreaker(panelId, loadIndex, breaker) {
   }
   const conflict = loads.find((candidate, idx) => {
     if (idx === loadIndex) return false;
-    if (candidate.panelId !== panelId) return false;
+    if (!isOnPanel(candidate, panelId)) return false;
     const otherSpan = getLoadBreakerSpan(candidate, panel, circuitCount);
     if (!otherSpan.length) return false;
     return otherSpan.some(slot => span.includes(slot));
@@ -325,7 +328,7 @@ export function assignLoadToBreaker(panelId, loadIndex, breaker) {
   }
   // remove existing assignment of this load
   if (load.panelId) {
-    const prev = panels.find(p => p.id === load.panelId || p.ref === load.panelId || p.panel_id === load.panelId);
+    const prev = panels.find(p => samePanelId(p.id, load.panelId) || p.ref === load.panelId || p.panel_id === load.panelId);
     if (prev && Array.isArray(prev.breakers)) {
       clearPanelBreakerAssignments(prev, loadTag);
     }
@@ -337,7 +340,7 @@ export function assignLoadToBreaker(panelId, loadIndex, breaker) {
     clearPanelBreakerAssignments(panel, loadTag);
   }
   loads.forEach(l => {
-    if (l.panelId === panelId && l.breaker === startCircuit) {
+    if (isOnPanel(l, panelId) && l.breaker === startCircuit) {
       delete l.panelId;
       delete l.breaker;
       delete l.breakerPoles;
@@ -375,7 +378,7 @@ export function assignLoadToBreaker(panelId, loadIndex, breaker) {
 export function calculatePanelTotals(panelId) {
   return calculatePanelTotalsFromData(
     findPanelByIdentifier(dataStore.getPanels(), panelId),
-    dataStore.getLoads().filter(load => load.panelId === panelId)
+    dataStore.getLoads().filter(load => isOnPanel(load, panelId))
   );
 }
 
@@ -756,7 +759,7 @@ function createCircuitCell(panel, panelId, loads, breaker, circuitCount, positio
   let assignedStart = null;
   for (let i = 0; i < loads.length; i++) {
     const candidate = loads[i];
-    if (candidate.panelId !== panelId) continue;
+    if (!isOnPanel(candidate, panelId)) continue;
     const span = getLoadBreakerSpan(candidate, panel, totalBreakers);
     if (!span.length) continue;
     if (span.includes(breaker)) {
@@ -1049,13 +1052,11 @@ function createCircuitCell(panel, panelId, loads, breaker, circuitCount, positio
 
     const meta = document.createElement("div");
     meta.className = "panel-slot-meta";
-    const kva = parseFloat(assignedLoad.kva);
+    const { connected: kva, demand: demandKva, demandKw } = loadKva(assignedLoad);
     if (Number.isFinite(kva) && kva !== 0) meta.appendChild(createMetaChip(`${kva.toFixed(2)} kVA`));
     const kw = parseFloat(assignedLoad.kw);
     if (Number.isFinite(kw) && kw !== 0) meta.appendChild(createMetaChip(`${kw.toFixed(2)} kW`));
-    const demandKva = parseFloat(assignedLoad.demandKva);
     if (Number.isFinite(demandKva) && demandKva !== 0) meta.appendChild(createMetaChip(`Demand ${demandKva.toFixed(2)} kVA`));
-    const demandKw = parseFloat(assignedLoad.demandKw);
     if (Number.isFinite(demandKw) && demandKw !== 0) meta.appendChild(createMetaChip(`Demand ${demandKw.toFixed(2)} kW`));
     const poleCount = blockSize || assignedSpan.length || Math.max(1, getLoadPoleCount(assignedLoad, panel));
     if (poleCount > 1) meta.appendChild(createMetaChip(`${poleCount}-pole`));
@@ -1653,7 +1654,7 @@ function updatePanelStickySummary(panel, panelId, loads, circuitCount) {
   if (!summary) return;
   const displayName = getPanelDisplayName(panel);
   const assignedCount = Array.isArray(loads)
-    ? loads.filter(load => load?.panelId === panelId).length
+    ? loads.filter(load => isOnPanel(load, panelId)).length
     : 0;
   const totals = calculatePanelTotals(panelId);
   const items = [
@@ -1678,7 +1679,7 @@ function updateAssignmentStatus(panelId, loads, circuitCount) {
   const status = document.getElementById("panel-assignment-status");
   if (!status) return;
   const assigned = Array.isArray(loads)
-    ? loads.filter(load => load?.panelId === panelId).length
+    ? loads.filter(load => isOnPanel(load, panelId)).length
     : 0;
   const remaining = Math.max(0, circuitCount - assigned);
   status.textContent = `Assigned loads: ${assigned}. Open circuits available: ${remaining}.`;
@@ -1802,7 +1803,7 @@ window.addEventListener("DOMContentLoaded", () => {
   function unassignBreaker(breaker) {
     const loads = dataStore.getLoads();
     const count = getPanelCircuitCount(panel);
-    const removed = loads.filter(load => load.panelId === activePanelId && getLoadBreakerSpan(load, panel, count).includes(breaker));
+    const removed = loads.filter(load => isOnPanel(load, activePanelId) && getLoadBreakerSpan(load, panel, count).includes(breaker));
     if (!removed.length) return false;
     ensurePanelBreakerCapacity(panel, count);
     removed.forEach(load => {
@@ -2088,7 +2089,7 @@ window.addEventListener("DOMContentLoaded", () => {
     const unchanged = existingSlots.length === targetSlots.length
       && existingSlots.every((slot, idx) => slot === targetSlots[idx]);
     const conflictLoad = loads.find(candidate => {
-      if (candidate.panelId !== activePanelId) return false;
+      if (!isOnPanel(candidate, activePanelId)) return false;
       const span = getLoadBreakerSpan(candidate, panel, count);
       if (!span.length) return false;
       if (unchanged && span[0] === start && span.length === size) return false;
@@ -2130,7 +2131,7 @@ window.addEventListener("DOMContentLoaded", () => {
     const loads = dataStore.getLoads();
     const blockSlots = getBlockCircuits(panel, block, count);
     const conflictLoad = loads.find(candidate => {
-      if (candidate.panelId !== activePanelId) return false;
+      if (!isOnPanel(candidate, activePanelId)) return false;
       const span = getLoadBreakerSpan(candidate, panel, count);
       if (!span.length) return false;
       return span.some(slot => blockSlots.includes(slot));
@@ -2575,7 +2576,7 @@ window.addEventListener("DOMContentLoaded", () => {
           if (value && loadIndex < 0) detail.customLoad = value;
           savePanels();
           const linked = loadIndex >= 0 ? dataStore.getLoads()[loadIndex] : null;
-          if (!linked || linked.panelId !== activePanelId || Number(linked.breaker) !== start) unassignBreaker(start);
+          if (!linked || !isOnPanel(linked, activePanelId) || Number(linked.breaker) !== start) unassignBreaker(start);
           if (linked) assignLoadToBreaker(activePanelId, loadIndex, start);
           updateOneline();
           rerender();

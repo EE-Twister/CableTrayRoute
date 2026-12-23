@@ -126,17 +126,6 @@
     line-height: 1.6;
 }
 
-.help-sample-status {
-    font-size: var(--font-size-xs);
-    margin-left: var(--space-2);
-    color: var(--color-text-muted, #6c757d);
-}
-
-.help-sample-unavailable {
-    color: var(--error-text);
-}
-
-
 .workflow-icon {
     width: 2.5rem;
     height: 2.5rem;

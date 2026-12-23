@@ -6,6 +6,7 @@ import { checkedCountText, missedText } from './designRuleCoverage.mjs';
 import { runProjectDesignRules } from './projectDesignRules.mjs';
 import { cableVoltageRatingV, evaluateProjectTrayFill, summarizeTrayFillResult } from './trayFill.mjs';
 import { parseCableSystemVoltage } from './cableOperatingVoltage.mjs';
+import { savedStudyResult } from './savedStudyValues.mjs';
 
 /** @typedef {'complies'|'does-not-comply'|'not-confirmed'|'not-checked'} ComplianceStatus */
 
@@ -128,11 +129,40 @@ function voltageRatingStatement(cables) {
   return { ...base, status: 'complies', text: `${plural(cables.length, 'cable')} checked. Each is rated for its operating voltage or more.` };
 }
 
+/** What the saved Support Span result says about the trays as they are now. The class and the span are those typed on its page. */
+function supportSpanStatement(trays, studies, studyAssessments) {
+  const base = { subject: 'Support spans', reference: 'NEMA VE 1' };
+  if (!trays.length) return { ...base, status: 'not-checked', text: 'No cable trays in this project.' };
+  const run = 'Open the Support Span page, choose the load class and the planned span, and evaluate the trays from the schedule.';
+  const { result, reason } = savedStudyResult('supportSpan', studies, studyAssessments);
+  if (!result) return { ...base, status: 'not-checked', text: `${reason} ${run}` };
+  if (result.mode !== 'schedule') return { ...base, status: 'not-checked', text: `The saved Support Span result is for one typed tray. ${run}` };
+  const { loadClass, plannedSpan_ft: planned } = result.inputs;
+  const saved = new Map(result.trays.map(row => [String(row.tray_id), row]));
+  const rows = trays.map(tray => ({ item: String(tray.tray_id ?? tray.id ?? '?'), row: saved.get(String(tray.tray_id ?? tray.id ?? '?')) }));
+  const missed = rows.filter(({ row }) => !Number.isFinite(row?.maxSpan)).map(({ item, row }) => ({ item, reason: (row?.reason || 'It is not in the saved result.').replace(/\.$/, '').replace(/^I/, 'i').replace(/^A /, 'a ') }));
+  const checked = rows.filter(({ row }) => Number.isFinite(row?.maxSpan));
+  const notChecked = missed.length ? `Not checked for ${missed.length}. ${missedText(missed, LISTED)}` : '';
+  const span = value => `${Number(value.toFixed(1))} ft`;
+  const failures = checked.filter(({ row }) => row.status === 'fail').map(({ item, row }) => (planned > row.maxSpan
+    ? `${item}: supports every ${span(planned)}, and the longest span allowed is ${span(row.maxSpan)}.` : `${item}: it carries more than class ${loadClass} is rated for.`));
+  const done = `${plural(checked.length, 'tray')} checked as class ${loadClass}`;
+  const say = (status, ...texts) => ({ ...base, status, text: texts.filter(Boolean).join(' ') });
+  if (failures.length) return say('does-not-comply', firstTexts(failures), notChecked);
+  if (!checked.length) return say('not-checked', notChecked);
+  if (missed.length) return say('not-checked', `No failure in the ${done}.`, notChecked);
+  if (!planned) return say('not-confirmed', `${done}. The cables are within its rating, but no planned span was entered.`);
+  const overloaded = checked.filter(({ row }) => row.utilizationRatio > 1).map(({ item }) => item);
+  if (overloaded.length) return say('not-confirmed', `${done}. More than its rating lies in ${listed(overloaded)}, so ask the maker for the load table.`);
+  return say('complies', `${done}, for cable load only. Supports every ${span(planned)} are close enough.`);
+}
+
 /**
  * @param {{ trays?: any[], conduits?: any[], ductbanks?: any[], cables?: any[], loads?: any[], equipment?: any[], routeResults?: any }} project
- * @param {{ acceptedFindings?: object[], necEdition?: string }} [options]
+ * @param {{ acceptedFindings?: object[], necEdition?: string, studies?: Record<string, any>, studyAssessments?: Record<string, any> }} [options]
+ *   studies: the saved results, for the support spans
  */
-export function buildComplianceStatements(project = {}, { acceptedFindings = [], necEdition = CHECKED_NEC_EDITION } = {}) {
+export function buildComplianceStatements(project = {}, { acceptedFindings = [], necEdition = CHECKED_NEC_EDITION, studies = {}, studyAssessments = {} } = {}) {
   const { trays = [], cables = [] } = project;
   const { findings, coverage, summary } = runProjectDesignRules(project, { acceptedFindings });
   const rules = new Map(coverage.map(rule => [rule.ruleId, rule]));
@@ -154,14 +184,7 @@ export function buildComplianceStatements(project = {}, { acceptedFindings = [],
       notCounted: RACEWAY_RULES.has(wording.ruleId) ? notCounted : [],
     });
   });
-  statements.splice(2, 0, trays.length
-    ? {
-      subject: 'Support spans',
-      reference: 'NEMA VE 1',
-      status: 'not-checked',
-      text: 'The project does not hold a support span check. Attach the results from the Support Span page for each tray size.',
-    }
-    : { subject: 'Support spans', reference: 'NEMA VE 1', status: 'not-checked', text: 'No cable trays in this project.' });
+  statements.splice(2, 0, supportSpanStatement(trays, studies, studyAssessments));
   statements.splice(4, 0, voltageRatingStatement(cables));
 
   return {

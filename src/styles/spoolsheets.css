@@ -441,7 +441,7 @@
 
 .spoolsheets-page .spool-visual-canvas:focus-visible {
   outline: 3px solid var(--focus-ring-color);
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 
 .spoolsheets-page .spool-visual-canvas.is-panning {

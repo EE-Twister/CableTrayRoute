@@ -192,6 +192,41 @@ export function classifyVoltage(vm, side) {
  * @returns {QuasiDynamicResult}
  */
 export function runQuasiDynamic(baseModel, profiles, opts = {}) {
+  const run = solveSteps(baseModel, profiles, opts);
+  for (;;) {
+    const { done, value } = run.next();
+    if (done) return value;
+  }
+}
+
+/** How long the run works before it lets the page draw and hear a click. */
+const PART_MS = 50;
+
+/**
+ * The same run in short parts, so that a page stays usable through a year of hours.
+ * @param {Object|null} baseModel
+ * @param {Array<{hour:number, loadScale:number, genScale:number}>} profiles
+ * @param {Object} opts
+ * @param {{ progress?: (done: number, total: number) => void, stopped?: () => boolean, pause?: () => Promise<void> }} [work]
+ *   `progress` hears after each part how many steps are done. When `stopped` says so, the run ends without a result.
+ * @returns {Promise<QuasiDynamicResult|null>} null for a run that was stopped
+ */
+export async function runQuasiDynamicInParts(baseModel, profiles, opts = {}, { progress = () => {}, stopped = () => false, pause = () => new Promise(resolve => { setTimeout(resolve, 0); }) } = {}) {
+  const run = solveSteps(baseModel, profiles, opts);
+  let since = Date.now();
+  for (;;) {
+    const { done, value } = run.next();
+    if (done) return value;
+    if (Date.now() - since < PART_MS) continue;
+    progress(value, profiles.length);
+    await pause();
+    if (stopped()) return null;
+    since = Date.now();
+  }
+}
+
+/** The run itself. It gives the number of steps done after each one, and the result at the end. */
+function* solveSteps(baseModel, profiles, opts) {
   if (!Array.isArray(profiles) || profiles.length === 0) {
     throw new Error('profiles must be a non-empty array of {hour, loadScale, genScale} objects');
   }
@@ -282,6 +317,7 @@ export function runQuasiDynamic(baseModel, profiles, opts = {}) {
       if (!peakStep   || totalLoadKw > peakStep.totalLoadKw)   peakStep   = tsEntry;
       if (!valleyStep || totalLoadKw < valleyStep.totalLoadKw) valleyStep = tsEntry;
     }
+    yield stepIndex + 1;
   }
 
   // Build bus voltage envelope table

@@ -11,6 +11,7 @@ import {
 } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { saveStudyExtras } from '../studyExtras.mjs';
+import { markStudyInputsRestored } from '../components/studyLifecycle.js';
 import { studyExportMetadata } from '../../analysis/studyExportMetadata.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import {
@@ -78,7 +79,6 @@ const SQM_TO_SQFT = 10.76391041671;
 const COMMISSIONING_CHECKLIST_ITEMS = [];
 const CP_DRAFT_SCHEMA_VERSION = 2;
 const CP_PROFILE_POTENTIAL_THRESHOLD_MV = -850;
-const CP_PROFILE_CURRENT_DEMAND_LIMIT_A = 1;
 const CP_CALCULATION_INPUT_KEYS = Object.freeze([
   'assetType',
   'pipeMaterial',
@@ -307,12 +307,6 @@ function focusMeasurementVisualization(checkKey = '') {
   layoutPanel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-/** The layout, the review and the comparison stand beside the result. They don't change what was calculated. */
-function keepCompanions(study) {
-  const { cpLayout, timelineState, reportExport, compliance, complianceHistory, comparisonBaseline } = study;
-  saveStudyExtras('cathodicProtection', { cpLayout, timelineState, reportExport, compliance, complianceHistory, comparisonBaseline });
-}
-
 function normalizeSavedStudy(saved) {
   if (!saved || typeof saved !== 'object') {
     return null;
@@ -453,20 +447,13 @@ function buildCalculationInputFingerprint(input) {
 
 function summarizeModeledProfile(profileData = {}) {
   const baseScenario = profileData?.scenarios?.base || {};
-  const currentDemandLimitA = Number(profileData?.thresholdBands?.currentDemandA?.passWhenLessThanOrEqual)
-    || CP_PROFILE_CURRENT_DEMAND_LIMIT_A;
+  // The current demand has no limit of its own, so it isn't one of the checks.
   const checks = [
     {
       key: 'potential',
       label: 'potential',
       rows: Array.isArray(baseScenario.potential) ? baseScenario.potential : [],
       passes: (row) => Number(row?.passMetricValue ?? row?.value) <= CP_PROFILE_POTENTIAL_THRESHOLD_MV
-    },
-    {
-      key: 'currentDemand',
-      label: 'current demand',
-      rows: Array.isArray(baseScenario.currentDemand) ? baseScenario.currentDemand : [],
-      passes: (row) => Number(row?.passMetricValue ?? row?.value) <= currentDemandLimitA
     },
     {
       key: 'attenuation',
@@ -788,51 +775,24 @@ bootstrapPage({
   initNavToggle();
   initStudyApprovalPanel('cathodicProtection', 'study-review-panel', {
     checklistItems: COMMISSIONING_CHECKLIST_ITEMS,
-    onSave: (approval) => {
-      const studies = getStudies();
-      const existingStudy = normalizeSavedStudy(studies.cathodicProtection);
-      if (!existingStudy) return;
-      const complianceRecord = createComplianceRecord(existingStudy, existingStudy, approval);
-      studies.cathodicProtection = {
-        ...existingStudy,
-        reportExport: buildReportExportData(existingStudy, approval),
-        compliance: complianceRecord.compliance,
-        complianceHistory: complianceRecord.complianceHistory
-      };
-      keepCompanions(studies.cathodicProtection);
-      renderResults(studies.cathodicProtection, resultsDiv);
-      renderTimelinePanel(timelinePanelEl, studies.cathodicProtection, cpTimelineState);
-      cpLayoutCanvasController?.setAssessmentData(buildLayoutAssessmentPayload(studies.cathodicProtection));
-      renderComplianceStatusPanel(
-        compliancePanelEl,
-        studies.cathodicProtection.compliance.requiredChecks,
-        studies.cathodicProtection.compliance.lastEvaluatedAt,
-        studies.cathodicProtection.compliance
-      );
-    },
-    onClear: () => {
-      const studies = getStudies();
-      const existingStudy = normalizeSavedStudy(studies.cathodicProtection);
-      if (!existingStudy) return;
-      const complianceRecord = createComplianceRecord(existingStudy, existingStudy, null);
-      studies.cathodicProtection = {
-        ...existingStudy,
-        reportExport: buildReportExportData(existingStudy, null),
-        compliance: complianceRecord.compliance,
-        complianceHistory: complianceRecord.complianceHistory
-      };
-      keepCompanions(studies.cathodicProtection);
-      renderResults(studies.cathodicProtection, resultsDiv);
-      renderTimelinePanel(timelinePanelEl, studies.cathodicProtection, cpTimelineState);
-      cpLayoutCanvasController?.setAssessmentData(buildLayoutAssessmentPayload(studies.cathodicProtection));
-      renderComplianceStatusPanel(
-        compliancePanelEl,
-        studies.cathodicProtection.compliance.requiredChecks,
-        studies.cathodicProtection.compliance.lastEvaluatedAt,
-        studies.cathodicProtection.compliance
-      );
-    }
+    onSave: (approval) => storeApproval(approval),
+    onClear: () => storeApproval(null)
   });
+
+  /** An approval changes what the study says about compliance, not its numbers. */
+  function storeApproval(approval) {
+    const saved = normalizeSavedStudy(getStudies().cathodicProtection);
+    if (!saved) return;
+    const extras = { reportExport: buildReportExportData(saved, approval), ...createComplianceRecord(saved, saved, approval) };
+    saveStudyExtras('cathodicProtection', extras);
+    const study = { ...saved, ...extras };
+    renderResults(study, resultsDiv);
+    // Drawing the result starts it as current, and an input may have been changed before the approval.
+    setResultsStaleState(resultsAreStale);
+    renderTimelinePanel(timelinePanelEl, study, cpTimelineState);
+    cpLayoutCanvasController?.setAssessmentData(buildLayoutAssessmentPayload(study));
+    renderComplianceStatusPanel(compliancePanelEl, study.compliance.requiredChecks, study.compliance.lastEvaluatedAt, study.compliance);
+  }
 
   const form = document.getElementById('cp-form');
   const resultsDiv = document.getElementById('results');
@@ -896,12 +856,7 @@ bootstrapPage({
   renderTimelinePanel(timelinePanelEl, saved, cpTimelineState);
   if (saved) {
     if (!saved.reportExport) {
-      const studies = getStudies();
-      studies.cathodicProtection = {
-        ...saved,
-        reportExport: buildReportExportData(saved, savedApproval)
-      };
-      keepCompanions(studies.cathodicProtection);
+      saveStudyExtras('cathodicProtection', { reportExport: buildReportExportData(saved, savedApproval) });
     }
     renderResults(saved, resultsDiv);
     renderTimelinePanel(timelinePanelEl, saved, cpTimelineState);
@@ -913,19 +868,8 @@ bootstrapPage({
     initialLayout: cpLayoutState,
     onLayoutChange: (nextLayout) => {
       cpLayoutState = nextLayout;
-      const studies = getStudies();
-      // The canvas also reports its layout as it opens. Storing the study again
-      // then would lose the record of the run it came from.
-      if (JSON.stringify(studies.cathodicProtection?.cpLayout) === JSON.stringify(nextLayout)) return;
-      const existingStudy = normalizeSavedStudy(studies.cathodicProtection);
-      if (!existingStudy) {
-        return;
-      }
-      studies.cathodicProtection = {
-        ...existingStudy,
-        cpLayout: nextLayout
-      };
-      keepCompanions(studies.cathodicProtection);
+      // Where things stand on the drawing is no input: what counts is written in the form as they move.
+      saveStudyExtras('cathodicProtection', { cpLayout: nextLayout });
     },
     onSegmentHover: (segmentIndex) => {
       cpProfilesController?.setExternalHoverSegment(segmentIndex);
@@ -935,14 +879,7 @@ bootstrapPage({
 
   function persistTimelineState(nextTimelineState) {
     cpTimelineState = normalizeTimelineState(nextTimelineState);
-    const studies = getStudies();
-    const existingStudy = normalizeSavedStudy(studies.cathodicProtection);
-    if (!existingStudy) return;
-    studies.cathodicProtection = {
-      ...existingStudy,
-      timelineState: cpTimelineState
-    };
-    keepCompanions(studies.cathodicProtection);
+    saveStudyExtras('cathodicProtection', { timelineState: cpTimelineState });
   }
 
   function refreshTableDensity() {
@@ -1234,6 +1171,8 @@ bootstrapPage({
     const fingerprint = currentInputFingerprint();
     const stale = Boolean(lastCalculatedFingerprint && fingerprint !== lastCalculatedFingerprint);
     setResultsStaleState(stale);
+    // Typed back to what the result was worked out from, so the bar above says so too.
+    if (lastCalculatedFingerprint && !stale) markStudyInputsRestored(['cathodicProtection']);
     scheduleDraftSave(stale || !lastCalculatedFingerprint, immediate);
   }
 
@@ -1264,8 +1203,8 @@ bootstrapPage({
     }
     refreshFormPresentation();
     lastCalculatedFingerprint = study.inputFingerprint || buildCalculationInputFingerprint(study);
-    setResultsStaleState(false);
-    scheduleDraftSave(false, true);
+    cpSketch.refresh();
+    updateDraftAndStaleState({ immediate: true });
   }
 
   toggleDensityMode();
@@ -1414,8 +1353,9 @@ bootstrapPage({
           timelineState: cpTimelineState
         };
         cpComparisonState.baselineStudy = baselineStudy;
-        keepCompanions(studies.cathodicProtection);
+        saveStudyExtras('cathodicProtection', { comparisonBaseline: baselineStudy, timelineState: cpTimelineState });
         renderResults(studies.cathodicProtection, resultsDiv);
+        setResultsStaleState(resultsAreStale);
         const comparePanel = resultsDiv.querySelector('#cp-compare-panel');
         if (comparePanel) {
           comparePanel.hidden = false;
@@ -1448,8 +1388,12 @@ bootstrapPage({
         cpComparisonState.baselineStudy = null;
         setStudies(studies);
         applySavedCpInputs(studies.cathodicProtection);
-        cpLayoutCanvasController?.syncFromInputs();
+        refreshFormPresentation();
+        cpSketch.refresh();
         renderResults(studies.cathodicProtection, resultsDiv);
+        // The form now holds the inputs of the promoted result, so that is what later changes are compared with.
+        lastCalculatedFingerprint = currentInputFingerprint();
+        updateDraftAndStaleState({ immediate: true });
         renderTimelinePanel(timelinePanelEl, studies.cathodicProtection, cpTimelineState);
         cpLayoutCanvasController?.setAssessmentData(buildLayoutAssessmentPayload(studies.cathodicProtection));
         renderComplianceStatusPanel(
@@ -1501,8 +1445,9 @@ bootstrapPage({
         timelineState: cpTimelineState
       };
       cpComparisonState.baselineStudy = baselineStudy;
-      keepCompanions(studies.cathodicProtection);
+      saveStudyExtras('cathodicProtection', { comparisonBaseline: baselineStudy, timelineState: cpTimelineState });
       renderResults(studies.cathodicProtection, resultsDiv);
+      setResultsStaleState(resultsAreStale);
       renderTimelinePanel(timelinePanelEl, studies.cathodicProtection, cpTimelineState);
       cpLayoutCanvasController?.setAssessmentData(buildLayoutAssessmentPayload(studies.cathodicProtection));
       const comparePanel = resultsDiv.querySelector('#cp-compare-panel');
@@ -1953,7 +1898,7 @@ function renderResults(result, root) {
           <h3 id="cp-modeled-coverage-heading">Where does the protection fall short?</h3>
           <div id="cp-coverage-chart"></div>
           <p><strong>${modeledProfileSummary.failed} of ${modeledProfileSummary.total}</strong> modeled points are outside the profile thresholds. ${escapeHtml(modeledProfileChecks)}</p>
-          <p class="field-hint">This route-model check is separate from the entered field-measurement criteria evidence shown below.</p>
+          <p class="field-hint">The current demand of a stretch has no limit of its own, so it is not counted here. This route-model check is separate from the entered field-measurement criteria evidence shown below.</p>
         </div>
         <div>
           <span class="result-badge ${modeledProfileBadgeClass}">${modeledProfileStatus}</span>

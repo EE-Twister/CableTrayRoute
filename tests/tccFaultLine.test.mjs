@@ -5,9 +5,10 @@ import { describe, it } from 'node:test';
 import { evaluateOperatingTime } from '../analysis/tccAutoCoord.mjs';
 import { scaleCurve } from '../analysis/tccUtils.js';
 import { deviceHasCurveData } from '../analysis/tcc/deviceCurveData.mjs';
-import { drawnPoints, ratedEnd } from '../analysis/tcc/curveEnd.mjs';
+import { drawnPoints, labelLifts, ratedEnd } from '../analysis/tcc/curveEnd.mjs';
 import { devicesWithoutCurve, withoutCurveText } from '../analysis/tcc/projectDevices.mjs';
 import { deviceQuickFilters, searchDevices, startingDevices } from '../analysis/tcc/deviceFilters.mjs';
+import { referScaledCurve } from '../analysis/tcc/voltageReferralModel.mjs';
 import { describeFaultLine, faultLineReading, loadToSource } from '../analysis/tcc/faultLineModel.mjs';
 import { currentAfterKey, drawFaultLine } from '../analysis/tcc/faultLineChart.mjs';
 import { faultPathDraw } from '../analysis/tcc/faultPathSketch.mjs';
@@ -65,6 +66,13 @@ const cases = {
     page.key('ArrowRight');
     assert.ok(Number(page.line().getAttribute('aria-valuenow')) > Number(before));
     assert.ok(Number(page.byId('tcc-fault-ka').value) > 1, 'the field follows the line');
+    // The chart takes its colors when it is drawn. Before, a change of theme left the light theme's text on the dark page.
+    const styles = globalThis.getComputedStyle;
+    globalThis.getComputedStyle = element => (element === document.body ? { getPropertyValue: name => (name === '--text-color' ? '#f8f9fa' : '') } : styles(element));
+    page.document.body.dataset.theme = 'dark';
+    await page.wait(400);
+    assert.equal(page.byId('tcc-chart').querySelector('.tick text').getAttribute('fill'), '#f8f9fa');
+    globalThis.getComputedStyle = styles;
     // Beyond the chart: the axis makes room.
     page.type('tcc-fault-ka', '900');
     await page.wait(400);
@@ -114,6 +122,30 @@ const cases = {
     assert.equal(field().value, '0.3');
     page.type('tcc-fault-ka', '5');
     assert.match(textOf(page.document.querySelector('.tcc-fault-fields')), /Typed here/);
+    assert.deepEqual(page.store.getItem('tccSettings').typedInputs, { faultKA: 5 }, 'kept for the next visit');
+    assert.deepEqual(page.problems, []);
+  },
+  async reopened() {
+    const relayOnDrawing = { id: 'main', type: 'breaker', subtype: 'breaker', label: 'Main relay', voltage: 480, tccId: 'iec_vi_relay', connections: [] };
+    const page = await openTcc(Object.assign(store => {
+      store.setOneLine({ activeSheet: 0, sheets: [{ name: 'Main', components: [relayOnDrawing], connections: [] }] });
+      store.setItem('tccSettings', { devices: ['iec_vi_relay'], typedInputs: { faultKA: 7.5, marginS: 0.2 } });
+    }, { project: 'Yard' }));
+    assert.equal(page.byId('tcc-fault-ka').value, '7.5');
+    assert.equal(page.byId('coord-margin').value, '0.2');
+    assert.match(textOf(page.document.querySelector('.tcc-fault-fields')), /Typed here/);
+    page.type('tcc-fault-ka', '');
+    assert.deepEqual(page.store.getItem('tccSettings').typedInputs, { marginS: 0.2 }, 'a cleared field is forgotten');
+    // The library relay on the chart is the one that the relay on the drawing uses. What is set on it stays on the chart.
+    await page.plot();
+    const dial = page.byId('device-settings').querySelector('[data-kind="library"]').querySelector('[data-field="tms"]');
+    dial.value = '0.7';
+    dial.dispatchEvent(new Event('change', { bubbles: true }));
+    await page.wait(400);
+    const kept = page.store.getItem('tccSettings');
+    assert.equal(kept.chartSettings.iec_vi_relay.tms, 0.7);
+    assert.deepEqual([kept.settings, kept.componentOverrides], [{}, {}], 'Short Circuit and Arc Flash read these');
+    assert.match(textOf(page.byId('tcc-trials')), /stays on this chart/);
     assert.deepEqual(page.problems, []);
   },
 };
@@ -131,6 +163,21 @@ describe('the fault line', () => {
     assert.equal(rows[0].slowS, slow);
     assert.equal(faultLineReading({ plotted: pair, currentA: 1000, marginS: 5 }).gaps[0].state, 'close');
     assert.equal(faultLineReading({ plotted: [...pair].reverse(), currentA: 1000 }).gaps[0].state, 'close');
+  });
+
+  // Seen in the coordination sample: the device at the chart's own voltage was "of unknown voltage", so no pair across a transformer was compared.
+  it('compares a pair across a transformer when the upper device is at the voltage of the chart', () => {
+    const lower = plotted(relay(400, 0.1));
+    // 5 kA at 480 V is 577 A at 4.16 kV.
+    lower.scaled = referScaledCurve({ ...lower.scaled, voltageV: 480 }, 4160);
+    const { gaps } = faultLineReading({ plotted: [lower, pair[1]], currentA: 577, referenceVoltageV: 4160 });
+    assert.notEqual(gaps[0].state, 'unknown', gaps[0].note);
+    assert.ok(gaps[0].gapS > 0);
+  });
+
+  it('keeps the labels at the ends of the curves apart', () => {
+    const label = { x: 300, y: 200, text: '42 kA interrupting rating at 480 V' };
+    assert.deepEqual(labelLifts([label, { ...label, x: 380, text: '25 kA interrupting rating' }, { ...label, x: 700 }, { ...label, text: '' }]), [0, 14, 0, 0]);
   });
 
   it('never gives a time where there is none', () => {
@@ -254,6 +301,7 @@ describe('the device picker', () => {
 describe('the TCC page', () => {
   it('works for library devices and a typed fault current with no project', () => inOwnProcess('alone'));
   it('starts from the project and leaves the One-Line alone until settings are applied', () => inOwnProcess('project'));
+  it('opens again with what was typed, and keeps the settings of a library device on the chart', () => inOwnProcess('reopened'));
 });
 
 describe('the end of a curve and the devices without one', () => {

@@ -66,6 +66,9 @@ function recordId(record = {}, fields = []) {
   return '';
 }
 
+/** The ductbank that a conduit names. The estimate finds the conduit's row by it, so both read it here. */
+export const parentOf = conduit => recordId(conduit, ['ductbankTag', 'ductbank_tag', 'ductbankId', 'ductbank_id']);
+
 function scheduleMaps({ trays = [], conduits = [], ductbanks = [] } = {}) {
   const trayMap = new Map();
   const conduitMap = new Map();
@@ -79,17 +82,23 @@ function scheduleMaps({ trays = [], conduits = [], ductbanks = [] } = {}) {
     if (id) conduitMap.set(id.toLowerCase(), { ...record, id });
   });
   (Array.isArray(ductbanks) ? ductbanks : []).forEach(record => {
-    const id = recordId(record, ['ductbank_id', 'id', 'tag', 'tray_id']);
+    const id = recordId(record, ['tag', 'ductbank_id', 'id', 'tray_id']);
     if (!id) return;
-    ductbankMap.set(id.toLowerCase(), { ...record, id });
+    // Routes name a ductbank by its tag. Its stored id can be a number that nobody sees.
+    const names = ['tray_id', 'id', 'ductbank_id', 'tag'].map(field => text(record[field]).toLowerCase()).filter(Boolean);
+    names.forEach(name => ductbankMap.set(name, { ...record, id }));
     (Array.isArray(record.conduits) ? record.conduits : []).forEach(conduit => {
       const conduitId = recordId(conduit, ['conduit_id', 'id', 'tag', 'tray_id']);
-      if (conduitId) conduitMap.set(conduitId.toLowerCase(), {
+      if (!conduitId) return;
+      const schedule = {
         ...conduit,
         id: conduitId,
         ductbankId: id,
+        ductbankTag: id,
         length_ft: recordLength(conduit) || recordLength(record),
-      });
+      };
+      conduitMap.set(conduitId.toLowerCase(), schedule);
+      names.forEach(name => conduitMap.set(`${name}:${conduitId.toLowerCase()}`, schedule));
     });
   });
   return { trayMap, conduitMap, ductbankMap };
@@ -154,14 +163,16 @@ function segmentIdentity(segment = {}) {
   return { type: 'tray', id: racewayId };
 }
 
-function addUsage(map, type, id, selectedLength, cableTag) {
+/** @param parent the ductbank of a conduit: conduits are numbered per ductbank, so C1 of two of them is two conduits */
+function addUsage(map, type, id, selectedLength, cableTag, parent = '') {
   const normalizedId = text(id);
   if (!normalizedId) return;
-  const key = `${type}|${normalizedId.toLowerCase()}`;
+  const key = `${type}|${parent ? `${parent.toLowerCase()}:` : ''}${normalizedId.toLowerCase()}`;
   if (!map.has(key)) {
     map.set(key, {
       type,
       id: normalizedId,
+      parent,
       selectedLengthFt: 0,
       maximumSelectedLengthFt: 0,
       cableTags: new Set(),
@@ -176,17 +187,18 @@ function addUsage(map, type, id, selectedLength, cableTag) {
   if (cableTag) row.cableTags.add(cableTag);
 }
 
-function usedRacewayRow(usage, maps, issues, supportSpacingFt) {
+function usedRacewayRow(usage, maps, issues, supportSpacingFt, sharedConduitIds) {
   const sourceMap = usage.type === 'tray'
     ? maps.trayMap
     : usage.type === 'conduit'
       ? maps.conduitMap
       : maps.ductbankMap;
-  const schedule = sourceMap.get(usage.id.toLowerCase());
+  const schedule = (usage.parent && sourceMap.get(`${usage.parent}:${usage.id}`.toLowerCase())) || sourceMap.get(usage.id.toLowerCase());
+  const label = usage.parent && sharedConduitIds.has(usage.id.toLowerCase()) ? `${usage.parent}-${usage.id}` : usage.id;
   if (!schedule) {
     issues.push(issue(
       'ROUTE-COST-RACEWAY-SCHEDULE-MISSING',
-      `${usage.type} "${usage.id}" is selected by a route but has no matching schedule record.`
+      `${usage.type} "${label}" is selected by a route but has no matching schedule record.`
     ));
   }
   const scheduledLength = recordLength(schedule || {});
@@ -194,13 +206,14 @@ function usedRacewayRow(usage, maps, issues, supportSpacingFt) {
   if (!quantity) {
     issues.push(issue(
       'ROUTE-COST-RACEWAY-LENGTH-MISSING',
-      `${usage.type} "${usage.id}" does not have a positive scheduled or routed length.`
+      `${usage.type} "${label}" does not have a positive scheduled or routed length.`
     ));
   }
   const row = {
     category: usage.type === 'tray' ? 'Tray' : usage.type === 'conduit' ? 'Conduit' : 'Ductbank',
     type: usage.type,
-    id: usage.id,
+    id: label,
+    ...(usage.type === 'conduit' ? { conduitId: usage.id, ductbankId: schedule ? parentOf(schedule) : usage.parent } : {}),
     quantity: round(quantity || 0),
     unit: 'ft',
     basis: scheduledLength ? 'Unique used schedule record' : 'Maximum selected route-segment length',
@@ -294,14 +307,16 @@ export function buildRouteQuantityLedger({
       }
       addUsage(racewayUsage, identity.type, identity.id, length, tag);
       if (identity.type === 'ductbank' && identity.conduitId) {
-        addUsage(racewayUsage, 'conduit', identity.conduitId, length, tag);
+        addUsage(racewayUsage, 'conduit', identity.conduitId, length, tag, identity.id);
       }
     });
   });
 
+  const usedConduitIds = [...racewayUsage.values()].filter(usage => usage.type === 'conduit').map(usage => usage.id.toLowerCase());
+  const sharedConduitIds = new Set(usedConduitIds.filter((id, index) => usedConduitIds.indexOf(id) !== index));
   [...racewayUsage.values()]
     .sort((left, right) => `${left.type}|${left.id}`.localeCompare(`${right.type}|${right.id}`, undefined, { numeric: true }))
-    .forEach(usage => rows.push(usedRacewayRow(usage, maps, issues, supportSpacingFt)));
+    .forEach(usage => rows.push(usedRacewayRow(usage, maps, issues, supportSpacingFt, sharedConduitIds)));
 
   if (fieldRouteFt > 0) {
     rows.push({

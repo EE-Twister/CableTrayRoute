@@ -58,6 +58,8 @@ export function describeStudyAnswer(studyKey, result, context = {}) {
   const freshness = context.assessment?.freshness;
   if (!context.assessment || freshness === 'current') return answer;
   return outdatedAnswer(answer, {
+    // The word at the top of the page: a result without a record of its run may well be right.
+    ...(freshness === 'stale' ? {} : { label: 'Not confirmed' }),
     savedAt: context.savedAt || dateOf(result),
     reason: context.changes || (freshness === 'stale' ? 'Something this study uses changed after this run.' : 'This result doesn’t record the inputs it was run with, so it may not match the project.'),
   });

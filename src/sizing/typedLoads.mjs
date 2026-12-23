@@ -43,6 +43,12 @@ export function mountTypedLoads(host, onChange) {
       const pf = Number(read('pf')) > 0 && Number(read('pf')) <= 1 ? Number(read('pf')) : 1;
       return { tag: read('name') || `Load ${index + 1}`, loadType: '', necCategory: read('type'), kw: String(Number((Number(read('kva')) * pf).toFixed(4))), powerFactor: String(pf), efficiency: '100', loadFactor: '100', kva: Number(read('kva')) };
     }).filter(load => load.kva > 0).map(({ kva, ...load }) => load),
+    /** The first number that can't be right, as [field, message], or null. A row with one would be left out of the sum, or counted at power factor 1. */
+    wrong() {
+      for (const field of body.querySelectorAll('.typed-kva')) if (field.value.trim() !== '' && !(Number(field.value) >= 0)) return [field, 'The load must be 0 kVA or more. Leave it blank to leave the row out.'];
+      for (const field of body.querySelectorAll('.typed-pf')) if (field.value.trim() !== '' && !(Number(field.value) > 0 && Number(field.value) <= 1)) return [field, 'The power factor must be more than 0 and at most 1, such as 0.85.'];
+      return null;
+    },
     firstField: () => body.querySelector('.typed-kva') || host.querySelector('.typed-add'),
   };
 }

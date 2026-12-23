@@ -43,8 +43,7 @@ export function renderCoordinationOrderView(dependencies = {}) {
     handle.setAttribute('aria-hidden', 'true');
     const badge = document.createElement('span');
     badge.className = 'coord-order-badge';
-    badge.style.background = entry.color;
-    badge.style.color = '#fff';
+    badge.style.setProperty('--curve-color', entry.color);
     badge.textContent = String(index + 1);
     const label = document.createElement('span');
     label.className = 'coord-order-label';

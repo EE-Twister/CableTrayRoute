@@ -76,8 +76,8 @@ describe('calcMaxSpan — rated-load identity', () => {
 // A NEMA VE 1 class is a strength rating on one span, so a light load gets the
 // rated span and an overload keeps wL² constant.
 // Class 16A: ratedLoad=50, ratedSpan=16
-//   @ 25 lbs/ft  → 16
-//   @ 100 lbs/ft → 16 × √(50/100) = 11.31
+//   @ 25 lb/ft  → 16
+//   @ 100 lb/ft → 16 × √(50/100) = 11.31
 // ---------------------------------------------------------------------------
 describe('calcMaxSpan — hand-calculated reference values (Class 16A)', () => {
   it('half load → still the rated span', () => {
@@ -446,7 +446,7 @@ describe('evaluateTrays', () => {
   });
 
   it('flags OVERLOADED when cables exceed load class', () => {
-    // 100 × 3C-4/0 cables should easily exceed Class 8A (50 lbs/ft)
+    // 100 × 3C-4/0 cables should easily exceed Class 8A (50 lb/ft)
     const trays = [{
       tray_id: 'T1',
       inside_width: 24,

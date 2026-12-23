@@ -9,6 +9,7 @@
  * `length` is in feet unless the record names another unit.
  */
 import { lengthToKilometers } from './cableImpedance.js';
+import { withoutThousandsMarks } from './numberText.mjs';
 
 const KILOMETERS_PER_FOOT = 0.0003048;
 const FEET_COPIES = ['length_ft', 'lengthFt'];
@@ -18,10 +19,10 @@ const ESTIMATES = ['estimated_length', 'calculated_length'];
 const RUN_TOTALS = ['route_length', 'cable_length', 'total_length'];
 const UNIT_FIELDS = ['length_unit', 'lengthUnit'];
 
-/** @param {any} value @returns {number|null} a positive number, also from text such as '1,200' or '95 ft' */
+/** @param {any} value @returns {number|null} a positive number, also from text such as '1,200', '1 200' or '95 ft' */
 function positive(value) {
   if (typeof value !== 'number' && typeof value !== 'string') return null;
-  const number = Number.parseFloat(String(value).replace(/,(?=\d{3}(?!\d))/g, ''));
+  const number = Number.parseFloat(withoutThousandsMarks(value));
   return Number.isFinite(number) && number > 0 ? number : null;
 }
 

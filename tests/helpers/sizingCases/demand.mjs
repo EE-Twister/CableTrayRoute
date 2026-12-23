@@ -28,6 +28,22 @@ export default {
       assert.match(page.answer(), /another 25% before you pick the main/);
       assert.match(text(page.byId('demand-chart')), /Receptacles: 100\.0 kVA counts as 55\.0 kVA/);
       assert.equal(page.byId('typed-note').hidden, true);
+      // A load of -20 kVA was left out in silence, and a power factor of 85 was counted as 1.
+      typeRow(page, 2, '-20');
+      await page.run('#run-btn');
+      assert.match(text(page.byId('typed-loads')), /The load must be 0 kVA or more/);
+      typeRow(page, 2, '');
+      const pf = page.all('#typed-loads-table .typed-pf')[1];
+      pf.value = '85';
+      await page.run('#run-btn');
+      assert.match(text(page.byId('typed-loads')), /at most 1, such as 0\.85/);
+      pf.value = '1';
+      page.type('service-voltage', '-480');
+      await page.run('#run-btn');
+      assert.match(text(page.document.querySelector('.field-message')), /service voltage must be more than 0/);
+      page.type('service-voltage', '480');
+      await page.run('#run-btn');
+      assert.match(page.headline(), /^The demand is 95\.0 kVA, 114 A/);
       page.type('service-voltage', '208');
       await page.run('#run-btn');
       // 95 000 / (208 x 1.732) = 263.7 A, so 300 A.

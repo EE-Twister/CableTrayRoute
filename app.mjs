@@ -59,6 +59,7 @@ import {
 } from './src/routing/routingFileModel.mjs';
 import { renderSharedRouteMetrics } from './src/routing/sharedRoutesView.mjs';
 import { mergeCanonicalCableRoutes, persistCanonicalCableEdit, removeCanonicalCable } from './src/routing/canonicalCableRouteMerge.mjs';
+import { markScheduled, markTyped, typedCablesBeside, typedTraysBeside } from './src/routing/typedRoutingRows.mjs';
 import { createPullOptionElements, getPullAnalysisInputs, readPullCheckOptions, restorePullCheckOptions } from './src/routing/pullOptionsController.mjs';
 
 function emitSticky(name, flagKey) {
@@ -118,7 +119,7 @@ import { ROUTE_CACHE_PREFIX, routingCacheKey, routingInputsHash, routingResultHa
 import { sendRoutedLengths } from './src/routing/sendRoutedLengths.mjs';
 import { applyResultToCable, buildTrayCableMap, cableForRow, rowIndexForCable, sizeSharedRoutes } from './src/routing/routeResultRows.mjs';
 import { runRebalance, startBatchRun } from './src/routing/routingRunner.mjs';
-import { containedText, countFieldJumps, describeRouteNotices, enteredPointText, localizeBreakdown, localizeDistances, pointText, routingOutcomeText } from './src/routing/routeNotices.mjs';
+import { containedText, countFieldJumps, describeRouteNotices, enteredPointText, inRaceway, localizeBreakdown, localizeDistances, pointText, routingOutcomeText } from './src/routing/routeNotices.mjs';
 import { getParallelCount } from './src/routing/racewayCapacity.mjs';
 import {
     computeNeededTrayWidth,
@@ -718,7 +719,7 @@ async function initializeApp() {
                 `Cables to Route Table (${state.cableList.length})`;
         }
         const scopeLine = document.getElementById('route-edit-scope');
-        if (scopeLine) scopeLine.textContent = editScopeText({ sample: state.sampleDataMode, inProject: hasNamedProjectContext(), keepsTyping: scratch.describe() !== null });
+        if (scopeLine) scopeLine.textContent = editScopeText({ sample: state.sampleDataMode, inProject: hasNamedProjectContext() });
         if (typeof updateRoutingReadiness === 'function') {
             updateRoutingReadiness();
         }
@@ -783,6 +784,13 @@ async function initializeApp() {
         state.routeViewer?.setLayerVisibility('pullSetups', state.pullChecksEnabled && state.pullSetupsVisible);
     };
 
+    // The rows of the session as this page stored or read them last.
+    let storedRows = null;
+    const rowsOf = session => JSON.stringify([session?.cableList || [], session?.manualTrays || []]);
+    // On the way out another project may be open already, or the page cleared. Its session is not this page's to write.
+    const saveSessionOnLeaving = () => { if (rowsOf(getItem('ctrSession')) === storedRows) saveSession(); };
+    const typedHere = row => markTyped(row, hasNamedProjectContext());
+
     const saveSession = () => {
         try {
             state.cableList.forEach(syncManualPath);
@@ -808,6 +816,7 @@ async function initializeApp() {
                 conduitData: state.conduitData,
             };
             setItem('ctrSession', data);
+            storedRows = rowsOf(data);
             if (typeof updateRoutingReadiness === 'function') {
                 updateRoutingReadiness();
             }
@@ -819,6 +828,7 @@ async function initializeApp() {
     const loadSession = () => {
         try {
             const data = getItem('ctrSession');
+            storedRows = rowsOf(data);
             if (data) {
                 state.manualTrays = (data.manualTrays || []).map(t => ({ ...t, raceway_type: t.raceway_type || 'tray' }));
                 state.cableList = data.cableList || [];
@@ -920,12 +930,14 @@ async function initializeApp() {
         state.conduitsByDb = normalizedRaceways.conduitsByDuctbank;
 
         if (trays.length > 0) {
-            state.manualTrays = normalizeTraySchedule(trays);
+            const beside = hasNamedProjectContext() ? [] : typedTraysBeside({ manualTrays: state.manualTrays }, trays);
+            state.manualTrays = [...normalizeTraySchedule(trays), ...beside];
         }
         if (cables.length > 0) {
-            state.cableList = normalizeCableSchedule(cables, await ensureConductorProps(), {
+            const beside = hasNamedProjectContext() ? [] : typedCablesBeside({ cableList: state.cableList }, cables);
+            state.cableList = [...normalizeCableSchedule(cables, await ensureConductorProps(), {
                 warningLog: message => console.warn(message)
-            });
+            }), ...beside];
         }
         if ((loaded.ductbanks || []).length > 0) {
             state.ductbankData = normalizedRaceways.ductbankData;
@@ -1318,7 +1330,7 @@ async function initializeApp() {
         } : h);
 
         let table = '<table><thead><tr>';
-        defs.forEach(h => table += `<th data-key="${h.key}">${h.label}</th>`);
+        defs.forEach(h => table += `<th data-key="${h.key}"${h.unit ? ` data-base-unit="${h.unit}"` : ''}>${h.label}</th>`);
         table += '</tr></thead><tbody>';
         data.forEach(row => {
             const style = styleFn ? styleFn(row) : '';
@@ -1362,12 +1374,12 @@ async function initializeApp() {
         const headers = [
             { label: 'Raceway ID', key: 'tray_id' },
             { label: 'Type', key: 'raceway_type' },
-            { label: 'Start (x,y,z) (ft)', key: 'start_xyz' },
-            { label: 'End (x,y,z) (ft)', key: 'end_xyz' },
-            { label: 'Max Capacity (in²)', key: 'max_capacity' },
-            { label: 'Current Fill (in²)', key: 'current_fill' },
+            { label: 'Start (x,y,z) (ft)', key: 'start_xyz', unit: 'ft' },
+            { label: 'End (x,y,z) (ft)', key: 'end_xyz', unit: 'ft' },
+            { label: 'Max Capacity (in²)', key: 'max_capacity', unit: 'in2' },
+            { label: 'Current Fill (in²)', key: 'current_fill', unit: 'in2' },
             { label: 'Utilization %', key: 'utilization_pct' },
-            { label: 'Available Space (in²)', key: 'available_space' },
+            { label: 'Available Space (in²)', key: 'available_space', unit: 'in2' },
             { label: 'Review', key: 'review' }
         ];
 
@@ -1381,7 +1393,7 @@ async function initializeApp() {
                     raceway_type: target.typeLabel,
                     start_xyz: enteredPointText([tray.start_x, tray.start_y, tray.start_z]),
                     end_xyz: enteredPointText([tray.end_x, tray.end_y, tray.end_z]),
-                    max_capacity: maxCapacity.toFixed(0),
+                    max_capacity: maxCapacity.toFixed(1),
                     current_fill: tray.current_fill,
                     utilization_pct: ((tray.current_fill / maxCapacity) * 100).toFixed(1),
                     available_space: (maxCapacity - tray.current_fill).toFixed(2),
@@ -1585,7 +1597,7 @@ const openUtilizationReview = row => {
              { label: 'Before', key: 'before_pct' },
              { label: 'After', key: 'full_pct' },
              { label: 'Delta', key: 'delta_pct' },
-             { label: 'Available (in²)', key: 'available' },
+             { label: 'Available (in²)', key: 'available', unit: 'in2' },
              { label: 'Review', key: 'review' }
          ],
          visibleRows,
@@ -1670,7 +1682,7 @@ const openUtilizationReview = row => {
             shape: document.getElementById('t-shape').value || 'STR',
             raceway_type: 'tray'
         };
-        state.manualTrays.push(newTray);
+        state.manualTrays.push(typedHere(newTray));
         rebuildTrayData();
         renderManualTrayTable();
         updateTrayDisplay();
@@ -1738,7 +1750,7 @@ const openUtilizationReview = row => {
                 saveSession();
             },
             onDuplicate: index => {
-                state.manualTrays.push({ ...state.manualTrays[index] });
+                state.manualTrays.push(typedHere(state.manualTrays[index]));
                 rebuildTrayData();
                 renderManualTrayTable();
                 updateTrayDisplay();
@@ -1769,7 +1781,7 @@ const openUtilizationReview = row => {
         const file = elements.importTraysFile.files[0];
         if(!file)return;
         handleImport(file,trayImportRequiredHeaders,rows=>{
-            state.manualTrays=rows.map(mapImportedTrayRow);
+            state.manualTrays=rows.map(row=>typedHere(mapImportedTrayRow(row)));
             rebuildTrayData();
             renderManualTrayTable();
             updateTrayDisplay();
@@ -1812,7 +1824,7 @@ const openUtilizationReview = row => {
                 manual_path:''
             }));
             newCables.forEach(c=>setRacewayIds(c,[]));
-            state.cableList=newCables;
+            state.cableList=newCables.map(typedHere);
             updateCableListDisplay();
             updateTableCounts();
             saveSession();
@@ -2163,7 +2175,7 @@ const renderBatchResults = async (results) => {
                 saveSession();
             },
             onDuplicate: index => {
-                const copy = structuredClone(state.cableList[index]);
+                const copy = typedHere(structuredClone(state.cableList[index]));
                 delete copy.id;
                 copy.name = nextCableName(copy.name);
                 state.cableList.splice(index + 1, 0, copy);
@@ -2280,7 +2292,7 @@ const renderBatchResults = async (results) => {
             manual_path: ''
         };
         setRacewayIds(newCable, []);
-        state.cableList.push(newCable);
+        state.cableList.push(typedHere(newCable));
         updateCableListDisplay();
         updateTableCounts();
         saveSession();
@@ -2822,7 +2834,12 @@ const renderBatchResults = async (results) => {
     const schedulesHaveAHome = () => hasNamedProjectContext() || scratch.describe() !== null;
     const saveRoutesToSchedule = originalCables => {
         if (state.sampleDataMode || !schedulesHaveAHome()) return;
-        setCables(mergeCanonicalCableRoutes(getCables(), state.cableList, { allowAdd: true, originalCables }), { captureUndo: false });
+        const rows = mergeCanonicalCableRoutes(getCables(), state.cableList, { allowAdd: true, originalCables });
+        markScheduled(rows);
+        setCables(rows, { captureUndo: false });
+        if (getCables().length < rows.length) return;
+        markScheduled(state.cableList);
+        saveSession();
     };
 
     // What the user should know about the routes on screen, whether just run, cached or saved.
@@ -3837,7 +3854,7 @@ const renderBatchResults = async (results) => {
         const fieldPoints = { x: [], y: [], z: [] };
         const focusPoints = [];
         (route.route_segments || []).filter(seg => seg.start && seg.end).forEach(seg => {
-            const points = seg.type === 'tray' ? trayPoints : fieldPoints;
+            const points = inRaceway(seg) ? trayPoints : fieldPoints;
             points.x.push(seg.start[0], seg.end[0], null);
             points.y.push(seg.start[1], seg.end[1], null);
             points.z.push(seg.start[2], seg.end[2], null);
@@ -4237,7 +4254,7 @@ Plotly.newPlot(document.getElementById('plot'), data, layout, ${safeJson(plotCon
         if (e.key === 't') document.getElementById('manual-tray-table-details').open = !document.getElementById('manual-tray-table-details').open;
     });
 
-    window.addEventListener('beforeunload', saveSession);
+    window.addEventListener('beforeunload', saveSessionOnLeaving);
 
     // remove validation error highlight when typing
     document.querySelectorAll('input, select').forEach(el => {

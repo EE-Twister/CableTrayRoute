@@ -70,6 +70,19 @@ const secondHalf = {
   iec60287: 'iec60287-calculation-v3',
   cableThermalEnvironment: 'cable-thermal-environment-calculation-v2',
 };
+// Corrected again when the faults left open by those reviews were closed.
+const leftovers = {
+  loadFlow: 'load-flow-calculation-v9',
+  contingency: 'contingency-calculation-v9',
+  probabilisticLoadFlow: 'probabilisticLoadFlow-calculation-v9',
+  quasiDynamic: 'quasiDynamic-calculation-v9',
+  transformerTapOptimization: 'transformer-tap-calculation-v8',
+  voltageStability: 'voltage-stability-calculation-v4',
+  iec60287: 'iec60287-calculation-v4',
+  cableThermalEnvironment: 'cable-thermal-environment-calculation-v3',
+  harmonicNetwork: 'harmonic-network-calculation-v5',
+  harmonics: 'harmonics-calculation-v3',
+};
 const base = {
   projectSnapshot: { projectMeta: { projectId: 'p1' }, oneLine: { sheets: [] } },
   projectIdentity: { projectId: 'p1', projectName: 'P1' },
@@ -103,6 +116,15 @@ for (const [studyKey, calculationRevision] of Object.entries(closeout)) {
 
 for (const [studyKey, calculationRevision] of Object.entries(secondHalf)) {
   test(`${studyKey} results from before the second half of the UI and UX review read as out of date`, () => {
+    const current = captureStudyRunContext(studyKey, base);
+    const before = captureStudyRunContext(studyKey, { ...base, calculationRevision });
+    const old = assessStudyResult(studyKey, result, buildStudyProvenance(studyKey, result, before), current);
+    assert.ok(old.reasons.includes('calculation_revision_changed'));
+  });
+}
+
+for (const [studyKey, calculationRevision] of Object.entries(leftovers)) {
+  test(`${studyKey} results from before the leftover corrections read as out of date`, () => {
     const current = captureStudyRunContext(studyKey, base);
     const before = captureStudyRunContext(studyKey, { ...base, calculationRevision });
     const old = assessStudyResult(studyKey, result, buildStudyProvenance(studyKey, result, before), current);

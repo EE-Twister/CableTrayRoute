@@ -53,8 +53,8 @@ const DEPENDENCIES = {
   busDuctSizing: ['shortCircuit'],
   frequencyScan: ['shortCircuit'],
   voltageFlicker: ['shortCircuit'],
+  // Arc Flash isn't here: it works out its own fault currents from the One-Line and never reads the saved Short Circuit.
   transientStability: ['shortCircuit', 'arcFlash'],
-  arcFlash: ['shortCircuit'],
   contingency: ['loadFlow'],
   reliability: ['loadFlow'],
   duty: ['shortCircuit'],
@@ -83,6 +83,7 @@ const CORRECTED_CALCULATION_REVISIONS = {
   iec60909: 'iec60909-calculation-v4',
   duty: 'duty-calculation-v5',
   tcc: 'tcc-calculation-v2',
+  // Arc Flash runs the calculation of Short Circuit itself, so raise it whenever shortCircuit is raised.
   arcFlash: 'arc-flash-calculation-v5',
   reliability: 'reliability-calculation-v4',
   groundGrid: 'ground-grid-calculation-v3',
@@ -92,10 +93,10 @@ const CORRECTED_CALCULATION_REVISIONS = {
   seismicBracing: 'seismic-bracing-calculation-v1',
   supportSpan: 'support-span-calculation-v1',
   structuralCombinations: 'structural-combinations-calculation-v1',
-  harmonicNetwork: 'harmonic-network-calculation-v5',
-  harmonics: 'harmonics-calculation-v3',
+  harmonicNetwork: 'harmonic-network-calculation-v6',
+  harmonics: 'harmonics-calculation-v4',
   motorStart: 'motor-start-calculation-v3',
-  voltageStability: 'voltage-stability-calculation-v4',
+  voltageStability: 'voltage-stability-calculation-v5',
   busDuctSizing: 'bus-duct-calculation-v4',
   voltageDropStudy: 'voltage-drop-calculation-v4',
   voltageFlicker: 'voltage-flicker-calculation-v3',
@@ -129,7 +130,7 @@ export const STUDY_LIFECYCLE_REGISTRY = Object.freeze(Object.fromEntries(
   STUDY_KEYS.map(studyKey => [studyKey, Object.freeze({
     studyKey,
     dependencies: Object.freeze([...(DEPENDENCIES[studyKey] || [])]),
-    calculationRevision: studyKey === 'loadFlow' ? 'load-flow-calculation-v9' : studyKey === 'transformerTapOptimization' ? 'transformer-tap-calculation-v8' : ['contingency', 'probabilisticLoadFlow', 'quasiDynamic'].includes(studyKey) ? `${studyKey}-calculation-v9` : studyKey === 'iec60287' ? 'iec60287-calculation-v4' : studyKey === 'cableThermalEnvironment' ? 'cable-thermal-environment-calculation-v3' : studyKey === 'cableThermalDetailed' ? 'cable-thermal-detailed-calculation-v1' : 'calculation-v1',
+    calculationRevision: studyKey === 'loadFlow' ? 'load-flow-calculation-v10' : studyKey === 'transformerTapOptimization' ? 'transformer-tap-calculation-v9' : ['contingency', 'probabilisticLoadFlow', 'quasiDynamic'].includes(studyKey) ? `${studyKey}-calculation-v10` : studyKey === 'iec60287' ? 'iec60287-calculation-v5' : studyKey === 'cableThermalEnvironment' ? 'cable-thermal-environment-calculation-v4' : studyKey === 'cableThermalDetailed' ? 'cable-thermal-detailed-calculation-v1' : 'calculation-v1',
     modelRevision: studyKey === 'iec60287' ? 'iec60287-model-v2' : studyKey === 'cableThermalEnvironment' ? 'cable-thermal-environment-model-v2' : studyKey === 'cableThermalDetailed' ? 'cable-thermal-detailed-model-v1' : STUDY_LIFECYCLE_MODEL_REVISION,
     settings: Object.freeze([...(STUDY_SETTINGS[studyKey] || [])]),
     ...(CORRECTED_CALCULATION_REVISIONS[studyKey]
@@ -237,7 +238,12 @@ export function selectStudySettings(studyKey, readSetting) {
   if (!settings.length) return undefined;
   return Object.fromEntries(settings.map(key => {
     const value = readSetting(key);
-    if (key !== 'tccSettings' || !['shortCircuit', 'arcFlash'].includes(studyKey)) return [key, value];
+    if (key !== 'tccSettings') return [key, value];
+    if (!['shortCircuit', 'arcFlash'].includes(studyKey)) {
+      // The typed fault current only moves the line on the chart.
+      const { typedInputs: _typed, ...rest } = value || {};
+      return [key, value && rest];
+    }
     return [key, { settings: value?.settings || {}, componentOverrides: value?.componentOverrides || {} }];
   }));
 }

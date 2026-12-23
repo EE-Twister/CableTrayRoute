@@ -37,11 +37,13 @@ assert.equal(dcRows[dcStart + 1][6], 'fuse');
 assert.equal(dcRows[dcStart + 1][8], 0);
 assert.equal(dcRows[dcStart + 1][12], '');
 
-// kW is never exported under the "Demand (kVA)" header.
-assert.equal(getDemandKva({ kw: 12 }), null);
-assert.equal(getDemandKva({ kw: 12, kva: 15 }), 15);
-assert.equal(getDemandKva({ demandKva: 9, kva: 15, kw: 12 }), 9);
-assert.equal(getDemandKva({ demandKva: 0, kva: 15 }), 15, 'matches the totals fallback from demand kVA to kVA');
+// The file holds the kVA of the panel and the Load List: 12 kW / 0.90 = 13.33 kVA, 12 kW / 0.8 = 15 kVA. A kVA that
+// an older version saved with a power factor of 1 doesn't count.
+assert.equal(getDemandKva({ kw: 12 }).toFixed(2), '13.33');
+assert.equal(getDemandKva({ kw: 12, powerFactor: 0.8, kva: 12 }).toFixed(2), '15.00');
+assert.equal(getDemandKva({ demandKva: 9, kva: 15 }), 9);
+assert.equal(getDemandKva({ demandKva: 0, kva: 15 }), 0, 'a demand of 0 is a value, as in the totals');
+assert.equal(getDemandKva({ kva: 15 }), 15);
 assert.equal(getDemandKva({ kva: '0' }), 0);
 setPanels([{ id: 'P2', phases: 1, circuitCount: 2 }]);
 setLoads([{ id: 'L1', ref: 'Heater', panelId: 'P2', breaker: 1, kw: 12 }]);
@@ -50,12 +52,12 @@ const kwRows = XLSX.utils.sheet_to_json(workbook.Sheets.P2, { header: 1, defval:
 const kwStart = kwRows.findIndex(row => row[0] === 'Circuit');
 assert.equal(kwRows[kwStart][4], 'Demand (kVA)');
 assert.equal(kwRows[kwStart + 1][2], 'Heater');
-assert.equal(kwRows[kwStart + 1][4], '', 'a kW-only load leaves Demand (kVA) blank');
-assert.equal(kwRows.find(row => row[0] === 'Connected Load (kVA)')[1], 13.33, '12 kW / 0.90');
+assert.equal(kwRows[kwStart + 1][4], 13.33);
+assert.equal(kwRows.find(row => row[0] === 'Connected Load (kVA)')[1], 13.33);
 assert.equal(kwRows.find(row => row[0] === 'Connected Load (kW)')[1], 12);
 const notesAt = kwRows.findIndex(row => row[0] === 'Notes');
-assert.ok(notesAt > 0, 'kW-only loads are flagged in a notes row');
-assert.match(kwRows[notesAt + 1][0], /Circuit 1 \(Heater\): the load records 12\.00 kW but no kVA/);
+assert.ok(notesAt > 0, 'an assumed power factor is named in a notes row');
+assert.match(kwRows[notesAt + 1][0], /Circuit 1 \(Heater\): no power factor is entered, so its kVA is worked out with 0\.90/);
 
 // Sheet names that Excel rejects are sanitized instead of throwing.
 assert.equal(toExcelSheetName('P1'), 'P1');

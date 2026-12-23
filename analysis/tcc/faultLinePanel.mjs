@@ -25,10 +25,11 @@ const GAP_MARKS = { holds: ['pass', 'Kept'], close: ['fail', 'Too close'], open:
 /**
  * @param {{
  *   doc: any, marginInput: any, read: () => PanelState, replot: () => void, moveDevice: (uid: string, delta: number) => void,
- *   applyTrials: () => void, dropTrials: () => void
- * }} options
+ *   applyTrials: () => void, dropTrials: () => void,
+ *   remembered?: () => any, remember?: (values: { faultKA?: number, faultVolts?: number, marginS?: number }) => void
+ * }} options `remembered` gives back what `remember` was last given, for the next visit
  */
-export function mountFaultLinePanel({ doc, marginInput, read, replot, moveDevice, applyTrials, dropTrials }) {
+export function mountFaultLinePanel({ doc, marginInput, read, replot, moveDevice, applyTrials, dropTrials, remembered = () => null, remember = () => {} }) {
   const byId = id => doc.getElementById(id);
   const [kaField, voltsField] = [byId('tcc-fault-ka'), byId('tcc-fault-volts')];
   const [answerHost, tableHost, trialHost] = [byId('tcc-fault-answer'), byId('tcc-trip-times'), byId('tcc-trials')];
@@ -39,6 +40,28 @@ export function mountFaultLinePanel({ doc, marginInput, read, replot, moveDevice
   let line = null;
   let drawnIn = null;
   let sketch = null;
+  /** @type {any} */
+  let keeping = null;
+
+  const usual = String(marginInput?.value ?? '');
+  /** What was typed before, put back into its fields. */
+  function restore() {
+    const { faultKA, faultVolts, marginS } = remembered() || {};
+    [['ka', kaField, faultKA], ['volts', voltsField, faultVolts]].forEach(([name, field, value]) => {
+      typed[name] = Boolean(field) && Number(value) > 0;
+      if (field) field.value = typed[name] ? String(value) : '';
+    });
+    if (marginInput) marginInput.value = Number(marginS) > 0 ? String(marginS) : usual;
+  }
+
+  /** Keeps what is typed, and only when it changed. A number that can't be used is not kept. */
+  function keep() {
+    const above = (is, field) => (is && Number(field?.value) > 0 ? Number(field.value) : null);
+    const values = Object.fromEntries([
+      ['faultKA', above(typed.ka, kaField)], ['faultVolts', above(typed.volts, voltsField)], ['marginS', above(marginInput?.value !== usual, marginInput)],
+    ].filter(([, value]) => value !== null));
+    if (JSON.stringify(values) !== JSON.stringify(remembered() || {})) remember(values);
+  }
 
   const margin = () => { const value = Number(marginInput?.value); return value > 0 ? value : 0.3; };
   const typedKA = () => { const text = String(kaField?.value ?? '').trim(); const value = Number(text); return text && Number.isFinite(value) && value > 0 ? value : null; };
@@ -52,7 +75,7 @@ export function mountFaultLinePanel({ doc, marginInput, read, replot, moveDevice
   function fillFromProject(state) {
     if (!kaField) return;
     const { project, referral } = state;
-    const back = field => (project ? { label: 'Use the project’s', run: () => { typed[field] = false; refresh(); replot(); } } : null);
+    const back = field => (project ? { label: 'Use the project’s', run: () => { typed[field] = false; refresh(); keep(); replot(); } } : null);
     if (!typed.ka) kaField.value = project ? threeFigures(project.kA) : '';
     const detail = project ? `Three-phase fault at ${project.name}` : '';
     showValueSource(kaField, typed.ka ? typedValue(kaField.value, 'kA') : !project ? missingValue('kA', state.worked ? 'The chosen devices are not on the One-Line, so none of its fault currents belongs to them. Type the available fault current.' : 'Type the available fault current, or run Short Circuit on the project.')
@@ -85,7 +108,7 @@ export function mountFaultLinePanel({ doc, marginInput, read, replot, moveDevice
       const move = (delta, words) => `<button type="button" class="tcc-move" data-move="${delta}" data-uid="${escapeHtml(row.uid)}" aria-label="Move ${escapeHtml(row.name)} ${words}"${index + delta < 0 || index + delta >= reading.rows.length ? ' disabled' : ''}>${delta < 0 ? '↑' : '↓'}</button>`;
       return `<tr><td><span class="tcc-swatch" style="background:${escapeHtml(row.color)}"></span>${escapeHtml(row.name)}${row.ready ? '' : ' <small class="tcc-screening">Screening</small>'}</td>
         <td>${escapeHtml(row.text)}${row.note ? `<br><small>${escapeHtml(row.note)}</small>` : ''}</td>
-        <td>${gap ? `<span class="tcc-gap-word" data-status="${status}">${word}</span> ${escapeHtml(gap.text)}<br><small>${escapeHtml(gap.note)}</small>` : '<small>Nearest the source</small>'}</td>
+        <td>${gap ? `<span class="tcc-gap-word" data-status="${status}">${word}</span>${gap.text === word ? '' : ` ${escapeHtml(gap.text)}`}<br><small>${escapeHtml(gap.note)}</small>` : '<small>Nearest the source</small>'}</td>
         <td>${move(-1, 'toward the load')} ${move(1, 'toward the source')}</td></tr>`;
     }).join('');
     tableHost.innerHTML = `<table class="tcc-trip-table"><caption>Opening times at ${escapeHtml(faultText)}, from the load to the source</caption>
@@ -98,7 +121,7 @@ export function mountFaultLinePanel({ doc, marginInput, read, replot, moveDevice
       trials.length ? `<p><strong>On trial, not on the One-Line yet.</strong> The other studies still use the saved settings.</p>
         <ul>${trials.map(item => `<li>${escapeHtml(item.name)}: ${escapeHtml(item.changes.join('; '))}</li>`).join('')}</ul>
         <p><button type="button" class="btn primary-btn" id="tcc-apply-trials">Apply to One-Line</button> <button type="button" class="btn secondary-btn" id="tcc-drop-trials">Go back to the saved settings</button></p>` : '',
-      sharedDevices ? `<p class="field-hint">${sharedDevices === 1 ? 'A One-Line device uses' : `${sharedDevices} One-Line devices use`} a library device shown here. Its settings change there too, unless they have settings of their own.</p>` : '',
+      sharedDevices ? `<p class="field-hint">${sharedDevices === 1 ? 'A One-Line device uses' : `${sharedDevices} One-Line devices use`} a library device shown here. What you set on the library device stays on this chart. To change a One-Line device, choose it under “Choose devices”.</p>` : '',
     ].join('');
     trialHost.innerHTML = notes;
     trialHost.hidden = !notes;
@@ -130,7 +153,7 @@ export function mountFaultLinePanel({ doc, marginInput, read, replot, moveDevice
       const group = g.node();
       line = group ? drawFaultLine({
         doc, svg: group.ownerSVGElement, group, x, y, width, height, left: Number(/translate\(([-\d.]+)/.exec(group.getAttribute('transform') || '')?.[1]) || 0,
-        onMove: current => { typed.ka = true; if (kaField) kaField.value = threeFigures(current / 1000 / ratio(read().referral)); refresh({ moving: true }); fillFromProject(read()); },
+        onMove: current => { typed.ka = true; if (kaField) kaField.value = threeFigures(current / 1000 / ratio(read().referral)); refresh({ moving: true }); fillFromProject(read()); clearTimeout(keeping); keeping = setTimeout(keep, 400); },
       }) : null;
       drawnIn = state.chart;
       if (hadFocus) line?.focus();
@@ -154,13 +177,14 @@ export function mountFaultLinePanel({ doc, marginInput, read, replot, moveDevice
   const retyped = field => event => {
     typed[field] = String(event.target.value ?? '').trim() !== '';
     const onChart = refresh();
+    if (event.type === 'change') keep();
     // A current beyond the axis needs a wider chart. Wait until the number is finished.
     if (event.type === 'change' && !onChart) replot();
   };
   ['input', 'change'].forEach(type => {
     kaField?.addEventListener(type, retyped('ka'));
     voltsField?.addEventListener(type, retyped('volts'));
-    marginInput?.addEventListener(type, () => refresh());
+    marginInput?.addEventListener(type, () => { refresh(); if (type === 'change') keep(); });
   });
   tableHost?.addEventListener('click', event => {
     const button = event.target.closest?.('[data-move]');
@@ -172,6 +196,8 @@ export function mountFaultLinePanel({ doc, marginInput, read, replot, moveDevice
 
   return {
     refresh,
+    /** For when the saved data is read, at the start and in another scenario. */
+    restore,
     /** The current to make room for on the chart, in its own amps. @param {any} referral */
     currentA(referral) { const state = read(); fillFromProject({ ...state, referral }); const kA = typedKA(); return kA === null ? null : kA * 1000 * ratio(referral); },
     /** The curves no longer match the choices, so nothing is said about them. */

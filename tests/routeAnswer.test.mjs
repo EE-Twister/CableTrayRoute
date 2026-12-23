@@ -59,9 +59,9 @@ test('a cable without ends is blank in the table and holds the run back', () => 
 });
 
 test('the page says which edits change the project', () => {
-  assert.match(editScopeText({ sample: false, inProject: true, keepsTyping: false }), /changes the Cable Schedule of the open project at once.*Trays that you edit here stay on this page/);
-  assert.match(editScopeText({ sample: true, inProject: true, keepsTyping: false }), /change no project/);
-  assert.match(editScopeText({ sample: false, inProject: false, keepsTyping: false }), /stays on this page/);
+  assert.match(editScopeText({ sample: false, inProject: true }), /changes the Cable Schedule of the open project at once.*Trays that you edit here stay on this page/);
+  assert.match(editScopeText({ sample: true, inProject: true }), /change no project/);
+  assert.match(editScopeText({ sample: false, inProject: false }), /kept in this browser\. Save as a project puts them in its Cable Schedule and Raceway Schedule/);
 });
 
 test('a tray under the fill limit but over the NEC table is a warning, not green', () => {

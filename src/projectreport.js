@@ -42,6 +42,8 @@ import { buildDRCSection } from '../analysis/projectReport.mjs';
 import { addAnswersToSections, addCasesToSections, buildStudyCasesSection, buildStudySections, otherCasesSheet, renderPackageWithCases } from '../analysis/studyCaseReport.mjs';
 import { buildAnsweredCaseRows, symbolsOf } from '../analysis/answeredCases.mjs';
 import { packageGaps, packageStudyAssessments } from '../analysis/lifecyclePackage.mjs';
+import { checkedReviews } from '../analysis/studyReview.mjs';
+import { listEveryConduit } from '../analysis/projectConduits.mjs';
 import { getStudiesForReport } from './studyCaseStore.mjs';
 import { branchLoadings } from './network-studies/loadFlowView.mjs';
 import {
@@ -154,20 +156,22 @@ function applyPreset(presetId) {
 // Cover sheet reading
 // ---------------------------------------------------------------------------
 
+/** What the cover says. A box that was cleared is empty: the stored value counts only where the page has no box. */
 function readCoverFields() {
   const state = getProjectState();
   const meta = normalizeProjectMeta(getProjectMeta(), state?.name || '');
+  const typed = (id, stored) => document.getElementById(id)?.value?.trim() ?? stored;
   return {
-    projectName:    document.getElementById('rpt-project-name')?.value?.trim() || meta.name || 'Untitled Project',
-    projectNumber:  document.getElementById('rpt-project-number')?.value?.trim() || meta.number,
-    client:         document.getElementById('rpt-client')?.value?.trim()      || meta.client,
-    site:           document.getElementById('rpt-site')?.value?.trim()        || meta.site,
-    location:       document.getElementById('rpt-location')?.value?.trim()    || meta.location,
-    engineer:       document.getElementById('rpt-engineer')?.value?.trim()    || meta.engineer,
-    license:        document.getElementById('rpt-license')?.value?.trim()     || meta.license,
-    date:           document.getElementById('rpt-date')?.value                || meta.issueDate || new Date().toISOString().slice(0, 10),
-    revisionNumber: document.getElementById('rpt-rev-number')?.value?.trim()  || meta.revision || '0',
-    notes:          document.getElementById('rpt-notes')?.value?.trim()       || meta.coverNotes,
+    projectName:    typed('rpt-project-name', meta.name) || state?.name || 'Untitled Project',
+    projectNumber:  typed('rpt-project-number', meta.number),
+    client:         typed('rpt-client', meta.client),
+    site:           typed('rpt-site', meta.site),
+    location:       typed('rpt-location', meta.location),
+    engineer:       typed('rpt-engineer', meta.engineer),
+    license:        typed('rpt-license', meta.license),
+    date:           typed('rpt-date', meta.issueDate) || new Date().toISOString().slice(0, 10),
+    revisionNumber: typed('rpt-rev-number', meta.revision) || '0',
+    notes:          typed('rpt-notes', meta.coverNotes),
     batteryRuntimeHours: Number.parseFloat(document.getElementById('rpt-battery-runtime-hours')?.value) || meta.batteryRuntimeHours,
   };
 }
@@ -641,7 +645,7 @@ function buildBaseReport(projectData) {
     ductbanks:   projectData.ductbanks,
     projectName,
     studies:     projectData.studies,
-    approvals:   projectData.approvals,
+    approvals:   checkedReviews(projectData.approvals, projectData.studyProvenance, projectData.studyAssessments),
     routeResults: projectData.routeResults || null,
     assessHeatTraceCase: activeLifecyclePkg ? assessSnapshotHeatTraceCase : assessLiveHeatTraceCase,
   });
@@ -1005,6 +1009,9 @@ function loadSnapshotIntoUI(snap) {
   set('rpt-date',         cover.date);
   set('rpt-rev-number',   cover.revisionNumber);
   set('rpt-notes',        cover.notes);
+  // Snapshots saved before the cover held these leave the boxes as they are.
+  [['rpt-project-number', cover.projectNumber], ['rpt-site', cover.site], ['rpt-location', cover.location]]
+    .forEach(([id, value]) => { if (value !== undefined) set(id, value); });
 
   // Revision rows
   const tbody = document.getElementById('rpt-rev-tbody');
@@ -1069,7 +1076,8 @@ function loadProjectDataWithPackage() {
   return {
     cables:    Array.isArray(snap.cables)  ? snap.cables  : [],
     trays:     Array.isArray(snap.trays)   ? snap.trays   : [],
-    conduits:  Array.isArray(snap.conduits) ? snap.conduits : [],
+    // The package keeps the conduits of a ductbank with the ductbank.
+    conduits:  listEveryConduit({ conduits: snap.conduits || [], ductbanks: snap.ductbanks || [] }),
     ductbanks: Array.isArray(snap.ductbanks) ? snap.ductbanks : [],
     equipment: Array.isArray(snap.equipment) ? snap.equipment : getEquipment(),
     loads: Array.isArray(snap.loads) ? snap.loads : getLoads(),
@@ -1258,6 +1266,11 @@ function renderReportReadiness() {
   });
 }
 
+/**
+ * Build the report from what is ticked, typed and stored now. Every file is made from a fresh one, never from an
+ * earlier preview.
+ * @returns {boolean} whether it was built
+ */
 function generatePreview() {
   try {
     setStatus('Generating…', 'info');
@@ -1285,9 +1298,11 @@ function generatePreview() {
     document.querySelector('.rpt-view-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'nearest' });
     requestAnimationFrame(() => previewEl?.focus({ preventScroll: true }));
     renderReportReadiness();
+    return true;
   } catch (err) {
     console.error('[projectreport] Generation failed:', err);
     setStatus('Generation failed: ' + err.message, 'error');
+    return false;
   }
 }
 
@@ -1348,7 +1363,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Build section checkboxes based on available data
-  const projectData = loadProjectData();
+  const projectData = loadProjectDataWithPackage();
   const available = getAvailableSections(availableSectionInputs(projectData));
   buildSectionChecks(available);
   renderReportReadiness();
@@ -1392,36 +1407,31 @@ document.addEventListener('DOMContentLoaded', () => {
   // ── Print / PDF ──
   document.getElementById('rpt-print-btn')?.addEventListener('click', () => {
     if (!ensureDeliverableGates('Print / PDF')) return;
-    generatePreview();
-    setTimeout(() => window.print(), 300);
+    if (generatePreview()) setTimeout(() => window.print(), 300);
   });
 
   // ── Export XLSX ──
   document.getElementById('rpt-xlsx-btn')?.addEventListener('click', () => {
     if (!ensureDeliverableGates('XLSX export')) return;
-    if (!lastPkg) { generatePreview(); }
-    if (lastPkg) exportXLSX(lastPkg, lastBaseReport);
+    if (generatePreview()) exportXLSX(lastPkg, lastBaseReport);
   });
 
   // ── Export HTML ──
   document.getElementById('rpt-html-btn')?.addEventListener('click', () => {
     if (!ensureDeliverableGates('HTML export')) return;
-    if (!lastPkg) { generatePreview(); }
-    if (lastPkg) exportHTML(lastPkg, lastBaseReport);
+    if (generatePreview()) exportHTML(lastPkg, lastBaseReport);
   });
 
   // ── Export JSON ──
   document.getElementById('rpt-json-btn')?.addEventListener('click', () => {
     if (!ensureDeliverableGates('JSON export')) return;
-    if (!lastPkg) { generatePreview(); }
-    if (lastPkg) exportJSON(lastPkg);
+    if (generatePreview()) exportJSON(lastPkg);
   });
 
   // ── Save snapshot ──
   document.getElementById('rpt-snapshot-btn')?.addEventListener('click', () => {
     if (!ensureDeliverableGates('Snapshot')) return;
-    if (!lastPkg) generatePreview();
-    if (!lastPkg) return;
+    if (!generatePreview()) return;
     const snap = snapshotPackage(lastPkg);
     setReportSnapshot(snap.id, snap);
     upsertDeliverableArtifact(normalizeDeliverableArtifact({

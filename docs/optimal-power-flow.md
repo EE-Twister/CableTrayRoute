@@ -57,6 +57,8 @@ required generation = demand × (1 + loss% / 100)
 
 ## Fleet CSV Format
 
+A blank `b` stays blank, and the page asks for it before the run. It is not read as a cost of 0. A blank `a` or `c` is 0.
+
 Import or export the fleet as CSV with columns `id, name, pmin, pmax, a, b, c`:
 
 ```

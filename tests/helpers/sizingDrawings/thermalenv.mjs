@@ -17,7 +17,7 @@ export default {
   sketches: {
     'installations compared': {
       sketch: { ...thermalEnvSketch, fields: { ...thermalEnvSketch.fields, ...ticks } },
-      given: [usual, { ...usual, tray: 'no', duct: 'no', count: 50, depth: 3000, arrangement: 'trefoil' }, { ...usual, conduit: 'no', ducts: 36, count: 7, arrangement: 'flat-touching', cores: 1, air: -10, soil: -10 }, { ...usual, tray: 'no', conduit: 'no', duct: 'no' }],
+      given: [usual, { ...usual, count: 5000, depth: 304800, air: -1000.5, soil: 1234.5, ducts: 9999 }, { ...usual, tray: 'no', depth: 99999.5, soil: 5000 }, { ...usual, tray: 'no', duct: 'no', count: 50, depth: 3000, arrangement: 'trefoil' }, { ...usual, conduit: 'no', ducts: 36, count: 7, arrangement: 'flat-touching', cores: 1, air: -10, soil: -10 }, { ...usual, tray: 'no', conduit: 'no', duct: 'no' }],
     },
   },
 };

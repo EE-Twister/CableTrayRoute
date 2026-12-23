@@ -73,7 +73,8 @@ export function parseHarmonicSpectrum(spec) {
     });
     return parsed;
   }
-  String(spec).replace(/%/g, '').split(/[,;\s]+/).forEach(token => {
+  // A space around the colon belongs to the pair: "5: 20" was read as order 20 at 20%.
+  String(spec).replace(/%/g, '').replace(/\s*([:=])\s*/g, '$1').split(/[,;\s]+/).forEach(token => {
     if (!token) return;
     const [orderValue, percentValue] = token.split(/[:=]/);
     const order = Number(orderValue);

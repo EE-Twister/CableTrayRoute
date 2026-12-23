@@ -2,6 +2,8 @@ import { getItem, setItem, STORAGE_KEYS } from './dataStore.mjs';
 import { showAlertModal, trapFocus } from './src/components/modal.js';
 import { readAppSetting, writeAppSetting } from './projectStorage.js';
 import { shownValueOf, titleWithUnit } from './src/units/unitLayer.mjs';
+import { headerUnit, importedMeasure } from './src/units/unitText.mjs';
+import { withoutThousandsMarks } from './utils/numberText.mjs';
 
 const TABLE_VIEW_SETTING_PREFIX = 'ctr:table:view:';
 
@@ -209,35 +211,39 @@ function cellOfField(cells, key, index) {
  * value is text. Fields without a column, blanks and text that is no number stay as they are.
  *
  * @param {Record<string, any>} row
- * @param {Array<{ key: string, type?: string }>} columns
+ * @param {Array<{ key: string, type?: string, baseUnit?: string }>} columns
  * @returns {Record<string, any>}
  */
 export function readTypedNumbers(row, columns) {
   const next = { ...row };
-  columns.forEach(({ key, type }) => {
+  columns.forEach(({ key, type, baseUnit }) => {
     const value = next[key];
     if (type !== 'number' || typeof value !== 'string' || value.trim() === '') return;
-    const number = Number(value);
-    if (Number.isFinite(number)) next[key] = number;
+    const number = readNumberText(value, baseUnit);
+    if (number !== null) next[key] = number;
   });
   return next;
+}
+
+/** '1 200' and '1,200' as 1200, and '30 m' in the column's own unit. Null when the text is no such number. */
+function readNumberText(value, baseUnit = '') {
+  const [, digits, unit] = withoutThousandsMarks(value).trim().match(/^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)\s*([a-z"']*)\.?$/i) || [];
+  if (digits === undefined || (unit && !(baseUnit && headerUnit(`(${unit})`, baseUnit)))) return null;
+  return Number(unit ? importedMeasure(`(${unit})`, digits, baseUnit) : digits);
 }
 
 /**
  * A row read from a file as its cells would store it. A spreadsheet gives a tag such as 501 as a number,
  * but cables, raceways and equipment find each other by text. A CSV file gives a quantity such as 6.5 as
- * text, but calculations need the number. Text that is no number, such as "12 kW", would be stored where
+ * text, but calculations need the number. "30 m" in a column of feet is converted. Text that is no number, such as "12 kW", would be stored where
  * nobody sees it, because a number cell shows it as blank. So it is left blank.
  *
  * @param {Record<string, any>} row
- * @param {Array<{ key: string, type?: string, multiple?: boolean }>} columns
+ * @param {Array<{ key: string, type?: string, multiple?: boolean, baseUnit?: string }>} columns
  * @returns {Record<string, any>}
  */
 export function readSheetRow(row, columns) {
-  const ungrouped = Object.fromEntries(Object.entries(row).map(([key, value]) => (
-    typeof value === 'string' && /^\s*[-+]?\d{1,3}(,\d{3})+(\.\d+)?\s*$/.test(value) && columns.some(col => col.key === key && col.type === 'number')
-      ? [key, value.replace(/,/g, '')] : [key, value])));
-  const next = readTypedNumbers(ungrouped, columns);
+  const next = readTypedNumbers(row, columns);
   columns.forEach(({ key, type, multiple }) => {
     if (type === 'number' && typeof next[key] === 'string') next[key] = '';
     if (type !== 'number' && !multiple && ['number', 'boolean'].includes(typeof next[key])) next[key] = String(next[key]);
@@ -1495,7 +1501,8 @@ class TableManager {
       if (col.placeholder && 'placeholder' in el) {
         el.placeholder = col.placeholder;
       }
-      const val = data[col.key] ?? '';
+      const val = (col.shownValue ? col.shownValue(data) : data[col.key]) ?? '';
+      if (col.shownNote) el.title = col.shownNote(data);
       if (val !== '') {
         if (col.multiple) {
           const vals = Array.isArray(val) ? val : [val];
@@ -1530,6 +1537,7 @@ class TableManager {
       td.appendChild(el);
       const handleValueChange = e => {
         delete tr.dataset.generatedPlaceholder;
+        if (col.shownNote) el.title = '';
         if (e && e.type === 'input' && this.onInput) this.onInput(tr, el);
         else if (this.onChange) this.onChange();
         if (this.sortColumnIndex !== null) this.applySort();

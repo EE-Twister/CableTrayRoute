@@ -36,5 +36,11 @@ test.describe('TCC fault line', () => {
     await page.mouse.up();
     expect(Number(await page.inputValue('#tcc-fault-ka'))).toBeGreaterThan(before);
     await expect(page.locator('#device-settings .device-settings')).toHaveCount(2);
+    // A setting of the relay moves its own time and nothing else.
+    const times = page.locator('#tcc-trip-times tbody tr');
+    const relay = times.filter({ hasText: /IEC/i }).first();
+    const relayBefore = await relay.innerText();
+    await page.locator('#device-settings select[data-field="tms"]').first().selectOption('1');
+    await expect.poll(() => relay.innerText()).not.toBe(relayBefore);
   });
 });

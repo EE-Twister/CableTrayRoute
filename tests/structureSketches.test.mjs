@@ -65,6 +65,8 @@ const CASES = {
     { current: 25, xr: 10, system: 'three-phase', arrangement: 'flat', fromDiameter: true, spacing: '', diameter: 40, interval: 900, factor: 2.5, rating: '' },
     { current: 250, xr: 100, system: 'single-phase', arrangement: 'flat', fromDiameter: false, spacing: 1, diameter: 1, interval: 10000, factor: 10, rating: 99999.9 },
     { current: 250, xr: 100, system: 'three-phase', arrangement: 'flat', fromDiameter: false, spacing: 2000, diameter: '', interval: 10000, factor: 10, rating: 1 },
+    { current: 9999, xr: 100, system: 'three-phase', arrangement: 'trefoil', fromDiameter: false, spacing: 0.1, diameter: '', interval: 3048000, factor: 1000, rating: 9999999 },
+    { current: 9999, xr: 100, system: 'three-phase', arrangement: 'flat', fromDiameter: false, spacing: 609600, diameter: '', interval: 3048000, factor: 10, rating: 1 },
   ]],
   bendSketch: [{ ...bendSketch, fields: bendSketch.fields(() => null) }, [
     { type: 'offset', height: 6, angle: 45, size: 1 }, { type: '90', height: 12, angle: 45, size: 0.5 }, { type: 'kick', height: 10, angle: 30, size: 2 },
@@ -219,6 +221,10 @@ test('the tray section is readable with few, many, large, missing and bound cabl
     [6, 3, oneTray(6, 3), Array.from({ length: 5 }, (_, index) => trayCable(index + 1, `BIG-${index}`, 2.2))],
     [12, 3, oneTray(12, 3), [trayCable(1, 'A', undefined)]], ['', '', oneTray(12, 3), []],
     [24, 4, oneTray(24, 4), [1, 2, 3].map(row => trayCable(row, `P${row}`, 1.1, { count: 1, size: '500 kcmil', circuitGroup: 1 }))],
+    // Values that nobody builds still leave every word inside the picture.
+    [24000, 3, oneTray(24000, 3), [trayCable(1, 'C-1', 1.5)]], [12, 24000, oneTray(12, 24000), [trayCable(1, 'CBL-MCC-PMP-101-LONG', 1.5)]],
+    [24000.25, 10000.25, oneTray(24000.25, 10000.25), [trayCable(1, 'CBL-MCC-PMP-101-LONG', 24000.25, { parallelCount: 99 }), trayCable(2, 'B', 99999.99), trayCable(3, 'C', 1), trayCable(4, 'CBL-MCC-PMP-104-LONG', 12345.67, { parallelCount: 5 })]],
+    [0.5, 0.5, oneTray(0.5, 0.5), [trayCable(1, 'C-1', 1.5)]],
   ].map(given => trayPicture(...given));
   pictures.forEach((picture, index) => [...WIDTHS, 720].forEach(width => assert.deepEqual(findLayoutProblems(picture.node(width)), [], `tray ${index} at ${width} px`)));
   // Three parallel cables take three places.

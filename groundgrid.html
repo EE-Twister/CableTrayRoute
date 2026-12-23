@@ -375,7 +375,7 @@
         </aside>
 
         <section class="groundgrid-visual-workspace" aria-labelledby="grid-visual-title">
-          <div id="ground-grid-answer" role="region" aria-label="Ground grid answer" aria-live="polite"></div>
+          <div id="ground-grid-answer" role="region" aria-label="Ground grid answer" data-say-result></div>
 
           <section class="results-panel grid-visual-panel" aria-labelledby="grid-visual-title">
             <div class="groundgrid-map-header">
@@ -430,7 +430,7 @@
                 <p class="groundgrid-eyebrow">Design Coach</p>
                 <h2 id="ground-grid-coach-title" tabindex="-1">Recommended Actions</h2>
               </div>
-              <div id="ground-grid-design-coach" class="groundgrid-coach-list" aria-live="polite">
+              <div id="ground-grid-design-coach" class="groundgrid-coach-list">
                 <p class="field-hint">Run analysis to receive ranked design actions.</p>
               </div>
             </article>
@@ -447,7 +447,7 @@
             </article>
           </section>
 
-          <div id="results" role="region" aria-live="polite" aria-label="Ground grid analysis results"></div>
+          <div id="results" role="region" aria-label="Ground grid analysis results"></div>
         </section>
       </div>
       </div><!-- /gg-panel-ieee80 -->
@@ -486,7 +486,7 @@
 
           <p id="soil-message" class="alert-info" role="status" hidden></p>
 
-          <div id="soil-fit-results" class="gg-soil-results" aria-live="polite" hidden>
+          <div id="soil-fit-results" class="gg-soil-results" data-say-result hidden>
             <h3>Fitted Parameters</h3>
             <div class="gg-soil-kpi-row">
               <article class="groundgrid-kpi-card">
@@ -605,7 +605,7 @@
               </svg>
               <p id="irr-geometry-summary" data-units-text="m m2" class="field-hint"></p>
 
-              <div id="irr-results" class="gg-irr-results" aria-live="polite" hidden>
+              <div id="irr-results" class="gg-irr-results" data-say-result hidden>
                 <h3>Screening Results</h3>
                 <div id="irr-answer"></div>
                 <div class="gg-soil-kpi-row" id="irr-kpi-row" data-units-text="m m2"></div>
@@ -646,7 +646,7 @@
             <button type="button" id="hazard-generate-btn" class="primary-btn">Generate Hazard Map</button>
           </div>
 
-          <div id="hazard-map-container" aria-live="polite">
+          <div id="hazard-map-container">
             <svg id="hazard-map-svg" viewBox="0 0 520 400" role="img"
                  aria-label="Hazard map showing touch and step voltage risk zones"
                  class="gg-hazard-map">

@@ -2,11 +2,12 @@
 /**
  * One reading of a voltage, with what it is measured between.
  *
- * Schedules hold '480', '480 V', '13.8 kV', '480/277' and '480Y/277'. A cable's own Operating Voltage decides for
+ * Schedules hold '480', '480 V', '13.8 kV', '13 800', '480/277' and '480Y/277'. A cable's own Operating Voltage decides for
  * that cable; the load or equipment it feeds only fills in when the cable has none. The insulation rating is
  * never used as the operating voltage.
  */
 import { resolvePhaseCount } from '../utils/cablePhases.js';
+import { withoutVoltageMarks } from '../utils/numberText.mjs';
 
 const VOLTAGE_FIELDS = ['operating_voltage', 'voltage', 'voltageV', 'volts', 'nominal_voltage'];
 /** Line-to-neutral voltages and the line-to-line voltage of the same system. */
@@ -20,7 +21,7 @@ const LINE_TO_GROUND_SYSTEMS = new Map([[110, 190], [115, 200], [120, 208], [127
 /** @param {any} value @returns {number[]} every voltage in the text, in volts */
 function voltsIn(value) {
   if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? [value] : [];
-  const text = String(value ?? '').trim().replace(/,(?=\d{3}(?!\d))/g, '');
+  const text = withoutVoltageMarks(value).trim();
   const kilovolts = /kv/i.test(text);
   return (text.match(/\d+(?:\.\d+)?|\.\d+/g) || []).map(Number).filter(number => number > 0).map(number => (kilovolts ? number * 1000 : number));
 }

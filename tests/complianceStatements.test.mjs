@@ -32,9 +32,21 @@ describe('code compliance statements', () => {
     assert.match(row(build(divided), 'Cable tray fill').text, /^1 tray with 2 compartments checked\./);
   });
 
-  it('never claims that support spans comply, because the project holds no span check', () => {
-    assert.equal(row(build({}), 'Support spans').status, 'not-checked');
-    assert.match(row(build({}), 'Support spans').text, /Support Span page/);
+  it('states support spans from the saved Support Span result, and only for the trays it checked', () => {
+    const none = row(build({}), 'Support spans');
+    assert.equal(none.status, 'not-checked');
+    assert.match(none.text, /No Support Span study is saved\..*Support Span page/);
+    const current = { supportSpan: { eligible: true, freshness: 'current', validity: { state: 'evaluated' } } };
+    const say = (trays, inputs = {}, studyAssessments = current) => row(build({}, { studyAssessments, studies: { supportSpan: { mode: 'schedule', inputs: { loadClass: '16A', plannedSpan_ft: 12, ...inputs }, trays } } }), 'Support spans');
+    // Class 16A is 50 lb/ft on 16 ft. 25 lb/ft: 50% of the rating, 16 x sqrt(50 / 25) = 22.6 ft.
+    const good = { tray_id: 'T1', maxSpan: 22.6, utilizationRatio: 0.5, status: 'pass', reason: '' };
+    assert.deepEqual([say([good]).status, say([good]).text], ['complies', '1 tray checked as class 16A, for cable load only. Supports every 12 ft are close enough.']);
+    assert.equal(say([good], { plannedSpan_ft: null }).status, 'not-confirmed', 'no span was planned');
+    assert.match(say([{ ...good, maxSpan: 10, status: 'fail' }]).text, /^T1: supports every 12 ft, and the longest span allowed is 10 ft\./);
+    assert.equal(say([{ ...good, maxSpan: 10, status: 'fail' }]).status, 'does-not-comply');
+    assert.equal(say([{ ...good, maxSpan: 14.6, utilizationRatio: 1.2, status: 'warn' }]).status, 'not-confirmed');
+    assert.deepEqual([say([{ ...good, tray_id: 'T9' }]).status, say([{ ...good, maxSpan: null, reason: 'A cable weight is missing.' }]).status], ['not-checked', 'not-checked']);
+    assert.match(say([good], {}, { supportSpan: { eligible: false, freshness: 'stale', present: true } }).text, /out of date|not confirmed/);
   });
 
   it('does not say that something complies because a reviewer accepted the finding', () => {

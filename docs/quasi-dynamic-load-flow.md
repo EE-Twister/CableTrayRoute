@@ -15,7 +15,7 @@ The Quasi-Dynamic Load Flow study sweeps a time-varying demand profile through t
 1. Open your project and draw the one-line diagram on the **One-Line** page, or type a small network on the study page. A typed network is not saved. Define bus loads (kW/kVAR) and generator outputs — these become the base-case values scaled by the profile.
 2. Navigate to **Studies → Power System → Quasi-Dynamic Load Flow**.
 3. Select a built-in profile (24-hour or 8760-hour) or paste one as CSV or choose a file.
-4. Click **Run Quasi-Dynamic Study**.
+4. Click **Run Quasi-Dynamic Study**. A long run shows how many steps are done, and **Cancel** ends it. A cancelled run saves nothing, and the last saved result stays.
 5. Review the voltage envelope, peak/valley snapshots, and energy loss summary.
 6. Click **Export Results (CSV)** to download timestep and envelope data.
 

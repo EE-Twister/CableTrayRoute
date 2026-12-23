@@ -340,13 +340,13 @@ function resolveBusLabel(id, fallback, map) {
   return id;
 }
 
-/** Loading of each branch, worst first, as bars. @param {ReturnType<typeof branchLoadings>} branches @param {boolean} stale */
-function buildLoadingSection(branches, stale) {
+/** Loading of each branch, worst first, as bars. @param {ReturnType<typeof branchLoadings>} branches @param {{ stale?: boolean, staleWord?: string }} old */
+function buildLoadingSection(branches, old) {
   if (!branches.length) return '';
   const estimated = branches.some(branch => branch.loadingPct !== null && !branch.checked);
   const unrated = branches.filter(branch => branch.loadingPct === null).length;
   return '<h3>Loading of Cables and Transformers</h3>'
-    + barChartHtml(loadingBarRows(branches, { stale }), { unit: '%', max: 110, ariaLabel: 'Loading of each branch in percent of its rating, worst first' })
+    + barChartHtml(loadingBarRows(branches, old), { unit: '%', max: 110, ariaLabel: 'Loading of each branch in percent of its rating, worst first' })
     + '<p class="field-hint">The upright line marks 100% of the rating.'
     + (estimated ? ' “Estimate” compares the current with the 75 °C column of NEC Table 310.16 for the size in the Cable Schedule, before any derating and before the limit of the terminals. The Cable Schedule and the Design Rule Checker apply those, so their ampacity can be lower. It is not a verdict. Enter the ampacity on the One-Line for one.' : '')
     + (unrated ? ` ${unrated} ${unrated === 1 ? 'branch has' : 'branches have'} no rating to compare with.` : '')
@@ -355,9 +355,9 @@ function buildLoadingSection(branches, stale) {
 
 /**
  * @param {any} res
- * @param {{ stale?: boolean, cables?: any[], typed?: boolean }} [options] `cables` are the rows of the Cable Schedule, for branches with no ampacity of their own
+ * @param {{ stale?: boolean, staleWord?: string, cables?: any[], typed?: boolean }} [options] `cables` are the rows of the Cable Schedule, for branches with no ampacity of their own; `staleWord` is what the page calls a result that isn't current
  */
-export function renderLoadFlowResultsHtml(res, { stale = false, cables = [], typed = false } = {}) {
+export function renderLoadFlowResultsHtml(res, { stale = false, staleWord = undefined, cables = [], typed = false } = {}) {
   const buses = Array.isArray(res?.buses)
     ? res.buses
     : Array.isArray(res)
@@ -402,10 +402,10 @@ export function renderLoadFlowResultsHtml(res, { stale = false, cables = [], typ
   html += buildSummaryList(res?.summary, lossContext);
   const branches = branchLoadings(res, { cables, typed });
   const loadingOf = new Map(branches.map(branch => [branch.line, branch]));
-  html += buildLoadingSection(branches, stale);
+  html += buildLoadingSection(branches, { stale, staleWord });
 
   if (buses.length) {
-    const voltageRows = loadFlowVoltageRows(buses, bus => resolveBusLabel(bus.id, bus.displayLabel, busLabelMap), { stale });
+    const voltageRows = loadFlowVoltageRows(buses, bus => resolveBusLabel(bus.id, bus.displayLabel, busLabelMap), { stale, staleWord });
     if (voltageRows.length) {
       html += '<h3>Voltage Profile</h3>';
       if (stale) html += '<p class="field-hint"><strong>Saved result is not current.</strong> Bars show no verdict until the study is rerun against the current project.</p>';

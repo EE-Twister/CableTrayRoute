@@ -43,6 +43,7 @@ export const JS_SET_CUSTOM_PROPERTIES = Object.freeze({
   '--component-fill': 'heattracesizing.js component chip fill',
   '--corrosion-pit-opacity': 'dissimilarmetals.js pitting visual',
   '--corrosion-progress': 'dissimilarmetals.js corrosion progress bar',
+  '--curve-color': 'analysis/tcc/coordinationOrderView.mjs ring around a device number',
   '--haz-row-accent': 'hazareaclassification.js row classification accent',
   '--panel-bus-span': 'src/panelSchedule.js bus geometry',
   '--panel-device-pole-count': 'src/panelSchedule.js device geometry',
