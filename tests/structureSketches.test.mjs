@@ -10,6 +10,8 @@ import { findLayoutProblems } from '../src/components/svgLayoutCheck.mjs';
 import { bracingSketch, strengthChart } from '../src/cable-fault-bracing/drawing.mjs';
 import { chartNode } from '../src/components/chartKit.mjs';
 import { calcCableFaultBracing } from '../analysis/cableFaultBracing.mjs';
+import { lineSketch, sagChart } from '../src/sag-tension/drawing.mjs';
+import { CONDUCTOR_LIBRARY, runSagTension } from '../analysis/sagTension.mjs';
 import { combinationsSketch, seismicSketch, spanSketch, windSketch } from '../src/structural/structuralSketches.mjs';
 
 const WIDTHS = [280, 320, 500, 540, 640];
@@ -17,6 +19,7 @@ const WIDTHS = [280, 320, 500, 540, 640];
 const TICKS = ['everyTray', 'fromDiameter'];
 const valuesOf = (sketch, given) => Object.fromEntries(Object.entries(sketch.fields).map(([key, field]) => [key, TICKS.includes(key)
   ? readSketchField(key, { ...field, input: undefined }, { type: 'checkbox', checked: Boolean(given[key]) })
+  : field.read ? readSketchField(key, { ...field, input: undefined }, { type: 'text', value: `${given[key] ?? ''}` })
   : readSketchField(key, { ...field, optional: field.optional, input: undefined, value: given[key] })]));
 const words = (sketch, given, width = 640) => toMarkup(sketchNode({ ...sketch, width }, valuesOf(sketch, given)));
 
@@ -47,6 +50,13 @@ const CASES = {
     { current: 250, xr: 100, system: 'single-phase', arrangement: 'flat', fromDiameter: false, spacing: 1, diameter: 1, interval: 10000, factor: 10, rating: 99999.9 },
     { current: 250, xr: 100, system: 'three-phase', arrangement: 'flat', fromDiameter: false, spacing: 2000, diameter: '', interval: 10000, factor: 10, rating: 1 },
   ]],
+  lineSketch: [lineSketch, [
+    { spans: '500, 600, 550', conductor: '0', district: 'heavy', tension: 50, cold: 0, hot: 120, service: 167, height: 35, clearance: 18.5 },
+    { spans: '500, 600, 550', conductor: '0', district: 'heavy', tension: 50, cold: 0, hot: 120, service: '', height: 35, clearance: 34 },
+    { spans: '1200', conductor: '3', district: 'light', tension: 40, cold: -40, hot: 212, service: 212, height: 5, clearance: 100 },
+    { spans: '100', conductor: '0', district: 'heavy', tension: 10, cold: 0, hot: 120, service: '', height: '', clearance: 20 },
+    { spans: '99999', conductor: 'custom', weight: '', district: 'heavy', tension: 50, cold: 0, hot: 120, height: 1000, clearance: 999 },
+  ]],
 };
 
 for (const [name, [sketch, cases]] of Object.entries(CASES)) {
@@ -74,4 +84,13 @@ test('the strength chart says how far apart a cleat can go', () => {
   for (const rating of [null, 5, 20, 500]) {
     for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(chartNode(strengthChart(result, { cleatSpacing_mm: 900, rating_kN: rating }), { width })), [], `${rating} kN at ${width}`);
   }
+});
+
+test('the sag chart shows the sag of the longest span and is readable', () => {
+  const result = runSagTension({ conductor: CONDUCTOR_LIBRARY[0], spans: [500, 600, 550], district: 'heavy', designTensionPct: 50, stringingTemps: { min: 0, max: 120, step: 20 }, maxOperatingTempF: 167 });
+  const chart = sagChart(result);
+  // 6.90 ft at 120 °F in the ruling span of 554.5 ft is 6.90 x (600 / 554.5)² = 8.08 ft in the 600 ft span.
+  assert.equal(chart.series[0].points.find(([x]) => x === 120)[1].toFixed(2), '8.08');
+  assert.equal(chart.series[0].points.at(-1)[0], 167, 'the hottest day is on it');
+  for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(chartNode(chart, { width })), []);
 });

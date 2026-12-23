@@ -89,8 +89,8 @@
       <details id="page-help" class="page-help" open>
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The conductor, the spans in the section, the NESC loading district and the design tension as a percentage of strength.</dd></div>
-          <div><dt>What you get</dt><dd>Sag and tension under ice, wind and heat, and a stringing table for the crew.</dd></div>
+          <div><dt>What to enter</dt><dd>The conductor, the spans in the section, the NESC loading district and the design tension as a percentage of strength. The height of the attachments and the clearance needed are optional.</dd></div>
+          <div><dt>What you get</dt><dd>The largest sag, the clearance to ground, the tension under ice, wind and heat, and a stringing table for the crew.</dd></div>
           <div><dt>What it means</dt><dd>Use the largest sag to check clearance to ground and the largest tension for the structures. The crew uses the row for the temperature on the day.</dd></div>
         </dl>
       </details>
@@ -110,29 +110,67 @@ Catenary sag  D = (H/w)·(cosh(w·S / 2H) − 1)</pre>
         <p><strong>References:</strong> IEEE Std 524; NESC (IEEE C2) §250; ASCE Manual 74.</p>
       </details>
 
-      <form id="st-form" novalidate>
+      <div class="tool-columns">
+      <div class="tool-columns__sketch"><div id="line-sketch"></div></div>
+      <form id="st-form" class="tool-columns__inputs" novalidate>
 
         <fieldset>
           <legend><strong>Conductor</strong></legend>
           <div class="field-row">
             <label for="conductor">Conductor</label>
             <select id="conductor" aria-describedby="conductor-hint"></select>
-            <p id="conductor-hint" class="field-hint">Representative library values — verify against the manufacturer datasheet for final design.</p>
+            <p id="conductor-hint" class="field-hint">Typical values. Compare them with the maker's data sheet for the final design.</p>
+          </div>
+          <div id="custom-conductor" hidden>
+            <p class="field-hint">From the maker's data sheet. All six are needed.</p>
+            <div class="field-row">
+              <label for="custom-weight">Weight (lb/ft)</label>
+              <input type="number" id="custom-weight" data-base-unit="lb/ft" min="0.01" step="any" placeholder="e.g. 1.094">
+            </div>
+            <div class="field-row">
+              <label for="custom-diameter">Outside diameter (in)</label>
+              <input type="number" id="custom-diameter" data-base-unit="in" min="0.05" step="any" placeholder="e.g. 1.108">
+            </div>
+            <div class="field-row">
+              <label for="custom-area">Cross-section of all strands (in²)</label>
+              <input type="number" id="custom-area" data-base-unit="in2" min="0.001" step="any" placeholder="e.g. 0.7264">
+            </div>
+            <div class="field-row">
+              <label for="custom-uts">Rated strength (lb)</label>
+              <input type="number" id="custom-uts" data-base-unit="lbf&gt;kN" min="100" step="any" placeholder="e.g. 31500">
+            </div>
+            <div class="field-row">
+              <label for="custom-e">Modulus of elasticity (million psi)</label>
+              <input type="number" id="custom-e" min="1" max="40" step="any" placeholder="e.g. 11.2">
+            </div>
+            <div class="field-row">
+              <label for="custom-alpha">Thermal expansion (millionths per °F)</label>
+              <input type="number" id="custom-alpha" min="1" max="30" step="any" placeholder="e.g. 10.6">
+            </div>
           </div>
         </fieldset>
 
         <fieldset>
-          <legend><strong>Span Geometry</strong></legend>
+          <legend><strong>Spans and ground</strong></legend>
           <div class="field-row">
-            <label for="spans">Spans</label>
-            <input type="text" id="spans" data-base-unit="ft" data-base-list value="500, 600, 550" placeholder="comma-separated, ft" required aria-describedby="spans-hint">
-            <span class="field-unit">ft</span>
-            <p id="spans-hint" class="field-hint">Enter each span length in the section. The ruling span is computed automatically. For a single span, enter one value.</p>
+            <label for="spans">Spans of the section (ft)</label>
+            <input type="text" id="spans" data-base-unit="ft" data-base-list value="500, 600, 550" placeholder="Separated by commas" required aria-describedby="spans-hint">
+            <p id="spans-hint" class="field-hint">Every span between two dead ends. The page works out the ruling span and checks the longest one.</p>
+          </div>
+          <div class="field-row">
+            <label for="attachment-height">Height of the attachments above ground (ft, optional)</label>
+            <input type="number" id="attachment-height" data-base-unit="ft" min="1" step="any" placeholder="e.g. 35" aria-describedby="attachment-hint">
+            <p id="attachment-hint" class="field-hint">Where the conductor is fixed, on level ground.</p>
+          </div>
+          <div class="field-row">
+            <label for="required-clearance">Clearance needed to ground (ft, optional)</label>
+            <input type="number" id="required-clearance" data-base-unit="ft" min="0" step="any" placeholder="From NESC Section 23" aria-describedby="clearance-hint">
+            <p id="clearance-hint" class="field-hint">It depends on the voltage and on what passes under the line. With it the page says pass or fail.</p>
           </div>
         </fieldset>
 
         <fieldset>
-          <legend><strong>Design Condition</strong></legend>
+          <legend><strong>Highest load</strong></legend>
           <div class="field-row">
             <label for="district">NESC loading district</label>
             <select id="district" data-units-text="in psf degF">
@@ -142,37 +180,43 @@ Catenary sag  D = (H/w)·(cosh(w·S / 2H) − 1)</pre>
             </select>
           </div>
           <div class="field-row">
-            <label for="design-pct">Design tension</label>
+            <label for="design-pct">Design tension (% of rated strength)</label>
             <input type="number" id="design-pct" min="1" max="99" step="any" value="50" required aria-describedby="design-hint">
-            <span class="field-unit">% UTS</span>
-            <p id="design-hint" data-units-text="degF" class="field-hint">Maximum tension at the support as a percentage of rated strength under the selected NESC loading (NESC limit: 60%). The study also checks the unloaded 60 °F tension against the usual 35% / 25% limits.</p>
+            <p id="design-hint" data-units-text="degF" class="field-hint">The most the conductor may pull at the support under that load. NESC allows 60%. The page also checks the unloaded tension at 60 °F against the usual 35% and 25% limits.</p>
           </div>
         </fieldset>
 
         <fieldset>
-          <legend><strong>Stringing Temperature Range</strong></legend>
+          <legend><strong>Temperatures</strong></legend>
           <div class="field-row">
-            <label for="temp-min">Min</label>
+            <label for="temp-operating">Highest conductor temperature in service (°F, optional)</label>
+            <input type="number" id="temp-operating" data-base-unit="degF" step="any" placeholder="e.g. 167" aria-describedby="operating-hint">
+            <p id="operating-hint" class="field-hint">At full current on a hot day. A hot conductor usually sags the most, more than an iced one.</p>
+          </div>
+          <div class="field-row">
+            <label for="temp-min">Stringing table from (°F)</label>
             <input type="number" id="temp-min" data-base-unit="degF" step="any" value="0">
-            <span class="field-unit">°F</span>
-            <label for="temp-max">Max</label>
+          </div>
+          <div class="field-row">
+            <label for="temp-max">to (°F)</label>
             <input type="number" id="temp-max" data-base-unit="degF" step="any" value="120">
-            <span class="field-unit">°F</span>
-            <label for="temp-step">Step</label>
+          </div>
+          <div class="field-row">
+            <label for="temp-step">in steps of (°F)</label>
             <input type="number" id="temp-step" data-base-unit="degF-diff" min="1" step="any" value="20">
-            <span class="field-unit">°F</span>
           </div>
         </fieldset>
 
-        <div class="form-actions">
-          <button type="submit" id="run-btn" class="btn btn-primary">Run Sag-Tension</button>
+        <div class="form-actions main-actions">
+          <button type="submit" id="run-btn" class="btn primary-btn">Run Sag-Tension</button>
           <button type="button" id="export-csv-btn" class="btn" hidden>Export Results (CSV)</button>
         </div>
+        <div id="calc-errors" class="result-fail" hidden aria-live="polite"></div>
       </form>
-
-      <div id="calc-errors" class="result-fail" hidden aria-live="polite"></div>
-
-      <div id="results" aria-live="polite"></div>
+      <div class="tool-columns__answer">
+      <div id="results" data-units-text="ft degF" aria-live="polite"></div>
+      </div>
+      </div>
 
       <section class="card">
         <div id="study-basis-panel"></div>
@@ -211,7 +255,8 @@ Catenary sag  D = (H/w)·(cosh(w·S / 2H) − 1)</pre>
       </ul>
       <h3>Interpreting results</h3>
       <ul>
-        <li><strong>Design sag</strong> — the sag at the loaded design condition; use it for clearance checks.</li>
+        <li><strong>Largest sag</strong>: the most the longest span hangs, cold, hot or under ice and wind. Use it for clearance checks.</li>
+        <li><strong>Design sag</strong>: the sag of the ruling span at the loaded design condition.</li>
         <li><strong>Loading cases</strong> — tension and sag at each NESC district, with the percentage of UTS used.</li>
         <li><strong>Stringing table</strong> — the bare-conductor horizontal tension and sag at each installation temperature, for the line crew.</li>
       </ul>

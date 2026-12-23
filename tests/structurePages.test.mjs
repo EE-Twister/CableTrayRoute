@@ -109,6 +109,32 @@ const CASES = {
     assert.match(text(page.byId('faultCurrent').parentElement), /Missing/);
     assert.deepEqual(page.problems, []);
   },
+
+  async 'sag: the largest sag leads, and the clearance to ground is a pass or a fail'() {
+    const page = await open('sagtension');
+    const run = async () => { page.byId('st-form').requestSubmit(); await page.wait(60); };
+    await run();
+    const results = page.byId('results');
+    assert.match(headline(results), /^The 600 ft span sags 8\.1 ft at most \(hot, 120 °F\)\.$/, 'not the 6.13 ft under ice');
+    assert.match(text(results.querySelector('.answer')), /Tension without load at 60 °F 29\.7%/, 'the warning stands at the top');
+    page.type('temp-operating', '167');
+    page.type('attachment-height', '35');
+    page.type('required-clearance', '30');
+    await run();
+    assert.equal(badge(results), 'Fails');
+    page.type('required-clearance', '20');
+    await run();
+    assert.match(headline(results), /^The line clears the ground by 24\.3 ft, and 20 ft is needed\./);
+    // A conductor of one's own: the same numbers as Drake give the same sag.
+    page.type('conductor', 'custom');
+    await run();
+    assert.match(text(page.document.querySelector('.field-message')), /Enter this value of the conductor/);
+    Object.entries({ weight: 1.094, diameter: 1.108, area: 0.7264, uts: 31500, e: 11.2, alpha: 10.6 }).forEach(([key, value]) => page.type(`custom-${key}`, `${value}`));
+    await run();
+    assert.match(headline(results), /^The line clears the ground by 24\.3 ft/);
+    assert.ok(page.byId('line-sketch').querySelector('svg'));
+    assert.deepEqual(page.problems, []);
+  },
 };
 
 const [, self, stage] = process.argv;

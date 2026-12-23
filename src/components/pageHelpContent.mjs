@@ -308,8 +308,8 @@ export const PAGE_HELP = Object.freeze({
     means: 'Read it as risk: 5 percent is about one hour in twenty at the conditions you described. Run more scenarios if the answer moves when you change the seed.'
   },
   'sagtension.html': {
-    enter: 'The conductor, the spans in the section, the NESC loading district and the design tension as a percentage of strength.',
-    get: 'Sag and tension under ice, wind and heat, and a stringing table for the crew.',
+    enter: 'The conductor, the spans in the section, the NESC loading district and the design tension as a percentage of strength. The height of the attachments and the clearance needed are optional.',
+    get: 'The largest sag, the clearance to ground, the tension under ice, wind and heat, and a stringing table for the crew.',
     means: 'Use the largest sag to check clearance to ground and the largest tension for the structures. The crew uses the row for the temperature on the day.'
   },
   'substationlayout.html': {

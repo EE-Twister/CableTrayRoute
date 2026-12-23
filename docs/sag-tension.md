@@ -15,8 +15,13 @@ The Sag-Tension study computes the sag and tension of an overhead conductor acro
 2. Select a conductor from the library.
 3. Enter the **span lengths** in the section (the ruling span is computed automatically).
 4. Choose the **NESC loading district** and the **design tension** (maximum tension at the support, as % of rated strength; default 50%, NESC limit 60%). The horizontal tension used for sag is solved from H + w·D = design tension, so the percentage limits the tension the structure actually sees.
-5. Set the **stringing temperature range**.
-6. Click **Run Sag-Tension**, review the loading cases and stringing table, then **Export Results (CSV)**.
+5. Set the **stringing temperature range**, and the highest temperature the conductor reaches in service if it gets hotter than that range.
+6. To check the clearance to ground, enter the **height of the attachments** and the **clearance needed**. Both can stay empty. Take the clearance from the NESC table for your voltage and crossing.
+7. Click **Run Sag-Tension**. The answer comes first, then the sag chart, the loading cases and the stringing table. **Export Results (CSV)** saves them.
+
+The drawing beside the inputs shows the longest span with the conductor cold, hot and under ice. It is out of scale: heights are drawn larger than lengths, so the sag can be seen.
+
+The page works in US and metric units and follows **Settings > Units**.
 
 ## Geometry
 
@@ -57,7 +62,9 @@ solved as a cubic for the positive root (`E` = modulus, `A` = area, `α` = therm
 
 ## Interpreting Results
 
-- **Design sag** — the sag at the loaded design condition; use it for clearance checks.
+- **Largest sag** — the most the longest span hangs, cold, hot or under ice and wind. A hot conductor without ice often hangs lower than an iced one, so this is the sag to hold against the ground.
+- **Clearance to ground** — the height of the attachments minus the largest sag. It passes when it is at least the clearance you typed. The ground is taken as level.
+- **Design sag** — the sag of the ruling span at the loaded design condition.
 - **Loading cases** — tension and sag at each NESC district, with the percentage of UTS consumed (NESC limit 60% loaded). The study also reports the unloaded tension at 60 °F and warns above 35% UTS (limit) and 25% UTS (usual no-damper limit for aeolian vibration).
 - **Stringing table** — the bare-conductor horizontal and support tension and sag at each temperature, for the installation crew. Sag rises and tension falls as temperature increases.
 

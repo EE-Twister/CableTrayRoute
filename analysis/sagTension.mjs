@@ -279,6 +279,9 @@ function rangeTemps(min, max, step) {
  * @param {string} [config.district='heavy'] - NESC district key.
  * @param {number} [config.designTensionPct=50] - Maximum tension (at the support) as % of UTS at the loaded design condition; NESC limit is 60%.
  * @param {{min:number,max:number,step:number}} [config.stringingTemps] - Bare-conductor stringing range (°F).
+ * @param {number|null} [config.maxOperatingTempF] - Highest conductor temperature in service (°F). It decides the hot sag; without it the hottest stringing temperature stands in.
+ * @param {number|null} [config.attachmentHeightFt] - Height of the attachments above ground (ft).
+ * @param {number|null} [config.requiredClearanceFt] - Clearance the line must keep to ground (ft).
  * @returns {SagTensionResult}
  */
 export function runSagTension(config = {}) {
@@ -362,8 +365,32 @@ export function runSagTension(config = {}) {
     warnings.push('Parabolic and catenary sag differ by more than 5% — span is in the large-sag regime; treat results as approximate.');
   }
 
+  // The sag to hold against the ground: the longest span, bare and hot, bare and cold, and under the district's ice and wind.
+  const optionalNumber = value => (Number.isFinite(value) ? value : null);
+  const maxOperatingTempF = optionalNumber(config.maxOperatingTempF);
+  const attachmentHeightFt = optionalNumber(config.attachmentHeightFt);
+  const requiredClearanceFt = optionalNumber(config.requiredClearanceFt);
+  const longestSpan = Array.isArray(config.spans) && config.spans.length ? Math.max(...config.spans) : RS;
+  const hotF = maxOperatingTempF ?? Math.max(...temps);
+  const coldF = Math.min(...temps);
+  // Every span of the section has the tension of the ruling span, so its sag grows with the square of its own length.
+  const inLongest = sag => sag * (longestSpan / RS) ** 2;
+  const bareAt = tempF => stringingTable(conductor, RS, designH, load.wResultant, district.tempF, [tempF])[0];
+  const sagStates = [
+    { key: 'cold', label: `Cold, ${coldF} °F`, tempF: coldF, sagFt: inLongest(bareAt(coldF).sagFt) },
+    { key: 'hot', label: `Hot, ${hotF} °F`, tempF: hotF, sagFt: inLongest(bareAt(hotF).sagFt) },
+    { key: 'loaded', label: `${district.iceIn > 0 ? 'Ice and wind' : 'Wind'}, ${district.label} district`, tempF: district.tempF, sagFt: inLongest(designSag) },
+  ];
+  const largest = sagStates.reduce((most, state) => (state.sagFt > most.sagFt ? state : most));
+  const groundClearanceFt = attachmentHeightFt === null ? null : attachmentHeightFt - largest.sagFt;
+
   return {
-    inputs: { conductor, rulingSpan: RS, district: districtKey, designTensionPct, stringingTemps: st },
+    inputs: { conductor, rulingSpan: RS, district: districtKey, designTensionPct, stringingTemps: st, maxOperatingTempF, attachmentHeightFt, requiredClearanceFt },
+    longestSpanFt: longestSpan,
+    sagStates,
+    maximumSag: { ...largest, spanFt: longestSpan },
+    groundClearanceFt,
+    status: groundClearanceFt !== null && requiredClearanceFt !== null ? (groundClearanceFt >= requiredClearanceFt ? 'pass' : 'fail') : 'info',
     rulingSpan: RS,
     district: { key: districtKey, ...district },
     loading: load,
