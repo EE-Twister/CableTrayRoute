@@ -8,7 +8,7 @@ import { MiniDocument, MiniEvent } from './helpers/miniDom.mjs';
 import { defaultValue, firstKnown, missingValue, projectValue, studyValue, typedValue, valueTagText } from '../analysis/valueRecord.mjs';
 
 globalThis.Event = MiniEvent;
-const { linkFieldsToProject, showValueSource } = await import('../src/components/valueSourceTag.js');
+const { linkFieldsToProject, removeValueSource, showValueSource } = await import('../src/components/valueSourceTag.js');
 const { applyLinkedValue, bindProjectField, renderProjectInputPanel } = await import('../src/components/projectInputBinding.js');
 
 function page(html) {
