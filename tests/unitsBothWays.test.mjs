@@ -1,7 +1,8 @@
 /**
  * Every page that follows the Units setting, used twice: once in US units, once with the same case
  * typed in metric. The page's own script must reach the same result, in base units, both times, and
- * the metric page must show metric units.
+ * the metric page must show metric units. Back in US units the whole page, drawings and hints included, must read as if it
+ * had never been in metric.
  *
  * The metric values are worked out by hand (1 ft = 0.3048 m, 1 in = 25.4 mm, 1 lb/ft = 1.48816 kg/m,
  * 1 mph = 0.44704 m/s, °C = (°F - 32) / 1.8) and typed the way a person does, into what is on screen.
@@ -14,7 +15,7 @@ import fs from 'node:fs';
 import { promisify } from 'node:util';
 import { UNIT_PAGES } from './helpers/unitPageList.mjs';
 
-const clean = text => text.replace(/\s+/g, ' ').replace(/\b\d{1,2}:\d{2}:\d{2}( [AP]M)?/g, '(clock)').trim();
+const clean = text => text.replace(/\s+/g, ' ').replace(/\b\d{1,2}:\d{2}(:\d{2})?( [AP]M)?/g, '(clock)').trim();
 
 async function runInChild(name, system, out) {
   const { openBlankPage } = await import('./helpers/blankPage.mjs');
@@ -70,7 +71,9 @@ async function runInChild(name, system, out) {
   // A large page redraws in steps, so wait until it has stopped changing.
   for (let before = '', tries = 0; before !== read() && tries < 40; tries += 1) { before = read(); await page.wait(spec.wait || 150); }
   const dialogs = page.document.querySelectorAll('[role="dialog"],[role="alertdialog"],.modal').filter(item => !item.hidden && !item.id).map(item => clean(item.textContent)).join(' | ');
-  out({ shown, dialogs, base: read(), fields, studies, used, unlabelled: quiet, problems: page.problems, control: page.byId('unit-select').closest('label').hidden });
+  // A number typed in metric comes back with its last digits off: 1.49999999999 is 1.5.
+  const whole = clean(page.document.querySelector('main').textContent).replace(/\d+\.\d{6,}/g, number => String(Number(Number(number).toPrecision(8))));
+  out({ shown, dialogs, whole, base: read(), fields, studies, used, unlabelled: quiet, problems: page.problems, control: page.byId('unit-select').closest('label').hidden });
 }
 
 const [, self, childPage, childSystem] = process.argv;
@@ -115,6 +118,8 @@ await Promise.all([1, 2].map(async () => {
       if (!spec.redraws) assert.equal(metric.base, us.base, 'the same result, shown in US units');
       assert.deepEqual(comparable(metric.studies, spec.ignore), comparable(us.studies, spec.ignore), 'the same study result');
       assert.notEqual(metric.shown, us.shown);
+      const at = [...us.whole].findIndex((letter, index) => letter !== metric.whole[index]);
+      assert.equal(at < 0 ? '' : metric.whole.slice(Math.max(0, at - 40), at + 60), at < 0 ? '' : us.whole.slice(Math.max(0, at - 40), at + 60), 'every part of the page goes back to US units');
       (spec.shows || []).forEach(pattern => assert.match(metric.shown, pattern));
       (spec.neverShows || []).forEach(pattern => assert.doesNotMatch(metric.shown, pattern));
       assert.deepEqual(metric.unlabelled, [], 'every declared field says its unit');

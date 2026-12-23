@@ -29,6 +29,7 @@ const DECLARED = '[data-base-unit],[data-units-text],[data-size-name]';
 const FIELDS = 'input,select,textarea';
 const NOT_TEXT = 'button,select,textarea,script,style,.helpBtn,.help-icon,.tooltip,[data-units-skip],[data-units-only]';
 const LIMITS = ['min', 'max'];
+const SPOKEN = ['aria-label', 'title'];
 
 /** @type {WeakMap<object, any>} */
 const fieldStates = new WeakMap();
@@ -76,6 +77,9 @@ const baseTextOf = node => {
   return state && state.shown === node.textContent ? state.base : node.textContent;
 };
 
+/** The words of a text node as the page wrote them, in base units, whatever is on screen. */
+export const writtenText = node => baseTextOf(node);
+
 /** An attribute that is read aloud or shown as a hint, kept in a data attribute while it is converted. */
 function showAttribute(element, name, change) {
   const now = element.getAttribute(name);
@@ -108,13 +112,19 @@ function convertDeclaredText(element, base, other, system) {
 function convertSentence(element, list, system) {
   // A table in a results box may declare its own columns. Their cells are converted there, and only there: changed
   // here as well, each would undo the other without end.
-  const columns = new Set([...element.querySelectorAll('thead th[data-base-unit]')].flatMap(columnCells));
+  const columns = new Set([...element.querySelectorAll('thead th[data-base-unit]')].flatMap(th => columnCells(th)));
   // The same goes for any part inside that says its own unit.
   const own = node => {
     const part = node.parentElement?.closest(DECLARED);
     return (!part || part === element || !element.contains(part)) && !(columns.size && columns.has(node.parentElement?.closest('td,th')));
   };
-  textNodes(element).filter(own).forEach(node => showText(node, text => convertText(text, list, system, { labels: false })));
+  const change = text => convertText(text, list, system, { labels: false });
+  textNodes(element).filter(own).forEach(node => showText(node, change));
+  // What a drawing or a bar says to a screen reader, or on a hint, changes with the words that are seen.
+  element.querySelectorAll(SPOKEN.map(name => `[${name}]`).join(',')).forEach(part => {
+    if (part.closest(DECLARED) !== element || isField(part) || part.closest('[data-units-skip],[data-units-only]')) return;
+    SPOKEN.forEach(name => showAttribute(part, name, change));
+  });
 }
 
 /** A size that is a name keeps it. In metric its other name stands beside it. */
@@ -309,6 +319,7 @@ function convertField(field, base, other, column, system) {
   nodes.forEach(node => showText(node, text => (unit === base ? text : convertLabel(text, base, unit))));
   const change = text => (unit === base ? text : convertSpokenLabel(text, base, unit));
   showAttribute(field, 'aria-label', change);
+  showAttribute(field, 'title', text => (unit === base ? text : convertText(text, spec, system)));
   showAttribute(field, 'placeholder', text => (unit === base ? text : convertLabel(text, base, unit) ?? convertText(text, spec, system, { bare: true })));
   [...(field.getAttribute('aria-describedby') || '').split(/\s+/).map(byId), ...hosts.filter(host => host.localName === 'label').flatMap(host => [...host.querySelectorAll('.field-hint')])]
     .filter(hint => hint && !hint.matches(DECLARED) && !hint.matches('[data-units-skip]'))
@@ -364,25 +375,25 @@ function cellAt(row, column) {
   return null;
 }
 
-/** The cells under a heading, without those that say or keep their own unit. */
-function columnCells(th) {
+/** The cells under a heading, without those that say or keep their own unit. `rows` are the ones to look at, all when left out. */
+function columnCells(th, rows = null) {
   const table = th.closest('table');
   if (!table) return [];
   const column = columnOf(th);
   const key = th.dataset.columnKey;
-  return [...table.querySelectorAll('tbody tr, tfoot tr')].filter(row => row.closest('table') === table)
+  return [...(rows || table.querySelectorAll('tbody tr, tfoot tr'))].filter(row => row.closest('table') === table)
     // Headings above a group of columns shift the count, so tables that name their columns go by the name.
     .map(row => (key ? [...row.children].find(item => item.dataset.columnKey === key) : cellAt(row, column)))
     .filter(cell => cell && !cell.hasAttribute('data-base-unit') && !cell.hasAttribute('data-units-skip'));
 }
 
-function convertColumn(th, base, other, system) {
+function convertColumn(th, base, other, system, rows = null) {
   const unit = shownUnit(base, system, other);
   const nodes = labelNodes(headingOf(th)).filter(node => convertLabel(baseTextOf(node), base, unit) !== null);
   // Cells with a unit of their own can be converted without the heading saying it.
   if (!th.closest('table')) return;
   const heading = nodes.length > 0;
-  columnCells(th).forEach(cell => {
+  columnCells(th, rows).forEach(cell => {
     const fields = cell.querySelectorAll(FIELDS);
     fields.forEach(field => { if (!field.dataset.baseUnit && !field.closest('[data-units-skip]') && !/^(checkbox|radio|button|hidden)$/.test(field.type)) convertField(field, base, other, th, system); });
     if (fields.length) return;
@@ -413,7 +424,8 @@ function showForSystem(root, system) {
   parts.forEach(part => { part.hidden = part.dataset.unitsOnly !== system; });
 }
 
-function applyTo(element, system) {
+/** `rows` are the changed rows of a heading's table, so that one cell of a long schedule doesn't bring all of it along. */
+function applyTo(element, system, rows = null) {
   if (isAsWritten(element, system)) return;
   untouched = false;
   if (element.dataset.sizeName !== undefined) nameSizes(element, system);
@@ -425,7 +437,7 @@ function applyTo(element, system) {
     return;
   }
   if (isField(element)) convertField(element, base, other, null, system);
-  else if (element.localName === 'th' && element.closest('thead')) convertColumn(element, base, other, system);
+  else if (element.localName === 'th' && element.closest('thead')) convertColumn(element, base, other, system, rows);
   else convertDeclaredText(element, base, other, system);
 }
 
@@ -486,6 +498,8 @@ function describeUse() {
 function handleMutations(records) {
   const system = getUnitSystem();
   const parts = new Set();
+  /** Tables with changed rows. null stands for the whole table. @type {Map<any, Set<any> | null>} */
+  const tables = new Map();
   for (const { target, addedNodes } of records) {
     const element = target.nodeType === 1 ? target : target.parentElement;
     if (!element?.isConnected) continue;
@@ -499,12 +513,20 @@ function handleMutations(records) {
       showForSystem(node, system);
       declaredIn(node).forEach(item => parts.add(item));
     });
-    element.closest('table')?.querySelectorAll('th[data-base-unit]').forEach(th => parts.add(th));
+    const table = element.closest('table');
+    if (!table) continue;
+    const row = element.closest('tbody tr, tfoot tr');
+    const rows = row ? [row] : element.localName === 'tbody' ? [...addedNodes].filter(node => node.localName === 'tr') : null;
+    if (!rows || tables.get(table) === null) tables.set(table, null);
+    else tables.set(table, new Set([...(tables.get(table) || []), ...rows]));
   }
-  if (!parts.size) return;
-  parts.forEach(element => {
-    try { applyTo(element, system); } catch (error) { console.warn('Units: this part keeps its unit.', error); }
-  });
+  const apply = (element, rows = null) => {
+    try { applyTo(element, system, rows); } catch (error) { console.warn('Units: this part keeps its unit.', error); }
+  };
+  let columns = 0;
+  tables.forEach((rows, table) => table.querySelectorAll('th[data-base-unit]').forEach(th => { columns += 1; if (!parts.has(th)) apply(th, rows); }));
+  if (!parts.size && !columns) return;
+  parts.forEach(element => apply(element));
   observer?.takeRecords?.();
   describeUse();
 }

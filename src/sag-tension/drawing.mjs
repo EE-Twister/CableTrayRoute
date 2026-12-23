@@ -79,7 +79,7 @@ export const lineSketch = {
     const parts = [
       states.length ? states.map((state, index) => h('g', {},
         h('path', { d: `M2 ${10 + index * 18} h26`, fill: 'none', ...LINES[state.key] }),
-        label(36, 14 + index * 18, fitText(`${words(state)}: ${feet(state.sagFt)} of sag`, width - 44), { bold: state.key === largest?.key })))
+        label(36, 14 + index * 18, fitText(`${words(state)}: ${feet(state.sagFt)} of sag`, width - 44, 13, state.key === largest?.key), { bold: state.key === largest?.key })))
         : label(0, 14, fitText('The sag shows when every value is in', width)),
       groundLine({ x1: 0, x2: width, y: ground }),
       [left, right].map(x => rect(x - 3, attach - 8, 6, ground - attach + 8, 'sk-metal')),

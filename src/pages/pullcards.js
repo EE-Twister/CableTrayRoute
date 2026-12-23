@@ -25,6 +25,7 @@ import { normalizeDeliverableArtifact } from '../../analysis/deliverableArtifact
 import { renderIsometricSvg } from '../utils/isometricSvg.js';
 import { showAlertModal } from '../components/modal.js';
 import { assumptionsWithRoutingLimits, pullEndsHtml, pullToShowFirst, pullRowsHtml, pullVerdictHtml, renderPullAnswer, showTension, withEstimatedWeights } from '../pull-cards/projectPulls.js';
+import { measureHtml } from '../units/unitLayer.mjs';
 import { mountTypedPull } from '../pull-cards/typedPull.js';
 import { routeResultTag } from '../../analysis/routeResults.mjs';
 
@@ -456,7 +457,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return `
       <div class="iso-facts">
         <span><strong>${summary.exactSegments || 0}/${summary.segmentCount || 0}</strong> coordinate segments</span>
-        <span><strong>${formatEngineeringValue(pull.max_sidewall_pressure)}</strong> lbf/ft highest sidewall pressure</span>
+        <span><strong>${measureHtml(pull.max_sidewall_pressure ?? NaN, 'lbf/ft', { digits: 0 })}</strong> highest sidewall pressure</span>
       </div>
       ${warnings ? `<ul class="iso-warning-list">${warnings}</ul>` : ''}`;
   }
@@ -514,8 +515,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const accessRows = accessRecords.map(record => `<tr>
       <td>${esc(record.cable)}</td>
       <td>${esc(record.label)}</td>
-      <td>${formatEngineeringValue(record.distanceFt)} ft</td>
-      <td>${esc(formatPoint(record.point))}</td>
+      <td data-base-unit="ft">${formatEngineeringValue(record.distanceFt)} ft</td>
+      <td data-base-unit="ft">${esc(formatPoint(record.point))}</td>
       <td>${esc(record.status)}</td>
       <td>${esc(record.source || 'Source missing')}</td>
       <td>${esc(record.notes || '')}</td>
@@ -528,7 +529,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <h3>3D Route</h3>
           <p class="field-hint">${visualModel.hasCoordinates ? 'Exact start/end coordinates from route data.' : 'Route steps are present, but exact segment coordinates are missing.'}</p>
         </div>
-        ${visualHtml}
+        <div data-units-text="ft lbf">${visualHtml}</div>
         <aside class="iso-inspector" data-units-text="lbf/ft lbf">${renderPullInspector(visualModel, pull)}</aside>
       </div>
       <div class="pull-card-tension"></div>
@@ -639,8 +640,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 <th scope="col">Type</th>
                 <th scope="col">Raceway ID</th>
                 <th scope="col" data-base-unit="ft">Length (ft)</th>
-                <th scope="col">Start XYZ (ft)</th>
-                <th scope="col">End XYZ (ft)</th>
+                <th scope="col" data-base-unit="ft">Start XYZ (ft)</th>
+                <th scope="col" data-base-unit="ft">End XYZ (ft)</th>
               </tr>
             </thead>
             <tbody>${routeRows}</tbody>

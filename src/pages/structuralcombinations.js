@@ -348,7 +348,10 @@ Ev = 0.2 × SDS × Wp = ±${r.seismicVertical_lbs_ft.toFixed(2)} lbs/ft</pre>
     mountChart(byId('combo-down'), down);
     mountChart(byId('combo-side'), side);
   }
-  onUnitsChange(() => { if (shown && document.getElementById('combo-down')) drawCharts(shown); });
+  onUnitsChange(() => {
+    updateHints();
+    if (shown && document.getElementById('combo-down')) drawCharts(shown);
+  });
 
   // ---------------------------------------------------------------- every tray of the project
 

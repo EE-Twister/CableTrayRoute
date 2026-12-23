@@ -3,6 +3,7 @@ import { mountProfileControl } from '../authProfileControl.js';
 import { observeMojibake, repairMojibakeDocument } from '../textEncoding.js';
 import { mountSiteHelp } from './siteHelp.js';
 import './tableBox.js';
+import './tabKeys.js';
 import './resultAutoSummary.js';
 import './commandPalette.js';
 import { buildLink, buildMenu, wireMenus } from './navMenu.js';

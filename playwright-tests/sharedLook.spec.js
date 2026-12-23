@@ -31,6 +31,16 @@ test.describe('at 500 px', () => {
     await expect.poll(() => box.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
   });
 
+  test('a drawing with a layout of its own scrolls and keeps its words readable', async ({ page }) => {
+    await open(page, 'conduitbend.html');
+    await page.locator('#example-btn').click();
+    const drawing = page.locator('#conduit-iso-canvas .iso-svg');
+    await expect(drawing).toBeVisible();
+    // The words are 12 px in the drawing's own units.
+    expect(await drawing.evaluate(svg => svg.getScreenCTM().a * 12)).toBeGreaterThanOrEqual(10.5);
+    expect(await sideways(page)).toBeLessThanOrEqual(1);
+  });
+
   test('the Equipment List search box keeps the height of one line', async ({ page }) => {
     await open(page, 'equipmentlist.html');
     await page.evaluate(() => document.querySelectorAll('[hidden]').forEach(element => { element.hidden = false; }));

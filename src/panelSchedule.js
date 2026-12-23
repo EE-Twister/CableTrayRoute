@@ -1517,6 +1517,7 @@ function createBranchDeviceIcon(detail, poleCount, startCircuit, system, phaseLa
     const height = baseY + 3;
     const svg = document.createElementNS(svgNS, "svg");
     svg.setAttribute("class", "panel-device-symbol-graphic panel-device-symbol--breaker");
+    svg.setAttribute("aria-hidden", "true");
     svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
     svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
     svg.dataset.poles = String(poles);
@@ -1567,6 +1568,7 @@ function createBranchDeviceIcon(detail, poleCount, startCircuit, system, phaseLa
     const bodyY = midY - bodyHeight / 2;
     const svg = document.createElementNS(svgNS, "svg");
     svg.setAttribute("class", "panel-device-symbol-graphic panel-device-symbol--fuse");
+    svg.setAttribute("aria-hidden", "true");
     svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
     svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
     svg.dataset.poles = String(fusePoles);

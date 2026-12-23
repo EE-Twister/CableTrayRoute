@@ -229,7 +229,7 @@
                 </label>
                 <input type="number" id="burial-depth" data-base-unit="ft" min="0.1" step="0.1"
                        value="1.5" required aria-describedby="burial-depth-hint">
-                <p id="burial-depth-hint" class="field-hint">
+                <p id="burial-depth-hint" class="field-hint" data-units-skip>
                   Depth of grid conductors below grade. IEEE 80 commonly uses about 0.5 m (1.5 ft).
                 </p>
               </div>
@@ -261,7 +261,7 @@
                 </label>
                 <input type="number" id="rod-length" data-base-unit="ft" min="0" step="0.1" disabled
                        value="10" aria-describedby="rod-length-hint">
-                <p id="rod-length-hint" class="field-hint">
+                <p id="rod-length-hint" class="field-hint" data-units-skip>
                   Length of rod in contact with soil. Common rods are 8 ft, 10 ft and 20 ft (2.4, 3 and 6 m). Longer rods lower the calculated voltages, so enter the length on the drawing.
                 </p>
               </div>
@@ -361,7 +361,7 @@
                 </label>
                 <input type="number" id="surface-hs" data-base-unit="in&gt;m" min="0" step="0.01"
                        value="0" aria-describedby="surface-hs-hint">
-                <p id="surface-hs-hint" class="field-hint">
+                <p id="surface-hs-hint" class="field-hint" data-units-skip>
                   Typical crushed stone layer: 4-6 in (0.1-0.2 m).
                 </p>
               </div>

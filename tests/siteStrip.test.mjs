@@ -63,6 +63,18 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'typing in a field reads its notice aloud once, not on every key'() {
+    const page = await open('windload', { project: 'Plant', before: data => data.updateSiteData({ windSpeedMph: 115, windExposure: 'C', windKzt: 1 }, { from: 'Entered' }) });
+    page.type('wind-speed', '1');
+    const notice = strip(page).querySelector('.site-strip__notice');
+    assert.match(text(notice), /other values than the site data \(.*115 mph\)/);
+    page.type('wind-speed', '12');
+    page.type('wind-speed', '120');
+    assert.equal(strip(page).querySelector('.site-strip__notice'), notice, 'the same line stays');
+    page.type('wind-speed', '115');
+    assert.equal(strip(page).querySelector('.site-strip__notice'), null);
+  },
+
   async 'wind load is kept in the project and in the report'() {
     const page = await open('windload', { project: 'Plant', before: data => data.updateSiteData({ windSpeedMph: 115, windExposure: 'C', windKzt: 1 }, { from: 'Entered' }) });
     await press(page, 'calc-btn');

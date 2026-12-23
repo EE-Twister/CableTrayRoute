@@ -18,6 +18,7 @@
 import { getSiteData, hasNamedProjectContext, on, off, updateSiteData, STORAGE_KEYS, getProjectMeta, getDuctbanks, getOneLine } from '../../dataStore.mjs';
 import { editSiteData, normalizeSiteData, siteValue } from '../../analysis/siteData.mjs';
 import { readSiteValue, siteDataSuggestions, siteField, siteValueProblem } from '../../analysis/siteDataFields.mjs';
+import { getUnitSystem } from '../../units.js';
 import { formatMeasure, inUnits, onUnitsChange } from '../units/unitLayer.mjs';
 import { createValueSourceTag, showValueSource } from './valueSourceTag.js';
 
@@ -88,6 +89,7 @@ export function mountSiteDataStrip({ before = null, container = null, fields = {
   let applying = false;
   let pageRecord = normalizeSiteData(null);
   let open = false;
+  let noticesFor = '';
 
   const inProject = () => hasNamedProjectContext();
   const record = () => (inProject() ? getSiteData() : pageRecord);
@@ -166,8 +168,17 @@ export function mountSiteDataStrip({ before = null, container = null, fields = {
     notices.append(line);
   }
 
+  /** One message about what was just pressed. It goes with the next change. */
+  function say(text) { notice(text); noticesFor = ''; }
+
+  /** The notices are read aloud, so they are written again only when what they say or save has changed. */
   function drawNotices(values) {
+    const now = JSON.stringify([values.map(({ key, state, detail }) => [key, state, state === 'project' ? detail : '', projectValue(key).value]), inProject(), getUnitSystem()]);
+    if (now === noticesFor) return;
+    noticesFor = now;
+    const hadFocus = notices.contains(document.activeElement);
     notices.replaceChildren();
+    if (hadFocus) edit.focus?.();
     const project = inProject();
     const named = list => list.map(value => siteField(value.key).short).join(', ');
     const differing = values.filter(value => elementOf(value.key) && ['typed', 'study'].includes(value.state) && projectValue(value.key).value !== null
@@ -281,8 +292,8 @@ export function mountSiteDataStrip({ before = null, container = null, fields = {
   function saveFromFields(list) {
     const patch = Object.assign({}, ...list.map(key => specs[key].save?.(elementOf(key).value) || { [key]: elementOf(key).value }));
     const problem = Object.entries(patch).map(([key, value]) => siteValueProblem(key, value)).find(Boolean);
-    if (problem) { draw(); notice(problem); return; }
-    if (!store(patch, document.querySelector('h1')?.textContent.trim() || 'Entered')) { draw(); notice('This browser could not store the site data. It may be out of space.'); return; }
+    if (problem) { draw(); say(problem); return; }
+    if (!store(patch, document.querySelector('h1')?.textContent.trim() || 'Entered')) { draw(); say('This browser could not store the site data. It may be out of space.'); return; }
     list.forEach(key => typed.delete(key));
     draw();
   }
@@ -302,7 +313,7 @@ export function mountSiteDataStrip({ before = null, container = null, fields = {
     const doubtful = new Set(Object.entries(record().values).filter(([, entry]) => entry.check).map(([key]) => key));
     const patch = Object.fromEntries(inputs.filter(input => input.value !== input.dataset.stored || (doubtful.has(input.name) && input.value !== '')).map(input => [input.name, input.value]));
     if (Object.keys(patch).length && !store(patch, 'Entered')) {
-      notice('This browser could not store the site data. It may be out of space.');
+      say('This browser could not store the site data. It may be out of space.');
       return;
     }
     keys.filter(key => key in patch || (key === 'windSpeedMph' && 'windSpeedBasis' in patch)).forEach(key => typed.delete(key));

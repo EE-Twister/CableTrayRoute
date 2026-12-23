@@ -2,7 +2,7 @@
 import { withUnit } from '../../analysis/answerModel.mjs';
 import { inches } from '../../analysis/answers/directBurialAnswer.mjs';
 import { cableSection, conductorRow, dimension, groundLine, part, trefoil } from '../components/sketchParts.mjs';
-import { circle, label, path, rect } from '../components/svgKit.mjs';
+import { circle, label, path, rect, textWidth } from '../components/svgKit.mjs';
 import { escapeHtml } from '../htmlUtils.mjs';
 import { measureHtml, unitLabel } from '../units/unitLayer.mjs';
 import { clamp } from './cablePlace.mjs';
@@ -41,10 +41,11 @@ export const trenchSketch = {
     const trenchIn = known ? found.widthIn : bankIn + 6;
     const coverIn = clamp(cover.num(24), 1, 400);
     const deepIn = known ? Math.max(found.depthIn, coverIn + od) : coverIn + 3 * od + 3;
-    const scale = Math.min((width - 120) / trenchIn, 210 / deepIn);
+    // The cover stands left of the trench, and "609.6 mm" is wider than "24 in".
+    const x = Math.max(82, Math.ceil(textWidth(cover.text)) + 24);
+    const scale = Math.min((width - x - 38) / trenchIn, 210 / deepIn);
     const [wide, deep] = [Math.max(30, trenchIn * scale), Math.max(50, deepIn * scale)];
     const top = 34;
-    const x = 82;
     const right = x + wide;
     const r = (od / 2) * scale;
     const coverY = top + coverIn * scale;
@@ -75,7 +76,7 @@ export const trenchSketch = {
         known ? label(x + wide / 2, below + 29, `${shortMeasure(found.widthIn, 'in')} wide`, { anchor: 'middle', halo: true }) : null,
         part('circuits', label(x - 60, 14, known ? `${count} × ${found.size}${found.spacingIn ? `, ${shortMeasure(found.spacingIn, 'in')} apart` : ', touching'}` : 'Not calculated yet', { bold: true })),
         part('soil', label(x - 60, below + 54, `Soil ${soil.text}`, {})),
-        part('warmth', label(x + 44, below + 54, `at ${warmth.text}`, {})),
+        part('warmth', label(Math.max(x + 44, x - 50 + textWidth(`Soil ${soil.text}`)), below + 54, `at ${warmth.text}`, {})),
       ],
     };
   },

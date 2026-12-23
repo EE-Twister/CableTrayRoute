@@ -82,6 +82,21 @@ table.is-first-column-pinned > thead > tr > :first-child:not([colspan]) {
     color: var(--chart-text);
 }
 
+/* Drawings that are laid out for one width shrink like a photo, words and all. In a narrow window they stop at a width
+   where the words are still about 11 px, and scroll in their own place. */
+@media screen and (max-width: 760px) {
+    main :has(> :is(.iso-svg, .heattrace-overview-visual, .heattrace-routing-visual, .heattrace-chart-svg, .lp-protection-preview, .battery-rack-svg)),
+    #cp-profile-chart-root {
+        max-width: 100%;
+        overflow-x: auto;
+    }
+    main :is(.heattrace-overview-visual, .heattrace-chart-svg, .lp-protection-preview) { min-width: 44rem; }
+    main .iso-svg { min-width: 50rem; }
+    main .battery-rack-svg { min-width: 56rem; }
+    #cp-profile-chart-root > svg { min-width: 53rem; }
+    main .heattrace-routing-visual { min-width: 60rem; }
+}
+
 /* ---- Toolbars in a narrow page ---- */
 @container main-content (max-width: 560px) {
     .loadlist-toolbar,

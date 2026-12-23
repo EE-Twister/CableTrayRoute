@@ -106,8 +106,15 @@ export function answerStripHtml(answer, { heading = 'h2' } = {}) {
  */
 export function renderAnswer(host, answer, { heading, onAction } = {}) {
   if (!host) return;
+  // A next step often draws the answer again. The one who pressed it by keyboard stays here, and not at the top of the page.
+  const focused = /** @type {any} */ (globalThis.document?.activeElement);
+  const pressed = focused && focused !== host && host.contains?.(focused) ? focused.dataset?.answerAction || ' ' : '';
   host.innerHTML = answer ? answerStripHtml(answer, { heading }) : '';
   if (onAction) {
     host.querySelectorAll('[data-answer-action]').forEach(button => button.addEventListener('click', () => onAction(button.dataset.answerAction)));
   }
+  if (!pressed || !answer) return;
+  const again = [...host.querySelectorAll('[data-answer-action]')].find(button => button.dataset.answerAction === pressed) || host.querySelector('.answer__headline');
+  if (again?.matches('.answer__headline')) again.setAttribute('tabindex', '-1');
+  again?.focus({ preventScroll: true });
 }

@@ -64,6 +64,8 @@ export function trayEndView(box, { height, trayWidth, roof = null, wind = null, 
   const covered = Boolean(cover && cover.value && cover.value !== 'none');
   const tray = traySection({ x: left, y: trayTop, width: trayPx, depth, cover: covered, fill });
   const onRoof = roof && share >= 1;
+  // Beside a tray on a post the wind's words end where those of its width begin.
+  const windRoom = roof ? left - box.x + 10 : Math.min(left - box.x + 60, center - box.x - 6 - (trayWidth ? textWidth(fitText(trayWidth.text, trayPx + 26)) / 2 : 0));
   return h('g', {},
     heading(box, title),
     roof ? h('g', {},
@@ -81,7 +83,7 @@ export function trayEndView(box, { height, trayWidth, roof = null, wind = null, 
     wind ? part(wind.key,
       ...[-9, 9].map(shift => path(`M${box.x} ${bottom - depth / 2 + shift} h${left - box.x - 38}`, 'sk-thin')),
       arrow({ x1: box.x, y1: bottom - depth / 2, x2: left - 12, y2: bottom - depth / 2 }),
-      label(box.x, bottom - depth / 2 - 16, fitText(`Wind ${wind.text}`, left - box.x + (roof ? 10 : 60)), { halo: true }),
+      label(box.x, bottom - depth / 2 - 16, fitText(`Wind ${wind.text}`, windRoom), { halo: true }),
       windForce ? label(box.x, bottom - depth / 2 + 26, fitText(windForce, left - box.x - 4), { bold: true, halo: true }) : null) : null,
     shake ? part(shake.key,
       line(center - 34, ground + 18, center + 34, ground + 18, 'sk-force-line'),

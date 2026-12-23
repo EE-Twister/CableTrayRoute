@@ -8,7 +8,7 @@ import { MiniDocument, MiniEvent } from './helpers/miniDom.mjs';
 import { defaultValue, firstKnown, missingValue, projectValue, studyValue, typedValue, valueTagText } from '../analysis/valueRecord.mjs';
 
 globalThis.Event = MiniEvent;
-const { linkFieldsToProject, showValueSource } = await import('../src/components/valueSourceTag.js');
+const { linkFieldsToProject, removeValueSource, showValueSource } = await import('../src/components/valueSourceTag.js');
 const { applyLinkedValue, bindProjectField, renderProjectInputPanel } = await import('../src/components/projectInputBinding.js');
 
 function page(html) {
@@ -131,4 +131,16 @@ it('a value typed with nothing in the project names no source for it', () => {
   assert.equal(words($('hours')), 'Typed here');
   assert.doesNotMatch(tagOf($('hours')).textContent, /Project metadata/);
   assert.match(tagOf($('kw')).textContent, /project's value comes from Load List/);
+});
+
+it('takes the tag and its description off a field, and leaves the hint', () => {
+  const $ = page('<label>A <input id="a" value="1" aria-describedby="hint"></label><p id="hint">Hint</p><label>B <input id="b"></label>');
+  ['a', 'b'].forEach(id => { showValueSource($(id), typedValue(1, '')); removeValueSource($(id)); });
+  assert.deepEqual([$('a').getAttribute('aria-describedby'), $('b').getAttribute('aria-describedby')], ['hint', null]);
+});
+
+it('names a field by its label and not by the help inside it', () => {
+  const $ = page('<label>Earth (°F) <span class="help-icon">?<span class="tooltip">Usually 50 to 80 °F.</span></span> <input id="a" value="68"></label>');
+  showValueSource($('a'), typedValue(68, '°F'));
+  assert.equal($('a').getAttribute('aria-label'), 'Earth (°F)');
 });

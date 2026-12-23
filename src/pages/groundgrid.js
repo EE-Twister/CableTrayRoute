@@ -126,6 +126,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const svgWidth = 520;
   const svgHeight = 360;
   let latestAnalysisResult = null;
+  /** The last result, when it belongs to the grid of the first tab and not to the outline of the second. */
+  const rectangularResult = () => (latestAnalysisResult?.isIrregular ? null : latestAnalysisResult);
   let latestRunContext = null;
   let latestRunProvenance = null;
   let runSequence = 0;
@@ -362,8 +364,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const MAX_RES = 600;
       const cols = Math.max(MIN_RES, Math.min(MAX_RES, (params.ny - 1) * CELLS_PER_MESH));
       const rows = Math.max(MIN_RES, Math.min(MAX_RES, (params.nx - 1) * CELLS_PER_MESH));
-      const latestMetrics = getGroundGridSafetyMetrics(latestAnalysisResult);
-      const share = latestMetrics.hasAnalysis ? shownCheck(latestAnalysisResult, chosenCheck()).share : 0.55;
+      const latestMetrics = getGroundGridSafetyMetrics(rectangularResult());
+      const share = latestMetrics.hasAnalysis ? shownCheck(rectangularResult(), chosenCheck()).share : 0.55;
 
       const canvas = document.createElement('canvas');
       canvas.width = cols;
@@ -466,13 +468,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (showStepOverlay) {
       legend.appendChild(makeSvg('rect', { x: 28, y: 68, width: 30, height: 10, class: 'grid-step-overlay-legend' }));
       const overlayText = makeSvg('text', { x: 65, y: 76, class: 'grid-legend-text' });
-      overlayText.textContent = latestAnalysisResult ? shownCheck(latestAnalysisResult, chosenCheck()).name : 'Pattern, not worked out yet';
+      overlayText.textContent = rectangularResult() ? shownCheck(rectangularResult(), chosenCheck()).name : 'Pattern, not worked out yet';
       legend.appendChild(overlayText);
     }
     svgEl.appendChild(legend);
-    if (showStepOverlay && latestAnalysisResult) {
+    if (showStepOverlay && rectangularResult()) {
       const scale = makeSvg('g');
-      scale.innerHTML = toMarkup(voltageScaleNode(shownCheck(latestAnalysisResult, chosenCheck()), { x: svgWidth - 210, y: 14 }));
+      scale.innerHTML = toMarkup(voltageScaleNode(shownCheck(rectangularResult(), chosenCheck()), { x: svgWidth - 210, y: 14 }));
       svgEl.appendChild(scale);
     }
   }
@@ -554,7 +556,7 @@ document.addEventListener('DOMContentLoaded', () => {
       + (params.hasRods && params.rodLayout.axisSpacingX > 0 ? ` • Rod spacing x ≈ ${formatFeet(params.rodLayout.axisSpacingX, 1)}` : '')
       + (params.hasRods && params.rodLayout.axisSpacingY > 0 ? ` • Rod spacing y ≈ ${formatFeet(params.rodLayout.axisSpacingY, 1)}` : '');
     const showStepOverlay = document.getElementById('show-step-overlay')?.checked ?? false;
-    const metrics = getGroundGridSafetyMetrics(latestAnalysisResult);
+    const metrics = getGroundGridSafetyMetrics(rectangularResult());
     const overlaySafety = metrics.hasAnalysis
       ? ''
       : ' • The colors show only a pattern until the analysis runs';
@@ -568,7 +570,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (stepOverlayHint) {
       stepOverlayHint.textContent = metrics.hasAnalysis
-        ? `The colors show the ${shownCheck(latestAnalysisResult, chosenCheck()).name.toLowerCase()}. Touch is at ${formatRatio(metrics.touchRatio)} of its limit and step at ${formatRatio(metrics.stepRatio)}. Where in the grid it is high is an estimate from the spacing.`
+        ? `The colors show the ${shownCheck(rectangularResult(), chosenCheck()).name.toLowerCase()}. Touch is at ${formatRatio(metrics.touchRatio)} of its limit and step at ${formatRatio(metrics.stepRatio)}. Where in the grid it is high is an estimate from the spacing.`
         : 'The colors show where the voltage tends to be high. Analyze the grid to see how high.';
     }
     updateRodLayoutHint();
@@ -731,7 +733,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // The result belongs to the same grid in either unit, so it stays.
   onUnitsChange(() => {
     showActiveUnits();
-    renderSafetyDashboard(latestAnalysisResult);
+    renderSafetyDashboard(rectangularResult());
     renderGridPreview();
   });
 

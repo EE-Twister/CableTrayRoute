@@ -871,7 +871,7 @@ bootstrapPage({
   applyCpFormValues(form, savedDraft);
   if (saved || savedDraft?.values) site.restored();
   const field = (id, label, unit, options) => measured(`#${id}`, label, unit, { min: 0.01, ...options });
-  createInputSketch({
+  const cpSketch = createInputSketch({
     host: document.getElementById('cp-sketch'),
     title: 'The structure and its anodes',
     fields: {
@@ -1274,6 +1274,7 @@ bootstrapPage({
   setResultsStaleState(Boolean(lastCalculatedFingerprint && currentInputFingerprint() !== lastCalculatedFingerprint));
 
   onUnitsChange(() => {
+    cpSketch.refresh();
     cpLayoutCanvasController?.syncFromInputs();
     const shown = resultsDiv.querySelector('.results-panel') && normalizeSavedStudy(getStudies().cathodicProtection);
     if (!shown) return;

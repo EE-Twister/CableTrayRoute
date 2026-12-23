@@ -539,7 +539,8 @@ document.addEventListener('DOMContentLoaded', () => {
       desc: 'Isometric layout of conduit runs, bend stations, and pull-box coordinates.'
     });
     const summary = latestVisualModel.summary;
-    isoSummary.textContent = `${summary.runs} run${summary.runs === 1 ? '' : 's'}, ${summary.bends} bend${summary.bends === 1 ? '' : 's'}, ${summary.pullBoxes} pull point${summary.pullBoxes === 1 ? '' : 's'} shown from physical layout fields.`;
+    const counts = `${summary.runs} run${summary.runs === 1 ? '' : 's'}, ${summary.bends} bend${summary.bends === 1 ? '' : 's'}, ${summary.pullBoxes} pull point${summary.pullBoxes === 1 ? '' : 's'} shown from physical layout fields.`;
+    if (isoSummary.textContent !== counts) isoSummary.textContent = counts;
     isoStatus.innerHTML = latestVisualModel.summary.hasWarnings
       ? '<span class="fill-badge fill-warn">Review layout warnings</span>'
       : '<span class="fill-badge fill-ok">Layout aligned</span>';

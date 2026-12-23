@@ -2,7 +2,7 @@
 import { FREQUENCY_RIDE_THROUGH, VOLTAGE_RIDE_THROUGH } from '../../analysis/derInterconnect.mjs';
 import { tidyNumber } from '../../analysis/answerModel.mjs';
 import { part } from '../components/sketchParts.mjs';
-import { h, label, line, rect } from '../components/svgKit.mjs';
+import { h, label, line, rect, textWidth } from '../components/svgKit.mjs';
 
 export const title = 'What the unit must stay on through, and your settings';
 export const fields = {
@@ -32,7 +32,8 @@ function row({ name, unit, y, width, needed, low, high, lowField, highField, fro
       line(lowX, y + 40, highX, y + 40, 'sk-line'),
       part(lowField, line(lowX, y + 32, lowX, y + 76, 'sk-line'), label(Math.min(Math.max(lowX, 34), width / 2 - 36), y + 26, low.number === null ? '?' : text(low.number), { anchor: 'middle' })),
       part(highField, line(highX, y + 32, highX, y + 76, 'sk-line'), label(Math.max(Math.min(highX, width - 34), width / 2 + 36), y + 26, high.number === null ? '?' : text(high.number), { anchor: 'middle' })),
-      label(width / 2, y + 26, 'yours', { anchor: 'middle', className: 'sk-text--muted' }),
+      // Between the two numbers, and left out when a wrong entry is long enough to reach it.
+      [low, high].some(value => textWidth(value.number === null ? '?' : text(value.number)) > 30) ? null : label(width / 2, y + 26, 'yours', { anchor: 'middle', className: 'sk-text--muted' }),
     ],
   };
 }
