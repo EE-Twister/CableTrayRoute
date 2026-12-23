@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseColor, splitTop } from './cssContrast.mjs';
+import { contrast, parseColor, splitTop } from './cssContrast.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LAYERS = ['tokens', 'base', 'layout', 'components', 'pages', 'utilities', 'overrides'];
@@ -259,6 +259,7 @@ export class PageColors {
     const set = (name, value, rule, important) => {
       values.set(name, { value, rule, important });
       if (name === 'background') values.set('background-color', { value, rule, important, short: true });
+      if (name === 'border') values.set('border-color', { value, rule, important });
       if (name === 'overflow') ['overflow-x', 'overflow-y'].forEach(side => values.set(side, { value, rule, important }));
     };
     const inline = pseudo ? [] : this.inline(el);
@@ -400,6 +401,16 @@ export class PageColors {
     }
     const color = splitTop(text, ' ').map(part => this.color(part, tokens, answer)).find(Boolean);
     return [color || [0, 0, 0, 0]];
+  }
+
+  /** How well the edge of a control is seen: its border, or its own fill, against what is around it. */
+  edge(el) {
+    const { own, tokens } = this.style(el);
+    const [around, inside] = [this.seen(el.parentElement)[0]?.under, this.seen(el)[0]?.under];
+    const text = own.get('border-color')?.value;
+    if (!around || !inside || !text) return Infinity; // The browser's own border can be seen.
+    const line = /^(0|none)\b/.test(text) ? null : splitTop(text, ' ').map(part => this.color(part, tokens, this.style(el))).find(Boolean);
+    return Math.max(line ? contrast(over(line, around), around) : 1, contrast(inside, around));
   }
 
   /**

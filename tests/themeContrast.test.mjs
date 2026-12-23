@@ -9,6 +9,7 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { appRules, contrast, inTheme, over, pageRules, parseColor, themesOf, themeTokens, tokensFor } from '../scripts/cssContrast.mjs';
 
 const TEXT = 4.5;
@@ -67,6 +68,17 @@ for (const [theme, tokens] of Object.entries(THEMES)) {
     });
   });
 }
+
+describe('text on the time-current chart', () => {
+  it('is never in the color of its curve', () => {
+    // The names of motor starts and inrush points took the curve's color: orange (#ff7f0e) on the white card is
+    // 2.53:1 (luminance 0.365: 1.05 / 0.415). In the dark theme they also kept a white outline.
+    const chart = fs.readFileSync(new URL('../analysis/tcc/chartRenderer.mjs', import.meta.url), 'utf8');
+    const labels = [...chart.matchAll(/append\('text'\)[^;]*;/g)].map(([code]) => code);
+    assert.ok(labels.length > 8);
+    assert.deepEqual(labels.filter(code => /entry\.color|'#fff/.test(code)), []);
+  });
+});
 
 describe('tokens made from other tokens', () => {
   it('change with the theme', () => {

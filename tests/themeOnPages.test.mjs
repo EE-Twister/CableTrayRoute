@@ -53,6 +53,17 @@ function low(document, html, elements, { states = [], drawings = true } = {}) {
   return [...found];
 }
 
+/** Fields whose edge is under 3:1 (WCAG 1.4.11). A field without a border may stand in a frame of its own label. */
+function faintEdges(document, html, elements) {
+  const rules = pageCss(html);
+  return Object.keys(THEMES).flatMap(theme => {
+    const view = new PageColors(document, rules, theme);
+    return elements.filter(element => TYPED.test(element.localName) && !PLAIN_INPUT.test(element.type) && !element.closest('[disabled], .visually-hidden, .sr-only'))
+      .map(element => [element, Math.max(view.edge(element), element.parentElement.localName === 'label' && /^0/.test(view.own(element).get('border')?.value) ? view.edge(element.parentElement) : 0)])
+      .filter(([, ratio]) => ratio < 3).map(([element, ratio]) => `${theme} ${ratio.toFixed(2)}: edge of ${element.localName}#${element.id}.${element.className}`);
+  });
+}
+
 const pages = fs.readdirSync(root).filter(file => file.endsWith('.html') && file !== 'oidc-relay.html').map(file => ({ name: file.slice(0, -5), html: read(file) }));
 const bundles = Object.fromEntries([...read('rollup.config.cjs').matchAll(/\b(\w+): '([^']+\.m?js)'/g)].map(([, name, script]) => [name, script]));
 
@@ -60,7 +71,7 @@ describe('text on the pages', () => {
   it('can be read in every theme', () => {
     const problems = pages.flatMap(({ name, html }) => {
       const document = new MiniDocument(html);
-      return low(document, html, under(document.querySelector('main') || document.body)).map(text => `${name}: ${text}`);
+      return [...low(document, html, under(document.querySelector('main') || document.body)), ...faintEdges(document, html, under(document.body))].map(text => `${name}: ${text}`);
     });
     assert.deepEqual(problems, []);
   });
@@ -95,7 +106,7 @@ describe('text in the HTML that scripts write', () => {
         }
       }
       // The words of a drawing lie on the sheet that another part of the script draws.
-      return low(document, html, under(area), { drawings: false }).map(text => `${name}: ${text}`);
+      return [...low(document, html, under(area), { drawings: false }), ...new Set(faintEdges(document, html, under(area)))].map(text => `${name}: ${text}`);
     });
     assert.deepEqual(problems, []);
   });
