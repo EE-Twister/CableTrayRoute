@@ -694,6 +694,10 @@ function checkAmpacity(cables, trayCableMap, track, currents) {
     const designCurrent = entered ?? onFile?.amps ?? null;
     const parallelLabel = parallelCount > 1 ? ` (${parallelCount} × ${ratedAmpacity} A)` : '';
     const adjusted = factor < 1.0;
+    // The Cable Schedule caps the same cable at its terminals, so the two figures differ. Each says what it rests on.
+    const basis = parseFloat(cable.ampacity)
+      ? `${ratedAmpacity} A is the ampacity entered for the cable.`
+      : `${ratedAmpacity} A is from the ${BASELINE_AMPACITY_TEMP_C} °C column of NEC Table 310.16. The Cable Schedule can show less, because it also applies the limit of the terminals (NEC 110.14(C)).`;
 
     const trayIds = cableTrayMap.get(name) ?? [];
     for (const trayId of trayIds) {
@@ -725,9 +729,9 @@ function checkAmpacity(cables, trayCableMap, track, currents) {
             `${adjusted ? ` × ${factor} adjustment` : ''}).`,
           detail: adjusted
             ? `${cccCount} current-carrying conductors in cable → Table 310.15(C)(1) factor ${factor} ` +
-              `(NEC 392.80(A)(1)(a)); cable routed in tray "${trayId}".`
+              `(NEC 392.80(A)(1)(a)); cable routed in tray "${trayId}". ${basis}`
             : `${cccCount} current-carrying conductors in cable; NEC 392.80(A)(1)(a) applies no ` +
-              `Table 310.15(C)(1) adjustment to cables with three or fewer. Cable routed in tray "${trayId}".`,
+              `Table 310.15(C)(1) adjustment to cables with three or fewer. Cable routed in tray "${trayId}". ${basis}`,
           reference: AMPACITY_REFERENCE,
           remediation:
             `Upgrade the conductor to the next larger standard size, increase the number of parallel sets (NEC 310.10(H)), ` +
@@ -746,7 +750,7 @@ function checkAmpacity(cables, trayCableMap, track, currents) {
             `${aggregateAmpacity} A aggregate${parallelLabel} → ${adjustedAmpacity.toFixed(1)} A.`,
           detail:
             'The Conductors field is counted as current-carrying; a neutral that carries only the unbalanced ' +
-            'current (NEC 310.15(E)) need not be counted, and equipment grounding conductors are recorded separately.',
+            'current (NEC 310.15(E)) need not be counted, and equipment grounding conductors are recorded separately. ' + basis,
           reference: AMPACITY_REFERENCE,
           remediation:
             'No action required if the adjusted ampacity remains above the design current. Cables with three or ' +

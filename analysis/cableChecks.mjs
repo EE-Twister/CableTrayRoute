@@ -168,6 +168,7 @@ export function describeCableChecks(checked, undersized = [], noLoadFlow = '') {
       ...(undersized.length ? [`Marked sizes: ${undersized.slice(0, 5).map(({ tag, text }) => `${tag}, ${text}`).join('; ')}${undersized.length > 5 ? `; and ${undersized.length - 5} more` : ''}.`] : []),
       ...(summed ? [`${countOf(summed, 'cables')} ${summed === 1 ? 'has' : 'have'} no load of ${summed === 1 ? 'its' : 'their'} own, so the loads fed through ${summed === 1 ? 'it' : 'them'} were added up at full load, without demand factors and spread evenly over the phases. Enter the Est Load to use another current.`] : []),
       ...(assumed ? [`${countOf(assumed, 'cables')} ${assumed === 1 ? 'has' : 'have'} an assumed length, because the ends had no coordinates. Enter the measured length.`] : []),
+      ...(done.length ? ['The ampacity here is NEC Table 310.16 corrected for the ambient and the number of conductors, and no more than the terminals allow: the 60 °C column for a circuit up to 100 A and 75 °C above that, where no terminal rating is entered (NEC 110.14(C)). Load Flow and the Design Rule Checker start from the 75 °C column, so they can show more for the same cable.'] : []),
     ],
   };
 }

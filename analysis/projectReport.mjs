@@ -1479,6 +1479,14 @@ export function buildBessHazardSection(studies = {}, approvals = {}) {
 /** "minArcDurationS" reads "min arc duration s": a record's own names in words, for a line in the report. */
 const spokenKey = key => String(key).replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_.]+/g, ' ').toLowerCase();
 
+const UNIT_ENDINGS = /** @type {Record<string, string>} */ ({ Ft: 'ft', In: 'in', Lbf: 'lbf', LbfFt: 'lbf/ft', Kw: 'kW', Kva: 'kVA', Pct: '%', M: 'm', Mm: 'mm', Lbs: 'lb', A: 'A', V: 'V' });
+/** The heading of a column that has none of its own: "maxTensionLbf" reads "Max tension (lbf)". @param {string} key */
+export function fieldHeading(key) {
+  const [, name, unit] = /^(.*[a-z0-9])(LbfFt|Ft|In|Lbf|Kw|Kva|Pct|Mm|Lbs|M|A|V)$/.exec(key) || [null, key, ''];
+  const words = spokenKey(name);
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}${unit ? ` (${UNIT_ENDINGS[unit]})` : ''}`;
+}
+
 /** A saved record as words in place of program text. Empty entries are left out. @param {any} value @returns {string} */
 export function plainWords(value) {
   if (value === null || value === undefined || value === '') return '';
@@ -2032,7 +2040,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     const columns = section.pageHeaders || section.headers;
     const headers = Array.isArray(columns) && columns.length
       ? columns
-      : (rows.length ? Object.keys(rows[0]).map(field => ({ key: field, label: field })) : []);
+      : (rows.length ? Object.keys(rows[0]).map(field => ({ key: field, label: fieldHeading(field) })) : []);
     html += `
 <section class="report-section" id="rpt-${esc(key)}">
   <h2>${esc(section.title || key)}</h2>

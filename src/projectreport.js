@@ -25,7 +25,7 @@ import { siteValue } from '../analysis/siteData.mjs';
 import { siteValueProblem } from '../analysis/siteDataFields.mjs';
 import { buildArtifactRegisterRows, normalizeDeliverableArtifact } from '../analysis/deliverableArtifacts.mjs';
 import { renderProjectInputPanel } from './components/projectInputBinding.js';
-import { conduitFacts, trayFacts } from '../analysis/scheduleFacts.mjs';
+import { equipmentScheduleSection, loadScheduleSection, racewayScheduleSection } from '../analysis/reportScheduleSections.mjs';
 import { buildDesignBasisReview } from '../analysis/designBasis.mjs';
 import { buildDeliverableReadinessDiagnostics } from '../analysis/deliverableWorkflow.mjs';
 import { normalizeRouteResultState } from '../analysis/routeResults.mjs';
@@ -283,9 +283,9 @@ function buildDesignBasisAssumptionText(review) {
     ...review.assumptions.map(item => `- ${item.label}: ${item.detail}`)
   ];
   if (review.gates.length) {
-    lines.push('Review Gates:');
+    lines.push('Points to review:');
     review.gates.forEach(gate => {
-      lines.push(`- [${gate.status}] ${gate.label}: ${gate.detail}`);
+      lines.push(`- ${gate.label}: ${gate.detail} ${gate.status === 'reviewed' ? 'Marked as reviewed.' : 'Still open.'}`);
     });
   }
   return lines.join('\n');
@@ -401,20 +401,6 @@ function sectionRows(value) {
 }
 
 function constructionSectionData(projectData) {
-  const racewayRows = [
-    ...projectData.trays.map(row => ({ kind: 'Tray', ...trayFacts(row) })),
-    ...projectData.conduits.map(row => ({ kind: 'Conduit', ...conduitFacts(row) })),
-    ...projectData.ductbanks.map(row => ({
-      kind: 'Ductbank',
-      id: firstValue(row, ['ductbank_id', 'id', 'tag']),
-      type: firstValue(row, ['type', 'configuration']),
-      size: firstValue(row, ['size', 'dimensions']),
-      material: firstValue(row, ['material']),
-      from: firstValue(row, ['from', 'start']),
-      to: firstValue(row, ['to', 'end']),
-      lengthFt: firstValue(row, ['length', 'length_ft']),
-    })),
-  ];
   const pullRows = sectionRows(projectData.pullPlans);
   const outdatedPulls = countPullsWithoutWeightCorrection(projectData.pullPlans);
   const routeState = normalizeRouteResultState(projectData.routeResults || {}, { cables: projectData.cables });
@@ -466,35 +452,9 @@ function constructionSectionData(projectData) {
     };
   });
   return {
-    equipment: {
-      key: 'equipment',
-      title: 'Equipment Schedule',
-      rows: projectData.equipment.map(row => ({
-        tag: firstValue(row, ['tag', 'equipment_tag', 'id']),
-        type: firstValue(row, ['type', 'subtype', 'category']),
-        description: firstValue(row, ['description', 'label', 'name']),
-        voltage: firstValue(row, ['voltage', 'voltage_v', 'voltage_kv']),
-        rating: firstValue(row, ['rating', 'rating_kw', 'rating_kva']),
-        location: firstValue(row, ['location', 'area']),
-      })),
-    },
-    loads: {
-      key: 'loads',
-      title: 'Load Schedule',
-      rows: projectData.loads.map(row => ({
-        tag: firstValue(row, ['tag', 'load_tag', 'id']),
-        description: firstValue(row, ['description', 'name', 'label']),
-        source: firstValue(row, ['source', 'source_tag', 'panel']),
-        kW: firstValue(row, ['kw', 'load_kw', 'connected_kw']),
-        kVA: firstValue(row, ['kva', 'load_kva']),
-        demand: firstValue(row, ['demand_factor', 'demandFactor']),
-      })),
-    },
-    raceways: {
-      key: 'raceways',
-      title: 'Raceway Schedule',
-      rows: racewayRows,
-    },
+    equipment: equipmentScheduleSection(projectData.equipment),
+    loads: loadScheduleSection(projectData.loads),
+    raceways: racewayScheduleSection(projectData),
     routing: {
       key: 'routing',
       title: 'Routing Summary',

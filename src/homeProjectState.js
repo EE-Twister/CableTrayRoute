@@ -7,7 +7,7 @@ import { symbolsOf } from '../analysis/answeredCases.mjs';
 import { projectHeadlines } from '../analysis/projectHeadlines.mjs';
 import { workflowFlowHtml } from './components/workflowFlow.mjs';
 import { escapeText, statusBadgeHtml } from './components/resultViz.mjs';
-import { countDashboardStudies, listDashboardStudies } from './dashboardStudies.mjs';
+import { countDashboardStudies, readDashboardStudies } from './dashboardStudies.mjs';
 import { readProjectValues } from './projectValues.js';
 import { readWorkflowProject } from './workflowProject.js';
 
@@ -25,7 +25,7 @@ function render() {
   const headlines = document.getElementById('home-headlines');
   if (!flow || !headlines) return;
   const diagnostics = buildWorkflowCoreDiagnostics(readWorkflowProject());
-  flow.innerHTML = workflowFlowHtml(buildWorkflowFlow(diagnostics, { studyRuns: countDashboardStudies(listDashboardStudies()) }));
+  flow.innerHTML = workflowFlowHtml(buildWorkflowFlow(diagnostics, { studyRuns: countDashboardStudies(readDashboardStudies()) }));
   headlines.innerHTML = projectHeadlines({
     studies: getStudies(), assessments: getStudyAssessments(), trayFill: diagnostics.trayFill, plant: readProjectValues().plant(),
     components: symbolsOf(getOneLine())
