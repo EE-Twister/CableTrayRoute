@@ -13,6 +13,7 @@
  * rows never makes a result read as current.
  */
 
+import { cableRacewayPlaces } from './racewayAssignments.mjs';
 import { deriveSiteData } from './siteData.mjs';
 import { ALL_PARTS, IGNORED, ROW_PARTS, VALUE_PARTS, CYBER_FIELDS, DRAWN_WIRE_FIELDS, readsValue, studyInputParts } from './studyInputFields.mjs';
 
@@ -104,6 +105,39 @@ const serializeFields = fields => JSON.stringify(Object.keys(fields).sort().map(
 /** @param {string} id @param {string} name @param {Fields} fields @returns {InputRow} */
 const makeRow = (id, name, fields) => ({ id, name: name || id, fields, print: fingerprintText(serializeFields(fields)) });
 
+/** Where Optimal Route saved the way of a cable, piece by piece. */
+const ROUTE = /^route_segments\.(.+)\.([^.]+)$/;
+
+/**
+ * A row as it is compared: without what the app writes down by itself. Of a saved route only the raceways count that
+ * the Cable Schedule doesn't assign, because those decide which tray carries the cable. A route through the trays a
+ * cable was in already changes nothing. Rows kept by an older version of the app still hold all of it.
+ * @param {RowPart} part @param {InputRow} row @returns {InputRow}
+ */
+function compared(part, row) {
+  if (!row.fields || row.dropped || (part !== 'cables' && part !== 'oneLine')) return row;
+  const { fields } = row;
+  const names = Object.keys(fields);
+  const written = names.filter(field => (part === 'cables' ? IGNORED.cables.has(field) : field.startsWith('cable.') && IGNORED.cables.has(field.slice(6))));
+  const onRoute = part === 'cables' ? names.filter(field => ROUTE.test(field)) : [];
+  if (!written.length && !onRoute.length) return row;
+  const left = new Set([...written, ...onRoute]);
+  const kept = Object.fromEntries(names.filter(field => !left.has(field)).map(field => [field, fields[field]]));
+  if (onRoute.length) {
+    /** @type {Record<string, any>} */
+    const segments = {};
+    onRoute.forEach(field => {
+      const [, piece, name] = ROUTE.exec(field) || [];
+      segments[piece] = { ...segments[piece], [name]: fields[field] };
+    });
+    const { ids, assigned } = cableRacewayPlaces({ ...kept, route_segments: Object.values(segments) });
+    const own = new Set(assigned.map(id => id.toLowerCase()));
+    const added = ids.filter(id => !own.has(id.toLowerCase())).sort();
+    if (added.length) kept.routed_raceways = added;
+  }
+  return makeRow(row.id, row.name, kept);
+}
+
 /** Ids that occur twice are told apart, in the order they stand. @param {Set<string>} used @param {string} id */
 function uniqueId(used, id) {
   let candidate = id;
@@ -136,7 +170,7 @@ function scheduleRows(part, records) {
     // A row with nothing in it, such as the empty last row of a schedule, is no row. An item with no cyber data is.
     if (cyber ? !firstText(record, ROW_NAME[part]) : !Object.keys(fields).some(field => field !== 'id' && fields[field] !== false)) return [];
     const id = uniqueId(used, firstText(record, ROW_ID[part]) || `row ${index + 1}`);
-    return [makeRow(id, firstText(record, ROW_NAME[part]), fields)];
+    return [compared(part, makeRow(id, firstText(record, ROW_NAME[part]), fields))];
   });
 }
 
@@ -278,13 +312,27 @@ const readValues = (studyKey, record, part) => Object.fromEntries(Object.entries
  * @param {string} studyKey
  * @param {any} saved the record of the run
  * @param {any} current
+ * @param {RecordStore | null} [store] the kept rows, for records an older version of the app made
  * @returns {InputPart[] | null} null when they can't be compared, as for a result saved before records were kept
  */
-export function changedInputParts(studyKey, saved, current) {
+export function changedInputParts(studyKey, saved, current, store = null) {
   if (!isInputRecord(saved) || !isInputRecord(current)) return null;
   return studyInputParts(studyKey).filter(part => (VALUE_PARTS.includes(/** @type {ValuePart} */ (part))
     ? serializeFields(readValues(studyKey, saved, part)) !== serializeFields(readValues(studyKey, current, part))
-    : (saved.parts[part] || '') !== (current.parts[part] || '')));
+    : (saved.parts[part] || '') !== (current.parts[part] || '') && !sameRows(saved.parts[part], current.parts[part], store)));
+}
+
+/**
+ * Whether two fingerprints stand for the same rows after all: an older version of the app counted fields in them that
+ * no study reads. Without the rows the answer is no.
+ * @param {string | undefined} before @param {string | undefined} now @param {RecordStore | null} store
+ */
+function sameRows(before, now, store) {
+  const set = before && now ? readRowSet(store, before) : null;
+  if (!set || fingerprintRowSet(set) !== now) return false;
+  // Reports ask again without the store.
+  remember(before, set);
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -389,7 +437,8 @@ export function readRowSet(store, print) {
   try {
     const entry = store?.version === INPUT_RECORD_STORE_VERSION ? store.parts?.[print] : null;
     if (!entry) return null;
-    if (!entry.base) return { part: entry.part, rows: unpackRows(entry.rows) };
+    const asCompared = (/** @type {InputRow[]} */ rows) => rows.map(row => compared(entry.part, row));
+    if (!entry.base) return { part: entry.part, rows: asCompared(unpackRows(entry.rows)) };
     const base = store?.parts?.[entry.base];
     if (!base || base.base) return null;
     const changed = new Map(unpackRows(entry.rows).map(row => [row.id, row]));
@@ -400,8 +449,8 @@ export function readRowSet(store, print) {
       return own || row;
     });
     const all = [...rows, ...changed.values()];
-    if (!entry.order) return { part: entry.part, rows: all };
-    const byId = new Map(all.map(row => [row.id, row]));
+    if (!entry.order) return { part: entry.part, rows: asCompared(all) };
+    const byId = new Map(asCompared(all).map(row => [row.id, row]));
     return { part: entry.part, rows: entry.order.map((/** @type {string} */ id) => byId.get(id)).filter(Boolean) };
   } catch (error) {
     // A damaged entry costs the names of the changes, nothing else.
@@ -573,7 +622,7 @@ function rowChanges(before, after, part) {
  * @returns {InputChange[] | null} null when they can't be compared
  */
 export function listInputChanges(studyKey, saved, current, store) {
-  const parts = changedInputParts(studyKey, saved, current);
+  const parts = changedInputParts(studyKey, saved, current, store);
   if (!parts) return null;
   const empty = (/** @type {RowPart} */ part) => ({ part, rows: [] });
   return ALL_PARTS.filter(part => parts.includes(part)).flatMap(part => {

@@ -22,7 +22,7 @@ export function readReleaseData() {
   const oneLine = getOneLine();
   const designBasis = getDesignBasis();
   const routeResults = getItem('latestRouteResults', null);
-  const rules = runProjectDesignRules({ trays, conduits: getEveryConduit(), ductbanks, cables, loads, equipment, routeResults, designBasis }, { acceptedFindings: getDrcAcceptedFindings() });
+  const rules = runProjectDesignRules({ trays, conduits: getEveryConduit(), ductbanks, cables, loads, equipment, routeResults, designBasis, studies: getStudies(), studyAssessments: getStudyAssessments() }, { acceptedFindings: getDrcAcceptedFindings() });
   return {
     cables, trays, conduits: getConduits(), ductbanks, equipment, loads, oneLine, designBasis, routeResults,
     studies: getStudies(),

@@ -7,7 +7,7 @@ import '../../analysis/answers/sizing.mjs';
 import { nothingChecked, withUnit } from '../../analysis/answerModel.mjs';
 import { cableGaps, cableScheduleLink } from '../../analysis/answers/voltageDropAnswer.mjs';
 import { mountVoltagePath } from '../voltage-drop/pathPanel.mjs';
-import { limitRecord } from '../voltage-drop/inputRecords.mjs';
+import { limitRecord, metalName } from '../voltage-drop/inputRecords.mjs';
 import { valueSourceTagHtml } from '../components/valueSourceTag.js';
 import {
   getCables,
@@ -178,7 +178,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <td>${result.pathTags.map(esc).join(' → ') || '—'}</td>
             <td>${esc(result.from)}</td>
             <td>${esc(result.to)}</td>
-            <td>${esc(result.conductorSize)} ${esc(result.material)}</td>
+            <td>${esc(result.conductorSize)} ${metalName(result.material)}</td>
             <td class="num">${result.lengthFt > 0 ? result.lengthFt.toFixed(0) : '—'}</td>
             <td class="num">${result.currentA > 0 ? result.currentA.toFixed(1) : '—'}</td>
             <td>${esc(result.inputSource?.current || 'missing')}</td>

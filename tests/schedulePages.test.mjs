@@ -213,9 +213,9 @@ await runPageCases(import.meta.url, {
     assert.match(answer, /too small for the load or the length/);
     assert.match(answer, /1 cable has an assumed length/);
     const first = byId('cable-checks-list').querySelector('.cable-check');
-    assert.match(text(first), /CBL-MCC-PMP-101.*#4 AWG, 1,500 ft \(assumed\).*Fail Load [\d.]+ A of [\d.]+ A (Voltage drop|Drop with its feeder) [\d.]+% of/);
+    assert.match(text(first), /CBL-MCC-PMP-101.*#4 AWG, 1,500 ft \(assumed\).*Fail Load [\d.]+ A, limit [\d.]+ A (Voltage drop|Drop with its feeder) [\d.]+%, limit/);
     const row = document.querySelectorAll('#cableScheduleTable tbody tr').find(item => item.querySelector('[name="tag"]').value === 'CBL-MCC-PMP-101');
-    assert.match(text(row.querySelector('.cable-chip--fail')), /#4 AWG · 1,500 ft · (Voltage drop|Drop with its feeder) \d+%/);
+    assert.match(text(row.querySelector('.cable-chip--fail')), /#4 AWG · 1,500 ft · (Voltage drop|Drop with its feeder) \d+\.\d\d%, limit \d%/);
     first.querySelector('button').click();
     assert.equal(document.activeElement.value, 'CBL-MCC-PMP-101');
     assert.equal(JSON.stringify(store.getCables()), before, 'the checks store nothing');
@@ -283,13 +283,10 @@ await runPageCases(import.meta.url, {
     assert.match(text(byId('drc-raceway-fill')), /TR-PWR-101.*% of its limit/);
     const links = byId('drc-results').querySelectorAll('a').filter(link => /cableschedule\.html\?highlight=|racewayschedule\.html\?highlight=/.test(link.getAttribute('href')));
     assert.ok(links.length > 0, 'a finding leads to its row');
-    const offer = byId('drc-currents');
-    if (!offer.hidden) {
-      const without = store.getCables().filter(cable => !cable.est_load).length;
-      offer.querySelector('button').click();
-      assert.ok(store.getCables().filter(cable => !cable.est_load).length < without);
-    }
-    console.log(`offer ${offer.hidden ? 'gone' : 'still there'}`);
+    // The check takes the currents the project holds, as the Cable Schedule does. They stay out of the rows.
+    assert.match(text(byId('drc-currents')), /10 cables have no load current in the Cable Schedule\. The ampacity check used the project’s\..*CBL-SWBD-MCC-101: 82\.8 A, from the Load List, the sum of the 2 loads it feeds/);
+    assert.match(text(byId('drc-summary')), /./);
+    assert.ok(!store.getCables().find(cable => cable.tag === 'CBL-SWBD-MCC-101').est_load);
     assert.deepEqual(page.problems, []);
   },
 

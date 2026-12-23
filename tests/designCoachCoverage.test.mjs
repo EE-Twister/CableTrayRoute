@@ -88,7 +88,7 @@ describe('what the coach did not check', () => {
   });
 
   it('names the design rules that lacked data', () => {
-    const result = runDesignCoach(project());
+    const result = runDesignCoach(project({ loads: [] }));
     assert.match(gap(result, 'Design rule: Ampacity of power cables in trays').reason, /No load current is entered/);
   });
 });

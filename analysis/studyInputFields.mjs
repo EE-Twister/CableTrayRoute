@@ -175,6 +175,11 @@ export const DRAWN_WIRE_FIELDS = Object.freeze([
   'faultKA', 'loading_kW', 'loading_kw', 'loading_amps', 'loading_A', 'loading_percent', 'voltage_drop_pct',
   'voltage_from_kv', 'voltage_to_kv', 'voltage_from_v', 'voltage_to_v', 'projectCircuit',
 ]);
+/**
+ * Columns the Cable Schedule works out again by itself, for every row, at the first edit of any of them. They follow
+ * from fields that count themselves (size, insulation, ambient, breaker, length, current), so they are no news.
+ */
+const WORKED_OUT = Object.freeze(['calc_ampacity', 'voltage_drop_pct', 'sizing_warning', 'code_reference']);
 
 /** Fields left out, for each part. A dot reaches into a nested record. */
 export const IGNORED = /** @type {Record<InputPart, ReadonlySet<string>>} */ (Object.freeze({
@@ -183,7 +188,7 @@ export const IGNORED = /** @type {Record<InputPart, ReadonlySet<string>>} */ (Ob
   loads: new Set(REMARKS),
   panels: new Set(REMARKS),
   // load_flow_current is a result copied from Load Flow for reading.
-  cables: new Set([...REMARKS, 'load_flow_current', 'start_x', 'start_y', 'start_z', 'end_x', 'end_y', 'end_z']),
+  cables: new Set([...REMARKS, ...WORKED_OUT, 'load_flow_current', 'start_x', 'start_y', 'start_z', 'end_x', 'end_y', 'end_z']),
   trays: new Set(REMARKS),
   conduits: new Set(REMARKS),
   ductbanks: new Set(REMARKS),
@@ -226,8 +231,7 @@ const FIELD_NAMES = /** @type {Record<string, FieldName>} */ ({
   operating_voltage: ['operating voltage', 'V'], voltage: ['voltage', 'V'], phases: ['phases'], load_type: ['load type'], loadType: ['load type'],
   est_load: ['estimated load', 'A'], power_factor: ['power factor'], powerFactor: ['power factor'], pf: ['power factor'],
   ocpd_rating: ['breaker or fuse rating', 'A'], duty_cycle: ['duty cycle', '%'], duty: ['duty'],
-  calc_ampacity: ['calculated ampacity', 'A'], voltage_drop_pct: ['estimated voltage drop', '%'], sizing_warning: ['sizing warning'],
-  code_reference: ['code reference'], impedance: ['resistance override'], 'impedance.r': ['resistance', 'Ω'], 'impedance.x': ['reactance', 'Ω'],
+  routed_raceways: ['raceway from Optimal Route'], impedance: ['resistance override'], 'impedance.r': ['resistance', 'Ω'], 'impedance.x': ['reactance', 'Ω'],
   resistance_per_km: ['resistance', 'Ω/km'], reactance_per_km: ['reactance', 'Ω/km'],
   kw: ['power', 'kW'], power: ['power', 'kW'], watts: ['power', 'W'], kva: ['rating', 'kVA'], kVA: ['rating', 'kVA'], mva: ['rating', 'MVA'],
   kvar: ['reactive power', 'kvar'], hp: ['horsepower', 'hp'], quantity: ['quantity'], loadFactor: ['load factor', '%'], demandFactor: ['demand factor', '%'],
@@ -277,11 +281,6 @@ const LINK_FIELDS = new Set([
 ]);
 /** @param {string} field */
 export const isLinkField = field => LINK_FIELDS.has(field.replace(/^(?:cable|props)\./, ''));
-
-/** Results the schedule works out again by itself. They are told only when nothing else changed on the row. */
-const WORKED_OUT = new Set(['calc_ampacity', 'voltage_drop_pct', 'sizing_warning', 'code_reference']);
-/** @param {string} field */
-export const isWorkedOutField = field => WORKED_OUT.has(field.replace(/^cable\./, ''));
 
 /** @param {string} word */
 const spokenWord = word => KEPT_CAPITALS[word.toLowerCase()] || (/^[A-Z]{2,}$/.test(word) ? word : word.toLowerCase());

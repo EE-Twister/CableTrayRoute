@@ -32,7 +32,8 @@ function readersAgree(name, project) {
   cables.filter(cable => !/control|instrument/i.test(cable.cable_type || '')).forEach(cable => {
     const row = drop.find(item => item.id === cable.id);
     const { currentA, lengthFt } = values.cable(`circuit:${cable.id}`);
-    near(currentA.value ?? 0, row.currentA, `${name} ${cable.tag}, current in Voltage Drop`);
+    // A feeder has no load of its own. Voltage Drop then adds up what it feeds, which is no value of the cable.
+    if (!row.inputSource.feeds) near(currentA.value ?? 0, row.currentA, `${name} ${cable.tag}, current in Voltage Drop`);
     near(lengthFt.value ?? 0, row.lengthFt, `${name} ${cable.tag}, length in Voltage Drop`);
   });
   const plant = plantLoad(loads);
