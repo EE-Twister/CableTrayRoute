@@ -5,6 +5,7 @@ import { describeBatterySizing } from './batteryAnswer.mjs';
 import { describeBusDuctSizing } from './busDuctAnswer.mjs';
 import { describeGeneratorSizing } from './generatorAnswer.mjs';
 import { describeIec60287 } from './cableRatingAnswer.mjs';
+import { describeCableThermalEnvironment } from './thermalEnvAnswer.mjs';
 import { describeVoltageDrop } from './voltageDropAnswer.mjs';
 
 registerStudyAnswers({
@@ -12,5 +13,6 @@ registerStudyAnswers({
   busDuctSizing: { describe: describeBusDuctSizing, page: 'busdust.html' },
   generatorSizing: { describe: describeGeneratorSizing, page: 'generatorsizing.html' },
   iec60287: { describe: describeIec60287, page: 'iec60287.html' },
+  cableThermalEnvironment: { describe: describeCableThermalEnvironment, page: 'cablethermalenv.html' },
   voltageDropStudy: { describe: describeVoltageDrop, page: 'voltagedropstudy.html' },
 });

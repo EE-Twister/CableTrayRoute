@@ -84,6 +84,7 @@ export const STUDY_INPUTS = /** @type {Record<string, InputPart[]>} */ (Object.f
   cyberCompliance: ['equipment', 'equipmentCyber', 'panels', 'oneLine'],
   sustainabilityFootprint: ['cables', 'trays', 'conduits', 'ductbanks'],
   // The One-Line gives the voltage to ground, and the frequency when the site data has none
+  cableThermalEnvironment: [...SCHEDULED_LOAD, 'oneLine', 'trays', 'conduits', 'ductbanks', 'designBasis'],
   iec60287: [...SCHEDULED_LOAD, 'oneLine', 'trays', 'conduits', 'ductbanks', 'designBasis', 'projectMeta'],
   windLoad: ['cables', 'equipment', 'trays', 'projectMeta'],
   seismicBracing: ['cables', 'trays'],
@@ -91,7 +92,6 @@ export const STUDY_INPUTS = /** @type {Record<string, InputPart[]>} */ (Object.f
   structuralCombinations: ['cables', 'trays'],
   // What is typed on the page
   cableThermalDetailed: [],
-  cableThermalEnvironment: [],
   capacitorBank: [],
   cathodicProtection: [],
   conduitBendSchedule: [],

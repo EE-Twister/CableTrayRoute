@@ -687,7 +687,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'cablethermalenv.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Cable construction, ambient conditions, grouping, installation type, and optional load profile inputs.'],
-    projectInputs: [siteData, designBasis, approvals],
+    projectInputs: [siteData, cables, designBasis, approvals, ...optionalUnless(sharedValueInputs, [cables, designBasis])],
     outputs: [
       output('studyResults.cableThermalEnvironment', 'study-result', 'Saved unified cable thermal environment comparison and load-profile result.', ['designcoach.html', 'projectreport.html']),
       studyApprovalOutput,

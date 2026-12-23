@@ -217,9 +217,9 @@ export const PAGE_HELP = Object.freeze({
     means: 'The load current must stay below the rating. In the ground, soil resistivity changes the answer most, so use a measured or a dry-season value.'
   },
   'cablethermalenv.html': {
-    enter: 'One cable, the air and soil conditions, and the installations to compare: tray, conduit, duct bank or direct burial.',
-    get: 'Ampacity for each installation, with the steps that reduce it, and the conductor temperature through a day.',
-    means: 'The largest step down is the limiting factor to work on. A negative margin means that the design current is more than that installation can carry.'
+    enter: 'One cable and its load, the air and soil conditions, and the installations to compare: tray, conduit, duct bank or direct burial.',
+    get: 'What the cable can carry in each installation against the load, the steps that reduce it, and the conductor temperature through a day.',
+    means: 'Choose the installation you plan and the answer is about that one. When it is too small, work on the step that takes the most off.'
   },
   'directburial.html': {
     enter: 'Current per circuit, soil resistivity and temperature, cover, and the conductor sizes and spacings to try.',

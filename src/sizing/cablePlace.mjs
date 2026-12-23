@@ -15,7 +15,7 @@ export function cableGroup({ cx, cy, room, count, arrangement = 'flat', cores = 
   if (arrangement === 'trefoil' && shown >= 3) {
     const r = clamp(room / 8, 7, 12);
     return part(field, conduit ? circle(cx, cy, r * 2.7, 'sk-body') : null, trefoil({ cx, cy, r }),
-      count > 3 ? label(cx + r * 2.7 + 8, cy + 5, `${Math.round(count)} cables`, { halo: true }) : null);
+      count > 3 ? label(cx, cy + r * 2.7 + 16, `${Math.round(count)} cables`, { anchor: 'middle', halo: true }) : null);
   }
   const words = more > 0 ? 54 : 0;
   const gapShare = arrangement === 'flat' ? 1 : 0;

@@ -7,17 +7,23 @@
  */
 import '../site.js';
 
-import {
-  runThermalEnvironment,
-  INSTALLATION_KEYS,
-} from '../analysis/cableThermalEnvironment.mjs';
+import { runThermalEnvironment } from '../analysis/cableThermalEnvironment.mjs';
 import { getStudies, captureStudyRunContext } from '../dataStore.mjs';
 import { saveShownStudy } from './saveShownStudy.mjs';
-import { showAlertModal } from './components/modal.js';
 import { initStudyBasisPanel } from './components/studyBasis.js';
 import { initStudyApprovalPanel } from './components/studyApproval.js';
 import { escapeHtml } from './htmlSafety.mjs';
-import { showInputError } from './components/fieldMessage.js';
+import { clearFieldMessages, showInputError } from './components/fieldMessage.js';
+import { loadCheck } from '../analysis/answers/thermalEnvAnswer.mjs';
+import { mountChart } from './components/chartKit.mjs';
+import { createInputSketch } from './components/inputSketch.mjs';
+import { statusBadgeHtml } from './components/resultViz.mjs';
+import { mountSiteDataStrip } from './components/siteDataStrip.js';
+import { linkFieldsToProject } from './components/valueSourceTag.js';
+import { siteFieldsFor } from './siteFieldMap.mjs';
+import { fillCablePicker, readCableRecords } from './sizing/cableRecords.mjs';
+import { showStudyAnswer } from './sizing/studyAnswerView.mjs';
+import { dayChart, ratingChart, thermalEnvSketch } from './sizing/thermalEnvView.mjs';
 
 const STUDY_KEY = 'cableThermalEnvironment';
 
@@ -65,16 +71,38 @@ document.addEventListener('DOMContentLoaded', () => {
   const presetSelect  = document.getElementById('ct-profile-preset');
 
   let lastStudy = null;
+  const site = mountSiteDataStrip({ before: document.getElementById('site-strip-place'), fields: siteFieldsFor('cablethermalenv.html') });
+  const picker = document.getElementById('ct-cable');
+  fillCablePicker(document.getElementById('ct-cable-row'), picker);
+  const sketch = createInputSketch({ host: document.getElementById('ctenv-sketch'), ...thermalEnvSketch });
+  const showUsedFields = () => document.querySelectorAll('[data-ct-used]').forEach(row => {
+    row.hidden = !row.dataset.ctUsed.split(' ').some(name => document.getElementById(`ct-inst-${name}`).checked);
+  });
+  document.getElementById('ctenv-form').addEventListener('change', showUsedFields);
 
   // Hydrate from saved study if present
   const existing = (getStudies() || {})[STUDY_KEY];
   if (existing && existing.inputs) {
     hydrateForm(existing.inputs);
     lastStudy = existing;
-    renderAll(existing);
+    renderAll(existing, { saved: true });
+    site.restored();
   }
+  picker.value = existing?.inputs?.cableScope || '';
+  const fieldsFor = scope => {
+    const { sizeMm2, material, insulation, conductors, currentA, count } = readCableRecords(scope);
+    return {
+      'ct-size': sizeMm2, 'ct-material': material, 'ct-insulation': insulation, 'ct-ncables': count, 'ct-design-current': currentA,
+      'ct-cores': { record: conductors, toField: value => (Number(value) === 1 ? '1' : '3') },
+    };
+  };
+  const link = linkFieldsToProject({ fields: fieldsFor(picker.value), keep: existing?.inputs ? 'all' : [] });
+  picker.addEventListener('change', () => { link.update(fieldsFor(picker.value), { force: true }); sketch.refresh(); });
+  showUsedFields();
+  sketch.refresh();
 
   runBtn.addEventListener('click', () => {
+    clearFieldMessages(document.getElementById('ctenv-form'));
     try {
       const rawInputs = readForm();
       const runContext = captureStudyRunContext(STUDY_KEY, {
@@ -83,11 +111,12 @@ document.addEventListener('DOMContentLoaded', () => {
         assumptions: ['Steady-state thermal equilibrium at the selected operating point.'],
       });
       const study = runThermalEnvironment(rawInputs);
+      if (picker.value) study.inputs.cableScope = picker.value;
       lastStudy = study;
       renderAll(study);
       saveShownStudy(STUDY_KEY, study, runContext);
     } catch (err) {
-      showInputError(err, { title: 'Study not run' });
+      showInputError(err, { title: 'Study not run', form: document.getElementById('ctenv-form') });
     }
   });
 
@@ -98,6 +127,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   resetBtn.addEventListener('click', () => {
     document.getElementById('ctenv-form').reset();
+    lastStudy = null;
+    exportBtn.disabled = true;
+    clearResult();
+    link.update(fieldsFor(''), { force: true });
+    site.refresh();
+    showUsedFields();
+    sketch.refresh();
   });
 
   presetSelect.addEventListener('change', () => {
@@ -173,6 +209,7 @@ function readForm() {
       peakAmps: Number(document.getElementById('ct-profile-peak').value) || null,
     } : null,
     designCurrentA: Number(document.getElementById('ct-design-current').value) || null,
+    plannedInstallation: document.getElementById('ct-planned').value,
   };
 }
 
@@ -190,6 +227,7 @@ function hydrateForm(norm) {
   set('ct-ncables',       norm.grouping?.nCables);
   set('ct-arrangement',   norm.grouping?.arrangement);
   set('ct-design-current', norm.designCurrentA);
+  set('ct-planned', norm.plannedInstallation);
   check('ct-inst-tray',    norm.installations?.tray?.included);
   check('ct-inst-conduit', norm.installations?.conduit?.included);
   check('ct-inst-duct',    norm.installations?.['duct-bank']?.included);
@@ -213,143 +251,74 @@ function hydrateForm(norm) {
 // Rendering
 // ---------------------------------------------------------------------------
 
-function renderAll(study) {
-  renderKpis(study);
-  renderComparison(study);
-  renderWaterfalls(study);
-  renderTimeline(study);
+function clearResult() {
+  document.getElementById('ctenv-body').innerHTML = '';
+  document.getElementById('ctenv-empty-msg').hidden = false;
 }
 
-function renderKpis(study) {
+function renderAll(study, options = {}) {
   const cases = Array.isArray(study.cases) ? study.cases : [];
-  const best = cases.find(c => c.installation === study.comparison?.bestCase);
-  const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-  if (best) {
-    setText('kpi-base',    `${formatNumber(best.baseAmpacity_A)} A`);
-    setText('kpi-derated', `${formatNumber(best.deratedAmpacity_A)} A`);
-    setText('kpi-limit',   best.waterfall?.limitingFactor || 'None');
-    setText('kpi-temp',    best.maxConductorTempC != null ? `${formatNumber(best.maxConductorTempC)} °C` : '—');
-  } else {
-    setText('kpi-base', '—'); setText('kpi-derated', '—'); setText('kpi-limit', '—'); setText('kpi-temp', '—');
-  }
+  if (!cases.length) { clearResult(); return; }
+  document.getElementById('ctenv-empty-msg').hidden = true;
+  document.getElementById('ctenv-body').innerHTML = `
+    <div id="ctenv-answer"></div>
+    <div id="ctenv-chart"></div>
+    ${comparisonHtml(study)}
+    <div id="ctenv-day"></div>
+    <details class="sizing-details">
+      <summary>What takes the current down in each installation</summary>
+      ${cases.map(stepsHtml).join('')}
+    </details>`;
+  showStudyAnswer(document.getElementById('ctenv-answer'), STUDY_KEY, study, options);
+  const day = dayChart(study);
+  [['ctenv-chart', ratingChart(study)], ['ctenv-day', day]].forEach(([id, model]) => { if (model) mountChart(document.getElementById(id), model); });
+  if (day) document.getElementById('ctenv-day').insertAdjacentHTML('beforeend', dayLineHtml(study));
 }
 
-function renderComparison(study) {
-  const table = document.getElementById('ctenv-compare');
-  const body  = document.getElementById('ctenv-compare-body');
-  const empty = document.getElementById('ctenv-empty-msg');
-  body.innerHTML = '';
-  const cases = Array.isArray(study.cases) ? study.cases : [];
-  if (!cases.length) {
-    table.hidden = true;
-    empty.hidden = false;
-    return;
-  }
-  table.hidden = false;
-  empty.hidden = true;
+/** Studies saved before cables in a conduit shared its soil path rate it too high. */
+const hasOldConduitGroup = item => item.installation === 'conduit' && item.iec60287Raw?.groupingMethod === 'table' && item.iec60287Raw?.nCables > 1;
 
-  for (const c of cases) {
-    const tr = document.createElement('tr');
-    if (c.installation === study.comparison?.bestCase)  tr.classList.add('ctenv-row--best');
-    if (c.installation === study.comparison?.worstCase) tr.classList.add('ctenv-row--worst');
-    const designCurrentA = safeNumber(study.inputs?.designCurrentA);
-    const deratedAmpacityA = safeNumber(c.deratedAmpacity_A);
-    // Studies saved before cables in a conduit shared its soil path.
-    const oldConduitGroup = c.installation === 'conduit'
-      && c.iec60287Raw?.groupingMethod === 'table' && c.iec60287Raw?.nCables > 1;
-    const margin = designCurrentA != null && deratedAmpacityA != null
-      ? (deratedAmpacityA - designCurrentA).toFixed(0)
-      : '—';
-    tr.innerHTML = `
-      <td>${escapeHtml(c.label)}</td>
-      <td>${formatNumber(c.baseAmpacity_A)}</td>
-      <td><strong>${formatNumber(c.deratedAmpacity_A)}</strong></td>
-      <td>${escapeHtml(c.error ? `Not evaluated: ${c.error}` : (c.waterfall?.limitingFactor || 'None (no derating)'))}${oldConduitGroup ? ' — saved with an older grouping factor that rates this too high; run the study again' : ''}</td>
-      <td>${formatNumber(c.maxConductorTempC)}</td>
-      <td>${margin}</td>
-    `;
-    body.appendChild(tr);
-  }
+function comparisonHtml(study) {
+  const { cases, load, planned } = loadCheck(study);
+  const rows = cases.map((item, index) => {
+    const source = study.cases[index];
+    const status = item.rating === null ? statusBadgeHtml('na', 'Not rated') : item.carries === null ? '—' : statusBadgeHtml(item.carries ? 'pass' : 'fail', item.carries ? 'Carries it' : 'Too small');
+    const note = [item.reason && `Not rated: ${item.reason}`, hasOldConduitGroup(source) && 'Saved with an older grouping factor that rates this too high. Run the study again.'].filter(Boolean).join(' ');
+    return `<tr${item.key === planned ? ' class="ctenv-row--planned"' : ''}>
+      <th scope="row">${escapeHtml(item.label)}${item.key === planned ? ' (planned)' : ''}</th>
+      <td>${status}</td>
+      <td class="num"><strong>${formatNumber(source.deratedAmpacity_A)}</strong></td>
+      <td class="num">${item.usedPct === null ? '—' : item.usedPct.toFixed(0)}</td>
+      <td class="num">${load === null || item.rating === null ? '—' : (item.rating - load).toFixed(0)}</td>
+      <td class="num">${item.tempAtLoadC === null ? '—' : item.tempAtLoadC.toFixed(0)}</td>
+      <td>${escapeHtml(note || item.limit || 'Nothing takes it down')}</td>
+      <td class="num">${formatNumber(source.baseAmpacity_A)}</td>
+    </tr>`;
+  }).join('');
+  return `<table id="ctenv-compare" class="results-table" aria-label="Installations against the load">
+    <thead><tr>
+      <th scope="col">Installation</th><th scope="col">Load</th><th scope="col" class="num">Can carry (A)</th><th scope="col" class="num">Used (%)</th>
+      <th scope="col" class="num">To spare (A)</th><th scope="col" class="num">Conductor at the load (°C)</th><th scope="col">Takes the most off</th><th scope="col" class="num">Rating before that (A)</th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
 }
 
-function renderWaterfalls(study) {
-  const container = document.getElementById('ctenv-waterfalls');
-  container.innerHTML = '';
-  const cases = Array.isArray(study.cases) ? study.cases : [];
-  for (const c of cases) {
-    if (!c.waterfall || !Array.isArray(c.waterfall.steps) || !c.waterfall.steps.length) continue;
-    const card = document.createElement('div');
-    card.className = 'ctenv-waterfall card';
-    const limit = c.waterfall.limitingFactor;
-    const stepsHtml = c.waterfall.steps.map(step => {
-      const factor = safeNumber(step.factor);
-      const pct = factor == null ? 0 : Math.max(0, Math.min(100, Math.round(factor * 100)));
-      let cls = 'ctenv-step';
-      if (step.label === limit)            cls += ' ctenv-step--limit';
-      else if (factor != null && factor < 0.85) cls += ' ctenv-step--warn';
-      return `
-        <div class="${cls}" style="--bar-pct:${pct}%">
-          <div>
-            <span class="ctenv-step-label">${escapeHtml(step.label)}</span>
-            <span class="ctenv-step-source">${escapeHtml(step.source || '')}</span>
-          </div>
-          <div class="ctenv-step-bar" aria-label="factor ${escapeHtml(formatNumber(factor, 3))}"></div>
-          <div class="ctenv-step-numbers">${formatNumber(factor, 3)} → ${formatNumber(step.value)} A</div>
-        </div>`;
-    }).join('');
-    card.innerHTML = `
-      <h3>${escapeHtml(c.label)} — Derating Waterfall</h3>
-      ${stepsHtml}
-    `;
-    container.appendChild(card);
-  }
+/** The steps that change the rating of one installation. A factor of 1 changes nothing and is only counted. */
+function stepsHtml(item) {
+  const steps = Array.isArray(item.waterfall?.steps) ? item.waterfall.steps : [];
+  if (!steps.length) return '';
+  const shown = steps.filter((step, index) => index === 0 || Math.abs((safeNumber(step.factor) ?? 1) - 1) > 0.0005);
+  const same = steps.length - shown.length;
+  return `<h3>${escapeHtml(item.label)}</h3>
+    <ul class="ctenv-steps">${shown.map((step, index) => `<li><strong>${formatNumber(step.value)} A</strong> ${escapeHtml(step.label)}${index ? `, × ${formatNumber(step.factor, 3)}` : ''}${step.source ? ` <span class="field-hint">${escapeHtml(step.source)}</span>` : ''}</li>`).join('')}</ul>
+    ${same ? `<p class="field-hint">${same} other ${same === 1 ? 'step changes' : 'steps change'} nothing.</p>` : ''}`;
 }
 
-function renderTimeline(study) {
-  const section = document.getElementById('ctenv-timeline-section');
-  const summary = document.getElementById('ctenv-timeline-summary');
-  const chart   = document.getElementById('ctenv-timeline-chart');
-  if (!study.loadProfile || !Array.isArray(study.loadProfile.timeline)) {
-    section.hidden = true;
-    return;
-  }
-  const { timeline, maxTempC, hottestHour, thetaMax, headroomC } = study.loadProfile;
-  const safeTimeline = timeline
-    .map((p, i) => ({ hour: safeNumber(p?.hour) ?? i, tempC: safeNumber(p?.tempC) }))
-    .filter(p => p.tempC != null);
-  const safeThetaMax = safeNumber(thetaMax);
-  if (!safeTimeline.length || safeThetaMax == null) {
-    section.hidden = true;
-    return;
-  }
-  section.hidden = false;
-
-  summary.textContent =
-    `Max θ_conductor ${formatNumber(maxTempC)} °C (hour ${formatNumber(hottestHour)}); θ_max ${formatNumber(safeThetaMax)} °C; headroom ${formatNumber(headroomC)} °C.`;
-
-  // Build simple SVG line chart
-  const w = 720, h = 240, padL = 50, padR = 16, padT = 16, padB = 32;
-  const xs = i => padL + (i / 23) * (w - padL - padR);
-  const yMin = Math.min(...safeTimeline.map(p => p.tempC), 0);
-  const yMax = Math.max(safeThetaMax + 5, ...safeTimeline.map(p => p.tempC));
-  const ys = v => padT + (1 - (v - yMin) / (yMax - yMin)) * (h - padT - padB);
-
-  const linePath = safeTimeline.map((p, i) => `${i === 0 ? 'M' : 'L'}${xs(i).toFixed(1)},${ys(p.tempC).toFixed(1)}`).join(' ');
-  const thetaMaxY = ys(safeThetaMax);
-
-  const xTicks = [0, 6, 12, 18, 23].map(h => `<g><line x1="${xs(h)}" x2="${xs(h)}" y1="${padT}" y2="${h === 23 ? 240 - padB : 240 - padB}" stroke="var(--chart-grid)" stroke-dasharray="2,2"/><text x="${xs(h)}" y="${240 - padB + 14}" font-size="10" text-anchor="middle">${h}h</text></g>`).join('');
-
-  chart.innerHTML = `
-    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Conductor temperature over 24 hours">
-      <rect x="${padL}" y="${padT}" width="${w - padL - padR}" height="${h - padT - padB}" fill="var(--chart-surface)" stroke="var(--chart-axis)"/>
-      ${xTicks}
-      <line x1="${padL}" x2="${w - padR}" y1="${thetaMaxY}" y2="${thetaMaxY}" stroke="var(--chart-fail)" stroke-dasharray="6,4"/>
-      <text x="${w - padR - 4}" y="${thetaMaxY - 4}" text-anchor="end" font-size="10" fill="currentColor">θ_max ${formatNumber(safeThetaMax)} °C</text>
-      <path d="${linePath}" fill="none" stroke="var(--chart-1)" stroke-width="2"/>
-      <text x="${padL}" y="${padT - 4}" font-size="11" fill="currentColor">Temperature (°C)</text>
-      <text x="${w / 2}" y="${h - 4}" font-size="11" fill="currentColor" text-anchor="middle">Hour of day</text>
-    </svg>
-  `;
+function dayLineHtml(study) {
+  const { maxTempC, hottestHour, thetaMax, headroomC, installation } = study.loadProfile;
+  const place = (study.cases.find(item => item.installation === (installation || study.comparison?.bestCase)) || {}).label || '';
+  return `<p id="ctenv-timeline-summary">${escapeHtml(place)}: at most ${formatNumber(maxTempC)} °C, at hour ${formatNumber(hottestHour)}. The insulation allows ${formatNumber(thetaMax)} °C, so ${formatNumber(headroomC)} °C is left.</p>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -357,13 +326,18 @@ function renderTimeline(study) {
 // ---------------------------------------------------------------------------
 
 function downloadCsv(study) {
-  const headers = ['Installation', 'Base A', 'Derated A', 'Limiting Factor', 'θ_conductor °C'];
-  const rows = study.cases.map(c => [
+  const headers = ['Installation', 'Base A', 'Derated A', 'Limiting Factor', 'θ_conductor °C', 'Design current A', 'Used %', 'Carries the load', 'Conductor at the load °C'];
+  const { cases: checked, load } = loadCheck(study);
+  const rows = study.cases.map((c, index) => [
     c.label,
     c.baseAmpacity_A ?? '',
     c.deratedAmpacity_A ?? '',
     c.waterfall.limitingFactor || '',
     c.maxConductorTempC ?? '',
+    load ?? '',
+    checked[index].usedPct?.toFixed(1) ?? '',
+    checked[index].carries === null ? '' : checked[index].carries ? 'Yes' : 'No',
+    checked[index].tempAtLoadC?.toFixed(1) ?? '',
   ]);
 
   // Add waterfall detail

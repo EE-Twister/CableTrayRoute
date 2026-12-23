@@ -40,9 +40,7 @@ const RESULT_SCOPES = Object.freeze({
     regions: ['shortcircuit-summary'], companions: ['shortcircuit-freshness', 'shortcircuit-chart', 'shortcircuit-results-table'], ignore: ['shortcircuit-scope'],
   }),
   'contingency.html': form('contingency-form', { regions: ['contingency-summary'], companions: ['contingency-tbody'] }),
-  'cablethermalenv.html': form('ctenv-form', {
-    regions: ['ctenv-waterfalls'], companions: ['ctenv-kpi-grid', 'ctenv-compare-wrap', 'ctenv-timeline-section'], noted: ['ctenv-kpi-grid'], run: ['ctenv-run-btn'],
-  }),
+  'cablethermalenv.html': form('ctenv-form', { regions: ['ctenv-results'], run: ['ctenv-run-btn'] }),
 
   // Studies whose inputs are spread over the page.
   'bessHazard.html': page(['calculate-btn'], { companions: ['warnings-panel'] }),

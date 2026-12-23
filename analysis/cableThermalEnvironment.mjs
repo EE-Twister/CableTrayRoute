@@ -625,15 +625,17 @@ export function runThermalEnvironment(rawInputs = {}) {
     spreadPct = hi > 0 ? round1(((hi - lo) / hi) * 100) : 0;
   }
 
-  // Load profile (run against best case as the reference installation)
+  // Load profile: for the installation that is planned, else for the one that carries the most.
+  const plannedInstallation = INSTALLATION_KEYS.includes(rawInputs.plannedInstallation) ? rawInputs.plannedInstallation : '';
   let loadProfile = null;
   if (norm.loadProfile && valid.length > 0) {
-    const refCase = valid.find(c => c.installation === bestCase) || valid[0];
-    loadProfile = simulateLoadProfile(refCase, norm.loadProfile);
+    const refCase = valid.find(c => c.installation === plannedInstallation) || valid.find(c => c.installation === bestCase) || valid[0];
+    const simulated = simulateLoadProfile(refCase, norm.loadProfile);
+    loadProfile = simulated && { ...simulated, installation: refCase.installation };
   }
 
   return {
-    inputs: norm,
+    inputs: { ...norm, ...(plannedInstallation ? { plannedInstallation } : {}) },
     cases,
     comparison: { bestCase, worstCase, spreadPct },
     loadProfile,
