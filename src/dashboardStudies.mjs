@@ -5,9 +5,14 @@
 import { CASE_STATES, describeCaseState, worstCaseState } from '../analysis/studyCaseView.mjs';
 import { getAssessedStudyCases } from './studyCaseStore.mjs';
 import { CASE_SETS } from './studyCases.mjs';
+import { answeredStudyKeys, describeStudyAnswer } from '../analysis/answers/all.mjs';
+import { answerInWords, symbolsOf } from '../analysis/answeredCases.mjs';
+import { hasStudyResult } from '../analysis/studyCaseView.mjs';
+import { getOneLine } from '../dataStore.mjs';
 
 /** @typedef {import('../analysis/studyCaseView.mjs').CaseState} CaseState */
-/** @typedef {{href: string, label: string, state: CaseState, cases: {name: string, active: boolean, state: CaseState}[], summary: string}} DashboardStudy */
+/** @typedef {{href: string, label: string, state: CaseState, cases: {name: string, active: boolean, state: CaseState}[], summary: string, answers: StudyAnswerLine[]}} DashboardStudy */
+/** @typedef {{studyKey: string, status: string, label: string, text: string, outdated: boolean}} StudyAnswerLine */
 
 /** "GEN-1 shown. 3 cases: 1 current, 1 out of date, 1 not run." @param {DashboardStudy['cases']} cases */
 export function summarizeCases(cases) {
@@ -20,6 +25,23 @@ export function summarizeCases(cases) {
     .filter(entry => entry.count)
     .sort((a, b) => Number(b.state.key === 'current') - Number(a.state.key === 'current') || Number(a.state.key === 'none') - Number(b.state.key === 'none'));
   return `${active?.name} is the active case. ${cases.length} cases: ${counts.map(({ state, count }) => `${count} ${state.text.toLowerCase()}`).join(', ')}.`;
+}
+
+/**
+ * What the active case of these studies answered, in the words of the study's own page. An out-of-date answer keeps
+ * its words and loses its verdict.
+ * @param {string[]} studyKeys
+ * @returns {StudyAnswerLine[]}
+ */
+function activeAnswers(studyKeys) {
+  const registered = new Set(answeredStudyKeys());
+  const components = symbolsOf(getOneLine());
+  return studyKeys.filter(studyKey => registered.has(studyKey)).flatMap(studyKey => {
+    const entry = getAssessedStudyCases(studyKey).find(item => item.active);
+    if (!entry || !hasStudyResult(entry.result)) return [];
+    const answer = describeStudyAnswer(studyKey, entry.result, { assessment: entry.assessment, components });
+    return answer ? [{ studyKey, status: answer.status, label: answer.label, text: `${answer.outdated ? 'The last run said: ' : ''}${answerInWords(answer)}`, outdated: Boolean(answer.outdated) }] : [];
+  });
 }
 
 /** The cases of one page, each with the state of all the studies it saves. */
@@ -43,11 +65,11 @@ function pageCases(set) {
 export function listDashboardStudies(others = []) {
   return [
     ...others.filter(({ href }) => !CASE_SETS.some(set => set.href === href)).map(({ href, label, result, assessment }) => ({
-      href, label, state: describeCaseState(result, assessment), cases: [], summary: ''
+      href, label, state: describeCaseState(result, assessment), cases: [], summary: '', answers: []
     })),
     ...CASE_SETS.map(set => {
       const cases = pageCases(set);
-      return { href: set.href, label: set.label, state: (cases.find(entry => entry.active) || cases[0]).state, cases, summary: summarizeCases(cases) };
+      return { href: set.href, label: set.label, state: (cases.find(entry => entry.active) || cases[0]).state, cases, summary: summarizeCases(cases), answers: activeAnswers(set.studyKeys) };
     })
   ];
 }

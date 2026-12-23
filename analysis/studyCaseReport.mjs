@@ -12,19 +12,22 @@ import {
 import { buildSupplementalStudySections } from './reportSupplementalSections.mjs';
 import { buildStructuralSections } from './reportStructuralSections.mjs';
 import { SECTION_REGISTRY } from './reportPackage.mjs';
-import { STUDY_CASE_COLUMNS, hasStudyResult } from './studyCaseView.mjs';
+import { hasStudyResult } from './studyCaseView.mjs';
+import { ANSWERED_CASE_COLUMNS, limitBarRows } from './answeredCases.mjs';
+import { barChartHtml, statusBadgeHtml } from '../src/components/resultViz.mjs';
 
 /** @typedef {{studyKey: string, label: string, cases: any[]}} StudyWithCases */
 
-/** @param {any[]} rows From buildStudyCaseRows. */
+/** @param {any[]} rows From buildAnsweredCaseRows. Rows of an older package have no verdict and no answer. */
 export function buildStudyCasesSection(rows = []) {
   const studies = new Set(rows.map(row => row.studyKey));
   const notCurrent = rows.filter(row => row.state !== 'Current').length;
   return {
     key: 'studyCases',
     title: 'Study Results by Case',
-    headers: STUDY_CASE_COLUMNS,
+    headers: ANSWERED_CASE_COLUMNS,
     rows,
+    bars: limitBarRows(rows),
     summary: { Studies: studies.size, 'Results in all cases': rows.length, 'Results withheld because they are not current': notCurrent }
   };
 }
@@ -106,6 +109,34 @@ function endOfSection(html, key) {
   return end < 0 ? -1 : end + '</section>'.length;
 }
 
+/** How near each study is to its own limit, as bars. @param {ReturnType<typeof limitBarRows>} bars */
+export const limitBarsHtml = bars => (bars.some(row => !row.missing) ? `<figure class="viz-figure report-limit-bars">
+    <figcaption><strong>How near each study is to its own limit</strong><br>The mark on each bar is the limit. A study with no limit, or with a range in place of one, has no bar here.</figcaption>
+    ${barChartHtml(bars, { max: 100, ariaLabel: 'Each study as a percentage of its own limit' })}
+  </figure>` : '');
+
+/** The answer of a study above its numbers, in the words of its own page. @param {any} row From buildAnsweredCaseRows. */
+const answerLine = row => (row?.answer && row.answer !== 'Withheld' ? `<p class="report-answer">${statusBadgeHtml(row.status, row.verdict)} ${esc(row.answer)}</p>` : '');
+
+/** Add to the sections of the package the answer of each study's active case. @param {Record<string, any>} sections @param {any[]} rows From buildAnsweredCaseRows. */
+export function addAnswersToSections(sections, rows) {
+  const next = { ...sections };
+  rows.forEach(row => {
+    const key = sectionKeyFor(row.studyKey);
+    if (!key || !next[key]) return;
+    if (row.shown) next[key] = { ...next[key], answers: [...(next[key].answers || []), row] };
+    else next[key] = { ...next[key], otherCases: next[key].otherCases?.map(entry => (entry.name === row.case && entry.study === row.study ? { ...entry, answer: row } : entry)) };
+  });
+  return next;
+}
+
+/** Put `added` right under the heading of the section of this key. */
+function underHeading(html, key, added) {
+  const start = added ? html.indexOf(`id="rpt-${key}"`) : -1;
+  const titleEnd = start < 0 ? -1 : html.indexOf('</h2>', start);
+  return titleEnd < 0 ? html : `${html.slice(0, titleEnd + 5)}${added}${html.slice(titleEnd + 5)}`;
+}
+
 /**
  * renderPackageHTML with the other cases of each study right after its section.
  * @param {any} pkg
@@ -113,15 +144,17 @@ function endOfSection(html, key) {
  */
 export function renderPackageWithCases(pkg, baseReport = {}) {
   let html = renderPackageHTML(pkg, baseReport);
+  if (pkg?.sections?.studyCases?.bars) html = underHeading(html, 'studyCases', limitBarsHtml(pkg.sections.studyCases.bars));
+  Object.entries(pkg?.sections || {}).filter(([, section]) => section?.answers).forEach(([key, section]) => {
+    html = underHeading(html, key, section.answers.map(answerLine).join(''));
+  });
   Object.entries(pkg?.sections || {}).filter(([, section]) => section?.caseNames).forEach(([key, section]) => {
-    const start = html.indexOf(`id="rpt-${key}"`);
-    const titleEnd = html.indexOf('</h2>', start);
-    if (start < 0 || titleEnd < 0) return;
+    if (endOfSection(html, key) < 0) return;
     const shown = `<p class="report-note"><strong>${esc(section.caseNames.join('; '))}</strong> (active case)${section.caseNotes.length ? `. ${esc(section.caseNotes.join(' '))}` : ''}</p>`;
-    html = `${html.slice(0, titleEnd + 5)}${shown}${html.slice(titleEnd + 5)}`;
+    html = underHeading(html, key, shown);
     const others = section.otherCases.map((entry, index) => renderPackageHTML({ ...pkg, studyContextIndex: {}, config: { ...pkg.config, sections: [key] }, sections: { [key]: entry.section } }, {})
       .replace(`id="rpt-${key}"`, () => `id="rpt-${key}-case-${index + 2}"`)
-      .replace(/<h2>([\s\S]*?)<\/h2>/, (_match, title) => `<h2>${title}: ${esc(entry.name)}</h2>${entry.note ? `<p class="report-note">${esc(entry.note)}</p>` : ''}`));
+      .replace(/<h2>([\s\S]*?)<\/h2>/, (_match, title) => `<h2>${title}: ${esc(entry.name)}</h2>${entry.note ? `<p class="report-note">${esc(entry.note)}</p>` : ''}${answerLine(entry.answer)}`));
     const end = endOfSection(html, key);
     html = `${html.slice(0, end)}${others.join('')}${html.slice(end)}`;
   });

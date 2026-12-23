@@ -242,6 +242,8 @@ test.describe("CableTrayRoute workflow", () => {
     const flaggedApproval = await page.evaluate(() => JSON.parse(localStorage.getItem("base:designGateApprovals"))["protective-device-settings"]);
     expect(flaggedApproval.status).toBe("flagged");
     await page.click("#dashboard-auto-build-btn");
+    await expect(page.locator(".component-modal")).toContainText("Build the missing records?");
+    await page.click(".component-modal .primary-btn");
     await expect(page.locator("#dashboard-auto-build-status")).toContainText("Auto-built");
     await expect(page.locator("#dashboard-compliance-matrix")).toContainText("Deliverable review gates resolved");
 

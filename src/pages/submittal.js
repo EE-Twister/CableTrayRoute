@@ -8,6 +8,7 @@ import {
   getFieldExecutionRecords,
   getItem,
   getLoads,
+  getOneLine,
   getProjectInputFingerprint,
   getProjectMeta,
   getTrays,
@@ -15,12 +16,19 @@ import {
   setProjectMeta,
   upsertDeliverableArtifact,
 } from '../../dataStore.mjs';
-import { showAlertModal } from '../components/modal.js';
-import { buildBomCatalogFields, buildCatalogTraceabilityReport, buildCatalogWarnings } from '../../analysis/manufacturerCatalog.mjs';
+import { buildCatalogTraceabilityReport, buildCatalogWarnings } from '../../analysis/manufacturerCatalog.mjs';
 import { buildArtifactRegisterRows, normalizeDeliverableArtifact } from '../../analysis/deliverableArtifacts.mjs';
 import { buildComplianceStatements, complianceRows } from '../../analysis/complianceStatements.mjs';
 import { complianceSectionHtml } from '../components/complianceStatementView.mjs';
-import { STUDY_CASE_COLUMNS, buildStudyCaseRows } from '../../analysis/studyCaseView.mjs';
+import { ANSWERED_CASE_COLUMNS, buildAnsweredCaseRows, limitBarRows, symbolsOf } from '../../analysis/answeredCases.mjs';
+import { limitBarsHtml } from '../../analysis/studyCaseReport.mjs';
+import { cableTable, conduitTable, equipmentTable, trayTable } from '../../analysis/submittalTables.mjs';
+import { submittalReadiness } from '../../analysis/submittalReadiness.mjs';
+import { buildAnswer } from '../../analysis/answerModel.mjs';
+import { renderAnswer } from '../components/answerStrip.mjs';
+import { barChartHtml, statusBadgeHtml } from '../components/resultViz.mjs';
+import { openModal, showAlertModal } from '../components/modal.js';
+import { normalizeRouteResultState } from '../../analysis/routeResults.mjs';
 import { getStudiesForReport } from '../studyCaseStore.mjs';
 import { summarizeFieldExecution } from '../../analysis/fieldExecution.mjs';
 import { cablesAssignedToTray, evaluateTrayFillWithCompartments, summarizeTrayFillResult } from '../../analysis/trayFill.mjs';
@@ -40,7 +48,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   hydrateProjectInfo();
 
-  document.getElementById('preview-btn').addEventListener('click', generatePreview);
+  document.getElementById('preview-btn').addEventListener('click', () => {
+    generatePreview();
+    document.getElementById('submittal-readiness')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  });
+  renderReadiness();
   document.getElementById('print-btn').addEventListener('click', () => {
     generatePreview();
     setTimeout(() => window.print(), 300);
@@ -88,6 +100,7 @@ function getProjectInfo() {
     date: document.getElementById('sub-date').value || new Date().toISOString().slice(0, 10),
     necEdition: document.getElementById('sub-nec-edition').value,
     revision: document.getElementById('sub-revision').value.trim() || '0',
+    statusLabel: { issued: 'Issued', superseded: 'Superseded', void: 'Void' }[document.getElementById('sub-package-status')?.value] || 'Draft',
   };
 }
 
@@ -100,15 +113,6 @@ function esc(s) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
-}
-
-function catalogFields(record) {
-  return buildBomCatalogFields(record || {});
-}
-
-function approvalLabel(record) {
-  const fields = catalogFields(record);
-  return fields.approvedPart ? 'Approved' : (fields.approvalStatus || 'unreviewed');
 }
 
 function formatBimRef(value) {
@@ -135,21 +139,17 @@ function generatePreview() {
   // Cover page
   html += buildCoverPage(info);
 
-  const catalogWarnings = buildCatalogWarnings([...equipment, ...cables, ...trays, ...conduits]);
-  if (catalogWarnings.length) {
-    html += buildCatalogWarningsSection(catalogWarnings);
-  }
-
+  // Open catalog notes are for the author: they are counted on the page and listed in the workbook, not printed.
   html += buildCatalogTraceabilitySection(buildCatalogTraceability([...equipment, ...cables, ...trays, ...conduits], info.date));
 
   // Equipment Schedule
   if (sectionEnabled('sec-equipment')) {
-    html += buildEquipmentSection(equipment);
+    html += buildScheduleSection(equipmentTable(equipment), 'No equipment found. Add equipment in the <a href="equipmentlist.html">Equipment List</a>.');
   }
 
   // Cable Schedule
   if (sectionEnabled('sec-cables')) {
-    html += buildCableSection(cables);
+    html += buildScheduleSection(cableTable(cables, routedLengths()), 'No cables found. Add cables in the <a href="cableschedule.html">Cable Schedule</a>.');
   }
 
   // Raceway Schedule
@@ -163,7 +163,7 @@ function generatePreview() {
   }
 
   if (sectionEnabled('sec-study-cases')) {
-    html += buildStudyCasesSection(buildStudyCaseRows(getStudiesForReport()));
+    html += buildStudyCasesSection(answeredCases());
   }
 
   if (sectionEnabled('sec-artifact-register')) {
@@ -184,10 +184,73 @@ function generatePreview() {
     html += buildSignatureSection(info);
   }
 
+  renderReadiness();
   document.getElementById('submittal-preview').innerHTML = html;
 }
 
-function savePackageRecord() {
+const answeredCases = () => buildAnsweredCaseRows(getStudiesForReport(), { components: symbolsOf(getOneLine()) });
+
+/** Routed length of a cable in feet, from the last routing run, or null. */
+function routedLengths() {
+  const lengths = new Map(normalizeRouteResultState(getItem('latestRouteResults', null) || {}, { cables: getCables() }).batchResults
+    .map(row => [String(row.cable || row.cable_tag || row.tag || '').trim().toLowerCase(), Number(row.total_length ?? row.totalLength ?? row.length)]));
+  return cable => { const length = lengths.get(String(cable.tag || cable.name || cable.id || '').trim().toLowerCase()); return length > 0 ? Math.round(length * 10) / 10 : null; };
+}
+
+/** What stands between this package and its issue. */
+function currentReadiness() {
+  const trays = getTrays();
+  const cables = getCables();
+  const conduits = getEveryConduit();
+  const equipment = getEquipment();
+  const fills = trayFills(trays, cables).filter(({ assigned }) => assigned.length);
+  return submittalReadiness({
+    tables: [
+      ...(sectionEnabled('sec-equipment') ? [{ table: equipmentTable(equipment), href: 'equipmentlist.html' }] : []),
+      ...(sectionEnabled('sec-cables') ? [{ table: cableTable(cables, routedLengths()), href: 'cableschedule.html' }] : []),
+      ...(sectionEnabled('sec-raceways') ? [{ table: trayTable(trays), href: 'racewayschedule.html' }, { table: conduitTable(conduits), href: 'racewayschedule.html' }] : []),
+    ],
+    trayFill: sectionEnabled('sec-tray-fill') ? { total: fills.length, over: fills.filter(({ result }) => result.status === 'fail').map(({ tray }) => trayFacts(tray).id), notChecked: fills.filter(({ result }) => result.evaluable !== true).length } : null,
+    caseRows: sectionEnabled('sec-study-cases') ? answeredCases() : null,
+    compliance: sectionEnabled('sec-compliance') ? currentCompliance(getProjectInfo()) : null,
+    catalogWarnings: buildCatalogWarnings([...equipment, ...cables, ...trays, ...conduits]).length,
+  });
+}
+
+const CONTENT_STATUS = { pass: 'Ready', warn: 'Check', fail: 'Fails', na: 'Empty' };
+
+/** The answer and the list of contents, above the document and never printed. */
+function renderReadiness() {
+  const host = document.getElementById('submittal-readiness');
+  if (!host) return null;
+  const readiness = currentReadiness();
+  renderAnswer(host, buildAnswer(readiness.answer));
+  host.insertAdjacentHTML('beforeend', `<table class="result-table submittal-contents" aria-label="What is in this package">
+    <thead><tr><th scope="col">Section</th><th scope="col">Rows</th><th scope="col">State</th><th scope="col">Blank or not checked</th><th scope="col">Fails</th></tr></thead>
+    <tbody>${readiness.lines.map(line => `<tr><th scope="row"><a href="${line.href}">${esc(line.section)}</a></th><td>${line.rows}</td><td>${statusBadgeHtml(line.status, CONTENT_STATUS[line.status])}</td><td>${esc(line.blanks)}</td><td>${esc(line.problems)}</td></tr>`).join('')}</tbody>
+  </table>`);
+  return readiness;
+}
+
+/** "Issued" with something open is asked about once, with the list. */
+async function confirmIssue(readiness) {
+  if (document.getElementById('sub-package-status')?.value !== 'issued' || !readiness?.open.length) return true;
+  return await openModal({
+    title: 'Issue this package with open items?',
+    description: 'The package goes out with these still open. They stay listed on this page.',
+    primaryText: 'Issue it anyway',
+    secondaryText: 'Go back',
+    render: body => {
+      const items = document.createElement('ul');
+      readiness.open.forEach(text => { const item = document.createElement('li'); item.textContent = text; items.append(item); });
+      body.append(items);
+    },
+    onSubmit: () => true,
+  }) === true;
+}
+
+async function savePackageRecord() {
+  if (!(await confirmIssue(renderReadiness()))) return;
   generatePreview();
   persistProjectInfo();
   const info = getProjectInfo();
@@ -231,9 +294,10 @@ function buildStudyCasesSection(rows) {
   return `<section class="submittal-section" aria-label="Study results by case">
     <h2>Study Results by Case</h2>
     ${rows.length ? `<p class="field-hint">Results that are not current are withheld.</p>
+    ${limitBarsHtml(limitBarRows(rows))}
     <table class="result-table submittal-table">
-      <thead><tr>${STUDY_CASE_COLUMNS.map(({ label }) => `<th>${esc(label)}</th>`).join('')}</tr></thead>
-      <tbody>${rows.map(row => `<tr>${STUDY_CASE_COLUMNS.map(({ key }) => `<td>${esc(row[key])}</td>`).join('')}</tr>`).join('')}</tbody>
+      <thead><tr>${ANSWERED_CASE_COLUMNS.map(({ label }) => `<th>${esc(label)}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(row => `<tr>${ANSWERED_CASE_COLUMNS.map(({ key }) => `<td>${esc(row[key])}</td>`).join('')}</tr>`).join('')}</tbody>
     </table>` : '<p class="field-hint">No study in this project has a saved result.</p>'}
   </section>`;
 }
@@ -293,38 +357,15 @@ function buildCoverPage(info) {
           <tr><th scope="row">Submittal Date</th><td>${esc(info.date)}</td></tr>
           <tr><th scope="row">NEC Edition</th><td>NEC ${esc(info.necEdition)}</td></tr>
           <tr><th scope="row">Revision</th><td>${esc(info.revision)}</td></tr>
+          <tr><th scope="row">Status</th><td>${esc(info.statusLabel)}</td></tr>
         </tbody>
-      </table>
-    </section>`;
-}
-
-function buildCatalogWarningsSection(warnings) {
-  const rows = warnings.map(warning => `
-    <tr>
-      <td>${esc(warning.id)}</td>
-      <td>${esc(warning.code)}</td>
-      <td>${esc(warning.message)}</td>
-    </tr>`).join('');
-  return `
-    <section class="submittal-section" aria-label="Catalog governance warnings">
-      <h2>Catalog Governance Warnings</h2>
-      <p class="field-hint">Resolve these before procurement issue or final construction submittal.</p>
-      <table class="result-table submittal-table" aria-label="Catalog governance warnings">
-        <thead>
-          <tr>
-            <th scope="col">Item</th>
-            <th scope="col">Warning</th>
-            <th scope="col">Message</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
       </table>
     </section>`;
 }
 
 function buildCatalogTraceabilitySection(report) {
   const summary = report.summary || {};
-  const rows = (report.rows || []).filter(row => row.manufacturer || row.catalogNumber || row.confidence?.status !== 'incomplete');
+  const rows = (report.rows || []).filter(row => row.matchedCatalogId || row.approvalStatus === 'approved' || row.confidence?.status !== 'incomplete');
   if (!rows.length) return '';
   const rowHtml = rows.slice(0, 20).map(row => `
     <tr>
@@ -355,172 +396,41 @@ function buildCatalogTraceabilitySection(report) {
     </section>`;
 }
 
-function buildEquipmentSection(equipment) {
-  if (!equipment.length) {
-    return `<section class="submittal-section" aria-label="Equipment schedule">
-      <h2>Equipment Schedule</h2>
-      <p class="field-hint">No equipment found. Add equipment in the <a href="equipmentlist.html">Equipment List</a>.</p>
-    </section>`;
-  }
-
-  const rows = equipment.map(e => `
-    <tr>
-      <td>${esc(e.tag || e.id)}</td>
-      <td>${esc(e.description || e.name)}</td>
-      <td>${esc(catalogFields(e).manufacturer)}</td>
-      <td>${esc(catalogFields(e).catalogNumber)}</td>
-      <td>${esc(approvalLabel(e))}</td>
-      <td>${esc(e.voltage || '—')}</td>
-      <td>${esc(e.kva || e.kw || '—')}</td>
-      <td>${esc(e.phase || '—')}</td>
-      <td>${esc(e.location || '—')}</td>
-    </tr>`).join('');
-
-  return `
-    <section class="submittal-section" aria-label="Equipment schedule">
-      <h2>Equipment Schedule</h2>
-      <table class="result-table submittal-table" aria-label="Equipment schedule">
-        <thead>
-          <tr>
-            <th scope="col">Tag</th>
-            <th scope="col">Description</th>
-            <th scope="col">Manufacturer</th>
-            <th scope="col">Catalog No.</th>
-            <th scope="col">Approval</th>
-            <th scope="col">Voltage (V)</th>
-            <th scope="col">Rating (kVA/kW)</th>
-            <th scope="col">Phase</th>
-            <th scope="col">Location</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </section>`;
+/** A schedule as a printed table. A value nobody entered prints as a dash. */
+function scheduleTableHtml({ title, headers, rows }) {
+  return `<table class="result-table submittal-table" aria-label="${esc(title)}">
+        <thead><tr>${headers.map(header => `<th scope="col">${esc(header)}</th>`).join('')}</tr></thead>
+        <tbody>${rows.map(row => `<tr>${row.map(cell => `<td>${esc(cell === '' ? null : cell)}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table>`;
 }
 
-function buildCableSection(cables) {
-  if (!cables.length) {
-    return `<section class="submittal-section" aria-label="Cable schedule">
-      <h2>Cable Schedule</h2>
-      <p class="field-hint">No cables found. Add cables in the <a href="cableschedule.html">Cable Schedule</a>.</p>
-    </section>`;
-  }
-
-  const rows = cables.map(c => `
-    <tr>
-      <td>${esc(c.cable_tag || c.tag)}</td>
-      <td>${esc(c.from_device || c.from)}</td>
-      <td>${esc(c.to_device || c.to)}</td>
-      <td>${esc(catalogFields(c).manufacturer)}</td>
-      <td>${esc(catalogFields(c).catalogNumber)}</td>
-      <td>${esc(approvalLabel(c))}</td>
-      <td>${esc(c.voltage_rating || c.voltage || '—')}</td>
-      <td>${esc(c.conductors)}</td>
-      <td>${esc(c.conductor_size || c.size || '—')}</td>
-      <td>${esc(c.insulation || '—')}</td>
-      <td>${esc(c.cable_group || c.group || '—')}</td>
-    </tr>`).join('');
-
-  return `
-    <section class="submittal-section" aria-label="Cable schedule">
-      <h2>Cable Schedule</h2>
-      <table class="result-table submittal-table" aria-label="Cable schedule">
-        <thead>
-          <tr>
-            <th scope="col">Tag</th>
-            <th scope="col">From</th>
-            <th scope="col">To</th>
-            <th scope="col">Manufacturer</th>
-            <th scope="col">Catalog No.</th>
-            <th scope="col">Approval</th>
-            <th scope="col">Voltage (V)</th>
-            <th scope="col">Conductors</th>
-            <th scope="col">Size</th>
-            <th scope="col">Insulation</th>
-            <th scope="col">Group</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
+function buildScheduleSection(table, emptyText) {
+  return `<section class="submittal-section" aria-label="${esc(table.title)}">
+      <h2>${esc(table.title)}</h2>
+      ${table.rows.length ? scheduleTableHtml(table) : `<p class="field-hint">${emptyText}</p>`}
     </section>`;
 }
 
 function buildRacewaySection(trays, conduits, ductbanks) {
-  let html = `<section class="submittal-section" aria-label="Raceway schedule"><h2>Raceway Schedule</h2>`;
+  const none = !trays.length && !conduits.length && !ductbanks.length;
+  return `<section class="submittal-section" aria-label="Raceway schedule"><h2>Raceway Schedule</h2>
+    ${trays.length ? `<h3>Cable Trays (${trays.length})</h3>${scheduleTableHtml(trayTable(trays))}` : ''}
+    ${conduits.length ? `<h3>Conduits (${conduits.length})</h3>${scheduleTableHtml(conduitTable(conduits))}` : ''}
+    ${ductbanks.length ? `<h3>Ductbanks (${ductbanks.length})</h3><p>${ductbanks.map(d => esc(d.tag || d.id)).join(', ')}</p>` : ''}
+    ${none ? '<p class="field-hint">No raceways found. Add raceways in the <a href="racewayschedule.html">Raceway Schedule</a>.</p>' : ''}
+  </section>`;
+}
 
-  if (trays.length) {
-    const rows = trays.map(t => [t, trayFacts(t)]).map(([t, facts]) => `
-      <tr>
-        <td>${esc(facts.id)}</td>
-        <td>${esc(facts.type || '—')}</td>
-        <td>${esc(facts.widthIn || '—')}</td>
-        <td>${esc(facts.depthIn || '—')}</td>
-        <td>${esc(facts.material || '—')}</td>
-        <td>${esc(catalogFields(t).manufacturer)}</td>
-        <td>${esc(catalogFields(t).catalogNumber)}</td>
-        <td>${esc(approvalLabel(t))}</td>
-        <td>${esc(facts.lengthFt || '—')}</td>
-      </tr>`).join('');
-    html += `
-      <h3>Cable Trays (${trays.length})</h3>
-      <table class="result-table submittal-table" aria-label="Tray schedule">
-        <thead>
-          <tr>
-            <th scope="col">Tray ID</th>
-            <th scope="col">Type</th>
-            <th scope="col">Width (in)</th>
-            <th scope="col">Depth (in)</th>
-            <th scope="col">Material</th>
-            <th scope="col">Manufacturer</th>
-            <th scope="col">Catalog No.</th>
-            <th scope="col">Approval</th>
-            <th scope="col">Length (ft)</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>`;
-  }
+const trayFills = (trays, cables) => trays.map(tray => {
+  const assigned = cablesAssignedToTray(tray, cables);
+  return { tray, assigned, result: evaluateTrayFillWithCompartments(tray, assigned) };
+});
 
-  if (conduits.length) {
-    const rows = conduits.map(c => `
-      <tr>
-        <td>${esc(c.conduit_id)}</td>
-        <td>${esc(c.conduit_type || '—')}</td>
-        <td>${esc(c.trade_size || c.diameter || '—')}</td>
-        <td>${esc(catalogFields(c).manufacturer)}</td>
-        <td>${esc(catalogFields(c).catalogNumber)}</td>
-        <td>${esc(approvalLabel(c))}</td>
-        <td>${esc(c.length_ft || '—')}</td>
-      </tr>`).join('');
-    html += `
-      <h3>Conduits (${conduits.length})</h3>
-      <table class="result-table submittal-table" aria-label="Conduit schedule">
-        <thead>
-          <tr>
-            <th scope="col">Conduit ID</th>
-            <th scope="col">Type</th>
-            <th scope="col">Trade Size (in)</th>
-            <th scope="col">Manufacturer</th>
-            <th scope="col">Catalog No.</th>
-            <th scope="col">Approval</th>
-            <th scope="col">Length (ft)</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>`;
-  }
-
-  if (ductbanks.length) {
-    html += `<h3>Ductbanks (${ductbanks.length})</h3>
-      <p>${ductbanks.map(d => esc(d.tag || d.id)).join(', ')}</p>`;
-  }
-
-  if (!trays.length && !conduits.length && !ductbanks.length) {
-    html += `<p class="field-hint">No raceways found. Add raceways in the <a href="racewayschedule.html">Raceway Schedule</a>.</p>`;
-  }
-
-  html += `</section>`;
-  return html;
+/** Which trays are over, at a glance: each tray against its own NEC allowance. */
+function trayFillBars(fills) {
+  return barChartHtml(fills.filter(({ assigned }) => assigned.length).map(({ tray, assigned, result }) => (result.evaluable === true
+    ? { label: trayFacts(tray).id, value: result.utilizationPercent, limit: 100, valueLabel: `${result.utilizationPercent.toFixed(1)}% of its limit`, status: result.status === 'fail' ? 'fail' : result.utilizationPercent > 80 ? 'warn' : 'pass', note: `${assigned.length} cable${assigned.length === 1 ? '' : 's'}` }
+    : { label: trayFacts(tray).id, value: null, missing: true, note: summarizeTrayFillResult(result) })), { max: 100, ariaLabel: 'Tray fill as a percentage of the NEC allowance' });
 }
 
 function buildTrayFillSection(trays, cables) {
@@ -533,9 +443,7 @@ function buildTrayFillSection(trays, cables) {
 
   // Same NEC 392.22 evaluation the Tray Fill page uses (Table 392.22(A) allowable areas,
   // 4/0 rules, real cable cross-sections), so the submittal cannot disagree with the study.
-  const rows = trays.map(t => {
-    const assigned = cablesAssignedToTray(t, cables);
-    const result = evaluateTrayFillWithCompartments(t, assigned);
+  const rows = trayFills(trays, cables).map(({ tray: t, assigned, result }) => {
     const evaluated = result.evaluable === true;
     const empty = assigned.length === 0;
     const statusClass = empty ? 'result-na' : !evaluated ? 'result-warn' : result.status === 'pass' ? 'result-ok' : 'result-fail';
@@ -556,6 +464,7 @@ function buildTrayFillSection(trays, cables) {
       <h2>Tray Fill Summary</h2>
       <p class="field-hint">Fill evaluated per NEC 392.22(A) with the same method as the Tray Fill study.
       Cables are matched to trays through the raceways in the Cable Schedule, and through their saved route.</p>
+      ${trayFillBars(trayFills(trays, cables))}
       <table class="result-table submittal-table" aria-label="Tray fill summary">
         <thead>
           <tr>
@@ -669,67 +578,17 @@ function exportXlsx() {
     ['Date', info.date],
     ['NEC Edition', `NEC ${info.necEdition}`],
     ['Revision', info.revision],
+    ['Status', info.statusLabel],
   ]);
 
   if (sectionEnabled('sec-compliance')) {
     addSheet('Compliance', complianceRows(currentCompliance(info)));
   }
 
-  // Equipment
-  if (equipment.length) {
-    const rows = [['Tag', 'Description', 'Manufacturer', 'Catalog No.', 'Approval', 'Voltage (V)', 'Rating (kVA/kW)', 'Phase', 'Location']];
-    equipment.forEach(e => rows.push([
-      e.tag || e.id || '', e.description || e.name || '',
-      catalogFields(e).manufacturer || '',
-      catalogFields(e).catalogNumber || '',
-      approvalLabel(e),
-      e.voltage || '', e.kva || e.kw || '', e.phase || '', e.location || '',
-    ]));
-    addSheet('Equipment', rows);
-  }
-
-  // Cables
-  if (cables.length) {
-    const rows = [['Tag', 'From', 'To', 'Manufacturer', 'Catalog No.', 'Approval', 'Voltage (V)', 'Conductors', 'Size', 'Insulation', 'Group']];
-    cables.forEach(c => rows.push([
-      c.cable_tag || c.tag || '', c.from_device || c.from || '',
-      c.to_device || c.to || '',
-      catalogFields(c).manufacturer || '',
-      catalogFields(c).catalogNumber || '',
-      approvalLabel(c),
-      c.voltage_rating || c.voltage || '',
-      c.conductors || '', c.conductor_size || c.size || '',
-      c.insulation || '', c.cable_group || c.group || '',
-    ]));
-    addSheet('Cables', rows);
-  }
-
-  // Trays
-  if (trays.length) {
-    const rows = [['Tray ID', 'Type', 'Width (in)', 'Depth (in)', 'Material', 'Manufacturer', 'Catalog No.', 'Approval', 'Length (ft)']];
-    trays.map(t => [t, trayFacts(t)]).forEach(([t, facts]) => rows.push([
-      facts.id, facts.type, facts.widthIn || '',
-      facts.depthIn || '', facts.material,
-      catalogFields(t).manufacturer || '',
-      catalogFields(t).catalogNumber || '',
-      approvalLabel(t),
-      facts.lengthFt || '',
-    ]));
-    addSheet('Trays', rows);
-  }
-
-  // Conduits
-  if (conduits.length) {
-    const rows = [['Conduit ID', 'Type', 'Trade Size (in)', 'Manufacturer', 'Catalog No.', 'Approval', 'Length (ft)']];
-    conduits.forEach(c => rows.push([
-      c.conduit_id || '', c.conduit_type || '', c.trade_size || c.diameter || '',
-      catalogFields(c).manufacturer || '',
-      catalogFields(c).catalogNumber || '',
-      approvalLabel(c),
-      c.length_ft || '',
-    ]));
-    addSheet('Conduits', rows);
-  }
+  // The same tables as in the printed document
+  [equipmentTable(equipment), cableTable(cables, routedLengths()), trayTable(trays), conduitTable(conduits)]
+    .filter(table => table.rows.length)
+    .forEach(table => addSheet(table.name, [table.headers, ...table.rows]));
 
   const catalogWarnings = buildCatalogWarnings([...equipment, ...cables, ...trays, ...conduits]);
   if (catalogWarnings.length) {
@@ -765,11 +624,11 @@ function exportXlsx() {
     ]);
   }
 
-  const studyCases = buildStudyCaseRows(getStudiesForReport());
+  const studyCases = answeredCases();
   if (studyCases.length && sectionEnabled('sec-study-cases')) {
     addSheet('Study Cases', [
-      STUDY_CASE_COLUMNS.map(({ label }) => label),
-      ...studyCases.map(row => STUDY_CASE_COLUMNS.map(({ key }) => row[key])),
+      ANSWERED_CASE_COLUMNS.map(({ label }) => label),
+      ...studyCases.map(row => ANSWERED_CASE_COLUMNS.map(({ key }) => row[key])),
     ]);
   }
 

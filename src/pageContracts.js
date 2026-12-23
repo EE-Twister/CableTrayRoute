@@ -128,6 +128,10 @@ export const PAGE_CONTRACTS_BY_HREF = {
       tccSettings,
       oneLineReconcilePending,
       designSynthesisReviewDraft,
+      siteData,
+      fieldExecutionRecords,
+      deliverableArtifacts,
+      pullPlanArtifact,
       projectInput('settings.activeSampleWorkflow', 'setting', false, 'Active sample context used to suppress redundant sample-loading guidance.'),
       projectInput('settings.workflowDashboardFocus', 'setting', false, 'Routing or full-engineering dashboard focus selected for this project.')
     ],

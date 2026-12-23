@@ -224,7 +224,7 @@
     "reason": "Exported or printed sheets, which are light in every theme."
   },
   "src/projectreport.js": {
-    "count": 14,
+    "count": 23,
     "reason": "Exported or printed sheets, which are light in every theme."
   },
   "src/routing/plotlyRouteScene.mjs": {

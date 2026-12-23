@@ -39,8 +39,9 @@ import { DRC_RULE_STATUS_TEXT } from '../analysis/designRuleCoverage.mjs';
 import { runProjectDesignRules } from '../analysis/projectDesignRules.mjs';
 import { generateProjectReport, constructionWorkbookSheets } from '../analysis/projectReport.mjs';
 import { buildDRCSection } from '../analysis/projectReport.mjs';
-import { addCasesToSections, buildStudyCasesSection, buildStudySections, otherCasesSheet, renderPackageWithCases } from '../analysis/studyCaseReport.mjs';
-import { buildStudyCaseRows } from '../analysis/studyCaseView.mjs';
+import { addAnswersToSections, addCasesToSections, buildStudyCasesSection, buildStudySections, otherCasesSheet, renderPackageWithCases } from '../analysis/studyCaseReport.mjs';
+import { buildAnsweredCaseRows, symbolsOf } from '../analysis/answeredCases.mjs';
+import { packageGaps, packageStudyAssessments } from '../analysis/lifecyclePackage.mjs';
 import { getStudiesForReport } from './studyCaseStore.mjs';
 import {
   SECTION_REGISTRY,
@@ -326,7 +327,7 @@ function loadProjectData() {
     studyProvenance: getStudyProvenance(),
     studyAssessments: getStudyAssessments(),
     studiesWithCases,
-    studyCaseRows: buildStudyCaseRows(studiesWithCases),
+    studyCaseRows: buildAnsweredCaseRows(studiesWithCases, { components: symbolsOf(getOneLine()) }),
     approvals: getStudyApprovals(),
     designBasis: getDesignBasis(),
     designGateApprovals: getDesignGateApprovals(),
@@ -341,6 +342,7 @@ function loadProjectData() {
     fieldObservations: getFieldObservations(),
     fieldObservationQueue: getFieldObservationQueue(),
     deliverables: getDeliverableArtifacts(),
+    siteData: getSiteData(),
     drcResults: drcRun.findings,
     drcRun: { summary: drcRun.summary, coverage: drcRun.coverage },
   };
@@ -627,7 +629,7 @@ function availableSectionInputs(projectData) {
     deliverables: projectData.deliverables,
     drcResults: projectData.drcResults,
     drcSummary: projectData.drcRun?.summary || null,
-    siteData: getSiteData(),
+    siteData: projectData.siteData,
     studyCaseRows: projectData.studyCaseRows,
   };
 }
@@ -645,12 +647,12 @@ function assemblePackage(config, projectData) {
     oneLine: projectData.oneLine || null,
   };
 
-  const sectionOptions = { ...studyOptions, siteData: getSiteData() };
+  const sectionOptions = { ...studyOptions, siteData: projectData.siteData };
   // Build per-section data for study and DRC sections
   const sectionData = {
     drc:          buildDRCSection(drcResults, projectData.drcRun),
     ...constructionSectionData(projectData),
-    ...addCasesToSections(buildStudySections(studies, approvals, sectionOptions), projectData.studiesWithCases || [], sectionOptions),
+    ...addAnswersToSections(addCasesToSections(buildStudySections(studies, approvals, sectionOptions), projectData.studiesWithCases || [], sectionOptions), projectData.studyCaseRows || []),
     ...(projectData.studyCaseRows?.length ? { studyCases: buildStudyCasesSection(projectData.studyCaseRows) } : {}),
   };
 
@@ -926,6 +928,16 @@ function exportHTML(pkg, baseReport) {
   .report-scroll { overflow-x: auto; }
   pre { white-space: pre-wrap; background: #f8f8f8; padding: .5rem; border-radius: 4px; }
   .report-approval { font-size: .85rem; margin: .5rem 0; }
+  .report-answer { font-weight: 600; }
+  .viz-badge { display: inline-block; padding: .1rem .4rem; border: 1px solid #ccc; border-radius: 3px; font-size: .75rem; }
+  .viz-bars { list-style: none; padding: 0; }
+  .viz-bar { display: grid; grid-template-columns: 14rem 1fr 16rem; gap: .2rem .75rem; align-items: center; margin: .5rem 0; font-size: .85rem; }
+  .viz-bar__track { position: relative; height: .9rem; background: #e9edf2; }
+  .viz-bar__track--missing { background: none; border: 1px dashed #888; }
+  .viz-bar__fill { position: absolute; inset: 0 auto 0 0; background: #15803d; }
+  .viz-bar--warn .viz-bar__fill { background: #c2690a; } .viz-bar--fail .viz-bar__fill { background: #dc2626; } .viz-bar--info .viz-bar__fill { background: #257de0; }
+  .viz-bar__limit { position: absolute; top: -3px; bottom: -3px; border-left: 2px solid #111; }
+  .viz-bar__note { grid-column: 2 / -1; color: #475569; }
   @media print { .report-cover { page-break-after: always; } .report-section { page-break-inside: avoid; } }
 </style>
 </head>
@@ -1079,7 +1091,7 @@ function updateLifecycleBanner() {
   if (!banner) return;
   if (activeLifecyclePkg) {
     const date = activeLifecyclePkg.createdAt ? activeLifecyclePkg.createdAt.slice(0, 10) : '';
-    banner.textContent = `Data source: Package "${activeLifecyclePkg.revisionLabel}" — ${activeLifecyclePkg.status} — ${date}`;
+    banner.textContent = [`This report shows package "${activeLifecyclePkg.revisionLabel}" (${activeLifecyclePkg.status}) as released on ${date}.`, ...packageGaps(activeLifecyclePkg)].join(' ');
     banner.hidden = false;
   } else {
     banner.textContent = '';
@@ -1101,7 +1113,7 @@ function loadProjectDataWithPackage() {
     oneLine: snap.oneLine || getOneLine(),
     studies:   snap.studies   || {},
     studyProvenance: snap.studyProvenance || {},
-    studyAssessments: snap.studyAssessments || {},
+    studyAssessments: packageStudyAssessments(snap),
     // Written down as they stood when the package was released.
     studyCaseRows: Array.isArray(snap.studyCaseRows) ? snap.studyCaseRows : [],
     approvals: snap.approvals || {},
@@ -1118,8 +1130,9 @@ function loadProjectDataWithPackage() {
     fieldObservations: Array.isArray(snap.fieldObservations) ? snap.fieldObservations : [],
     fieldObservationQueue: Array.isArray(snap.fieldObservationQueue) ? snap.fieldObservationQueue : [],
     deliverables: Array.isArray(snap.deliverableArtifacts) ? snap.deliverableArtifacts : [],
-    drcResults: [],
-    drcRun: null,
+    drcResults: snap.drcRun?.findings || [],
+    drcRun: snap.drcRun ? { summary: snap.drcRun.summary, coverage: snap.drcRun.coverage } : null,
+    siteData: snap.siteData || getSiteData(),
   };
 }
 
@@ -1230,12 +1243,14 @@ function renderReportReadiness() {
   const reportContentLabel = reportInputCount > 0
     ? `${reportInputCount} report section(s) have current project content.`
     : 'No report sections have current project content yet.';
-  const actionLabel = action.severity === 'warning' || action.severity === 'critical'
-    ? `${READINESS_VOCABULARY.missingInputs}: ${action.label}`
-    : `${READINESS_VOCABULARY.downstreamHandoff}: ${action.label}`;
-  const blocker = workflow.issueBlockers[0] || workflow.designReview.deliverableBlockers[0];
+  // The words and the button name the same thing: the step that comes next by the rule of Home and the Dashboard.
+  const next = workflow.nextAction;
+  const blocker = workflow.issueBlockers.find(item => item.label === next?.label) || workflow.issueBlockers[0] || workflow.designReview.deliverableBlockers[0];
   const issueActionsBlocked = !workflow.readyForDeliverables;
   const blockerLabel = blocker?.label || action.label || 'Complete workflow readiness';
+  const actionLabel = issueActionsBlocked || action.severity === 'warning' || action.severity === 'critical'
+    ? `${READINESS_VOCABULARY.missingInputs}: ${issueActionsBlocked ? blockerLabel : action.label}`
+    : `${READINESS_VOCABULARY.downstreamHandoff}: ${action.label}`;
   const blockerHref = globalThis.projectScopedHref?.(blocker?.href || action.href || 'workflowdashboard.html')
     || blocker?.href
     || action.href
@@ -1256,6 +1271,7 @@ function renderReportReadiness() {
     </div>
     <span class="workflow-next-action__meta">
       ${escAttr(actionLabel)}
+      ${issueActionsBlocked && blocker?.detail ? `<small>${escAttr(blocker.detail)} ${workflow.issueBlockers.length > 1 ? `${workflow.issueBlockers.length - 1} more after it.` : ''} Printing and saving open when nothing is left.</small>` : ''}
       ${issueActionsBlocked ? `<a class="btn" href="${escAttr(blockerHref)}">Review blocker</a>` : ''}
     </span>`;
   const gatedButtonIds = [

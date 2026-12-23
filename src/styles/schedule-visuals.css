@@ -1,0 +1,44 @@
+/* Visuals of the schedules, Home, the Dashboard and the project pages. Colors come from tokens.css only. */
+
+/* ---- where the project stands: the eight steps ---- */
+.dash-flow, .home-section--flow { margin: 1rem 0; }
+.dash-flow h2 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+.flow-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.flow-step { display: grid; gap: 0.2rem; align-content: start; min-width: 0; padding: 0.65rem 0.75rem; border: 1px solid var(--color-border); border-top: 4px solid var(--flow-edge); border-radius: var(--radius-sm); background: var(--color-surface-strong); color: var(--color-text); }
+.flow-step--done { --flow-edge: var(--chart-pass); }
+.flow-step--partly { --flow-edge: var(--chart-warn); }
+.flow-step--empty { --flow-edge: var(--chart-na); border-top-style: dashed; }
+.flow-step--next { outline: 2px solid var(--color-accent-strong); outline-offset: 1px; }
+.flow-step__name { font-weight: 700; color: var(--color-accent-strong); }
+.flow-step__count { font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+.flow-step__track { display: block; height: 0.4rem; border-radius: 3px; background: var(--color-progress-track); overflow: hidden; }
+.flow-step__track > span { display: block; height: 100%; background: var(--flow-edge); }
+.flow-step__state { font-size: 0.85rem; font-weight: 600; }
+.flow-step__detail { font-size: 0.8rem; color: var(--color-text-muted); overflow-wrap: anywhere; }
+
+/* ---- what each study answered ---- */
+.dash-study-item:has(> .dash-study-answer) { flex-wrap: wrap; }
+.dash-study-answer { flex-basis: 100%; grid-column: 1 / -1; margin: 0.25rem 0 0; font-size: 0.9rem; color: var(--color-text); overflow-wrap: anywhere; }
+.dash-study-answer--old { color: var(--color-text-muted); }
+.report-answer { font-weight: 600; }
+.report-limit-bars { margin: 0.75rem 0; }
+
+/* ---- Home: headline numbers and one-off jobs ---- */
+.home-headlines, .job-tiles { display: grid; gap: 0.6rem; margin: 0 0 0.75rem; padding: 0; list-style: none; }
+.home-headlines { grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); }
+.home-headline { display: grid; gap: 0.25rem; justify-items: start; align-content: start; padding: 0.7rem 0.8rem; border: 1px solid var(--color-border); border-left: 5px solid var(--headline-edge, var(--chart-na)); border-radius: var(--radius-sm); background: var(--color-surface-strong); color: var(--color-text); }
+.home-headline--pass { --headline-edge: var(--chart-pass); }
+.home-headline--warn { --headline-edge: var(--chart-warn); }
+.home-headline--fail { --headline-edge: var(--chart-fail); }
+.home-headline--info { --headline-edge: var(--chart-1); }
+.home-headline--na { border-left-style: dashed; }
+.home-headline a { font-size: 0.875rem; font-weight: 600; color: var(--color-accent-strong); }
+.home-headline strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.home-headline small { color: var(--color-text-muted); overflow-wrap: anywhere; }
+.job-tiles { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+.job-tile { display: grid; grid-template-columns: 2rem 1fr; column-gap: 0.6rem; align-items: center; height: 100%; box-sizing: border-box; padding: 0.7rem 0.8rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-strong); color: var(--color-text); text-decoration: none; }
+.job-tile:hover, .job-tile:focus-visible { border-color: var(--color-accent-strong); }
+.job-tile img { grid-row: 1 / span 2; width: 1.75rem; height: 1.75rem; }
+.job-tile strong { text-decoration: underline; }
+.job-tile span { font-size: 0.85rem; color: var(--color-text-muted); }
+body.dark-mode .job-tile img { filter: invert(0.92); }

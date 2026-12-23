@@ -239,9 +239,11 @@ test('dashboard shows the real project workflow order', async ({ page }) => {
     '7. Studies',
     '8. Deliverables'
   ]);
-  await expect(page.locator('#dashboard-next-action-strip')).toContainText('Add cable schedule rows');
-  await page.locator('#dashboard-focus-select').selectOption('full');
+  // One rule for the next step, whichever view is chosen.
   await expect(page.locator('#dashboard-next-action-strip')).toContainText('Add equipment records');
+  await page.locator('#dashboard-focus-select').selectOption('routing');
+  await expect(page.locator('#dashboard-next-action-strip')).toContainText('Add equipment records');
+  await expect(page.locator('.flow-step')).toHaveCount(8);
 });
 
 test('equipment list supports add modal, starter records, and workflow navigation', async ({ page }) => {
@@ -430,13 +432,13 @@ test('ductbank route exposes a next action for empty underground workflow', asyn
 test('workflow dashboard exposes next action, blockers, and health metrics', async ({ page }) => {
   await page.goto(server.url('workflowdashboard.html?e2e=1&e2e_reset=1'), { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#dashboard-next-action-strip')).toContainText('Next action');
-  await expect(page.locator('#dashboard-focus-select')).toHaveValue('routing');
-  await expect(page.locator('#dashboard-next-action-strip')).toContainText('Add cable schedule rows');
-  await expect(page.locator('#dashboard-health')).toContainText('Schedule Ready');
-  await expect(page.locator('[data-dashboard-full-only]').first()).toBeHidden();
-  await page.locator('#dashboard-focus-select').selectOption('full');
+  await expect(page.locator('#dashboard-focus-select')).toHaveValue('full');
   await expect(page.locator('#dashboard-next-action-strip')).toContainText('Add equipment records');
   await expect(page.locator('[data-dashboard-full-only]').first()).toBeVisible();
+  await page.locator('#dashboard-focus-select').selectOption('routing');
+  await expect(page.locator('#dashboard-next-action-strip')).toContainText('Add equipment records');
+  await expect(page.locator('#dashboard-health')).toContainText('Schedule Ready');
+  await expect(page.locator('[data-dashboard-full-only]').first()).toBeHidden();
   await expect(page.locator('[data-workflow-mode-panel]')).toHaveCount(0);
 });
 

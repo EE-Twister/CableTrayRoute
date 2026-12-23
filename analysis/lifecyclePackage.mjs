@@ -57,6 +57,12 @@ function oneLineComponents(oneLine = {}) {
   return [];
 }
 
+/** Records that a package holds only when they were handed over, so that a report can tell an empty list from one never kept. */
+const LATER_RECORDS = ['loads', 'siteData', 'drcRun', 'pullPlanArtifact', 'fieldExecutionRecords', 'deliverableArtifacts'];
+const frozenWhenGiven = projectData => Object.fromEntries(LATER_RECORDS
+  .filter(key => projectData[key] !== undefined)
+  .map(key => [key, deepClone(projectData[key])]));
+
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
@@ -97,7 +103,12 @@ export function summarizePackage(projectData = {}) {
  *     ductbanks: any[],
  *     equipment: any[],
  *     studies: object,
+ *     studyAssessments: object|null,
+ *     studyProvenance: object|null,
  *     studyCaseRows: any[],
+ *     loads?: any[],
+ *     siteData?: object|null,
+ *     drcRun?: object|null,
  *     approvals: object,
  *     designBasis: object|null,
  *     designGateApprovals: object,
@@ -133,7 +144,15 @@ export function summarizePackage(projectData = {}) {
  *   ductbanks?: any[],
  *   equipment?: any[],
  *   studies?: object,
+ *   studyAssessments?: object,   how each study stood on release: without it the report withholds every study
+ *   studyProvenance?: object,
  *   studyCaseRows?: any[],
+ *   loads?: any[],
+ *   siteData?: object|null,
+ *   drcRun?: object|null,        findings, summary and coverage of the design rules on release
+ *   pullPlanArtifact?: object|null,
+ *   fieldExecutionRecords?: any[],
+ *   deliverableArtifacts?: any[],
  *   approvals?: object,
  *   designBasis?: object|null,
  *   designGateApprovals?: object,
@@ -158,6 +177,12 @@ export function buildLifecyclePackage(config = {}, projectData = {}) {
   const equipment = deepClone(Array.isArray(projectData.equipment) ? projectData.equipment : []);
   const studies   = deepClone(projectData.studies   || {});
   const studyCaseRows = deepClone(Array.isArray(projectData.studyCaseRows) ? projectData.studyCaseRows : []);
+  // How each study stood when the package was released. A report from the package reads this, not the project of today.
+  // Each assessment carries the run's provenance, which is kept once, in studyProvenance.
+  const studyAssessments = projectData.studyAssessments
+    ? deepClone(Object.fromEntries(Object.entries(projectData.studyAssessments).map(([key, { provenance: _run, ...assessment }]) => [key, assessment])))
+    : null;
+  const studyProvenance = deepClone(projectData.studyProvenance ?? null);
   const approvals = deepClone(projectData.approvals || {});
   const designBasis = deepClone(projectData.designBasis || null);
   const designGateApprovals = deepClone(projectData.designGateApprovals || {});
@@ -193,7 +218,10 @@ export function buildLifecyclePackage(config = {}, projectData = {}) {
       ductbanks,
       equipment,
       studies,
+      studyAssessments,
+      studyProvenance,
       studyCaseRows,
+      ...frozenWhenGiven(projectData),
       approvals,
       designBasis,
       designGateApprovals,
@@ -210,6 +238,27 @@ export function buildLifecyclePackage(config = {}, projectData = {}) {
     },
     summary,
   };
+}
+
+/** How each study stood on release, as getStudyAssessments() gives it for the project of today. @param {any} snap `projectSnapshot` of a package */
+export const packageStudyAssessments = snap => Object.fromEntries(Object.entries(snap?.studyAssessments || {})
+  .map(([key, assessment]) => [key, { ...assessment, provenance: snap.studyProvenance?.[key] || null }]));
+
+/**
+ * What a report made from this package can't show as it stood on release, in whole sentences. Packages released
+ * before these records were kept have some.
+ * @param {LifecyclePackage | null} pkg
+ * @returns {string[]}
+ */
+export function packageGaps(pkg) {
+  const snap = pkg?.projectSnapshot || {};
+  const gaps = [];
+  if (countStudies(snap.studies) && !snap.studyAssessments) {
+    gaps.push('This package was released before the app kept how each study stood on release, so study values are withheld. Release the project again to print them.');
+  }
+  if (!Array.isArray(snap.loads)) gaps.push('The package holds no load list, so the report shows the loads of the project as it is now.');
+  if (!snap.drcRun) gaps.push('The package holds no design rule check.');
+  return gaps;
 }
 
 /**

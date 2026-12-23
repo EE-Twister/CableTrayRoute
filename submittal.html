@@ -208,11 +208,14 @@
       <!-- Actions -->
       <div id="controls" class="controls-row">
         <button class="btn primary-btn" id="preview-btn" type="button">Preview Submittal</button>
-        <button id="save-package-record-btn" type="button">Save Package Record</button>
-        <button id="print-btn" type="button">Print / Save as PDF</button>
-        <button id="export-xlsx-btn" type="button">Export XLSX</button>
+        <button class="btn" id="save-package-record-btn" type="button">Save Package Record</button>
+        <button class="btn" id="print-btn" type="button">Print / Save as PDF</button>
+        <button class="btn" id="export-xlsx-btn" type="button">Export XLSX</button>
         <span id="sub-package-save-status" role="status" aria-live="polite"></span>
       </div>
+
+      <!-- Is it ready to send? On the page only, never printed. -->
+      <div id="submittal-readiness" class="no-print" role="region" aria-live="polite" aria-label="Is the package ready to send"></div>
 
       <!-- Preview area -->
       <div id="submittal-preview" role="region" aria-live="polite" aria-label="Submittal preview">

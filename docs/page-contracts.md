@@ -43,6 +43,10 @@ Coverage: 80 contracts for 80 navigation routes.
 - `settings.tccSettings` (setting, optional): Protective device selections, relay settings, chart options, and coordination context.
 - `settings.oneLineScheduleReconcilePending` (setting, optional): Legacy compatibility flag; automatic shared-data synchronization keeps this false.
 - `settings.designSynthesisReviewDraft` (setting, optional): Persistent preliminary review-project status and issue restriction.
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
+- `settings.fieldExecutionRecords` (setting, optional): Shared cable and raceway installation, punch, and as-built records.
+- `settings.deliverableArtifacts` (setting, optional): Source-fingerprinted deliverable records with revision, status, and transmittal metadata.
+- `settings.pullPlanArtifact` (setting, optional): Saved pull engineering assumptions, direction comparison, limits, jam screening, and input warnings.
 - `settings.activeSampleWorkflow` (setting, optional): Active sample context used to suppress redundant sample-loading guidance.
 - `settings.workflowDashboardFocus` (setting, optional): Routing or full-engineering dashboard focus selected for this project.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
