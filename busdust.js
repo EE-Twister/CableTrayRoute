@@ -268,7 +268,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr><td>Weight (indicative, without a neutral)</td><td>${measureHtml(sb.weightLbPerFt, 'lb/ft')}</td><td></td></tr>
           </tbody>
         </table>
-        <p class="field-hint">A neutral and a ground bar can make the duct up to 45% heavier. Take the weight for the hangers from the data sheet.</p>
+        <p class="field-hint">A full neutral and a ground bar can make the duct up to 45% heavier, and a double neutral more. Take the weight for the hangers from the data sheet.</p>
       </section>
 
       <!-- Voltage drop card -->

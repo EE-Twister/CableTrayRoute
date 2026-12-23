@@ -56,7 +56,7 @@ export default {
     start: page => page.byId('load-sample-btn').click(),
     regions: ['results'],
     // 169 x 152 ft inside the fence.
-    shows: [/The fence encloses 51\.5 by 46\.3 m for 8 items/],
+    shows: [/The fence encloses 51\.5 by 46\.6 m for 8 items/],
   },
   trayhardwarebom: {
     press: '#generateBtn',

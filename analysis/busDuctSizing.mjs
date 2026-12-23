@@ -46,7 +46,7 @@ export const STANDARD_BUSWAY_RATINGS = Object.freeze([
  * Weight: three phases without a neutral. Copper is the heavier of two makers' tables, Siemens Sentron (section 13,
  * "Approximate Weight") and ABB ReliaGear (BuyLog section 13): 9 and 8, 10 and 10, 12 and 12, 14 and 14, 17 and 16,
  * 22 and 21, 30 and 26, 33 and 32, 43 and 42, 56 and 52 lb/ft from 800 to 5000 A. Aluminum is at or
- * above both tables. A neutral and an internal ground bar make the copper duct up to 45% heavier (80 lb/ft at 5000 A).
+ * above both tables. A full neutral and an internal ground bar make the copper duct up to 45% heavier (80 lb/ft at 5000 A).
  */
 export const BUSWAY_LIBRARY = Object.freeze({
   //  rating    Cu_R    Cu_X    Al_R    Al_X   weight in lb/ft

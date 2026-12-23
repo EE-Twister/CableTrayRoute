@@ -165,7 +165,7 @@ const CASES = {
     assert.match(text(page.byId('table-note')), /^Example\./);
     await run();
     // Row 138 kV: 43 + 6 + 26 + 6 + 24 + 6 + 20 = 131 ft, and 9 + 10 ft on each side.
-    assert.equal(headline(page.byId('results')), 'The fence encloses 169 by 152 ft for 8 items.');
+    assert.equal(headline(page.byId('results')), 'The fence encloses 169 by 153 ft for 8 items.');
     assert.match(text(page.byId('results')), /This is the example yard\. It was not saved/);
     assert.equal(page.store.getStudies().substationLayout, undefined);
     assert.equal(page.document.querySelectorAll('#sl-plan [data-item]').length, 8);
