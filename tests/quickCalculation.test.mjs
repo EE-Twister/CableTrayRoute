@@ -107,7 +107,7 @@ describe('a quick calculation', () => {
       settings: store.getItem('studySettings').batterySizing, cables: store.getCables().map(cable => cable.tag),
       exported: JSON.stringify(store.exportProject()).includes('C-9'), state: store.getProjectSaveState().state
     }));
-    assert.deepEqual(page, { result: 12, freshness: 'stale', settings: { value: 12 }, cables: ['C-9'], exported: false, state: 'saved' });
+    assert.deepEqual(page, { result: 12, freshness: 'current', settings: { value: 12 }, cables: ['C-9'], exported: false, state: 'saved' });
     assert.deepEqual([...browser.stored].sort(), before);
     // Save Project in the menu saves the project without it.
     await tab(({ store }) => store.saveProject('P'));

@@ -1,3 +1,5 @@
+import { existsSync, readdirSync } from 'node:fs';
+
 /**
  * The pages that follow the Units setting, for unitsBothWays.test.mjs. Add yours here, under the page's
  * name in rollup.config.cjs. A page with two calculators has two entries: 'groundgrid', 'groundgrid#irregular'.
@@ -10,7 +12,7 @@
  *   ignore   parts of a saved study that say which unit was on screen
  *   project  fills a project first; without it the page opens with none
  */
-export const UNIT_PAGES = {
+const LISTED = {
   windload: {
     press: '#calc-btn',
     type: { 'wind-speed': ['120', '53.6448'], 'tray-height': ['30', '9.144'], 'tray-width': ['24', '609.6'], 'span-length': ['10', '3.048'], 'cable-weight': ['25', '37.2040985892'] },
@@ -123,3 +125,8 @@ export const UNIT_PAGES = {
     shows: [/Easting \(m\)/, /Weight \(kg\/m\)/, /- 76 mm MIN COVER/, /Elevation to grade: 914 mm/, /Developed length54\.87 m/, /Conduit921\.82 m/, /4 in trade size 921\.82 m 16 runs × 54\.87 m/, /CBL01 66\.0 mm/, /40°C/]
   }
 };
+
+// Groups of pages in files of their own: tests/helpers/unitPages/*.mjs, each with `export default { page: {...} }`.
+const folder = new URL('./unitPages/', import.meta.url);
+const more = await Promise.all((existsSync(folder) ? readdirSync(folder) : []).filter(name => name.endsWith('.mjs')).sort().map(name => import(new URL(name, folder).href)));
+export const UNIT_PAGES = Object.assign({}, LISTED, ...more.map(file => file.default));

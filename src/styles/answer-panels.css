@@ -1,10 +1,6 @@
 /* The answer strip, the input sketches, the charts and the source tags (docs/result-panels.md).
    Loaded by result-viz.css, which holds the status colors --viz-bg, --viz-fg and --viz-bar. */
 
-/* Series colors, checked for color-blind readers on both surfaces. Status colors are never used for a series. */
-:root, body { --chart-1: #2563eb; --chart-2: #e8590c; --chart-3: #00a383; --chart-4: #7048e8; }
-@media (prefers-color-scheme: dark) { :root, body:not(.theme-light, .theme-high-contrast) { --chart-1: #4c94f0; --chart-2: #e7702f; --chart-3: #12a88c; --chart-4: #9b8af0; } }
-body.dark-mode { --chart-1: #4c94f0; --chart-2: #e7702f; --chart-3: #12a88c; --chart-4: #9b8af0; }
 
 /* ---- answer strip ---- */
 .answer { margin: 1rem 0; padding: 1rem 1.25rem; border: 1px solid var(--color-border); border-left: 6px solid var(--answer-edge); border-radius: var(--radius-sm); background: var(--color-surface-strong); color: var(--color-text); }
@@ -66,11 +62,11 @@ body.dark-mode { --chart-1: #4c94f0; --chart-2: #e7702f; --chart-3: #12a88c; --c
 .sk-limb { stroke-width: 3.5px; }
 .sk-brace { stroke-width: 3px; }
 .sk-jacket { fill: color-mix(in srgb, var(--color-text-muted) 70%, var(--color-surface-strong)); stroke: var(--color-text); stroke-width: 1px; }
-.sk-copper { fill: #c77b30; stroke: var(--color-text); stroke-width: 0.75px; }
-.sk-earth { fill: #2f9e44; stroke: var(--color-text); stroke-width: 0.75px; }
+.sk-copper { fill: var(--sketch-copper); stroke: var(--color-text); stroke-width: 0.75px; }
+.sk-earth { fill: var(--sketch-earth); stroke: var(--color-text); stroke-width: 0.75px; }
 .sk-cable { stroke-width: 5px; stroke: color-mix(in srgb, var(--color-text-muted) 80%, var(--color-text)); }
 .sk-soft { fill: color-mix(in srgb, var(--color-warning) 18%, var(--color-surface-strong)); stroke: var(--color-text-muted); stroke-width: 1px; }
-.sk-soil { fill: color-mix(in srgb, #8d6e4a 22%, var(--color-surface-strong)); }
+.sk-soil { fill: color-mix(in srgb, var(--sketch-soil) 22%, var(--color-surface-strong)); }
 .sk-load { fill: color-mix(in srgb, var(--color-primary) 35%, var(--color-surface-strong)); }
 .sk-dim-line { stroke: var(--color-text-muted); stroke-width: 1px; }
 .sk-dim-head { fill: var(--color-text-muted); }
@@ -154,7 +150,6 @@ body.dark-mode { --chart-1: #4c94f0; --chart-2: #e7702f; --chart-3: #12a88c; --c
   .sk-svg { forced-color-adjust: none; background: Canvas; }
 }
 @media print {
-  :root, body, body.dark-mode { --chart-1: #2563eb; --chart-2: #e8590c; --chart-3: #00a383; --chart-4: #7048e8; }
   .answer, .viz-figure, .sketch { break-inside: avoid; }
   .answer, .answer *, .sk-svg, .sk-svg * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .answer__next, .sketch__hint, .viz-numbers, .ck-marker-grip { display: none; }

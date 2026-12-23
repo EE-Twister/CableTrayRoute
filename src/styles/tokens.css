@@ -362,3 +362,9 @@ body,
   --paper-bg: #ffffff;
   --paper-text: #111827;
 }
+
+/* Materials in the input sketches: the same in every theme, always with an outline and a name beside them. */
+:root { --sketch-copper: #c77b30; --sketch-earth: #2f9e44; --sketch-soil: #8d6e4a; }
+
+/* Paper is light, also when the screen is dark. */
+@media print { :root, body, body.dark-mode { --chart-1: #257de0; --chart-2: #d9591a; --chart-3: #00957a; --chart-4: #a87400; } }

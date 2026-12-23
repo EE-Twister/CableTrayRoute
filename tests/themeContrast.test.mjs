@@ -132,7 +132,7 @@ describe('rules that set only one half of a pair', () => {
   // Marks, dots, bars and swatches hold no text. Drawings that show a printed sheet stay white (--paper-bg).
   const NO_TEXT = new RegExp([
     'swatch', 'legend', 'dot\\b', '::(before|after|-webkit|-moz)', 'bar-?(fill|marker)?\\b', 'progress', 'slider', 'splitter', 'divider', 'resize', 'risk-(safe|caution|danger)',
-    'fill-\\d', 'bg-\\d', 'timeline', 'containment', 'comparison-row', 'marker', 'device-tie', 'switch::', 'minimap', 'viz-bar', '#grid', 'track', 'canvas', 'cable-key',
+    'fill-\\d', 'bg-\\d', 'timeline', 'containment', 'comparison-row', 'marker', 'device-tie', 'switch::', 'minimap', 'viz-bar', 'answer-coverage', '#grid', 'track', 'canvas', 'cable-key',
     'overlay', 'Overlay', '\\.is-disabled', '\\.(prop-)?modal$', 'chart-modal$', 'scale i$', 'switch$', 'visual-attack', 'label-leader'
   ].join('|'));
   // `.card--warn:hover b` takes what it does not say from `.card b`.
