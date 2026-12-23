@@ -102,6 +102,11 @@ lets more current through. An ANSI run that asks for the minimum keeps the 75 °
 temperature at the end of the fault. An ANSI run takes 1.05 times the normal voltage before the fault. The Short Circuit
 page has a field for another value, from 0.8 to 1.2, and the One-Line, the curves page and the API use the same one.
 
+Each result also saves the supply for a voltage dip (`impedanceProvenance.supply`): the sources and the way from them, without
+running motors and with cables at 75 °C, by any method and for a maximum or a minimum run. Motor Starting, Voltage Flicker,
+network harmonics, the capacitor bank and DER pages read that one, because a cool cable hides part of a dip. A result saved without it asks for a new
+Short Circuit run. An impedance typed for a cable is used as typed in both.
+
 Arc flash takes its bolted current at the normal voltage and with cables at 75 °C, so it reads 5% below the current shown
 here at low voltage and up to 10% below it above 1 kV, and a little more behind a long cable. The factors 1.05 and c give the highest current for
 equipment ratings. In arc flash a higher current can make a device look faster and the energy lower.

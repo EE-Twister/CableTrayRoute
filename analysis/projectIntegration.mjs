@@ -5,6 +5,7 @@ import { applyCableScheduleToSheets, sheetConnectionWithRow } from './drawnCable
 import { createEntityOwnership } from './scheduleRowOwners.mjs';
 import { KW_PER_HP, enteredCableCurrent, enteredPowerFactor, loadCurrent, loadPower } from './loadPower.mjs';
 import { firstVoltage, readSystemVoltage } from './systemVoltage.mjs';
+import { withCheckedBank } from './batteryScreen.mjs';
 import { savedFaultAt } from './savedStudyValues.mjs';
 import { cableRacewayPlaces } from './racewayAssignments.mjs';
 import { isPowerCable, powerCablesTogether } from './cableGroupCount.mjs';
@@ -723,8 +724,9 @@ export function buildBusDuctProjectInputs(scope, projectMeta = {}) {
 /** Short-circuit kVA that holds up the voltage where a load is fed from, and the X/R that goes with it. */
 function supplyStrength({ voltageV, fault }) {
   // Running motors feed a fault but don't hold the voltage up when another load steps, so they are left out.
+  if (fault.supplyReason) return { kva: null, xrRatio: null };
   const reportedKva = voltageV > 0 && fault.kA ? Math.sqrt(3) * voltageV * fault.kA : null;
-  return { reportedKva, kva: fault.supplyKva || reportedKva, xrRatio: fault.supplyKva ? fault.supplyXr || fault.xrRatio : fault.xrRatio };
+  return { kva: fault.supplyKva || reportedKva, xrRatio: fault.supplyKva ? fault.supplyXr || fault.xrRatio : fault.xrRatio };
 }
 
 /** Loads that step where the supply is weaker than the one the study uses, or not known, as a sentence for the page. */
@@ -756,7 +758,7 @@ export function buildVoltageFlickerProjectInputs(project = {}) {
   const chosen = rated.length ? rated.reduce((worst, item) => (dip(item) > dip(worst) ? item : worst)) : null;
   const primary = chosen?.scope ?? null;
   const fault = primary?.fault || savedFaultAt(project.studies, [], { assessments: project.studyAssessments, allowUnassessed: project.allowUnassessedStudies });
-  const { reportedKva, kva: systemKva, xrRatio } = chosen?.strength ?? supplyStrength({ voltageV: 0, fault });
+  const { kva: systemKva, xrRatio } = chosen?.strength ?? supplyStrength({ voltageV: 0, fault });
   const studyKey = fault.studyKey || 'shortCircuit';
   const place = fault.location ? ` at ${fault.location}` : '';
   // A value the project doesn't have stays null, so a typed one is kept.
@@ -781,12 +783,12 @@ export function buildVoltageFlickerProjectInputs(project = {}) {
       nominalVoltageKv: { sourcePath: primary?.scopeValue || 'loadList', sourceLabel: 'Selected project load' },
       loadSteps: { sourcePath: 'loadList', sourceLabel: `Load List (${selected.length} disturbances)` },
     },
-    faultNote: !systemKva ? fault.reason
-      : (fault.supplyKva && fault.supplyKva < 0.99 * (reportedKva || 0)
-        ? `From the saved ${fault.studyName} study${place}: the supply alone, without the running motors that are part of its ${fault.kA} kA.`
+    faultNote: !systemKva ? fault.reason || fault.supplyReason
+      : (fault.supplyKva
+        ? `From the saved ${fault.studyName} study${place}: the supply ${fault.withMotors ? `alone, without the running motors that are part of its ${fault.kA} kA, and` : `behind its ${fault.kA} kA,`} with cables at 75 °C.`
         : `From the saved ${fault.studyName} study${place}, ${fault.kA} kA.`) + (chosen ? describeOtherSupplies(rated, chosen) : ''),
     missing: [
-      ...(!systemKva ? [fault.reason || 'Run Short Circuit to establish PCC strength.'] : []),
+      ...(!systemKva ? [fault.reason || fault.supplyReason || 'Run Short Circuit to establish PCC strength.'] : []),
       ...(!selected.length ? ['Add a motor, furnace, welder, wind, or other load step.'] : []),
     ],
   };
@@ -973,7 +975,7 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
 
 export function buildBessHazardProjectInputs(project = {}) {
   const battery = studyIsEligible(project.studyAssessments, 'batterySizing', project.allowUnassessedStudies)
-    ? (project.studies?.batterySizing || {}) : {};
+    ? withCheckedBank(project.studies?.batterySizing || {}) : {};
   const equipment = (Array.isArray(project.equipment) ? project.equipment : []).find(item => (
     /battery|bess|ups|energy storage/i.test([item.category, item.subCategory, item.description, item.tag].filter(Boolean).join(' '))
   )) || {};

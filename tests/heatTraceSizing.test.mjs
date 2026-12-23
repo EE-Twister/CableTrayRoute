@@ -382,6 +382,8 @@ describe('a cable whose output falls as the pipe warms', () => {
     assert.ok(selectHeatTraceProduct(circuit({ heatTraceCableType: 'constantWattage' }), heatTraceProductCatalog).candidates.every(product => product.type !== 'selfRegulating'));
     const [row] = buildLineList([circuit({})], heatTraceProductCatalog);
     assert.deepStrictEqual([row.productFamily, row.circuitLengthCheck, row.circuitAmps], ['Incomplete', 'INCOMPLETE', '—']);
+    // They were 0 W/ft, 0 A and 0 ft.
+    assert.deepStrictEqual([row.nominalWPerFt, row.startupCurrentA, row.maxCircuitLengthFt], ['—', '—', '—']);
     assert.match(buildControllerSchedule([row])[0].circuitTags, /Incomplete, load not counted/);
   });
 });

@@ -19,6 +19,8 @@ function round(value, digits = 2) {
   return Math.round(asNumber(value) * factor) / factor;
 }
 
+const known = (value, digits) => (value === null ? null : round(value, digits));
+
 function esc(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -81,8 +83,9 @@ export function normalizeHeatTraceBranchCase(caseItem = {}, index = 0) {
   const heatTraceCableType = inputs.heatTraceCableType || result?.heatTraceCableType || 'selfRegulating';
   const requiredWatts = asNumber(result?.totalCircuitWatts, 0);
   const incomplete = result?.outputBasis === 'incomplete';
-  const installedTotalWatts = incomplete ? 0 : asNumber(result?.installedTotalWatts, requiredWatts);
-  const loadAmps = incomplete ? 0 : Number.isFinite(caseItem.loadAmps)
+  // An unchecked cable has no load. A zero here would read as a circuit that takes nothing.
+  const installedTotalWatts = incomplete ? null : asNumber(result?.installedTotalWatts, requiredWatts);
+  const loadAmps = incomplete ? null : Number.isFinite(caseItem.loadAmps)
     ? asNumber(caseItem.loadAmps)
     : asNumber(result?.installedLoadAmps, voltageV > 0 ? installedTotalWatts / voltageV : 0);
   const lineLengthFt = asNumber(result?.lineLengthFt ?? inputs.lineLengthFt, 0);
@@ -111,13 +114,13 @@ export function normalizeHeatTraceBranchCase(caseItem = {}, index = 0) {
     heatTraceCableType,
     heatTraceCableTypeLabel: formatCableType(heatTraceCableType),
     voltageV: round(voltageV, 1),
-    totalWatts: round(installedTotalWatts, 1),
-    totalKw: round(installedTotalWatts / 1000, 3),
+    totalWatts: known(installedTotalWatts, 1),
+    totalKw: incomplete ? null : round(installedTotalWatts / 1000, 3),
     requiredWatts: round(requiredWatts, 1),
     requiredKw: round(requiredWatts / 1000, 3),
-    installedTotalWatts: round(installedTotalWatts, 1),
-    installedLoadAmps: round(loadAmps, 2),
-    loadAmps: round(loadAmps, 2),
+    installedTotalWatts: known(installedTotalWatts, 1),
+    installedLoadAmps: known(loadAmps, 2),
+    loadAmps: known(loadAmps, 2),
     lineLengthFt: round(lineLengthFt, 1),
     traceRunCount: round(traceRunCount, 0),
     componentAllowances: componentAllowances.map((item, componentIndex) => ({

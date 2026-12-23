@@ -51,13 +51,13 @@ it('gives Voltage Flicker the strength of the supply without the running motors'
   const flicker = buildVoltageFlickerProjectInputs(project());
   const at = resolveProjectScope(buildProjectScopeOptions(project(), ['load']).find(option => option.label.includes(flicker.inputs.loadSteps[0].label)).value, project()).fault.location;
   assert.equal(at, 'MCC-102', 'the bus that feeds the largest motor, the compressor');
-  // The source path to MCC-102 is 7.71 + j19.863 mohm, 21.30 mohm in all: the utility's 1.146 + j11.463 and
-  // 210 ft of 350 kcmil at 0.038 + j0.040 ohm per 1000 ft, with R taken from 75 to 20 °C (x 0.822) for the maximum.
-  // 480² / 0.02130 = 10,817 kVA and X/R = 2.58.
-  near(flicker.inputs.systemKva, 10817, 3, 'supply kVA');
-  near(flicker.inputs.xrRatio, 2.58, 0.005, 'supply X/R');
+  // The supply at MCC-102 is 9.126 + j19.863 mohm, 21.86 mohm in all: the utility's 1.146 + j11.463 and
+  // 210 ft of 350 kcmil at 0.038 + j0.040 ohm per 1000 ft at 75 °C. The fault takes the cable at 20 °C, which would
+  // give 10,817 kVA and hide part of the voltage change. 480² / 0.02186 = 10,540 kVA and X/R = 2.18.
+  near(flicker.inputs.systemKva, 10540, 3, 'supply kVA');
+  near(flicker.inputs.xrRatio, 2.18, 0.005, 'supply X/R');
   assert.equal(saved['comp-mcc-102'].threePhaseKA, 14.61);
-  assert.equal(flicker.faultNote, 'From the saved Short Circuit study at MCC-102: the supply alone, without the running motors that are part of its 14.61 kA. The supply is weaker at VFD-101, LP-102, so a pass here does not cover the loads there. Run them on their own.');
+  assert.equal(flicker.faultNote, 'From the saved Short Circuit study at MCC-102: the supply alone, without the running motors that are part of its 14.61 kA, and with cables at 75 °C. The supply is weaker at VFD-101, LP-102, so a pass here does not cover the loads there. Run them on their own.');
 });
 
 it('takes the flicker point where one load dips the voltage most, whatever the order of the Load List', () => {

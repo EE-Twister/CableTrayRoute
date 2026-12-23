@@ -338,18 +338,23 @@ function stepMotorStart({ hp, volts, lockedRotorAmps, inrushMultiple, zThevenin,
  * fields of the Motor Starting page that hold it.
  */
 export const LIBRARY_MOTOR_DATA = Object.freeze({
-  supply: { fields: ['r', 'x'], words: 'supply R and X (0.02 and 0.08 Ω)', same: input => input.theveninR === 0.02 && input.theveninX === 0.08 },
-  inertia: { fields: ['inertia'], words: 'inertia (0.5 kg·m²)', same: input => input.inertia === 0.5 },
-  load: { fields: ['load'], words: 'load torque (0:0 100:100)', same: input => [input.loadTorqueCurve ?? ''].flat().join(' ').split(/[,\s]+/).filter(Boolean).join(' ') === '0:0 100:100' },
+  // One by one: with only R typed, X is still the library's.
+  supplyR: { fields: ['r'], name: 'R', words: 'supply R (0.02 Ω)', same: input => input.theveninR === 0.02 },
+  supplyX: { fields: ['x'], name: 'X', words: 'supply X (0.08 Ω)', same: input => input.theveninX === 0.08 },
+  inertia: { fields: ['inertia'], name: 'inertia', words: 'inertia (0.5 kg·m²)', same: input => input.inertia === 0.5 },
+  load: { fields: ['load'], name: 'load torque', words: 'load torque (0:0 100:100)', same: input => [input.loadTorqueCurve ?? ''].flat().join(' ').split(/[,\s]+/).filter(Boolean).join(' ') === '0:0 100:100' },
 });
+
+/** Whether the supply is among the parts nobody confirmed. A result saved earlier says 'supply' for R and X together. @param {string[] | undefined} parts */
+export const supplyUnconfirmed = parts => Boolean(parts?.some(part => part.startsWith('supply')));
 
 /** The parts of a motor's data that nobody confirmed. A drive's start rests on the supply alone. @returns {Array<keyof typeof LIBRARY_MOTOR_DATA>} */
 export function unconfirmedMotorData(input = {}) {
-  return Object.keys(LIBRARY_MOTOR_DATA).filter(part => (part === 'supply' || input.type !== 'vfd') && LIBRARY_MOTOR_DATA[part].same(input));
+  return Object.keys(LIBRARY_MOTOR_DATA).filter(part => (supplyUnconfirmed([part]) || input.type !== 'vfd') && LIBRARY_MOTOR_DATA[part].same(input));
 }
 
-/** "supply R and X (0.02 and 0.08 Ω) and inertia (0.5 kg·m²)" @param {string[]} parts */
-export const unconfirmedWords = parts => parts.map(part => LIBRARY_MOTOR_DATA[part]?.words || part).join(', ').replace(/, ([^,]*)$/, ' and $1');
+/** "supply R (0.02 Ω) and inertia (0.5 kg·m²)" @param {string[]} parts */
+export const unconfirmedWords = parts => parts.map(part => (part === 'supply' ? 'supply R and X (0.02 and 0.08 Ω)' : LIBRARY_MOTOR_DATA[part]?.words || part)).join(', ').replace(/, ([^,]*)$/, ' and $1');
 
 /** Whether a load torque curve is entered: at least one point, and every point speed:torque in numbers. */
 export function loadTorqueState(spec) {
@@ -421,7 +426,7 @@ export function calculateMotorStartCase(input = {}, criteria = {}) {
     status: fails ? 'review' : timePasses === null || unconfirmed.length ? 'incomplete' : 'pass',
     // A wye-delta start without a time leaves out the change to delta, whose dip can be the deeper one.
     checks: {
-      voltageSag: sagPasses && ((timePasses === null && input.type === 'wye_delta') || unconfirmed.includes('supply')) ? null : sagPasses,
+      voltageSag: sagPasses && ((timePasses === null && input.type === 'wye_delta') || supplyUnconfirmed(unconfirmed)) ? null : sagPasses,
       accelerationTime: timePasses && unconfirmed.length ? null : timePasses
     }
   };

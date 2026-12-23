@@ -120,6 +120,20 @@ export function withCheckedOutput(result) {
   };
 }
 
+/**
+ * The case while it is typed. A rating or an output of 0 or below is not entered yet, and the result says so: with an
+ * error instead, a page would go on showing its last pass. @param {any} inputs
+ */
+export function runHeatTraceAsTyped(inputs) {
+  const wrong = ['cableRatingWPerFt', 'cableOutputWPerFt'].filter(field => inputs[field] !== null && !(inputs[field] > 0));
+  const typed = { ...inputs, ...Object.fromEntries(wrong.map(field => [field, null])) };
+  const result = runHeatTraceSizingAnalysis(typed);
+  if (!wrong.length || result.outputBasis !== 'incomplete') return result;
+  const above = wrong.length > 1 ? 'Both have to be above 0' : `The ${wrong[0] === 'cableRatingWPerFt' ? 'rating' : 'output'} has to be above 0`;
+  const gap = cableOutputGap(typed);
+  return { ...result, warnings: result.warnings.map(warning => (warning === incompleteWarning(gap) ? incompleteWarning(`${gap}. ${above}`) : warning)) };
+}
+
 const NO_CABLE = Object.freeze({
   recommendedCableRatingWPerFt: null, recommendedCableOptionsWPerFt: [], installedWPerFt: null, installedHeatWatts: null, installedTotalWatts: null,
   installedLoadAmps: null, coverageRatio: null, achievableTempC: null, temperatureMarginC: null, profile: [],
@@ -693,13 +707,13 @@ export function buildLineList(circuits, catalog) {
       effectiveLengthFt: Number(circuit.effectiveTraceLengthFt) || 0,
       productFamily: product ? product.family : incomplete ? 'Incomplete' : 'No match',
       productType: product ? product.type : '',
-      nominalWPerFt: product ? product.nominalWPerFt : 0,
+      nominalWPerFt: product ? product.nominalWPerFt : '—',
       requiredWPerFt: Number(circuit.requiredWPerFt) || 0,
       incomplete,
       circuitKw: incomplete ? '—' : Math.round((Number(circuit.installedTotalWatts) || 0) / 10) / 100,
       circuitAmps: incomplete ? '—' : Number(circuit.installedLoadAmps) || 0,
       voltageV,
-      maxCircuitLengthFt: maxLen,
+      maxCircuitLengthFt: product ? maxLen : '—',
       circuitLengthCheck: circuitLengthOk ? 'PASS' : (product ? 'EXCEEDS' : incomplete ? 'INCOMPLETE' : 'NO PRODUCT'),
       controllerTag: String(circuit.controllerTag || 'HTC-1'),
       panelSource: String(circuit.panelSource || '—'),
@@ -708,7 +722,7 @@ export function buildLineList(circuits, catalog) {
       flangePairCount: countComponents(circuit, 'flangePair'),
       startupCurrentA: product
         ? Math.round(((Number(circuit.installedLoadAmps) || 0) * (product.startupCurrentMultiplier || 1)) * 100) / 100
-        : 0,
+        : '—',
       warnings: Array.isArray(circuit.warnings) ? circuit.warnings : [],
     };
   });

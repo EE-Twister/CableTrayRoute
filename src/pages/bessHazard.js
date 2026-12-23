@@ -234,7 +234,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function restoreInputs(inputs) {
     if (!inputs) return;
-    const set = (id, val) => { const el = document.getElementById(id); if (el && val != null) el.value = val; };
+    // A field that was left blank is saved as null and opens blank, not at the page's starting value.
+    const set = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined) el.value = val ?? ''; };
     set('rated-kwh',          inputs.ratedKwh);
     set('chemistry',          inputs.chemistry);
     set('cells-per-module',   inputs.cellsPerModule);

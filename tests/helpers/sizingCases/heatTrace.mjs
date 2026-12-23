@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { runHeatTraceSizingAnalysis } from '../../../analysis/heatTraceSizing.mjs';
 import { openPage, text } from '../sizingOpen.mjs';
 
 const press = async (page, words) => { page.all('button').find(button => text(button) === words).click(); await page.wait(40); };
@@ -55,6 +56,29 @@ export default {
       await page.wait(200);
       assert.match(text(page.byId('heattrace-saved-state')), /Not saved to a project/);
       assert.equal(text(page.byId('heattrace-project-name')), 'No project open');
+      page.clean();
+    },
+  },
+  heatTraceNotAboveZero: {
+    title: 'Heat Trace is Incomplete for an output or a rating of 0 or below, and not the saved pass',
+    async run() {
+      const page = await openPage('heattracesizing', store => store.setStudies({ heatTraceSizing: { ...runHeatTraceSizingAnalysis({
+        lineLengthFt: 100, pipeNps: '2', insulationThicknessIn: 1, insulationType: 'fiberglass', maintainTempC: 60, ambientTempC: -17.78, environment: 'outdoor-sheltered',
+        heatTraceCableType: 'selfRegulating', voltageV: 240, safetyMarginPct: 10, pipeMaterial: 'carbonSteel', cableRatingWPerFt: 20, cableOutputWPerFt: 12,
+      }), unitSystem: 'imperial' } }));
+      assert.equal(page.verdict(), 'Warm enough');
+      for (const [id, value, right, words] of [
+        ['cable-output-wft', '0', '12', /Enter the output of the cable at the maintain temperature, from the maker’s curve\. The output has to be above 0\./],
+        ['cable-output-wft', '-3', '12', /The output has to be above 0\./],
+        ['cable-rating-wft', '0', '20', /Enter the maker’s rating of the cable at 50 °F \(10 °C\)\. The rating has to be above 0\./],
+      ]) {
+        page.type(id, value);
+        assert.equal(page.verdict(), 'Incomplete', `${id} ${value}`);
+        assert.match(page.answer(), words);
+        assert.doesNotMatch(page.answer(), /as you entered it/);
+        page.type(id, right);
+        assert.equal(page.verdict(), 'Warm enough');
+      }
       page.clean();
     },
   },

@@ -93,6 +93,23 @@ const cases = {
     assert.deepEqual(page.problems, []);
   },
 
+  async bessBlankCells() {
+    const { runBessHazardStudy } = await import('../analysis/bessHazard.mjs');
+    const _inputs = {
+      ratedKwh: 500, chemistry: 'NMC', cellsPerModule: null, modulesPerRack: null, spreadStop: '', cellSpreadMin: 0.2, moduleSpreadMin: 3, rackSpreadMin: 45,
+      ambientC: 25, volumeM3: 100, pstatKpa: 5, predKpa: 20, kgBarMs: 80, providedVentAreaM2: 50, exposures: [],
+    };
+    const page = await open('bessHazard', { project: 'Plant', before: store => store.setStudies({ bessHazard: { ...runBessHazardStudy(_inputs), _inputs } }) });
+    // They came back as the page's 16 cells and 8 modules, which nobody entered, and the next run saved them.
+    assert.deepEqual([page.byId('cells-per-module').value, page.byId('modules-per-rack').value, page.byId('rack-spread-min').value], ['', '', '45']);
+    page.byId('calculate-btn').click();
+    await page.wait(30);
+    const study = (await import('../dataStore.mjs')).getStudies().bessHazard;
+    assert.deepEqual([study._inputs.cellsPerModule, study._inputs.modulesPerRack], [null, null]);
+    assert.match(text(page.byId('results')), /The spread times are entered from a test report\. They hold only for/);
+    assert.deepEqual(page.problems, []);
+  },
+
   async hazarea() {
     const page = await open('hazareaclassification', { project: 'Plant', before: store => store.setEquipment([{ tag: 'JB-101', description: 'Pump junction box' }, { tag: 'MCC-1', description: 'Motor control center' }]) });
     const set = (field, value) => { field.value = value; ['input', 'change'].forEach(type => field.dispatchEvent(new Event(type, { bubbles: true }))); };

@@ -1,8 +1,9 @@
 /** The rows of the Motor Starting page: what each motor's fields hold, where each value is from, and how they are read back. */
 import { escapeHtml } from '../htmlSafety.mjs';
 import { ASSUMED_STARTING_POWER_FACTOR, enteredPowerFactor } from '../../analysis/loadPower.mjs';
-import { LIBRARY_MOTOR_DATA, getStarterProfile, loadTorqueState, normalizeMotorStartInput, unconfirmedMotorData, unconfirmedWords } from '../../analysis/motorStartCalc.mjs';
+import { LIBRARY_MOTOR_DATA, getStarterProfile, loadTorqueState, normalizeMotorStartInput, supplyUnconfirmed, unconfirmedMotorData, unconfirmedWords } from '../../analysis/motorStartCalc.mjs';
 import { defaultValue, missingValue, projectValue, studyValue, typedValue } from '../../analysis/valueRecord.mjs';
+import { showFieldMessage } from '../components/fieldMessage.js';
 import { showValueSource } from '../components/valueSourceTag.js';
 
 export const STARTERS = [
@@ -158,17 +159,30 @@ export function readMotorRow(row, source) {
     ramp_time_s: ['vfd', 'soft_starter'].includes(type) ? time : undefined,
     wye_delta_switch_time_s: type === 'wye_delta' ? time : undefined,
   });
-  // A number typed here is confirmed, also when it is the library's own.
-  const untouched = part => LIBRARY_MOTOR_DATA[part].fields.every(field => row.querySelector(`.motor-${field}`)?.dataset.projectInputState === 'linked');
+  // A number typed here is confirmed, also when it is the library's own. One that Short Circuit worked out never was the library's.
+  const worked = (source?.projectSources || []).some(({ path }) => path?.startsWith('studyResults.'));
+  const untouched = part => !(worked && supplyUnconfirmed([part])) && LIBRARY_MOTOR_DATA[part].fields.every(field => row.querySelector(`.motor-${field}`)?.dataset.projectInputState === 'linked');
   const unconfirmed = unconfirmedMotorData(input).filter(untouched);
   return unconfirmed.length ? { ...input, unconfirmed } : input;
 }
 
-/** The fields that still hold the library's values, with the words for beside them. @returns {Array<[Element, string]>} */
-export const unconfirmedInRow = (row, input) => (input.unconfirmed || []).map(part => [
-  row.querySelector(`.motor-${LIBRARY_MOTOR_DATA[part].fields[0]}`),
-  `The ${unconfirmedWords([part])} came with the library symbol. Type the real value, or the same one again to confirm it.`,
-]);
+/** Marks each field that still holds the library's value, with a button that confirms that one. */
+export function showUnconfirmed(row, input) {
+  (input.unconfirmed || []).forEach(part => {
+    const control = row.querySelector(`.motor-${LIBRARY_MOTOR_DATA[part].fields[0]}`);
+    const message = showFieldMessage(control, `The ${unconfirmedWords([part])} came with the library symbol. Type the real value, or the same one again to confirm it. `);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn motor-confirm-btn';
+    button.textContent = `Confirm this ${LIBRARY_MOTOR_DATA[part].name}`;
+    // The same as typing it again: the field counts as entered here, and its message goes.
+    button.addEventListener('click', () => {
+      control.dispatchEvent(new Event('input', { bubbles: true }));
+      control.focus();
+    });
+    message.append(button);
+  });
+}
 
 /** The fields a row still lacks, with the words for beside them. @returns {Array<[Element, string]>} */
 export function missingInRow(row, input) {

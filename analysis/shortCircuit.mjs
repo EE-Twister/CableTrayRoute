@@ -561,6 +561,30 @@ function studyCableTemperature(opts) {
   return cableTemperature(opts);
 }
 
+/**
+ * The impedance that holds the voltage up where a motor starts or a load steps: the sources and what lies between, without
+ * the running motors, with the cables at the 75 °C of NEC Table 9 whatever temperature the fault current is taken at. A
+ * cool cable gives the highest fault, but it hides part of a voltage dip.
+ * @param {{ comps: any[], uniqueComps: any[], compMap: Map<string, any>, cables: any[], corrections: IecCorrections | null, inverters: boolean, opts: Record<string, any> }} study
+ * @returns {(comp: any) => { r: number, x: number, cableTemperatureC: number } | null}
+ */
+function supplyAtRunningTemperature({ comps, uniqueComps, compMap, cables, corrections, inverters, opts }) {
+  const resolver = createCableScheduleResolver(cables, {});
+  const network = opts.solver === 'radial' ? null : solveShortCircuitNetwork(
+    uniqueComps,
+    createNetworkAdapter(resolver, corrections, opts.operatingState || 'normal', null, { inverters }),
+    { baseMVA: opts.networkBaseMVA, all: opts.solver === 'network' }
+  );
+  const cache = new Map();
+  return comp => {
+    const node = network?.solutions.get(comp.id);
+    if (!comp.z1 && (node?.convertersOnly || (!node && network?.severalFeedsIds.has(comp.id)))) return null;
+    let z = comp.z1 ? toImpedance(comp.z1) : node?.z ?? computeImpedance(comp, comps, compMap, cache, new Set(), resolver, corrections);
+    (Array.isArray(comp.sources) ? comp.sources : []).forEach(source => { z = combineParallel(z, toImpedance(source.z1 || source.impedance || source)); });
+    return isFiniteNumber(z?.r) && isFiniteNumber(z?.x) && hasImpedance(z) ? { r: z.r, x: z.x, cableTemperatureC: 75 } : null;
+  };
+}
+
 /** Refer an impedance between transformer voltage sides in ohms. */
 function referImpedanceByVoltage(z, fromKV, toKV) {
   const from = Number(fromKV);
@@ -1717,6 +1741,8 @@ function solveFaults(drawn, cables, opts, only = null) {
       createNetworkAdapter(cableResolver, iecCorrections, opts.operatingState || 'normal', motorModel, { inverters }),
       { baseMVA: opts.networkBaseMVA, all: opts.solver === 'network' }
     );
+  // Arc flash never asks for it, and it runs this study several times over.
+  const supplyOf = opts.atPrefaultVoltage ? null : supplyAtRunningTemperature({ comps, uniqueComps, compMap, cables, corrections: iecCorrections, inverters, opts });
   // Arc flash asks how the current divides among the devices that would clear it (`splitCurrentAt`).
   const currentSplit = typeof opts.splitCurrentAt === 'function' && network && (network.solutions.size || network.notes.size)
     ? createFaultCurrentSplit(
@@ -2209,6 +2235,7 @@ function solveFaults(drawn, cables, opts, only = null) {
       faultBusVoltageKV: isFiniteNumber(Number(nominalFaultKV)) ? Number(nominalFaultKV) : null,
       segments: networkNode?.meshed ? [] : path.segments
     };
+    if (supplyOf && !incomplete) entry.impedanceProvenance.supply = supplyOf(comp);
     if (xrInput.oldDefault) {
       entry.impedanceProvenance.xrNote = `The X/R ${OLD_DEFAULT_BUS_XR} stored on this bus is the value older versions gave every new bus, so the X/R solved from the drawing was used. Type an X/R on the bus to replace it.`;
     }

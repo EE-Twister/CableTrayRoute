@@ -1,6 +1,7 @@
 import {
   HEAT_TRACE_CABLE_TYPES,
   HEAT_TRACE_COMPONENT_ALLOWANCE_TYPES,
+  runHeatTraceAsTyped,
   runHeatTraceSizingAnalysis,
   selectHeatTraceProduct,
   buildLineList,
@@ -1229,7 +1230,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function getLiveAnalysisResult() {
     try {
-      const liveResult = runHeatTraceSizingAnalysis(readInputs());
+      const liveResult = runHeatTraceAsTyped(readInputs());
       liveResult.unitSystem = activeUnitSystem;
       return liveResult;
     } catch (err) {

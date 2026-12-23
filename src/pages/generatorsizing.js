@@ -74,6 +74,13 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  /** A power typed over the project's is another motor. The Load List can give 74.9 hp for a 75 hp one, so within 2% it is the same. */
+  function anotherMotorTyped() {
+    const linkedHp = projectInputModel.inputs.motorHp;
+    const typedHp = Number(document.getElementById('motor-hp').value) || 0;
+    return projectOverrides.has('motorHp') && Math.abs(typedHp - linkedHp) > 0.02 * linkedHp;
+  }
+
   function applyProjectInputs(force = false) {
     projectInputModel = readProjectInputModel();
     const fieldIds = {
@@ -84,8 +91,8 @@ document.addEventListener('DOMContentLoaded', () => {
       motorStartPf: 'motor-start-pf',
       motorLoadKw: 'motor-load-kw',
     };
-    // The Load List kW of the motor counts only while the table is the Load List's.
-    const linked = { ...projectInputModel.inputs, ...(projectOverrides.has('loads') && !force ? { motorLoadKw: null } : {}) };
+    // The Load List kW of the motor counts only while the table is the Load List's and the motor is that one.
+    const linked = { ...projectInputModel.inputs, ...((projectOverrides.has('loads') || anotherMotorTyped()) && !force ? { motorLoadKw: null } : {}) };
     if (force) site.refresh();
     followSiteStrip(site, SITE_INPUTS, projectInputModel.bindings, projectOverrides);
     Object.entries(fieldIds).forEach(([fieldName, id]) => {
@@ -301,7 +308,8 @@ document.addEventListener('DOMContentLoaded', () => {
     set('motor-pf', r.motorPf);
     set('motor-eff', r.motorEff);
     set('motor-start-pf', r.motorStartPf);
-    set('motor-load-kw', r.motorLoadKw);
+    // The kW from the Load List comes from it again. The motor may be gone from there by now.
+    if (projectOverrides.has('motorLoadKw') || !r.projectLink) set('motor-load-kw', r.motorLoadKw);
     set('xd-prime', r.xdPrimePct);
     set('lrc-multiplier', r.lrcMultiplier);
     set('voltage-dip-limit', r.voltageDip?.limit);

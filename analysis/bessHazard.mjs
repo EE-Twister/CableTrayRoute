@@ -152,7 +152,7 @@ export const SPREAD_STOPS = Object.freeze([
   { value: 'module', label: 'It stayed in the first module' },
 ]);
 
-const SPREAD_HOLDS_FOR = 'It holds only for the cell, module and rack arrangement, the state of charge and the start of the failure that were tested.';
+const SPREAD_HOLDS_FOR = 'only for the cell, module and rack arrangement, the state of charge and the start of the failure that were tested.';
 
 /**
  * Spread times as the UL 9540A report of the maker gives them. There are no built-in times, because published tests
@@ -172,11 +172,11 @@ export function testedSpread({ spreadStop = '', cellSpreadMin = null, moduleSpre
   const stop = SPREAD_STOPS.find(item => item.value === spreadStop)?.value || null;
   const warnings = [];
   if (stop) {
-    warnings.push(`The test report is entered as: the failure stayed in the first ${stop}. ${SPREAD_HOLDS_FOR}`);
+    warnings.push(`The test report is entered as: the failure stayed in the first ${stop}. It holds ${SPREAD_HOLDS_FOR}`);
   } else if (rackSpreadMin === null) {
     warnings.push('Spread not checked: enter how the failure spread from the UL 9540A report of the maker. There is no built-in time, because cells in tests have taken from seconds to never.');
   } else {
-    warnings.push(`The spread times are entered from a test report. ${SPREAD_HOLDS_FOR}`);
+    warnings.push(`The spread times are entered from a test report. They hold ${SPREAD_HOLDS_FOR}`);
   }
   if (ambientC > 40) {
     warnings.push(`Ambient temperature ${ambientC}°C is above 40°C — verify the listed equipment temperature limits and project cooling design.`);

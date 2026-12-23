@@ -52,6 +52,10 @@ export function explainFaultCurrent(shortCircuit, { ratingKA = null, component =
     lines.push(`${motors.count} running motor${motors.count === 1 ? '' : 's'} supply about ${sig(motors.sharePct)}% of this current (${sig((reportedKA * motors.sharePct) / 100)} kA).`);
     for (const note of Array.isArray(motors.assumptions) ? motors.assumptions : []) lines.push(`Assumed: ${note}`);
   }
+  const supply = provenance.supply;
+  if (supply && Math.hypot(supply.r, supply.x) > 0) {
+    lines.push(`For the voltage dip of a motor start and for flicker, the supply is taken with cables at ${supply.cableTemperatureC} °C and without running motors: R ${formatOhm(supply.r)} + jX ${formatOhm(supply.x)}.`);
+  }
   if (provenance.xrNote) lines.push(provenance.xrNote);
   if (shortCircuit?.kappaMethod === 'c') {
     lines.push(`Peak factor ${sig(Number(shortCircuit.kappa))} by IEC 60909-0 method (c): the network solved again at 0.4 of the system frequency, because more than one path feeds this fault.`);
