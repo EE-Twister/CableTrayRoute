@@ -8,6 +8,8 @@ The **Run Options** panel opens by default so the primary **Run Design Rule Chec
 
 The export action remains disabled until a review has produced results. Accepted-risk findings require an engineering note and remain stored with the project until they are cleared.
 
+The tray-fill limit starts from the Design Basis on the Dashboard. It applies to a tray with only a typed fill area. A tray with cables is checked against NEC 392.22(A).
+
 ### Which cables are in which tray
 
 A cable that Optimal Route has routed is checked in the trays of its route. Any other cable is checked in the trays selected in its Cable Schedule **Raceway(s)** field, so trays are checked before routing too.

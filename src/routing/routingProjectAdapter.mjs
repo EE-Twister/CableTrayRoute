@@ -1,3 +1,4 @@
+import { trayInsideWidthIn, trayUsableDepthIn } from '../../analysis/trayFill.mjs';
 import { conductorRecord } from '../../analysis/conductorData.mjs';
 import { conductorMaterialOf, conductorSizeLabel, parseConductorSize } from '../../utils/conductorSize.mjs';
 import { parseCableThickness, resolveCableOd } from './cableOdEstimate.mjs';
@@ -84,8 +85,8 @@ export function normalizeTraySchedule(trays = []) {
         end_x: parseFloat(tray.end_x),
         end_y: parseFloat(tray.end_y),
         end_z: parseFloat(tray.end_z),
-        width: parseFloat(tray.inside_width),
-        height: parseFloat(tray.tray_depth),
+        width: trayInsideWidthIn(tray) ?? NaN,
+        height: trayUsableDepthIn(tray) ?? NaN,
         num_slots: Math.max(1, parseInt(tray.num_slots) || 1),
         slot_groups: tray.slot_groups || null,
         tray_type: tray.tray_type || '',

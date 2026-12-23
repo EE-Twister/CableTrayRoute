@@ -9,6 +9,8 @@ sidewall pressure.
 
 ## Cable Data Coverage
 
+The pull plan in Optimal Route reads the outside diameter, weight and conductor material from the same columns as Pull Cards.
+
 Pull Cards maps Cable Schedule's canonical `cable_od` field before imported
 outside-diameter aliases. Cable weight accepts `weight_lb_ft`, `weight`,
 `weight_lbs_ft`, `weightLbsPerFt`, and `cable_weight_lb_ft`.

@@ -1,3 +1,6 @@
+import { cableOutsideDiameterIn } from '../analysis/conduitFill.mjs';
+import { normalizePullCable } from '../analysis/pullCards.mjs';
+
 function text(value) {
   return String(value ?? '').trim();
 }
@@ -57,11 +60,11 @@ function normalizeCable(cable = {}, assignedConduitId = '') {
   return {
     tag: text(cable.tag || cable.name || cable.id),
     cable_type: text(cable.cable_type || cable.type) || 'Power',
-    diameter: finite(cable.diameter ?? cable.cable_od ?? cable.OD ?? cable.od),
+    diameter: cableOutsideDiameterIn(cable) ?? 0,
     conductors: Math.max(1, finite(cable.conductors ?? cable.count ?? cable.conductors_count, 3)),
     conductor_size: text(cable.conductor_size || cable.size),
     insulation_thickness: finite(cable.insulation_thickness),
-    weight: finite(cable.weight),
+    weight: normalizePullCable(cable).weight ?? 0,
     est_load: finite(cable.est_load ?? cable.load_current ?? cable.current ?? cable.amps),
     conduit_id: assignedConduitId,
     conductor_material: normalizeMaterial(cable.conductor_material || cable.material),

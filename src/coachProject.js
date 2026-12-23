@@ -1,6 +1,6 @@
 /** The project data that the Design Coach page and the dashboard hand to the coach, read in one place. */
 import {
-  getCables, getConduits, getDrcAcceptedFindings, getDuctbanks, getEquipment, getItem, getLoads, getOneLine, getStudies,
+  getCables, getConduits, getDesignBasis, getDrcAcceptedFindings, getDuctbanks, getEquipment, getItem, getLoads, getOneLine, getStudies,
   getStudyAssessments, getTrays,
 } from '../dataStore.mjs';
 
@@ -19,6 +19,7 @@ export function readCoachProject(deviceCatalog = []) {
     routeResults: getItem('latestRouteResults', null),
     studies: getStudies() || {},
     studyAssessments: getStudyAssessments() || {},
+    designBasis: getDesignBasis(),
     acceptedFindings: getDrcAcceptedFindings(),
     deviceCatalog,
   };

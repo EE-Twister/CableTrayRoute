@@ -53,11 +53,12 @@ it('gives Voltage Flicker the strength of the supply without the running motors'
   assert.equal(at, 'MCC-102', 'the bus that feeds the largest motor, the compressor');
   // The source path to MCC-102 is 9.126 + j19.863 mohm, 21.859 mohm in all: the utility's 1.146 + j11.463 and
   // 210 ft of 350 kcmil at 0.038 + j0.040 ohm per 1000 ft. 480² / 0.021859 = 10,540 kVA and X/R = 2.18.
-  // With the motors the study reports 14.26 kA, which is 11,855 kVA.
+  // With the motors the study reports 14.24 kA, which is 11,839 kVA. (14.26 before the Load List power factors
+  // of 0.84 to 0.87 were read; each motor was taken at 0.85.)
   near(flicker.inputs.systemKva, 10540, 3, 'supply kVA');
   near(flicker.inputs.xrRatio, 2.18, 0.005, 'supply X/R');
-  assert.equal(saved['comp-mcc-102'].threePhaseKA, 14.26);
-  assert.equal(flicker.faultNote, 'From the saved Short Circuit study at MCC-102: the supply alone, without the running motors that are part of its 14.26 kA. The supply is weaker at VFD-101, LP-102, so a pass here does not cover the loads there. Run them on their own.');
+  assert.equal(saved['comp-mcc-102'].threePhaseKA, 14.24);
+  assert.equal(flicker.faultNote, 'From the saved Short Circuit study at MCC-102: the supply alone, without the running motors that are part of its 14.24 kA. The supply is weaker at VFD-101, LP-102, so a pass here does not cover the loads there. Run them on their own.');
 });
 
 it('takes the flicker point where one load dips the voltage most, whatever the order of the Load List', () => {
@@ -92,9 +93,11 @@ it('gives Voltage Drop the feeder currents of Load Flow', () => {
   assert.equal(study.summary.evaluated, 9);
   const feeder = study.results.find(row => row.tag === 'CBL-SWBD-MCC-101');
   assert.equal(feeder.inputSource.current, 'Load Flow');
-  // Load Flow puts 77.8 A in the feeder; the same power at the rated 480 V, before the 0.2% drop, is 77.6 A.
-  near(feeder.currentA, 77.6, 0.1, 'MCC-101 feeder');
-  near(study.summary.maxCombinedDropPct, 2.2, 0.05, 'worst path from source to load');
+  // The two pumps draw 18.6 / 0.92 + 37.3 / 0.94 = 59.90 kW and the cables lose 0.4 kW. It was 55.9 kW and
+  // 77.6 A while the shaft output was taken as the input: 77.6 x 59.90 / 55.9 = 83.2 A.
+  near(feeder.currentA, 83.2, 0.1, 'MCC-101 feeder');
+  // 0.54% in the feeder to MCC-102, which was 0.49%, and 1.71% in the 120 V control cable to the fan.
+  near(study.summary.maxCombinedDropPct, 2.25, 0.02, 'worst path from source to load');
 });
 
 it('withholds every value once the source study is out of date, blocked or of another location', async () => {
@@ -121,8 +124,8 @@ it('gives Frequency Scan the fault level of the bus it scans, whatever was drawn
   const scan = shortCircuit => buildFrequencyScanProjectInputs(store.getOneLine(), { shortCircuit }, store.getCables()).inputs;
   const board = saved['comp-swbd-101'];
   for (const study of [saved, Object.fromEntries(Object.entries(saved).reverse())]) {
-    // 1.732 x 0.48 kV x 26.51 kA = 22.04 MVA. The panel at the end of the list has 4.39 kA and would give 3.65 MVA.
-    near(scan(study).scMva, 22.04, 0.01, 'MVA at the switchboard');
+    // 1.732 x 0.48 kV x 26.48 kA = 22.02 MVA. The panel at the end of the list has 4.39 kA and would give 3.65 MVA.
+    near(scan(study).scMva, 22.02, 0.01, 'MVA at the switchboard');
     assert.equal(scan(study).xrRatio, board.asymXR);
   }
 });

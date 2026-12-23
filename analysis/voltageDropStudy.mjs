@@ -10,6 +10,7 @@
 import { NEC_AMPACITY_TABLE } from './autoSize.mjs';
 import { calculateVoltageDropResult, describeVoltageDropBasis } from '../src/voltageDrop.js';
 import { awgSizeProblem, conductorMaterialOf, conductorSizeLabel, parseConductorSize } from '../utils/conductorSize.mjs';
+import { enteredPowerFactor, loadCurrent } from './loadPower.mjs';
 import { cableLengthFt } from '../utils/cableLength.mjs';
 import { phaseConductorLabels, resolvePhaseCount } from '../utils/cablePhases.js';
 import { fingerprintStudySource } from './studyResultReadiness.mjs';
@@ -111,23 +112,7 @@ function powerFactorFromPQ(kw, kvar, fallback = 0.9) {
 }
 
 export function currentFromLoad(load = {}, voltageOverride = 0, phaseOverride = 0) {
-  const direct = finiteNumber(
-    load.current,
-    load.amps,
-    load.currentA,
-    load.load_current,
-    load.est_load,
-  );
-  if (direct > 0) return direct;
-  const kw = finiteNumber(load.kw, load.kW, load.power_kw, load.power);
-  const voltage = finiteNumber(voltageOverride, load.voltage, load.voltageV, load.nominal_voltage);
-  const phases = finiteNumber(phaseOverride, load.phases, load.num_phases, 3);
-  const pf = finiteNumber(load.powerFactor, load.power_factor, load.pf, 0.9);
-  if (!(kw > 0 && voltage > 0 && pf > 0)) return 0;
-  // Two phases is a single-phase line-to-line circuit, the same as the drop calculation treats it.
-  return phases === 1 || phases === 2
-    ? (kw * 1000) / (voltage * pf)
-    : (kw * 1000) / (Math.sqrt(3) * voltage * pf);
+  return loadCurrent(load, { volts: voltageOverride || null, phases: phaseOverride || null }).amps || 0;
 }
 
 /**
@@ -161,6 +146,7 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
   const loadMap = buildAliasMap(loads, [
     'id', 'tag', 'ref', 'load_tag', 'equipment_tag', 'name', 'description',
   ]);
+  const loadsByEquipment = buildAliasMap(loads, ['equipmentId']);
   const flowMap = buildAliasMap(validLoadFlow ? combinePhaseRows(busesWithThroughPower(loadFlowResult)) : [], [
     'id', 'name', 'label', 'ref', 'displayLabel',
   ]);
@@ -170,7 +156,9 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
       'to_location', 'destination', 'to_tag', 'to', 'load_id', 'load_tag',
     ]);
     const flowBus = destinationAliases.map(alias => flowMap.get(alias)).find(Boolean);
-    const load = destinationAliases.map(alias => loadMap.get(alias)).find(Boolean);
+    // Equipment that was given another tag keeps its id, and the load row still points to that id.
+    const load = destinationAliases.map(alias => loadMap.get(alias)).find(Boolean)
+      ?? (cable.targetEquipmentId ? loadsByEquipment.get(normalizedIdentifier(cable.targetEquipmentId)) : undefined);
     const explicitCurrent = finiteNumber(
       cable.est_load,
       cable.current,
@@ -222,15 +210,24 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
     else if (loadVoltage > 0) voltageSource = 'Load List';
     else if (ratingVoltage > 0) voltageSource = 'Cable insulation rating (assumed)';
 
+    // The drop depends on the power factor of whatever set the current. A control cable to a motor doesn't
+    // carry the motor's current, so it doesn't have its power factor either.
+    const cablePf = enteredPowerFactor(cable);
+    const carriesPower = !NON_POWER_CABLE.test(String(cable?.cable_type || ''));
+    const feedingPf = currentSource === 'Load Flow' ? flowPf : carriesPower ? enteredPowerFactor(load) : null;
+    const powerFactor = cablePf ?? feedingPf;
+
     return {
       ...cable,
       est_load: current || cable.est_load,
       operating_voltage: voltage || cable.operating_voltage,
       phases,
+      ...(powerFactor ? { power_factor: powerFactor } : {}),
       _voltageDropInputSource: {
         current: currentSource,
         voltage: voltageSource,
         phases: phaseSource,
+        powerFactor: cablePf ? 'Cable Schedule' : !powerFactor ? 'assumed' : currentSource === 'Load Flow' ? 'Load Flow' : 'Load List',
         loadId: load?.id || load?.tag || null,
         loadFlowBusId: flowBus?.id || null,
       },
@@ -295,7 +292,8 @@ function statusForDrop(dropPct, limit, evaluated) {
   return 'pass';
 }
 
-export function evaluateCable(cable, lengthFt) {
+/** `limits` holds the project's own percent limits, from voltageDropLimits() in designLimits.mjs. */
+export function evaluateCable(cable, lengthFt, limits = NEC_LIMITS) {
   const len = lengthFt == null ? cableLengthFt(cable) : finiteNumber(lengthFt);
   const phaseLabels = phaseConductorLabels(cable?.phases ?? cable?.num_phases ?? cable);
   // A missing phase is read from the conductor count or voltage, else three-phase; an
@@ -315,7 +313,7 @@ export function evaluateCable(cable, lengthFt) {
   const calculatedFinite = typeof calculated === 'number' && Number.isFinite(calculated);
   const dropPct = calculatedFinite ? calculated : 0;
   const circuitType = classifyCircuit(cable);
-  const limit = NEC_LIMITS[circuitType];
+  const limit = limits[circuitType];
   const evaluated = len > 0 && currentA > 0 && voltageV > 0 && Boolean(conductorSize)
     && calculatedFinite && calculated >= 0;
   const tag = cable?.cable_tag || cable?.tag || cable?.id || '';
@@ -400,7 +398,7 @@ function buildPathForResult(result, resultByDestination) {
   return { path: reversed.reverse(), cycle, ambiguous };
 }
 
-export function addCombinedPathResults(results = []) {
+export function addCombinedPathResults(results = [], limits = NEC_LIMITS) {
   const resultByDestination = new Map();
   results.forEach(result => {
     if (!result.toKey) return;
@@ -424,7 +422,7 @@ export function addCombinedPathResults(results = []) {
       : 0;
     const types = new Set(path.map(item => item.circuitType));
     const combinedLimitPct = types.has('feeder') && types.has('branch')
-      ? NEC_LIMITS.combined
+      ? limits.combined
       : result.limit;
     const upstreamDropPct = Math.max(0, combinedDropPct - result.dropPct);
     return {
@@ -485,7 +483,8 @@ export function recommendConductorForDrop(cable, targetDropPct) {
 
 export function runVoltageDropStudy(cables = [], options = {}) {
   const resolvedCables = resolveCableStudyInputs(cables, options.loads, options.loadFlow, options.source);
-  let results = addCombinedPathResults(resolvedCables.map(cable => evaluateCable(cable)));
+  const limits = { ...NEC_LIMITS, ...options.limits };
+  let results = addCombinedPathResults(resolvedCables.map(cable => evaluateCable(cable, undefined, limits)), limits);
   results = results.map((result, index) => {
     if (!result.evaluated || !result.pathEvaluated || result.topologyStatus !== 'radial'
       || (result.status !== 'fail' && result.combinedStatus !== 'fail')) {

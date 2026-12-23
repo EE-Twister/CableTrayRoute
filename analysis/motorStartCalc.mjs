@@ -12,6 +12,7 @@
  */
 
 import { getOneLine } from '../dataStore.mjs';
+import { enteredPowerFactor } from './loadPower.mjs';
 
 function parseNum(val) {
   if (typeof val === 'number') return val;
@@ -191,14 +192,14 @@ export function normalizeMotorStartInput(component = {}, overrides = {}) {
   const merged = { ...component, ...overrides, props: { ...(component.props || {}), ...(overrides.props || {}) } };
   const props = merged.props;
   const voltageKv = Number(props.rated_voltage_kv ?? props.baseKV);
-  const pfRaw = Number(merged.pf ?? merged.power_factor ?? props.full_load_pf ?? props.pf ?? props.power_factor);
-  const effRaw = Number(merged.efficiency ?? merged.eff ?? props.full_load_efficiency_pct ?? props.efficiency ?? props.eff);
+    const effRaw = Number(merged.efficiency ?? merged.eff ?? props.full_load_efficiency_pct ?? props.efficiency ?? props.eff);
   return {
     id: merged.id,
     label: merged.tag || merged.name || merged.label || merged.id || 'Motor',
     hp: parseNum(merged.rating || merged.hp || props.rated_hp || props.hp),
     volts: Number(merged.voltage ?? merged.volts ?? props.voltage ?? props.volts) || (voltageKv ? voltageKv * 1000 : 0),
-    powerFactor: pfRaw > 1 ? pfRaw / 100 : pfRaw,
+    // `pf` is what this page's own field writes, so it comes before the Load List's `powerFactor`.
+    powerFactor: enteredPowerFactor(merged.pf ? { pf: merged.pf } : merged) ?? NaN,
     efficiency: effRaw > 1 ? effRaw / 100 : effRaw,
     inrushMultiple: Number(merged.inrushMultiple ?? merged.lr_current_pu ?? props.inrushMultiple ?? props.lr_current_pu),
     theveninR: Number(merged.thevenin_r ?? props.thevenin_r ?? merged.theveninR ?? props.theveninR),
@@ -321,11 +322,7 @@ export function runMotorStart(input = {}) {
     const V = Number(
       c.voltage ?? c.volts ?? c.props?.voltage ?? c.props?.volts
     ) || (voltageKv ? voltageKv * 1000 : 480);
-    const pfRaw = Number(
-      c.pf ?? c.power_factor
-      ?? c.props?.full_load_pf ?? c.props?.pf ?? c.props?.power_factor
-    );
-    const pf  = pfRaw > 1 ? pfRaw / 100 : (pfRaw || 0.9);
+    const pf = enteredPowerFactor(c.pf ? { pf: c.pf } : c) ?? 0.9;
     const effRaw = Number(
       c.efficiency ?? c.eff
       ?? c.props?.full_load_efficiency_pct ?? c.props?.efficiency ?? c.props?.eff

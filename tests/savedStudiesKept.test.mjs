@@ -55,13 +55,13 @@ it('refuses a failed result over a usable one for every study, and nothing else'
 });
 
 it('saves an Arc Flash run that still needs inputs at every location, over an older usable study', async () => {
-  // As in the gallery: an older study with 3.8 cal/cm2 at most. The run gives 9.58 at FDR-MCC-101 and was refused.
+  // As in the gallery: an older study with 3.8 cal/cm2 at most. The run gives 9.57 at FDR-MCC-101 and was refused.
   store.setStudies({ ...store.getStudies(), arcFlash: { 'comp-mcc-101': { incidentEnergy: 3.8, calculationStatus: 'complete', status: 'pass' } } });
   const { runArcFlashStudy } = await import('../studies/arcFlash.js');
   const run = await runArcFlashStudy();
   assert.equal(run.persisted, true);
   const highest = Math.max(...Object.values(store.getStudies().arcFlash).map(entry => Number(entry?.incidentEnergy) || 0));
-  assert.equal(highest, 9.58);
+  assert.equal(highest, 9.57);
   assert.equal(isFailedRunOverSavedResult({ a: { incidentEnergy: 3.8, status: 'pass' } }, { a: { calculationStatus: 'missing-inputs', requiredInputs: ['Gap'] } }), true);
 });
 

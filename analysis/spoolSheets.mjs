@@ -19,6 +19,8 @@
  */
 
 import { extractRacewayIds } from './conduitFill.mjs';
+import { cableRacewayPlaces } from './racewayAssignments.mjs';
+import { trayInsideWidthIn } from './trayFill.mjs';
 import { cableFrom, cableLengthFt, cableRunCount, cableTo } from './cableScheduleFields.mjs';
 
 /** Standard tray section length (ft). */
@@ -90,7 +92,7 @@ function assignSpools(trays, options = {}) {
   for (const tray of trays) {
     const mid  = trayMidpoint(tray);
     const elev = trayElevation(tray);
-    const w    = Math.round(parseFloat(tray.inside_width) || 12);
+    const w    = Math.round(trayInsideWidthIn(tray) || 12);
 
     const gridX = Math.floor(mid.x / gridCell);
     const gridY = Math.floor(mid.y / gridCell);
@@ -270,7 +272,7 @@ function calcSpoolSheet(spoolId, trays, cables, opts = {}) {
     trayIds.push(getTrayId(t));
   }
 
-  const width_in = parseFloat(trays[0]?.inside_width) || 12;
+  const width_in = trayInsideWidthIn(trays[0] || {}) || 12;
 
   // Straight sections: each tray segment is cut from whole sections, so round up per
   // segment (three 5 ft segments need 3 sections, not ceil(15/12) = 2).
@@ -295,10 +297,10 @@ function calcSpoolSheet(spoolId, trays, cables, opts = {}) {
   const trayIdSet = new Set(trayIds);
   const spoolCables = [];
   for (const cable of cables) {
-    const assigned = [
+    const assigned = cableRacewayPlaces(cable, [
       ...extractRacewayIds(cable),
       ...String(cable.route_preference ?? '').split(/[,;|>\n]+/).map(id => id.trim()).filter(Boolean),
-    ];
+    ]).ids;
     if (assigned.some(id => trayIdSet.has(id))) {
       // The scheduled length, else the tray in this spool, which the cable is at least as long as
       const scheduledFt = cableLengthFt(cable);

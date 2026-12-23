@@ -58,6 +58,13 @@ assert.equal(transient.inputs.H, 4);
 assert.equal(transient.inputs.Pmax_fault, null);
 assert.ok(transient.warnings.some(warning => warning.includes('not inferred')));
 
+// The clearing time is the one Arc Flash found at the generator's bus; an assumed one is not used.
+assert.equal(transient.inputs.t_clear, null);
+const withArc = source => buildTransientStabilityProjectInputs(oneLine, { arcFlash: Object.fromEntries(['B1', 'B2'].map(id => [id, { clearingTime: 0.35, calculationInputs: { clearingTimeSource: source } }])) });
+assert.equal(withArc('tcc').inputs.t_clear, 0.35);
+assert.equal(withArc('default-assumption').inputs.t_clear, null);
+assert.ok(withArc('default-assumption').warnings.some(line => /Run Arc Flash|run Arc Flash/.test(line)));
+
 const frequency = buildFrequencyScanProjectInputs(oneLine, {
   shortCircuit: { availableFaultKa: 10, xrRatio: 12 },
 }, [{ id: 'C1', tag: 'C-1', r_ohm_per_kft: 0.05, x_ohm_per_kft: 0.04, length_ft: 500 }]);

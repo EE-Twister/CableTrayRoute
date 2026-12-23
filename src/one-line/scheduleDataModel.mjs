@@ -207,13 +207,15 @@ export function formatLoadFlowCurrentValue(value) {
  * @param {(comp: object) => string} helpers.getComponentTag
  * @param {(source: unknown) => string[]} helpers.parseCablePhases
  * @param {{ unitPerPx: number, unit: string }} [helpers.diagramScale]
+ * @param {number} [helpers.dropLimitPct] the project's voltage-drop limit, for a load with none of its own
  */
 export function buildCableSpecFromComponent(comp, allComps, {
   findSourceComponent,
   hasImpedance,
   getComponentTag,
   parseCablePhases,
-  diagramScale = null
+  diagramScale = null,
+  dropLimitPct = 3
 }) {
   if (!comp || comp.type !== 'cable') return null;
   const cable = comp.cable || {};
@@ -245,7 +247,7 @@ export function buildCableSpecFromComponent(comp, allComps, {
     insulation_rating: parseFloat(spec.insulation_rating) || parseFloat(target?.insulation_rating) || 90,
     ambient: parseFloat(spec.ambient_temp) || parseFloat(upstream?.ambient) || 30,
     conductors: parseInt(spec.conductors) || 1,
-    maxVoltageDrop: finalLen ? parseFloat(target?.maxVoltageDrop) || 3 : undefined, // no length: ampacity only
+    maxVoltageDrop: finalLen ? parseFloat(target?.maxVoltageDrop) || dropLimitPct : undefined, // no length: ampacity only
     code: target?.code || 'NEC',
     power_factor: spec.power_factor, parallel_count: spec.parallel_count,
     conduit_material: spec.conduit_material,

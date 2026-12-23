@@ -1,4 +1,6 @@
 import { buildCablePullPlan, kcmilSize } from './cablePullPlan.mjs';
+import { cableOutsideDiameterIn } from './conduitFill.mjs';
+import { normalizePullCable } from './pullCards.mjs';
 
 const EPSILON = 1e-6;
 
@@ -94,8 +96,8 @@ const cableName = (cable, fallback) => String(cable?.name || cable?.tag || fallb
 
 const cableProperties = (cable, options) => ({
   name: cableName(cable),
-  weight: finitePositive(cable?.weight, cable?.weight_lbs_ft, cable?.weightLbsPerFt),
-  diameter: finitePositive(cable?.outerDiameterIn, cable?.diameter, cable?.cable_od),
+  weight: finitePositive(normalizePullCable(cable || {}).weight),
+  diameter: finitePositive(cableOutsideDiameterIn(cable)),
   maxTension: finitePositive(
     cable?.maxTension,
     cable?.allowableTension,

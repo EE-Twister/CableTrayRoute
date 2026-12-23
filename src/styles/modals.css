@@ -793,3 +793,32 @@ body.dark-mode .shortcuts-table kbd {
 .mcc-load-sync-warnings {
   margin-block: var(--space-2) var(--space-3);
 }
+
+.schedule-proposal__all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block: var(--space-2);
+}
+
+.schedule-proposal__scroll {
+  max-height: 24rem;
+  overflow: auto;
+}
+
+.schedule-proposal__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.schedule-proposal__table th,
+.schedule-proposal__table td {
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--border-color);
+  text-align: left;
+  vertical-align: top;
+}
+
+.schedule-proposal__new small {
+  display: block;
+}
