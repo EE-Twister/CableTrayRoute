@@ -39,7 +39,6 @@ const REQUIRED_TOKENS = [
 // declaration in the scanned CSS/HTML; theme-sensitive names belong in
 // src/styles/tokens.css. Remove an entry when its writer is removed.
 export const JS_SET_CUSTOM_PROPERTIES = Object.freeze({
-  '--bar-pct': 'src/cableThermalEnvironment.js result bar width',
   '--component-color': 'heattracesizing.js component chip accent',
   '--component-fill': 'heattracesizing.js component chip fill',
   '--corrosion-pit-opacity': 'dissimilarmetals.js pitting visual',

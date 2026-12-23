@@ -223,8 +223,8 @@ export const PAGE_HELP = Object.freeze({
   },
   'directburial.html': {
     enter: 'Current per circuit, soil resistivity and temperature, cover, and the conductor sizes and spacings to try.',
-    get: 'How many circuits fit side by side for each size and spacing, with trench width and cost per foot.',
-    means: 'The marked row is the lowest installed cost that carries the current in the hottest position. A higher soil resistivity reduces the number of circuits quickly.'
+    get: 'What to lay: conductor size, circuits and the distance between them, with the trench drawn to scale and the cost per foot.',
+    means: 'The marked option is the cheapest one that carries the current in the hottest position. A higher soil resistivity reduces the number of circuits quickly.'
   },
   'tcc.html': {
     enter: 'Pick devices from the One-Line or the library, set their trips, and pick the cable or transformer to protect.',

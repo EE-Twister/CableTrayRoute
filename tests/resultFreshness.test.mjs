@@ -209,15 +209,15 @@ const EXTRA = {
     const { openPage } = await import('./helpers/calculatorPage.mjs');
     const page = await openPage('directburial.html', 'src/directBurial.js');
     await page.set('db-current', '500');
-    assert.equal(page.shown('kpi-size'), '—', 'nothing is calculated before the first run');
+    assert.match(page.shown('db-result'), /Press Calculate/, 'nothing is calculated before the first run');
     await page.click('db-run-btn');
-    const first = page.shown('kpi-size');
-    assert.notEqual(first, '—');
+    const first = page.shown('db-result');
+    assert.match(first, /The cheapest that work/);
     assert.equal(page.byId('db-export-btn').disabled, false, 'a fresh result can be exported');
     await page.set('db-current', '0');
-    assert.deepEqual(['kpi-size', 'kpi-max', 'kpi-cost'].map(page.shown), ['—', '—', '—'], 'no recommendation for an earlier current');
+    assert.match(page.shown('db-result'), /^No result until/, 'no recommendation for an earlier current');
     await page.set('db-current', '500');
-    assert.equal(page.shown('kpi-size'), first);
+    assert.equal(page.shown('db-result'), first);
     assert.equal(page.byId('db-export-btn').disabled, false);
   },
 };

@@ -308,9 +308,18 @@ export function runDirectBurial(raw = {}) {
   // ratings, so the target carries an explicit, user-visible margin.
   const targetAmpacityA = inputs.requiredCurrentA * inputs.continuousFactor * (1 + inputs.designMarginPct / 100);
   const rows = [];
+  const skipped = [];
 
   for (const size of inputs.sizes) {
     const build = cableBuild(size, inputs);
+    // Aluminum has no listed resistance below 16 mm². Such a size is left out, not the whole calculation.
+    try {
+      rowAmpacity(build, inputs, 1, inputs.spacingsMm[0]);
+    } catch (error) {
+      if (!/^No R20 data/.test(error.message)) throw error;
+      skipped.push(size.label);
+      continue;
+    }
     for (const clearanceMm of inputs.spacingsMm) {
       const ampacityByCircuits = [];
       let maxCircuits = 0;
@@ -342,6 +351,8 @@ export function runDirectBurial(raw = {}) {
     }
   }
 
+  if (!rows.length && skipped.length) throw new Error(`There is no resistance data for ${skipped.join(', ')} in this material. Tick a larger conductor size.`);
+
   const feasibleRows = rows.filter(r => r.feasible && r.cost);
   const rankKey = inputs.requiredCircuits == null ? 'costPerCircuitFt' : 'totalCostPerFt';
   const best = feasibleRows.length
@@ -349,7 +360,7 @@ export function runDirectBurial(raw = {}) {
       || a.cost.trenchWidthIn - b.cost.trenchWidthIn)[0]
     : null;
 
-  return { inputs, targetAmpacityA: round1(targetAmpacityA), rows, best, notes: buildNotes(inputs, rows, best) };
+  return { inputs, targetAmpacityA: round1(targetAmpacityA), rows, best, notes: [...(skipped.length ? [`Left out, because there is no resistance data for this material: ${skipped.join(', ')}.`] : []), ...buildNotes(inputs, rows, best)] };
 }
 
 function buildNotes(inputs, rows, best) {

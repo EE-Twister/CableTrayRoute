@@ -20,23 +20,30 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/directburial.js" defer></script>
   <style>
-    .db-kpi-grid { display: flex; flex-wrap: wrap; gap: 0.75rem; list-style: none; margin: 0 0 1.25rem; padding: 0; }
-    .db-kpi-card { flex: 1 1 160px; border-radius: 6px; padding: 0.75rem 1rem; background: var(--surface-2, #f4f4f4); border-left: 4px solid var(--color-border, #ccc); min-width: 130px; }
-    .db-kpi-label { display: block; font-size: 0.78rem; color: var(--color-muted, #666); margin-bottom: 0.25rem; }
-    .db-kpi-value { display: block; font-size: 1.4rem; font-weight: 700; line-height: 1.2; word-break: break-word; }
     .db-controls { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 1rem; }
     .db-table-wrap { overflow-x: auto; }
     .db-results { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
     .db-results th, .db-results td { padding: 0.4rem 0.6rem; text-align: right; border-bottom: 1px solid var(--color-border, #ddd); white-space: nowrap; font-variant-numeric: tabular-nums; }
     .db-results th:first-child, .db-results td:first-child { text-align: left; }
     .db-results th { background: var(--surface-2, #f4f4f4); font-weight: 600; }
-    .db-results td.db-ok { background: rgba(46, 125, 50, 0.14); }
-    .db-results td.db-fail { color: var(--color-muted, #666); }
-    .db-results tr.db-best td { outline: 2px solid #2e7d32; outline-offset: -2px; font-weight: 600; }
+    .db-results tr.db-best td { outline: 2px solid var(--color-success); outline-offset: -2px; font-weight: 600; }
+    .db-results tr.db-no td { color: var(--color-text-muted); }
+    .db-grid { border-collapse: separate; border-spacing: 2px; font-variant-numeric: tabular-nums; }
+    .db-grid caption { text-align: left; font-weight: 600; padding-bottom: 0.4rem; }
+    .db-grid th { padding: 0.3rem 0.5rem; text-align: left; white-space: nowrap; }
+    .db-cell { min-width: 3.5rem; padding: 0.3rem 0.5rem; text-align: right; color: var(--color-text); background: color-mix(in srgb, var(--chart-1) var(--db-share, 0%), var(--color-surface-strong)); }
+    .db-cell--no { color: var(--color-text-muted); text-align: center; }
+    .db-cell--0 { --db-share: 8%; }
+    .db-cell--1 { --db-share: 15%; }
+    .db-cell--2 { --db-share: 22%; }
+    .db-cell--3 { --db-share: 29%; }
+    .db-cell--4 { --db-share: 36%; }
+    .db-cell--best { outline: 3px solid var(--color-success); font-weight: 700; }
+    .db-cheapest { display: grid; gap: 0.35rem; }
     .db-notes { margin: 0.75rem 0 0; padding-left: 1.25rem; font-size: 0.875rem; }
     .db-fieldset { border: 1px solid var(--color-border, #ddd); border-radius: 6px; margin: 0.75rem 0; padding: 0.5rem 0.75rem; }
     .db-fieldset label { display: inline-block; margin-right: 0.9rem; }
-    .db-empty { text-align: center; padding: 2rem; color: var(--color-muted, #666); }
+    .db-empty { text-align: center; padding: 2rem; color: var(--color-text-muted); }
     @media (max-width: 600px) { .db-controls { flex-direction: column; align-items: stretch; } }
   </style>
 </head>
@@ -106,8 +113,8 @@
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>Current per circuit, soil resistivity and temperature, cover, and the conductor sizes and spacings to try.</dd></div>
-          <div><dt>What you get</dt><dd>How many circuits fit side by side for each size and spacing, with trench width and cost per foot.</dd></div>
-          <div><dt>What it means</dt><dd>The marked row is the lowest installed cost that carries the current in the hottest position. A higher soil resistivity reduces the number of circuits quickly.</dd></div>
+          <div><dt>What you get</dt><dd>What to lay: conductor size, circuits and the distance between them, with the trench drawn to scale and the cost per foot.</dd></div>
+          <div><dt>What it means</dt><dd>The marked option is the cheapest one that carries the current in the hottest position. A higher soil resistivity reduces the number of circuits quickly.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
@@ -118,19 +125,14 @@
         <p>This does not replace NEC 310.14 / Annex B or a full Neher-McGrath study. Confirm the final design against the governing code tables.</p>
       </details>
 
-      <section class="card" aria-label="Direct burial summary" aria-live="polite">
-        <ul class="db-kpi-grid" role="list">
-          <li class="db-kpi-card"><span class="db-kpi-label">Target ampacity per circuit</span><span class="db-kpi-value" id="kpi-target">—</span></li>
-          <li class="db-kpi-card"><span class="db-kpi-label">Recommended conductor</span><span class="db-kpi-value" id="kpi-size">—</span></li>
-          <li class="db-kpi-card"><span class="db-kpi-label">Spacing / trench width</span><span class="db-kpi-value" id="kpi-spacing">—</span></li>
-          <li class="db-kpi-card"><span class="db-kpi-label">Max circuits (recommended)</span><span class="db-kpi-value" id="kpi-max">—</span></li>
-          <li class="db-kpi-card"><span class="db-kpi-label">Installed cost ($/ft)</span><span class="db-kpi-value" id="kpi-cost">—</span></li>
-        </ul>
-        <ul class="db-notes" id="db-notes"></ul>
-      </section>
-
+      <div class="sizing-columns">
       <section class="card">
         <form id="db-form" autocomplete="off">
+          <div class="field-row" id="db-cable-row" hidden>
+            <label for="db-cable">Fill from a project cable</label>
+            <select id="db-cable" aria-describedby="db-cable-hint"><option value="">Nothing picked, type the values</option></select>
+            <p id="db-cable-hint" class="field-hint">Its load, material and insulation go into the form. The size found here can be sent back to the Cable Schedule.</p>
+          </div>
           <details open>
             <summary><strong>Circuit requirement</strong></summary>
             <div class="field-row">
@@ -152,10 +154,11 @@
             </div>
             <div class="field-row">
               <label for="db-cover">Cover to top of cable (in)</label>
-              <input id="db-cover" type="number" min="6" max="120" step="1" value="24">
+              <input id="db-cover" type="number" data-base-unit="in" min="6" max="120" step="1" value="24">
             </div>
           </details>
 
+          <div id="site-strip-place"></div>
           <details open>
             <summary><strong>Cable and soil</strong></summary>
             <div class="field-row">
@@ -183,7 +186,7 @@
               <input id="db-rho" type="number" min="0.3" max="5" step="0.1" value="1.0">
             </div>
             <div class="field-row">
-              <label for="db-soil-temp">Earth ambient temperature (°C)</label>
+              <label for="db-soil-temp">Soil temperature (°C)</label>
               <input id="db-soil-temp" type="number" min="-10" max="50" step="1" value="20">
             </div>
             <div class="field-row">
@@ -198,7 +201,7 @@
               <legend>Conductor sizes</legend>
             </fieldset>
             <fieldset class="db-fieldset" id="db-spacings">
-              <legend>Clear spacing between circuits (in)</legend>
+              <legend>Clear spacing between circuits</legend>
             </fieldset>
           </details>
 
@@ -215,7 +218,7 @@
             <p class="field-hint">Cable prices come from the Cost Estimate allowances. Replace these with supplier and contractor quotes before relying on the totals.</p>
           </details>
 
-          <div class="db-controls">
+          <div class="db-controls main-actions">
             <button type="submit" id="db-run-btn" class="primary-btn">Calculate</button>
             <button type="button" id="db-export-btn" class="btn">Export CSV</button>
             <button type="button" id="db-reset-btn" class="btn">Reset</button>
@@ -224,28 +227,34 @@
       </section>
 
       <section class="card" aria-label="Results">
-        <h2>Circuits allowed by size and spacing</h2>
+        <div id="db-sketch"></div>
+        <div id="db-result" role="region" aria-live="polite" aria-label="Recommended circuits"><p data-no-result>Press Calculate to see which size and distance to use.</p></div>
+      </section>
+      </div>
+
+      <details class="sizing-details" id="db-all" hidden>
+        <summary>Show every size and distance</summary>
         <p id="db-summary" class="field-hint"></p>
         <div class="db-table-wrap">
           <table class="db-results" id="db-results">
             <thead>
               <tr>
                 <th scope="col">Size</th>
-                <th scope="col">Spacing (in)</th>
-                <th scope="col">1-circuit A</th>
-                <th scope="col">Max circuits</th>
-                <th scope="col">A at evaluated count</th>
-                <th scope="col">Trench (in)</th>
-                <th scope="col">Cable $/ft</th>
-                <th scope="col">Trench $/ft</th>
-                <th scope="col">Total $/ft</th>
-                <th scope="col">$/circuit-ft</th>
+                <th scope="col" data-base-unit="in">Spacing (in)</th>
+                <th scope="col">Alone (A)</th>
+                <th scope="col">Most circuits</th>
+                <th scope="col">At this count (A)</th>
+                <th scope="col" data-base-unit="in">Trench (in)</th>
+                <th scope="col" data-base-unit="$/ft">Cable ($/ft)</th>
+                <th scope="col" data-base-unit="$/ft">Trench ($/ft)</th>
+                <th scope="col" data-base-unit="$/ft">Total ($/ft)</th>
+                <th scope="col" data-base-unit="$/ft">Each circuit ($/ft)</th>
               </tr>
             </thead>
-            <tbody id="db-results-body"><tr><td colspan="10" class="db-empty" data-no-result>Press Calculate to see results.</td></tr></tbody>
+            <tbody id="db-results-body"><tr><td colspan="10" class="db-empty">Press Calculate to see results.</td></tr></tbody>
           </table>
         </div>
-      </section>
+      </details>
     </main>
   </div>
 

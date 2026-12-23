@@ -30,7 +30,13 @@ Use the Ductbank page when cables run in conduits. Use this page when they are d
 
 ## Results
 
-The table lists every size and spacing with the single-circuit ampacity, the maximum circuit count that still meets the target, the ampacity at the evaluated count, trench width and cost per foot. The highlighted row is the cheapest feasible option. The CSV export contains the same table.
+The answer names the conductor size, the number of circuits, the distance between them and the trench width, with the cost for each foot of trench. The trench beside it is drawn to scale. Below it a grid shows the cost of every size and distance, so you see what each step costs. **Show every size and distance** opens the full table, and the CSV export contains the same table with inches in both unit systems.
+
+No resistance is listed for 6 AWG aluminum, so that size is left out for aluminum and a note says so.
+
+## Values from the project
+
+With a project open, **Fill from a project cable** takes the load, material and insulation from the Cable Schedule. Soil temperature and resistivity come from the site data. Each field says where its value comes from. **Send this size to** the picked cable writes the size and material to the Cable Schedule after you have seen the old and new values. Without a project the page works from typed values alone and stores nothing.
 
 ## Limitations
 

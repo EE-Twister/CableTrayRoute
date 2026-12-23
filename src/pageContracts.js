@@ -699,8 +699,9 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'directburial.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Required circuit current, cover depth, soil thermal resistivity and temperature, conductor material and arrangement, candidate sizes and circuit spacings, and cost allowances.'],
-    projectInputs: [siteData],
+    projectInputs: [siteData, cables, ...optionalUnless(sharedValueInputs, [cables])],
     outputs: [
+      output('cableSchedule', 'schedule', 'Conductor size and material that the user ticked for the picked cable.', ['cableschedule.html', 'voltagedropstudy.html']),
       exportOnly('Direct-burial size, spacing, circuit-count and cost comparison CSV.', ['projectreport.html'])
     ],
     readiness: ready('Ready when required current, cover depth, and soil properties are valid and at least one conductor size and spacing is selected.', ['Missing or non-positive current, cover, or soil resistivity, or no candidate sizes or spacings.']),

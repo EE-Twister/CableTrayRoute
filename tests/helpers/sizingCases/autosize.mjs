@@ -21,7 +21,7 @@ export default {
       assert.match(text(page.byId('feeder-cost-comparison')), /3×600 kcmil Cu selected/);
       page.type('feeder-amps', '');
       await page.run('#feeder-form');
-      assert.equal(text(feeder), '', 'no old size under a message');
+      assert.equal(text(feeder), 'No size until the marked input is right.', 'no old size under a message');
       assert.equal(page.byId('feeder-cost-comparison').hidden, true);
       assert.match(text(page.byId('row-amps')), /Load current must be a number greater than zero/);
       page.document.querySelector('[data-tab="motor"]').click();

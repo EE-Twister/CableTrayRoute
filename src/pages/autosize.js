@@ -208,7 +208,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // Render helpers
   // -------------------------------------------------------------------------
   function renderError(containerId, message) {
-    document.getElementById(containerId).innerHTML = '';
+    // The words stay in the region, so that a corrected input is worked out at once again.
+    document.getElementById(containerId).innerHTML = '<p>No size until the marked input is right.</p>';
     showInputError(message, { title: 'Nothing was sized', form: document.getElementById(containerId.replace('-results', '-form')) });
   }
 
