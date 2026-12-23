@@ -93,8 +93,8 @@
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>Loads with demand factors, altitude, ambient temperature, the largest motor and how it starts, and the fuel tank.</dd></div>
-          <div><dt>What you get</dt><dd>The smallest standard set after site derating, the voltage dip when the motor starts and the runtime.</dd></div>
-          <div><dt>What it means</dt><dd>Either the running load or the motor start can set the size. If the dip is over your limit, use a softer start or a larger alternator.</dd></div>
+          <div><dt>What you get</dt><dd>The smallest standard set after site derating, the voltage dip and engine power when the motor starts, and the runtime.</dd></div>
+          <div><dt>What it means</dt><dd>The running load, the voltage dip or the engine power during the motor start can set the size. If the dip is over your limit, use a softer start or a larger alternator.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
@@ -118,6 +118,10 @@
         <p><strong>Motor start step load</strong> (IEEE 446 §5.3):</p>
         <pre>startingKVA = (HP × 0.746) / (PF × efficiency) × LRC_multiplier
 startingKW = startingKVA × starting power factor</pre>
+
+        <p><strong>Engine power during the start</strong>, with the largest motor started last:</p>
+        <pre>peakKW = continuousKW − motor kW in the load table + startingKW
+engine requiredNameplateKW = peakKW / (altitudeFactor × tempFactor)</pre>
 
         <p><strong>Transient voltage dip</strong> (IEEE 446 §5.4):</p>
         <pre>dip% = (stepLoadKVA / genKVA) × X'd%</pre>
@@ -306,8 +310,18 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
             <input type="number" id="motor-start-pf" min="0.05" max="1" step="any" value="0.3"
                    aria-describedby="motor-start-pf-hint">
             <p id="motor-start-pf-hint" class="field-hint">
-              The power factor of the motor at standstill, from its data sheet. It gives the starting kW, not the
-              generator size. About 0.2 to 0.3 for large motors, higher for small ones. 0.3 is used when you have no value.
+              The power factor of the motor at standstill, from its data sheet. It gives the starting kW, which the
+              engine has to carry. About 0.2 to 0.3 for large motors, higher for small ones. 0.3 is used when you have no value.
+            </p>
+          </div>
+
+          <div class="field-row">
+            <label for="motor-load-kw">Optional: kW of this motor in the load table</label>
+            <input type="number" id="motor-load-kw" min="0" step="any" aria-describedby="motor-load-kw-hint">
+            <p id="motor-load-kw-hint" class="field-hint">
+              What the load table above counts for this motor, its kW times its demand factor. While the motor starts, that
+              part is replaced by its starting kW. Leave it blank when the table doesn't hold the motor or you are not sure:
+              the start then counts on top of the whole table.
             </p>
           </div>
 
@@ -404,7 +418,7 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
           table. Obtain load kW from nameplates or the <a href="loadFlow.html">Load Flow</a> study.</li>
         <li>Enter the site altitude and design ambient temperature. Enter
           the maker's altitude figures as well when you have them.</li>
-        <li>Enter the largest motor HP and LRC multiplier to check the motor start voltage dip.
+        <li>Enter the largest motor HP and LRC multiplier to check the voltage dip and the engine power during the motor start.
           For VFD-driven motors, use a low LRC multiplier (1.0–1.5×).</li>
         <li>Enter the fuel tank capacity to calculate estimated runtime.</li>
         <li>Click <strong>Run Analysis</strong> to see the recommended generator size.</li>

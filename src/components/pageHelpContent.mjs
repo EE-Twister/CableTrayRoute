@@ -265,12 +265,12 @@ export const PAGE_HELP = Object.freeze({
   'battery.html': {
     enter: 'Average and peak load, runtime, chemistry, temperature and margins. For a real cell selection, add the duty cycle and the maker’s discharge table.',
     get: 'Bank size in kWh, UPS size in kVA, runtime at other loads and a rack layout.',
-    means: 'The quick method is for budget and floor space. Order from the duty cycle method with the maker’s data, and remember that the bank must still do its job at the end of its life.'
+    means: 'The quick method is for budget and floor space, and for a runtime of an hour or more. Order from the duty cycle method with the maker’s data, and remember that the bank must still do its job at the end of its life.'
   },
   'generatorsizing.html': {
     enter: 'Loads with demand factors, altitude, ambient temperature, the largest motor and how it starts, and the fuel tank.',
-    get: 'The smallest standard set after site derating, the voltage dip when the motor starts and the runtime.',
-    means: 'Either the running load or the motor start can set the size. If the dip is over your limit, use a softer start or a larger alternator.'
+    get: 'The smallest standard set after site derating, the voltage dip and engine power when the motor starts, and the runtime.',
+    means: 'The running load, the voltage dip or the engine power during the motor start can set the size. If the dip is over your limit, use a softer start or a larger alternator.'
   },
   'ibr.html': {
     enter: 'PV array or battery ratings with irradiance, temperature or state of charge, and the inverter’s rating and current limit.',

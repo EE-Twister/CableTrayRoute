@@ -16,12 +16,13 @@ import {
   isMotorComponent,
   normalizeMotorStartInput,
   runMotorStart,
+  unconfirmedWords,
   validateMotorStartInput
 } from './motorStartCalc.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
 import { describeWhereSaved, saveShownStudy } from '../src/saveShownStudy.mjs';
 import { mountMotorDetail } from '../src/motor-start/motorDetail.mjs';
-import { LOAD_SHAPES_HTML, MOTOR_TABLE_HEAD, missingInRow, motorRowsHtml, readMotorRow, showStarterFields, tagMotorRow, typedMotor } from '../src/motor-start/motorTable.mjs';
+import { LOAD_SHAPES_HTML, MOTOR_TABLE_HEAD, missingInRow, motorRowsHtml, readMotorRow, showStarterFields, tagMotorRow, typedMotor, unconfirmedInRow } from '../src/motor-start/motorTable.mjs';
 import { renderAnswer } from '../src/components/answerStrip.mjs';
 import { barChartHtml, statusBadgeHtml, statusLegendHtml } from '../src/components/resultViz.mjs';
 import { clearFieldMessages, showFieldMessage, showFieldMessages } from '../src/components/fieldMessage.js';
@@ -53,14 +54,23 @@ const verdict = (pass, value, limit) => (!pass ? 'fail' : value > limit * 0.8 ? 
 
 const timeText = result => (result.reachedSpeed === false ? 'Did not reach speed' : Number.isFinite(result.accelTime) ? result.accelTime.toFixed(2) : 'Not checked');
 
+/** What a bar is missing, in words, or '' for one that is judged. */
+function openNote(result, value) {
+  const open = (result.unconfirmed || []).filter(part => value === 'accelTime' || part === 'supply');
+  if (result[value] === null) return 'Enter the load torque to work it out.';
+  if (open.length) return `Not confirmed: ${unconfirmedWords(open)}, from the library symbol.`;
+  return value === 'voltageSagPct' && result.checks?.voltageSag === null ? 'The start in wye only: the change to delta needs the load torque.' : '';
+}
+
 /** Both criteria for each motor, worst first, then every number. */
 function resultHtml(study) {
   const { results, criteria } = study;
+  const check = { voltageSagPct: 'voltageSag', accelTime: 'accelerationTime' };
   const rows = (value, limit, unit, digits) => results.map(result => ({
     label: result.label, value: result[value], limit, missing: true, status: verdict(result[value] <= limit, result[value], limit),
-    // A wye-delta dip within the limit still leaves out the change to delta.
-    ...(result[value] === null || (value === 'voltageSagPct' && result.checks?.voltageSag === null) ? { badgeLabel: 'Incomplete', status: 'na' } : {}),
-    valueLabel: withUnit(result[value], unit, digits), note: result[value] === null ? 'Enter the load torque to work it out.' : `Limit ${withUnit(limit, unit)}${result.checks?.voltageSag === null ? '. The start in wye only: the change to delta needs the load torque.' : ''}`,
+    // A wye-delta dip within the limit still leaves out the change to delta, and a library value nobody confirmed is no pass.
+    ...(result[value] === null || result.checks?.[check[value]] === null ? { badgeLabel: 'Incomplete', status: 'na' } : {}),
+    valueLabel: withUnit(result[value], unit, digits), note: [result[value] === null ? '' : `Limit ${withUnit(limit, unit)}${openNote(result, value) ? '.' : ''}`, openNote(result, value)].filter(Boolean).join(' '),
   }));
   return `<h3>Voltage dip of each motor, worst first</h3>
     ${barChartHtml(rows('voltageSagPct', criteria.maxVoltageSagPct, '%', 1), { unit: '%', ariaLabel: 'Voltage dip of each motor against the limit' })}
@@ -250,10 +260,12 @@ if (typeof document !== 'undefined') {
       showStudy(study);
       detail.show(ready[0].row.dataset.id, { ifNone: true });
       open.forEach(({ missing }) => missing.forEach(([control, text]) => showFieldMessage(control, text)));
-      const untimed = ready.filter((item, index) => results[index].status === 'incomplete');
+      const untimed = ready.filter((item, index) => results[index].accelTime === null);
+      const unconfirmed = ready.filter(({ input }) => input.unconfirmed);
+      unconfirmed.forEach(({ row, input }) => unconfirmedInRow(row, input).forEach(([control, text]) => showFieldMessage(control, text)));
       untimed.forEach(({ row }) => showFieldMessage(row.querySelector('.motor-load'), 'Enter the load torque to work out the time.'));
       saveShownStudy('motorStart', study, runContext);
-      say(open.length || untimed.length ? 'warn' : 'ok', `${results.length} of ${all.length} ${all.length === 1 ? 'motor' : 'motors'} studied.`, `${describeWhereSaved()} The largest start is ${study.controllingMotor?.label || 'the motor'}, ${study.startingKva.toFixed(0)} kVA${results.find(result => result.id === study.controllingMotor?.id)?.starterType === 'vfd' ? ' through its drive' : ' at a power factor of about 0.2 to 0.4'}.${open.length ? ' The others need the marked values.' : ''}${untimed.length ? ` The time to reach speed is not worked out for ${untimed.length === 1 ? 'one motor' : `${untimed.length} motors`}, because the load torque is missing.` : ''}`);
+      say(open.length || untimed.length || unconfirmed.length ? 'warn' : 'ok', `${results.length} of ${all.length} ${all.length === 1 ? 'motor' : 'motors'} studied.`, `${describeWhereSaved()} The largest start is ${study.controllingMotor?.label || 'the motor'}, ${study.startingKva.toFixed(0)} kVA${results.find(result => result.id === study.controllingMotor?.id)?.starterType === 'vfd' ? ' through its drive' : ' at a power factor of about 0.2 to 0.4'}.${open.length ? ' The others need the marked values.' : ''}${untimed.length ? ` The time to reach speed is not worked out for ${untimed.length === 1 ? 'one motor' : `${untimed.length} motors`}, because the load torque is missing.` : ''}${unconfirmed.length ? ` ${unconfirmed.length === 1 ? 'One motor rests' : `${unconfirmed.length} motors rest`} on values that came with the library symbol and that nobody confirmed.` : ''}`);
     });
 
     exportBtn.addEventListener('click', () => {

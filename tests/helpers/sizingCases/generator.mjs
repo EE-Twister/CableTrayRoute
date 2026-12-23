@@ -24,17 +24,22 @@ export default {
       page.type('altitude-ft', '5000');
       await page.run('#gen-sizing-form');
       // Altitude: 1 - 0.03 x 4.5 = 0.865, so 200 / 0.865 = 231.2 kW. Motor start: 50 x 0.746 / (0.85 x 0.92) x 6 = 286.2 kVA,
-      // x 25% / 35% x 0.8 = 163.5, rounded up to 164 kW, / 0.865 = 190 kW. The load decides, and 250 kW is the next standard set.
-      assert.equal(page.headline(), 'Use a 250 kW set. The running load decides the size.');
-      assert.match(page.answer(), /The load needs a 231 kW rating after 14% less for altitude and heat\. Starting the 50 hp motor needs 190 kW\./);
+      // x 25% / 35% x 0.8 = 163.5, rounded up to 164 kW, / 0.865 = 190 kW. The engine: 286.2 x 0.3 = 85.9 kW for the start on top of the 200 kW is 285.9, / 0.865 = 330.6 kW.
+      assert.equal(page.headline(), 'Use a 350 kW set. The engine power while the 50 hp motor starts decides the size.');
+      assert.match(page.answer(), /It counts the motor on top of the load table\./);
+      assert.match(page.answer(), /The load needs a 231 kW rating after 14% less for altitude and heat\. Starting the 50 hp motor needs 190 kW for the voltage dip and 331 kW for the engine\./);
       assert.match(page.answer(), /Voltage dip when the 50 hp motor starts/);
       assert.doesNotMatch(page.answer(), /starting values: Elevation/);
+      // With its 100 x 0.746 / 0.92 = 81.1 kW in the table: (200 - 81.1 + 171.7) / 0.865 = 336 kW for the engine.
+      page.type('motor-load-kw', '81.1');
       page.type('motor-hp', '100');
       await page.run('#gen-sizing-form');
       // Twice the motor: 327 / 0.865 = 378 kW, so 400 kW, where the load alone would take 250 kW.
       assert.equal(page.headline(), 'Use a 400 kW set. Starting the 100 hp motor decides the size.');
-      assert.match(page.answer(), /With a soft starter or a drive on that motor, a 250 kW set could be enough\./);
+      assert.match(page.answer(), /With a drive on that motor, a 250 kW set could be enough\./);
       assert.match(text(page.byId('generator-chart')), /What decides the size.*Next smaller set 350 kW|What decides the size/);
+      assert.match(page.answer(), /Engine power while the 100 hp motor starts ?291 kW/);
+      assert.equal(page.store.getStudies().generatorSizing.motorLoadKw, 81.1);
       page.type('motor-hp', '0');
       page.type('altitude-ft', '8202');
       page.byId('aspiration').value = 'turbocharged';
@@ -67,12 +72,15 @@ export default {
       assert.deepEqual(rows(page), ['Emergency lighting', 'Fire pump']);
       assert.equal(page.byId('motor-hp').value, '50', 'a motor that isn’t on the generator can’t set its size');
       await page.run('#gen-sizing-form');
+      assert.equal(page.byId('motor-load-kw').value, '37.3', 'the pump is one of the loads, so its running kW stops when it starts');
+      assert.equal(page.store.getStudies().generatorSizing.engineStart.otherLoadKw, 40);
       assert.match(page.answer(), /Sized for 2 of 3 loads in the Load List/);
       assert.equal(page.store.getStudies().generatorSizing.projectLink.bindings.altitudeFt.sourcePath, 'siteData.elevationFt');
       page.all('.remove-load-btn')[1].click();
       await page.run('#gen-sizing-form');
       assert.deepEqual(rows(page), ['Emergency lighting'], 'the run must not bring the row back');
       assert.equal(page.store.getStudies().generatorSizing.continuousKw, 40);
+      assert.equal(page.store.getStudies().generatorSizing.motorLoadKw, null, 'a table that was changed here may not hold the motor');
       page.clean();
     },
   },

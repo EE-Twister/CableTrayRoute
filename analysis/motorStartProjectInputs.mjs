@@ -328,6 +328,7 @@ export function summarizeMotorStartDemand(inputs = [], results = []) {
       hp: finite(input.hp),
       powerFactor: finite(input.powerFactor),
       efficiency: finite(input.efficiency),
+      starterType: text(result.starterType || input.type),
       startingPowerFactor,
       startingKva: Number(startingKva.toFixed(2)),
       startingKw: Number(startingKw.toFixed(2)),

@@ -82,14 +82,17 @@ document.addEventListener('DOMContentLoaded', () => {
       motorPf: 'motor-pf',
       motorEff: 'motor-eff',
       motorStartPf: 'motor-start-pf',
+      motorLoadKw: 'motor-load-kw',
     };
+    // The Load List kW of the motor counts only while the table is the Load List's.
+    const linked = { ...projectInputModel.inputs, ...(projectOverrides.has('loads') && !force ? { motorLoadKw: null } : {}) };
     if (force) site.refresh();
     followSiteStrip(site, SITE_INPUTS, projectInputModel.bindings, projectOverrides);
     Object.entries(fieldIds).forEach(([fieldName, id]) => {
       const element = document.getElementById(id);
       const binding = projectInputModel.bindings[fieldName];
       bindProjectField(element, binding, projectOverrides, fieldName);
-      applyLinkedValue(element, projectInputModel.inputs[fieldName], projectOverrides, fieldName, binding, { force });
+      applyLinkedValue(element, linked[fieldName], projectOverrides, fieldName, binding, { force });
     });
     if ((!projectOverrides.has('loads') || force) && projectInputModel.inputs.loads.length) {
       if (force) projectOverrides.delete('loads');
@@ -268,6 +271,7 @@ document.addEventListener('DOMContentLoaded', () => {
       motorPf,
       motorEff,
       motorStartPf,
+      motorLoadKw: entered('motor-load-kw'),
       lrcMultiplier,
       xdPrimePct,
       voltageDipLimitPct,
@@ -297,6 +301,7 @@ document.addEventListener('DOMContentLoaded', () => {
     set('motor-pf', r.motorPf);
     set('motor-eff', r.motorEff);
     set('motor-start-pf', r.motorStartPf);
+    set('motor-load-kw', r.motorLoadKw);
     set('xd-prime', r.xdPrimePct);
     set('lrc-multiplier', r.lrcMultiplier);
     set('voltage-dip-limit', r.voltageDip?.limit);
@@ -429,6 +434,14 @@ document.addEventListener('DOMContentLoaded', () => {
             <span class="result-label">Site-adjusted nameplate needed to hold the voltage-dip limit</span>
             <span class="result-value">${safe(num(r.stepRequiredKw))} kW</span>
           </div>
+          ${r.engineStart ? `<div class="result-row">
+            <span class="result-label">Engine power during the start: ${safe(num(r.engineStart.otherLoadKw))} kW running and ${safe(num(r.engineStart.startingKw))} kW for the start</span>
+            <span class="result-value">${safe(num(r.engineStart.peakKw))} kW</span>
+          </div>
+          <div class="result-row">
+            <span class="result-label">Site-adjusted nameplate needed for the engine</span>
+            <span class="result-value">${safe(num(r.engineStart.requiredKw))} kW</span>
+          </div>` : ''}
           <div class="result-row">
             <span class="result-label">For comparison: nameplate to carry 100% of the starting kVA</span>
             <span class="result-value">${safe(num(r.stepLoad.recommendedGenKw))} kW</span>

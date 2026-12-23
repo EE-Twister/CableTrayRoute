@@ -193,6 +193,13 @@ function servesMotor(motor, { rows, served }) {
   return served.length === rows.length || !rows.some(isMotor) || served.some(isMotor);
 }
 
+/** The one served load that is this motor, or null when none or more than one could be it. */
+function rowOfMotor(motor, served) {
+  const keys = [motor?.id, motor?.tag, motor?.label].map(value => text(value).toLowerCase()).filter(Boolean);
+  const found = served.filter(row => [row.id, row.tag, row.label].some(value => value && keys.includes(value.toLowerCase())));
+  return found.length === 1 ? found[0] : null;
+}
+
 export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAssessments = {}, designBasis = {}, projectMeta = {}, allowUnassessedStudies = false, servedLoadIds = null } = {}) {
   const choice = servedLoads(loads, servedLoadIds);
   const linkedLoads = choice.served;
@@ -258,16 +265,19 @@ export function buildGeneratorProjectInputs({ loads = [], equipment = [], studie
     hp: finite(motorStart.controllingMotor.hp, 0),
     powerFactor: unitFactor(motorStart.controllingMotor.powerFactor, 0.85),
     efficiency: unitFactor(motorStart.controllingMotor.efficiency, 0.92),
-    startingPowerFactor: finite(motorStart.controllingMotor.startingPowerFactor, 0) || null,
+    // On a drive it is the running power factor, which says nothing about a start at the locked-rotor current of this page.
+    startingPowerFactor: motorStart.controllingMotor.starterType === 'vfd' ? null : finite(motorStart.controllingMotor.startingPowerFactor, 0) || null,
     fromMotorStart: true,
   } : null;
   // A motor that the study left out can still be the one that sets the size.
   const largest = largestProjectMotor(servedEquipment, servedRows);
   const motor = studiedMotor && !isLeftOut(motorStart, largest) ? studiedMotor : largest;
   const meta = normalizeProjectMeta(projectMeta);
+  const motorRow = rowOfMotor(motor, linkedLoads);
   return {
     inputs: {
       projectLabel: meta.site || meta.name,
+      motorLoadKw: motorRow ? Number((motorRow.kw * motorRow.demandFactor).toFixed(3)) : null,
       loads: linkedLoads.map(load => ({ label: load.label, kw: load.kw, demandFactor: load.demandFactor, sourceId: load.id })),
       altitudeFt: meta.altitudeFt,
       ambientC: meta.maxAmbientTempC,
@@ -282,6 +292,7 @@ export function buildGeneratorProjectInputs({ loads = [], equipment = [], studie
       altitudeFt: { sourcePath: 'siteData.elevationFt', sourceLabel: 'Elevation, site data' },
       ambientC: { sourcePath: 'siteData.ambientMaxC', sourceLabel: 'Highest ambient, site data' },
       motorHp: { sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.hp' : motor ? `equipment.${motor.id}` : 'equipment', sourceLabel: motor?.fromMotorStart ? `Motor Start · ${motor.label}` : motor ? `Equipment · ${motor.label}` : 'Equipment' },
+      motorLoadKw: { sourcePath: motorRow ? motorRow.sourcePath : 'manual.motorLoadKw', sourceLabel: motorRow ? `Load List · ${motorRow.label}` : 'Manual input' },
       motorPf: { state: motor ? undefined : 'default', sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.powerFactor' : motor ? `equipment.${motor.id}.powerFactor` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' },
       motorEff: { state: motor ? undefined : 'default', sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.efficiency' : motor ? `equipment.${motor.id}.efficiency` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' },
       motorStartPf: { sourcePath: motor?.startingPowerFactor ? 'studyResults.motorStart.controllingMotor.startingPowerFactor' : 'manual.motorStartPf', sourceLabel: motor?.startingPowerFactor ? 'Motor Starting' : 'Manual input' }

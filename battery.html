@@ -93,7 +93,7 @@
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>Average and peak load, runtime, chemistry, temperature and margins. For a real cell selection, add the duty cycle and the maker’s discharge table.</dd></div>
           <div><dt>What you get</dt><dd>Bank size in kWh, UPS size in kVA, runtime at other loads and a rack layout.</dd></div>
-          <div><dt>What it means</dt><dd>The quick method is for budget and floor space. Order from the duty cycle method with the maker’s data, and remember that the bank must still do its job at the end of its life.</dd></div>
+          <div><dt>What it means</dt><dd>The quick method is for budget and floor space, and for a runtime of an hour or more. Order from the duty cycle method with the maker’s data, and remember that the bank must still do its job at the end of its life.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
@@ -175,7 +175,7 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
             <p id="sizing-method-hint" class="field-hint">
               Use the energy screen for early planning. Use manufacturer-data duty-cycle sizing
               when a documented discharge table, end voltage, and complete sequential DC load
-              profile are available.
+              profile are available. For a runtime under 1 hour only manufacturer data gives a battery size.
             </p>
           </div>
 
@@ -300,6 +300,7 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
               Duration the battery must sustain the load after utility power loss.
               NEC 700 emergency systems require a minimum of 1.5 hours. Data centres typically
               specify 4–8 hours to allow for generator dispatch or controlled shutdown.
+              Under 1 hour, choose manufacturer data above: the energy screen gives no battery size there.
             </p>
           </div>
         </fieldset>
@@ -529,7 +530,8 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
         <li>Enter the average and peak load demand. The average load determines energy; the
           peak load determines UPS kVA. Obtain from the
           <a href="loadlist.html">Load List</a> or <a href="loadFlow.html">Load Flow</a> study.</li>
-        <li>Set the required runtime. NEC 700 emergency systems require at least 1.5 hours.</li>
+        <li>Set the required runtime. NEC 700 emergency systems require at least 1.5 hours. Under 1 hour the energy
+          screen gives no battery size, because a battery that is emptied fast gives much less energy.</li>
         <li>Select battery chemistry. Lead-Acid AGM is most common. Lithium-Ion offers
           higher energy density. NiCd excels in extreme cold.</li>
         <li>Enter the battery room ambient temperature and later replace the generic correction with manufacturer data.</li>
@@ -546,7 +548,7 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
         <li><strong>Screening bank size</strong> — generic kWh increment for budgeting and space planning only.</li>
         <li><strong>Runtime curve</strong> — available runtime at 25%, 50%, 75%, 100%, and
           125% of the specified average load, at the end of battery life and the entered
-          temperature. Use this to evaluate load shedding strategies.</li>
+          temperature. Loads that would empty the bank in under 1 hour have no runtime there.</li>
         <li><strong>UPS kVA</strong> — minimum UPS inverter rating based on peak load and
           output power factor. Select the next-larger standard size from the vendor.</li>
         <li><strong>Rack layout views</strong> — top and elevation views show coordination-level
