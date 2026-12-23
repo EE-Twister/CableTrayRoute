@@ -1,8 +1,4 @@
-import {
-  DEFAULT_PANEL_CIRCUIT_COUNT,
-  MAX_PANEL_CIRCUITS,
-  isOnPanel
-} from "./panelModel.js";
+import { DEFAULT_PANEL_CIRCUIT_COUNT, MAX_PANEL_CIRCUITS, isOnPanel } from "./panelModel.js";
 import {
   computeBreakerSpan,
   getMaxBranchPoleCount,

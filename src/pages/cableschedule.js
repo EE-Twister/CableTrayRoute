@@ -2,7 +2,7 @@ import { bootstrapPage } from '../lifecycle/pageBootstrap.js';
 import '../../site.js';
 import * as dataStore from '../../dataStore.mjs';
 import { preliminaryMotorNotice, withCableReviewNotice } from '../design-synthesis/preliminaryProjectNotice.mjs';
-import { shownCableLength } from '../cable-schedule/shownLength.mjs';
+import { shownCableLength, shownCableLengthNote } from '../cable-schedule/shownLength.mjs';
 import { createTable, NOT_SET_LABEL, readSheetRow, STORAGE_KEYS } from '../../tableUtils.mjs';
 import { openModal, showAlertModal } from '../components/modal.js';
 import '../components/cableScheduleLinksBoot.js';
@@ -222,6 +222,7 @@ async function initCableSchedule() {
   }
 
   const columns = createCableScheduleColumns({ getEquipmentOptions, getRacewayOptions, getPanelOptions });
+  Object.assign(columns.find(column => column.key === 'length'), { shownValue: shownCableLength, shownNote: shownCableLengthNote });
 
   const {
     excludedKeys: TYPICAL_EXCLUDED_KEYS,

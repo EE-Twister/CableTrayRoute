@@ -1,9 +1,14 @@
 /** Stores Data Manager edits: on the diagram, and in the schedule rows its components belong to. */
-import { getEquipment, getLoads, getOneLine, getPanels, setOneLine, setProjectEntityCollections } from '../dataStore.mjs';
+import { getEquipment, getLoads, getOneLine, getPanels, setEquipment, setLoads, setOneLine, setPanels } from '../dataStore.mjs';
 import { applyOneLineDataImport } from '../analysis/oneLineDataManager.mjs';
 import { SHARED_COLLECTIONS, planSharedTagEdits, rowsWithTags, rowsWithVoltage, schedulesOf } from '../analysis/oneLineSharedEdit.mjs';
 
 const readSchedules = () => ({ equipment: getEquipment(), panels: getPanels(), loads: getLoads() });
+const store = {
+  equipment: rows => setEquipment(rows),
+  panels: rows => setPanels(rows),
+  loads: rows => setLoads(rows, { preserveShape: true }),
+};
 const componentsOf = model => (model?.sheets || []).flatMap(sheet => sheet?.components || []);
 
 /**
@@ -32,7 +37,7 @@ export function saveOneLineDataEdits(edits) {
       const component = byId.get(edit.componentId);
       if (component && result.applied.has(`${edit.componentId}:voltageKv`)) keep(rowsWithVoltage(rows, [component], Number(edit.value)));
     });
-    if (changed) { setProjectEntityCollections({ [name]: rows }); touched.add(SHARED_COLLECTIONS[name]); }
+    if (changed) { store[name](rows); touched.add(SHARED_COLLECTIONS[name]); }
   });
   tags.forEach(edit => schedulesOf(edit, schedules).forEach(name => touched.add(SHARED_COLLECTIONS[name])));
   return { changed: result.changed + tags.length, schedules: [...touched], refused };
