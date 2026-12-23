@@ -16,6 +16,7 @@ import {
 } from '../dataStore.mjs';
 import { conduitsOutsideDuctbanks } from '../analysis/projectConduits.mjs';
 import { filterRouteResultsForProject } from '../analysis/routeResultFilter.mjs';
+import { normalizeRouteResults } from '../analysis/routeResults.mjs';
 import { cableHasRoutingCoordinates, cableHasRaceway, isCableScheduleReady as sharedIsCableScheduleReady } from '../analysis/scheduleWorkflow.mjs';
 import { normalizeDesignBasis } from '../analysis/designBasis.mjs';
 import {
@@ -241,14 +242,14 @@ function buildContractStatusDetail(status, readiness) {
     return `${READINESS_VOCABULARY.ready}: ${status.label}. ${readyWhen}`;
   }
   const blocker = status.hint || firstContractBlocker(readiness) || status.label;
-  return `${READINESS_VOCABULARY.missingInputs}: ${blocker}`;
+  return `${status.inputsReady ? status.label : READINESS_VOCABULARY.missingInputs}: ${blocker}`;
 }
 
 function buildModeStatus(status, readiness) {
   if (!status) return { tone: 'neutral', label: 'Available', detail: 'Open the guided workflow when project-level status is needed.' };
   return {
     tone: status.complete ? 'ready' : 'attention',
-    label: status.complete ? status.label : READINESS_VOCABULARY.missingInputs,
+    label: status.complete || status.inputsReady ? status.label : READINESS_VOCABULARY.missingInputs,
     detail: buildContractStatusDetail(status, readiness),
     readiness
   };
@@ -415,10 +416,15 @@ export function getStepStatus(key, overrides = {}) {
       };
     }
     if (readiness.routingReady > 0) {
+      // Nothing is missing here: the inputs are complete and the run is what comes next.
+      const again = normalizeRouteResults(storedRouteResults).length > 0;
       return {
         complete: false,
-        label: 'Run routing',
-        hint: 'Assigned cable rows have coordinates, but no route results have been saved yet.'
+        inputsReady: true,
+        label: again ? 'Run routing again' : 'Run routing',
+        hint: again
+          ? 'The project changed after the saved routes, or they cover only some of the cables.'
+          : 'Assigned cable rows have coordinates, but no route results have been saved yet.'
       };
     }
     return { complete: false, label: 'Assign raceways', hint: 'Cable rows are schedule-ready but need raceway assignments for routing.' };

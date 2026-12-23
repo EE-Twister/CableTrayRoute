@@ -211,6 +211,14 @@ body.dark-mode .large-facility-sample-btn {
   color: var(--color-text, #0f172a);
 }
 
+/* Where the value comes from stands under the slider, not in the narrow column of its figure. */
+.range-field > .value-source {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: start;
+  font-weight: 400;
+}
+
 .advanced-routing-settings,
 .advanced-entry-panel {
   padding: var(--space-2, 0.5rem) 0;

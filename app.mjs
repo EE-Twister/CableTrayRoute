@@ -41,6 +41,7 @@ import { buildPullGroupSuggestions } from './analysis/cablePullGroups.mjs';
 import { summarizeRouteScreening } from './analysis/routeScreeningSummary.mjs';
 import { buildLargeFacilityRoutingSample } from './analysis/largeFacilityRoutingSample.mjs';
 import { describeRoutes, editScopeText, useBarHtml } from './src/routing/routeAnswer.mjs';
+import { getTrayNecUse } from './src/routing/trayNecAdvisory.mjs';
 import { getRacewayReviewTarget, isRacewayOverloaded } from './analysis/racewayReviewTarget.mjs';
 import {
     compactCableReference,
@@ -1252,7 +1253,7 @@ async function initializeApp() {
                 readinessItem(readiness.routableSegments.length, 'Raceway segments', readiness.routableSegments.length ? 'readiness-ready' : 'readiness-warning'),
                 readinessItem(readiness.diagnostics.invalidAssignedRefs.length, 'Invalid assignments', readiness.diagnostics.invalidAssignedRefs.length ? 'readiness-warning' : 'readiness-ready'),
                 readinessItem(readiness.missingGeometry.length, 'Geometry issues', readiness.missingGeometry.length ? 'readiness-warning' : 'readiness-ready'),
-                readinessItem(readiness.overLimit.length, 'Fill warnings', readiness.overLimit.length ? 'readiness-warning' : 'readiness-ready')
+                readinessItem(readiness.overLimit.length + readiness.necAdvisories.length, 'Fill warnings', readiness.overLimit.length + readiness.necAdvisories.length ? 'readiness-warning' : 'readiness-ready')
             ].join('');
         }
         if (elements.routeReadinessStatus) {
@@ -1535,6 +1536,7 @@ const openUtilizationReview = row => {
              before_pct: beforePct,
              full_pct: afterPct,
              delta_pct: afterPct - beforePct,
+             used_in2: (baseMax || 0) * afterPct / 100,
              available: Number(data.available_capacity || 0).toFixed(2),
              utilization: afterPct.toFixed(1)
          });
@@ -1844,7 +1846,7 @@ const renderRouteSummaryPanel = (results = []) => {
     renderRouteSummaryPanelView(elements.routeSummaryPanel, summary, {
         formatDistance: formatRouteDistance,
         escapeHtml,
-        answer: describeRoutes(results, state.updatedUtilData, { formatDistance: formatRouteDistance, inPageUnits }),
+        answer: describeRoutes(results, state.updatedUtilData, { formatDistance: formatRouteDistance, inPageUnits, necUse: getTrayNecUse(state.updatedUtilData, state.trayData) }),
         onAction: focusOverloadedRaceways
     });
 };
