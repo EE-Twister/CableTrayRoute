@@ -19,6 +19,7 @@
  *   NEMA VE 2-2013 §8.4 — Tray clearances
  */
 
+import { LENGTH_MISMATCH_TOLERANCE_FRACTION, LENGTH_MISMATCH_TOLERANCE_FT, lengthsDisagree } from './cableLengthGap.mjs';
 import { checkedCountText, DRC_RULE_STATUS_TEXT } from './designRuleCoverage.mjs';
 import { detectClashes, overallSeverity } from './clashDetect.mjs';
 import { buildHeatTraceReport } from './heatTraceReport.mjs';
@@ -61,8 +62,6 @@ function buildSummarySection(cables, trays, conduits, ductbanks, projectName) {
   };
 }
 
-const LENGTH_MISMATCH_TOLERANCE_FT = 5;
-const LENGTH_MISMATCH_TOLERANCE_FRACTION = 0.1;
 
 function positiveNumber(value) {
   const parsed = Number.parseFloat(value);
@@ -91,8 +90,7 @@ function buildCableSection(cables, routeResults = null) {
     const route = routeByCable.get(key) || null;
     const routed = routeState ? routedNames.has(key) : false;
     const routedLengthFt = routed ? positiveNumber(route?.total_length ?? route?.totalLength ?? route?.length) : null;
-    const lengthMismatch = routedLengthFt !== null && lengthFt > 0
-      && Math.abs(routedLengthFt - lengthFt) > Math.max(LENGTH_MISMATCH_TOLERANCE_FT, LENGTH_MISMATCH_TOLERANCE_FRACTION * lengthFt);
+    const lengthMismatch = lengthsDisagree(routedLengthFt, lengthFt);
     return {
       id:              tag,
       from:            c.from || c.from_tag || c.source || '—',

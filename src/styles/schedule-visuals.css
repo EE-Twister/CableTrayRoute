@@ -208,6 +208,14 @@ body.dark-mode .job-tile img { filter: invert(0.92); }
 .reel-bars { display: grid; gap: 0.35rem; }
 .not-set { color: var(--color-text-muted); font-style: italic; }
 .high-waste { font-weight: 700; }
+.procurementschedule-page .option-row { display: grid; gap: 0.5rem 1.25rem; grid-template-columns: repeat(auto-fill, minmax(8rem, max-content)); }
+.procurementschedule-page .option-row[role="radiogroup"] { grid-template-columns: minmax(0, 1fr); }
+.procurementschedule-page .option-row label { display: flex; flex-wrap: wrap; gap: 0.15rem 0.5rem; align-items: baseline; margin: 0; }
+.procurementschedule-page .option-row label input { width: auto; margin: 0; }
+#registerTable input, #registerTable select { box-sizing: border-box; min-width: 9rem; }
+#registerTable input[type="number"] { min-width: 6rem; }
+#coverageWarnings { margin-top: 0.75rem; }
+#coverageWarnings li + li { margin-top: 0.4rem; }
 
 /* ---- Switching Procedures ---- */
 .procedure-states { margin: 1rem 0; }
