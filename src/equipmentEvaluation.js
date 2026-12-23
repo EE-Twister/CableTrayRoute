@@ -288,6 +288,7 @@ function openOneItem(field = 'one-fault') {
 function initOneItem() {
   const form = document.getElementById('one-item-form');
   const host = document.getElementById('one-answer');
+  let saying = 0;
   const values = readProjectValues();
   const fieldsAt = place => {
     const at = place ? values.location(place) : null;
@@ -319,9 +320,13 @@ function initOneItem() {
       withstandCycles: optional('one-cycles', 'Enter the cycles, above 0.'),
       clearingTimeS: optional('one-time', 'Enter a time above 0 s.'),
     };
+    clearTimeout(saying);
     if (reportProblems(problems, () => host.replaceChildren())) return;
     const evaluation = evaluateOneItem(item);
-    renderAnswer(host, describeStudyAnswer('equipmentEvaluation', evaluation, { single: true }));
+    const said = describeStudyAnswer('equipmentEvaluation', evaluation, { single: true });
+    renderAnswer(host, said);
+    // Read aloud once typing has stopped, and only the verdict.
+    saying = setTimeout(() => { document.getElementById('one-answer-said').textContent = said ? `${said.label}. ${said.headline}` : ''; }, 700);
     const notes = [...new Set(evaluationChecks(evaluation).map(check => _checkNoteUI(check.check, check.result, true)).filter(Boolean))];
     host.insertAdjacentHTML('beforeend', notes.map(note => `<p class="field-hint">${esc(note)}</p>`).join(''));
   }
