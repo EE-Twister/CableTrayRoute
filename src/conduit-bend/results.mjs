@@ -2,6 +2,7 @@
 import { escapeHtml } from '../htmlUtils.mjs';
 import { csvCell } from '../../utils/csv.mjs';
 import { barChartHtml } from '../components/resultViz.mjs';
+import { BEND_CONDUIT_TYPES } from '../../analysis/conduitBendSchedule.mjs';
 import { DEGREES_BETWEEN_PULL_POINTS } from '../../analysis/answers/conduitBendAnswer.mjs';
 import { bendName } from './drawing.mjs';
 
@@ -26,8 +27,8 @@ function runTableHtml(run) {
           <td>${escapeHtml(bendName(bend))}</td>
           <td>${tidy(bend.dimension)}"</td>
           <td>${tidy(bend.degrees)}°</td>
-          <td>${tidy(bend.markSpacing)}"</td>
-          <td>${tidy(bend.shrink)}"</td>
+          <td>${bend.noTakeUp ? 'Incomplete' : `${tidy(bend.markSpacing)}"`}</td>
+          <td>${bend.noTakeUp ? '–' : `${tidy(bend.shrink)}"`}</td>
           <td>${escapeHtml(bend.note)}</td>
         </tr>`).join('');
   return `
@@ -78,13 +79,14 @@ export function pullBoxTablesHtml(boxes) {
 
 /** The schedule for the shop, in inches. */
 export function bendCsv(runs) {
-  const rows = [['Run', 'Trade Size (in)', 'Bend #', 'Type', 'Height (in)', 'Degrees', 'Mark Spacing (in)', 'Shrink (in)', 'Total Degrees', 'NEC 358.26', 'Notes']];
+  const rows = [['Run', 'Trade Size (in)', 'Conduit', 'Bend #', 'Type', 'Height (in)', 'Degrees', 'Mark Spacing (in)', 'Shrink (in)', 'Total Degrees', 'NEC 358.26', 'Notes']];
   runs.forEach(run => {
+    const conduit = BEND_CONDUIT_TYPES[run.conduitType] || BEND_CONDUIT_TYPES.emt;
     const verdict = run.nec358_24Pass ? 'Pass' : 'FAIL';
-    if (!run.bends.length) rows.push([run.label, run.tradeSize, '', '', '', '', '', '', run.totalDegrees, verdict, run.nec358_24Message]);
+    if (!run.bends.length) rows.push([run.label, run.tradeSize, conduit, '', '', '', '', '', '', run.totalDegrees, verdict, run.nec358_24Message]);
     run.bends.forEach((bend, index) => {
       const last = index === run.bends.length - 1;
-      rows.push([run.label, run.tradeSize, index + 1, bend.type, bend.dimension, bend.degrees, bend.markSpacing, bend.shrink, last ? run.totalDegrees : '', last ? verdict : '', bend.note]);
+      rows.push([run.label, run.tradeSize, conduit, index + 1, bend.type, bend.dimension, bend.degrees, bend.markSpacing ?? '', bend.shrink ?? '', last ? run.totalDegrees : '', last ? verdict : '', bend.note]);
     });
   });
   return rows.map(row => row.map(csvCell).join(',')).join('\n');

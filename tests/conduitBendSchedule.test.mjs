@@ -13,6 +13,7 @@ import {
   runConduitBendSchedule,
   BEND_TYPES,
   TAKE_UP,
+  bendConduitType,
   OFFSET_TABLE,
 } from '../analysis/conduitBendSchedule.mjs';
 import {
@@ -78,6 +79,16 @@ describe('bendGeometry() — 90° stub-up', () => {
     const g = bendGeometry('90', 6, { tradeSize: 1 });
     assert.strictEqual(g.markSpacing, 0);
     assert.match(g.note, /too short/);
+  });
+
+  // 90° deduct for rigid or IMC: 1/2 in 6, 3/4 in 8, 1 in 12 in. https://images.toolsid.com/gardner-bender/items/pdf/b-0040-guide.pdf
+  it('uses the take-up of rigid conduit and IMC', () => {
+    const mark = tradeSize => bendGeometry('90', 14, { tradeSize, conduitType: 'rigid' }).markSpacing;
+    assert.deepStrictEqual([0.5, 0.75, 1].map(mark), [8, 6, 2], '3/4 in: 14 - 8 = 6, it was 14 - 6 = 8');
+    const large = bendGeometry('90', 40, { tradeSize: 2, conduitType: 'rigid' });
+    assert.deepStrictEqual([large.markSpacing, large.noTakeUp, large.degrees], [null, true, 90]);
+    assert.match(large.note, /^Incomplete/);
+    assert.deepStrictEqual(['RMC', 'IMC', 'Rigid', 'GRC', 'EMT', 'PVC Sch 40', 'Rigid PVC', undefined].map(bendConduitType), ['rigid', 'rigid', 'rigid', 'rigid', 'emt', 'emt', 'emt', 'emt']);
   });
 
   it('uses correct take-up for 2" EMT', () => {

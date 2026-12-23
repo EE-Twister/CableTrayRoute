@@ -45,6 +45,16 @@ trade size ([bending guide](https://elliottelectric.com/StaticPages/ElectricalRe
 | 1½" | 13" |
 | 2" | 16" |
 
+Those are for EMT. Rigid conduit and IMC need a larger shoe, so choose **Rigid or IMC** for the run ([Gardner Bender](https://images.toolsid.com/gardner-bender/items/pdf/b-0040-guide.pdf), [Klein](https://www.itm.com/pdfs/cache/www.itm.com/51609/manual/51609-manual.pdf) for the first two):
+
+| Trade Size | Take-Up, rigid or IMC |
+|---|---|
+| ½" | 6" |
+| ¾" | 8" |
+| 1" | 12" |
+
+There is no value for larger rigid conduit. Its stub-up then reads Incomplete, and the degrees still count. A conduit taken from the project brings its own type.
+
 #### Two-Bend Offset
 
 Two bends at the same angle, separated by the **mark spacing**:
@@ -106,6 +116,7 @@ Example: two 2" conduits on one wall, with 3" for each locknut. Depth: 6 × 2 + 
 |---|---|
 | Run label | Identifier for the conduit run |
 | Trade size | Conduit trade size in inches (½" to 4") |
+| Conduit | EMT, or rigid or IMC. It sets the take-up of 90° stub-ups. EMT when nothing is chosen |
 | Bend type | 90°, Offset, Kick, or 3-Bend Saddle |
 | Height | Stub height, offset height, kick height or height of the obstacle, by bend type |
 | Angle | Bend angle in degrees - used for Offset and Kick types only |

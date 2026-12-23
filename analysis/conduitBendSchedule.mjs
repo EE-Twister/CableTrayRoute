@@ -24,7 +24,7 @@
 export const BEND_TYPES = Object.freeze(['90', 'offset', 'kick', 'saddle']);
 
 /**
- * Standard take-up values for 90° bends by EMT/RMC trade size (inches).
+ * Standard take-up values for 90° bends by EMT trade size (inches).
  * The bender adds the take-up to the stub, so the mark for the bender arrow goes
  * at (stub height − take-up) from the end of the conduit: a 12" stub in ½" EMT is
  * marked at 12 − 5 = 7". Same rule and values:
@@ -42,6 +42,20 @@ export const TAKE_UP = Object.freeze({
   '3.5':  25,
   '4':    28,
 });
+
+/**
+ * Take-up for rigid metal conduit and IMC (inches). The bender shoe is larger than for EMT of the same trade
+ * size. Larger sizes are bent on other benders, and no value was found for them.
+ *   https://images.toolsid.com/gardner-bender/items/pdf/b-0040-guide.pdf (all three)
+ *   https://www.itm.com/pdfs/cache/www.itm.com/51609/manual/51609-manual.pdf (1/2 and 3/4 in)
+ */
+export const TAKE_UP_RIGID = Object.freeze({ '0.5': 6, '0.75': 8, '1': 12 });
+
+/** The conduits with a take-up of their own. 'emt' also stands for runs saved without a type. */
+export const BEND_CONDUIT_TYPES = Object.freeze({ emt: 'EMT', rigid: 'Rigid or IMC' });
+
+/** @param {unknown} type a conduit type of the project, such as 'RMC' or 'IMC' @returns {'emt'|'rigid'} */
+export const bendConduitType = type => (/\b(rmc|imc|grc|grs|rigid metal|rigid steel|rigid aluminum|rigid|intermediate)\b/i.test(String(type ?? '')) && !/pvc|nonmetallic/i.test(String(type)) ? 'rigid' : 'emt');
 
 /**
  * Two-bend offset reference table.
@@ -81,6 +95,7 @@ const NEC_MAX_DEGREES = 360;
  * @param {object} [opts]
  * @param {number} [opts.angle=45]      Bend angle in degrees (offset / kick)
  * @param {number} [opts.tradeSize=1]   Conduit trade size in inches (90° take-up lookup)
+ * @param {'emt'|'rigid'} [opts.conduitType='emt']  Whose take-up a 90° bend uses
  * @returns {{
  *   type: string,
  *   dimension: number,
@@ -97,10 +112,17 @@ export function bendGeometry(type, dimension, opts = {}) {
   const h         = Math.abs(parseFloat(dimension) || 0);
   const angle     = parseFloat(opts.angle) || 45;
   const tradeSize = parseFloat(opts.tradeSize) || 1;
+  const conduitType = opts.conduitType === 'rigid' ? 'rigid' : 'emt';
 
   switch (type) {
     case '90': {
-      const takeUp = _lookupTakeUp(tradeSize);
+      const takeUp = conduitType === 'rigid' ? TAKE_UP_RIGID[String(tradeSize)] : _lookupTakeUp(tradeSize);
+      if (takeUp === undefined) {
+        return {
+          type: '90', dimension: h, degrees: 90, markSpacing: null, rise: h, run: 0, shrink: null, multiplier: 1, noTakeUp: true,
+          note: `Incomplete: there is no take-up for ${tradeSize}" rigid conduit or IMC here. Use the chart of your bender`,
+        };
+      }
       const mark   = round2(h - takeUp);
       const fits   = mark > 0;
       return {
@@ -113,7 +135,7 @@ export function bendGeometry(type, dimension, opts = {}) {
         shrink:      takeUp,
         multiplier:  1,
         note: fits
-          ? `90° stub-up: mark ${mark}" from the end of the conduit (${h}" stub less ${takeUp}" take-up for ${tradeSize}" conduit)`
+          ? `90° stub-up: mark ${mark}" from the end of the conduit (${h}" stub less ${takeUp}" take-up for ${tradeSize}" ${conduitType === 'rigid' ? 'rigid conduit or IMC' : 'EMT'})`
           : `90° stub-up: a ${h}" stub is too short for this bender, which needs more than its ${takeUp}" take-up. Bend it longer and cut it back`,
       };
     }
@@ -230,6 +252,7 @@ export function nec358_24Check(segments) {
  * @typedef {Object} ConduitRunInput
  * @property {string}      [label]
  * @property {number}      [tradeSize=1]
+ * @property {'emt'|'rigid'} [conduitType='emt']
  * @property {BendInput[]} bends
  */
 
@@ -260,12 +283,14 @@ export function runConduitBendSchedule(conduitRuns) {
   for (const [i, run] of conduitRuns.entries()) {
     const label      = run.label || `Run ${i + 1}`;
     const tradeSize  = parseFloat(run.tradeSize) || 1;
+    const conduitType = run.conduitType === 'rigid' ? 'rigid' : 'emt';
     const bendInputs = Array.isArray(run.bends) ? run.bends : [];
 
     if (bendInputs.length === 0) {
       runs.push({
         label,
         tradeSize,
+        conduitType,
         bends:            [],
         totalDegrees:     0,
         nec358_24Pass:    true,
@@ -294,6 +319,7 @@ export function runConduitBendSchedule(conduitRuns) {
       enriched.push(bendGeometry(bType, dim, {
         angle:     parseFloat(b.angle) || 45,
         tradeSize,
+        conduitType,
       }));
     }
 
@@ -311,6 +337,7 @@ export function runConduitBendSchedule(conduitRuns) {
     runs.push({
       label,
       tradeSize,
+      conduitType,
       bends:            enriched,
       totalDegrees:     totalDeg,
       nec358_24Pass:    pass,

@@ -1,4 +1,4 @@
-import { runConduitBendSchedule, OFFSET_TABLE } from '../../analysis/conduitBendSchedule.mjs';
+import { BEND_CONDUIT_TYPES, bendConduitType, runConduitBendSchedule, OFFSET_TABLE } from '../../analysis/conduitBendSchedule.mjs';
 import {
   buildConduitBendVisualModel,
   normalizeBendLayout,
@@ -120,6 +120,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   function sizeOf(conduit) { return parseTradeSizeList(`${conduit?.trade_size ?? ''}`).sizes[0]; }
 
+  const typeOf = conduit => conduit?.type || conduit?.conduit_type || conduit?.material || '';
+
   /** The list "Take a conduit of the project" of each run, and the tag of its trade size. */
   function drawConduitPickers() {
     const conduits = projectConduits();
@@ -151,6 +153,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const set = (selector, value) => { if (value !== undefined && value !== null && value !== '' && Number.isFinite(Number(value))) card.querySelector(selector).value = String(Number(value)); };
       card.querySelector('.run-label').value = id;
       if (TRADE_SIZES.includes(sizeOf(conduit))) set('.run-trade-size', sizeOf(conduit));
+      card.querySelector('.run-conduit-type').value = bendConduitType(typeOf(conduit));
       ['start', 'end'].forEach(end => ['x', 'y', 'z'].forEach(axis => set(`.run-${end}-${axis}`, conduit[`${end}_${axis}`])));
       runsHost.dispatchEvent(new Event('change', { bubbles: true }));
       card.querySelector('.run-label').dispatchEvent(new Event('change', { bubbles: true }));
@@ -162,10 +165,12 @@ document.addEventListener('DOMContentLoaded', () => {
   // Run card builder
   // -------------------------------------------------------------------
 
-  function addRunCard(label = '', tradeSize = 1, bends = [], layout = null, conduitId = '') {
+  function addRunCard(label = '', tradeSize = 1, bends = [], layout = null, conduitId = '', conduitType = '') {
     runCount++;
     const id  = `run-${runCount}`;
     const container = document.getElementById('runs-container');
+    // A run saved before the page asked takes the type of its project conduit, else EMT.
+    const chosenType = conduitType || bendConduitType(conduitId && typeOf(projectConduits().find(item => conduitRecordId(item) === conduitId)));
     const normalizedLayout = normalizeConduitRunLayout({ layout: layout || {} }, { bends }, runCount - 1);
 
     const card = document.createElement('div');
@@ -185,6 +190,11 @@ document.addEventListener('DOMContentLoaded', () => {
         <label>Trade size (inches)
           <select class="run-trade-size" data-size-name="trade" aria-label="Trade size">
             ${tradeSizeOptions(tradeSize)}
+          </select>
+        </label>
+        <label>Conduit
+          <select class="run-conduit-type" aria-label="Conduit">
+            ${Object.entries(BEND_CONDUIT_TYPES).map(([value, name]) => `<option value="${value}" ${value === chosenType ? 'selected' : ''}>${name}</option>`).join('')}
           </select>
         </label>
         <button type="button" class="btn btn-sm remove-run-btn" aria-label="Remove this run">Remove Run</button>
@@ -443,6 +453,7 @@ document.addEventListener('DOMContentLoaded', () => {
       label:     card.querySelector('.run-label').value.trim(),
       ...(card.dataset.conduitId ? { conduitId: card.dataset.conduitId } : {}),
       tradeSize: parseFloat(card.querySelector('.run-trade-size').value),
+      conduitType: card.querySelector('.run-conduit-type').value === 'rigid' ? 'rigid' : 'emt',
       layout: {
         start: {
           xFt: parseNumber(card.querySelector('.run-start-x').value),
@@ -652,6 +663,7 @@ document.addEventListener('DOMContentLoaded', () => {
       runs: (result.runs || []).map((run, index) => ({
         label: run.label || `Conduit Run ${index + 1}`,
         tradeSize: run.tradeSize || 1,
+        conduitType: run.conduitType,
         layout: normalizeConduitRunLayout({}, run, index),
         bends: (run.bends || []).map((bend, bendIndex) => ({
           type: bend.type || 'offset',
@@ -676,7 +688,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function restoreInputs(inputs) {
     if (!inputs) return;
     const { runs = [], pullBoxes = [] } = inputs;
-    for (const r of runs) addRunCard(r.label, r.tradeSize, r.bends || [], r.layout || null, r.conduitId || '');
+    for (const r of runs) addRunCard(r.label, r.tradeSize, r.bends || [], r.layout || null, r.conduitId || '', r.conduitType || '');
     for (const pb of pullBoxes) {
       addPullBoxCard(pb.label, pb.pullType,
         pb.wallA || (pb.largestTradeSize ? [pb.largestTradeSize] : []),
