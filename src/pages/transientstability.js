@@ -16,7 +16,7 @@ import {
 } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { buildTransientStabilityProjectInputs } from '../../analysis/transientStabilityProjectInputs.mjs';
-import { createStudyRunMetadata, isStudyResultStale } from '../../analysis/studyResultReadiness.mjs';
+import { createStudyRunMetadata, isStudyResultStale, staleResultWords } from '../../analysis/studyResultReadiness.mjs';
 import { showAlertModal } from '../components/modal.js';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -46,7 +46,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderResults(saved.inputs, saved.simulation, saved.equalArea, saved.cct, saved.delta0);
     renderPlot(saved.simulation, saved.inputs);
     const currentFingerprint = buildTransientStabilityProjectInputs(getOneLine(), getStudies(), { studyAssessments: getStudyAssessments() }).sourceFingerprint;
-    const stale = isStudyResultStale(saved, currentFingerprint);
+    const stale = isStudyResultStale(saved, currentFingerprint, getStudyAssessments().transientStability);
     if (saved.runMetadata?.source === 'project-one-line') {
       importedSourceFingerprint = saved.runMetadata.sourceFingerprint || 'saved-project-source';
       const provenance = getStudyProvenance()?.transientStability;
@@ -57,7 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     sourceDiv.className = stale ? 'result-warn' : 'field-hint';
     sourceDiv.textContent = stale
-      ? 'Saved simulation is stale because its project source data changed. Import and rerun.'
+      ? `${staleResultWords(getStudyAssessments().transientStability).text} Import from the project and run again.`
       : (saved.runMetadata?.source === 'project-one-line' ? 'Saved generator and clearing inputs came from project data.' : 'Saved manual inputs restored.');
   }
 

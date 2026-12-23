@@ -7,7 +7,7 @@ import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
 import { showAlertModal } from '../components/modal.js';
 import { buildFrequencyScanProjectInputs } from '../../analysis/frequencyScanProjectInputs.mjs';
-import { createStudyRunMetadata, isStudyResultStale } from '../../analysis/studyResultReadiness.mjs';
+import { createStudyRunMetadata, isStudyResultStale, staleResultWords } from '../../analysis/studyResultReadiness.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -87,10 +87,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     renderResults(saved);
     const currentFingerprint = buildFrequencyScanProjectInputs(getOneLine(), getStudies(), getCables(), { studyAssessments: getStudyAssessments() }).sourceFingerprint;
-    const stale = isStudyResultStale(saved, currentFingerprint);
+    const stale = isStudyResultStale(saved, currentFingerprint, getStudyAssessments().frequencyScan);
     sourceDiv.className = stale ? 'result-warn' : 'field-hint';
     sourceDiv.textContent = stale
-      ? 'Saved scan is stale because its project source data changed. Import and rerun.'
+      ? `${staleResultWords(getStudyAssessments().frequencyScan).text} Import from the project and run again.`
       : (saved.runMetadata?.source === 'project-data' ? 'Saved inputs were imported from project data.' : 'Saved manual inputs restored.');
   } else {
     // Default one cap bank row
@@ -146,7 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
         && Boolean(importedSourceFingerprint);
       errorsDiv.hidden = false;
       errorsDiv.textContent = sourceChanged
-        ? 'Saved project source is stale. Import project inputs again before rerunning frequency scan.'
+        ? 'The project changed after its values were imported. Import them again, then run the scan.'
         : msg;
       if (sourceChanged) {
         sourceDiv.className = 'result-warn';

@@ -56,16 +56,18 @@ import {
   formatProjectSchemaErrors,
   upgradeProjectImport
 } from './src/projectSchema.js';
+import { updateRecordStore } from './analysis/studyInputRecord.mjs';
+import { createRunSource } from './src/studyRunSource.mjs';
 import {
-  assessStudyResult,
+  assessStudyRun,
   buildStudyProvenance,
   captureStudyRunContext as captureLifecycleRunContext,
   fingerprintStudyValue,
   isFailedRunOverSavedResult,
+  listRunDifferences,
   selectStudySettings,
   getStudyDependencies,
   getStudyDefinition,
-  normalizeStudySourceSnapshot,
   STUDY_LIFECYCLE_SCHEMA_VERSION
 } from './analysis/studyLifecycle.mjs';
 import {
@@ -84,6 +86,7 @@ import {
   setProjectKey,
   setCurrentScenarioNameState,
   isValidScenarioName,
+  readScenarioTexts,
   readScenarioValue,
   refreshScenarioCacheFromStorageEvent,
   writeScenarioValue,
@@ -193,20 +196,7 @@ function getScenarioStudyLifecycleContext(scenario, snapshot) {
   Object.keys(studies).forEach(studyKey => getStudyDefinition(studyKey).settings.forEach(key => settingKeys.add(key)));
   Object.keys(studyProvenance).forEach(studyKey => getStudyDefinition(studyKey).settings.forEach(key => settingKeys.add(key)));
   const settings = Object.fromEntries([...settingKeys].sort().map(key => [key, read(key, null, scenario)]));
-  const sourceSnapshot = normalizeStudySourceSnapshot({
-    projectMeta,
-    designBasis: snapshot.designBasis,
-    equipment: snapshot.equipment,
-    loads: snapshot.loads,
-    cables: snapshot.cables,
-    trays: snapshot.trays,
-    conduits: snapshot.conduits,
-    ductbanks: snapshot.ductbanks,
-    panels: snapshot.panels,
-    oneLine: snapshot.oneLine,
-    settings,
-    scenario,
-  });
+  const recordStore = read(EXTRA_KEYS.studyInputRecords, null, scenario);
   const projectIdentity = {
     projectId: projectMeta.id || projectMeta.projectId || null,
     projectName: projectMeta.name || projectMeta.projectName || null,
@@ -241,7 +231,7 @@ function getScenarioStudyLifecycleContext(scenario, snapshot) {
       inputs: saved.inputsSnapshot === undefined ? null : saved.inputsSnapshot,
       options: saved.optionsSnapshot === undefined ? null : saved.optionsSnapshot,
       settings: studySettings,
-      projectSnapshot: { ...sourceSnapshot, settings: studySettings },
+      ...runSource(scenario, studySettings),
       dependencies: dependencySnapshots(studyKey),
       projectIdentity,
       scenario,
@@ -249,12 +239,13 @@ function getScenarioStudyLifecycleContext(scenario, snapshot) {
       calculationRevision: definition.calculationRevision,
     });
     currentContexts[studyKey] = context;
-    const assessment = assessStudyResult(
+    const assessment = assessStudyRun(
       studyKey,
       studies[studyKey],
       saved,
       context,
       dependencyAssessments,
+      recordStore,
     );
     assessments[studyKey] = assessment;
     dependencyAssessments[studyKey] = assessment;
@@ -271,7 +262,6 @@ function getScenarioStudyLifecycleContext(scenario, snapshot) {
     projectMeta,
     projectIdentity,
     settings,
-    sourceSnapshot,
     currentContexts,
     currentStudyContexts: currentContexts,
     assessments,
@@ -319,6 +309,7 @@ const EXTRA_KEYS = {
   drcAcceptedFindings: 'drcAcceptedFindings',
   studyApprovals: 'studyApprovals',
   studyProvenance: 'studyProvenance',
+  studyInputRecords: 'studyInputRecords',
   cathodicProtectionDraft: 'cathodicProtectionDraft',
   reportSnapshots: 'reportSnapshots',
   lifecyclePackages: 'lifecyclePackages',
@@ -1288,6 +1279,31 @@ function getStudySettingsSnapshot(studyKey) {
   return selectStudySettings(studyKey, key => read(key, null));
 }
 
+const RUN_SOURCE_KEYS = [
+  KEYS.equipment, KEYS.loads, KEYS.panels, KEYS.cables, KEYS.trays, KEYS.conduits, KEYS.ductbanks, KEYS.oneLine,
+  EXTRA_KEYS.projectMeta, EXTRA_KEYS.designBasis,
+];
+
+/** What a study's run is compared with. For any scenario, without storing a tidied copy as the getters do. */
+const runSource = createRunSource({
+  readTexts: scenario => readScenarioTexts(RUN_SOURCE_KEYS, scenario),
+  readInputs: scenario => {
+    const schedules = getOneLineScheduleCollections(scenario);
+    return {
+      projectMeta: read(EXTRA_KEYS.projectMeta, {}, scenario),
+      designBasis: read(EXTRA_KEYS.designBasis, null, scenario),
+      equipment: schedules.get('equipment'),
+      loads: schedules.get('load'),
+      cables: schedules.get('cable'),
+      trays: read(KEYS.trays, [], scenario),
+      conduits: read(KEYS.conduits, [], scenario),
+      ductbanks: read(KEYS.ductbanks, [], scenario),
+      panels: read(KEYS.panels, [], scenario),
+      oneLine: getOneLine(scenario),
+    };
+  },
+});
+
 /** Canonical source projection used by lifecycle/report consumers. */
 export const getStudySourceSnapshot = studyKey => ({
   ...getProjectInputSnapshot(),
@@ -1302,26 +1318,45 @@ export const getStudySourceSnapshot = studyKey => ({
  * callers can add solver inputs, options, assumptions, and units explicitly.
  */
 export const captureStudyRunContext = (studyKey, options = {}) => {
-  const projectSnapshot = options.projectSnapshot === undefined
-    ? normalizeStudySourceSnapshot(getStudySourceSnapshot(studyKey))
-    : options.projectSnapshot;
+  const scenario = options.scenario || getCurrentScenario();
+  const source = options.projectSnapshot === undefined
+    ? runSource(getCurrentScenario(), getStudySettingsSnapshot(studyKey))
+    : { projectSnapshot: options.projectSnapshot };
   const projectIdentity = options.projectIdentity || getStudyProjectIdentity();
   const dependencies = options.dependencies || getStudyDependencySnapshots(studyKey);
   const definition = getStudyDefinition(studyKey);
   const settings = options.settings === undefined ? getStudySettingsSnapshot(studyKey) : options.settings;
   return captureLifecycleRunContext(studyKey, {
     ...options,
-    projectSnapshot,
+    ...source,
     projectIdentity,
     dependencies,
     settings,
-    scenario: options.scenario || getCurrentScenario(),
+    scenario,
     modelRevision: options.modelRevision === undefined ? definition.modelRevision : options.modelRevision,
     calculationRevision: options.calculationRevision === undefined
       ? definition.calculationRevision
       : options.calculationRevision,
   });
 };
+
+const RUN_CHANGES = {
+  project_inputs_changed: 'project inputs',
+  manual_inputs_changed: 'manual inputs',
+  study_options_changed: 'study options',
+  study_settings_changed: 'study settings',
+  dependencies_changed: 'study dependencies',
+};
+
+/** The context of a run whose own results were just drawn on the One-Line: it ran on the project as it is now. */
+export const rebaseStudyRunContext = context => ({
+  ...context,
+  ...runSource(getCurrentScenario(), getStudySettingsSnapshot(context.studyKey)),
+});
+
+/** Whether the project data that a study reads was edited while it was solving. */
+export const haveRunInputsChanged = context => listRunDifferences(context.studyKey, context, rebaseStudyRunContext(context))
+  .reasons.includes('project_inputs_changed');
 
 /** Reject an asynchronous result when the source or run inputs changed while it was solving. */
 export const assertStudyRunContextCurrent = (context, options = {}) => {
@@ -1347,19 +1382,8 @@ export const assertStudyRunContextCurrent = (context, options = {}) => {
   if (context.scenario && context.scenario !== current.scenario) {
     throw new Error(`${context.studyKey} scenario changed while the study was running.`);
   }
-  const fingerprints = [
-    ['projectSnapshotHash', 'project inputs'],
-    ['inputFingerprint', 'manual inputs'],
-    ['optionsFingerprint', 'study options'],
-    ['manualInputFingerprint', 'manual inputs'],
-    ['settingsFingerprint', 'study settings'],
-    ['dependencyFingerprint', 'study dependencies'],
-  ];
-  for (const [field, label] of fingerprints) {
-    if (context[field] && context[field] !== current[field]) {
-      throw new Error(`${context.studyKey} ${label} changed while the study was running.`);
-    }
-  }
+  const [changed] = listRunDifferences(context.studyKey, context, current).reasons;
+  if (RUN_CHANGES[changed]) throw new Error(`${context.studyKey} ${RUN_CHANGES[changed]} changed while the study was running.`);
   return current;
 };
 
@@ -1385,6 +1409,7 @@ function makeUnknownBulkRestoreProvenance(studyKey, previous = null) {
     projectIdentity: previous?.projectIdentity || null,
     resultHash: null,
     projectSnapshotHash: null,
+    inputRecord: null,
     inputFingerprint: null,
     optionsFingerprint: null,
     manualInputFingerprint: null,
@@ -1423,9 +1448,27 @@ function keepStudyStateUnsaved(previous, results, provenance) {
   announceUnsavedStudies();
 }
 
+/** @type {((scenario: string) => any[])[]} */
+const otherStudyRuns = [];
+
+/**
+ * Tell which other runs are kept beside each study's active result, such as its other cases. The rows they ran on
+ * are then kept too, so their changes can be named.
+ * @param {(scenario: string) => any[]} readProvenance gives the provenance records of a scenario
+ */
+export const addStudyRuns = readProvenance => { otherStudyRuns.push(readProvenance); };
+
+/** Keep the rows the saved runs were worked out from. A failure here costs only the names of later changes. */
+export function keepStudyInputRecords(provenance = getStudyProvenance(), scenario = getCurrentScenario()) {
+  const store = read(EXTRA_KEYS.studyInputRecords, null, scenario);
+  const next = updateRecordStore(store, [...Object.values(provenance || {}), ...otherStudyRuns.flatMap(readRuns => readRuns(scenario) || [])]);
+  if (next !== store && (store || Object.keys(next.parts).length)) write(EXTRA_KEYS.studyInputRecords, next, scenario);
+}
+
 function writeStudyState(results, provenance, scenario = getCurrentScenario()) {
   const changedResults = write(KEYS.studies, results, scenario);
   const changedProvenance = write(EXTRA_KEYS.studyProvenance, provenance, scenario);
+  keepStudyInputRecords(provenance, scenario);
   return changedResults || changedProvenance;
 }
 
@@ -1524,6 +1567,7 @@ export const saveStudyResult = (studyKey, result, context) => {
       if (resultChanged) write(KEYS.studies, results);
       throw new Error(`Study ${studyKey} provenance could not be stored.`);
     }
+    keepStudyInputRecords(nextProvenance);
   } finally {
     endProjectMutationBatch();
     if (ownsEventBatch) flushEventBatch();
@@ -1550,13 +1594,13 @@ export function storeUnsavedStudies({ studies, provenance }) {
   return studyKeys.every(studyKey => JSON.stringify(stored[studyKey]) === JSON.stringify(studies[studyKey]));
 }
 
-function getCurrentAssessmentContext(studyKey, options = {}) {
-  const saved = getStudyProvenance()?.[studyKey];
+function getCurrentAssessmentContext(studyKey, options, studies, provenance) {
+  const saved = provenance?.[studyKey];
   const savedDependencyKeys = Array.isArray(saved?.dependencies)
     ? saved.dependencies.map(entry => entry?.studyKey).filter(Boolean)
     : null;
   const dependencies = options.dependencies === undefined
-    ? getStudyDependencySnapshots(studyKey, getStudies(), getStudyProvenance(), savedDependencyKeys)
+    ? getStudyDependencySnapshots(studyKey, studies, provenance, savedDependencyKeys)
     : options.dependencies;
   return captureStudyRunContext(studyKey, {
     inputs: options.inputs === undefined ? saved?.inputsSnapshot : options.inputs,
@@ -1571,11 +1615,11 @@ function getCurrentAssessmentContext(studyKey, options = {}) {
 
 function buildStudyAssessment(studyKey, options, studies, provenance, active = new Set()) {
   if (active.has(studyKey)) {
-    return assessStudyResult(studyKey, studies?.[studyKey], provenance?.[studyKey], null, {});
+    return assessStudyRun(studyKey, studies?.[studyKey], provenance?.[studyKey], null);
   }
   const nextActive = new Set(active);
   nextActive.add(studyKey);
-  const currentContext = options.currentContext || getCurrentAssessmentContext(studyKey, options);
+  const currentContext = options.currentContext || getCurrentAssessmentContext(studyKey, options, studies, provenance);
   const dependencies = {};
   const recordedDependencies = provenance?.[studyKey]?.dependencies;
   const dependencyKeys = Array.isArray(recordedDependencies)
@@ -1592,21 +1636,33 @@ function buildStudyAssessment(studyKey, options, studies, provenance, active = n
     delete dependencyOptions.calculationRevision;
     dependencies[dependency] = buildStudyAssessment(dependency, dependencyOptions, studies, provenance, nextActive);
   });
-  return assessStudyResult(studyKey, studies?.[studyKey], provenance?.[studyKey], currentContext, dependencies);
+  return assessStudyRun(studyKey, studies?.[studyKey], provenance?.[studyKey], currentContext, dependencies, read(EXTRA_KEYS.studyInputRecords, null));
 }
 
-export const getStudyAssessment = (studyKey, options = {}) => {
-  const studies = getStudies();
-  const provenance = getStudyProvenance();
-  return buildStudyAssessment(studyKey, options, studies, provenance);
-};
+/**
+ * Whether a saved result still matches the project, with what changed in words in `changes`.
+ * Show it with describeStudyChanges() (analysis/studyChanges.mjs).
+ */
+export const getStudyAssessment = (studyKey, options = {}) => buildStudyAssessment(studyKey, options, getStudies(), getStudyProvenance());
+
+/**
+ * The same for any run of a study, such as a case that is not the active one. The studies it used are looked up
+ * among the project's active results.
+ * @param {string} studyKey
+ * @param {any} result
+ * @param {any} provenance the record saveStudyResult() gave for that run
+ */
+export const getStudyRunAssessment = (studyKey, result, provenance, options = {}) => buildStudyAssessment(
+  studyKey, options, { ...getStudies(), [studyKey]: result }, { ...getStudyProvenance(), [studyKey]: provenance },
+);
 
 export const getStudyAssessments = (options = {}) => {
   const studies = getStudies();
+  const provenance = getStudyProvenance();
   return Object.keys(studies && !Array.isArray(studies) ? studies : {})
     .filter(studyKey => !studyKey.startsWith('_'))
     .reduce((result, studyKey) => {
-      result[studyKey] = getStudyAssessment(studyKey, options);
+      result[studyKey] = buildStudyAssessment(studyKey, options, studies, provenance);
       return result;
     }, {});
 };
@@ -2904,10 +2960,13 @@ if (typeof window !== 'undefined') {
     getStudyProvenance,
     getStudySourceSnapshot,
     captureStudyRunContext,
+    rebaseStudyRunContext,
+    haveRunInputsChanged,
     assertStudyRunContextCurrent,
     saveStudyResult,
     storeUnsavedStudies,
     getStudyAssessment,
+    getStudyRunAssessment,
     getStudyAssessments,
     getEligibleStudies,
     getProjectInputFingerprint,

@@ -109,7 +109,7 @@ data and is not used to infer or tune those missing properties.
 
 The detailed screen uses its own `cableThermalDetailed` study record, separate
 from the simplified `iec60287` result. Use a named project to retain results.
-Editing inputs makes the old result stale; rerun before exporting. Reopening
+Editing inputs makes the old result out of date; run again before exporting. Reopening
 restores the saved input set and shows historical results pending rerun.
 CSV output carries the calculation inputs, thermal resistances, losses,
 temperatures, reference provenance, and screening limitations. It also retains

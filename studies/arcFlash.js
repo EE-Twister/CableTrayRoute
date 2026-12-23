@@ -1,6 +1,7 @@
 import { runArcFlash } from '../analysis/arcFlash.mjs';
 import { getItem, getOneLine, getStudies, getStudyAssessments, captureStudyRunContext, assertStudyRunContextCurrent, saveStudyResult, setItem } from '../dataStore.mjs';
 import { isStudyResultCurrent } from '../analysis/studyResultContext.mjs';
+import { staleResultWords } from '../analysis/studyResultReadiness.mjs';
 import { getProjectState } from '../projectStorage.js';
 import { generateArcFlashReport } from '../reports/arcFlashReport.mjs';
 import { arcFlashBarRows, barChartHtml, kpiStripHtml, ppeCategoryForEnergy, statusLegendHtml } from '../src/components/resultViz.mjs';
@@ -67,7 +68,7 @@ export async function runArcFlashStudy() {
 function arcFlashChartReadiness(result, { stale = false } = {}) {
   const plausibility = assessArcFlashResultPlausibility(result);
   if (!plausibility.plausible) return { ready: false, badge: 'Invalid', reason: plausibility.reason, invalid: true };
-  if (stale) return { ready: false, badge: 'Stale', reason: 'Saved result is not current; rerun before relying on it' };
+  if (stale) return { ready: false, badge: 'Out of date', reason: 'Run the study again before you rely on it' };
   if (!isArcFlashLabelEligible(result)) return { ready: false, badge: 'Not label-ready', reason: arcFlashReadinessLabel(result) };
   return { ready: true };
 }
@@ -188,10 +189,11 @@ function renderReadiness(results = null, options = {}) {
   if (!panel || !title || !summary) return readiness;
 
   const status = options.stale ? 'stale' : readiness.status;
+  const stale = staleResultWords(getStudyAssessments().arcFlash);
   panel.dataset.status = status;
-  title.textContent = options.title || (options.stale ? 'Saved results are stale' : readiness.title);
+  title.textContent = options.title || (options.stale ? stale.headline : readiness.title);
   summary.textContent = options.summary || (options.stale
-    ? 'The active One-Line has changed since these results were calculated. Rerun before relying on the draft report or labels.'
+    ? `${stale.why} Run the study again before you rely on the draft report or labels.`
     : readiness.summary);
   const metrics = {
     'arcflash-metric-locations': readiness.total,
@@ -250,9 +252,7 @@ function initializeArcFlashPage() {
       if (exportButton) exportButton.disabled = !isStudyResultCurrent(assessment);
       if (status) {
         status.textContent = stale
-          ? assessment?.freshness === 'stale'
-            ? 'Saved results loaded, but the One-Line has changed. Rerun before export.'
-            : 'Saved results loaded. They do not record the inputs they were run with, so run the study again before relying on them.'
+          ? `${staleResultWords(assessment).text} Run the study again before you export it.`
           : isStudyResultCurrent(assessment)
             ? 'Current saved results loaded. Review required inputs and engineer-review status before export.'
             : 'Saved results loaded. They match the project, but some locations need more input before export.';

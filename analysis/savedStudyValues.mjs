@@ -6,6 +6,7 @@
  */
 
 import { governingFault } from './governingFault.mjs';
+import { describeStudyChanges } from './studyChanges.mjs';
 
 /** @typedef {{ usable: boolean, state: 'current' | 'missing' | 'stale' | 'incomplete', reason: string }} SavedStudyState */
 
@@ -53,7 +54,10 @@ export function savedStudyState(studyKey, studies, assessments = {}, { allowUnas
   if (assessment?.freshness === 'current') {
     return { usable: false, state: 'incomplete', reason: `The saved ${name} study is incomplete, so its values are not used.` };
   }
-  return { usable: false, state: 'stale', reason: `The saved ${name} study is out of date or can't be checked, so its values are not used.` };
+  const { state, first, moreText } = describeStudyChanges(assessment || { present: true }, { limit: 1 });
+  const why = [...first, moreText].filter(Boolean).join(' ');
+  const what = state === 'stale' ? 'is out of date' : 'is not confirmed';
+  return { usable: false, state: 'stale', reason: `The saved ${name} study ${what}, so its values are not used.${why ? ` ${why}` : ''}` };
 }
 
 /**

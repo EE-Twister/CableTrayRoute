@@ -6,7 +6,7 @@ import {
   STORAGE_KEYS,
 } from '../../dataStore.mjs';
 import { downloadCSV } from '../../reports/reporting.mjs';
-import { studyExportMetadata } from '../../analysis/studyExportMetadata.mjs';
+import { studyExportMetadata, unsavedRunAssessment } from '../../analysis/studyExportMetadata.mjs';
 import {
   assessStudyResult,
   buildStudyProvenance,
@@ -301,18 +301,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const assessedRun = contextAtExport && provenanceAtExport
       ? assessStudyResult('demandSchedule', resultAtExport, provenanceAtExport, currentContext)
       : null;
-    const assessment = assessedRun ? {
-      ...assessedRun,
-      label: assessedRun.eligible
-        ? 'Current in-memory run'
-        : `In-memory run withheld (${assessedRun.reasons.join(', ') || 'freshness not verified'})`,
-    } : {
-        validity: { state: 'unevaluated' },
-        freshness: 'unknown',
-        eligible: false,
-        label: 'In-memory run withheld (missing run context)',
-        reasons: ['missing_run_context'],
-      };
+    const assessment = unsavedRunAssessment(assessedRun);
     const lifecycle = studyExportMetadata(resultAtExport, { assessment });
     csvRows.push({
       'Source/Panel': 'Lifecycle',

@@ -9,6 +9,7 @@ import {
   assessStudyResult as assessLifecycleStudyResult,
   getStudyDependencies,
 } from './studyLifecycle.mjs';
+import { describeStudyChanges } from './studyChanges.mjs';
 
 const VALIDITIES = new Set(['evaluated', 'unevaluated']);
 const FRESHNESS = new Set(['current', 'stale', 'unknown']);
@@ -207,12 +208,14 @@ function versionStatusFor(result, provenance, options) {
   return saved === current ? 'current' : 'stale';
 }
 
-function sourceStatusLabel(freshness, versionStatus, validity) {
-  if (validity === 'partial') return 'Partially evaluated result';
-  if (validity !== 'evaluated') return 'Unevaluated result';
-  if (freshness === 'stale' || versionStatus === 'stale') return 'Stale saved result';
-  if (freshness === 'unknown' || versionStatus === 'unknown') return 'Freshness unknown';
-  return 'Current saved result';
+/**
+ * The status and its reason, in the words that every page uses (studyChanges.mjs). A result of an older calculation
+ * reads as out of date, and one with no recorded calculation as not confirmed, also when its inputs still match.
+ */
+function statusWords(assessment, freshness, versionStatus) {
+  const overall = [freshness, versionStatus].includes('stale') ? 'stale' : [freshness, versionStatus].includes('unknown') ? 'unknown' : 'current';
+  const words = describeStudyChanges({ ...assessment, present: true, freshness: overall });
+  return { label: words.headline, statusReason: words.state === 'current' ? '' : words.text };
 }
 
 /**
@@ -270,7 +273,7 @@ function legacyAssessStudyResult(studyKey, result, provenance = {}, options = {}
     freshness,
     calculationVersionStatus,
     status: eligible ? 'current' : (validity === 'evaluated' ? freshness : 'unevaluated'),
-    label: sourceStatusLabel(freshness, calculationVersionStatus, validity),
+    ...statusWords({ eligible, provenance }, freshness, calculationVersionStatus),
     eligible,
     sourceFingerprint: sourceFingerprint || null,
     currentInputFingerprint: firstValue(options.currentInputFingerprint, options.currentSourceFingerprint) || null,
@@ -327,7 +330,7 @@ export function assessStudyResult(studyKey, result, provenance = {}, options = {
       freshness,
       eligible: precomputed.eligible === true,
       calculationVersionStatus,
-      label: sourceStatusLabel(freshness, calculationVersionStatus, validity),
+      ...statusWords({ ...precomputed, eligible: precomputed.eligible === true }, freshness, calculationVersionStatus),
       currentInputFingerprint: options.currentInputFingerprint || precomputed.currentInputFingerprint || null,
       calculationVersion: precomputed.calculationVersion || provenance?.calculationRevision || provenance?.modelRevision || null,
       currentCalculationVersion: suppliedCurrentContext?.calculationRevision || suppliedCurrentContext?.modelRevision || null,
@@ -375,7 +378,7 @@ export function assessStudyResult(studyKey, result, provenance = {}, options = {
     calculationVersionStatus: versionStatus,
     eligible,
     status: eligible ? 'current' : (validity === 'evaluated' ? freshness : 'unevaluated'),
-    label: sourceStatusLabel(freshness, versionStatus, validity),
+    ...statusWords({ ...lifecycle, eligible }, freshness, versionStatus),
     currentInputFingerprint: options.currentInputFingerprint || currentContext?.inputFingerprint || null,
     currentCalculationVersion: currentContext?.calculationRevision || currentContext?.modelRevision || null,
     calculationVersion: provenance?.calculationRevision || provenance?.modelRevision || null,
@@ -446,7 +449,8 @@ export function decorateStudyRow(row = {}, assessment = {}) {
     resultValidity: rowValidity,
     freshness: rowFreshness,
     resultEligibility: rowEligible ? 'eligible' : 'withheld',
-    resultStatus: assessment.label || 'Freshness unknown',
+    resultStatus: assessment.label || 'Not confirmed',
+    resultStatusReason: assessment.statusReason || '',
     calculationVersion: assessment.calculationVersion,
     calculationVersionStatus: assessment.calculationVersionStatus || 'unknown',
     sourceFingerprint: assessment.sourceFingerprint,
@@ -487,7 +491,7 @@ export function decorateStudyRows(rows = [], assessment = {}, options = {}) {
     'inputSource', 'path', 'from', 'to', 'resultUnits', 'resultInputSources',
     // `status` is deliberately not preserved: it carries the row's verdict
     // (pass/fail/stable/...), which must not survive when the values are withheld.
-    'validity', 'calculationStatus', 'resultValidity', 'freshness', 'resultEligibility', 'resultStatus',
+    'validity', 'calculationStatus', 'resultValidity', 'freshness', 'resultEligibility', 'resultStatus', 'resultStatusReason',
     'calculationVersion', 'calculationVersionStatus', 'sourceFingerprint',
     'currentInputFingerprint', 'currentCalculationVersion', 'calculatedAt',
     'inputSources', 'source', 'inputSource', 'assumptions', 'modelLimits', 'limitations', 'units',
@@ -515,14 +519,14 @@ export function decorateStudyRows(rows = [], assessment = {}, options = {}) {
       ...decorated,
       ...withheld,
       historicalValues,
-      historicalValuesLabel: 'Withheld saved values (result is not current/evaluated)',
+      historicalValuesLabel: 'Withheld saved values (the result is out of date, not confirmed or not complete)',
     };
   });
 }
 
 export function studyMetadataColumns() {
   return [
-    'studyKey', 'resultValidity', 'freshness', 'resultEligibility', 'resultStatus',
+    'studyKey', 'resultValidity', 'freshness', 'resultEligibility', 'resultStatus', 'resultStatusReason',
     'calculationVersion', 'calculationVersionStatus', 'sourceFingerprint',
     'currentInputFingerprint', 'currentCalculationVersion', 'calculatedAt',
     'inputSources', 'source', 'inputSource', 'assumptions', 'modelLimits', 'limitations', 'units',

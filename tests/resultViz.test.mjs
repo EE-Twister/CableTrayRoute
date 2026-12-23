@@ -52,7 +52,7 @@ assert.strictEqual(scNotReady[1].status, 'pass');
 const lfBuses = [{ id: 'B1', Vm: 0.9 }, { id: 'B2', Vm: 1.0 }];
 assert.strictEqual(loadFlowVoltageRows(lfBuses)[0].status, 'fail');
 const lfStale = loadFlowVoltageRows(lfBuses, bus => bus.id, { stale: true });
-assert.ok(lfStale.every(row => row.status === 'na' && row.badgeLabel === 'Stale'));
+assert.ok(lfStale.every(row => row.status === 'na' && row.badgeLabel === 'Out of date'));
 
 const vd = voltageDropBarRows([
   { tag: 'C1', evaluated: true, dropPct: 2, limitPct: 3, status: 'pass' },

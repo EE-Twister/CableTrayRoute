@@ -8,6 +8,7 @@ import { barChartHtml, kpiStripHtml, shortCircuitBarRows, statusLegendHtml } fro
 import { loadReferencedProtectiveDevices } from '../src/protectiveDevices/calculationCatalog.mjs';
 import { studyExportMetadata } from '../analysis/studyExportMetadata.mjs';
 import { isStudyResultCurrent } from '../analysis/studyResultContext.mjs';
+import { describeStudyChanges } from '../analysis/studyChanges.mjs';
 import { buildShortCircuitExportTable, shortCircuitInputQuality as inputQuality } from './shortCircuitExportTable.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
 import { faultResultRows } from '../analysis/transformerFaultSides.mjs';
@@ -80,19 +81,15 @@ function summarizeForHistory(results = {}) {
   };
 }
 
-const FRESHNESS = {
-  current: ['Results match current inputs', 'Nothing this study reads has changed since the run.'],
-  incomplete: ['Results match current inputs, but the study is not complete', 'Some locations need more input. The Input quality column names them.'],
-  stale: ['Results are stale', 'The project, a trip setting or the calculation itself changed after this run. Run the study again before relying on these values.'],
-  unknown: ['Results may not match current inputs', 'This saved result does not record the inputs it was run with. Run the study again before relying on these values.']
-};
-
 /** The page's one verdict on the shown result, from the same assessment that every other page uses. */
 export function getShortCircuitFreshness(assessment) {
   const freshness = ['current', 'stale'].includes(assessment?.freshness) ? assessment.freshness : 'unknown';
   const status = freshness === 'current' && !isStudyResultCurrent(assessment) ? 'incomplete' : freshness;
-  const [label, detail] = FRESHNESS[status];
-  return { status, usable: freshness === 'current', label, detail };
+  const { headline, first, moreText } = describeStudyChanges(assessment ? { ...assessment, present: true } : { present: true });
+  const detail = status === 'current' ? 'Nothing this study reads has changed since the run.'
+    : status === 'incomplete' ? 'The results match the project, but some locations need more input. The Input quality column names them.'
+      : [...first, moreText, 'Run the study again before you rely on these values.'].filter(Boolean).join(' ');
+  return { status, usable: freshness === 'current', label: headline, detail };
 }
 
 export function buildShortCircuitComparison(results = {}) {
@@ -186,7 +183,7 @@ export async function exportShortCircuitReport(results = {}) {
 // its inputs are complete; otherwise it shows why not.
 function shortCircuitChartReadiness(result, freshness) {
   if (!freshness.usable) {
-    return { ready: false, badge: freshness.status === 'stale' ? 'Stale' : 'Not confirmed', reason: `${freshness.label}. Run the study again before relying on it` };
+    return { ready: false, badge: freshness.label, reason: `${freshness.label}. Run the study again before relying on it` };
   }
   if (result?.calculationStatus === 'incomplete' || (Array.isArray(result?.requiredInputs) && result.requiredInputs.length)) {
     return { ready: false, badge: 'Incomplete', reason: 'Required inputs are missing for this location' };
@@ -276,7 +273,11 @@ function renderResults(results, scope = 'project', freshness = getShortCircuitFr
   if (freshnessEl) {
     freshnessEl.hidden = false;
     freshnessEl.className = `study-freshness study-freshness--${freshness.status}`;
-    freshnessEl.innerHTML = `<strong>${freshness.label}</strong><span>${freshness.detail}</span>`;
+    const [label, detail] = ['strong', 'span'].map(tag => document.createElement(tag));
+    // The detail holds names from the project.
+    label.textContent = freshness.label;
+    detail.textContent = freshness.detail;
+    freshnessEl.replaceChildren(label, detail);
   }
   const comparison = buildShortCircuitComparison(results);
   if (historyDetails && historySummary && historyBody) {

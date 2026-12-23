@@ -3,6 +3,8 @@
 // study: it reads the saved one while that matches the project, and otherwise works the currents out for
 // itself, by the same method, and says so.
 
+import { describeStudyChanges } from '../studyChanges.mjs';
+
 /**
  * @typedef {{
  *   source: 'saved' | 'calculated' | 'none',
@@ -41,9 +43,9 @@ export async function resolveTccFaultStudy({ saved = null, assessment = null, pr
   if (present && assessment?.freshness === 'current') {
     return { source: 'saved', method, results: saved, status: 'ok', message: `Fault currents are from the saved Short Circuit study (${method}).` };
   }
+  const { state, first, moreText } = describeStudyChanges(assessment || { present: true }, { limit: 1 });
   const why = !present ? 'No Short Circuit study is saved.'
-    : assessment?.freshness === 'stale' ? 'The saved Short Circuit study is out of date.'
-      : 'The saved Short Circuit study may not match the project.';
+    : [`The saved Short Circuit study is ${state === 'stale' ? 'out of date' : 'not confirmed'}.`, ...first, moreText].filter(Boolean).join(' ');
   try {
     const results = await calculate({ method });
     if (hasFaultCurrent(results)) {

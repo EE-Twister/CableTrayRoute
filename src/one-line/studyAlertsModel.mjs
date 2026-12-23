@@ -78,7 +78,7 @@ export function buildStudyAlerts(components, results, staleStudies = new Set()) 
       const severity = severityOverride || severityForKey(state.key);
       // An alert from an out-of-date run still shows, marked, but offers no fix built on its numbers.
       const stale = staleStudies.has(kind === 'faultDuty' ? 'shortCircuit' : kind);
-      if (severity) alerts.push({ id: `${comp.id}:${kind}`, componentId: String(comp.id), tag, kind, severity, message: stale ? `${state.label} · stale result, rerun the study` : state.label, ...(explanation ? { explanation } : {}), ...(fix && !stale ? { fix } : {}) });
+      if (severity) alerts.push({ id: `${comp.id}:${kind}`, componentId: String(comp.id), tag, kind, severity, message: stale ? `${state.label} · out of date, run the study again` : state.label, ...(explanation ? { explanation } : {}), ...(fix && !stale ? { fix } : {}) });
     };
 
     const sc = results?.shortCircuit?.[comp.id] || comp.shortCircuit;
@@ -106,7 +106,7 @@ export function buildStudyAlerts(components, results, staleStudies = new Set()) 
       alerts.push({
         id: `${item.componentId}:closedTie:${duty.tieId}`, componentId: item.componentId, tag: item.tag, kind: 'closedTie', severity: 'warning',
         ...(fix && !staleStudies.has('shortCircuit') ? { fix } : {}),
-        message: `With ${duty.tieTag} closed the fault current at ${item.tag} is about ${item.closedKA.toFixed(1)} kA${item.dutyKA > item.closedKA ? ` (${item.dutyKA.toFixed(1)} kA at the rating's test X/R)` : ''}, above the ${item.ratingKA} kA rating.${staleStudies.has('shortCircuit') ? ' · stale result, rerun the study' : ''}`,
+        message: `With ${duty.tieTag} closed the fault current at ${item.tag} is about ${item.closedKA.toFixed(1)} kA${item.dutyKA > item.closedKA ? ` (${item.dutyKA.toFixed(1)} kA at the rating's test X/R)` : ''}, above the ${item.ratingKA} kA rating.${staleStudies.has('shortCircuit') ? ' · out of date, run the study again' : ''}`,
         explanation: [
           ...duty.sides.map(side => `${side.tag} on its own source: ${side.openKA.toFixed(2)} kA (tie open).`),
           duty.method === 'network'

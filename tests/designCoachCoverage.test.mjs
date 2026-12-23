@@ -78,9 +78,10 @@ describe('what the coach did not check', () => {
 
   it('names a study that is out of date instead of dropping it without a word', () => {
     const studies = { arcFlash: { b1: { equipmentTag: 'SWBD-101', incidentEnergy: 60 } } };
-    const result = runDesignCoach(project({ studies, studyAssessments: { arcFlash: { eligible: false, freshness: 'stale', validity: { state: 'evaluated' } } } }));
+    const changes = { items: ['CBL-1 length went from 95 to 300 ft.', 'CBL-2 was added to the Cable Schedule.'], total: 6, unnamed: false };
+    const result = runDesignCoach(project({ studies, studyAssessments: { arcFlash: { present: true, eligible: false, freshness: 'stale', validity: { state: 'evaluated' }, changes } } }));
     assert.ok(!ids(result).some(id => id.startsWith('af:')));
-    assert.match(gap(result, 'Arc Flash').reason, /out of date/);
+    assert.equal(gap(result, 'Arc Flash').reason, 'Out of date. CBL-1 length went from 95 to 300 ft. CBL-2 was added to the Cable Schedule. And 4 more changes. Run the study again.');
     const fresh = runDesignCoach(project({ studies, studyAssessments: { arcFlash: current } }));
     assert.ok(ids(fresh).includes('af:b1'));
     assert.equal(gap(fresh, 'Arc Flash'), undefined);

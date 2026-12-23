@@ -68,8 +68,8 @@ describe('One-Line data-state overlay model', () => {
     const state = { key: 'pass', label: 'OK', color: OVERLAY_COLORS.pass };
     assert.equal(keys(withStudyProvenance(state, provenance)), 'pass|OK');
     assert.equal(withStudyProvenance(state, provenance).provenance, provenance);
-    assert.equal(keys(withStudyProvenance(state, { ...provenance, status: 'stale' })), 'stale|OK · stale result');
-    assert.equal(keys(withStudyProvenance(state, { ...provenance, status: 'unknown' })), 'unknown|OK · freshness unknown');
+    assert.equal(keys(withStudyProvenance(state, { ...provenance, status: 'stale' })), 'stale|OK · out of date');
+    assert.equal(keys(withStudyProvenance(state, { ...provenance, status: 'unknown' })), 'unknown|OK · not confirmed');
     assert.equal(keys(withStudyProvenance(state, { ...provenance, validity: { state: 'partial' } })), 'unknown|OK · result incomplete');
   });
 

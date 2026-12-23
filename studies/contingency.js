@@ -4,6 +4,7 @@ import {
   createStudyRunMetadata,
   evaluateConvergenceCoverage,
   isStudyResultStale,
+  staleResultWords,
   validatePowerFlowStudyModel
 } from '../analysis/studyResultReadiness.mjs';
 import { getCables, getOneLine, getStudies, getStudyProvenance, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudyAssessment } from '../dataStore.mjs';
@@ -74,9 +75,9 @@ if (typeof document !== 'undefined') {
     const counts = readiness?.counts || {};
     const stale = options.stale === true;
     const cls = readiness?.ready && !stale ? 'result-ok' : 'result-warn';
-    let html = `<div class="result-card ${cls}"><strong>${stale ? 'Saved result is stale' : readiness?.ready ? 'Base network ready' : 'Base network review required'}</strong>`;
+    let html = `<div class="result-card ${cls}"><strong>${stale ? staleResultWords(getStudyAssessments().contingency).headline : readiness?.ready ? 'Base network ready' : 'Base network review required'}</strong>`;
     if (Number.isFinite(counts.buses)) html += `<p>${counts.buses} buses and ${counts.branches} removable branches detected.</p>`;
-    if (stale) html += '<p>The One-Line model changed after this result was run. Re-run before exporting or relying on it.</p>';
+    if (stale) html += `<p>${escapeHtml(staleResultWords(getStudyAssessments().contingency).why)} Run the study again before you export it.</p>`;
     if (errors.length) html += `<ul>${errors.map(error => `<li>${escapeHtml(error)}</li>`).join('')}</ul>`;
     if (warnings.length) html += `<ul>${warnings.map(warning => `<li>${escapeHtml(warning)}</li>`).join('')}</ul>`;
     readinessEl.innerHTML = `${html}</div>`;
@@ -102,7 +103,7 @@ if (typeof document !== 'undefined') {
     const transientControl = form?.elements?.namedItem('checkTransientStability');
     if (transientControl && savedOptions.checkTransientStability != null) transientControl.checked = savedOptions.checkTransientStability === true;
   }
-  const stale = isStudyResultStale(saved, initialReadiness.sourceFingerprint)
+  const stale = isStudyResultStale(saved, initialReadiness.sourceFingerprint, getStudyAssessments().contingency)
     || (saved?.persisted && !getStudyAssessment('contingency').eligible);
   lastValidResult = saved?.persisted && !stale ? saved : null;
   exportBtn.disabled = !lastValidResult;
