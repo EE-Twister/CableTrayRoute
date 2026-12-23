@@ -12,10 +12,10 @@ const some = list => `${list.slice(0, 3).join(', ')}${list.length > 3 ? ` and ${
 
 /**
  * @param {any[]} rows result rows of Optimal Route @param {any[]} raceways its rows of the raceways after the run
- * @param {{ formatDistance: (feet: number) => string, inPageUnits?: (text: string) => string, necUse?: any[] }} options `necUse` from getTrayNecUse()
+ * @param {{ formatDistance: (feet: number) => string, inPageUnits?: (text: string) => string, necUse?: any[], necTrayLimit?: boolean }} options `necUse` from getTrayNecUse(); `necTrayLimit` false when the run filled trays by a share of their section alone
  * @returns {import('../../analysis/answerModel.mjs').AnswerInput | null}
  */
-export function describeRoutes(rows, raceways, { formatDistance, inPageUnits = text => text, necUse = [] }) {
+export function describeRoutes(rows, raceways, { formatDistance, inPageUnits = text => text, necUse = [], necTrayLimit = true }) {
   if (!rows?.length) return null;
   const good = rows.filter(row => routed(row) && !hasNoLength(row));
   const empty = rows.filter(hasNoLength);
@@ -45,7 +45,7 @@ export function describeRoutes(rows, raceways, { formatDistance, inPageUnits = t
         ...empty.map(row => ({ label: row.cable, reason: 'it starts and ends at the same point. Enter where its ends are' })),
       ],
     },
-    meaning: `${lost ? 'A cable without a route has no length for the other studies. ' : ''}${good.length && !used.length ? 'These routes were saved without the fill of the raceways. Run the routing to get it. ' : ''}A tray is planned to its NEC allowance by width, or to the fill limit of the routing setup where that is less. Tray Fill checks the cables that ended up in it, by their size.`,
+    meaning: `${lost ? 'A cable without a route has no length for the other studies. ' : ''}${good.length && !used.length ? 'These routes were saved without the fill of the raceways. Run the routing to get it. ' : ''}${necTrayLimit ? 'A tray is planned to its NEC allowance by width, or to the fill limit of the routing setup where that is less.' : 'This run left the NEC allowance out: a tray was filled to a share of its cross-section, which can be more than the NEC allows.'} Tray Fill checks the cables that ended up in it, by their size.`,
     next: [
       ...(over.length || near.length ? [{ label: `Show the ${over.length + near.length === 1 ? 'raceway' : `${over.length + near.length} raceways`} above ${REVIEW_FROM}%`, action: 'show-full' }] : []),
       ...(overNec.length ? [{ label: `Check ${overNec[0].tray_id} in Tray Fill`, href: `cabletrayfill.html?tray=${encodeURIComponent(overNec[0].tray_id)}` }] : []),

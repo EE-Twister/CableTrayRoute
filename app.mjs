@@ -1877,7 +1877,7 @@ const renderRouteSummaryPanel = (results = []) => {
     renderRouteSummaryPanelView(elements.routeSummaryPanel, summary, {
         formatDistance: formatRouteDistance,
         escapeHtml,
-        answer: describeRoutes(results, state.updatedUtilData, { formatDistance: feet => formatRouteDistance(feet, feet >= 100 ? 0 : 1), inPageUnits, necUse: getTrayNecUse(state.updatedUtilData, state.trayData) }),
+        answer: describeRoutes(results, state.updatedUtilData, { formatDistance: feet => formatRouteDistance(feet, feet >= 100 ? 0 : 1), inPageUnits, necUse: getTrayNecUse(state.updatedUtilData, state.trayData), necTrayLimit: state.resultsRun?.options?.necTrayLimit !== false }),
         onAction: focusOverloadedRaceways
     });
 };
