@@ -12,14 +12,17 @@ import {
   getDuctbanks,
   getProjectInputFingerprint,
   getProcurementRegister,
-  getItem,
   getTrays,
   setProcurementRegister,
   upsertDeliverableArtifact
 } from '../../dataStore.mjs';
 import { normalizeDeliverableArtifact } from '../../analysis/deliverableArtifacts.mjs';
-import { normalizeRouteResults } from '../../analysis/deliverableWorkflow.mjs';
-import { listAppSettingKeys, readAppSetting } from '../../projectStorage.js';
+import { readSavedRoutes, renderRouteAge } from '../savedRoutes.js';
+import { scheduleLengths, typedOrder } from '../procurement/lengths.js';
+import { describeOrder, HIGH_WASTE_PCT, reelBarsHtml, warningGroupsHtml } from '../procurement/panels.js';
+import { renderAnswer } from '../components/answerStrip.mjs';
+import { highlightQuery } from '../components/crossHighlight.mjs';
+import { showFieldMessage } from '../components/fieldMessage.js';
 import { buildRouteQuantityLedger } from '../../analysis/routeCostAssurance.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -67,22 +70,54 @@ document.addEventListener('DOMContentLoaded', () => {
     return esc(value).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  function loadRouteResults() {
-    const latestRouteResults = normalizeRouteResults(getItem('latestRouteResults', null));
-    if (latestRouteResults.length > 0) return latestRouteResults;
+  const cutsBody = document.querySelector('#typedCuts tbody');
+  const basisInputs = [...document.querySelectorAll('input[name="lengthBasis"]')];
+  const basisNow = () => basisInputs.find(input => input.checked)?.value || 'routes';
 
-    for (const key of listAppSettingKeys()) {
-      if (!key.includes('routeCache')) continue;
-      try {
-        const cached = JSON.parse(readAppSetting(key));
-        const routeResults = normalizeRouteResults(cached);
-        if (routeResults.length > 0) return routeResults;
-      } catch {
-        // Skip malformed route-cache entries and continue searching.
-      }
-    }
-    return null;
+  function addCutRow() {
+    const row = document.createElement('tr');
+    const number = cutsBody.children.length + 1;
+    row.innerHTML = `<td><input type="text" data-cut="name" aria-label="Name of cut ${number}" placeholder="C-${number}"></td>
+      <td><input type="number" data-cut="length" data-base-unit="ft" min="0" step="any" aria-label="Length of cut ${number} (ft)"></td>
+      <td><input type="number" data-cut="quantity" min="1" step="1" value="1" aria-label="Quantity of cut ${number}"></td>
+      <td><input type="text" data-cut="size" aria-label="Conductor size of cut ${number}" placeholder="#4 AWG"></td>
+      <td><button type="button" class="btn btn-sm" data-cut-remove>Remove</button></td>`;
+    cutsBody.append(row);
   }
+
+  const typedCuts = () => [...cutsBody.querySelectorAll('tr')].map(row => {
+    const value = name => row.querySelector(`[data-cut="${name}"]`)?.value ?? '';
+    return { name: value('name'), lengthFt: Number(value('length')) || 0, quantity: Number(value('quantity')) || 1, size: value('size') };
+  });
+
+  /** Where the lengths can come from, with how many there are, so that nobody finds out after pressing the button. */
+  function showBasis() {
+    const routes = readSavedRoutes();
+    const lengths = scheduleLengths(getCables());
+    const counts = { routes: routes?.rows.length || 0, schedule: lengths.length };
+    basisInputs.forEach(input => {
+      const count = counts[input.value];
+      const hint = document.getElementById(`basis-${input.value}-count`);
+      if (hint) hint.textContent = count ? `${count} cable${count === 1 ? '' : 's'}` : 'none in this project';
+      input.disabled = count === 0;
+    });
+    const wanted = basisInputs.find(input => input.checked && !input.disabled) || basisInputs.find(input => !input.disabled);
+    basisInputs.forEach(input => { input.checked = input === wanted; });
+    const basis = basisNow();
+    document.getElementById('typedCutsPanel').hidden = basis !== 'typed';
+    renderRouteAge(document.getElementById('routeAge'), basis === 'routes' ? routes : null);
+    return routes;
+  }
+
+  basisInputs.forEach(input => input.addEventListener('change', showBasis));
+  document.getElementById('addCutBtn').addEventListener('click', addCutRow);
+  cutsBody.addEventListener('click', event => {
+    if (!event.target.closest?.('[data-cut-remove]')) return;
+    event.target.closest('tr').remove();
+    if (!cutsBody.children.length) addCutRow();
+  });
+  addCutRow();
+  showBasis();
 
   function getSelectedReelSizes() {
     const checked = [...document.querySelectorAll('.reel-size-check:checked')];
@@ -115,20 +150,11 @@ document.addEventListener('DOMContentLoaded', () => {
       ? 'Ready for commercial review'
       : 'Schedule data needs attention';
     coverageStatus.textContent = `${status}: ${coverage.complete_spec_cables ?? 0} of `
-      + `${coverage.routed_cables ?? 0} routed cables have complete purchasing specifications.`;
+      + `${coverage.routed_cables ?? 0} cables have a complete specification.`;
     coverageStatus.className = coverage.procurement_ready ? 'status-pass' : 'status-warn';
 
     const warnings = report.warnings ?? [];
-    coverageWarnings.innerHTML = warnings.slice(0, 50).map(warning =>
-      `<li><strong>${esc(warning.severity === 'error' ? 'Required' : 'Review')}:</strong> `
-      + `${esc(warning.message)}</li>`
-    ).join('');
-    if (warnings.length > 50) {
-      coverageWarnings.insertAdjacentHTML(
-        'beforeend',
-        `<li>${esc(warnings.length - 50)} additional warnings are included in the data-coverage count.</li>`
-      );
-    }
+    coverageWarnings.innerHTML = warningGroupsHtml(warnings, tags => `cableschedule.html?${highlightQuery(tags.slice(0, 40), 'the Procurement Schedule')}`);
     coverageWarnings.hidden = warnings.length === 0;
     coverageSection.hidden = false;
   }
@@ -148,17 +174,17 @@ document.addEventListener('DOMContentLoaded', () => {
   function specLabel(record) {
     const insulation = [
       record.insulation_type,
-      record.insulation_rating && `${record.insulation_rating} C`
-    ].filter(Boolean).join(' ');
+      record.insulation_rating && record.insulation_rating !== 'Unspecified' && `${record.insulation_rating} °C`
+    ].filter(value => value && value !== 'Unspecified').join(' ');
     const catalog = [record.manufacturer, record.model]
       .filter(value => value && value !== 'Unspecified')
       .join(' ');
     return [
       record.cable_type,
-      record.conductors && `${record.conductors}C`,
+      record.conductors && record.conductors !== 'Unspecified' && `${record.conductors}C`,
       record.conductor_size,
       record.material,
-      record.cable_rating && `${record.cable_rating} V`,
+      record.cable_rating && record.cable_rating !== 'Unspecified' && `${record.cable_rating} V`,
       insulation,
       catalog,
     ].filter(value => value && value !== 'Unspecified').join(' · ');
@@ -213,6 +239,9 @@ document.addEventListener('DOMContentLoaded', () => {
     registerSection.hidden = false;
   }
 
+  /** A value nobody entered is a flag beside the order, never part of what is ordered. */
+  const given = (value, unit, name) => (value && value !== 'Unspecified' ? `${esc(value)}${unit}` : `<span class="not-set">${name} not set</span>`);
+
   function renderLineItems(lineItems) {
     if (!lineItems.length) {
       lineItemsTbody.innerHTML = '<tr><td colspan="16">No line items generated.</td></tr>';
@@ -226,7 +255,7 @@ document.addEventListener('DOMContentLoaded', () => {
         tagCounts.set(cut.cable_tag, (tagCounts.get(cut.cable_tag) ?? 0) + 1);
       });
       const cutsHtml = lineItem.cuts.map(cut =>
-        `<li>Pull #${esc(cut.pull_number)} · ${esc(cut.cable_tag)}`
+        `<li>${cut.pull_number ? `Pull #${esc(cut.pull_number)} · ` : ''}${esc(cut.cable_tag)}`
         + `${tagCounts.get(cut.cable_tag) > 1 ? ` · parallel ${esc(cut.parallel_run)}` : ''}`
         + ` · ${esc(cut.length_ft)} ft</li>`
       ).join('');
@@ -240,8 +269,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <td>${esc(lineItem.conductor_size)}</td>
         <td>${esc(lineItem.material)}</td>
         <td>${esc(lineItem.conductors)}</td>
-        <td>${esc(lineItem.cable_rating)} V</td>
-        <td>${esc(lineItem.insulation_type)} ${esc(lineItem.insulation_rating)} C</td>
+        <td>${given(lineItem.cable_rating, ' V', 'voltage rating')}</td>
+        <td>${given(lineItem.insulation_type, '', 'insulation')} ${given(lineItem.insulation_rating, ' °C', 'temperature rating')}</td>
         <td>${esc(catalog)}</td>
         <td>${esc(lineItem.cut_count)}</td>
         <td>${esc(lineItem.total_required_ft)}</td>
@@ -249,7 +278,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <td>${esc(lineItem.num_reels)}</td>
         <td>${esc(lineItem.total_ordered_ft)}</td>
         <td>${esc(lineItem.waste_ft)}</td>
-        <td>${esc(lineItem.waste_pct)} %</td>
+        <td${lineItem.waste_pct > HIGH_WASTE_PCT ? ' class="high-waste"' : ''}>${esc(lineItem.waste_pct)} %${lineItem.waste_pct > HIGH_WASTE_PCT ? ' (high)' : ''}</td>
         <td>
           <button type="button" class="btn btn-sm" aria-expanded="false"
             aria-controls="${escAttr(detailId)}" data-cut-toggle="${escAttr(detailId)}">Show</button>
@@ -286,6 +315,16 @@ document.addEventListener('DOMContentLoaded', () => {
     setProcurementRegister(procurementRegister);
   });
 
+  function drawReels(all) {
+    const { html, total, shown } = reelBarsHtml(lastReport, all);
+    document.getElementById('reelBars').innerHTML = html;
+    const button = document.getElementById('allReelsBtn');
+    button.hidden = !all && shown === total;
+    button.textContent = all ? 'Show the emptiest only' : `Show all ${total} reels`;
+    button.onclick = () => drawReels(!all);
+    document.getElementById('reelSection').hidden = false;
+  }
+
   generateBtn.addEventListener('click', () => {
     noDataMsg.hidden = true;
     summarySection.hidden = true;
@@ -295,19 +334,27 @@ document.addEventListener('DOMContentLoaded', () => {
     exportCsvBtn.disabled = true;
     lastReport = null;
 
-    const routeResults = loadRouteResults();
-    if (!routeResults) {
-      noDataMsg.hidden = false;
+    renderAnswer(document.getElementById('orderAnswer'), null);
+    document.getElementById('reelSection').hidden = true;
+    const routes = showBasis();
+    const basis = basisNow();
+    const typed = basis === 'typed' ? typedOrder(typedCuts()) : [];
+    const cables = basis === 'typed' ? typed.map(item => item.cable) : getCables();
+    const routeResults = basis === 'routes' ? routes?.rows : basis === 'schedule' ? scheduleLengths(cables) : typed.map(item => item.route);
+    if (!routeResults?.length) {
+      if (basis === 'typed') showFieldMessage(cutsBody.querySelector('[data-cut="length"]'), 'Enter a length for at least one cut.', { focus: true });
+      else noDataMsg.hidden = false;
       return;
     }
 
     const toleranceInput = Number(document.getElementById('tolerancePct').value);
     const tolerancePct = Number.isFinite(toleranceInput) ? toleranceInput : 3;
-    const report = calculateProcurement(routeResults, getCables(), {
+    const report = calculateProcurement(routeResults, cables, {
+      lengthsOnly: basis !== 'routes',
       tolerancePct,
       reelSizes: getSelectedReelSizes()
     });
-    const routeQuantityLedger = buildRouteQuantityLedger({
+    const routeQuantityLedger = basis !== 'routes' ? null : buildRouteQuantityLedger({
       routeResults,
       cables: getCables(),
       trays: getTrays(),
@@ -321,6 +368,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     lastReport = report;
+    const listed = new Set(report.lineItems.flatMap(item => item.cuts.map(cut => cut.cable_tag)));
+    const missed = basis === 'typed' ? [] : cables.map(cable => String(cable.tag ?? cable.name ?? '').trim()).filter(tag => tag && !listed.has(tag)).map(label => ({ label, reason: basis === 'routes' ? 'no route' : 'no length' }));
+    renderAnswer(document.getElementById('orderAnswer'), describeOrder(report, { basis, missed }));
+    drawReels(false);
+    if (basis === 'typed') {
+      // Cuts typed here belong to no project, so nothing of them is stored.
+      renderSummary(report.summary);
+      renderLineItems(report.lineItems);
+      registerSection.hidden = true;
+      exportCsvBtn.disabled = false;
+      return;
+    }
     procurementRegister = reconcileProcurementRegister(report.lineItems, procurementRegister);
     setProcurementRegister(procurementRegister);
     upsertDeliverableArtifact(normalizeDeliverableArtifact({
@@ -339,14 +398,17 @@ document.addEventListener('DOMContentLoaded', () => {
         orderedFt: report.summary.total_ordered_ft,
         wasteFt: report.summary.total_waste_ft,
         procurementReady: report.coverage.procurement_ready,
-        routeQuantityStatus: routeQuantityLedger.status,
-        routeQuantitySignature: routeQuantityLedger.signature,
-        routeQuantityBlockers: routeQuantityLedger.blockingIssues.length,
+        lengthBasis: basis,
+        ...(routeQuantityLedger ? {
+          routeQuantityStatus: routeQuantityLedger.status,
+          routeQuantitySignature: routeQuantityLedger.signature,
+          routeQuantityBlockers: routeQuantityLedger.blockingIssues.length,
+        } : {}),
       },
     }));
     renderSummary(report.summary);
     renderCoverage(report);
-    renderRouteQuantityLedger(routeQuantityLedger);
+    if (routeQuantityLedger) renderRouteQuantityLedger(routeQuantityLedger);
     renderLineItems(report.lineItems);
     renderRegister();
     exportCsvBtn.disabled = false;

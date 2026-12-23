@@ -1392,7 +1392,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Deliverables
-- Source files: `analysis/cableGroups.mjs`, `analysis/cableProcurement.mjs`, `analysis/cableScheduleFields.mjs`, `analysis/conduitFill.mjs`, `analysis/deliverableArtifacts.mjs`, `analysis/deliverableWorkflow.mjs`, `analysis/designBasis.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/pullCards.mjs`, `analysis/pullConstructability.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/racewayAssignments.mjs`, `analysis/racewayAssurance.mjs`, `analysis/reportPackage.mjs`, `analysis/routeCostAssurance.mjs`, `analysis/routeResultFilter.mjs`, `analysis/routeResults.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/spoolSheetVisualModel.mjs`, `analysis/spoolSheets.mjs`, `analysis/trayFill.mjs`, `src/pages/procurementschedule.js`, `src/procurementschedule.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/routing/cableOdEstimate.mjs`, `src/routing/racewayGeometry.mjs`, `utils/cableImpedance.js`, `utils/cableLength.mjs`, `utils/conductorSize.mjs`, `utils/csv.mjs`
+- Source files: `analysis/answerModel.mjs`, `analysis/cableProcurement.mjs`, `analysis/cableScheduleFields.mjs`, `analysis/conduitFill.mjs`, `analysis/deliverableArtifacts.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/pullCards.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/racewayAssignments.mjs`, `analysis/routeCostAssurance.mjs`, `analysis/routeResults.mjs`, `src/components/answerStrip.mjs`, `src/components/crossHighlight.mjs`, `src/components/fieldMessage.js`, `src/components/resultViz.mjs`, `src/components/stackedBars.mjs`, `src/pages/procurementschedule.js`, `src/procurement/lengths.js`, `src/procurement/panels.js`, `src/procurementschedule.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/routing/cableOdEstimate.mjs`, `src/routing/racewayGeometry.mjs`, `src/savedRoutes.js`, `utils/cableImpedance.js`, `utils/cableLength.mjs`, `utils/conductorSize.mjs`, `utils/csv.mjs`
 
 **Undocumented Reads**
 - None
@@ -1414,25 +1414,26 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/pages/procurementschedule.js:306 getCables()
-  - src/pages/procurementschedule.js:312 getCables()
+  - src/pages/procurementschedule.js:342 getCables()
+  - src/pages/procurementschedule.js:359 getCables()
+  - src/pages/procurementschedule.js:96 getCables()
 - `conduitSchedule`
-  - src/pages/procurementschedule.js:314 getConduits()
+  - src/pages/procurementschedule.js:361 getConduits()
 - `ductbankSchedule`
-  - src/pages/procurementschedule.js:315 getDuctbanks()
+  - src/pages/procurementschedule.js:362 getDuctbanks()
 - `settings.latestRouteResults`
-  - src/pages/procurementschedule.js:71 getItem(latestRouteResults)
+  - src/savedRoutes.js:9 getItem(latestRouteResults)
 - `settings.procurementRegister`
-  - src/pages/procurementschedule.js:50 getProcurementRegister()
+  - src/pages/procurementschedule.js:53 getProcurementRegister()
 - `traySchedule`
-  - src/pages/procurementschedule.js:313 getTrays()
+  - src/pages/procurementschedule.js:360 getTrays()
 
 **Detected Writes**
 - `settings.deliverableArtifacts`
-  - src/pages/procurementschedule.js:326 upsertDeliverableArtifact()
+  - src/pages/procurementschedule.js:385 upsertDeliverableArtifact()
 - `settings.procurementRegister`
-  - src/pages/procurementschedule.js:286 setProcurementRegister()
-  - src/pages/procurementschedule.js:325 setProcurementRegister()
+  - src/pages/procurementschedule.js:315 setProcurementRegister()
+  - src/pages/procurementschedule.js:384 setProcurementRegister()
 
 ### Cost Estimate (`costestimate.html`)
 

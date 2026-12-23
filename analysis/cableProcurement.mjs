@@ -380,16 +380,17 @@ export function reconcileProcurementRegister(lineItems = [], existingRecords = [
  * @param {Array<{name: string, feet: number}>} reelSizes - Available sizes, sorted ascending
  * @returns {{reels: Array<{size: {name,feet}, used: number}>, selectedReelSize: {name,feet}}}
  */
-function packIntoReels(cutLengths, reelSizes) {
+function packIntoReels(cuts, reelSizes) {
   // Sort cuts largest-first (First-Fit Decreasing)
-  const sorted = [...cutLengths].sort((a, b) => b - a);
+  const sorted = [...cuts].sort((a, b) => b.length_ft - a.length_ft);
   const sizesSorted = [...reelSizes].sort((a, b) => a.feet - b.feet);
   const largest = sizesSorted[sizesSorted.length - 1];
 
   /** @type {Array<{size: {name,feet}, remaining: number}>} */
   const openReels = [];
 
-  for (const cut of sorted) {
+  for (const entry of sorted) {
+    const cut = entry.length_ft;
     let placed = false;
 
     // Try to place on an existing open reel
@@ -397,6 +398,7 @@ function packIntoReels(cutLengths, reelSizes) {
       const afterPlacement = reel.remaining - cut;
       if (afterPlacement >= 0) {
         reel.remaining -= cut;
+        reel.cuts.push(entry);
         placed = true;
         break;
       }
@@ -408,11 +410,11 @@ function packIntoReels(cutLengths, reelSizes) {
         const reelsNeeded = Math.ceil(cut / largest.feet);
         const totalCapacity = reelsNeeded * largest.feet;
         // Track as a single virtual reel entry using a sentinel remaining value
-        openReels.push({ size: largest, remaining: totalCapacity - cut, _count: reelsNeeded });
+        openReels.push({ size: largest, remaining: totalCapacity - cut, _count: reelsNeeded, cuts: [entry] });
       } else {
         // Open the smallest reel that fits this cut
         const suitable = sizesSorted.find(s => s.feet >= cut);
-        openReels.push({ size: suitable, remaining: suitable.feet - cut });
+        openReels.push({ size: suitable, remaining: suitable.feet - cut, cuts: [entry] });
       }
     }
   }
@@ -437,13 +439,14 @@ function packIntoReels(cutLengths, reelSizes) {
   for (const r of openReels) {
     const n = r._count ?? 1;
     if (n === 1) {
-      expandedReels.push({ size: r.size, used: r.size.feet - r.remaining });
+      expandedReels.push({ size: r.size, used: r.size.feet - r.remaining, cuts: r.cuts });
     } else {
       // Fill completely-used reels plus one partial (last) reel
       const totalUsed = r._count * r.size.feet - r.remaining;
       for (let i = 0; i < n; i++) {
         const used = Math.min(r.size.feet, Math.max(0, totalUsed - i * r.size.feet));
-        expandedReels.push({ size: r.size, used });
+        // One cable that is longer than the largest reel; what else fits on its last reel stands there.
+        expandedReels.push({ size: r.size, used, cuts: i === n - 1 ? r.cuts : r.cuts.slice(0, 1), split: true });
       }
     }
   }
@@ -509,6 +512,7 @@ function packIntoReels(cutLengths, reelSizes) {
  * @param {Object} [options]
  * @param {number} [options.tolerancePct=3]          - Field-trim tolerance percentage
  * @param {Array}  [options.reelSizes=STANDARD_REEL_SIZES] - Reel sizes to use
+ * @param {boolean} [options.lengthsOnly] - the lengths are typed or from the schedule, not from routes
  * @returns {ProcurementReport}
  */
 export function calculateProcurement(routeResults = [], cableList = [], options = {}) {
@@ -523,8 +527,10 @@ export function calculateProcurement(routeResults = [], cableList = [], options 
     return emptyReport(opts);
   }
 
-  // Group cables into pulls (reuses pullCards logic for route grouping)
-  const pulls = groupCablesIntoPulls(routeResults, cableList);
+  // Group cables into pulls (reuses pullCards logic for route grouping). Lengths that come from no route have no pull.
+  const pulls = options.lengthsOnly
+    ? [{ pull_number: null, cables: routeResults.filter(result => result?.cable).map(result => ({ tag: result.cable, parallel_count: result.parallel_count })) }]
+    : groupCablesIntoPulls(routeResults, cableList);
   if (!pulls || pulls.length === 0) {
     return emptyReport(opts);
   }
@@ -609,7 +615,7 @@ export function calculateProcurement(routeResults = [], cableList = [], options 
     const cuts = spec.cuts;
     const total_required_ft = Math.round(cuts.reduce((s, c) => s + c.length_ft, 0) * 10) / 10;
 
-    const { reels, selectedReelSize } = packIntoReels(cuts.map(c => c.length_ft), reelSizes);
+    const { reels, selectedReelSize } = packIntoReels(cuts, reelSizes);
 
     const num_reels = reels.length;
     const total_ordered_ft = reels.reduce((sum, reel) => sum + reel.size.feet, 0);

@@ -343,4 +343,35 @@ await runPageCases(import.meta.url, {
     assert.doesNotMatch(text(byId('sc-status')), /No project differences/);
     assert.deepEqual(page.problems, []);
   },
+
+  async 'procurement alone'() {
+    const page = await openAlone({ html: 'procurementschedule.html', scripts: ['src/procurementschedule.js'] });
+    const { byId, document, store } = page;
+    await page.wait(30);
+    assert.equal(document.querySelector('input[name="lengthBasis"][value="typed"]').checked, true, 'with no project the page starts on typed cuts');
+    byId('generateBtn').click();
+    assert.match(text(document.querySelector('.field-message')), /Enter a length/);
+    const put = (name, value) => { document.querySelector(`[data-cut="${name}"]`).value = value; };
+    put('length', '340'); put('quantity', '6'); put('size', '#4 AWG');
+    byId('tolerancePct').value = '0';
+    byId('generateBtn').click();
+    // 340 ft fits a 500 ft reel once, so six cuts take six reels: 3,000 ft for 2,040 ft, 960 ft or 32% left.
+    assert.match(text(byId('orderAnswer')), /Order 6 reels, 3,000 ft in all, for 6 cuts of 2,040 ft together/);
+    assert.equal(byId('reelBars').querySelectorAll('.stack-row').length, 6);
+    assert.match(text(byId('reelBars')), /340 ft of 500 ft/);
+    assert.equal(store.getProcurementRegister().length, 0, 'typed cuts store nothing');
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'procurement from the schedule'() {
+    const page = await openOnSample({ html: 'procurementschedule.html', scripts: ['src/procurementschedule.js'], change: store => store.setItem('latestRouteResults', { batchResults: [], source: 'optimalRoute' }) });
+    const { byId, document } = page;
+    await page.wait(30);
+    assert.equal(document.querySelector('input[name="lengthBasis"][value="routes"]').disabled, true);
+    byId('generateBtn').click();
+    assert.match(text(byId('orderAnswer')), /Estimated lengths.*Order \d+ reels.*come from the Cable Schedule/);
+    assert.match(text(byId('coverageWarnings')), /\d+ cables without insulation temperature rating\. Open them in the Cable Schedule/);
+    assert.doesNotMatch(text(byId('lineItemsTable')), /Unspecified C/);
+    assert.deepEqual(page.problems, []);
+  },
 });

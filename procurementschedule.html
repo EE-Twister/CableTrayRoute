@@ -97,9 +97,9 @@
       <details id="page-help" class="page-help" open>
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Routed cables from the project, the trim allowance and the reel sizes that your supplier offers.</dd></div>
+          <div><dt>What to enter</dt><dd>Where the lengths come from: the routes, the Cable Schedule, or cuts typed here. Then the trim allowance and the reel sizes that your supplier offers.</dd></div>
           <div><dt>What you get</dt><dd>Length to order for each cable specification, the reels, the cuts on each reel and what is left over.</dd></div>
-          <div><dt>What it means</dt><dd>Check the coverage list first: a cable with no route or no specification is not in the totals.</dd></div>
+          <div><dt>What it means</dt><dd>A lot left over means that another reel size may cost less. A cable without a length is not in the order. Lengths from the schedule are an estimate.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
@@ -128,6 +128,24 @@
       <!-- Parameters -->
       <fieldset>
         <legend><strong>Procurement Parameters</strong></legend>
+        <fieldset>
+          <legend>Lengths</legend>
+          <div class="option-row" role="radiogroup" aria-label="Where the lengths come from">
+            <label><input type="radio" name="lengthBasis" value="routes" checked> From the routes <span id="basis-routes-count" class="field-hint"></span></label>
+            <label><input type="radio" name="lengthBasis" value="schedule"> From the Cable Schedule, as an estimate <span id="basis-schedule-count" class="field-hint"></span></label>
+            <label><input type="radio" name="lengthBasis" value="typed"> Typed here</label>
+          </div>
+          <div id="routeAge" hidden></div>
+          <div id="typedCutsPanel" hidden>
+            <table id="typedCuts" class="result-table">
+              <caption class="visually-hidden">Cuts to order</caption>
+              <thead><tr><th scope="col">Name</th><th scope="col">Length (ft)</th><th scope="col">Quantity</th><th scope="col">Conductor Size</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
+              <tbody></tbody>
+            </table>
+            <button type="button" id="addCutBtn" class="btn btn-sm">Add a cut</button>
+            <p class="field-hint">Cuts typed here are not saved. Give cuts of one size the same conductor size, so that they can share a reel.</p>
+          </div>
+        </fieldset>
         <div class="field-row">
           <label for="tolerancePct">Field Trim Tolerance (%)</label>
           <input type="number" id="tolerancePct" min="0" max="25" step="0.5" value="3"
@@ -152,10 +170,18 @@
 
       <!-- No data message -->
       <p id="noDataMsg" class="field-hint" hidden>
-        No routing results found in the current session. Please run cable routing on
-        the <a href="optimalRoute.html">Optimal Route</a> page first, then return here
-        to generate the procurement schedule.
+        There is no length to order from. Route the cables on
+        <a href="optimalRoute.html">Optimal Route</a>, enter lengths in the
+        <a href="cableschedule.html">Cable Schedule</a>, or type the cuts here.
       </p>
+
+      <div id="orderAnswer" data-units-text="ft" aria-live="polite"></div>
+      <section id="reelSection" class="card" hidden aria-labelledby="reelTitle">
+        <h2 id="reelTitle">Reels And Their Cuts</h2>
+        <p class="field-hint">Each bar is one reel. The dashed part is what is left over. The emptiest reels come first.</p>
+        <div id="reelBars" class="reel-bars" data-units-text="ft"></div>
+        <button type="button" id="allReelsBtn" class="btn btn-sm" hidden>Show all</button>
+      </section>
 
       <section id="coverageSection" hidden aria-labelledby="coverageTitle">
         <h2 id="coverageTitle">Data Coverage</h2>

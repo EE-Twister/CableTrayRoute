@@ -25,8 +25,8 @@ export const PAGE_HELP = Object.freeze({
     open: false
   },
   'scenarios.html': {
-    enter: 'Pick a baseline scenario A and a scenario B from the project. Both must be saved first.',
-    get: 'Which records differ, the study results of each side by side, and which studies the changes affect.',
+    enter: 'Pick a baseline scenario A and a scenario B from the project, or make a copy of A here and change it on the other pages.',
+    get: 'Which records differ, with the old and new values, the results of both side by side, and which studies the changes affect.',
     means: 'A difference is B compared with A. Results that are marked out of date were run before the last change, so rerun that study before you choose.'
   },
   'equipmentlist.html': {
@@ -153,7 +153,7 @@ export const PAGE_HELP = Object.freeze({
   'designcoach.html': {
     enter: 'Nothing new: it reads the results of the studies you have run. Run the main studies first.',
     get: 'Recommendations across all studies, the most serious first, each with a link to the page where it is fixed.',
-    means: 'Accept a finding to record why it is allowed, or dismiss it when it does not apply. No recommendations can also mean that no study has been run.'
+    means: 'Look first at which studies it is based on: one that is left out or not run gives no advice. A finding that you accept or dismiss comes back when it gets worse.'
   },
   'spoolsheets.html': {
     enter: 'Trays with coordinates in the Raceway Schedule, then the section length, the size of a group and the shipping and handling limits.',
@@ -182,9 +182,9 @@ export const PAGE_HELP = Object.freeze({
     means: 'There is no pass or fail until the maker’s limits are entered. If the tension is over the limit, pull from the other end or add a pull point.'
   },
   'procurementschedule.html': {
-    enter: 'Routed cables from the project, the trim allowance and the reel sizes that your supplier offers.',
+    enter: 'Where the lengths come from: the routes, the Cable Schedule, or cuts typed here. Then the trim allowance and the reel sizes that your supplier offers.',
     get: 'Length to order for each cable specification, the reels, the cuts on each reel and what is left over.',
-    means: 'Check the coverage list first: a cable with no route or no specification is not in the totals.'
+    means: 'A lot left over means that another reel size may cost less. A cable without a length is not in the order. Lengths from the schedule are an estimate.'
   },
   'costestimate.html': {
     enter: 'Labor rates, prices, contingency and the dates and indexes used for escalation. Quantities come from the schedules and the routes.',

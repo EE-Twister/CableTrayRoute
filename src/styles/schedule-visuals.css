@@ -199,3 +199,12 @@ body.dark-mode .job-tile img { filter: invert(0.92); }
 .pair-bar__value { font-variant-numeric: tabular-nums; }
 .sc-field-list { margin: 0; padding: 0; list-style: none; }
 .sc-copy { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: end; }
+
+/* ---- pages that work from routes, and the Procurement Schedule ---- */
+.route-age { margin: 0.6rem 0; padding: 0.5rem 0.75rem; border: 1px solid var(--color-border); border-left: 5px solid var(--chart-na); border-radius: var(--radius-sm); background: var(--color-surface-strong); color: var(--color-text); }
+.route-age[hidden] { display: none; }
+.route-age--current { border-left-color: var(--chart-pass); }
+.route-age--changed { border-left-color: var(--chart-warn); }
+.reel-bars { display: grid; gap: 0.35rem; }
+.not-set { color: var(--color-text-muted); font-style: italic; }
+.high-waste { font-weight: 700; }
