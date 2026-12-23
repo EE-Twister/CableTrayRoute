@@ -1,3 +1,4 @@
+import { listEveryConduit } from './projectConduits.mjs';
 import { assessStudyResult as assessReportStudyResult } from './studyResultContext.mjs';
 import { STUDY_LABELS } from './studyNames.mjs';
 import { describeStudyChanges } from './studyChanges.mjs';
@@ -125,12 +126,15 @@ export function compareEntityCollections(before = [], after = [], options = {}) 
   const beforeMap = new Map();
   const afterMap = new Map();
 
-  (Array.isArray(before) ? before : []).forEach((record, index) => {
-    beforeMap.set(identityFor(record, identityKeys, index), { record, index });
+  // Two records with one name, such as conduit C1 of two ductbanks, are two records.
+  const collect = (records, map) => (Array.isArray(records) ? records : []).forEach((record, index) => {
+    const name = identityFor(record, identityKeys, index);
+    let identity = name;
+    for (let count = 2; map.has(identity); count += 1) identity = `${name} (${count})`;
+    map.set(identity, { record, index });
   });
-  (Array.isArray(after) ? after : []).forEach((record, index) => {
-    afterMap.set(identityFor(record, identityKeys, index), { record, index });
-  });
+  collect(before, beforeMap);
+  collect(after, afterMap);
 
   const changes = [];
   for (const [identity, entry] of afterMap) {
@@ -388,11 +392,7 @@ export function buildScenarioStudyImpact(comparison = {}) {
 function recordsOf(snapshot, key) {
   const rows = Array.isArray(snapshot?.[key]) ? snapshot[key] : [];
   if (key !== 'conduits') return rows;
-  const name = conduit => normalizedIdentifier(conduit?.conduit_id || conduit?.tag || conduit?.id);
-  const listed = new Set(rows.map(name).filter(Boolean));
-  const inBanks = (Array.isArray(snapshot?.ductbanks) ? snapshot.ductbanks : [])
-    .flatMap(bank => (Array.isArray(bank?.conduits) ? bank.conduits : []).map(conduit => ({ ...conduit, ductbankTag: conduit?.ductbankTag || bank?.tag || '' })));
-  return [...rows, ...inBanks.filter(conduit => !name(conduit) || !listed.has(name(conduit)))];
+  return listEveryConduit({ conduits: rows, ductbanks: Array.isArray(snapshot?.ductbanks) ? snapshot.ductbanks : [] });
 }
 
 export function compareProjectScenarios(before = {}, after = {}) {
