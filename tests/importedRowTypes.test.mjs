@@ -8,6 +8,7 @@ import { installFakeTableDom } from './helpers/fakeTableDom.mjs';
 installFakeTableDom();
 const { readSheetRow } = await import('../tableUtils.mjs');
 const { cableLengthFt } = await import('../utils/cableLength.mjs');
+const { racewayLengthFt } = await import('../analysis/cableScheduleFields.mjs');
 const { mapRowsToEquipment } = await import('../analysis/equipmentWorkflow.mjs');
 const source = fs.readFileSync(new URL('../src/pages/equipmentlist.js', import.meta.url), 'utf8');
 const columns = [...source.matchAll(/\{ key: '(\w+)', label: '[^']+',[^}]*? type: '(\w+)'/g)].map(([, key, type]) => ({ key, type }));
@@ -30,4 +31,5 @@ test('a file gives a number with a space between the thousands, and a length wit
   assert.ok(Math.abs(read('30 m').length - 98.4252) < 1e-4);
   assert.equal(cableLengthFt({ length: '1 200' }), 1200);
   assert.equal(cableLengthFt({ length: '1 1/2' }), 1);
+  assert.equal(racewayLengthFt({ length_ft: '1 200' }), 1200);
 });
