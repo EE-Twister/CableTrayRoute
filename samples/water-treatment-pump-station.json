@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "water-treatment-pump-station",
   "title": "Water Treatment Pump Station",
+  "basis": "Example values, not a real station. The utility transformer is 1,000 kVA at 5.75% and X/R 6, which gives 17.4 MVA. The control transformer is 9 kVA at 3% and X/R 1. The instrument cable carries four 4 to 20 mA signals.",
   "meta": {
     "version": 1,
     "scenario": "default",
@@ -12,7 +13,7 @@
       "id": "DB-PMP-200",
       "ductbank_id": "DB-PMP-200",
       "description": "Underground service ductbank from utility transformer to pump station switchgear",
-      "conduit_count": 6,
+      "conduit_count": 2,
       "trade_size": "4",
       "length": 180,
       "length_ft": 180,
@@ -25,8 +26,13 @@
       "conduits": [
         {
           "conduit_id": "CND-SVC-200",
+          "ductbankTag": "DB-PMP-200",
           "type": "PVC",
+          "material": "PVC",
           "trade_size": "4",
+          "row": 1,
+          "column": 1,
+          "description": "Service feeder conduit in ductbank",
           "start_x": 0,
           "start_y": 24,
           "start_z": -4,
@@ -35,36 +41,25 @@
           "end_z": -4
         },
         {
-          "conduit_id": "CND-PMP-201",
+          "conduit_id": "CND-SPARE-200",
+          "ductbankTag": "DB-PMP-200",
           "type": "PVC",
-          "trade_size": "3",
-          "start_x": 180,
-          "start_y": 24,
+          "material": "PVC",
+          "trade_size": "4",
+          "row": 1,
+          "column": 2,
+          "spare": true,
+          "start_x": 0,
+          "start_y": 24.625,
           "start_z": -4,
-          "end_x": 245,
-          "end_y": 24,
+          "end_x": 180,
+          "end_y": 24.625,
           "end_z": -4
         }
       ]
     }
   ],
   "conduits": [
-    {
-      "id": "CND-SVC-200",
-      "conduit_id": "CND-SVC-200",
-      "description": "Service feeder conduit in ductbank",
-      "type": "PVC",
-      "trade_size": "4",
-      "material": "PVC",
-      "length": 180,
-      "length_ft": 180,
-      "start_x": 0,
-      "start_y": 24,
-      "start_z": -4,
-      "end_x": 180,
-      "end_y": 24,
-      "end_z": -4
-    },
     {
       "id": "CND-PMP-201",
       "conduit_id": "CND-PMP-201",
@@ -111,6 +106,22 @@
       "start_z": 8,
       "end_x": 182,
       "end_y": 45,
+      "end_z": 5
+    },
+    {
+      "id": "CND-PWR-201",
+      "conduit_id": "CND-PWR-201",
+      "description": "Power conduit to the wet well remote I/O panel, apart from the signal conduit",
+      "type": "PVC-coated RMC",
+      "trade_size": "1",
+      "material": "Steel",
+      "length": 120,
+      "length_ft": 120,
+      "start_x": 72,
+      "start_y": 10,
+      "start_z": 8,
+      "end_x": 182,
+      "end_y": 47,
       "end_z": 5
     }
   ],
@@ -275,6 +286,52 @@
       "conductor_material": "CU"
     },
     {
+      "id": "CBL-MCC-MIX-201",
+      "tag": "CBL-MCC-MIX-201",
+      "name": "CBL-MCC-MIX-201",
+      "from": "MCC-200",
+      "from_tag": "MCC-200",
+      "to": "MIX-201",
+      "to_tag": "MIX-201",
+      "cable_type": "Power",
+      "conductors": 3,
+      "conductor_size": "3-#12 CU",
+      "insulation_type": "THHN",
+      "voltage_rating": "600V",
+      "length": 60,
+      "length_ft": 60,
+      "raceway_ids": ["TR-PMP-GAL-200"],
+      "route_preference": "TR-PMP-GAL-200",
+      "diameter": 0.45,
+      "cable_od": 0.45,
+      "weight": 0.3,
+      "voltage": "480",
+      "conductor_material": "CU"
+    },
+    {
+      "id": "CBL-XFMR-PLC-200",
+      "tag": "CBL-XFMR-PLC-200",
+      "name": "CBL-XFMR-PLC-200",
+      "from": "XFMR-200",
+      "from_tag": "XFMR-200",
+      "to": "PLC-200",
+      "to_tag": "PLC-200",
+      "cable_type": "Power",
+      "conductors": 4,
+      "conductor_size": "4-#10 CU",
+      "insulation_type": "THHN",
+      "voltage_rating": "600V",
+      "length": 54,
+      "length_ft": 54,
+      "raceway_ids": ["TR-PMP-GAL-200"],
+      "route_preference": "TR-PMP-GAL-200",
+      "diameter": 0.6,
+      "cable_od": 0.6,
+      "weight": 0.4,
+      "voltage": "208",
+      "conductor_material": "CU"
+    },
+    {
       "id": "CBL-MCC-PLC-200",
       "tag": "CBL-MCC-PLC-200",
       "name": "CBL-MCC-PLC-200",
@@ -295,7 +352,8 @@
       "cable_od": 0.46,
       "weight": 0.38,
       "voltage": "120",
-      "conductor_material": "CU"
+      "conductor_material": "CU",
+      "est_load": 1
     },
     {
       "id": "CBL-PLC-WW-201",
@@ -303,8 +361,8 @@
       "name": "CBL-PLC-WW-201",
       "from": "PLC-200",
       "from_tag": "PLC-200",
-      "to": "WW-IO-201",
-      "to_tag": "WW-IO-201",
+      "to": "WW-LT-201",
+      "to_tag": "WW-LT-201",
       "cable_type": "Instrument",
       "conductors": 8,
       "conductor_size": "8-#16 CU twisted shielded",
@@ -318,6 +376,30 @@
       "cable_od": 0.38,
       "weight": 0.2,
       "voltage": "24",
+      "conductor_material": "CU",
+      "est_load": 0.08
+    },
+    {
+      "id": "CBL-PLC-IO-201",
+      "tag": "CBL-PLC-IO-201",
+      "name": "CBL-PLC-IO-201",
+      "from": "PLC-200",
+      "from_tag": "PLC-200",
+      "to": "WW-IO-201",
+      "to_tag": "WW-IO-201",
+      "cable_type": "Power",
+      "conductors": 4,
+      "conductor_size": "4-#12 CU",
+      "insulation_type": "THHN",
+      "voltage_rating": "600V",
+      "length": 120,
+      "length_ft": 120,
+      "raceway_ids": ["CND-PWR-201"],
+      "route_preference": "CND-PWR-201",
+      "diameter": 0.5,
+      "cable_od": 0.5,
+      "weight": 0.35,
+      "voltage": "208",
       "conductor_material": "CU"
     }
   ],
@@ -326,8 +408,8 @@
     {
       "tag": "PLC-200",
       "description": "Pump station PLC and controls panel",
-      "voltage": "120",
-      "source": "MCC-200",
+      "voltage": "208/120",
+      "source": "XFMR-200",
       "busRating": "100"
     }
   ],
@@ -381,16 +463,28 @@
       "phases": "3"
     },
     {
+      "tag": "XFMR-200",
+      "description": "480 to 208Y/120 V control power transformer in MCC-200, 9 kVA",
+      "voltage": "480/208",
+      "category": "Transformer",
+      "subCategory": "Dry Type",
+      "arrangement": "Electrical Room",
+      "lineup": "MCC-200",
+      "manufacturer": "Eaton",
+      "model": "9 kVA dry type",
+      "phases": "3"
+    },
+    {
       "tag": "PLC-200",
       "description": "Pump station control panel",
-      "voltage": "120",
+      "voltage": "208/120",
       "category": "Control",
       "subCategory": "PLC Panel",
       "arrangement": "Control Room",
       "lineup": "Controls",
       "manufacturer": "Schneider Electric",
       "model": "Modicon M580",
-      "phases": "1"
+      "phases": "3"
     },
     {
       "tag": "PMP-201",
@@ -415,6 +509,30 @@
       "manufacturer": "Flygt",
       "model": "NP-3202",
       "phases": "3"
+    },
+    {
+      "tag": "MIX-201",
+      "description": "Chemical mixer",
+      "voltage": "480",
+      "category": "Mechanical Load",
+      "subCategory": "Mixer",
+      "arrangement": "Chemical Room",
+      "lineup": "Process Pumps",
+      "manufacturer": "Lightnin",
+      "model": "XJ series",
+      "phases": "3"
+    },
+    {
+      "tag": "WW-LT-201",
+      "description": "Wet well level and pressure transmitters",
+      "voltage": "24",
+      "category": "Instrumentation",
+      "subCategory": "Transmitter",
+      "arrangement": "Wet Well",
+      "lineup": "Controls",
+      "manufacturer": "Siemens",
+      "model": "SITRANS",
+      "phases": "1"
     }
   ],
   "loads": [
@@ -469,9 +587,9 @@
     {
       "source": "PLC-200",
       "tag": "WW-IO-201",
-      "description": "Wet well instrumentation and remote I/O",
+      "description": "Wet well remote I/O panel",
       "quantity": "1",
-      "voltage": "120",
+      "voltage": "208",
       "loadType": "Controls",
       "duty": "Continuous",
       "kw": "1.2",
@@ -479,7 +597,7 @@
       "loadFactor": "100",
       "efficiency": "100",
       "demandFactor": "100",
-      "phases": "1",
+      "phases": "3",
       "circuit": "PLC-200-02"
     }
   ],
@@ -498,6 +616,10 @@
             "ref": "UTILITY-TX-200",
             "x": 100,
             "y": 120,
+            "voltage": 480,
+            "baseKV": 0.48,
+            "thevenin_mva": 17.4,
+            "xr_ratio": 6,
             "equipmentRef": "UTILITY-TX-200",
             "scheduleLinks": { "equipment": "UTILITY-TX-200" },
             "connections": [
@@ -512,6 +634,7 @@
             "ref": "SWGR-200",
             "x": 320,
             "y": 120,
+            "voltage": 480,
             "equipmentRef": "SWGR-200",
             "scheduleLinks": { "equipment": "SWGR-200" },
             "connections": [
@@ -526,12 +649,14 @@
             "ref": "MCC-200",
             "x": 540,
             "y": 120,
+            "voltage": 480,
             "equipmentRef": "MCC-200",
             "scheduleLinks": { "equipment": "MCC-200" },
             "connections": [
               { "target": "comp-vfd-201", "cable": { "tag": "CBL-MCC-VFD-201", "conductor_size": "3-#1/0 CU", "length": 36 } },
               { "target": "comp-pmp-202", "cable": { "tag": "CBL-MCC-PMP-202", "conductor_size": "3-#2 CU", "length": 72 } },
-              { "target": "comp-plc-200", "cable": { "tag": "CBL-MCC-PLC-200", "conductor_size": "12-#14 CU", "length": 54 } }
+              { "target": "comp-mix-201", "cable": { "tag": "CBL-MCC-MIX-201", "conductor_size": "3-#12 CU", "length": 60 } },
+              { "target": "comp-xfmr-200", "targetPort": 0 }
             ]
           },
           {
@@ -542,6 +667,7 @@
             "ref": "VFD-201",
             "x": 760,
             "y": 80,
+            "voltage": 480,
             "equipmentRef": "VFD-201",
             "scheduleLinks": { "equipment": "VFD-201" },
             "connections": [
@@ -556,6 +682,7 @@
             "ref": "PMP-201",
             "x": 980,
             "y": 80,
+            "voltage": 480,
             "loadRef": "PMP-201",
             "equipmentRef": "PMP-201",
             "scheduleLinks": { "load": "PMP-201", "equipment": "PMP-201" }
@@ -568,9 +695,45 @@
             "ref": "PMP-202",
             "x": 760,
             "y": 190,
+            "voltage": 480,
             "loadRef": "PMP-202",
             "equipmentRef": "PMP-202",
             "scheduleLinks": { "load": "PMP-202", "equipment": "PMP-202" }
+          },
+          {
+            "id": "comp-mix-201",
+            "type": "load",
+            "subtype": "motor_load",
+            "label": "MIX-201",
+            "ref": "MIX-201",
+            "x": 760,
+            "y": 300,
+            "voltage": 480,
+            "loadRef": "MIX-201",
+            "equipmentRef": "MIX-201",
+            "scheduleLinks": { "load": "MIX-201", "equipment": "MIX-201" }
+          },
+          {
+            "id": "comp-xfmr-200",
+            "type": "transformer",
+            "subtype": "two_winding",
+            "label": "XFMR-200",
+            "ref": "XFMR-200",
+            "x": 760,
+            "y": 410,
+            "voltage": 480,
+            "volts_primary": 480,
+            "volts_secondary": 208,
+            "kva": 9,
+            "percent_z": 3,
+            "xr_ratio": 1,
+            "primary_connection": "Delta",
+            "secondary_connection": "Wye (Grounded)",
+            "equipmentRef": "XFMR-200",
+            "scheduleLinks": { "equipment": "XFMR-200" },
+            "connections": [
+              { "sourcePort": 1, "targetPort": 0, "target": "comp-plc-200", "cable": { "tag": "CBL-XFMR-PLC-200", "conductor_size": "4-#10 CU", "length": 54 } }
+            ]
           },
           {
             "id": "comp-plc-200",
@@ -578,13 +741,14 @@
             "subtype": "control_panel",
             "label": "PLC-200",
             "ref": "PLC-200",
-            "x": 760,
-            "y": 300,
+            "x": 980,
+            "y": 410,
+            "voltage": 208,
             "panelRef": "PLC-200",
             "equipmentRef": "PLC-200",
             "scheduleLinks": { "panel": "PLC-200", "equipment": "PLC-200" },
             "connections": [
-              { "target": "comp-ww-io-201", "cable": { "tag": "CBL-PLC-WW-201", "conductor_size": "8-#16 CU twisted shielded", "length": 120 } }
+              { "target": "comp-ww-io-201", "cable": { "tag": "CBL-PLC-IO-201", "conductor_size": "4-#12 CU", "length": 120 } }
             ]
           },
           {
@@ -593,8 +757,9 @@
             "subtype": "control_load",
             "label": "WW-IO-201",
             "ref": "WW-IO-201",
-            "x": 980,
-            "y": 300,
+            "x": 1200,
+            "y": 410,
+            "voltage": 208,
             "loadRef": "WW-IO-201",
             "scheduleLinks": { "load": "WW-IO-201" }
           }
@@ -635,7 +800,7 @@
       },
       "routingDefaults": {
         "defaultLengthFt": 120,
-        "defaultTrayId": "TR-PMP-200",
+        "defaultTrayId": "TR-PMP-GAL-200",
         "defaultTrayWidthIn": 24,
         "defaultTrayDepthIn": 6,
         "defaultTrayElevationFt": 10,
@@ -727,7 +892,7 @@
         "status": "Issued for Review",
         "createdAt": "2026-05-01T14:25:00.000Z",
         "summary": {
-          "cableCount": 7,
+          "cableCount": 10,
           "studyCount": 3
         }
       }

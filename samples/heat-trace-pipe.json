@@ -2,26 +2,36 @@
   "schemaVersion": 1,
   "id": "heat-trace-pipe",
   "title": "Heat Trace Pipe Run",
+  "basis": "Example values, not a real pipe: self-regulating cable at 5 W/ft in two 100 ft runs, so 500 W and 4.2 A each at 120 V. The panel is fed from a 45 kVA, 4% transformer, which gives 1.1 MVA at 208 V.",
+  "loads": [
+    { "source": "CTRL-HT-1", "tag": "PIPE-RUN-1", "description": "Heat trace, first 100 ft of the pipe", "quantity": "1", "voltage": "120", "loadType": "Process", "duty": "Continuous", "kw": "0.5", "powerFactor": "1", "loadFactor": "100", "efficiency": "100", "demandFactor": "100", "phases": "1", "circuit": "CTRL-HT-1-PIPE-RUN-1" },
+    { "source": "CTRL-HT-1", "tag": "PIPE-RUN-2", "description": "Heat trace, second 100 ft of the pipe", "quantity": "1", "voltage": "120", "loadType": "Process", "duty": "Continuous", "kw": "0.5", "powerFactor": "1", "loadFactor": "100", "efficiency": "100", "demandFactor": "100", "phases": "1", "circuit": "CTRL-HT-1-PIPE-RUN-2" }
+  ],
   "cables": [
-    { "id": "HT-PWR-01", "tag": "HT-PWR-01", "from": "HT-PANEL-1", "to": "JB-HT-01", "cable_type": "Power", "conductor_size": "#12 AWG", "insulation_type": "XHHW-2", "voltage_rating": "600V", "length": 25, "route_preference": "CONDUIT-HT-01", "conductor_material": "CU" },
-    { "id": "HT-PWR-02", "tag": "HT-PWR-02", "from": "JB-HT-01", "to": "JB-HT-02", "cable_type": "Power", "conductor_size": "#12 AWG", "insulation_type": "XHHW-2", "voltage_rating": "600V", "length": 200, "route_preference": "CONDUIT-HT-01", "conductor_material": "CU" }
+    { "id": "HT-PWR-01", "tag": "HT-PWR-01", "from": "PANEL-HT", "to": "CTRL-HT-1", "operating_voltage": 120, "phases": 1, "est_load": 8.3, "conductors": 2, "cable_type": "Power", "conductor_size": "#12 AWG", "insulation_type": "XHHW-2", "voltage_rating": "600V", "length": 25, "route_preference": "CONDUIT-HT-01", "conductor_material": "CU" },
+    { "id": "HT-PWR-02", "tag": "HT-PWR-02", "from": "CTRL-HT-1", "to": "PIPE-RUN-2", "operating_voltage": 120, "phases": 1, "est_load": 4.2, "conductors": 2, "cable_type": "Power", "conductor_size": "#10 AWG", "insulation_type": "XHHW-2", "voltage_rating": "600V", "length": 200, "route_preference": "CONDUIT-HT-01", "conductor_material": "CU" },
+    { "id": "HT-PWR-03", "tag": "HT-PWR-03", "from": "CTRL-HT-1", "to": "PIPE-RUN-1", "operating_voltage": 120, "phases": 1, "est_load": 4.2, "conductors": 2, "cable_type": "Power", "conductor_size": "#12 AWG", "insulation_type": "XHHW-2", "voltage_rating": "600V", "length": 5, "route_preference": "CONDUIT-HT-01", "conductor_material": "CU" }
   ],
   "raceways": {
     "trays": [],
     "conduits": [
-      { "conduit_id": "CONDUIT-HT-01", "trade_size": "3/4\"", "type": "RGS", "from": "HT-PANEL-1", "to": "JB-HT-02", "length": 225 }
+      { "conduit_id": "CONDUIT-HT-01", "trade_size": "3/4\"", "type": "RGS", "from": "PANEL-HT", "to": "PIPE-RUN-2", "length": 225 }
     ],
     "ductbanks": []
   },
   "oneline": {
     "components": [
-      { "id": "PANEL-HT", "type": "PanelBoard", "label": "HT Panel\n120V / 20A", "x": 100, "y": 100 },
-      { "id": "CTRL-HT-1", "type": "Load", "label": "Controller\nHTR-1", "x": 100, "y": 200 },
-      { "id": "PIPE-RUN-1", "type": "Load", "label": "Pipe Run 1\n200 ft\n3\" Process Pipe", "x": 100, "y": 300 }
+      { "id": "SRC-HT", "type": "Source", "label": "208Y/120 V\nSupply", "voltage": 208, "baseKV": 0.208, "thevenin_mva": 1.1, "xr_ratio": 1.5, "x": 200, "y": 40 },
+      { "id": "PANEL-HT", "type": "PanelBoard", "label": "HT Panel\n208Y/120 V", "voltage": 208, "x": 200, "y": 150 },
+      { "id": "CTRL-HT-1", "type": "Equipment", "subtype": "controller", "label": "Controller\nHTR-1", "voltage": 208, "x": 200, "y": 270 },
+      { "id": "PIPE-RUN-1", "type": "Load", "label": "Pipe Run 1\n100 ft\n3\" Process Pipe", "loadRef": "PIPE-RUN-1", "voltage": 208, "x": 100, "y": 390 },
+      { "id": "PIPE-RUN-2", "type": "Load", "label": "Pipe Run 2\n100 ft\n3\" Process Pipe", "loadRef": "PIPE-RUN-2", "voltage": 208, "x": 320, "y": 390 }
     ],
     "connections": [
-      { "from": "PANEL-HT", "to": "CTRL-HT-1" },
-      { "from": "CTRL-HT-1", "to": "PIPE-RUN-1" }
+      { "from": "SRC-HT", "to": "PANEL-HT" },
+      { "from": "PANEL-HT", "to": "CTRL-HT-1", "cable": {"tag": "HT-PWR-01"} },
+      { "from": "CTRL-HT-1", "to": "PIPE-RUN-1", "cable": {"tag": "HT-PWR-03"} },
+      { "from": "CTRL-HT-1", "to": "PIPE-RUN-2", "cable": {"tag": "HT-PWR-02"} }
     ]
   },
   "studyInputs": {

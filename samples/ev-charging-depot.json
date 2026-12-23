@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "ev-charging-depot",
   "title": "EV Charging Depot",
+  "basis": "Example values, not a real depot. The utility transformer is 2,500 kVA at 5.75% and X/R 8, which gives 43.5 MVA. The controls transformer is 15 kVA at 3% and X/R 1. Charger feeders are sized for 125% of the continuous charger current.",
   "meta": {
     "version": 1,
     "scenario": "default",
@@ -12,7 +13,7 @@
       "id": "DB-EV-SVC-300",
       "ductbank_id": "DB-EV-SVC-300",
       "description": "Utility service ductbank from padmount transformer to EV switchboard",
-      "conduit_count": 8,
+      "conduit_count": 4,
       "trade_size": "4",
       "length": 210,
       "length_ft": 210,
@@ -25,52 +26,78 @@
       "conduits": [
         {
           "conduit_id": "CND-EV-SVC-300",
+          "ductbankTag": "DB-EV-SVC-300",
           "type": "PVC",
+          "material": "PVC",
           "trade_size": "4",
+          "row": 1,
+          "column": 1,
+          "description": "Main service feeder conduit in utility ductbank",
           "start_x": 0,
-          "start_y": 48,
-          "start_z": -4,
+          "start_y": 48.0,
+          "start_z": -4.0,
           "end_x": 210,
-          "end_y": 48,
-          "end_z": -4
+          "end_y": 48.0,
+          "end_z": -4.0
+        },
+        {
+          "conduit_id": "CND-EV-SVC-301",
+          "ductbankTag": "DB-EV-SVC-300",
+          "type": "PVC",
+          "material": "PVC",
+          "trade_size": "4",
+          "row": 1,
+          "column": 2,
+          "description": "Main service feeder conduit in utility ductbank",
+          "start_x": 0,
+          "start_y": 48.625,
+          "start_z": -4.0,
+          "end_x": 210,
+          "end_y": 48.625,
+          "end_z": -4.0
+        },
+        {
+          "conduit_id": "CND-EV-SVC-302",
+          "ductbankTag": "DB-EV-SVC-300",
+          "type": "PVC",
+          "material": "PVC",
+          "trade_size": "4",
+          "row": 2,
+          "column": 1,
+          "description": "Main service feeder conduit in utility ductbank",
+          "start_x": 0,
+          "start_y": 48.0,
+          "start_z": -4.625,
+          "end_x": 210,
+          "end_y": 48.0,
+          "end_z": -4.625
         },
         {
           "conduit_id": "CND-EV-SPARE-301",
+          "ductbankTag": "DB-EV-SVC-300",
           "type": "PVC",
+          "material": "PVC",
           "trade_size": "4",
+          "row": 2,
+          "column": 2,
+          "spare": true,
           "start_x": 0,
-          "start_y": 52,
-          "start_z": -4,
+          "start_y": 48.625,
+          "start_z": -4.625,
           "end_x": 210,
-          "end_y": 52,
-          "end_z": -4
+          "end_y": 48.625,
+          "end_z": -4.625
         }
       ]
     }
   ],
   "conduits": [
     {
-      "id": "CND-EV-SVC-300",
-      "conduit_id": "CND-EV-SVC-300",
-      "description": "Main service feeder conduit in utility ductbank",
-      "type": "PVC",
-      "trade_size": "4",
-      "material": "PVC",
-      "length": 210,
-      "length_ft": 210,
-      "start_x": 0,
-      "start_y": 48,
-      "start_z": -4,
-      "end_x": 210,
-      "end_y": 48,
-      "end_z": -4
-    },
-    {
       "id": "CND-EVSE-301",
       "conduit_id": "CND-EVSE-301",
       "description": "Charger feeder conduit to dispenser EVSE-301",
       "type": "RMC",
-      "trade_size": "2",
+      "trade_size": "2-1/2",
       "material": "Steel",
       "length": 64,
       "length_ft": 64,
@@ -86,7 +113,7 @@
       "conduit_id": "CND-EVSE-302",
       "description": "Charger feeder conduit to dispenser EVSE-302",
       "type": "RMC",
-      "trade_size": "2",
+      "trade_size": "2-1/2",
       "material": "Steel",
       "length": 78,
       "length_ft": 78,
@@ -102,7 +129,7 @@
       "conduit_id": "CND-EVSE-303",
       "description": "Charger feeder conduit to dispenser EVSE-303",
       "type": "RMC",
-      "trade_size": "2",
+      "trade_size": "2-1/2",
       "material": "Steel",
       "length": 82,
       "length_ft": 82,
@@ -118,7 +145,7 @@
       "conduit_id": "CND-EVSE-304",
       "description": "Charger feeder conduit to dispenser EVSE-304",
       "type": "RMC",
-      "trade_size": "2",
+      "trade_size": "2-1/2",
       "material": "Steel",
       "length": 96,
       "length_ft": 96,
@@ -185,12 +212,13 @@
       "to_tag": "SWBD-EV-300",
       "cable_type": "Power",
       "conductors": 3,
+      "parallel_count": 3,
       "conductor_size": "3-1000 kcmil AL",
       "insulation_type": "XHHW-2",
       "voltage_rating": "600V",
       "length": 210,
       "length_ft": 210,
-      "raceway_ids": ["CND-EV-SVC-300"],
+      "raceway_ids": ["CND-EV-SVC-300", "CND-EV-SVC-301", "CND-EV-SVC-302"],
       "route_preference": "CND-EV-SVC-300",
       "diameter": 2.65,
       "cable_od": 2.65,
@@ -208,6 +236,7 @@
       "to_tag": "CHG-BD-A",
       "cable_type": "Power",
       "conductors": 3,
+      "parallel_count": 2,
       "conductor_size": "3-500 kcmil CU",
       "insulation_type": "XHHW-2",
       "voltage_rating": "600V",
@@ -231,6 +260,7 @@
       "to_tag": "CHG-BD-B",
       "cable_type": "Power",
       "conductors": 3,
+      "parallel_count": 2,
       "conductor_size": "3-500 kcmil CU",
       "insulation_type": "XHHW-2",
       "voltage_rating": "600V",
@@ -254,16 +284,16 @@
       "to_tag": "EVSE-301",
       "cable_type": "Power",
       "conductors": 3,
-      "conductor_size": "3-#1/0 CU",
+      "conductor_size": "3-250 kcmil CU",
       "insulation_type": "XHHW-2",
       "voltage_rating": "600V",
       "length": 64,
       "length_ft": 64,
       "raceway_ids": ["CND-EVSE-301"],
       "route_preference": "CND-EVSE-301",
-      "diameter": 0.92,
-      "cable_od": 0.92,
-      "weight": 1.8,
+      "diameter": 1.55,
+      "cable_od": 1.55,
+      "weight": 3.1,
       "voltage": "480",
       "conductor_material": "CU"
     },
@@ -277,16 +307,16 @@
       "to_tag": "EVSE-302",
       "cable_type": "Power",
       "conductors": 3,
-      "conductor_size": "3-#1/0 CU",
+      "conductor_size": "3-250 kcmil CU",
       "insulation_type": "XHHW-2",
       "voltage_rating": "600V",
       "length": 78,
       "length_ft": 78,
       "raceway_ids": ["CND-EVSE-302"],
       "route_preference": "CND-EVSE-302",
-      "diameter": 0.92,
-      "cable_od": 0.92,
-      "weight": 1.8,
+      "diameter": 1.55,
+      "cable_od": 1.55,
+      "weight": 3.1,
       "voltage": "480",
       "conductor_material": "CU"
     },
@@ -300,16 +330,16 @@
       "to_tag": "EVSE-303",
       "cable_type": "Power",
       "conductors": 3,
-      "conductor_size": "3-#1/0 CU",
+      "conductor_size": "3-250 kcmil CU",
       "insulation_type": "XHHW-2",
       "voltage_rating": "600V",
       "length": 82,
       "length_ft": 82,
       "raceway_ids": ["CND-EVSE-303"],
       "route_preference": "CND-EVSE-303",
-      "diameter": 0.92,
-      "cable_od": 0.92,
-      "weight": 1.8,
+      "diameter": 1.55,
+      "cable_od": 1.55,
+      "weight": 3.1,
       "voltage": "480",
       "conductor_material": "CU"
     },
@@ -323,17 +353,63 @@
       "to_tag": "EVSE-304",
       "cable_type": "Power",
       "conductors": 3,
-      "conductor_size": "3-#1/0 CU",
+      "conductor_size": "3-250 kcmil CU",
       "insulation_type": "XHHW-2",
       "voltage_rating": "600V",
       "length": 96,
       "length_ft": 96,
       "raceway_ids": ["CND-EVSE-304"],
       "route_preference": "CND-EVSE-304",
-      "diameter": 0.92,
-      "cable_od": 0.92,
-      "weight": 1.8,
+      "diameter": 1.55,
+      "cable_od": 1.55,
+      "weight": 3.1,
       "voltage": "480",
+      "conductor_material": "CU"
+    },
+    {
+      "id": "CBL-SWBD-XFMR-300",
+      "tag": "CBL-SWBD-XFMR-300",
+      "name": "CBL-SWBD-XFMR-300",
+      "from": "SWBD-EV-300",
+      "from_tag": "SWBD-EV-300",
+      "to": "XFMR-300",
+      "to_tag": "XFMR-300",
+      "cable_type": "Power",
+      "conductors": 3,
+      "conductor_size": "3-#10 CU",
+      "insulation_type": "XHHW-2",
+      "voltage_rating": "600V",
+      "length": 20,
+      "length_ft": 20,
+      "raceway_ids": ["TR-EV-CANOPY-300"],
+      "route_preference": "TR-EV-CANOPY-300",
+      "diameter": 0.55,
+      "cable_od": 0.55,
+      "weight": 0.3,
+      "voltage": "480",
+      "conductor_material": "CU"
+    },
+    {
+      "id": "CBL-XFMR-EMS-300",
+      "tag": "CBL-XFMR-EMS-300",
+      "name": "CBL-XFMR-EMS-300",
+      "from": "XFMR-300",
+      "from_tag": "XFMR-300",
+      "to": "EMS-300",
+      "to_tag": "EMS-300",
+      "cable_type": "Power",
+      "conductors": 4,
+      "conductor_size": "4-#6 CU",
+      "insulation_type": "XHHW-2",
+      "voltage_rating": "600V",
+      "length": 25,
+      "length_ft": 25,
+      "raceway_ids": ["TR-EV-CANOPY-300"],
+      "route_preference": "TR-EV-CANOPY-300",
+      "diameter": 0.85,
+      "cable_od": 0.85,
+      "weight": 0.7,
+      "voltage": "208",
       "conductor_material": "CU"
     },
     {
@@ -357,7 +433,8 @@
       "cable_od": 0.24,
       "weight": 0.09,
       "voltage": "24",
-      "conductor_material": "CU"
+      "conductor_material": "CU",
+      "est_load": 0.1
     }
   ],
   "cableTypicals": [],
@@ -379,8 +456,8 @@
     {
       "tag": "EMS-300",
       "description": "Charging energy management controller",
-      "voltage": "120",
-      "source": "SWBD-EV-300",
+      "voltage": "208/120",
+      "source": "XFMR-300",
       "busRating": "60"
     }
   ],
@@ -434,16 +511,28 @@
       "phases": "3"
     },
     {
+      "tag": "XFMR-300",
+      "description": "480 to 208Y/120 V controls transformer, 15 kVA",
+      "voltage": "480/208",
+      "category": "Transformer",
+      "subCategory": "Dry Type",
+      "arrangement": "Electrical Room",
+      "lineup": "Controls",
+      "manufacturer": "Siemens",
+      "model": "15 kVA dry type",
+      "phases": "3"
+    },
+    {
       "tag": "EMS-300",
       "description": "Fleet charging energy management system",
-      "voltage": "120",
+      "voltage": "208/120",
       "category": "Control",
       "subCategory": "Energy Management",
       "arrangement": "Electrical Room",
       "lineup": "Controls",
       "manufacturer": "ChargePoint",
       "model": "Power Management",
-      "phases": "1"
+      "phases": "3"
     },
     {
       "tag": "EVSE-301",
@@ -564,7 +653,7 @@
       "tag": "EMS-300-CTRL",
       "description": "Charging controls, metering, and network equipment",
       "quantity": "1",
-      "voltage": "120",
+      "voltage": "208",
       "loadType": "Controls",
       "duty": "Continuous",
       "kw": "2.4",
@@ -572,7 +661,7 @@
       "loadFactor": "100",
       "efficiency": "100",
       "demandFactor": "100",
-      "phases": "1",
+      "phases": "3",
       "circuit": "EMS-300-01"
     }
   ],
@@ -591,6 +680,10 @@
             "ref": "UTILITY-EV-300",
             "x": 100,
             "y": 140,
+            "voltage": 480,
+            "baseKV": 0.48,
+            "thevenin_mva": 43.5,
+            "xr_ratio": 8,
             "equipmentRef": "UTILITY-EV-300",
             "scheduleLinks": { "equipment": "UTILITY-EV-300" },
             "connections": [
@@ -605,12 +698,13 @@
             "ref": "SWBD-EV-300",
             "x": 320,
             "y": 140,
+            "voltage": 480,
             "equipmentRef": "SWBD-EV-300",
             "scheduleLinks": { "equipment": "SWBD-EV-300" },
             "connections": [
               { "target": "comp-chg-bd-a", "cable": { "tag": "CBL-SWBD-CHGA-300", "conductor_size": "3-500 kcmil CU", "length": 72 } },
               { "target": "comp-chg-bd-b", "cable": { "tag": "CBL-SWBD-CHGB-300", "conductor_size": "3-500 kcmil CU", "length": 82 } },
-              { "target": "comp-ems-300", "cable": { "tag": "CBL-EMS-CHGNET-300", "conductor_size": "4-#18 CU shielded", "length": 120 } }
+              { "target": "comp-xfmr-300", "targetPort": 0, "cable": { "tag": "CBL-SWBD-XFMR-300", "conductor_size": "3-#10 CU", "length": 20 } }
             ]
           },
           {
@@ -621,12 +715,13 @@
             "ref": "CHG-BD-A",
             "x": 560,
             "y": 80,
+            "voltage": 480,
             "panelRef": "CHG-BD-A",
             "equipmentRef": "CHG-BD-A",
             "scheduleLinks": { "panel": "CHG-BD-A", "equipment": "CHG-BD-A" },
             "connections": [
-              { "target": "comp-evse-301", "cable": { "tag": "CBL-CHGA-EVSE-301", "conductor_size": "3-#1/0 CU", "length": 64 } },
-              { "target": "comp-evse-302", "cable": { "tag": "CBL-CHGA-EVSE-302", "conductor_size": "3-#1/0 CU", "length": 78 } }
+              { "target": "comp-evse-301", "cable": { "tag": "CBL-CHGA-EVSE-301", "conductor_size": "3-250 kcmil CU", "length": 64 } },
+              { "target": "comp-evse-302", "cable": { "tag": "CBL-CHGA-EVSE-302", "conductor_size": "3-250 kcmil CU", "length": 78 } }
             ]
           },
           {
@@ -637,12 +732,35 @@
             "ref": "CHG-BD-B",
             "x": 560,
             "y": 220,
+            "voltage": 480,
             "panelRef": "CHG-BD-B",
             "equipmentRef": "CHG-BD-B",
             "scheduleLinks": { "panel": "CHG-BD-B", "equipment": "CHG-BD-B" },
             "connections": [
-              { "target": "comp-evse-303", "cable": { "tag": "CBL-CHGB-EVSE-303", "conductor_size": "3-#1/0 CU", "length": 82 } },
-              { "target": "comp-evse-304", "cable": { "tag": "CBL-CHGB-EVSE-304", "conductor_size": "3-#1/0 CU", "length": 96 } }
+              { "target": "comp-evse-303", "cable": { "tag": "CBL-CHGB-EVSE-303", "conductor_size": "3-250 kcmil CU", "length": 82 } },
+              { "target": "comp-evse-304", "cable": { "tag": "CBL-CHGB-EVSE-304", "conductor_size": "3-250 kcmil CU", "length": 96 } }
+            ]
+          },
+          {
+            "id": "comp-xfmr-300",
+            "type": "transformer",
+            "subtype": "two_winding",
+            "label": "XFMR-300",
+            "ref": "XFMR-300",
+            "x": 560,
+            "y": 400,
+            "voltage": 480,
+            "volts_primary": 480,
+            "volts_secondary": 208,
+            "kva": 15,
+            "percent_z": 3,
+            "xr_ratio": 1,
+            "primary_connection": "Delta",
+            "secondary_connection": "Wye (Grounded)",
+            "equipmentRef": "XFMR-300",
+            "scheduleLinks": { "equipment": "XFMR-300" },
+            "connections": [
+              { "target": "comp-ems-300", "sourcePort": 1, "targetPort": 0, "cable": { "tag": "CBL-XFMR-EMS-300", "conductor_size": "4-#6 CU", "length": 25 } }
             ]
           },
           {
@@ -651,11 +769,15 @@
             "subtype": "control_panel",
             "label": "EMS-300",
             "ref": "EMS-300",
-            "x": 560,
-            "y": 360,
+            "x": 820,
+            "y": 400,
+            "voltage": 208,
             "panelRef": "EMS-300",
             "equipmentRef": "EMS-300",
-            "scheduleLinks": { "panel": "EMS-300", "equipment": "EMS-300" }
+            "scheduleLinks": { "panel": "EMS-300", "equipment": "EMS-300" },
+            "connections": [
+              { "target": "comp-ems-300-ctrl" }
+            ]
           },
           {
             "id": "comp-evse-301",
@@ -665,6 +787,7 @@
             "ref": "EVSE-301",
             "x": 820,
             "y": 40,
+            "voltage": 480,
             "loadRef": "EVSE-301",
             "equipmentRef": "EVSE-301",
             "scheduleLinks": { "load": "EVSE-301", "equipment": "EVSE-301" }
@@ -677,6 +800,7 @@
             "ref": "EVSE-302",
             "x": 820,
             "y": 120,
+            "voltage": 480,
             "loadRef": "EVSE-302",
             "equipmentRef": "EVSE-302",
             "scheduleLinks": { "load": "EVSE-302", "equipment": "EVSE-302" }
@@ -689,6 +813,7 @@
             "ref": "EVSE-303",
             "x": 820,
             "y": 220,
+            "voltage": 480,
             "loadRef": "EVSE-303",
             "equipmentRef": "EVSE-303",
             "scheduleLinks": { "load": "EVSE-303", "equipment": "EVSE-303" }
@@ -701,9 +826,22 @@
             "ref": "EVSE-304",
             "x": 820,
             "y": 300,
+            "voltage": 480,
             "loadRef": "EVSE-304",
             "equipmentRef": "EVSE-304",
             "scheduleLinks": { "load": "EVSE-304", "equipment": "EVSE-304" }
+          },
+          {
+            "id": "comp-ems-300-ctrl",
+            "type": "load",
+            "subtype": "control_load",
+            "label": "EMS-300-CTRL",
+            "ref": "EMS-300-CTRL",
+            "x": 1040,
+            "y": 400,
+            "voltage": 208,
+            "loadRef": "EMS-300-CTRL",
+            "scheduleLinks": { "load": "EMS-300-CTRL" }
           }
         ],
         "connections": []
@@ -837,7 +975,7 @@
         "status": "Issued for Review",
         "createdAt": "2026-05-01T15:30:00.000Z",
         "summary": {
-          "cableCount": 8,
+          "cableCount": 10,
           "studyCount": 4
         }
       }
