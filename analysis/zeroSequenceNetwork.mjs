@@ -148,9 +148,15 @@ function solveZeroRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges
       const outPort = inPort === 0 ? 1 : 0;
       const win = model.windings;
       if (!win[inPort] || !win[outPort] || !model.zt[outPort]) return 'A transformer in this network is missing winding data.';
-      const scale = (/** @type {Winding} */ w) => (w.kv * w.kv) / baseMVA;
+      // Each side is per unit on the voltage of the network it is wired to, which can differ a little from
+      // the winding's rating. The impedance seen from the other side is carried across the rated ratio.
+      const outbound = regionEdges.find(edge => edge.u === i);
+      const inBase = zBase(i);
+      const outBase = outbound ? zBase(outbound.d) : (win[outPort].kv * win[outPort].kv) / baseMVA;
+      const scale = (/** @type {Winding} */ w) => (w === win[inPort] ? inBase : outBase);
       const zt = model.zt[outPort];
-      const ztPu = { r: zt.r / scale(win[outPort]), x: zt.x / scale(win[outPort]) };
+      const ztPu = { r: zt.r / outBase, x: zt.x / outBase };
+      const toIn = (win[inPort].kv / win[outPort].kv) ** 2 / inBase;
       const gIn = isGrounded(win[inPort].kind);
       const gOut = isGrounded(win[outPort].kind);
       const nIn = gIn ? win[inPort].znOhm * 3 / scale(win[inPort]) : 0;
@@ -161,7 +167,7 @@ function solveZeroRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges
       if (gIn && gOut) {
         if (!connect(inOf(i), outOf(i), { r: ztPu.r + nIn + nOut, x: ztPu.x })) return 'A transformer in this network has non-numeric impedance.';
       } else if (gIn) {
-        shunts.push({ node: inOf(i), z: { r: ztPu.r + nIn, x: ztPu.x } });
+        shunts.push({ node: inOf(i), z: { r: zt.r * toIn + nIn, x: zt.x * toIn } });
       } else if (gOut) {
         shunts.push({ node: outOf(i), z: { r: ztPu.r + nOut, x: ztPu.x } });
       }

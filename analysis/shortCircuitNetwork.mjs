@@ -19,7 +19,10 @@ export const SLOTS = 4;
 /** @param {unknown} port @param {number} fallback */
 export const portOrDefault = (port, fallback) => (port === undefined || port === null || !Number.isFinite(Number(port)) ? fallback : Number(port));
 const TINY_PU = 1e-12;
-const VOLTAGE_TOLERANCE = 0.005;
+/** A winding rated further than this from the network it is wired to is taken as a data error, not as a ratio to use. */
+const MAX_RATING_MISMATCH = 0.2;
+/** Ratios closer to one than this are rounding in the entered voltages. */
+const RATIO_TOLERANCE = 1e-6;
 
 /**
  * @typedef {{ r: number, x: number }} Impedance
@@ -295,74 +298,97 @@ export function assignVoltages(comps, adapter, nodeList, sources, regionEdges) {
     const model = adapter.threeWinding?.(comps[i]);
     return model && model.ok ? model.windingKV : null;
   };
+  /** @param {RegionEdge} edge the winding of a three-winding transformer this edge lands on, else null */
+  const landing = edge => {
+    const kv = winding(edge.d);
+    if (!kv) return null;
+    const feed = feedPortOf(edge.d);
+    const feedPort = feed === 3 ? 0 : feed;
+    const port = portOrDefault(edge.connection?.targetPort, 0);
+    return port === feedPort ? null : { landedKV: kv[port], feedKV: kv[feedPort] };
+  };
+  /** The two winding voltages an edge crosses, from its upper end to its lower one; null for a plain connection. @param {RegionEdge} edge */
+  const crossing = edge => {
+    const kvU = winding(edge.u);
+    if (kvU) {
+      const feed = feedPortOf(edge.u);
+      const port = portOrDefault(edge.reversed ? edge.connection?.targetPort : edge.connection?.sourcePort, 1);
+      return { from: kvU[feed === 3 ? 0 : feed], to: kvU[port] };
+    }
+    const land = landing(edge);
+    if (land) return { from: land.landedKV, to: land.feedKV };
+    if (!adapter.isTransformer(comps[edge.u])) return null;
+    const ports = adapter.transformerPorts(comps[edge.u], edge.connection, edge.reversed);
+    return { from: ports.upstreamVoltageKV, to: ports.currentVoltageKV };
+  };
+  /** @param {number} left @param {number} right */
+  const apart = (left, right) => Math.max(left / right, right / left) - 1 > MAX_RATING_MISMATCH;
+
+  // A level is everything joined with no transformer winding in between. It has one base voltage: the
+  // nominal voltage of a source on it, else the rated voltage of the first winding that reaches it. A
+  // winding rated a little away from that (13.2 kV on a 13.8 kV system) keeps its own ratio, which
+  // solveRegion puts in the network equations.
+  /** @type {Map<number, number>} */
+  const levelOf = new Map();
+  /** @type {number[][]} */
+  const levels = [];
+  for (const start of nodeList) {
+    if (levelOf.has(start)) continue;
+    const members = [start];
+    levelOf.set(start, levels.length);
+    for (let head = 0; head < members.length; head += 1) {
+      for (const edge of /** @type {RegionEdge[]} */ (adjacent.get(members[head]))) {
+        if (crossing(edge)) continue;
+        const next = edge.u === members[head] ? edge.d : edge.u;
+        if (levelOf.has(next)) continue;
+        levelOf.set(next, levels.length);
+        members.push(next);
+      }
+    }
+    levels.push(members);
+  }
+  /** @type {Array<number | null>} */
+  const levelKV = levels.map(() => null);
+  /** @type {number[]} */
   const queue = [];
   for (const s of sources) {
     const kv = adapter.sourceKV(comps[s]);
     if (!finite(kv) || /** @type {number} */ (kv) <= 0) return 'A source in this network has no nominal voltage.';
-    if (volts.has(s)) {
-      if (Math.abs(/** @type {number} */ (volts.get(s)) / /** @type {number} */ (kv) - 1) > VOLTAGE_TOLERANCE) return 'Sources in this network disagree on the voltage at a shared node.';
-    } else {
-      volts.set(s, /** @type {number} */ (kv));
-      queue.push(s);
+    const level = /** @type {number} */ (levelOf.get(s));
+    const known = levelKV[level];
+    if (known === null) {
+      levelKV[level] = /** @type {number} */ (kv);
+      queue.push(level);
+    } else if (apart(known, /** @type {number} */ (kv))) {
+      return 'Sources in this network disagree on the voltage at a shared node.';
     }
   }
-  /** @param {number} node @param {number} kv */
-  const assign = (node, kv) => {
-    if (!finite(kv) || kv <= 0) return 'A transformer in this network has no winding voltage.';
-    if (volts.has(node)) {
-      return Math.abs(/** @type {number} */ (volts.get(node)) / kv - 1) > VOLTAGE_TOLERANCE
-        ? 'The voltage levels around this loop do not agree across its transformers.' : null;
-    }
-    volts.set(node, kv);
-    queue.push(node);
-    return null;
-  };
   while (queue.length) {
-    const node = /** @type {number} */ (queue.shift());
-    const here = /** @type {number} */ (volts.get(node));
-    for (const edge of /** @type {typeof regionEdges} */ (adjacent.get(node))) {
-      const kvU = winding(edge.u);
-      const kvD = winding(edge.d);
-      if (kvU) {
-        // edge leaves a three-winding transformer through one of its windings
-        const feed = feedPortOf(edge.u);
-        const port = portOrDefault(edge.reversed ? edge.connection?.targetPort : edge.connection?.sourcePort, 1);
-        const feedKV = kvU[feed === 3 ? 0 : feed];
-        if (node === edge.u) {
-          if (Math.abs(here / feedKV - 1) > VOLTAGE_TOLERANCE) return 'A three-winding transformer is fed at a voltage that does not match its winding.';
-          const problem = assign(edge.d, kvU[port]);
-          if (problem) return problem;
-        } else {
-          const problem = assign(edge.u, feedKV);
-          if (problem) return problem;
+    const level = /** @type {number} */ (queue.shift());
+    const here = /** @type {number} */ (levelKV[level]);
+    for (const node of levels[level]) {
+      for (const edge of /** @type {RegionEdge[]} */ (adjacent.get(node))) {
+        const cross = crossing(edge);
+        if (!cross) continue;
+        const { from, to } = cross;
+        if (!finite(from) || !finite(to) || /** @type {number} */ (from) <= 0 || /** @type {number} */ (to) <= 0) return 'A transformer in this network has no winding voltage.';
+        const [mine, other, next] = node === edge.u ? [from, to, edge.d] : [to, from, edge.u];
+        if (apart(here, /** @type {number} */ (mine))) return 'A transformer in this network is rated for another voltage than the network it is wired to.';
+        const nextLevel = /** @type {number} */ (levelOf.get(next));
+        const known = levelKV[nextLevel];
+        if (known === null) {
+          levelKV[nextLevel] = /** @type {number} */ (other);
+          queue.push(nextLevel);
+        } else if (apart(known, /** @type {number} */ (other))) {
+          return 'The voltage levels around this loop do not agree across its transformers.';
         }
-        continue;
-      }
-      if (kvD) {
-        // edge lands on a winding of a three-winding transformer
-        const feed = feedPortOf(edge.d);
-        const land = portOrDefault(edge.connection?.targetPort, 0);
-        const ratio = kvD[feed === 3 ? 0 : feed] / kvD[land];
-        const problem = node === edge.u ? assign(edge.d, here * ratio) : assign(edge.u, here / ratio);
-        if (problem) return problem;
-        continue;
-      }
-      const ports = adapter.isTransformer(comps[edge.u])
-        ? adapter.transformerPorts(comps[edge.u], edge.connection, edge.reversed) : null;
-      if (node === edge.u) {
-        const next = ports ? ports.currentVoltageKV : here;
-        if (ports && (!finite(ports.upstreamVoltageKV) || Math.abs(here / /** @type {number} */ (ports.upstreamVoltageKV) - 1) > VOLTAGE_TOLERANCE)) {
-          return 'A transformer in this network has no usable winding voltages.';
-        }
-        const problem = assign(edge.d, /** @type {number} */ (next));
-        if (problem) return problem;
-      } else {
-        const next = ports ? ports.upstreamVoltageKV : here;
-        const problem = assign(edge.u, /** @type {number} */ (next));
-        if (problem) return problem;
       }
     }
   }
+  levels.forEach((members, level) => {
+    const kv = levelKV[level];
+    if (kv !== null) members.forEach(i => volts.set(i, kv));
+  });
   if (volts.size !== nodeList.length) return 'Part of this network is not tied to a voltage level.';
 
   return volts;
@@ -418,19 +444,21 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
     const kv = /** @type {number} */ (volts.get(i));
     return (kv * kv) / baseMVA;
   };
-  /** @type {Array<{ p: number, q: number, z: Impedance }>} */
+  // `ratio` is the ideal ratio ahead of a branch: its far end sees ratio x the per-unit voltage at p. It is one
+  // unless a transformer is rated away from the voltages of the network it is wired to.
+  /** @type {Array<{ p: number, q: number, z: Impedance, ratio: number }>} */
   const branches = [];
   /** @type {Array<{ node: number, z: Impedance, source: number, kind: 'source' | 'motor' }>} */
   const shunts = [];
-  /** @param {number} p @param {number} q @param {Impedance} z */
-  const connect = (p, q, z) => {
-    if (!finite(z.r) || !finite(z.x)) return false;
+  /** @param {number} p @param {number} q @param {Impedance} z @param {number} [ratio] */
+  const connect = (p, q, z, ratio = 1) => {
+    if (!finite(z.r) || !finite(z.x) || !(ratio > 0)) return false;
     if (isZero({ r: z.r, x: z.x })) { union(parent, p, q); return true; }
-    branches.push({ p, q, z });
+    branches.push({ p, q, z, ratio: Math.abs(ratio - 1) < RATIO_TOLERANCE ? 1 : ratio });
     return true;
   };
   // A three-winding transformer is a star: one branch from each winding terminal to a centre node.
-  /** @type {Map<number, { sRefMVA: number, star: Impedance[] }>} */
+  /** @type {Map<number, { sRefMVA: number, star: Impedance[], windingKV: number[] }>} */
   const three = new Map();
   for (const i of nodeList) {
     const model = adapter.threeWinding?.(comps[i]);
@@ -452,6 +480,15 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
   /** @param {RegionEdge} edge */
   const downTerminal = edge => (three.has(edge.d) ? terminalOf(edge.d, portOrDefault(edge.connection?.targetPort, 0))
     : adapter.onOtherTerminal?.(comps[edge.d], comps[edge.u]) ? outOf(edge.d) : inOf(edge.d));
+  const kvOf = (/** @type {number} */ i) => /** @type {number} */ (volts.get(i));
+  /** Base voltage at a terminal of a three-winding transformer: that of what is wired to it. @param {number} i @param {number} port @param {number} ratedKV */
+  const terminalKV = (i, port, ratedKV) => {
+    if (port === feedPortFor(i)) return kvOf(i);
+    const out = regionEdges.find(edge => edge.u === i && portOrDefault(edge.reversed ? edge.connection?.targetPort : edge.connection?.sourcePort, 1) === port);
+    if (out) return kvOf(out.d);
+    const into = regionEdges.find(edge => edge.d === i && portOrDefault(edge.connection?.targetPort, 0) === port);
+    return into ? kvOf(into.u) : ratedKV;
+  };
   for (const i of nodeList) {
     const comp = comps[i];
     const model = three.get(i);
@@ -459,7 +496,10 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
       const scaleToSystem = baseMVA / model.sRefMVA;
       for (let winding = 0; winding < 3; winding += 1) {
         const z = model.star[winding];
-        if (!connect(terminalOf(i, winding), centerOf(i), { r: z.r * scaleToSystem, x: z.x * scaleToSystem })) return 'A three-winding transformer has a non-numeric impedance.';
+        // The star is per unit on the rated winding voltages.
+        const ratedKV = model.windingKV[winding];
+        const ratio = terminalKV(i, winding, ratedKV) / ratedKV;
+        if (!connect(terminalOf(i, winding), centerOf(i), { r: z.r * scaleToSystem, x: z.x * scaleToSystem }, ratio)) return 'A three-winding transformer has a non-numeric impedance.';
       }
       continue;
     }
@@ -483,15 +523,17 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
   }
   for (const edge of regionEdges) {
     let z = adapter.connectionImpedance(edge.connection, comps[edge.u], comps[edge.d]);
+    let ratio = 1;
     if (adapter.isTransformer(comps[edge.u]) && !three.has(edge.u)) {
       const ports = adapter.transformerPorts(comps[edge.u], edge.connection, edge.reversed);
       const zt = adapter.transformerImpedance(comps[edge.u], ports.transformerPort);
       z = { r: z.r + zt.r, x: z.x + zt.x };
+      ratio = (Number(ports.currentVoltageKV) / kvOf(edge.d)) / (Number(ports.upstreamVoltageKV) / kvOf(edge.u));
     }
     // A connection lands at the voltage of the winding it is wired to, which is not the transformer node's
     // own reference voltage when a three-winding unit is fed at another winding.
     const scale = three.has(edge.d) && !adapter.isTransformer(comps[edge.u]) ? zBase(edge.u) : zBase(edge.d);
-    if (!connect(upTerminal(edge), downTerminal(edge), { r: z.r / scale, x: z.x / scale })) {
+    if (!connect(upTerminal(edge), downTerminal(edge), { r: z.r / scale, x: z.x / scale }, ratio)) {
       return 'A connection in this network has a non-numeric impedance.';
     }
   }
@@ -506,22 +548,22 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
   const row = (/** @type {number} */ k) => /** @type {number} */ (dense.get(find(parent, k)));
   const yr = new Float64Array(size * size);
   const yi = new Float64Array(size * size);
-  /** @param {number} a @param {number} b @param {Impedance} z */
-  const stamp = (a, b, z) => {
+  /** @param {number} a @param {number} b @param {Impedance} z @param {number} [ratio] */
+  const stamp = (a, b, z, ratio = 1) => {
     const d = z.r * z.r + z.x * z.x;
     const gr = z.r / d;
     const gi = -z.x / d;
-    yr[a * size + a] += gr; yi[a * size + a] += gi;
+    yr[a * size + a] += gr * ratio * ratio; yi[a * size + a] += gi * ratio * ratio;
     if (b >= 0) {
       yr[b * size + b] += gr; yi[b * size + b] += gi;
-      yr[a * size + b] -= gr; yi[a * size + b] -= gi;
-      yr[b * size + a] -= gr; yi[b * size + a] -= gi;
+      yr[a * size + b] -= gr * ratio; yi[a * size + b] -= gi * ratio;
+      yr[b * size + a] -= gr * ratio; yi[b * size + a] -= gi * ratio;
     }
   };
   for (const branch of branches) {
     const a = row(branch.p);
     const b = row(branch.q);
-    if (a !== b) stamp(a, b, branch.z);
+    if (a !== b) stamp(a, b, branch.z, branch.ratio);
   }
   for (const shunt of shunts) stamp(row(shunt.node), -1, shunt.z);
   const inverse = invertComplexMatrix(size, yr, yi);
@@ -530,6 +572,7 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
   /** @type {Map<number, { z: Impedance, voltageKV: number, shares: SourceShare[], injections: InjectionShare[], injectionKA: number, emfFactor: number, deviceFlows?: DeviceFlows }>} */
   const out = new Map();
   const angles = shunts.map(shunt => (shunt.kind === 'source' ? Number(adapter.sourceAngleDeg?.(comps[shunt.source])) || 0 : 0));
+  const offRatio = branches.some(branch => branch.ratio !== 1);
   const anglesDiffer = angles.some(angle => angle !== 0);
   const baseAmps = (/** @type {number} */ i) => (baseMVA * 1000) / (Math.sqrt(3) * /** @type {number} */ (volts.get(i)));
   const injected = injections
@@ -547,7 +590,9 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
     const scale = zBase(i);
     let emfRe = 0;
     let emfIm = 0;
-    const shares = shunts.map((shunt, n) => {
+    let sumRe = 0;
+    let sumIm = 0;
+    const raw = shunts.map(shunt => {
       const s = row(shunt.node);
       const ar = inverse.re[s * size + k];
       const ai = inverse.im[s * size + k];
@@ -558,6 +603,17 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
       const den = shunt.z.r * shunt.z.r + shunt.z.x * shunt.z.x;
       const cRe = den > 0 ? (ar * shunt.z.r + ai * shunt.z.x) / den : 0;
       const cIm = den > 0 ? (ai * shunt.z.r - ar * shunt.z.x) / den : 0;
+      sumRe += cRe;
+      sumIm += cIm;
+      return { cRe, cIm };
+    });
+    // Where transformer ratings differ from the network voltages, the shares carry those ratios and add to a
+    // little more or less than one, so they are put back on their sum.
+    const sum2 = offRatio ? sumRe * sumRe + sumIm * sumIm : 0;
+    const onSum = (/** @type {number} */ re, /** @type {number} */ im) => (sum2 > 0
+      ? { re: (re * sumRe + im * sumIm) / sum2, im: (im * sumRe - re * sumIm) / sum2 } : { re, im });
+    const shares = shunts.map((shunt, n) => {
+      const { re: cRe, im: cIm } = onSum(raw[n].cRe, raw[n].cIm);
       const angle = (angles[n] * Math.PI) / 180;
       emfRe += cRe * Math.cos(angle) - cIm * Math.sin(angle);
       emfIm += cRe * Math.sin(angle) + cIm * Math.cos(angle);
@@ -579,7 +635,7 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
       const flow = (/** @type {number} */ dr, /** @type {number} */ di) => ({ re: (dr * r + di * x) / (r * r + x * x), im: (di * r - dr * x) / (r * r + x * x) });
       const own = flow(inverse.re[b * size + k] - inverse.re[a * size + k], inverse.im[b * size + k] - inverse.im[a * size + k]);
       // The part in phase with the fault, as for the sources, so the parts add to one.
-      const fraction = Math.abs(own.re);
+      const fraction = Math.abs(onSum(own.re, own.im).re);
       // A converter's J at node s gives V_i = J (Z_is - Z_ik Z_sk / Z_kk) with the fault holding V_k at zero.
       let injectionKA = 0;
       for (const { i: node, amps } of injected) {

@@ -173,12 +173,23 @@ function isStoredProduct(stored, perLength) {
 }
 
 /**
+ * What a 75 °C Table 9 resistance is multiplied by at another conductor temperature: 1 + α (T - 75), with
+ * NEC Chapter 9 Table 8 note 2's α of 0.00323 for copper and 0.00330 for aluminum.
+ * @param {string} material @param {number | null} conductorTempC
+ */
+function table9TemperatureFactor(material, conductorTempC) {
+  if (conductorTempC === null) return 1;
+  return 1 + (isAluminumName(material) ? 0.00330 : 0.00323) * (conductorTempC - 75);
+}
+
+/**
  * Impedance of one cable record: ohms entered as a total, else ohms per length, else NEC Table 9 by size and
  * material. Per-length and Table 9 values are for one set, so parallel sets divide them.
  * @param {any} cable
  * @param {string} [where] where the inputs are entered, for the messages
+ * @param {number | null} [conductorTempC] conductor temperature for a Table 9 resistance; null keeps the table's own 75 °C
  */
-function scheduledCableImpedance(cable, where = 'in the Cable Schedule') {
+function scheduledCableImpedance(cable, where = 'in the Cable Schedule', conductorTempC = null) {
   const tag = cableIdentity(cable) || 'Cable Schedule row';
   const parallelCount = firstPositive(cable, PARALLEL_FIELDS) || 1;
   const lengthFt = cableLengthFt(cable);
@@ -244,11 +255,12 @@ function scheduledCableImpedance(cable, where = 'in the Cable Schedule') {
       assumptions
     };
   }
+  const resistance = perMeter.R * table9TemperatureFactor(material, conductorTempC);
   // A missing length returned schedule-incomplete above.
   const lengthMeters = /** @type {number} */ (lengthFt) * 0.3048;
   return {
     impedance: {
-      r: (perMeter.R * lengthMeters) / parallelCount,
+      r: (resistance * lengthMeters) / parallelCount,
       x: (perMeter.X * lengthMeters) / parallelCount
     },
     method: 'nec-table-9',
@@ -258,7 +270,8 @@ function scheduledCableImpedance(cable, where = 'in the Cable Schedule') {
     parallelCount,
     size,
     material,
-    racewayMaterial: racewayMaterial || 'Nonmagnetic (assumed)'
+    racewayMaterial: racewayMaterial || 'Nonmagnetic (assumed)',
+    ...(conductorTempC === null ? {} : { conductorTempC })
   };
 }
 
@@ -317,14 +330,21 @@ function segmentDetails(derived) {
     ...(derived.parallelCount ? { parallelCount: derived.parallelCount } : {}),
     ...(derived.size ? { conductorSize: derived.size } : {}),
     ...(derived.material ? { conductorMaterial: derived.material } : {}),
-    ...(derived.racewayMaterial ? { racewayMaterial: derived.racewayMaterial } : {})
+    ...(derived.racewayMaterial ? { racewayMaterial: derived.racewayMaterial } : {}),
+    ...(derived.conductorTempC !== undefined ? { conductorTempC: derived.conductorTempC } : {})
   };
 }
 
 /** @param {any} comp */
 const isCableOrBusway = comp => [comp?.type, comp?.subtype].some(value => ['cable', 'busway'].includes(`${value || ''}`.trim().toLowerCase()));
 
-export function createCableScheduleResolver(cables = []) {
+/**
+ * @param {any[]} [cables] the Cable Schedule
+ * @param {{ conductorTempC?: number | null }} [options] conductor temperature for Table 9 resistances; 75 °C where
+ *   none is given. Entered ohms are used as entered.
+ * @returns {CableResolver}
+ */
+export function createCableScheduleResolver(cables = [], { conductorTempC = null } = {}) {
   const schedule = Array.isArray(cables) ? cables.filter(cable => cable && typeof cable === 'object') : [];
   const byIdentity = new Map();
   schedule.forEach(cable => {
@@ -379,7 +399,7 @@ export function createCableScheduleResolver(cables = []) {
     const record = !row ? drawn
       : link ? { ...row, parallel_count: firstPositive(row, PARALLEL_FIELDS) ?? drawn.parallel_count }
         : mirroredRecord(comp, row, drawn);
-    const derived = scheduledCableImpedance(record, row ? 'in the Cable Schedule' : 'on the One-Line cable or its Cable Schedule row');
+    const derived = scheduledCableImpedance(record, row ? 'in the Cable Schedule' : 'on the One-Line cable or its Cable Schedule row', conductorTempC);
     const tag = cableIdentity(row) || drawn.tag || 'One-Line cable';
     const feeder = !row && !isCableOrBusway(comp);
     // The cable symbol has no raceway field, so that assumption is stated in the segment, not as a warning.
@@ -465,7 +485,7 @@ export function createCableScheduleResolver(cables = []) {
     if (repeatsDrawnCable(cableIdentity(scheduledCable) || requestedIdentity, upstream, downstream)) return NOTHING;
 
     if (scheduledCable) {
-      const derived = scheduledCableImpedance(scheduledCable);
+      const derived = scheduledCableImpedance(scheduledCable, undefined, conductorTempC);
       const tag = cableIdentity(scheduledCable) || requestedIdentity || 'Unidentified cable';
       return {
         impedance: derived.impedance,
@@ -487,7 +507,7 @@ export function createCableScheduleResolver(cables = []) {
 
     const hasCableIntent = Boolean(requestedIdentity || inlineCable);
     if (hasCableIntent) {
-      const inlineDerived = inlineCable ? scheduledCableImpedance(inlineCable) : null;
+      const inlineDerived = inlineCable ? scheduledCableImpedance(inlineCable, undefined, conductorTempC) : null;
       const missingLink = requestedIdentity
         ? `${requestedIdentity}: add the referenced cable to the Cable Schedule or correct the One-Line cable link.`
         : `Link the cable from ${componentIdentity(upstream)} to ${componentIdentity(downstream)} to a Cable Schedule row.`;

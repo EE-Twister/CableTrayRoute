@@ -211,6 +211,8 @@ function hasInvalidImpedanceField(record, key) {
 export const defaultProtectiveDeviceCatalog = nodeProtectiveDeviceCatalog;
 const DEFAULT_TCC_SETTINGS = { devices: [], settings: {}, componentOverrides: {} };
 const DEFAULT_LET_THROUGH_WINDOW = 0.008;
+/** Conductor temperature of a maximum short-circuit current, IEC 60909-0. */
+const IEC_MAXIMUM_CONDUCTOR_TEMP_C = 20;
 
 const fallbackTypes = new Set(['motor_load', 'static_load', 'load', 'panel', 'equipment', 'bus', 'cable', 'busway', 'mcc']);
 const protectionTypes = new Set(['breaker', 'fuse', 'recloser', 'relay', 'contactor', 'switch', 'protective_device']);
@@ -621,6 +623,12 @@ function getSourceImpedance(comp, corrections = null, negative = false) {
   const kv = pickKV(comp, SOURCE_VOLTAGE_KEYS);
   if (!mvaBase || !kv) return { r: 0, x: 0 };
   let zMag = (kv * kv) / mvaBase;
+  // Z_Q = c U_nQ² / S"kQ (IEC 60909-0:2016 §6.2): the utility's fault level already includes c, so without it
+  // a fault at the utility's own terminals would come out c times what the utility stated. A minimum run asks for
+  // the utility's minimum fault level, which has no field, so it keeps the lower current this gives without c.
+  if (corrections && corrections.cMode !== 'min' && [comp?.type, comp?.subtype].includes('utility_source')) {
+    zMag *= iecCFactor(kv, 'max', corrections.lvTolerancePct) || 1;
+  }
   if (generator) {
     const xdpp = generator.xdppPu;
     // Without X"d there is no fault current to report; 1 pu would be a guess.
@@ -1607,7 +1615,11 @@ function solveFaults(comps, cables, opts, only = null) {
   });
   const impedanceCache = new Map();
   const iecCorrections = createIecCorrectionContext(opts);
-  const cableResolver = createCableScheduleResolver(cables);
+  // IEC 60909-0 takes line resistances at 20 °C for the maximum current. A minimum run keeps Table 9's 75 °C,
+  // because the temperature at the end of the fault, which the standard asks for there, is not an input.
+  const cableResolver = createCableScheduleResolver(cables, {
+    conductorTempC: iecCorrections && iecCorrections.cMode !== 'min' ? IEC_MAXIMUM_CONDUCTOR_TEMP_C : null
+  });
   const voltageCache = new Map();
   const voltageNotes = new Map();
   const systemFrequencyHz = resolveSystemFrequencyHz(comps, opts);
