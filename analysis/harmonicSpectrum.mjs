@@ -35,29 +35,29 @@ export function parseSpectrum(spec) {
 /** The parts of a typed spectrum that are no "order:percent" pair, and so were left out. @param {any} spec */
 export const unreadSpectrumParts = spec => (typeof spec === 'string' ? partsOf(spec).filter(part => !readPart(part)) : []);
 
+const HOW_TO_TYPE = 'Use "order:percent" pairs such as 5:20, 7:14, 11:9.';
+
+/** Why a spectrum can't be judged: it is blank, or all or part of it can't be read. '' for one that was read whole. @param {any} rawSpectrum @param {Record<string, number>} [parsed] */
+export function spectrumProblem(rawSpectrum, parsed = parseSpectrum(rawSpectrum)) {
+  if (!Object.keys(parsed).length) {
+    // "5:0" says that there is none, which is an answer.
+    if (typeof rawSpectrum === 'string' && partsOf(rawSpectrum).length && !unreadSpectrumParts(rawSpectrum).length) return '';
+    const blank = rawSpectrum && typeof rawSpectrum === 'object' ? !Object.keys(rawSpectrum).length : !String(rawSpectrum ?? '').trim();
+    return blank ? 'No harmonic spectrum was entered, so distortion is 0% by default. Enter "order:percent" pairs such as 5:20, 7:14, 11:9.'
+      : `The harmonic spectrum could not be read. ${HOW_TO_TYPE}`;
+  }
+  const unread = unreadSpectrumParts(rawSpectrum);
+  return unread.length ? `Part of the harmonic spectrum could not be read and was left out: ${unread.join(', ')}. ${HOW_TO_TYPE}` : '';
+}
+
 /**
- * Plain-language problems with a harmonic spectrum that would otherwise show
- * up as a misleading 0% distortion.
+ * Plain-language problems with a harmonic spectrum that would otherwise show up as a misleading 0% distortion.
  * @param {Record<string, number>} parsedSpectrum @param {any} rawSpectrum @returns {string[]}
  */
 export function spectrumWarnings(parsedSpectrum, rawSpectrum) {
-  const warnings = [];
   const values = Object.values(parsedSpectrum || {}).map(Number);
-  const hasInput = Array.isArray(rawSpectrum)
-    ? rawSpectrum.length > 0
-    : rawSpectrum && typeof rawSpectrum === 'object'
-      ? Object.keys(rawSpectrum).length > 0
-      : String(rawSpectrum ?? '').trim() !== '';
-  if (!values.length) {
-    warnings.push(hasInput
-      ? 'The harmonic spectrum could not be read. Use "order:percent" pairs such as 5:20, 7:14, 11:9.'
-      : 'No harmonic spectrum was entered, so distortion is 0% by default. Enter "order:percent" pairs such as 5:20, 7:14, 11:9.');
-    return warnings;
-  }
-  const unread = unreadSpectrumParts(rawSpectrum);
-  if (unread.length) warnings.push(`Part of the harmonic spectrum could not be read and was left out: ${unread.join(', ')}. Use "order:percent" pairs such as 5:20, 7:14, 11:9.`);
-  if (Math.max(...values) <= 1) {
-    warnings.push('Every harmonic magnitude is 1% or less. Spectrum values are percent of the fundamental (20 means 20%, not 0.2).');
-  }
-  return warnings;
+  return [
+    spectrumProblem(rawSpectrum, parsedSpectrum || {}),
+    values.length && Math.max(...values) <= 1 ? 'Every harmonic magnitude is 1% or less. Spectrum values are percent of the fundamental (20 means 20%, not 0.2).' : '',
+  ].filter(Boolean);
 }

@@ -158,7 +158,7 @@
                 <th scope="col">VTHD</th>
                 <th scope="col">Limit</th>
                 <th scope="col">Harmonic current</th>
-                <th scope="col">ITHD</th>
+                <th scope="col">Harmonic current, % of the harmonic loads</th>
                 <th scope="col">Dominant order</th>
                 <th scope="col">Local sources</th>
                 <th scope="col">Spectrum</th>
@@ -171,7 +171,8 @@
 
       <section class="card" id="unbalanced-section">
         <h2>Unbalanced Analysis <small style="font-weight:normal;font-size:0.8em;">(per-phase spectra)</small></h2>
-        <p>Enter independent harmonic spectra for each phase using <code>order:pct</code> notation (e.g. <code>3:30,5:14</code>). Leave a field blank to inherit the balanced spectrum from the one-line component.</p>
+        <p>Enter independent harmonic spectra for each phase using <code>order:pct</code> notation (e.g. <code>3:30,5:14</code>). Leave a field blank to inherit the balanced spectrum from the one-line component. Enter <code>5:0</code> for a phase without harmonics.</p>
+        <p class="field-hint">The neutral carries the sum of the three phases. The 3rd, 6th, 9th and so on add up. Every other order cancels only when the phases are equal. The fundamental currents are taken as equal, and each phase with the same angle to its own voltage.</p>
         <label style="display:flex;align-items:center;gap:0.5rem;margin-bottom:1rem;">
           <input type="checkbox" id="unbalanced-mode-toggle" aria-controls="unbalanced-inputs">
           Enable per-phase unbalanced analysis
@@ -199,7 +200,7 @@
         <div id="unbalanced-results" hidden style="margin-top:1.5rem;">
           <div id="neutral-overload-banner" hidden role="alert"
                style="background:var(--color-danger-bg,#fef2f2);border:1px solid var(--color-danger,crimson);border-radius:4px;padding:0.75rem 1rem;margin-bottom:1rem;color:var(--color-danger,crimson);font-weight:600;">
-            ⚠ Neutral conductor overload detected — neutral current exceeds 100 % of phase FLA on one or more components. Upsize neutral conductor or add triplen harmonic filters.
+            ⚠ Neutral conductor overload detected — neutral current exceeds 100 % of phase FLA on one or more components. Upsize the neutral conductor, balance the phases or add filters for the dominant order.
           </div>
           <div id="phase-imbalance-banner" hidden role="status"
                style="background:var(--color-warning-bg,#fffbeb);border:1px solid var(--color-warning,orange);border-radius:4px;padding:0.75rem 1rem;margin-bottom:1rem;">

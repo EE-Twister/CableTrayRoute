@@ -27,6 +27,7 @@ describe('a typed harmonic spectrum', () => {
     assert.deepEqual(parseSpectrum('5:20, 7 14'), { 5: 20 });
     assert.match(spectrumWarnings({ 5: 20 }, '5:20, 7 14')[0], /could not be read and was left out: 7, 14/);
     assert.deepEqual(spectrumWarnings({ 5: 20 }, '1:100, 5:20'), []);
+    assert.deepEqual(spectrumWarnings({}, '5:0'), [], 'none is an answer');
   });
 });
 
@@ -158,5 +159,125 @@ describe('the resonance below a tuned filter', () => {
         }
       }
     }
+  });
+});
+
+const { runNetworkHarmonics } = await import('../analysis/harmonicNetwork.mjs');
+const { runHarmonics, runHarmonicsUnbalanced } = await import('../analysis/harmonics.js');
+const { describeHarmonicNetwork, describeHarmonicSources } = await import('../analysis/answers/harmonicsAnswer.mjs');
+const { buildAnswer } = await import('../analysis/answerModel.mjs');
+const { setOneLine } = await import('../dataStore.mjs');
+
+/**
+ * A 500 HP drive on a 1500 kVA, 6% transformer: 600 A at 480 V, j0.009216 ohm, and 500 kvar on the bus.
+ * Electrotek, https://powerquality.blog/2023/02/14/industrial-harmonic-filter-design/
+ */
+const driveSpectrum = '5:28 7:12 11:7 13:4';
+const plant = ({ bank = null, xr = 0, harmonics = driveSpectrum, more = [] } = {}) => ({ activeSheet: 0, sheets: [{ name: 's', components: [
+  { id: 'PCC', type: 'bus', subtype: 'Bus', busType: 'slack', baseKV: 0.48, z1: { r: xr ? 0.009216 / xr : 0, x: 0.009216 }, connections: [] },
+  { id: 'D', type: 'load', subtype: 'VFD', harmonicSource: true, amps: 600, voltage: 480, baseKV: 0.48, scMVA: 25, xrRatio: 1000, harmonics, connections: [{ target: 'PCC' }] },
+  ...(bank ? [{ id: 'C1', type: 'shunt_capacitor_bank', subtype: 'shunt_capacitor_bank', props: bank, connections: [{ target: bank.at || 'PCC' }] }] : []),
+  ...more,
+] }] });
+const near = (actual, expected, share, what) => assert.ok(Math.abs(actual - expected) <= Math.abs(expected) * share, `${what}: ${actual} against ${expected}`);
+const answerFor = drawing => buildAnswer(describeHarmonicNetwork(runNetworkHarmonics({ oneLine: drawing })));
+
+describe('a capacitor bank on the drawing', () => {
+  it('without one, the drive gives the published 7.73, 4.64, 4.25 and 2.87 V, 3.74%', () => {
+    const { harmonics, voltageThdPct } = runNetworkHarmonics({ oneLine: plant() }).pcc;
+    [[5, 7.73], [7, 4.64], [11, 4.25], [13, 2.87]].forEach(([order, volts]) => near(harmonics[order].voltageV, volts, 0.005, `order ${order}`));
+    near(voltageThdPct, 3.74, 0.005, 'total');
+    assert.equal(answerFor(plant()).headline, 'Voltage distortion is within the limit at the supply and at the only bus.');
+  });
+
+  it('500 kvar multiplies each order by 1 / (1 - h² / 50) and breaks the limit, as published', () => {
+    // Xc = 480² / 500e3 = 0.4608 ohm, 50 times the source, so the resonance is at order 7.07 (published 7.08).
+    const network = runNetworkHarmonics({ oneLine: plant({ bank: { rated_kvar: 500, rated_kv: 0.48 } }) });
+    [[5, 7.7414 / (1 - 25 / 50)], [7, 4.6449 / (1 - 49 / 50)], [11, 4.2577 / (121 / 50 - 1)], [13, 2.8754 / (169 / 50 - 1)]]
+      .forEach(([order, volts]) => near(network.pcc.harmonics[order].voltageV, volts, 0.001, `order ${order}`));
+    // Published: 11.5% with the damping of that simulation, 5.6% of it from the 5th alone. The app has less damping.
+    for (const xr of [5, 10, 50]) {
+      const answer = answerFor(plant({ xr, bank: { rated_kvar: 500, rated_kv: 0.48 } }));
+      assert.ok(answer.measures[0].value > 11.5);
+      assert.equal(answer.status, 'fail');
+      assert.match(answer.notes.join(' '), /1 capacitor bank is included/);
+    }
+    // The current into the supply is the amplified one: 0.12 x 600 A / (1 - 49 / 50) = 3600 A.
+    near(network.pcc.harmonics[7].currentA, 3600, 0.001, 'current of the 7th');
+  });
+
+  it('agrees with nodal equations for a bank and a drive at the ends of two feeders', () => {
+    // Bus voltages from Y V = I with buses PCC, A (drive) and B (bank), solved here by elimination.
+    const [zs, za, zb] = [[0.0005, 0.009216], [0.002, 0.004], [0.001, 0.003]];
+    const mul = (p, q) => [p[0] * q[0] - p[1] * q[1], p[0] * q[1] + p[1] * q[0]];
+    const inv = p => { const m = p[0] ** 2 + p[1] ** 2; return [p[0] / m, -p[1] / m]; };
+    const plus = (...items) => items.reduce((sum, item) => [sum[0] + item[0], sum[1] + item[1]]);
+    const minus = p => [-p[0], -p[1]];
+    const at = (h, z) => inv([z[0], z[1] * h]);
+    const drawing = plant({ bank: { rated_kvar: 300, rated_kv: 0.48, reactor_pct: 7, detuned: false, at: 'B' } });
+    const [pcc, drive] = drawing.sheets[0].components;
+    pcc.z1 = { r: zs[0], x: zs[1] };
+    pcc.connections = [{ target: 'A', impedance: { r: za[0], x: za[1] } }, { target: 'B', impedance: { r: zb[0], x: zb[1] } }];
+    drive.connections = [{ target: 'A' }];
+    drawing.sheets[0].components.push(...['A', 'B'].map(id => ({ id, type: 'bus', subtype: 'Bus', busType: 'PQ', baseKV: 0.48, connections: [] })));
+    const { buses } = runNetworkHarmonics({ oneLine: drawing });
+    for (const [h, percent] of [[5, 28], [7, 12], [11, 7], [13, 4]]) {
+      const [ys, ya, yb] = [at(h, zs), at(h, za), at(h, zb)];
+      const yc = [0, (h * 300e3) / 480 ** 2];
+      const amps = [(600 * percent) / 100, 0];
+      // B: (yb + yc) Vb = yb Vp. A: ya Va = ya Vp + I. PCC: (ys + ya + yb) Vp - ya Va - yb Vb = 0.
+      const vb = mul(yb, inv(plus(yb, yc)));
+      const vp = mul(amps, inv(plus(ys, yb, minus(mul(yb, vb)))));
+      const va = plus(vp, mul(amps, inv(ya)));
+      near(buses.PCC.harmonics[h].voltageV, Math.hypot(...vp), 1e-4, `PCC order ${h}`);
+      near(buses.A.harmonics[h].voltageV, Math.hypot(...va), 1e-4, `A order ${h}`);
+      near(buses.B.harmonics[h].voltageV, Math.hypot(...mul(vb, vp)), 1e-4, `B order ${h}`);
+    }
+  });
+
+  it('a 7% reactor lowers the 5th, and 600 V units count with 64% of their kvar', () => {
+    const fifth = bank => runNetworkHarmonics({ oneLine: plant({ bank }) }).pcc.harmonics[5].voltageV;
+    assert.ok(fifth({ rated_kvar: 500, rated_kv: 0.48, detuned: true, reactor_pct: 7 }) < 7.74);
+    near(fifth({ rated_kvar: 500, rated_kv: 0.6 }), 7.7414 / (1 - (25 * 0.64) / 50), 0.001, '320 kvar');
+  });
+
+  it('never passes with a bank that is incomplete, and says why', () => {
+    for (const [bank, why] of [
+      [{ rated_kv: 0.48 }, /The capacitor bank C1 has no rated kvar/],
+      [{ rated_kvar: 500, rated_kv: 13.8 }, /C1 is rated 13\.8 kV, which doesn’t fit its 0\.48 kV bus/],
+      [{ rated_kvar: 500, detuned: true }, /C1 has a detuned reactor without a percent or a tuning frequency/],
+    ]) {
+      const answer = answerFor(plant({ bank }));
+      assert.deepEqual([answer.status, answer.label], ['na', 'Not checked']);
+      assert.match(answer.headline, why);
+      setOneLine(plant({ bank }));
+      const sources = runHarmonics();
+      assert.deepEqual([sources.D.vthd, sources.D.warning], [null, null]);
+      assert.match(sources.D.requiredInputs[0], why);
+      assert.equal(buildAnswer(describeHarmonicSources(sources)).status, 'na');
+    }
+  });
+
+  it('counts beside a single source too, and not when it is switched off', () => {
+    const alone = drawing => { setOneLine(drawing); return runHarmonics().D.vthd; };
+    const bank = { rated_kvar: 500, rated_kv: 0.48 };
+    near(alone(plant()), 3.74, 0.01, 'no bank');
+    assert.ok(alone(plant({ bank })) > 11.5);
+    const off = [{ id: 'S', type: 'switch', props: { state: 'open' }, connections: [{ target: 'PCC' }] }];
+    near(alone(plant({ bank: { ...bank, at: 'S' }, more: off })), 3.74, 0.01, 'behind an open switch');
+    near(runNetworkHarmonics({ oneLine: plant({ bank: { ...bank, at: 'S' }, more: off }) }).pcc.voltageThdPct, 3.74, 0.005, 'network, behind an open switch');
+    near(runNetworkHarmonics({ oneLine: plant({ bank: { ...bank, service_status: 'out_of_service' } }) }).pcc.voltageThdPct, 3.74, 0.005, 'out of service');
+  });
+});
+
+describe('a harmonic source without a readable spectrum', () => {
+  it('is no pass', () => {
+    assert.equal(answerFor(plant({ harmonics: '5th 28%, 7th 12%' })).status, 'na');
+    const second = { id: 'E', type: 'load', harmonicSource: true, amps: 10, baseKV: 0.48, harmonics: '', connections: [{ target: 'PCC' }] };
+    const answer = answerFor(plant({ more: [second] }));
+    assert.equal(answer.label, 'Partly checked');
+    assert.match(answer.coverage.text, /1 of 2 harmonic sources was checked/);
+    setOneLine(plant({ harmonics: '5:28, 7 12' }));
+    assert.equal(runHarmonics().D.vthd, null);
   });
 });

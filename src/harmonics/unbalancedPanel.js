@@ -104,7 +104,7 @@ runBtn.addEventListener('click', () => {
 
     let statusParts = [];
     if (r.warning) statusParts.push('⚠ VTHD exceeds screening limit');
-    if (worstVthd === null) statusParts.push('⚠ Short-circuit MVA required');
+    if (worstVthd === null) statusParts.push(`⚠ Not checked: ${r.requiredInputs[0]}`);
     if (r.neutral.overload_warning) statusParts.push('⚠ Neutral overload');
     if (r.phase_imbalance_flag) statusParts.push('⚠ Phase imbalance');
     if (!statusParts.length) statusParts.push('✓ OK');
