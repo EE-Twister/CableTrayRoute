@@ -343,9 +343,9 @@ export const PAGE_HELP = Object.freeze({
     means: 'The device needs a DC interrupting rating above the fault current at this voltage. A rating for AC does not count.'
   },
   'differentialprotection.html': {
-    enter: 'The kind of zone, both CT ratios, voltages, tap, slopes and pickup from the relay setting sheet, and the currents to test.',
-    get: 'The relay’s operating curve with your test point on it, and whether the relay would trip.',
-    means: 'A point above the curve trips. Test an outside fault, which must stay below, as well as an inside one, which must be above.'
+    enter: 'The kind of zone, both CT ratios, the voltages of a transformer and the relay settings. Then the case to test and its currents.',
+    get: 'The relay’s curve with your test point on it, the tap that fits, and whether the relay does the right thing in that case.',
+    means: 'A relay must stay quiet for load, an outside fault and inrush, and trip for an inside fault. Test all four before you use the settings.'
   },
   'equipmentevaluation.html': {
     enter: 'Interrupting and withstand ratings on the One-Line, and a current Short Circuit result.',

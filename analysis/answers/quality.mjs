@@ -3,6 +3,7 @@
 import { registerStudyAnswers } from '../studyAnswers.mjs';
 import { describeCapacitorBank } from './capacitorBankAnswer.mjs';
 import { describeDcShortCircuit } from './dcShortCircuitAnswer.mjs';
+import { describeDifferentialProtection } from './differentialAnswer.mjs';
 import { describeFrequencyScan, describeHarmonicNetwork, describeHarmonicScan, describeHarmonicSources } from './harmonicsAnswer.mjs';
 import { describeInsulationCoordination } from './insulationCoordinationAnswer.mjs';
 import { describeVoltageFlicker } from './voltageFlickerAnswer.mjs';
@@ -10,6 +11,7 @@ import { describeVoltageFlicker } from './voltageFlickerAnswer.mjs';
 registerStudyAnswers({
   capacitorBank: { describe: describeCapacitorBank, page: 'capacitorbank.html' },
   dcShortCircuit: { describe: describeDcShortCircuit, page: 'dcshortcircuit.html' },
+  differentialProtection: { describe: describeDifferentialProtection, page: 'differentialprotection.html' },
   frequencyScan: { describe: describeFrequencyScan, page: 'frequencyscan.html' },
   harmonicNetwork: { describe: describeHarmonicNetwork, page: 'harmonics.html' },
   harmonics: { describe: describeHarmonicSources, page: 'harmonics.html' },

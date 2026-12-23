@@ -1020,7 +1020,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'differentialprotection.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['CT ratios, relay slopes, restraint settings, differential pickup, and through-fault data.'],
-    projectInputs: [oneLine, equipment, projectInput('studyResults.shortCircuit', 'study-result', false, 'Through-fault current context.'), designBasis, approvals],
+    projectInputs: [oneLine, equipment, projectInput('studyResults.shortCircuit', 'study-result', false, 'Through-fault current context.'), designBasis, approvals, ...optionalUnless(sharedValueInputs, [oneLine, equipment, designBasis])],
     outputs: [
       output('studyResults.differentialProtection', 'study-result', 'Saved differential protection settings and operating checks.', ['projectreport.html']),
       studyApprovalOutput,

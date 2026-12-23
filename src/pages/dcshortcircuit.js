@@ -217,7 +217,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!result) return;
     const fc = result.faultCurrent;
     const af = result.arcFlash;
-    const amount = value => (value === null || value === undefined ? '–' : escHtml(Number(value).toLocaleString('en-US')));
+    // A saved file can hold anything here, so what isn't a number is shown as text.
+    const amount = value => (value === null || value === undefined ? '–' : escHtml(typeof value === 'number' ? value.toLocaleString('en-US') : value));
     const badges = { true: ['pass', 'Pass'], false: ['fail', 'Fail'], null: ['na', 'Not checked'] };
     const devices = dcDevices(result);
     const share = device => (device.interruptRatingA > 0 ? `${((fc.boltedFaultCurrentA / device.interruptRatingA) * 100).toFixed(0)}%` : '–');

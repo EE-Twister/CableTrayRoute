@@ -295,6 +295,73 @@ const cases = {
     const { CHEMISTRY } = await import('../analysis/batterySizing.mjs');
     Object.keys(CHEMISTRY).forEach(key => assert.ok(chemistryKey(key), `${key} has no entry on the DC page`));
   },
+  async 'differentialprotection alone'() {
+    const page = await open('differentialprotection.html', { script: 'src/differentialProtection.js' });
+    const run = async () => { page.byId('diff-form').requestSubmit(); await page.wait(60); };
+    const wanted = { load: /does not trip for load current, as it should/, outside: /does not trip for an outside fault, as it should/, inrush: /does not trip for transformer inrush, as it should/, inside: /trips for an inside fault, as it should/ };
+    for (const [test, headline] of Object.entries(wanted)) {
+      page.type('test-case', test);
+      await run();
+      assert.match(page.answer().headline, headline);
+      assert.match(page.answer().badge, /Correct$/, test);
+    }
+    // An inside fault that the harmonics hold back is not a green tick.
+    page.type('second-harm-pct', '30');
+    await run();
+    assert.match(page.answer().badge, /Wrong result$/);
+    assert.match(page.answer().headline, /does not trip for an inside fault\. It should trip/);
+    page.type('second-harm-pct', '0');
+    // (13.8 / 0.48) x (100 / 3000) = 0.958. The page says so before the run.
+    page.type('voltage2-kv', '0.48');
+    page.type('ct1-ratio', '100');
+    page.type('ct2-ratio', '3000');
+    assert.match(page.text('nominal-tap'), /The tap that fits is 0\.958\. Yours is 4\.4% off/);
+    page.byId('use-tap').click();
+    assert.equal(page.byId('tap-setting').value, '0.958');
+    page.type('voltage2-kv', '');
+    assert.equal(page.byId('diff-chart').hidden, true);
+    await run();
+    assert.match(page.text('diff-form'), /Enter the voltage of this side in kV/);
+    // A bus has one voltage, so it needs none.
+    page.type('zone-type', '87B');
+    assert.equal(page.byId('voltage-rows').hidden, true);
+    await run();
+    assert.match(page.text('results'), /Bus Differential/);
+    assert.deepEqual(page.problems, []);
+  },
+  async 'differentialprotection project'() {
+    const { runDifferentialStudy } = await import('../analysis/differentialProtection.mjs');
+    const old = runDifferentialStudy({ zoneType: '87T', ct1Ratio: 600, ct2Ratio: 100, tapSetting: 6, slope1: 0.275, slope2: 0.65, minPickupPu: 0.2, breakpointPu: 3, iaA: 500, ibA: -490 });
+    delete old.correct;
+    delete old.inputs.testCase;
+    const page = await open('differentialprotection.html', {
+      script: 'src/differentialProtection.js', project: 'Core sample',
+      fill: async store => { await coreSample(store); await runShortCircuit(store); store.saveStudyResult('differentialProtection', old, store.captureStudyRunContext('differentialProtection', { inputs: old.inputs, options: old.inputs })); }
+    });
+    // An older study has no case and no voltages. Neither is made up.
+    assert.match(page.answer().badge, /Case not chosen$/);
+    assert.deepEqual([page.byId('test-case').value, page.byId('voltage1-kv').value, page.byId('slope1').value], ['', '', '27.5']);
+    page.type('test-case', 'load');
+    page.type('diff-project-item', 'comp-xfmr-101');
+    // XFMR-101 is 75 kVA, 480 to 208 V: 75,000 / (1.732 x 480) = 90.2 A and 75,000 / (1.732 x 208) = 208.2 A.
+    assert.deepEqual(['voltage1-kv', 'voltage2-kv', 'ia-amps', 'ib-amps', 'ct1-ratio'].map(id => page.byId(id).value), ['0.48', '0.208', '90.21', '-208.2', '']);
+    assert.match(page.tag('ct1-ratio'), /^Missing/);
+    page.type('test-case', 'inside');
+    assert.match(page.tag('ia-amps'), /^From Short Circuit/);
+    assert.equal(page.byId('ib-amps').value, '0');
+    page.type('test-case', 'outside');
+    // The same power on both sides: 208 / 480 of the low-side current.
+    assert.ok(Math.abs(Number(page.byId('ia-amps').value) / -Number(page.byId('ib-amps').value) - 208 / 480) < 0.001);
+    page.type('ct1-ratio', '150');
+    page.type('ct2-ratio', '300');
+    page.byId('use-tap').click();
+    page.byId('diff-form').requestSubmit();
+    await page.wait(60);
+    assert.match(page.answer().headline, /at XFMR-101, as it should/);
+    assert.deepEqual(page.store.getStudyProvenance().differentialProtection.dependencies.map(entry => entry.studyKey), ['shortCircuit']);
+    assert.equal(page.store.getStudyAssessments().differentialProtection.freshness, 'current');
+    assert.deepEqual(page.problems, []);
+  },
   async 'insulationcoordination alone'() {
     const page = await open('insulationcoordination.html');
     const run = async () => { page.byId('inscoord-form').requestSubmit(); await page.wait(60); };

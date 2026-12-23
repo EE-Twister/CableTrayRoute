@@ -12,6 +12,8 @@ import { readSketchField, sketchNode } from '../src/components/inputSketch.mjs';
 import { findLayoutProblems } from '../src/components/svgLayoutCheck.mjs';
 import * as capacitor from '../src/quality/capacitorDrawing.mjs';
 import * as dc from '../src/quality/dcDrawing.mjs';
+import { runDifferentialStudy } from '../analysis/differentialProtection.mjs';
+import { relayCurveModel } from '../src/quality/differentialChart.mjs';
 import * as emf from '../src/quality/emfDrawing.mjs';
 import * as insulation from '../src/quality/insulationDrawing.mjs';
 import { flickerCurveModel } from '../src/quality/flickerCurve.mjs';
@@ -154,5 +156,23 @@ describe('DC short circuit', () => {
     assert.match(check({ arc: true }), /\? A/);
     check({ voltage: 1500, battery: 1234.567, strings: 48, cable: 0.0123, bus: 1234.5, arc: true, gap: 2500, distance: 12345, duration: 1000000 });
     check({ ...usual, strings: 1.5, cable: -4 });
+  });
+});
+
+describe('differential protection', () => {
+  const settings = { zoneType: '87T', ct1Ratio: 300, ct2Ratio: 1000, tapSetting: 1, slope1: 0.25, slope2: 0.65, minPickupPu: 0.2, breakpointPu: 3, voltage1Kv: 13.8, voltage2Kv: 4.16 };
+  const model = given => relayCurveModel(runDifferentialStudy({ ...settings, ...given }));
+  it('keeps the test point on the chart, however large the fault', () => {
+    for (const amps of [300, 12000, 400000]) {
+      const chart = model({ iaA: amps, ibA: 0, testCase: 'inside' });
+      assert.ok(chart.points[0].x <= chart.x.max && chart.points[0].y <= chart.y.max, `${amps} A`);
+      assert.match(checkChart(chart), /Fault inside: trips/);
+    }
+  });
+  it('draws the curve with its corners, and the high-set element', () => {
+    // 0.2 pu until 0.2 / 0.25 = 0.8 pu, 0.25 x 3 = 0.75 pu at the breakpoint
+    assert.deepEqual(model({ iaA: 209, ibA: -694 }).series[0].points.slice(0, 3), [[0, 0.2], [0.8, 0.2], [3, 0.75]]);
+    assert.match(checkChart(model({ iaA: 12000, ibA: 0, unrestrainedPu: 8 })), /Always trips 8/);
+    checkChart(model({ iaA: 0, ibA: 0 }));
   });
 });

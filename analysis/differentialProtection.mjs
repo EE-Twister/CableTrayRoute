@@ -49,6 +49,21 @@ export const ZONE_TYPES = {
   '87G': { label: 'Generator Differential (87G)',   harmonicRestraint: true,  secondHarmonic: false, fifthHarmonic: true  },
 };
 
+/** The conditions a differential relay is tested with, and whether it has to trip. */
+export const TEST_CASES = Object.freeze({
+  load: { label: 'Load current through the zone', name: 'load current', trips: false },
+  outside: { label: 'Fault outside the zone', name: 'an outside fault', trips: false },
+  inrush: { label: 'Transformer inrush', name: 'transformer inrush', trips: false },
+  inside: { label: 'Fault inside the zone', name: 'an inside fault', trips: true },
+});
+
+/** Operating current at which the relay trips for a restraint current, in pu. @param {{ slope1: number, slope2: number, minPickupPu: number, breakpointPu: number }} settings @param {number} iRst */
+export function tripThreshold({ slope1, slope2, minPickupPu, breakpointPu }, iRst) {
+  return iRst < breakpointPu
+    ? Math.max(minPickupPu, slope1 * iRst)
+    : Math.max(minPickupPu, slope1 * breakpointPu) + slope2 * (iRst - breakpointPu);
+}
+
 // ---------------------------------------------------------------------------
 // Pure calculation functions
 // ---------------------------------------------------------------------------
@@ -234,13 +249,7 @@ export function evalTrip(iOp, iRst, slope1, slope2, minPickupPu, breakpointPu, h
   if (iOp < 0) throw new Error('iOp must be ≥ 0.');
   if (iRst < 0) throw new Error('iRst must be ≥ 0.');
 
-  const thresholdAtBreak = Math.max(minPickupPu, slope1 * breakpointPu);
-  let threshold;
-  if (iRst < breakpointPu) {
-    threshold = Math.max(minPickupPu, slope1 * iRst);
-  } else {
-    threshold = thresholdAtBreak + slope2 * (iRst - breakpointPu);
-  }
+  const threshold = tripThreshold({ slope1, slope2, minPickupPu, breakpointPu }, iRst);
 
   const marginPu  = threshold - iOp;          // positive → security margin; negative → into trip zone
   const marginPct = threshold > 0 ? (marginPu / threshold) * 100 : 0;
@@ -303,6 +312,7 @@ export function buildDifferentialCurve(params) {
  * @param {number}  [params.voltage1Kv=1]     Terminal 1 voltage (kV); with voltage2Kv sets the nominal tap
  * @param {number}  [params.voltage2Kv=1]     Terminal 2 voltage (kV); equal voltages for a bus zone
  * @param {number}  [params.unrestrainedPu]   Unrestrained high-set pickup (pu); optional
+ * @param {string}  [params.testCase]         Key of TEST_CASES: what the currents stand for; '' when it isn't said
  * @returns {object} Full result object suitable for persisting to studies.differentialProtection
  */
 export function runDifferentialStudy(params) {
@@ -324,6 +334,7 @@ export function runDifferentialStudy(params) {
     voltage1Kv = 1,
     voltage2Kv = 1,
     unrestrainedPu = null,
+    testCase = '',
   } = params;
 
   if (!ZONE_TYPES[zoneType]) {
@@ -397,7 +408,10 @@ export function runDifferentialStudy(params) {
       voltage1Kv,
       voltage2Kv,
       unrestrainedPu,
+      testCase,
     },
+    // Whether the relay does what it has to do in this case, or null when the case isn't known.
+    correct: TEST_CASES[testCase] ? tripResult.trip === TEST_CASES[testCase].trips : null,
     ctMismatch,
     currents,
     harmonic,
