@@ -147,7 +147,7 @@ function buildSummaryList(summary, lossContext = {}) {
       : '';
     html += `<li><strong>${escapeHtml(label)}</strong>: Load ${loadKw} kW / ${loadKvar} kvar${unserved}, Generation ${genKw} kW / ${genKvar} kvar, Loss ${loss.text} kW / ${lossKvar} kvar</li>`;
   });
-  html += '</ul>';
+  html += '</ul><p class="field-hint">Load here is what the loads draw from the network. For a motor that is more than its kW in the Load List, which is what the shaft delivers, because the motor has losses.</p>';
   if (lossWarnings.length) {
     html += '<ul class="study-warning-list">';
     lossWarnings.forEach(msg => { html += `<li>${escapeHtml(msg)}</li>`; });
@@ -348,7 +348,7 @@ function buildLoadingSection(branches, stale) {
   return '<h3>Loading of Cables and Transformers</h3>'
     + barChartHtml(loadingBarRows(branches, { stale }), { unit: '%', max: 110, ariaLabel: 'Loading of each branch in percent of its rating, worst first' })
     + '<p class="field-hint">The upright line marks 100% of the rating.'
-    + (estimated ? ' “Estimate” compares the current with the NEC table value for the size in the Cable Schedule, before any derating. It is not a verdict. Enter the ampacity on the One-Line for one.' : '')
+    + (estimated ? ' “Estimate” compares the current with the 75 °C column of NEC Table 310.16 for the size in the Cable Schedule, before any derating and before the limit of the terminals. The Cable Schedule and the Design Rule Checker apply those, so their ampacity can be lower. It is not a verdict. Enter the ampacity on the One-Line for one.' : '')
     + (unrated ? ` ${unrated} ${unrated === 1 ? 'branch has' : 'branches have'} no rating to compare with.` : '')
     + '</p>';
 }

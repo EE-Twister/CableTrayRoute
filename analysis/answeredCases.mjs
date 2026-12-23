@@ -23,7 +23,7 @@ export const symbolsOf = oneLine => (Array.isArray(oneLine?.sheets) ? oneLine.sh
 
 /** The answer without its verdict, for a table that has a column for that. @param {Answer} answer */
 export const answerInWords = answer => [
-  answer.headline, answer.worst ? `Worst item: ${[answer.worst.item, answer.worst.text].filter(Boolean).join(', ')}` : '', answer.coverage?.text || '',
+  answer.headline, answer.worst ? `${answer.worst.label || 'Worst item'}: ${[answer.worst.item, answer.worst.text].filter(Boolean).join(', ')}` : '', answer.coverage?.text || '',
 ].filter(Boolean).map(sentence).join(' ');
 
 /**

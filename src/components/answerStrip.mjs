@@ -90,7 +90,7 @@ export function answerStripHtml(answer, { heading = 'h2' } = {}) {
     ${answer.measures.length ? `<ul class="answer__measures" role="list">${answer.measures.map(measureBarHtml).join('')}</ul>` : ''}
     ${answer.worst || answer.coverage || answer.meaning ? `<dl class="answer__facts">
       ${answer.meaning ? `<div class="answer__fact answer__fact--wide"><dt>What it means</dt><dd>${escapeText(answer.meaning)}</dd></div>` : ''}
-      ${answer.worst ? `<div class="answer__fact"><dt>Worst item</dt><dd>${linked(answer.worst)}${answer.worst.text ? `, ${escapeText(answer.worst.text)}` : ''}</dd></div>` : ''}
+      ${answer.worst ? `<div class="answer__fact"><dt>${escapeText(answer.worst.label || 'Worst item')}</dt><dd>${linked(answer.worst)}${answer.worst.text ? `, ${escapeText(answer.worst.text)}` : ''}</dd></div>` : ''}
       ${coverageHtml(answer)}
     </dl>` : ''}
     ${answer.notes.map(note => `<p class="answer__note">${escapeText(note)}</p>`).join('')}

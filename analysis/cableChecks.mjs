@@ -17,6 +17,7 @@ import { runVoltageDropStudy, resolveCableStudyInputs } from './voltageDropStudy
 
 const NOT_POWER = /control|signal|instrument|comm|data|fiber/i;
 const NEAR = 0.8;
+const PATH = 'Drop with its feeder';
 /** @param {number} share */
 const statusOf = share => (share > 1 ? 'fail' : share > NEAR ? 'warn' : 'pass');
 
@@ -71,13 +72,15 @@ export function checkCables(cables, { loads = [], equipment = [], loadFlow = nul
       // The feeder uses part of what the branch may drop.
       if (drop.pathEvaluated && drop.pathTags?.length > 1 && drop.combinedLimitPct > 0) {
         const share = drop.combinedDropPct / drop.combinedLimitPct;
-        checks.push({ name: 'Drop with its feeder', value: drop.combinedDropPct, limit: drop.combinedLimitPct, unit: '%', share, status: statusOf(share), source: sources.voltage || '' });
+        checks.push({ name: PATH, value: drop.combinedDropPct, limit: drop.combinedLimitPct, unit: '%', share, status: statusOf(share), source: sources.voltage || '' });
       }
     } else {
       if (!(length > 0)) missing.push('length');
       if (!(Number(used.operating_voltage) > 0)) missing.push('voltage');
     }
-    const worst = checks.reduce((most, check) => (!most || check.share > most.share ? check : most), /** @type {CableCheck | null} */ (null));
+    // The drop with the feeder has a limit of its own, so it leads only where it is near or over it. Otherwise every row names the cable's own drop.
+    const leads = checks.some(check => check.name !== PATH && check.status !== 'pass') ? checks : checks.filter(check => check.name !== PATH || check.status !== 'pass');
+    const worst = leads.reduce((most, check) => (!most || check.share > most.share ? check : most), /** @type {CableCheck | null} */ (null));
     const found = worstStatus(checks.map(check => check.status));
     const complete = Boolean(drop?.evaluated) && checks.some(check => check.name === 'Load');
     return {
@@ -133,8 +136,17 @@ export function describeCableChecks(checked, undersized = [], noLoadFlow = '') {
   const measures = ['Load', 'Voltage drop'].flatMap(name => {
     // A control circuit leads only where it is the one near or above its limit, as on the Voltage Drop page.
     const leads = ({ cable, check }) => (check.status === 'fail' ? 4 : check.status === 'warn' ? 2 : 0) + Number(cable.power);
-    const [top] = counted.flatMap(cable => cable.checks.filter(check => check.name === name).map(check => ({ cable, check }))).sort((a, b) => leads(b) - leads(a) || b.check.share - a.check.share);
-    return top ? [{ label: name === 'Load' ? 'Highest load' : 'Highest voltage drop', value: top.check.value, unit: top.check.unit, digits: name === 'Load' ? 1 : 2, max: top.check.limit, limitName: name === 'Load' ? 'ampacity' : 'limit', item: top.cable.tag }] : [];
+    const found = counted.flatMap(cable => cable.checks.filter(check => check.name === name).map(check => ({ cable, check }))).sort((a, b) => leads(b) - leads(a) || b.check.share - a.check.share);
+    const [top] = found;
+    if (!top) return [];
+    // The other kind has a bar of its own where its figure is the higher one, so that no bar calls itself the highest wrongly.
+    const other = found.filter(entry => entry.cable.power !== top.cable.power).sort((a, b) => b.check.share - a.check.share)[0];
+    const both = other?.check.share > top.check.share;
+    const bar = (/** @type {typeof top} */ { cable, check }) => ({
+      label: `${name === 'Load' ? 'Highest load' : 'Highest drop'} ${both ? `in one ${cable.power ? 'power' : 'control'} cable` : name === 'Load' ? '' : 'in one cable'}`.trim(),
+      value: check.value, unit: check.unit, digits: name === 'Load' ? 1 : 2, max: check.limit, limitName: name === 'Load' ? 'ampacity' : 'limit', item: cable.tag,
+    });
+    return both ? [bar(top), bar(other)] : [bar(top)];
   });
   return {
     // The marked sizes keep their own reason, so they are no pass, also where the load and the length are fine.
@@ -156,6 +168,7 @@ export function describeCableChecks(checked, undersized = [], noLoadFlow = '') {
       ...(undersized.length ? [`Marked sizes: ${undersized.slice(0, 5).map(({ tag, text }) => `${tag}, ${text}`).join('; ')}${undersized.length > 5 ? `; and ${undersized.length - 5} more` : ''}.`] : []),
       ...(summed ? [`${countOf(summed, 'cables')} ${summed === 1 ? 'has' : 'have'} no load of ${summed === 1 ? 'its' : 'their'} own, so the loads fed through ${summed === 1 ? 'it' : 'them'} were added up at full load, without demand factors and spread evenly over the phases. Enter the Est Load to use another current.`] : []),
       ...(assumed ? [`${countOf(assumed, 'cables')} ${assumed === 1 ? 'has' : 'have'} an assumed length, because the ends had no coordinates. Enter the measured length.`] : []),
+      ...(done.length ? ['The ampacity here is NEC Table 310.16 corrected for the ambient and the number of conductors, and no more than the terminals allow: the 60 °C column for a circuit up to 100 A and 75 °C above that, where no terminal rating is entered (NEC 110.14(C)). Load Flow and the Design Rule Checker start from the 75 °C column, so they can show more for the same cable.'] : []),
     ],
   };
 }

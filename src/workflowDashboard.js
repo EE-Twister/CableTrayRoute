@@ -7,7 +7,6 @@ import {
 } from './workflowStatus.js';
 import { readWorkflowProject } from './workflowProject.js';
 import { openModal } from './components/modal.js';
-import { pageLabel } from './components/navRoutes.js';
 import {
   getEquipment, getLoads, getCables, getTrays, getConduits, getDuctbanks, getStudies,
   getStudyAssessments,
@@ -20,7 +19,7 @@ import {
 } from '../dataStore.mjs';
 import { getLatestRouteResults } from './savedRoutes.js';
 import { conduitsOutsideDuctbanks } from '../analysis/projectConduits.mjs';
-import { countDashboardStudies, listDashboardStudies } from './dashboardStudies.mjs';
+import { countDashboardStudies, readDashboardStudies } from './dashboardStudies.mjs';
 import { readReleaseData } from './releasePackage.mjs';
 import { buildWorkflowFlow } from '../analysis/workflowFlow.mjs';
 import { workflowFlowHtml } from './components/workflowFlow.mjs';
@@ -49,11 +48,6 @@ async function ensureReferencedProtectiveDevices() {
   return protectiveDevices;
 }
 
-// Studies listed beside the pages that hold cases (src/dashboardStudies.mjs), named as in the menu
-const OTHER_STUDIES = [
-  { key: 'demandSchedule', href: 'demandschedule.html' },
-  { key: 'trustCenter', href: 'trustcenter.html' },
-].map(study => ({ ...study, label: pageLabel(study.href) }));
 const DASHBOARD_FOCUS_KEY = 'workflowDashboardFocus';
 /** An address that ends in this opens the Design Basis form. */
 const DESIGN_BASIS_HASH = '#design-basis';
@@ -127,12 +121,6 @@ function getWorkflowMetrics() {
 function getTrayViolationsCount() {
   // Same NEC 392.22(A) judgement the Design Coach reports, so the KPI and the coach agree.
   return extractTrayFillRecs(getTrays(), getCables() || []).length;
-}
-
-function readDashboardStudies() {
-  const studies = getStudies();
-  const assessments = getStudyAssessments();
-  return listDashboardStudies(OTHER_STUDIES.map(study => ({ ...study, result: studies[study.key], assessment: assessments[study.key] })));
 }
 
 function studiesKpi() {
@@ -978,8 +966,8 @@ function renderDesignBasisReviewPanel() {
     }
   }
   const statusText = blockingCount
-    ? `${blockingCount} blocking gate(s), ${openCount} open total`
-    : (openCount ? `${openCount} open review gate(s)` : 'All gates reviewed or not currently triggered');
+    ? `Design basis: ${blockingCount === 1 ? '1 point holds' : `${blockingCount} points hold`} the project back, ${openCount} open in all`
+    : (openCount ? `Design basis: ${openCount === 1 ? '1 point' : `${openCount} points`} to review` : 'Design basis: nothing to review now. The design rules are checked on their own page.');
   const assumptions = review.assumptions.length
     ? review.assumptions.map(item => `
       <li>
@@ -1334,7 +1322,8 @@ function renderStudiesSummary(container) {
     (answers || []).forEach(answer => {
       const line = document.createElement('p');
       line.className = `dash-study-answer${answer.outdated ? ' dash-study-answer--old' : ''}`;
-      line.innerHTML = `${statusBadgeHtml(answer.status, answer.label)} <span>${esc(answer.text)}</span>`;
+      // The badge of the study says already that this answer is an old one.
+      line.innerHTML = `${answer.outdated ? '' : statusBadgeHtml(answer.status, answer.label)} <span>${esc(answer.text)}</span>`;
       li.appendChild(line);
     });
     if (state.why) {

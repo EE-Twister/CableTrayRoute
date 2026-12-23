@@ -120,11 +120,11 @@ document.addEventListener('DOMContentLoaded', () => {
     summaryEl.hidden = false;
     summaryEl.innerHTML = `<div id="voltage-drop-answer"></div>
       ${stackedBarHtml([
-        { label: 'Within the limit', count: summary.pass, status: 'pass' },
-        { label: 'Near the limit', count: summary.warn, status: 'warn' },
-        { label: 'Above the limit', count: summary.fail, status: 'fail' },
+        { label: 'Within the limit', count: summary.pass, status: lastStudyStale ? 'na' : 'pass' },
+        { label: 'Near the limit', count: summary.warn, status: lastStudyStale ? 'na' : 'warn' },
+        { label: 'Above the limit', count: summary.fail, status: lastStudyStale ? 'na' : 'fail' },
         { label: 'Not checked', count: summary.notEvaluated, status: 'na' },
-      ], { ariaLabel: 'Cables by result' })}
+      ], { ariaLabel: lastStudyStale ? 'Cables by result in the last run' : 'Cables by result' })}
       <p class="field-hint">Limit for one cable: ${esc(withUnit(limitRecord(study).value, '%'))} ${valueSourceTagHtml(limitRecord(study))}
         Currents: ${Object.entries(sourceCounts).map(([source, count]) => `${count} ${source === 'missing' ? 'missing' : `from ${esc(source)}`}`).join(', ') || 'none'}.</p>`;
     renderAnswer(document.getElementById('voltage-drop-answer'), describeStudyAnswer('voltageDropStudy', study, { assessment }), {
@@ -133,16 +133,19 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function statusClass(status) {
+    if (lastStudyStale) return '';
     if (status === 'fail') return 'row-fail';
     if (status === 'warn') return 'row-warn';
     return '';
   }
 
-  const badge = status => statusBadgeHtml(status === 'not-evaluated' ? 'na' : status, status === 'not-evaluated' ? 'Not checked' : undefined);
+  /** What stands in place of Pass or Fail on a result that no longer belongs to the project. */
+  const staleWord = () => (!lastStudyStale ? '' : savedFreshness() === 'unknown' ? 'Not confirmed' : 'Out of date');
+  const badge = status => staleWord() && status !== 'not-evaluated' ? statusBadgeHtml('na', staleWord()) : statusBadgeHtml(status === 'not-evaluated' ? 'na' : status, status === 'not-evaluated' ? 'Not checked' : undefined);
 
   function barRows(results) {
     return [
-      ...voltageDropBarRows(results),
+      ...voltageDropBarRows(results, { stale: staleWord() }),
       ...results.filter(result => !result.evaluated).map(result => ({ label: result.tag, value: null, missing: true, status: 'na', note: `Not checked: ${cableGaps(result).join(', ')}` })),
     ];
   }
@@ -168,11 +171,11 @@ document.addEventListener('DOMContentLoaded', () => {
         return `
           <tr class="${statusClass(result.combinedStatus === 'fail' ? 'fail' : result.status)}">
             <th scope="row"><a class="vd-cable-link" href="${esc(cableScheduleLink([result.tag]))}">${esc(result.tag)}</a></th>
-            <td class="status-cell status-${result.status}">${badge(result.status)}</td>
+            <td class="status-cell status-${lastStudyStale ? 'not-evaluated' : result.status}">${badge(result.status)}</td>
             <td class="num">${result.evaluated ? result.dropPct.toFixed(2) : '—'}</td>
             <td class="num">${esc(withUnit(result.limitPct ?? result.limit))}</td>
             <td>${recommendationHtml}</td>
-            <td class="status-cell status-${result.combinedStatus}">${badge(result.combinedStatus)}</td>
+            <td class="status-cell status-${lastStudyStale ? 'not-evaluated' : result.combinedStatus}">${badge(result.combinedStatus)}</td>
             <td class="num">${result.pathEvaluated ? result.combinedDropPct.toFixed(2) : '—'}</td>
             <td class="num">${result.combinedLimitPct.toFixed(1)}</td>
             <td>${result.pathTags.map(esc).join(' → ') || '—'}</td>
@@ -189,7 +192,7 @@ document.addEventListener('DOMContentLoaded', () => {
     resultsEl.innerHTML = `
       <h2 class="study-chart__title">Every cable against its limit, worst first</h2>
       ${barChartHtml(barRows(results), { unit: '%', ariaLabel: 'Voltage drop per cable against its limit' })}
-      ${statusLegendHtml(results.some(result => !result.evaluated) ? ['pass', 'warn', 'fail', 'na'] : undefined)}
+      ${lastStudyStale ? '' : statusLegendHtml(results.some(result => !result.evaluated) ? ['pass', 'warn', 'fail', 'na'] : undefined)}
       <p class="field-hint">The upright line on each bar marks the drop that cable is allowed. The table below has the details. Press a cable to open it in the Cable Schedule.</p>
       <div class="table-scroll-x">
         <table class="results-table" aria-label="Voltage drop recommendation results">
@@ -224,15 +227,16 @@ document.addEventListener('DOMContentLoaded', () => {
     lastStudy = study;
     lastStudyStale = Boolean(options.stale);
     renderSummary(study);
-    pathPanel.show(study, { components: projectComponents(), loads: getLoads() });
+    pathPanel.show(study, { components: projectComponents(), loads: getLoads(), stale: staleWord() });
     renderTable(study.results);
     [document.getElementById('voltage-path'), resultsEl].forEach(element => element.classList.toggle('is-outdated', lastStudyStale));
     const { evaluated, total } = study.summary;
-    if (options.stale) {
-      const assessment = getStudyAssessment('voltageDropStudy');
-      const { headline, why } = staleResultWords(assessment);
-      // The notice at the top of the page lists what changed. Once is enough.
-      setReadiness('warn', headline, assessment?.freshness === 'stale' ? 'The numbers here are from before the changes listed at the top of the page.' : why, 'Run the study again before you export it or use it in a report.');
+    if (options.stale && savedFreshness() !== 'current') {
+      // The notice at the top of the page says this already, with what changed.
+      if (readinessEl) readinessEl.innerHTML = '';
+    } else if (options.stale) {
+      const { headline, why } = staleResultWords(getStudyAssessment('voltageDropStudy'));
+      setReadiness('warn', headline, why, 'Run the study again before you export it or use it in a report.');
     } else if (!evaluated) {
       setReadiness('warn', 'Nothing to save yet', 'No cable has everything this study needs. The list below says what each one lacks.', study.loadFlowUse);
     } else if (study.runMetadata?.valid === true) {

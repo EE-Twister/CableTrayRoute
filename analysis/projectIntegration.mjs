@@ -11,6 +11,7 @@ import { isPowerCable, powerCablesTogether } from './cableGroupCount.mjs';
 import { cableFrom, cableRunCount } from './cableScheduleFields.mjs';
 import { motorStartStep } from './motorStartStep.mjs';
 import { siteValue } from './siteData.mjs';
+import { startingPeak, startingPeakWords } from './startingPeak.mjs';
 import { drawnFrequencyHz } from './systemFrequency.mjs';
 
 const PROJECT_META_DEFAULTS = Object.freeze({
@@ -161,14 +162,6 @@ export function largestProjectMotor(equipment = [], loads = []) {
   return candidates[0] || null;
 }
 
-function topLevelNumber(source, keys) {
-  for (const key of keys) {
-    const value = finite(source?.[key], Number.NaN);
-    if (Number.isFinite(value) && value > 0) return value;
-  }
-  return null;
-}
-
 function studyIsEligible(studyAssessments, studyKey, allowUnassessedStudies = false) {
   const assessment = studyAssessments?.[studyKey];
   if (!assessment) return allowUnassessedStudies;
@@ -197,8 +190,8 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
   const averageLoadKw = linkedLoads.reduce((sum, load) => sum + load.kw * load.demandFactor, 0);
   const motorStart = studyIsEligible(studyAssessments, 'motorStart', allowUnassessedStudies)
     && studies && typeof studies === 'object' ? studies.motorStart || {} : {};
-  const peakFromStudy = servesMotor(motorStart.controllingMotor, choice)
-    ? topLevelNumber(motorStart, ['peakLoadKw', 'startingKw', 'maximumKw', 'peakKw']) : 0;
+  const start = startingPeak(motorStart, linkedLoads, motor => servesMotor(motor, choice));
+  const peakFromStudy = start && start.peakKw > averageLoadKw ? start.peakKw : 0;
   const sizingDefaults = designBasis?.sizingDefaults || {};
   const meta = normalizeProjectMeta(projectMeta);
   const rawMeta = projectMeta && typeof projectMeta === 'object' ? projectMeta : {};
@@ -225,10 +218,11 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
   };
   return {
     inputs,
+    startingPeak: peakFromStudy ? start : null,
     bindings: {
       systemLabel: { sourcePath: meta.site ? 'projectMeta.site' : 'projectMeta.name', sourceLabel: 'Project metadata' },
       averageLoadKw: { sourcePath: 'loads', sourceLabel: choice.sourceLabel },
-      peakLoadKw: { sourcePath: peakFromStudy ? 'studyResults.motorStart' : 'loads', sourceLabel: peakFromStudy ? 'Motor Starting' : choice.sourceLabel },
+      peakLoadKw: { sourcePath: peakFromStudy ? 'studyResults.motorStart' : 'loads', sourceLabel: peakFromStudy ? 'Motor Starting' : choice.sourceLabel, ...(peakFromStudy ? { detail: startingPeakWords(start) } : {}) },
       runtimeHours: { sourcePath: 'projectMeta.batteryRuntimeHours', sourceLabel: 'Project metadata' },
       ambientTempC: { sourcePath: 'projectMeta.batteryAmbientTempC', sourceLabel: 'Project details' },
       upsPowerFactor: { sourcePath: 'designBasis.sizingDefaults.defaultPowerFactor', sourceLabel: 'Design Basis' }
@@ -304,7 +298,7 @@ export function getStudyStaleness(result, currentSnapshot) {
   const after = currentSnapshot?.sourceSnapshot?.inputs || {};
   const changedFields = [...new Set([...Object.keys(before), ...Object.keys(after)])]
     .filter(key => stableSerialize(before[key]) !== stableSerialize(after[key]));
-  return { status: 'stale', stale: true, changedFields };
+  return { status: 'stale', stale: true, changedFields, before, after, known: Boolean(previous.sourceSnapshot?.inputs) };
 }
 
 function identityToken(value) {

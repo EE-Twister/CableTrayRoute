@@ -27,14 +27,14 @@
 /**
  * @typedef {{
  *   headline: string, status?: AnswerStatus, label?: string, measures?: MeasureInput[],
- *   worst?: { item: string, text?: string, href?: string } | null, coverage?: Coverage | null,
+ *   worst?: { item: string, text?: string, href?: string, label?: string } | null, coverage?: Coverage | null,
  *   meaning?: string, next?: NextStep[], notes?: string[]
  * }} AnswerInput
  */
 /**
  * @typedef {{
  *   status: AnswerStatus, label: string, headline: string, measures: Measure[],
- *   worst: { item: string, text: string, href: string } | null, coverage: (Coverage & { text: string, complete: boolean }) | null,
+ *   worst: { item: string, text: string, href: string, label: string } | null, coverage: (Coverage & { text: string, complete: boolean }) | null,
  *   meaning: string, next: NextStep[], notes: string[],
  *   outdated: { savedAt: string, reason: string } | null
  * }} Answer
@@ -163,7 +163,7 @@ export function buildAnswer(input) {
     label: partly ? PARTLY_CHECKED : input.label || STATUS_LABELS[status],
     headline: input.headline,
     measures,
-    worst: input.worst ? { text: '', href: '', ...input.worst } : null,
+    worst: input.worst ? { text: '', href: '', label: 'Worst item', ...input.worst } : null,
     coverage,
     meaning: input.meaning || '',
     next: (input.next || []).filter(step => step?.label && (step.href || step.action)),
@@ -242,7 +242,7 @@ export function answerText(answer) {
     sentence(answer.label),
     answer.outdated ? sentence(answer.outdated.reason) : '',
     answer.outdated ? `The last run said: ${sentence(answer.headline)}` : sentence(answer.headline),
-    answer.worst ? `Worst item: ${sentence([answer.worst.item, answer.worst.text].filter(Boolean).join(', '))}` : '',
+    answer.worst ? `${answer.worst.label || 'Worst item'}: ${sentence([answer.worst.item, answer.worst.text].filter(Boolean).join(', '))}` : '',
     sentence(answer.coverage?.text || ''),
     sentence(answer.meaning),
   ].filter(Boolean).join(' ');
@@ -255,7 +255,7 @@ export function answerRows(answer) {
     ['In words', answer.headline],
     ...(answer.outdated ? [['Out of date', answer.outdated.reason]] : []),
     ...answer.measures.map(measure => [`${measure.label}${measure.item ? ` at ${measure.item}` : ''}`, [measure.valueText, measure.limitText].filter(Boolean).join(', ')]),
-    ...(answer.worst ? [['Worst item', [answer.worst.item, answer.worst.text].filter(Boolean).join(', ')]] : []),
+    ...(answer.worst ? [[answer.worst.label || 'Worst item', [answer.worst.item, answer.worst.text].filter(Boolean).join(', ')]] : []),
     ...(answer.coverage ? [['Checked', answer.coverage.text]] : []),
     ...(answer.meaning ? [['Meaning', answer.meaning]] : []),
     ...answer.notes.map(note => ['Note', note]),
