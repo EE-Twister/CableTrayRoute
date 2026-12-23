@@ -204,9 +204,10 @@ export function buildDuctbankBOM({
     warnings.push('Auto-place the conduits before relying on civil volume quantities.');
   }
   const rightPad = positiveNumber(layout.rightPad);
-  const topPad = positiveNumber(layout.topPad);
+  // Conduit positions already include the top and left clear space.
+  const bottomPad = positiveNumber(layout.bottomPad);
   const envelopeWidthIn = positioned.length ? Math.max(...positioned.map(entry=>entry.x + entry.od)) + rightPad : 0;
-  const envelopeHeightIn = positioned.length ? Math.max(...positioned.map(entry=>entry.y + entry.od)) + topPad : 0;
+  const envelopeHeightIn = positioned.length ? Math.max(...positioned.map(entry=>entry.y + entry.od)) + bottomPad : 0;
   const trenchWidthIn = envelopeWidthIn + 2 * resolved.workingClearanceIn;
   const routeDepthIn = profileReady
     ? positiveNumber(routeProfile.summary.averageCoverIn, positiveNumber(depthIn))

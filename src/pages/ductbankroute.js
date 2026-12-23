@@ -1211,7 +1211,7 @@ function autoPlaceConduits(){
  if(rows.length===0) return;
  const h=parseFloat(document.getElementById('hSpacing').value)||3;
  const v=parseFloat(document.getElementById('vSpacing').value)||4;
- const bottomPad=parseFloat(document.getElementById('bottomPad').value)||0;
+ const topPad=parseFloat(document.getElementById('topPad').value)||0;
  const leftPad=parseFloat(document.getElementById('leftPad').value)||0;
  let perRow=parseInt(document.getElementById('perRow').value);
  if(!perRow) perRow=Math.ceil(Math.sqrt(rows.length))||1;
@@ -1232,7 +1232,7 @@ function autoPlaceConduits(){
    }
  }
 
- let yCursor=bottomPad;
+ let yCursor=topPad;
  for(let r=0;r<numRows;r++){
    let xCursor=leftPad;
    for(let c=0;c<perRow;c++){

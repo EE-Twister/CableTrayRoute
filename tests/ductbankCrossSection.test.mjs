@@ -16,7 +16,7 @@ const conduits = [
   { conduit_id: 'C2', conduit_type: 'PVC Sch 40', trade_size: '4', x: 8, y: 0 }
 ];
 const diameter = 2 * conduitInnerRadius(conduits[0]);
-const noPads = { top: 0, right: 0 };
+const noPads = { top: 0, bottom: 0, right: 0 };
 
 describe('ductbank cross-section layout', () => {
   it('draws shallow cover to scale and compresses deep cover', () => {
@@ -32,7 +32,7 @@ describe('ductbank cross-section layout', () => {
 
   it('fits the bank, its clear space and any heat source beside it', () => {
     const context = crossSectionContext({ depth: 0, showContext: false });
-    const bank = crossSectionLayout({ conduits, heatSources: [], pads: { top: 1, right: 2 }, context, showFill: false });
+    const bank = crossSectionLayout({ conduits, heatSources: [], pads: { top: 5, bottom: 1, right: 2 }, context, showFill: false });
     assert.ok(Math.abs(bank.ductWidth - (8 + diameter + 2)) < 1e-9);
     assert.ok(Math.abs(bank.ductHeight - (diameter + 1)) < 1e-9);
     const source = { shape: 'Circle', width: 2, height: 6, x: 30, y: 10 };

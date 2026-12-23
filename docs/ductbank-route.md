@@ -5,6 +5,12 @@ its cross-section editor. The route model is stored with the selected ductbank
 in the project when **Save to Project** is selected and is also retained in the
 scenario's ductbank working session.
 
+## Clear space around the conduits
+
+**Top Clear**, **Bottom Clear**, **Left Clear** and **Right Clear** set the space between the edge of the bank and the
+nearest conduit on that side. They set where the conduits are placed, the size of the drawn bank, and the concrete and
+excavation quantities.
+
 ## Route stations
 
 Each station records:
