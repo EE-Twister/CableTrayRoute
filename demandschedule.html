@@ -97,9 +97,9 @@
       <details id="page-help" class="page-help" open>
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The loads and their Load Type come from the Load List. Choose NEC 220 or IEC diversity, and the occupancy for lighting.</dd></div>
-          <div><dt>What you get</dt><dd>Connected and demand load for each category and panel, and the demand for the service entrance.</dd></div>
-          <div><dt>What it means</dt><dd>The demand load is the current to size the service for. A load whose type is not recognized is taken at 100 percent, so correct its Load Type if the total looks high.</dd></div>
+          <div><dt>What to enter</dt><dd>The loads come from the Load List, or type a few here. Choose NEC 220 or IEC diversity, the occupancy for lighting and the service voltage.</dd></div>
+          <div><dt>What you get</dt><dd>The demand in kVA and amps, the next standard main, and what each kind of load adds.</dd></div>
+          <div><dt>What it means</dt><dd>The demand is what the service has to carry. A load whose type is not recognized is taken at 100 percent, so check its category if the total looks high.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
@@ -134,8 +134,17 @@
         <p><strong>Demand Profile:</strong> Select the project type before running NEC mode. Profiles that need a dedicated
         Article 220 calculation keep unsupported categories at 100% demand and show review notes instead of silently applying
         commercial/non-dwelling reductions.</p>
-        <p><strong>Override:</strong> Add a <code>necCategory</code> property to any load row to force a specific category.</p>
+        <p><strong>Wrong category?</strong> Pick another one beside the load in the result table.</p>
       </details>
+
+      <section class="field-group" aria-label="Loads">
+        <p id="load-source"></p>
+        <label hidden><input type="checkbox" id="use-typed-loads"> Use loads typed here instead</label>
+        <div id="typed-loads" hidden>
+          <p class="field-hint">For a quick sum. These loads are not stored.</p>
+          <div id="typed-loads-table" class="demand-table-box"></div>
+        </div>
+      </section>
 
       <div id="controls" class="controls-row">
         <label for="mode-select">Standard:
@@ -161,21 +170,36 @@
             <option value="hotel">Hotel / motel (20 kVA at 60%, to 100 kVA 50%, rest 35%)</option>
           </select>
         </label>
+        <label for="service-voltage">Service voltage (V):
+          <input type="number" id="service-voltage" aria-describedby="service-hint" min="1" step="1" value="480">
+        </label>
+        <label for="service-phases">Service phases:
+          <select id="service-phases"><option value="3">Three-phase</option><option value="1">Single-phase</option></select>
+        </label>
+        <span class="field-hint" id="service-hint">480 V is only a starting value. Enter yours.</span>
         <button class="btn primary-btn" id="run-btn" type="button">Run Demand Schedule</button>
         <button id="export-btn" type="button" disabled>Export CSV</button>
       </div>
 
-      <!-- Summary cards -->
-      <div id="summary" hidden role="region" aria-live="polite" aria-label="Demand schedule summary"></div>
+      <div id="demand-answer" role="region" aria-live="polite" aria-label="Demand of the service"></div>
+      <p id="typed-note" class="field-hint" hidden>These loads were typed here, so the result is not saved to the project.</p>
+      <div id="demand-chart"></div>
 
       <!-- Occupancy/profile review notes -->
       <div id="review-notes" hidden role="region" aria-live="polite" aria-label="Demand profile review notes"></div>
+
+      <details class="sizing-details" id="demand-details" hidden>
+      <summary>Every value behind this demand</summary>
+      <!-- Summary cards -->
+      <div id="summary" hidden role="region" aria-live="polite" aria-label="Demand schedule summary"></div>
 
       <!-- Per-panel service entrance breakdown -->
       <div id="source-breakdown" role="region" aria-live="polite" aria-label="Service entrance summary by panel"></div>
 
       <!-- Detailed results table -->
-      <div id="results" role="region" aria-live="polite" aria-label="Demand schedule detail table"></div>
+      <p class="field-hint">Is a load in the wrong category? Pick the right one here. It is saved with this result. To change it for good, correct its Load Type in the Load List.</p>
+      <div id="results" class="demand-table-box" role="region" aria-live="polite" aria-label="Demand schedule detail table"></div>
+      </details>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="loadlist.html" class="step-nav-prev">&#8592; Load List</a>
@@ -192,7 +216,7 @@
       <p>Click <em>Run Demand Schedule</em> to apply NEC 220 demand factors (or IEC 60439-1 diversity) to all loads in the current project's Load List.</p>
       <p><strong>How categorisation works:</strong> Each load's <em>Load Type</em> field is scanned for keywords. If a keyword matches a recognised NEC load category, the appropriate code demand factor is applied. Unrecognised types default to 100%.</p>
       <p><strong>Motors (NEC 430.24):</strong> All motor loads are taken at 100% of their FLA, and the largest motor receives an additional 25% adder.</p>
-      <p><strong>Service Entrance Summary:</strong> Totals are grouped by the <em>Source / Panel</em> field in the Load List and the demand rules are run on each panel's own loads, so each panel's coincident demand can be read directly. The panel totals can add up to more than the service total.</p>
+      <p><strong>Service Entrance Summary:</strong> Totals are grouped by the <em>Source / Panel</em> field in the Load List and the demand rules are run on each panel's own loads, so each panel's demand can be read directly. The panel totals can add up to more than the service total.</p>
       <p><strong>Export CSV:</strong> Downloads the full demand schedule as a CSV for inclusion in submittals or utility coordination packages.</p>
       <p>Use the <a href="loadlist.html">Load List</a> to set <em>Source</em>, <em>Load Type</em>, <em>kW</em>, and <em>Power Factor</em> for each load before running this study.</p>
     </div>

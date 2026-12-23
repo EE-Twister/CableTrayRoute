@@ -36,6 +36,20 @@ progress bar runs through all of it, and the button is off until the run ends. I
 and no new ratings are shown. A cable with a conductor size that can't be read is named and left without a rating. See
 [Conductor Sizes](conductor-sizes.md).
 
+## Reading the result
+
+The top of the page says whether every cable is within its limit and which one is the tightest. A bar for each cable shows its load against what it may carry, tightest first. Before **Thermal** runs, this is the quick estimate. After it, the heat between the conduits counts, and the lower of the two estimates is the limit. When the other cables already heat a conduit above the insulation's rating, the page says that no current is left for that cable.
+
+The scale over the drawing gives the colors of the heat map, with the insulation's limit marked. The drawing shows the whole bank until you zoom or move it. **Fit** goes back to the whole bank.
+
+**Complete Example** is a bank of 16 conduits and 30 cables. All of them fit but CBL29, which is over its limit on purpose.
+
+## The page and the schedules
+
+The page keeps its own copy of a ductbank. When a cable or conduit in the schedules differs from that copy, a notice names it and offers to update the page. Soil temperature, air temperature and soil resistivity come from the project's site data when they are entered there. A thermal resistivity entered for the ductbank itself goes first.
+
+**Reset Inputs** asks before it clears the page. The schedules are never changed by it.
+
 ## Bill of materials behavior
 
 When the profile is valid, the material takeoff uses its developed length and

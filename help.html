@@ -268,16 +268,16 @@
       <details class="page-help page-help--index">
         <summary>Demand Schedule</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The loads and their Load Type come from the Load List. Choose NEC 220 or IEC diversity, and the occupancy for lighting.</dd></div>
-          <div><dt>What you get</dt><dd>Connected and demand load for each category and panel, and the demand for the service entrance.</dd></div>
-          <div><dt>What it means</dt><dd>The demand load is the current to size the service for. A load whose type is not recognized is taken at 100 percent, so correct its Load Type if the total looks high.</dd></div>
+          <div><dt>What to enter</dt><dd>The loads come from the Load List, or type a few here. Choose NEC 220 or IEC diversity, the occupancy for lighting and the service voltage.</dd></div>
+          <div><dt>What you get</dt><dd>The demand in kVA and amps, the next standard main, and what each kind of load adds.</dd></div>
+          <div><dt>What it means</dt><dd>The demand is what the service has to carry. A load whose type is not recognized is taken at 100 percent, so check its category if the total looks high.</dd></div>
         </dl>
         <p><a href="demandschedule.html">Open Demand Schedule</a></p>
       </details>
       <details class="page-help page-help--index">
         <summary>Bus Duct Sizing</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Load current, run length, conductor, voltage, orientation, ambient temperature, stacked runs, fault current and support span.</dd></div>
+          <div><dt>What to enter</dt><dd>Load current and power factor, run length, conductor, voltage, orientation, ambient temperature, stacked runs, and the fault current with the support span if you know them.</dd></div>
           <div><dt>What you get</dt><dd>The standard busway rating to order, the voltage drop and the longest support span at the fault current.</dd></div>
           <div><dt>What it means</dt><dd>The rating after all reductions must be at least the load current. The span check protects the bars from the fault forces: put supports closer if it fails.</dd></div>
         </dl>
@@ -286,9 +286,9 @@
       <details class="page-help page-help--index">
         <summary>Sustainability Footprint</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The grid region or your own factor, the project life and the conductor losses. Materials come from the schedules.</dd></div>
-          <div><dt>What you get</dt><dd>Carbon from materials and carbon from losses over the project life, by category.</dd></div>
-          <div><dt>What it means</dt><dd>Losses usually outweigh materials over a long life, which can justify a larger conductor. Items with no factor are skipped and listed, so the total is a lower limit.</dd></div>
+          <div><dt>What to enter</dt><dd>The grid region or your own factor, the project life and the losses. Cables, trays and conduits come from the schedules, or type a few items here.</dd></div>
+          <div><dt>What you get</dt><dd>The carbon in the materials and in the losses over the project life, split by kind, beside another design if you want one.</dd></div>
+          <div><dt>What it means</dt><dd>The largest part of the bar is the part worth working on. Rows without a length or size are listed and not counted, and neither is equipment, so the total is a lower bound.</dd></div>
         </dl>
         <p><a href="sustainability.html">Open Sustainability Footprint</a></p>
       </details>
@@ -314,8 +314,8 @@
         <summary>Heat Trace Sizing</summary>
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>Pipe size, insulation, lowest ambient temperature, wind, the temperature to maintain, supply voltage and circuit length.</dd></div>
-          <div><dt>What you get</dt><dd>Heat loss per foot, the cable rating needed, the circuit load and a bill of materials.</dd></div>
-          <div><dt>What it means</dt><dd>The cable’s output at the maintain temperature must be at least the heat loss with margin. If the circuit is too long for its breaker, split it.</dd></div>
+          <div><dt>What you get</dt><dd>The heat trace to use with its watts and amps, the heat lost against the heat installed, and a bill of materials.</dd></div>
+          <div><dt>What it means</dt><dd>The heat installed must be at least the heat lost with your margin. If the circuit is too long for its limit, split it. A branch can be sent to the Load List.</dd></div>
         </dl>
         <p><a href="heattracesizing.html">Open Heat Trace Sizing</a></p>
       </details>
@@ -351,15 +351,15 @@
         <summary>International Cable Sizing</summary>
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>The standard, how the cable is installed, conductor, insulation, design current, ambient temperature and number of grouped circuits.</dd></div>
-          <div><dt>What you get</dt><dd>The smallest size that carries the current, or a check of the size you give.</dd></div>
-          <div><dt>What it means</dt><dd>The ampacity after the temperature and grouping factors must be at least the design current. Voltage drop, fault rating and the protective device are separate checks.</dd></div>
+          <div><dt>What you get</dt><dd>The smallest size that carries the current, or a check of the size you give, beside the sizes next to it.</dd></div>
+          <div><dt>What it means</dt><dd>What the cable carries after the temperature and grouping factors must be at least the design current. Voltage drop, fault rating and the protective device are separate checks.</dd></div>
         </dl>
         <p><a href="intlCableSize.html">Open International Cable Sizing</a></p>
       </details>
       <details class="page-help page-help--index">
         <summary>IEC 60287 Ampacity</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Conductor size, insulation, sheath and armor, how it is installed, burial depth, soil resistivity and ambient temperature.</dd></div>
+          <div><dt>What to enter</dt><dd>Conductor size, insulation, sheath and armor, how it is installed, burial depth, soil resistivity and ambient temperature. Add the load current to compare.</dd></div>
           <div><dt>What you get</dt><dd>The steady current that brings the conductor to its limit, with the losses and each thermal resistance.</dd></div>
           <div><dt>What it means</dt><dd>The load current must stay below the rating. In the ground, soil resistivity changes the answer most, so use a measured or a dry-season value.</dd></div>
         </dl>
@@ -368,9 +368,9 @@
       <details class="page-help page-help--index">
         <summary>Cable Thermal Environment</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>One cable, the air and soil conditions, and the installations to compare: tray, conduit, duct bank or direct burial.</dd></div>
-          <div><dt>What you get</dt><dd>Ampacity for each installation, with the steps that reduce it, and the conductor temperature through a day.</dd></div>
-          <div><dt>What it means</dt><dd>The largest step down is the limiting factor to work on. A negative margin means that the design current is more than that installation can carry.</dd></div>
+          <div><dt>What to enter</dt><dd>One cable and its load, the air and soil conditions, and the installations to compare: tray, conduit, duct bank or direct burial.</dd></div>
+          <div><dt>What you get</dt><dd>What the cable can carry in each installation against the load, the steps that reduce it, and the conductor temperature through a day.</dd></div>
+          <div><dt>What it means</dt><dd>Choose the installation you plan and the answer is about that one. When it is too small, work on the step that takes the most off.</dd></div>
         </dl>
         <p><a href="cablethermalenv.html">Open Cable Thermal Environment</a></p>
       </details>
@@ -378,8 +378,8 @@
         <summary>Direct Burial Circuits</summary>
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>Current per circuit, soil resistivity and temperature, cover, and the conductor sizes and spacings to try.</dd></div>
-          <div><dt>What you get</dt><dd>How many circuits fit side by side for each size and spacing, with trench width and cost per foot.</dd></div>
-          <div><dt>What it means</dt><dd>The marked row is the lowest installed cost that carries the current in the hottest position. A higher soil resistivity reduces the number of circuits quickly.</dd></div>
+          <div><dt>What you get</dt><dd>What to lay: conductor size, circuits and the distance between them, with the trench drawn to scale and the cost per foot.</dd></div>
+          <div><dt>What it means</dt><dd>The marked option is the cheapest one that carries the current in the hottest position. A higher soil resistivity reduces the number of circuits quickly.</dd></div>
         </dl>
         <p><a href="directburial.html">Open Direct Burial Circuits</a></p>
       </details>
@@ -415,7 +415,7 @@
         <summary>Ductbank</summary>
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>Cover depth, concrete, soil and earth temperature, the conduits by row and column, and the cable with its current in each conduit.</dd></div>
-          <div><dt>What you get</dt><dd>Conduit fill, conductor temperature, and the ampacity of each cable with all of them loaded.</dd></div>
+          <div><dt>What you get</dt><dd>Whether every cable fits its limit and which one is closest, with conduit fill, temperatures and a heat map.</dd></div>
           <div><dt>What it means</dt><dd>A cable passes when its current is below its ampacity in this bank. The center conduits run hottest, so move the heaviest cables outward before you increase a size.</dd></div>
         </dl>
         <p><a href="ductbankroute.html">Open Ductbank</a></p>

@@ -552,6 +552,8 @@ test.describe('Demand Schedule', () => {
     await page.locator('#profile-select').selectOption('dwelling');
     await page.click('#run-btn');
 
+    await expect(page.locator('#demand-answer .answer__headline')).toContainText('The demand is');
+    await page.locator('#demand-details > summary').click();
     await expect(page.locator('#summary')).toBeVisible();
     await expect(page.locator('#summary')).toContainText('Dwelling Unit');
     await expect(page.locator('#review-notes')).toBeVisible();
@@ -589,6 +591,7 @@ test.describe('Battery / UPS Sizing', () => {
   });
 
   test('reloads saved rack layout result without persisted SVG markup', async ({ page }) => {
+    await page.locator('#rack-layout-inputs > summary').click();
     await page.fill('#rack-cell-capacity-ah', '500');
     await page.locator('#battery-form').evaluate(form => form.requestSubmit());
     await expect(page.locator('#battery-rack-top-svg')).toBeVisible();

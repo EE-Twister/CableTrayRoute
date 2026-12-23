@@ -664,6 +664,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     standaloneInputs: ['Manual demand rows, diversity factors, load classes, and imported load schedules.'],
     projectInputs: [loads, equipment, panels, studyProvenance, designBasis],
     outputs: [
+      output('studyResults.demandSchedule', 'study-result', 'Saved demand of the service by category and panel, with the options and service voltage it was run with.', ['projectreport.html']),
       exportOnly('Demand schedule summaries and load aggregation exports.', ['loadFlow.html', 'generatorsizing.html', 'projectreport.html'])
     ],
     readiness: ready('Ready when load rows have demand values and aggregation factors.', ['No load rows, missing demand values, or invalid demand factors.']),
@@ -672,8 +673,9 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'intlCableSize.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['International cable sizing inputs, installation conditions, conductor material, and standards selections.'],
-    projectInputs: [siteData, cables, loads, designBasis],
+    projectInputs: [siteData, cables, loads, designBasis, ...optionalUnless(sharedValueInputs, [cables, loads, designBasis])],
     outputs: [
+      output('cableSchedule', 'schedule', 'Conductor size and material that the user ticked for the picked cable.', ['cableschedule.html', 'voltagedropstudy.html']),
       exportOnly('International cable sizing recommendations and reports.', ['cableschedule.html', 'projectreport.html'])
     ],
     readiness: ready('Ready when load current, installation method, conductor material, and voltage are valid.', ['Missing load current, unsupported installation method, or invalid conductor settings.']),
@@ -699,7 +701,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'cablethermalenv.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Cable construction, ambient conditions, grouping, installation type, and optional load profile inputs.'],
-    projectInputs: [siteData, designBasis, approvals],
+    projectInputs: [siteData, cables, designBasis, approvals, ...optionalUnless(sharedValueInputs, [cables, designBasis])],
     outputs: [
       output('studyResults.cableThermalEnvironment', 'study-result', 'Saved unified cable thermal environment comparison and load-profile result.', ['designcoach.html', 'projectreport.html']),
       studyApprovalOutput,
@@ -711,8 +713,9 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'directburial.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Required circuit current, cover depth, soil thermal resistivity and temperature, conductor material and arrangement, candidate sizes and circuit spacings, and cost allowances.'],
-    projectInputs: [siteData],
+    projectInputs: [siteData, cables, ...optionalUnless(sharedValueInputs, [cables])],
     outputs: [
+      output('cableSchedule', 'schedule', 'Conductor size and material that the user ticked for the picked cable.', ['cableschedule.html', 'voltagedropstudy.html']),
       exportOnly('Direct-burial size, spacing, circuit-count and cost comparison CSV.', ['projectreport.html'])
     ],
     readiness: ready('Ready when required current, cover depth, and soil properties are valid and at least one conductor size and spacing is selected.', ['Missing or non-positive current, cover, or soil resistivity, or no candidate sizes or spacings.']),
@@ -1168,6 +1171,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     outputs: [
       output('studyResults.heatTraceSizing', 'study-result', 'Saved heat trace sizing active result.', ['projectreport.html']),
       output('studyResults.heatTraceSizingCircuits', 'study-result', 'Saved heat trace circuit case schedule.', ['projectreport.html']),
+      output('loadList', 'schedule', 'A load for each branch that the user sends to the Load List.', ['demandschedule.html', 'panelschedule.html', 'generatorsizing.html']),
       studyApprovalOutput,
       exportOnly('Heat trace calculation reports and circuit exports.', ['projectreport.html'])
     ],
