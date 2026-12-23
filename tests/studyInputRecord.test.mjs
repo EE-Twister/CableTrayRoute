@@ -92,7 +92,7 @@ test('a study is left alone by data it does not read', () => {
   assert.equal(assess('shortCircuit', project(), edited(p => { p.equipment[0].cyberZone = 'DMZ'; })).freshness, 'current');
   assert.deepEqual(wordsFor('cyberCompliance', p => { p.equipment[0].cyberZone = 'DMZ'; }), ['MCC-101 cyber zone was blank and is now DMZ.']);
   assert.equal(assess('batterySizing', project(), edited(p => { p.projectMeta.maxAmbientTempC = 50; })).freshness, 'current');
-  assert.deepEqual(wordsFor('generatorSizing', p => { p.projectMeta.maxAmbientTempC = 50; }), ['The highest ambient temperature in the project details went from 40 to 50 °C.']);
+  assert.deepEqual(wordsFor('generatorSizing', p => { p.projectMeta.maxAmbientTempC = 50; }), ['The highest ambient in the site data went from 40 to 50 °C.']);
 });
 
 test('names each change in words', () => {

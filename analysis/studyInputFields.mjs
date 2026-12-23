@@ -83,8 +83,9 @@ export const STUDY_INPUTS = /** @type {Record<string, InputPart[]>} */ (Object.f
   bessHazard: ['equipment', 'projectMeta'],
   cyberCompliance: ['equipment', 'equipmentCyber', 'panels', 'oneLine'],
   sustainabilityFootprint: ['cables', 'trays', 'conduits', 'ductbanks'],
-  iec60287: [...SCHEDULED_LOAD, 'trays', 'conduits', 'ductbanks', 'designBasis', 'projectMeta'],
-  windLoad: ['equipment', 'trays', 'projectMeta'],
+  // The One-Line gives the voltage to ground, and the frequency when the site data has none
+  iec60287: [...SCHEDULED_LOAD, 'oneLine', 'trays', 'conduits', 'ductbanks', 'designBasis', 'projectMeta'],
+  windLoad: ['cables', 'equipment', 'trays', 'projectMeta'],
   seismicBracing: ['cables', 'trays'],
   supportSpan: ['cables', 'trays'],
   structuralCombinations: ['cables', 'trays'],
