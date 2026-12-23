@@ -9,8 +9,8 @@
   ],
   "cables": [
     { "id": "HT-PWR-01", "tag": "HT-PWR-01", "from": "PANEL-HT", "to": "CTRL-HT-1", "operating_voltage": 120, "phases": 1, "est_load": 8.3, "conductors": 2, "cable_type": "Power", "conductor_size": "#12 AWG", "insulation_type": "XHHW-2", "voltage_rating": "600V", "length": 25, "route_preference": "CONDUIT-HT-01", "conductor_material": "CU" },
-    { "id": "HT-PWR-02", "tag": "HT-PWR-02", "from": "CTRL-HT-1", "to": "PIPE-RUN-2", "operating_voltage": 120, "phases": 1, "est_load": 4.2, "conductors": 2, "cable_type": "Power", "conductor_size": "#10 AWG", "insulation_type": "XHHW-2", "voltage_rating": "600V", "length": 200, "route_preference": "CONDUIT-HT-01", "conductor_material": "CU" },
-    { "id": "HT-PWR-03", "tag": "HT-PWR-03", "from": "CTRL-HT-1", "to": "PIPE-RUN-1", "operating_voltage": 120, "phases": 1, "est_load": 4.2, "conductors": 2, "cable_type": "Power", "conductor_size": "#12 AWG", "insulation_type": "XHHW-2", "voltage_rating": "600V", "length": 5, "route_preference": "CONDUIT-HT-01", "conductor_material": "CU" }
+    { "id": "HT-PWR-02", "tag": "HT-PWR-02", "from": "CTRL-HT-1", "to": "PIPE-RUN-2", "operating_voltage": 120, "phases": 1, "conductors": 2, "cable_type": "Power", "conductor_size": "#10 AWG", "insulation_type": "XHHW-2", "voltage_rating": "600V", "length": 200, "route_preference": "CONDUIT-HT-01", "conductor_material": "CU" },
+    { "id": "HT-PWR-03", "tag": "HT-PWR-03", "from": "CTRL-HT-1", "to": "PIPE-RUN-1", "operating_voltage": 120, "phases": 1, "conductors": 2, "cable_type": "Power", "conductor_size": "#12 AWG", "insulation_type": "XHHW-2", "voltage_rating": "600V", "length": 5, "route_preference": "CONDUIT-HT-01", "conductor_material": "CU" }
   ],
   "raceways": {
     "trays": [],
