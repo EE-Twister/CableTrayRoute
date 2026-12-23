@@ -146,6 +146,13 @@ document.addEventListener('DOMContentLoaded', () => {
   function runStudy() {
     clearFieldMessages(document.getElementById('main-content') || document);
     const typed = usesTyped();
+    const wrong = (typed && typedLoads.wrong())
+      || (voltageEl?.value.trim() && !(Number(voltageEl.value) > 0) ? [voltageEl, 'The service voltage must be more than 0, or blank to leave the amps out.'] : null);
+    if (wrong) {
+      clearEphemeralResult();
+      showFieldMessage(wrong[0], wrong[1], { focus: true });
+      return;
+    }
     const loads = readLoads();
     if (!loads.length) {
       clearEphemeralResult();
