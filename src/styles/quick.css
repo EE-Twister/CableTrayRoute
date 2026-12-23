@@ -6,6 +6,7 @@
 
 .quick-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
 .quick-head__label { margin: 0; }
+[data-page-view].quick-view-hidden { display: none; }
 .quick-head__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .quick-layout { display: grid; gap: 1rem 2rem; grid-template-columns: minmax(0, 1fr); }
 .quick-layout > * { min-width: 0; }

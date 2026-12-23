@@ -840,7 +840,7 @@ test.describe('Procurement route quantity basis', () => {
     await expect(page.locator('#routeQuantitySection')).toBeVisible();
     await expect(page.locator('#routeQuantityStatus')).toContainText('160.0 ft of cable runs');
     await expect(page.locator('#routeQuantityStatus')).toContainText('80.0 ft of tray');
-    await expect(page.locator('#routeQuantityStatus')).toContainText(/signature [0-9a-f]{8}/);
+    await expect(page.locator('#routeQuantityStatus')).toContainText(/Check number [0-9a-f]{8}/);
     await expect(page.locator('#routeQuantityTable tbody tr')).toHaveCount(3);
   });
 });

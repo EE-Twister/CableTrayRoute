@@ -8,21 +8,44 @@ import { channelTrayAllowableArea, isChannelTrayConstruction, normalizeTrayConst
 // They are compared at the figure for more than one cable, since the router fills a tray
 // with as many as fit. Unknown construction is treated as ladder, the larger allowance, so
 // only unambiguous cases are flagged.
+function trayNecAllowance(tray) {
+    const width = parseFloat(tray?.width) || 0;
+    const construction = normalizeTrayConstruction(tray?.tray_type ?? tray?.trayType) || 'ladder';
+    const channel = isChannelTrayConstruction(construction);
+    return {
+        necArea: channel ? channelTrayAllowableArea(width, construction, 2) : table39222AllowableArea(width, construction),
+        construction,
+        table: !channel ? '392.22(A)(1)' : construction === 'solid-channel' ? '392.22(A)(6)' : '392.22(A)(5)'
+    };
+}
+
 export function getTrayNecAdvisories(trays = [], fillLimitPercent = 40) {
     const fillLimit = parseFloat(fillLimitPercent) / 100;
     const advisories = [];
     for (const tray of trays) {
         const width = parseFloat(tray?.width) || 0;
         const planningArea = width * (parseFloat(tray?.height) || 0) * fillLimit;
-        const construction = normalizeTrayConstruction(tray?.tray_type ?? tray?.trayType) || 'ladder';
-        const channel = isChannelTrayConstruction(construction);
-        const necArea = channel ? channelTrayAllowableArea(width, construction, 2) : table39222AllowableArea(width, construction);
-        const table = !channel ? '392.22(A)(1)' : construction === 'solid-channel' ? '392.22(A)(6)' : '392.22(A)(5)';
+        const { necArea, construction, table } = trayNecAllowance(tray);
         if (necArea && planningArea > necArea + 1e-9) {
             advisories.push({ tray_id: tray.tray_id, planningArea, necArea, construction, table });
         }
     }
     return advisories;
+}
+
+/**
+ * The cable area in each tray after a run against its NEC table area, fullest first. The router's own limit is a share
+ * of the cross-section, so a tray can have room under it and still hold more than the table allows.
+ * @param {any[]} rows the use of each raceway after the run, with `used_in2` @param {any[]} trays
+ */
+export function getTrayNecUse(rows = [], trays = []) {
+    const byId = new Map(trays.filter(tray => (tray?.raceway_type || 'tray') === 'tray').map(tray => [String(tray.tray_id), tray]));
+    return rows.flatMap(row => {
+        const tray = byId.get(String(row?.tray_id));
+        const used = parseFloat(row?.used_in2);
+        const { necArea, table } = tray ? trayNecAllowance(tray) : { necArea: null, table: '' };
+        return necArea && Number.isFinite(used) ? [{ tray_id: row.tray_id, used, necArea, table, share: (used / necArea) * 100 }] : [];
+    }).sort((a, b) => b.share - a.share);
 }
 
 /** The readiness warning for those trays: one line, or none. */

@@ -614,3 +614,17 @@ describe('STANDARD_REEL_SIZES', () => {
     }
   });
 });
+
+// A route of 102 ft against 1,200 ft in the Cable Schedule: the order took the route and said nothing.
+{
+  const { lengthGaps, lengthsDisagree } = await import('../analysis/cableLengthGap.mjs');
+  const { lengthGapText } = await import('../src/procurement/panels.js');
+  const cables = [{ tag: 'CBL-MCC-PMP-101', length: 1200 }, { tag: 'C-2', length: 100 }, { tag: 'C-3' }];
+  const routes = [{ cable: 'C-2', total_length: '104' }, { cable: 'cbl-mcc-pmp-101', total_length: '102' }, { cable: 'C-3', total_length: '50' }];
+  const gaps = lengthGaps(routes, cables);
+  assert.deepEqual(gaps, [{ tag: 'cbl-mcc-pmp-101', routedFt: 102, scheduledFt: 1200 }]);
+  assert.match(lengthGapText(gaps, 'routes'), /1 cable has two different lengths: cbl-mcc-pmp-101 is 1,200 ft in the Cable Schedule and 102 ft on its route\. This order takes the route\./);
+  assert.equal(lengthGapText(gaps, 'typed'), '');
+  // 5 ft and 10% both have to be passed: 100 to 104 and 20 to 25 ft are close enough, 100 to 111 ft isn't.
+  assert.deepEqual([[104, 100], [25, 20], [111, 100], [null, 100]].map(([route, schedule]) => lengthsDisagree(route, schedule)), [false, false, true, false]);
+}

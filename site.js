@@ -31,7 +31,8 @@ import {
   getDesignBasis,
   getItem,
   removeItem,
-  applyRemoteSnapshot
+  applyRemoteSnapshot,
+  hasNamedProjectContext
 } from "./dataStore.mjs";
 import { getPageStudyOutputKey } from "./src/pageContractReadiness.js";
 import { initStudyLifecycle } from "./src/components/studyLifecycle.js";
@@ -1891,11 +1892,13 @@ function initWorkflowStepNav(){
   function syncStatus(){
     const context=getWorkflowPageModeContext(page);
     if(!context) return;
-    const tone=context.project.tone||'neutral';
-    status.className=`workflow-step-nav-status is-${tone}`;
-    statusText.textContent=context.project.status;
-    status.setAttribute('aria-label',`Project status: ${context.project.status}`);
-    status.title=context.project.detail;
+    // With no project nothing is missing: the page is used as a one-off.
+    const shown=hasNamedProjectContext()||context.project.tone==='ready'?context.project
+      :{tone:'neutral',status:'No project open',detail:'This page works on its own. Open a project to follow the workflow.'};
+    status.className=`workflow-step-nav-status is-${shown.tone||'neutral'}`;
+    statusText.textContent=shown.status;
+    status.setAttribute('aria-label',`Project status: ${shown.status}`);
+    status.title=shown.detail;
   }
 
   const links=document.createElement('div');

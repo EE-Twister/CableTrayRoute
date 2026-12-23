@@ -190,7 +190,9 @@ body.dark-mode .toast { background: var(--secondary-color); color: var(--text-co
     align-items: center;
     justify-content: center;
     font-size: 0.8rem;
-    color: var(--color-tooltip-text);
+    /* Read on the empty track and on the filled bar alike. */
+    color: var(--color-text);
+    text-shadow: 0 0 2px var(--color-surface), 0 0 3px var(--color-surface), 0 0 4px var(--color-surface);
     pointer-events: none;
 }
 

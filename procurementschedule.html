@@ -136,6 +136,7 @@
             <label><input type="radio" name="lengthBasis" value="typed"> Typed here</label>
           </div>
           <div id="routeAge" hidden></div>
+          <p id="lengthGap" class="route-age route-age--changed" role="note" hidden></p>
           <div id="typedCutsPanel" hidden>
             <table id="typedCuts" class="result-table">
               <caption class="visually-hidden">Cuts to order</caption>
@@ -192,7 +193,7 @@
       <section id="routeQuantitySection" hidden aria-labelledby="routeQuantityTitle">
         <h2 id="routeQuantityTitle">Route Quantity Basis</h2>
         <p id="routeQuantityStatus" role="status"></p>
-        <p class="field-hint">Installed raceways are counted once by schedule identity even when multiple cables share them. Cable footage retains physical-run multiplicity.</p>
+        <p class="field-hint">A raceway is counted once, also when several cables share it. A cable with parallel runs counts each run.</p>
         <details>
           <summary>Quantity ledger</summary>
           <table id="routeQuantityTable" class="result-table" aria-label="Procurement route quantity ledger">

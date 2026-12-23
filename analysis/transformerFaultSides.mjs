@@ -103,7 +103,7 @@ export function splitAtWindings(comps, { windingKVs, isSource, tagOf }) {
 }
 
 const SIDE_FIELDS = [
-  'method', 'prefaultKV', 'threePhaseKA', 'lineToGroundKA', 'lineToLineKA', 'doubleLineGroundKA', 'asymKA',
+  'method', 'prefaultKV', 'threePhaseKA', 'lineToGroundKA', 'lineToLineKA', 'doubleLineGroundKA', 'asymKA', 'asymXR',
   'cFactor', 'kappa', 'mu', 'ip', 'Ib', 'Ith', 'validity', 'calculationStatus', 'requiredInputs', 'warnings'
 ];
 
@@ -124,6 +124,7 @@ export function windingResult(winding, result, tag) {
   return {
     side: winding.side,
     port: winding.port,
+    ...(result.impedanceProvenance?.zeroSequence?.solver === 'positive-sequence-assumed' ? { groundFaultAssumed: result.impedanceProvenance.zeroSequence.reason || true } : {}),
     ...Object.fromEntries(SIDE_FIELDS.filter(field => result[field] !== undefined).map(field => [field, result[field]]))
   };
 }

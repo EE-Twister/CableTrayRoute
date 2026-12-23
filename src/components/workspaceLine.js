@@ -204,7 +204,8 @@ function actionButton(action, on) {
 function drawLine(line, now) {
   const row = document.createElement('div');
   row.dataset.workspaceLine = line.kind;
-  row.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;margin:.5rem 0';
+  // Work of another day stands in a quiet box of its own, apart from the page of the project that is open.
+  row.style.cssText = `${line.kind === 'kept' ? 'padding:.5rem .75rem;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);font-size:.875rem;' : ''}display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;margin:.5rem 0`;
   const text = document.createElement('span');
   text.setAttribute('role', 'status');
   text.setAttribute('aria-live', 'polite');

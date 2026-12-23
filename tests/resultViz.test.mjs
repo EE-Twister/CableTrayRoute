@@ -5,6 +5,7 @@ import {
   barChartHtml,
   nextStandardAicKa,
   ppeCategoryForEnergy,
+  shareReason,
   shortCircuitBarRows,
   statusBadgeHtml,
   voltageDropBarRows,
@@ -199,3 +200,17 @@ assert.deepStrictEqual([partly.pass, partly.warn, partly.fail, partly.na], [7, 0
 const blank = summarizeStatusColumn([...Array(4).fill(['x', 'Pass']), ['y', '—']]);
 assert.deepStrictEqual([blank.pass, blank.na], [4, 1], 'a row with no verdict is counted too');
 console.log('autoSummary tests passed');
+
+{
+  // One reason that covers every bar is said once, above the chart, and the bars keep their sizes and rating lines.
+  const outOfDate = () => ({ ready: false, badge: 'Out of date', reason: 'Out of date. Run the study again.' });
+  const rows = arcFlashBarRows([['a', { equipmentTag: 'A', incidentEnergy: 4 }], ['b', { equipmentTag: 'B', incidentEnergy: 9 }]], { readiness: outOfDate });
+  const shown = shareReason(rows);
+  assert.equal(shown.why, 'Out of date. Run the study again.');
+  assert.deepEqual(shown.rows.map(row => row.value), rows.map(row => row.value));
+  assert.doesNotMatch(barChartHtml(shown.rows, { unit: 'cal/cm²', ariaLabel: 'x' }), /Out of date/);
+  // Bars that lack a verdict for different reasons keep their own.
+  const mixed = arcFlashBarRows([['a', { incidentEnergy: 4 }], ['b', { incidentEnergy: 9 }]], { readiness: (id, result) => ({ ...outOfDate(), reason: `Reason ${result.incidentEnergy}` }) });
+  assert.equal(shareReason(mixed).why, '');
+  assert.equal(shareReason(mixed).rows, mixed);
+}

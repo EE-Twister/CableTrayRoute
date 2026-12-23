@@ -88,7 +88,8 @@ await runPageCases(import.meta.url, {
     const choice = byId('panel-select').querySelectorAll('option').find(option => /^LP-102/.test(text(option)));
     page.type('panel-select', choice.value);
     assert.equal(JSON.stringify([store.getPanels(), store.getLoads()]), before, 'and neither does choosing another panel');
-    assert.match(text(byId('panel-answer')), /No load yet ?LP-102 has no load/);
+    assert.match(text(byId('panel-answer')), /Loads to place ?LP-102 feeds 3 loads in the Load List, and none is on a circuit here yet/);
+    assert.match(text(byId('panel-answer')), /The Load List names a circuit for them: LTG-102 on 3, REC-102 on 5/);
     assert.match(text(byId('panel-answer')), /LTG-102, REC-102, DOOR-101 are fed from this panel in the Load List/);
     assert.match(text(byId('panel-validation-hints')), /2 values still needed: main rating, short-circuit rating\./, 'Fed From comes from the One-Line');
     document.querySelector('[data-answer-action="place"]').click();
@@ -433,6 +434,21 @@ await runPageCases(import.meta.url, {
     byId('list-change-notice').querySelector('button').click();
     assert.equal(byId('list-change-notice').hidden, true);
     assert.match(text(byId('equipment-arrangement-canvas')), /4 ft, Condition 1/);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'equipment arrangements with sizes that nobody entered'() {
+    const page = await openOnSample({ html: 'equipmentarrangements.html', scripts: ['src/equipmentarrangements.js'], change: store => {
+      store.setItem('equipmentArrangements', [{ id: 'a1', name: 'Room', room: { width: 40, depth: 30, height: 12, walls: { north: 'Gypsum', south: 'Gypsum', east: 'Gypsum', west: 'Gypsum' }, interiorWalls: [], doorways: [] },
+        equipment: [{ id: 'e1', name: 'SWBD-101', listTag: 'SWBD-101', width: 4, depth: 2, height: 7, voltage: '480V', facing: 'south', x: 10, y: 0 }] }]);
+    } });
+    const { byId } = page;
+    await page.wait(30);
+    const answer = text(byId('arrangement-answer'));
+    assert.match(answer, /Sizes are assumed ?The clear space fits as drawn, but its size is assumed and no door is drawn/);
+    assert.match(answer, /SWBD-101 at 4 x 2 ft: the Equipment List has no width or depth for it/);
+    // It stands on the north wall, so that is the elevation to show first.
+    assert.equal(byId('elevation-wall').value, 'north');
     assert.deepEqual(page.problems, []);
   },
 
