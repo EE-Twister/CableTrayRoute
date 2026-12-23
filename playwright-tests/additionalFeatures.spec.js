@@ -703,6 +703,35 @@ test.describe('Spool Sheets', () => {
     await expect(page.locator('#spoolInspector')).toContainText('TRAY');
   });
 
+  test('sheets generated straight after a setting change use it and stay on the page', async ({ page }) => {
+    await page.evaluate(() => {
+      const trays = [
+        { tray_id: 'TRAY-A', start_x: 0, start_y: 0, start_z: 12, end_x: 24, end_y: 0, end_z: 12, inside_width: 24 },
+      ];
+      localStorage.setItem('CTR_PROJECT_V1', JSON.stringify({ name: 'Spool E2E', trays, settings: { units: 'imperial', theme: 'system' } }));
+      localStorage.setItem('base:traySchedule', JSON.stringify(trays));
+    });
+    await page.goto(staticSite.url('spoolsheets.html?e2e=1'));
+    await page.waitForLoadState('networkidle');
+    await dismissOnboarding(page);
+
+    await page.click('#generateBtn');
+    const row = page.locator('[data-spool-row="SP-001"]');
+    await expect(row).toBeVisible();
+    const before = await page.locator('#results').textContent();
+    // In one task, so the preview refresh the change starts is still waiting when the button is clicked.
+    await page.evaluate(() => {
+      const input = document.getElementById('clampKitsPerSupport');
+      input.value = '5';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      document.getElementById('generateBtn').click();
+    });
+    await page.waitForTimeout(400);
+    await expect(row).toBeVisible();
+    expect(await page.locator('#results').textContent()).not.toBe(before);
+    await expect(page.locator('#exportXlsxBtn')).toBeEnabled();
+  });
+
   test('exports generated spool sheets as a real XLSX file', async ({ page }) => {
     await page.evaluate(() => {
       const trays = [
