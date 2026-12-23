@@ -164,7 +164,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/releasePackage.mjs:26 getStudies()
   - ... 10 more
 - `studyResults.arcFlash`
-  - analysis/equipmentEvaluation.mjs:235 studies?.arcFlash
+  - analysis/equipmentEvaluation.mjs:249 studies?.arcFlash
 - `studyResults.duty`
   - validation/rules.js:707 studies.duty
   - validation/rules.js:707 studies?.duty
@@ -184,7 +184,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - validation/rules.js:719 studies?.reliability
   - validation/rules.js:732 studies?.reliability
 - `studyResults.shortCircuit`
-  - analysis/equipmentEvaluation.mjs:234 studies?.shortCircuit
+  - analysis/equipmentEvaluation.mjs:248 studies?.shortCircuit
 - `traySchedule`
   - src/coachProject.js:14 getTrays()
   - src/releasePackage.mjs:19 getTrays()
@@ -3013,13 +3013,13 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/equipmentEvaluation.js:217 getStudyAssessments()
   - ... 4 more
 - `studyResults.arcFlash`
-  - analysis/equipmentEvaluation.mjs:235 studies?.arcFlash
+  - analysis/equipmentEvaluation.mjs:249 studies?.arcFlash
 - `studyResults.loadFlow`
   - analysis/projectValues.mjs:257 studies.loadFlow
   - analysis/savedStudyValues.mjs:142 studies.loadFlow
   - analysis/savedStudyValues.mjs:143 studies.loadFlow
 - `studyResults.shortCircuit`
-  - analysis/equipmentEvaluation.mjs:234 studies?.shortCircuit
+  - analysis/equipmentEvaluation.mjs:248 studies?.shortCircuit
 - `traySchedule`
   - src/projectValues.js:18 getTrays()
 
