@@ -515,6 +515,7 @@ describe('sizePullBox()', () => {
     assert.deepStrictEqual([r.minLength, r.minWidth], [14, 16]);
     assert.match(r.incomplete, /locknuts/);
     assert.strictEqual(r.standardBox.width, 18, 'a 16 in box leaves no room for the locknuts');
+    assert.strictEqual(sizePullBox({ pullType: 'u', wallA: [2], wallB: [2], fittingWidth: 3 }).minWidth, 18, 'one conduit listed on each wall');
     assert.throws(() => sizePullBox({ pullType: 'u', wallA: [2] }), /both conduits/);
     assert.throws(() => sizePullBox({ pullType: 'u', wallA: [2, 2], fittingWidth: 1 }), /at least the 2"/);
   });

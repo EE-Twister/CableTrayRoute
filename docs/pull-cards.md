@@ -69,16 +69,18 @@ A cable maker gives the sidewall pressure limit for one cable. When several cabl
 |---|---|
 | 1 | 1 |
 | 2, and 3 in a triangle | w / 2 |
-| 3 cradled | (3w − 2) / 3 |
-| 4 or more | w / 2 |
+| 3 cradled | (3w − 2) / 3, and never less than the share in a triangle |
+| 4 or more | 1 |
+
+Only one source, Polywater, gives a formula for four or more cables (w / 2), so the whole tension is taken there. In a conduit wider than about 3.5 cables the triangle presses harder than the cradle, so its share is used.
 
 The formulas are for like cables in a conduit. The whole tension is taken on one cable (share 1) when the diameters differ by more than 10%, when one is missing, and in any bend that touches a tray. The card, the typed pull and the XLSX export say which share was used. Pull sets on Optimal Route use the same shares and compare the result with the lowest limit of one cable in the set.
 
 Example: three 4/0 AWG cables of 0.626 in in 2 in EMT (2.067 in inside) with 948 lbf after a bend of 2.91 ft radius. w = 1.25, the share is 0.585 and the pressure is 191 lbf/ft, not 326 lbf/ft.
 
-A limit typed for a whole bundle has to be replaced by the limit of one cable.
+A limit typed for a whole bundle has to be replaced by the limit of one cable. Some makers print a higher limit for two or more cables, for use with the whole tension over the radius. Okonite gives 1,000 lbf/ft that way and 500 lbf/ft with the formulas here, so don't type the higher one.
 
-Sources: [Polywater, sidewall pressure for one to four and more cables](https://www.polywater.com/en/knowledge-hub/coefficient-in-cable-pulling-part-4/), [Okonite Technical bulletin 5](https://okonite.com/media/wysiwyg/Engineering%20Technical%20Center/Tech_05.pdf), [Cerrowire installation information](https://www.cerrowire.com/wp-content/uploads/2018/09/Cerrowire_Installation-Information_2013.pdf).
+Sources: [Polywater, sidewall pressure by number of cables](https://www.polywater.com/en/knowledge-hub/coefficient-in-cable-pulling-part-4/), [Okonite Technical bulletin 5](https://okonite.com/media/wysiwyg/Engineering%20Technical%20Center/Tech_05.pdf), [Cerrowire installation information](https://www.cerrowire.com/wp-content/uploads/2018/09/Cerrowire_Installation-Information_2013.pdf).
 
 ## Per-Pull Engineering Inputs
 

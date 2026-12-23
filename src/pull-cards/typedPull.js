@@ -25,7 +25,7 @@ const FIELDS = [
   { key: 'friction', label: 'Friction coefficient', start: '0.35', hint: 'Between the cable and the conduit, with the lubricant used.' },
   { key: 'reelTension', label: 'Tension off the reel', unit: 'lbf', optional: true, hint: 'Blank is taken as 0.' },
   { key: 'maxTension', label: 'Highest tension allowed', unit: 'lbf', optional: true, hint: 'From the cable maker, for the way it is gripped. It is compared with the tension of all the cables together.' },
-  { key: 'maxSidewall', label: 'Highest sidewall pressure allowed', unit: 'lbf/ft', optional: true, hint: 'From the cable maker, for one cable.' },
+  { key: 'maxSidewall', label: 'Highest sidewall pressure allowed', unit: 'lbf/ft', optional: true, hint: 'From the cable maker, for one cable. Don’t use a higher limit printed for two or more.' },
 ];
 export const PULL_COLUMNS = [
   { key: 'length', label: 'Straight run', kind: 'number', unit: 'ft', baseUnit: 'ft', names: ['Length', 'Run'] },
