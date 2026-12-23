@@ -1,16 +1,26 @@
-import { showAlertModal } from '../components/modal.js';
 import { recalculateOnInput } from '../components/resultFreshness.js';
 import {
   STANDARDS,
   INSTALLATION_METHODS,
   CABLE_SIZES_MM2,
-  lookupAmpacity,
-  getTempCorrectionFactor,
-  getGroupingFactor,
+  cableSizeLadder,
   sizeCable,
   checkCableAdequacy,
 } from '../../analysis/intlCableSize.mjs';
-import { showInputError } from '../components/fieldMessage.js';
+import { buildAnswer } from '../../analysis/answerModel.mjs';
+import { describeIntlCable } from '../../analysis/answers/intlCableAnswer.mjs';
+import { missingValue } from '../../analysis/valueRecord.mjs';
+import { hasNamedProjectContext } from '../../dataStore.mjs';
+import { renderAnswer } from '../components/answerStrip.mjs';
+import { mountChart } from '../components/chartKit.mjs';
+import { clearFieldMessages, showFieldMessage, showInputError } from '../components/fieldMessage.js';
+import { offerCableChanges, proposalOutcomeText } from '../components/scheduleProposalDialog.js';
+import { mountSiteDataStrip, showSiteTag } from '../components/siteDataStrip.js';
+import { linkFieldsToProject } from '../components/valueSourceTag.js';
+import { readProjectValues } from '../projectValues.js';
+import { siteFieldsFor } from '../siteFieldMap.mjs';
+import { fillCablePicker, readCableRecords } from '../sizing/cableRecords.mjs';
+import { mountMethodPicker, sizeLadderChart } from '../sizing/methodPicker.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -68,7 +78,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (std) {
       refAmbientHint.textContent =
         `Reference ambient for ${std.name} is ${std.refAmbient} °C. ` +
-        'Leave blank to use the reference temperature (no derating).';
+        'Leave it empty to use that temperature.';
       if (ambientInput.placeholder !== undefined) {
         ambientInput.placeholder = String(std.refAmbient);
       }
@@ -86,12 +96,46 @@ document.addEventListener('DOMContentLoaded', () => {
 
   updateRefAmbientHint();
   updateModeUI();
+  mountMethodPicker(document.getElementById('method-pictures'), methodSel);
+
+  // ---------------------------------------------------------------------------
+  // Values from the project
+  // ---------------------------------------------------------------------------
+
+  mountSiteDataStrip({ before: document.getElementById('site-strip-place'), fields: siteFieldsFor('intlCableSize.html') });
+  // An empty field is a choice here: the table's own temperature.
+  const tagAmbient = () => {
+    if (ambientInput.value === '') showSiteTag(ambientInput, { state: 'default', source: '', detail: `Empty uses the ${STANDARDS[standardSel.value].refAmbient} °C the tables are made for.` });
+  };
+  ['input', 'change'].forEach(type => document.addEventListener(type, tagAmbient));
+  tagAmbient();
+
+  const picker = document.getElementById('project-cable');
+  if (hasNamedProjectContext()) fillCablePicker(document.getElementById('project-cable-row'), picker);
+  const fieldsFor = scope => {
+    if (!scope) return { loadAmps: missingValue('A', 'Pick a cable or type the current.', 'Cable Schedule') };
+    const { currentA, material, insulation } = readCableRecords(scope);
+    return {
+      loadAmps: currentA, material,
+      // The tables put EPR with XLPE. They have no row for other insulation.
+      insulation: { ...insulation, toField: value => ({ XLPE: 'XLPE', EPR: 'XLPE', PVC: 'PVC' })[insulation.toField?.(value)] ?? null },
+      phases: { record: readProjectValues().cable(scope).phases, toField: value => (Number(value) === 1 ? '2' : '3') },
+    };
+  };
+  const link = linkFieldsToProject({ fields: {} });
+  picker.addEventListener('change', () => link.update(fieldsFor(picker.value), { force: true }));
 
   // ---------------------------------------------------------------------------
   // Calculate
   // ---------------------------------------------------------------------------
 
-  function calculate(fail = showAlertModal) {
+  function calculate(fail = null) {
+    clearFieldMessages(document.getElementById('main-content'));
+    const wrong = (field, text) => {
+      showFieldMessage(field, text, { focus: !fail });
+      if (fail) fail(text);
+      else resultsDiv.innerHTML = '<p>No size until the marked input is right.</p>';
+    };
     const standard   = standardSel.value;
     const method     = methodSel.value;
     const phases     = parseInt(phasesSel.value, 10);
@@ -106,15 +150,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const mode       = modeSelect.value;
 
     if (!Number.isFinite(loadAmps) || loadAmps <= 0) {
-      fail('Enter a positive design current in amperes.');
+      wrong(loadAmpsInput, 'Enter a design current above 0 A.');
       return;
     }
     if (!Number.isFinite(ambientTemp)) {
-      fail('Enter a valid ambient temperature in °C, or leave blank for the reference temperature.');
+      wrong(ambientInput, 'Enter a temperature in °C, or leave it empty for the temperature of the tables.');
       return;
     }
     if (!(numGroups >= 1)) {
-      fail('Number of grouped circuits must be at least 1.');
+      wrong(numGroupsInput, 'Enter 1 or more circuits.');
       return;
     }
 
@@ -129,6 +173,7 @@ document.addEventListener('DOMContentLoaded', () => {
         result = sizeCable(baseParams);
       }
     } catch (err) {
+      resultsDiv.innerHTML = '<p>No size until the marked input is right.</p>';
       showInputError(err, { title: 'Cable not sized' });
       return;
     }
@@ -136,20 +181,14 @@ document.addEventListener('DOMContentLoaded', () => {
     renderResult(result, baseParams, mode);
   }
   calcBtn.addEventListener('click', () => calculate());
-  recalculateOnInput({ regions: ['results'], run: ['calcBtn'], recalculate: calculate });
+  recalculateOnInput({ inputs: '#intl-inputs', regions: ['results'], run: ['calcBtn'], recalculate: calculate });
 
   // ---------------------------------------------------------------------------
   // Result rendering
   // ---------------------------------------------------------------------------
 
-  function renderResult(r, params, mode) {
-    const statusClass = r.status === 'PASS' ? 'result-ok' : 'result-fail';
-    const statusLabel = r.status === 'PASS'
-      ? (mode === 'check' ? 'ADEQUATE' : 'SIZED')
-      : r.status === 'UNDERSIZED'
-        ? 'UNDERSIZED'
-        : 'NO STANDARD SIZE';
-
+  function renderResult(r, given, mode) {
+    const params = { ...given, checked: mode === 'check' };
     const sizeDisplay = r.size != null ? `${r.size} mm²` : '—';
     const baseDisplay = r.baseAmpacity != null ? `${r.baseAmpacity} A` : '—';
     const corrDisplay = r.correctedAmpacity != null ? `${r.correctedAmpacity} A` : '—';
@@ -170,9 +209,16 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>`;
     }
 
+    const ladder = cableSizeLadder(params);
+    const smallest = ladder.find(item => item.passes);
+    const { tag } = smallest && hasNamedProjectContext() ? readCableRecords(picker.value) : { tag: '' };
+    const sent = r.status === 'PASS' ? r.size : smallest?.size;
     resultsDiv.innerHTML = `
-      <div class="result-card ${statusClass}" role="status">
-        <h2>${mode === 'check' ? 'Adequacy Check' : 'Cable Sizing'} Result</h2>
+      <div id="intl-answer"></div>
+      ${tag ? `<p><button type="button" class="btn" id="send-size">Send ${sent} mm² to ${esc(tag)}</button> <span id="size-sent" role="status"></span></p>` : ''}
+      <div id="intl-chart"></div>
+      <details class="sizing-details">
+        <summary>Every value behind this answer</summary>
         <table class="result-table" aria-label="Cable sizing results">
           <tbody>
             <tr><th scope="row">Standard</th>
@@ -190,7 +236,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr><th scope="row">Grouped Circuits</th>
                 <td>${params.numGroups}</td></tr>
             <tr class="result-divider"><td colspan="2"></td></tr>
-            <tr><th scope="row">Recommended Size</th>
+            <tr><th scope="row">${mode === 'check' ? 'Size checked' : 'Size chosen'}</th>
                 <td><strong>${esc(sizeDisplay)}</strong></td></tr>
             <tr><th scope="row">Base Ampacity (I<sub>z</sub>)</th>
                 <td>${esc(baseDisplay)}</td></tr>
@@ -202,13 +248,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 <td>${r.totalFactor}</td></tr>
             <tr><th scope="row">Derated Ampacity (I<sub>z</sub>′)</th>
                 <td><strong>${esc(corrDisplay)}</strong></td></tr>
-            <tr><th scope="row">Status</th>
-                <td class="status-badge ${statusClass}">${esc(statusLabel)}</td></tr>
           </tbody>
         </table>
-        <div class="result-recommendation">${esc(r.recommendation)}</div>
-        <details class="method-note">
-          <summary>How this was calculated</summary>
           <p>Per ${stdName}, the derated ampacity is:</p>
           <pre>I\u2082\u2032 = I\u2082 \u00D7 C\u2090 \u00D7 C\u1D4D
      = ${esc(baseDisplay)} \u00D7 ${r.tempFactor} \u00D7 ${r.groupFactor}
@@ -217,9 +258,26 @@ document.addEventListener('DOMContentLoaded', () => {
           C\u1D4D is the grouping (bunching) derating factor.</p>
           <p>The design current I\u1D47 = ${params.loadAmps.toFixed(1)} A must satisfy
           I\u1D47 \u2264 I\u2082\u2032.</p>
-        </details>
-      </div>
+      </details>
       ${skippedWarning}`;
+    renderAnswer(document.getElementById('intl-answer'), buildAnswer(describeIntlCable(r, params, ladder)));
+    mountChart(document.getElementById('intl-chart'), sizeLadderChart(r, params, ladder));
+    document.getElementById('send-size')?.addEventListener('click', () => sendSize(tag, sent, params));
+  }
+
+  /** Only what the user ticks in the list of changes is written. */
+  async function sendSize(tag, size, params) {
+    const outcome = await offerCableChanges({
+      title: `Send this size to ${tag}`,
+      description: 'Only what you tick is written to the Cable Schedule.',
+      results: [{
+        cable: tag, note: `Sized for ${params.loadAmps} A by ${STANDARDS[params.standard].name}.`,
+        values: { conductor_size: `${size} mm²`, conductor_material: params.material === 'Al' ? 'Aluminum' : 'Copper' },
+      }],
+      tick: 'all',
+    });
+    const said = document.getElementById('size-sent');
+    if (outcome && said) said.textContent = proposalOutcomeText(outcome);
   }
 
   function esc(s) {

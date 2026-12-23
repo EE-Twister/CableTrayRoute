@@ -657,3 +657,23 @@ export function checkCableAdequacy(params) {
     recommendation,
   };
 }
+
+/**
+ * What every listed size carries under the same conditions, smallest first. Sizes with no table value are left out.
+ *
+ * @param {SizingParams} params
+ * @returns {Array<{ size: number, ampacity: number, passes: boolean }>}
+ */
+export function cableSizeLadder(params) {
+  const { standard, method, phases, material, insulation, loadAmps } = params;
+  const factor = Math.round(getTempCorrectionFactor(standard, insulation, params.ambientTemp ?? STANDARDS[standard].refAmbient)
+    * getGroupingFactor(method, params.numGroups ?? 1) * 10000) / 10000;
+  return CABLE_SIZES_MM2.filter(size => size >= (material === 'Al' ? 16 : 1.5)).flatMap(size => {
+    try {
+      const ampacity = Math.round(lookupAmpacity(standard, method, phases, material, insulation, size) * factor * 100) / 100;
+      return [{ size, ampacity, passes: ampacity >= loadAmps }];
+    } catch {
+      return [];
+    }
+  });
+}

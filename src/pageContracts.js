@@ -660,8 +660,9 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'intlCableSize.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['International cable sizing inputs, installation conditions, conductor material, and standards selections.'],
-    projectInputs: [siteData, cables, loads, designBasis],
+    projectInputs: [siteData, cables, loads, designBasis, ...optionalUnless(sharedValueInputs, [cables, loads, designBasis])],
     outputs: [
+      output('cableSchedule', 'schedule', 'Conductor size and material that the user ticked for the picked cable.', ['cableschedule.html', 'voltagedropstudy.html']),
       exportOnly('International cable sizing recommendations and reports.', ['cableschedule.html', 'projectreport.html'])
     ],
     readiness: ready('Ready when load current, installation method, conductor material, and voltage are valid.', ['Missing load current, unsupported installation method, or invalid conductor settings.']),

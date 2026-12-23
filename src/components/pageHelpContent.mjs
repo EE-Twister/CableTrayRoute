@@ -208,8 +208,8 @@ export const PAGE_HELP = Object.freeze({
   },
   'intlCableSize.html': {
     enter: 'The standard, how the cable is installed, conductor, insulation, design current, ambient temperature and number of grouped circuits.',
-    get: 'The smallest size that carries the current, or a check of the size you give.',
-    means: 'The ampacity after the temperature and grouping factors must be at least the design current. Voltage drop, fault rating and the protective device are separate checks.'
+    get: 'The smallest size that carries the current, or a check of the size you give, beside the sizes next to it.',
+    means: 'What the cable carries after the temperature and grouping factors must be at least the design current. Voltage drop, fault rating and the protective device are separate checks.'
   },
   'iec60287.html': {
     enter: 'Conductor size, insulation, sheath and armor, how it is installed, burial depth, soil resistivity and ambient temperature. Add the load current to compare.',
