@@ -69,3 +69,22 @@ table[data-result-outdated], tbody[data-result-outdated] { display: none !import
 /* The pass and fail counts that resultAutoSummary.js puts above a table go with the table. */
 [data-auto-summary]:has(+ [data-result-outdated], + * > [data-result-outdated]) { display: none !important; }
 .result-outdated { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--warning-text, #664d03); border-left-width: 4px; border-radius: 0.5rem; background: var(--warning-bg, #fff3cd); color: var(--warning-text, #664d03); }
+
+/* A saved result that no longer matches the project (studyChangeNotice.js): readable, but without the colors of a verdict. */
+[data-result-stale] { position: relative; filter: grayscale(1); outline: 2px dashed var(--muted-text, #5b6673); outline-offset: 6px; border-radius: 2px; }
+[data-result-stale]::before { content: attr(data-result-stale); display: block; width: fit-content; margin: 0 0 0.5rem; padding: 0.15rem 0.5rem; border: 1px solid currentcolor; border-radius: 0.25rem; font-size: 0.8125rem; font-weight: 600; }
+table[data-result-stale]::before { display: table-caption; }
+[data-result-stale] [data-result-stale] { outline: none; }
+[data-result-stale] [data-result-stale]::before { display: none; }
+
+/* Whether the page's saved result matches the project, and what changed if not. */
+.study-global-freshness { margin: 0.75rem 0; padding: 0.65rem 0.8rem; border: 1px solid var(--muted-text, #5b6673); border-left-width: 4px; border-radius: 0.5rem; background: var(--surface-subtle, #f8fafc); }
+.study-global-freshness--current { border-color: var(--success-text, #155724); }
+.study-global-freshness--stale { border-color: var(--warning-text, #664d03); background: var(--warning-bg, #fff3cd); color: var(--warning-text, #664d03); }
+.study-change-list { margin: 0.35rem 0; padding-left: 1.25rem; }
+.study-change-more > summary { cursor: pointer; }
+.study-change-next { margin: 0.35rem 0 0; }
+.study-change-run { margin-top: 0.5rem; }
+@media print { .study-change-run { display: none; } }
+.dash-study-item:has(> .dash-study-why) { flex-wrap: wrap; }
+.dash-study-why { flex-basis: 100%; margin: 0.15rem 0 0; font-size: 0.8125rem; color: var(--muted-text, #5b6673); }

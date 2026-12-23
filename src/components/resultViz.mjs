@@ -244,7 +244,7 @@ export function loadFlowVoltageRows(buses, labelFor = bus => bus.displayLabel ||
       value: vm,
       limit: vm < 1 ? 0.95 : 1.05,
       status: stale ? 'na' : off > 0.05 ? 'fail' : off > 0.03 ? 'warn' : 'pass',
-      ...(stale ? { badgeLabel: 'Stale', note: 'Saved result is not current; rerun before relying on it', notReady: true } : {}),
+      ...(stale ? { badgeLabel: 'Out of date', note: 'Run the study again before you rely on it', notReady: true } : {}),
       valueLabel: `${vm.toFixed(3)} pu`,
     };
   }).filter(Boolean);

@@ -29,6 +29,7 @@ import { buildGuidedWorkflowRunner, buildWorkflowCoreDiagnostics } from '../anal
 import { buildMinimalDesignAutomation } from '../analysis/workflowAutomation.mjs';
 import { buildDesignBasisReview, normalizeDesignBasis, summarizeDesignBasis } from '../analysis/designBasis.mjs';
 import { summarizeFieldObservations } from '../analysis/fieldObservations.mjs';
+import { describeStudyChanges } from '../analysis/studyChanges.mjs';
 import { createProtectiveDeviceCatalogLoader } from './protectiveDevices/catalogLoader.mjs';
 import { loadReferencedProtectiveDevices } from './protectiveDevices/calculationCatalog.mjs';
 import '../site.js';
@@ -1308,9 +1309,9 @@ function renderWorkflowCoreDiagnostics() {
 function studyState(result, assessment) {
   if (!studyHasResults(result)) return { text: 'Not run', icon: '•', variant: 'neutral', detail: 'No saved result.' };
   if (assessment?.eligible) return { current: true, text: 'Run', icon: '✓', variant: 'success', detail: 'Results saved and current.' };
-  if (assessment?.freshness === 'stale') return { text: 'Out of date', icon: '⚠', variant: 'warning', detail: 'The project or a study it uses changed. Run it again.' };
-  if (assessment?.freshness === 'current') return { text: 'Not complete', icon: '⚠', variant: 'warning', detail: 'The saved result is not complete.' };
-  return { text: 'Not confirmed', icon: '⚠', variant: 'warning', detail: 'The app cannot tell whether this result still matches the project.' };
+  const changes = describeStudyChanges(assessment || { present: true });
+  const why = [...changes.first, changes.moreText].filter(Boolean).join(' ');
+  return { text: changes.headline, icon: '⚠', variant: 'warning', why, detail: `${why} Run it again.` };
 }
 
 function studyBadge({ current, text, icon, variant, detail }) {
@@ -1349,6 +1350,12 @@ function renderStudiesSummary(container) {
 
     li.appendChild(linkEl);
     li.appendChild(statusEl);
+    if (state.why) {
+      const why = document.createElement('p');
+      why.className = 'dash-study-why';
+      why.textContent = state.why;
+      li.appendChild(why);
+    }
     list.appendChild(li);
   });
 

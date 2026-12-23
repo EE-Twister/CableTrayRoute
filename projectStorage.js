@@ -1001,7 +1001,7 @@ function warnAboutScenarioLeft(scenario) {
 // one atomic history unit without changing any established result shape.
 function syncCurrentScenarioStudyStorage(previousProject) {
   const settings = project.settings && typeof project.settings === 'object' ? project.settings : {};
-  for (const key of ['studyResults', 'studyProvenance']) {
+  for (const key of ['studyResults', 'studyProvenance', 'studyInputRecords']) {
     const value = settings[key];
     if (sameStoredValue(value, previousProject.settings?.[key])) continue;
     writeScenarioRaw(currentScenarioName, key, value === undefined ? null : JSON.stringify(value));
@@ -1181,6 +1181,16 @@ export function readScenarioValue(key, fallback, scenario = currentScenarioName)
   if (raw === null || raw === undefined) return fallback;
   return safeParse(raw, fallback);
 }
+
+/**
+ * The stored text of several entries, for a cache that must notice every change whoever made it.
+ * @param {string[]} keys
+ * @returns {(string | null)[]}
+ */
+export const readScenarioTexts = (keys, scenario = currentScenarioName) => {
+  const target = sanitizeScenarioName(scenario) || currentScenarioName;
+  return keys.map(key => readScenarioRaw(target, key) ?? null);
+};
 
 // Apply a scoped browser storage event to this module instance before its
 // consumers are notified. Separate page bundles can initialize their own

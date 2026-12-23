@@ -98,7 +98,7 @@ const selectedIndex = buildStudyContextIndex(
 assert.equal(selectedIndex.iec60909.freshness, 'current', 'recorded IEC dependency must be assessed directly');
 assert.equal(selectedIndex.frequencyScan.freshness, 'current');
 const changedIecContext = captureStudyRunContext('iec60909', {
-  projectSnapshot: { ...projectSnapshot, loads: [{ id: 'L-1', kw: 99 }] },
+  projectSnapshot: { ...projectSnapshot, cables: [{ id: 'C-9', tag: 'C-9', length: 99 }] },
   inputs: iecInputs,
   options: { method: 'IEC' },
   scenario: 'Base',
@@ -119,7 +119,7 @@ assert.equal(legacy.rows[0].dropPct, '—');
 assert.equal(legacy.rows[0].resultValidity, 'unknown');
 assert.equal(legacy.rows[0].freshness, 'unknown');
 assert.equal(legacy.rows[0].historicalValues.dropPct, 1);
-assert.equal(legacy.summary['Result summary'], 'Freshness unknown');
+assert.equal(legacy.summary['Result summary'], 'Not confirmed');
 
 const packageSnapshot = snapshotPackage(buildReportPackage(
   { sections: ['cover'], studyContextIndex: index, currentInputFingerprint: 'current' },

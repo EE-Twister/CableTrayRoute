@@ -65,7 +65,7 @@ describe('One-line study alerts', () => {
     const stale = buildStudyAlerts(over, run, new Set(['shortCircuit']));
     const duty = stale.find(alert => alert.kind === 'faultDuty');
     assert.equal(duty.severity, 'critical', 'a stale alert still shows');
-    assert.match(duty.message, /stale result, rerun the study$/);
+    assert.match(duty.message, /out of date, run the study again$/);
     assert.equal(duty.fix, undefined);
     const loadFlow = stale.find(alert => alert.kind === 'loadFlow');
     assert.doesNotMatch(loadFlow.message, /stale/, 'only the stale study is marked');

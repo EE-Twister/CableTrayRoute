@@ -82,10 +82,10 @@ const IBR_TAB_PANELS = Object.freeze({
   voltVar: ['voltvar-results', 'vv-result-cards'],
 });
 
+// The project's data is not among them: these tabs work on what is typed in them.
 const IBR_CONTEXT_FIELDS = Object.freeze([
   'inputFingerprint',
   'optionsFingerprint',
-  'projectSnapshotHash',
   'settingsFingerprint',
   'dependencyFingerprint',
   'calculationRevision',

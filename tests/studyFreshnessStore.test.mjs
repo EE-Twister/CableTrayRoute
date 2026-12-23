@@ -1,0 +1,191 @@
+/**
+ * Real study runs in the Core sample project, through everything that stores, copies or restores them: the input
+ * record has to come along, the verdict has to hold without it, and an old project has to open as it was.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { describeStudyChanges } from '../analysis/studyChanges.mjs';
+import { forgetSeenRows } from '../analysis/studyInputRecord.mjs';
+import { openCoreSample } from './helpers/coreSampleProject.mjs';
+
+const store = await openCoreSample();
+const { undoProjectChange, redoProjectChange } = await import('../projectStorage.js');
+const { runShortCircuitStudy } = await import('../studies/shortCircuit.js');
+const { runLoadFlowStudy } = await import('../studies/loadFlow.js');
+const { runArcFlashStudy } = await import('../studies/arcFlash.js');
+const { getCanonicalStudySourceSnapshot, validateAndNormalizeCanonicalProject } = await import('../src/canonicalProject.mjs');
+
+const clone = value => JSON.parse(JSON.stringify(value));
+const words = (studyKey, options) => describeStudyChanges(store.getStudyAssessment(studyKey, options));
+const setLength = length => store.setCables(store.getCables().map(cable => (cable.tag === 'CBL-MCC-PMP-101' ? { ...cable, length } : cable)));
+const LENGTH = 'CBL-MCC-PMP-101 length went from 95 to 300 ft.';
+/** As after opening another page: nothing is left of what this page has seen. */
+const openAnotherPage = () => forgetSeenRows();
+
+await runShortCircuitStudy({ method: 'IEC' });
+runLoadFlowStudy({ baseMVA: 100, balanced: true });
+await runArcFlashStudy();
+const save = (studyKey, { value = 1, ...context } = {}) => store.saveStudyResult(studyKey, { status: 'pass', value }, store.captureStudyRunContext(studyKey, { inputs: {}, options: {}, ...context }));
+/** Voltage Drop without Load Flow, as its page runs it when there is none to use. */
+const saveVoltageDrop = value => save('voltageDropStudy', { value, dependencies: [] });
+saveVoltageDrop();
+['sagTension', 'generatorSizing'].forEach(studyKey => save(studyKey));
+
+test('typing the client\'s name changes nothing, a cable length names itself in every study that uses it', () => {
+  store.setProjectMeta({ ...store.getProjectMeta(), client: 'A new client', revision: '3' });
+  Object.entries(store.getStudyAssessments()).forEach(([studyKey, assessment]) => assert.equal(assessment.freshness, 'current', studyKey));
+  setLength(300);
+  openAnotherPage();
+  ['shortCircuit', 'loadFlow', 'arcFlash', 'voltageDropStudy'].forEach(studyKey => assert.deepEqual(words(studyKey).items, [LENGTH], studyKey));
+  assert.equal(store.getStudyAssessment('sagTension').freshness, 'current');
+  setLength(95);
+  assert.equal(store.getStudyAssessment('shortCircuit').freshness, 'current', 'the same data again, so the result is right again');
+});
+
+test('one copy of the rows serves all studies', () => {
+  const records = store.getItem('studyInputRecords');
+  const parts = Object.values(records.parts).map(entry => entry.part);
+  assert.equal(new Set(parts).size, parts.length, `one entry for each part: ${parts}`);
+  assert.ok(JSON.stringify(records).length < 40_000, 'small beside this 54 kB sample');
+});
+
+test('undo, redo, export, import and a copied scenario keep the record', () => {
+  setLength(300);
+  saveVoltageDrop();
+  assert.equal(store.getStudyAssessment('voltageDropStudy').freshness, 'current');
+  undoProjectChange();
+  openAnotherPage();
+  assert.deepEqual(words('voltageDropStudy').items, [LENGTH], 'undoing the run brings back the older one with its rows');
+  redoProjectChange();
+  assert.equal(store.getStudyAssessment('voltageDropStudy').freshness, 'current');
+
+  const file = clone(store.exportProject());
+  assert.ok(file.settings.studyInputRecords.parts);
+  assert.equal(store.importProject(file), true);
+  openAnotherPage();
+  assert.deepEqual(words('shortCircuit').items, [LENGTH], 'a file that was opened again names it too');
+  assert.equal(store.getStudyAssessment('voltageDropStudy').freshness, 'current');
+
+  const first = store.getCurrentScenario();
+  store.cloneScenario('B', first);
+  store.switchScenario('B');
+  const copied = store.getStudyAssessment('shortCircuit');
+  assert.equal(copied.freshness, 'stale');
+  assert.deepEqual(describeStudyChanges(copied).items, [`This result was run in another scenario, ${first}.`]);
+  saveVoltageDrop();
+  store.setCables(store.getCables().filter(cable => cable.tag !== 'CBL-MCC-PMP-101'));
+  store.switchScenario(first);
+  // The comparison reads another scenario than the open one, with the same words.
+  const other = store.getScenarioSnapshot('B').studyContext.assessments.voltageDropStudy;
+  assert.deepEqual(describeStudyChanges(other).items, ['CBL-MCC-PMP-101 was removed from the Cable Schedule.']);
+  assert.equal(store.getScenarioSnapshot(first).studyContext.assessments.voltageDropStudy.freshness, 'current', 'and agrees with the open scenario');
+  setLength(95);
+});
+
+test('a project saved before this change opens as it was, and nothing in it reads as current by guesswork', async () => {
+  await runShortCircuitStudy({ method: 'IEC' });
+  assert.equal(store.getStudyAssessment('shortCircuit').freshness, 'current');
+  const old = clone(store.exportProject());
+  const strip = project => {
+    delete project.settings.studyInputRecords;
+    Object.values(project.settings.studyProvenance).forEach(record => { delete record.inputRecord; });
+  };
+  strip(old);
+  Object.values(old.scenarioData).forEach(strip);
+  const provenance = clone(old.settings.studyProvenance);
+  assert.equal(store.importProject(old), true);
+  openAnotherPage();
+  assert.deepEqual(clone(store.getStudyProvenance()), provenance, 'saved records are not rewritten');
+  assert.equal(store.getItem('studyInputRecords'), null);
+  assert.equal(store.getStudyAssessment('shortCircuit').freshness, 'current', 'nothing changed since its run');
+  setLength(300);
+  const { state, items } = words('shortCircuit');
+  assert.equal(state, 'stale');
+  assert.deepEqual(items, ['The project data changed after this result was saved. The app kept no list of its inputs then, so it can\'t say what changed.']);
+  saveVoltageDrop();
+  setLength(95);
+  assert.deepEqual(words('voltageDropStudy').items, ['CBL-MCC-PMP-101 length went from 300 to 95 ft.'], 'from its next run on, a study names its changes');
+  // A result with no record of its run at all stays unknown.
+  store.setStudies({ ...store.getStudies(), sagTension: { value: 2 } });
+  const unknown = store.getStudyAssessment('sagTension');
+  assert.equal(unknown.freshness, 'unknown');
+  assert.match(describeStudyChanges(unknown).text, /^Not confirmed\. The app can't tell/);
+});
+
+test('names a study that was run again, and the change behind a study it uses', async () => {
+  await runShortCircuitStudy({ method: 'IEC' });
+  await runArcFlashStudy();
+  await runShortCircuitStudy({ method: 'ANSI' });
+  assert.deepEqual(words('arcFlash').items, ['Short Circuit was run again after this study.']);
+  save('motorStart');
+  save('generatorSizing');
+  const motorChange = store.getOneLine();
+  motorChange.sheets[0].components[1].closed = false;
+  store.setOneLine(motorChange);
+  assert.match(words('generatorSizing').items[0], /^Motor Starting, which this study uses, is out of date: .+ closed was blank and is now no\.$/);
+});
+
+test('assesses a run that is not the active one, as the cases of a study are', () => {
+  const active = store.getStudyAssessment('voltageDropStudy');
+  const record = clone(saveVoltageDrop());
+  const result = clone(store.getStudies().voltageDropStudy);
+  const stop = store.addStudyRuns(() => [record]);
+  assert.equal(stop, undefined);
+  setLength(300);
+  saveVoltageDrop(2);
+  openAnotherPage();
+  assert.equal(store.getStudyAssessment('voltageDropStudy').freshness, 'current');
+  const other = store.getStudyRunAssessment('voltageDropStudy', result, record);
+  assert.equal(other.freshness, 'stale');
+  assert.deepEqual(describeStudyChanges(other).items, [LENGTH], 'its rows were kept because it was told about');
+  assert.equal(store.getStudyRunAssessment('voltageDropStudy', { status: 'pass', value: 9 }, record).freshness, 'stale', 'a result that is not the one of the run');
+  assert.ok(active);
+});
+
+test('a run that ends after an edit of its data is refused, after an edit of the cover sheet it is not', () => {
+  const context = store.captureStudyRunContext('shortCircuit', { inputs: {}, options: {} });
+  store.setProjectMeta({ ...store.getProjectMeta(), client: 'Someone else' });
+  assert.doesNotThrow(() => store.assertStudyRunContextCurrent(context));
+  assert.equal(store.haveRunInputsChanged(context), false);
+  setLength(120);
+  assert.throws(() => store.assertStudyRunContextCurrent(context), /shortCircuit project inputs changed while the study was running/);
+  assert.equal(store.haveRunInputsChanged(context), true);
+  assert.equal(store.haveRunInputsChanged(store.rebaseStudyRunContext(context)), false);
+});
+
+test('the server compares a stored project the same way', () => {
+  const project = validateAndNormalizeCanonicalProject(clone(store.exportProject()));
+  const context = store.captureStudyRunContext('voltageDropStudy', { inputs: {}, options: {}, projectSnapshot: getCanonicalStudySourceSnapshot(project, 'voltageDropStudy') });
+  assert.deepEqual(context.inputRecord.parts.cables, store.captureStudyRunContext('voltageDropStudy').inputRecord.parts.cables);
+  assert.deepEqual(context.inputRecord.parts.loads, store.captureStudyRunContext('voltageDropStudy').inputRecord.parts.loads);
+});
+
+test('a teammate\'s save and a share link keep what the verdict needs', async () => {
+  const { buildSharedProject, withoutStudyInputRows } = await import('../src/projectShareLink.js');
+  const { encodeProjectForUrl } = await import('../src/projectShareLinkCodec.mjs');
+  runLoadFlowStudy({ baseMVA: 100, balanced: true });
+  await runShortCircuitStudy({ method: 'IEC' });
+  save('sagTension');
+  const file = clone(store.exportProject());
+
+  // A teammate changed a cable and saved. This browser shows what changed since the run.
+  const theirs = clone(file);
+  theirs.cables = theirs.cables.map(cable => (cable.tag === 'CBL-MCC-PMP-101' ? { ...cable, length: 777 } : cable));
+  store.applyRemoteSnapshot(theirs);
+  openAnotherPage();
+  assert.match(words('shortCircuit').text, /CBL-MCC-PMP-101 length went from .* to 777 ft\./);
+
+  // Without the rows a link is shorter. The verdict is the same and only the names are fewer.
+  const whole = buildSharedProject();
+  const light = withoutStudyInputRows(whole);
+  assert.ok(whole.settings.studyInputRecords && !light.settings.studyInputRecords);
+  assert.ok(Object.values(light.scenarioData || {}).every(part => !part.settings?.studyInputRecords));
+  assert.deepEqual(light.settings.studyProvenance, whole.settings.studyProvenance);
+  assert.ok((await encodeProjectForUrl(light)).length < (await encodeProjectForUrl(whole)).length);
+  assert.equal(store.importProject(clone({ ...light, name: undefined })), true);
+  openAnotherPage();
+  const assessment = store.getStudyAssessment('shortCircuit');
+  assert.equal(assessment.freshness, 'stale');
+  assert.match(describeStudyChanges(assessment).text, /Cable Schedule/);
+  assert.equal(store.getStudyAssessment('sagTension').freshness, 'current');
+});

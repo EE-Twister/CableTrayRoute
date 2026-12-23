@@ -17,6 +17,7 @@ import { runProjectDesignRules } from './projectDesignRules.mjs';
 import { evaluateProjectTrayFill } from './trayFill.mjs';
 import { evaluateEquipment, EVAL_STATUS, uncheckedBuses } from './equipmentEvaluation.mjs';
 import { extractThermalEnvRecs } from './cableThermalEnvironment.mjs';
+import { describeStudyChanges } from './studyChanges.mjs';
 
 /**
  * @typedef {{
@@ -524,10 +525,7 @@ const firstFew = (labels, limit = 5) => `${labels.slice(0, limit).join(', ')}${l
 
 function studyGapReason(studies, assessments, key) {
   if (studies[key] == null) return 'No saved result.';
-  const assessment = assessments[key];
-  if (assessment?.freshness === 'stale') return 'The saved result is out of date. Run the study again.';
-  if (assessment?.freshness === 'current') return 'The saved result is not complete.';
-  return 'The app cannot tell whether the saved result still matches the project. Run the study again.';
+  return `${describeStudyChanges(assessments[key] || { present: true }).text} Run the study again.`;
 }
 
 /** @returns {{ area: string, reason: string, href: string }[]} what the recommendations below do not cover */

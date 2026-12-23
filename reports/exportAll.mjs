@@ -3,6 +3,7 @@ import { generateArcFlashLabel } from './labels.mjs';
 import { buildArcFlashLabelData, getArcFlashLabelBaseName, isArcFlashLabelReady } from './arcFlashReport.mjs';
 import * as dataStore from '../dataStore.mjs';
 import { decorateStudyRows, studyMetadataColumns } from '../analysis/studyResultContext.mjs';
+import { describeStudyChanges } from '../analysis/studyChanges.mjs';
 
 let jsPDF = null;
 const loadScriptPromises = new Map();
@@ -204,7 +205,8 @@ function buildSections(data = {}) {
       validity: assessment.validity?.state || assessment.validity || 'unevaluated',
       freshness: assessment.freshness || 'unknown',
       eligible: assessment.eligible === true ? 'eligible' : 'withheld',
-      resultStatus: assessment.label || 'Freshness unknown',
+      resultStatus: describeStudyChanges(assessment).headline,
+      resultStatusReason: describeStudyChanges(assessment).text,
       calculationVersion: assessment.calculationVersion || null,
       calculatedAt: assessment.runAt || null,
       source: assessment.source || null,

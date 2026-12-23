@@ -39,6 +39,7 @@ import { parseTradeSize } from './pullBoxSizing.mjs';
 import { busStatusLabel } from './loadFlowBusStatus.mjs';
 import { cableLengthFt } from '../utils/cableLength.mjs';
 import { savedFrequencyScans } from './savedFrequencyScans.mjs';
+import { studyName } from './studyNames.mjs';
 
 
 // ---------------------------------------------------------------------------
@@ -730,6 +731,8 @@ export function buildShortCircuitSection(studies = {}, approvals = {}, options =
     }
     const datasetFingerprint = data._meta?.inputFingerprint ?? null;
     const datasetCalculatedAt = data._meta?.updatedAt ?? data.updatedAt ?? data.generatedAt ?? null;
+    // The study's own record of its inputs decides. An older result has only the fingerprint of the whole project.
+    const freshnessOf = fingerprint => (assessment.provenance?.inputRecord ? assessment.freshness : resultFreshness(fingerprint, options?.currentInputFingerprint));
     raw.forEach(entry => {
       const e = entry && typeof entry === 'object' ? entry : { value: entry };
       const row = {
@@ -755,7 +758,7 @@ export function buildShortCircuitSection(studies = {}, approvals = {}, options =
       }
       if (options !== undefined) {
         row.currentInputFingerprint = options?.currentInputFingerprint || null;
-        row.freshness = resultFreshness(row.inputFingerprint, row.currentInputFingerprint);
+        row.freshness = freshnessOf(row.inputFingerprint);
       }
       if (Object.prototype.hasOwnProperty.call(e, 'calculatedAt') || datasetCalculatedAt) {
         row.calculatedAt = e.calculatedAt ?? datasetCalculatedAt;
@@ -773,7 +776,7 @@ export function buildShortCircuitSection(studies = {}, approvals = {}, options =
     };
     if (options !== undefined) {
       summary.currentInputFingerprint = options?.currentInputFingerprint || null;
-      summary.freshness = resultFreshness(datasetFingerprint, summary.currentInputFingerprint);
+      summary.freshness = freshnessOf(datasetFingerprint);
     }
     if (!assessment.eligible) {
       summary.status = assessment.label;
@@ -1541,10 +1544,8 @@ export function renderPackageHTML(pkg, baseReport = {}) {
       ? metadata.warnings.join('; ')
       : jsonText(metadata.warnings);
     return `<div class="report-study-metadata">
-      <strong>Result status:</strong> ${esc(metadata.label || 'Freshness unknown')}
-      &nbsp;·&nbsp; <strong>Validity:</strong> ${esc(metadata.validity || 'unevaluated')}
-      &nbsp;·&nbsp; <strong>Freshness:</strong> ${esc(metadata.freshness || 'unknown')}
-      &nbsp;·&nbsp; <strong>Eligibility:</strong> ${esc(metadata.eligible ? 'eligible' : 'withheld')}
+      <strong>Result status:</strong> ${esc(metadata.statusReason || `${metadata.label || 'Not confirmed'}.`)}
+      ${metadata.present !== false && !metadata.eligible ? 'The values below are withheld until the study is run again.' : ''}
       <details class="report-detail"><summary>Saved result context</summary><dl class="report-summary-list">
         <div><dt>Input fingerprint</dt><dd>${esc(metadata.sourceFingerprint || 'Not recorded')}</dd></div>
         <div><dt>Current input fingerprint</dt><dd>${esc(metadata.currentInputFingerprint || 'Not recorded')}</dd></div>
@@ -1627,14 +1628,14 @@ export function renderPackageHTML(pkg, baseReport = {}) {
   if (studyIndexRows.length) {
     html += `
 <section class="report-section" id="rpt-study-index">
-  <h2>Study Result Lifecycle Index</h2>
-  <p class="report-note">Every stored study key is listed with its validity and source freshness. Ineligible values remain withheld in the detailed sections.</p>
+  <h2>Saved Studies</h2>
+  <p class="report-note">Every saved study, and whether its result still matches the project. Values of a result that is out of date, not confirmed or not complete are withheld in the sections below.</p>
   <div class="report-scroll"><table class="report-table">
-    <thead><tr><th>Study</th><th>Present</th><th>Validity</th><th>Freshness</th><th>Eligibility</th><th>Status</th><th>Calculation Version</th><th>Calculated At</th><th>Source</th><th>Input Sources</th><th>Assumptions</th><th>Limitations</th><th>Expected Units</th><th>Study Options</th><th>Warnings</th></tr></thead>
+    <thead><tr><th>Study</th><th>Status</th><th>What changed</th><th>Values</th><th>Calculation Version</th><th>Calculated At</th><th>Source</th><th>Input Sources</th><th>Assumptions</th><th>Limitations</th><th>Expected Units</th><th>Study Options</th><th>Warnings</th></tr></thead>
     <tbody>${studyIndexRows.map(row => `<tr>
-      <td>${esc(row.studyKey)}</td><td>${esc(row.present ? 'Yes' : 'No')}</td><td>${esc(row.validity || 'unevaluated')}</td>
-      <td>${esc(row.freshness || 'unknown')}</td><td>${esc(row.eligible ? 'eligible' : 'withheld')}</td>
-      <td>${esc(row.label || 'Freshness unknown')}</td><td>${esc(row.calculationVersion || 'Not recorded')}</td>
+      <td>${esc(studyName(row.studyKey))}</td><td>${esc(row.label || 'Not confirmed')}</td>
+      <td>${esc((row.statusReason || '').replace(`${row.label}. `, '') || '—')}</td><td>${esc(row.eligible ? 'Shown' : 'Withheld')}</td>
+      <td>${esc(row.calculationVersion || 'Not recorded')}</td>
       <td>${esc(row.runAt || 'Not recorded')}</td><td>${esc(jsonText(row.source))}</td>
       <td>${esc(jsonText(row.inputSources))}</td><td>${esc(jsonText(row.assumptions))}</td>
       <td>${esc(jsonText(row.limitations))}</td><td>${esc(jsonText(row.units))}</td>
