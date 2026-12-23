@@ -1508,6 +1508,7 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
       else fromBus.connections.push({ target: toId, impedance: cloneData(impedance), rating, phases: cable.phases, componentId: id, componentType: 'cable', idealTie: isZeroImpedance(impedance) });
     }
   });
+  branches.push(...busToBusWires(buses, busMap, branches));
   components.forEach(comp => {
     // A device standing in for a bus is not also a branch around itself, in parallel with its own cables.
     if (!isBranchDevice(comp) || busMap.has(comp.id)) return;
@@ -1757,6 +1758,42 @@ export function busesFromSupply(buses) {
     }
   }
   return supplyBus ? { supplyBus, buses: buses.filter(bus => !ahead.has(bus.id)) } : { supplyBus: slack, buses };
+}
+
+/** Voltages within this ratio are one level (a 460 V motor on a 480 V bus). */
+const SAME_LEVEL = 1.25;
+
+/**
+ * The wires that run straight from one bus to another. The solver reads them from the bus. Listed as branches, they
+ * also count as connections before the run, and each has its name and its own outage. A wire without ohms is a tie,
+ * as the solver has it, unless it joins two voltage levels: there a transformer is missing.
+ * @param {any[]} buses
+ * @param {Map<string, any>} busMap
+ * @param {any[]} known branches already made from the drawing
+ */
+function busToBusWires(buses, busMap, known) {
+  const taken = new Set(known.map(branch => branch.id));
+  const found = [];
+  buses.forEach(bus => (bus.connections || []).forEach(conn => {
+    const far = conn?.target === bus.id ? null : busMap.get(conn?.target);
+    if (!far) return;
+    const idealTie = !hasImpedance(conn.impedance);
+    if (idealTie && Math.max(bus.baseKV / far.baseKV, far.baseKV / bus.baseKV) > SAME_LEVEL) return;
+    const own = conn.componentId || conn.id;
+    // With its own record it is there already, made from the list of circuits.
+    if (own && taken.has(own)) return;
+    const tag = conn.cable?.tag || conn.cableRef || conn.cable_tag;
+    const id = own || [tag, `${bus.id}->${far.id}`, `${bus.id}->${far.id} ${found.length}`].find(candidate => candidate && !taken.has(candidate));
+    taken.add(id);
+    const type = conn.componentType || (tag || !idealTie ? 'cable' : 'wire');
+    const name = conn.componentName || tag || `${describeComponent(bus)} to ${describeComponent(far)}`;
+    Object.assign(conn, { componentId: id, componentName: name }, idealTie ? {} : { componentType: type });
+    found.push({
+      id, type, from: bus.id, to: far.id, impedance: idealTie ? { r: 0, x: 0 } : cloneData(conn.impedance),
+      rating: conn.rating ?? conn.cable?.ampacityA, phases: conn.phases, name, label: name, idealTie
+    });
+  }));
+  return found;
 }
 
 /**
