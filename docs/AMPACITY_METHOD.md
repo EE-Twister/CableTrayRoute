@@ -44,8 +44,14 @@ count for the cable.
   `R_soil = (ρ_m / (2π)) · ln(4·d / D)`
 
   where `ρ_m = ρ / 100` converts resistivity from °C·cm/W to °C·m/W,
-  `d` is the burial depth of the conduit in meters and `D` is the conduit
-  diameter in meters.
+  `d` is the depth of the conduit's centre in meters (the entered cover to the top of the bank, plus the
+  conduit's place in the bank) and `D` is the conduit diameter in meters. The resistivity is used as entered.
+  The moisture field is a note only: a measured resistivity already holds the soil's moisture.
+- **Heat of the other cables** - the quick estimate adds the rise that the other cables give at their entered
+  loads. Cables in the same conduit share `R_duct + R_gap + R_soil`. Cables in other conduits add
+  `ρ_m / (2π) · ln(d′/d)` for each W/m, with `d` the distance to them and `d′` the distance to their image above
+  grade (Neher and McGrath, IEC 60287-2-1). The result is the current at the limit when every load of the bank
+  changes in the same proportion.
 - **N_c** - current-carrying conductor count used for heat-loss scaling in the
   Ductbank estimator.
 
@@ -96,8 +102,9 @@ The original Neher‑McGrath paper provides additional discussion on how soil co
 The automated test suite validates the dedicated underground ampacity solver using published
 values from IEEE Std 835. A key benchmark is a **500 kcmil Copper conductor**
 with a 90 °C insulation rating installed 36 inches deep in average soil
-(90 °C·cm/W). IEEE 835 lists an ampacity of roughly **392 A** for this
-configuration. The dedicated Neher‑McGrath implementation (`ampacity.mjs`) is
+(90 °C·cm/W). The value used for it is **392 A**. Its source could not be confirmed: the NEC 2 to 5 kV duct bank
+table gives 430 A at 90 °C for a three-conductor 500 kcmil cable in one duct, which is 390 A when brought to 75 °C,
+so 392 A fits a 75 °C conductor and not a 90 °C one. The dedicated Neher‑McGrath implementation (`ampacity.mjs`) is
 calibrated so that the predicted ampacity is within ±5 % of this value.
 
 The Ductbank page displays two figures of its own: a simplified
@@ -105,8 +112,8 @@ steady-state screening estimate, and an ampacity found with the
 finite-difference solver described below. The two agree with each other within
 3 % for one loaded conduit, but neither is covered by the ±5% IEEE 835
 benchmark claim. For a three-conductor 500 kcmil copper cable in one 4 in PVC
-conduit at the depth and soil above, both come out near 435 A, about 11 % above
-the 392 A figure. The estimate is an arithmetic screening aid. It must remain labeled as
+conduit at the depth and soil above, both come out near 430 A at 90 °C, as the NEC table does, and near
+390 A at 75 °C. The estimate is an arithmetic screening aid. It must remain labeled as
 screening until a page-model fixture with the exact cable construction,
 conductor arrangement, conduit geometry, and benchmark source is reconciled.
 
@@ -136,8 +143,11 @@ of `k ∇²T = −q` (`thermalWorker.js`). Numerical details that matter for acc
   radius within a budget of roughly 120,000 cells, so the grid-size setting no longer changes the
   temperatures (it still sets the resolution of the displayed map).
 - **Finite ampacity:** the solver is linear in heat, so one extra solve per conduit gives the rise per W/m
-  added to it, and each cable's current at its temperature rating follows directly. A 30-cable bank in 16
-  conduits takes 17 solves instead of up to 540, with the conduit being solved shown as progress.
+  added to it, and each cable's current at its temperature rating beside the present loads of the others follows
+  directly. A solve of the unloaded bank then gives the rating the page shows, with all loads raised in the same
+  proportion: `I = load · √((T_rating − T_unloaded) / (T_conductor − T_unloaded))`. Three single 500 kcmil cables of
+  one circuit in one duct rate about 430 A this way at any entered load. Rated one at a time they read 638 A when
+  loaded to 250 A. A 30-cable bank in 16 conduits takes 18 solves instead of up to 540, with the conduit being solved shown as progress.
 - **Duct resistance:** each conduit temperature adds `P × (R_duct + R_gap + user duct resistance)`.
 
 A single conduit agrees with the exact solution `ΔT = P ρ / 2π · [ln(2L/R) + ¼]` to within about

@@ -9,6 +9,8 @@
 //   I = sqrt((rating - T_conduit + g P) / (q (g + R_self)))
 //
 // with P the cable's present loss, q its loss per ampere squared and g the conduit's rise per W/m added.
+// That rates one cable while the others stay at their present loads. ratingsWithAllLoads() raises every load in the
+// same proportion instead, which is what the phases of one circuit, or a bank as it is filled, do.
 // The page used to search for I with up to 18 solves per cable, over 500 for a 30-cable bank.
 
 /** Heat added to a conduit to measure its own rise, W/m. */
@@ -57,5 +59,35 @@ export async function solveFiniteAmpacities({ cables, present, solve, heatLoss, 
     const margin = rating(cable) - present.conduitTemps[cable.conduit_id] + rise * heatLoss(cable);
     const amps = Math.sqrt(margin / (lossPerAmpSquared * (rise + selfResistance(cable))));
     return margin <= 0 ? 0 : amps;
+  });
+}
+
+/**
+ * The current that brings each cable to its rating when every load in the bank changes in the same proportion. With all
+ * loads times k, all heat and so the rise of the conductor above its temperature in the unloaded bank goes with k²:
+ *
+ *   k = sqrt((rating - T_unloaded) / (T_conductor - T_unloaded))
+ *
+ * A cable without a load of its own keeps its rating beside the present loads.
+ *
+ * @param {object} options
+ * @param {DuctbankCable[]} options.cables every cable in the bank, at its present load
+ * @param {SolverResult} options.present the solution at the present loads
+ * @param {SolverResult} options.unloaded the solution with no heat from any cable
+ * @param {number[]} options.others the ratings beside the present loads, from solveFiniteAmpacities()
+ * @param {(cable: DuctbankCable) => number} options.load amperes
+ * @param {(cable: DuctbankCable) => number} options.conductorTemperature at the present loads, °C
+ * @param {(cable: DuctbankCable) => number} options.rating conductor temperature rating, °C
+ * @returns {number[]} amperes in the order of `cables`; NaN for a cable that can't be rated
+ */
+export function ratingsWithAllLoads({ cables, present, unloaded, others, load, conductorTemperature, rating }) {
+  const anyLoad = cables.some(cable => load(cable) > 0);
+  return cables.map((cable, index) => {
+    // Without a rating of its own the solver did not see the cable's heat, and would rate it too high here too.
+    if (!Number.isFinite(others[index]) || !Number.isFinite(present.conduitTemps[cable.conduit_id])) return Number.NaN;
+    if (!(load(cable) > 0)) return anyLoad || cables.length === 1 ? others[index] : Number.NaN;
+    const cold = unloaded.conduitTemps[cable.conduit_id];
+    const rise = conductorTemperature(cable) - cold;
+    return rise > 0 ? load(cable) * Math.sqrt(Math.max(0, rating(cable) - cold) / rise) : Number.NaN;
   });
 }

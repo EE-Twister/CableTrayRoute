@@ -52,7 +52,7 @@ import {
   resolveCableTemperatureRating
 } from '../ductbank-route/thermalPrimitives.js';
 import { createDuctbankAmpacityModel } from '../ductbank-route/ampacityModel.js';
-import { solveFiniteAmpacities } from '../ductbank-route/finiteAmpacity.mjs';
+import { ratingsWithAllLoads, solveFiniteAmpacities } from '../ductbank-route/finiteAmpacity.mjs';
 import { fitDrawing, overText, setAssumedValues, showDuctbankResult, showHeatScale, showScheduleDifferences } from '../ductbank-route/resultView.mjs';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
 import { siteFieldsFor } from '../siteFieldMap.mjs';
@@ -293,7 +293,7 @@ function runNeherMcGrathTests(){
 
 const CTR_VERSION='1.0.0';
 // Raise with thermalWorker.js. A browser that keeps the old worker would ignore what this page now sends it.
-const THERMAL_WORKER_URL='thermalWorker.js?v=2';
+const THERMAL_WORKER_URL='thermalWorker.js?v=3';
 runNeherMcGrathTests();
 
 function conduitSizeOptions(type){
@@ -1373,6 +1373,9 @@ function ampacityDetails(cable,params,count=1,total=0){
  return ductbankAmpacityModel.ampacityDetails(cable,params,count,total);
 }
 
+// The bank a cable shares its heat with. `cables` must be the list the rated cable comes from.
+const inBank=(params,cables)=>({...params,bank:{conduits:getAllConduits(),cables}});
+
 function cableHeatLoss(cable,current=finiteNumber(cable?.est_load,0),rating=cableTemperatureRating(cable)){
  return ductbankAmpacityModel.cableHeatLoss(cable,current,rating);
 }
@@ -1424,7 +1427,8 @@ function updateAmpacityReport(scroll=false){
  const countMap={};
  cables.forEach(c=>{countMap[c.conduit_id]=(countMap[c.conduit_id]||0)+1;});
  const known=value=>Number.isFinite(parseFloat(value))?parseFloat(value):null;
- const terms=new Map(cables.map(c=>[c.tag,ampacityDetails(c,params,countMap[c.conduit_id],total)]));
+ const bankParams=inBank(params,cables);
+ const terms=new Map(cables.map(c=>[c.tag,ampacityDetails(c,bankParams,countMap[c.conduit_id],total)]));
  const checked=showDuctbankResult(cables.map(c=>{
   const d=terms.get(c.tag);
   return {tag:c.tag,conduit:c.conduit_id,load:known(c.est_load),screening:known(reportNumber(d.ampacity,0)),finite:known(window.finiteAmpacity?.[c.tag]),
@@ -2707,16 +2711,9 @@ function solveDuctbankTemperatures(conduits,cables,params,progress){
   const height=Math.round(parseFloat(svg.getAttribute('height'))||svg.clientHeight);
   const scale=40,margin=20;
   GRID_SIZE=params.gridSize||GRID_SIZE;
-  let minCenterIn=Infinity;
-  conduits.forEach(cd=>{
-    const area=CONDUIT_SPECS[cd.conduit_type]?.[cd.trade_size];
-    if(!Number.isFinite(area) || area<=0) return;
-    const Rin=Math.sqrt(area/Math.PI);
-    minCenterIn=Math.min(minCenterIn,(finiteNumber(cd.y,0)+Rin));
-  });
-  if(!Number.isFinite(minCenterIn)) minCenterIn=0;
+  // The cover runs to the top of the envelope, where y is 0, so a conduit's centre lies at cover + y + radius.
   const depthIn=Math.max(0,finiteNumber(params.ductbankDepth,0));
-  const coverOffsetPx=Math.max(0,(depthIn-minCenterIn)*scale);
+  const coverOffsetPx=depthIn*scale;
   const boundaryPadPx=Math.max(12,depthIn || 36)*scale;
   const solverWidth=width+2*boundaryPadPx;
   const solverHeight=height+coverOffsetPx+boundaryPadPx;
@@ -2741,8 +2738,8 @@ function solveDuctbankTemperatures(conduits,cables,params,progress){
   const ny=Math.ceil(solverHeight/step);
   /* Thermal resistivity model based on Neher-McGrath and IEEE Std 835
      see docs/AMPACITY_METHOD.md#soil-resistivity-ranges */
-  let soil=(params.soilResistivity)||90;
-  soil*=1-Math.min(params.moistureContent||0,100)/200;
+  // The resistivity is used as entered: a measured value already holds the soil's moisture.
+  const soil=(params.soilResistivity)||90;
   const k=100/soil;
   const hConv=10; // W/(m^2*K)
   const Bi=hConv*dx/k;
@@ -2987,8 +2984,8 @@ const params={
   solverReferenceHeight:Math.max(360,height-(drawingContext.showContext ? Math.max(0,drawingContext.skyHeight+drawingContext.soilPad+drawingContext.bottomSoilPx-DUCTBANK_DRAWING_MARGIN) : 0))
  };
 
- // The temperatures are one solve; the ratings are one more for each conduit with cables.
- const share=1/(1+new Set(cables.map(c=>c.conduit_id)).size);
+ // The temperatures are one solve; the ratings are one more for each conduit with cables, and one for the unloaded bank.
+ const share=1/(2+new Set(cables.map(c=>c.conduit_id)).size);
  showProgress(0,'Solving temperatures at the entered loads');
  const result=await solveDuctbankTemperaturesWorker(conduits,cables,params,(it,max)=>
   showProgress(Math.round(it/max*share*100),`Solving temperatures at the entered loads (${it} sweeps)`));
@@ -3012,14 +3009,24 @@ if(heatVisible) drawHeatMap(grid,conduitTemps,conduits,ambientRes);
  window.finiteAmpacity = {};
  window.cableOverLimit = {};
  window.cableThermalTemps = {};
- const ampacities=await solveFiniteAmpacities({
+ const besidePresentLoads=await solveFiniteAmpacities({
   cables,
   present:result,
   solve:heated=>solveDuctbankTemperaturesWorker(conduits,heated,params),
   heatLoss:cableHeatLoss,
   selfResistance:cableSelfThermalResistance,
   rating:cableTemperatureRating,
-  onProgress:(done,count)=>showProgress(Math.round((share+(1-share)*done/Math.max(1,count))*100),`Rating cables: conduit ${done} of ${count} done`)
+  onProgress:(done,count)=>showProgress(Math.round((share+(1-2*share)*done/Math.max(1,count))*100),`Rating cables: conduit ${done} of ${count} done`)
+ });
+ // The rating is for all loads rising together, as the phases of a circuit do.
+ const ampacities=ratingsWithAllLoads({
+  cables,
+  present:result,
+  unloaded:await solveDuctbankTemperaturesWorker(conduits,cables.map(c=>({...c,heat_loss_w_per_m:0})),params),
+  others:besidePresentLoads,
+  load:c=>finiteNumber(c.est_load,0),
+  conductorTemperature:c=>cableConductorTemperature(c,conduitTemps[c.conduit_id],finiteNumber(c.est_load,0)),
+  rating:cableTemperatureRating
  });
  cables.forEach((c,index)=>{
   const amp=ampacities[index];
@@ -3590,7 +3597,7 @@ function formatDuctbankAmpacity(value){
 
 function collectDuctbankAmpacityOverEntries(context){
  if(!context.ampacityCables.size) return [];
- const params=currentDuctbankAmpacityParams();
+ const params=inBank(currentDuctbankAmpacityParams(),context.cables);
  const total=context.cables.length;
  const countMap={};
  context.cables.forEach(cable=>{countMap[cable.conduit_id]=(countMap[cable.conduit_id]||0)+1;});
@@ -4558,7 +4565,7 @@ function exportCalcData(conduits,cables){
  const countMap={};
  cables.forEach(c=>{countMap[c.conduit_id]=(countMap[c.conduit_id]||0)+1;});
  const details=cables.map(c=>{
-   const d=ampacityDetails(c,{...params,earthTemp:fToC(params.earthTemp),airTemp:isNaN(params.airTemp)?NaN:fToC(params.airTemp)},countMap[c.conduit_id],total);
+   const d=ampacityDetails(c,inBank({...params,earthTemp:fToC(params.earthTemp),airTemp:isNaN(params.airTemp)?NaN:fToC(params.airTemp)},cables),countMap[c.conduit_id],total);
    return {tag:c.tag,...d};
  });
 const exportObj={version:CTR_VERSION,timestamp:new Date().toISOString(),inputs:{params,conduits,cables},results:details};
@@ -4607,7 +4614,7 @@ function buildCalcReport(){
  lines.push('Cable             Load  Tc  Cond  Screen  Finite  Overload');
  lines.push('----------------------------------------------------------');
  cables.forEach(c=>{
-  const d=ampacityDetails(c,{...params,earthTemp:fToC(params.earthTemp),airTemp:isNaN(params.airTemp)?NaN:fToC(params.airTemp)},countMap[c.conduit_id],total);
+  const d=ampacityDetails(c,inBank({...params,earthTemp:fToC(params.earthTemp),airTemp:isNaN(params.airTemp)?NaN:fToC(params.airTemp)},cables),countMap[c.conduit_id],total);
   const finite=parseFloat(window.finiteAmpacity?.[c.tag]);
   const finiteStr=isNaN(finite)?'N/A':finite.toFixed(1);
   const load=parseFloat(c.est_load)||0;
@@ -4622,7 +4629,7 @@ function buildCalcReport(){
  lines.push('---------------');
  lines.push('load - estimated cable load (A)');
 lines.push('Screen - simplified steady-state screening ampacity (A)');
-lines.push('Finite - ampacity from finite-element solver (A)');
+lines.push('Finite - ampacity from the finite-difference solver, all loads changed together (A)');
  lines.push('Tc - cable-specific allowable conductor temperature (\u00B0C)');
  lines.push('Cond - current-carrying conductor count used for heat loss');
  lines.push('Rdc - dc conductor resistance at T_c (\u03A9/m)');
@@ -4707,7 +4714,7 @@ const children=[];
     new docx.TableCell({children:[new docx.Paragraph(t)]}))})];
 
   cables.forEach(c=>{
-   const d=ampacityDetails(c,{...params,earthTemp:fToC(params.earthTemp),airTemp:isNaN(params.airTemp)?NaN:fToC(params.airTemp)},countMap[c.conduit_id],total);
+   const d=ampacityDetails(c,inBank({...params,earthTemp:fToC(params.earthTemp),airTemp:isNaN(params.airTemp)?NaN:fToC(params.airTemp)},cables),countMap[c.conduit_id],total);
    const finite=parseFloat(window.finiteAmpacity?.[c.tag]);
    const finiteStr=isNaN(finite)?'N/A':finite.toFixed(1);
    const load=parseFloat(c.est_load)||0;
@@ -4756,8 +4763,8 @@ const children=[];
  children.push(new docx.Paragraph('Variable Legend'));
  children.push(new docx.Paragraph('---------------'));
  children.push(new docx.Paragraph('load - estimated cable load (A)'));
- children.push(new docx.Paragraph('Screening - simplified steady-state screening ampacity (A)'));
- children.push(new docx.Paragraph('Finite - ampacity from finite-element solver (A)'));
+ children.push(new docx.Paragraph('Screening - simplified steady-state screening ampacity with the heat of the other cables, all loads changed together (A)'));
+ children.push(new docx.Paragraph('Finite - ampacity from the finite-difference solver, all loads changed together (A)'));
  children.push(new docx.Paragraph('Rdc - dc conductor resistance at T_c (\u03A9/m)'));
  children.push(new docx.Paragraph('Yc - ac resistance factor (dimensionless)'));
  children.push(new docx.Paragraph('\u0394Td - dielectric-loss temperature rise (\u00B0C)'));

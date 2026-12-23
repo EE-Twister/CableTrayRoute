@@ -5,8 +5,7 @@
  *   IEC_60364  — IEC 60364-5-52:2009 (international baseline, reference ambient 30 °C)
  *   BS_7671    — BS 7671:2018 + AMD 1:2020 (UK, reference ambient 30 °C)
  *               IEC_60364 and BS_7671 share identical base ampacity tables per
- *               IEC 60364-5-52 Annex B / BS 7671 Appendix 4. They differ only in
- *               grouping-factor table selection and labelling.
+ *               IEC 60364-5-52 Annex B / BS 7671 Appendix 4. They differ only in labelling.
  *   AS_NZS_3008 — AS/NZS 3008.1.1:2017 (Australia/New Zealand, reference ambient 40 °C)
  *
  * Installation methods (IEC / BS labels; AS/NZS equivalent shown in parentheses):
@@ -23,8 +22,8 @@
  *
  * References:
  *   IEC 60364-5-52:2009 Annex B tables B.52.2 – B.52.17
- *   BS 7671:2018 Appendix 4 tables 4D1A–4E4A, 4B1, 4B2, 4C1, 4C2
- *   AS/NZS 3008.1.1:2017 Tables 7, 8, 22, 25, 27
+ *   BS 7671:2018 Appendix 4 tables 4D2A, 4E1A, 4E2A, 4B1, 4C1
+ *   AS/NZS 3008.1.1:2017 (values derived, not read from the standard)
  */
 
 // ---------------------------------------------------------------------------
@@ -46,7 +45,7 @@ export const STANDARDS = {
   AS_NZS_3008: {
     name: 'AS/NZS 3008.1.1:2017',
     refAmbient: 40,
-    note: 'Australia/New Zealand. Reference ambient 40 °C; separate ampacity tables.',
+    note: 'Australia/New Zealand. Reference ambient 40 °C. The ampacities are derived values, not the tables of the standard.',
   },
 };
 
@@ -54,7 +53,7 @@ export const STANDARDS = {
 export const INSTALLATION_METHODS = {
   B2: { label: 'B2', description: 'Multicore cable in conduit on wall / in surface trunking' },
   C:  { label: 'C',  description: 'Multicore cable clipped direct to non-metallic surface' },
-  E:  { label: 'E',  description: 'Multicore cable in free air (on cable tray or trefoil)' },
+  E:  { label: 'E',  description: 'Multicore cable in free air or on a perforated tray' },
   F:  { label: 'F',  description: 'Single-core cables touching (trefoil) in free air' },
 };
 
@@ -78,97 +77,103 @@ export const CABLE_SIZES_MM2 = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120,
  * Array index corresponds to CABLE_SIZES_MM2 index (0 = 1.5 mm²).
  * Al values start at index 5 (16 mm²); entries for smaller sizes are null.
  *
- * Source: IEC 60364-5-52:2009 Tables B.52.2 – B.52.9 /
- *         BS 7671:2018 Tables 4D1A, 4D2A, 4E1A, 4E2A, 4E3A, 4E4A.
+ * Source: IEC 60364-5-52 Tables B.52.2 to B.52.5 (methods B2 and C) and B.52.10 to B.52.13
+ * (methods E and F), as published by
+ *   Prysmian, Electrical Information for Low Voltage Cables, tables 3.4, 3.5, 3.9 and 3.10
+ *     https://asean.prysmian.com/sites/asean.prysmian.com/files/media/documents/241218%20-%20Prysmian%20Electrical%20Information%20for%20Low%20Voltage%20Cables.pdf
+ *   TiSoft, one page for each table; the only one of the two with aluminum at 16 mm²
+ *     https://www.ti-soft.com/en/support/help/electricaldesign/standards/iec-60364-5-52/current-carrying-capacity
+ * All 192 copper cells of B2, C and E also equal BS 7671 Tables 4D2A and 4E2A as published by Eland:
+ *     https://elandcables.com/media/ek1mri4h/table-4d2a-and-4d2b.pdf
+ *     https://www.elandcables.com/media/ksllepjp/table-4e2a-and-4e2b.pdf
  */
 const AMPACITY_IEC = {
   B2: {
     2: {
       Cu: {
-        PVC:  [15,   20,   27,   34,   46,   61,   80,   97,  119,  151,  182,  210,  240,  273,  320,  366],
-        XLPE: [19.5, 27,   36,   46,   63,   85,  110,  134,  163,  207,  250,  288,  332,  377,  441,  506],
+        PVC:  [16.5, 23,   30,   38,   52,   69,   90,   111,  133,  168,  201,  232,  258,  294,  344,   394],
+        XLPE: [22,   30,   40,   51,   69,   91,   119,  146,  175,  221,  265,  305,  334,  384,  459,   532],
       },
       Al: {
-        PVC:  [null, null, null, null, null,  47,   62,   75,   92,  116,  140,  162,  187,  212,  249,  285],
-        XLPE: [null, null, null, null, null,  66,   86,  104,  127,  161,  195,  224,  258,  294,  344,  394],
+        PVC:  [null, null, null, null, null, 54,   71,   86,   104,  131,  157,  181,  201,  230,  269,   308],
+        XLPE: [null, null, null, null, null, 72,   94,   115,  138,  175,  210,  242,  261,  300,  358,   415],
       },
     },
     3: {
       Cu: {
-        PVC:  [13.5, 18,   24,   31,   42,   56,   73,   89,  108,  136,  164,  188,  216,  245,  286,  328],
-        XLPE: [17.5, 24,   32,   41,   57,   76,   99,  121,  147,  187,  227,  263,  302,  344,  400,  459],
+        PVC:  [15,   20,   27,   34,   46,   62,   80,   99,   118,  149,  179,  206,  225,  255,  297,   339],
+        XLPE: [19.5, 26,   35,   44,   60,   80,   105,  128,  154,  194,  233,  268,  300,  340,  398,   455],
       },
       Al: {
-        PVC:  [null, null, null, null, null,  44,   57,   70,   84,  107,  129,  149,  170,  194,  227,  261],
-        XLPE: [null, null, null, null, null,  59,   77,   94,  114,  146,  177,  204,  235,  267,  311,  357],
+        PVC:  [null, null, null, null, null, 48,   62,   77,   92,   116,  139,  160,  176,  199,  232,   265],
+        XLPE: [null, null, null, null, null, 64,   84,   103,  124,  156,  188,  216,  240,  272,  318,   364],
       },
     },
   },
   C: {
     2: {
       Cu: {
-        PVC:  [17.5, 24,   32,   41,   57,   76,   96,  119,  144,  184,  223,  259,  299,  341,  403,  464],
-        XLPE: [22,   30,   40,   51,   70,   94,  119,  148,  180,  232,  282,  328,  379,  434,  514,  593],
+        PVC:  [19.5, 27,   36,   46,   63,   85,   112,  138,  168,  213,  258,  299,  344,  392,  461,   530],
+        XLPE: [24,   33,   45,   58,   80,   107,  138,  171,  209,  269,  328,  382,  441,  506,  599,   693],
       },
       Al: {
-        PVC:  [null, null, null, null, null,  59,   75,   92,  112,  142,  172,  200,  230,  262,  309,  355],
-        XLPE: [null, null, null, null, null,  73,   93,  116,  142,  183,  222,  258,  297,  340,  403,  465],
+        PVC:  [null, null, null, null, null, 66,   83,   103,  125,  160,  195,  226,  261,  298,  352,   406],
+        XLPE: [null, null, null, null, null, 84,   101,  126,  154,  198,  241,  280,  324,  371,  439,   508],
       },
     },
     3: {
       Cu: {
-        PVC:  [15.5, 21,   28,   36,   50,   66,   84,  104,  125,  160,  194,  225,  260,  297,  350,  401],
-        XLPE: [18.5, 25,   34,   43,   60,   80,  101,  126,  153,  196,  238,  276,  319,  362,  424,  486],
+        PVC:  [17.5, 24,   32,   41,   57,   76,   96,   119,  144,  184,  223,  259,  299,  341,  403,   464],
+        XLPE: [22,   30,   40,   52,   71,   96,   119,  147,  179,  229,  278,  322,  371,  424,  500,   576],
       },
       Al: {
-        PVC:  [null, null, null, null, null,  52,   66,   81,   98,  125,  151,  175,  201,  230,  271,  312],
-        XLPE: [null, null, null, null, null,  62,   78,   98,  118,  152,  185,  214,  247,  281,  330,  381],
+        PVC:  [null, null, null, null, null, 59,   73,   90,   110,  140,  170,  197,  227,  259,  305,   351],
+        XLPE: [null, null, null, null, null, 76,   90,   112,  136,  174,  211,  245,  283,  323,  382,   440],
       },
     },
   },
   E: {
     2: {
       Cu: {
-        PVC:  [19.5, 26,   35,   45,   61,   81,  106,  131,  158,  200,  241,  278,  318,  362,  424,  486],
-        XLPE: [24,   33,   45,   58,   80,  107,  138,  171,  209,  269,  328,  382,  441,  506,  599,  693],
+        PVC:  [22,   30,   40,   51,   70,   94,   119,  148,  180,  232,  282,  328,  379,  434,  514,   593],
+        XLPE: [26,   36,   49,   63,   86,   115,  149,  185,  225,  289,  352,  410,  473,  542,  641,   741],
       },
       Al: {
-        PVC:  [null, null, null, null, null,  62,   82,  101,  122,  155,  187,  216,  248,  282,  331,  381],
-        XLPE: [null, null, null, null, null,  84,  107,  133,  163,  211,  257,  300,  346,  397,  470,  543],
+        PVC:  [null, null, null, null, null, 73,   89,   111,  135,  173,  210,  244,  282,  322,  380,   439],
+        XLPE: [null, null, null, null, null, 91,   108,  135,  164,  211,  257,  300,  346,  397,  470,   543],
       },
     },
     3: {
       Cu: {
-        PVC:  [17.5, 23,   31,   40,   54,   73,   95,  117,  141,  179,  216,  249,  285,  324,  380,  435],
-        XLPE: [22,   30,   40,   51,   70,   94,  119,  148,  180,  232,  282,  328,  379,  434,  514,  593],
+        PVC:  [18.5, 25,   34,   43,   60,   80,   101,  126,  153,  196,  238,  276,  319,  364,  430,   497],
+        XLPE: [23,   32,   42,   54,   75,   100,  127,  158,  192,  246,  298,  346,  399,  456,  538,   621],
       },
       Al: {
-        PVC:  [null, null, null, null, null,  57,   74,   91,  110,  140,  170,  197,  226,  256,  300,  344],
-        XLPE: [null, null, null, null, null,  73,   93,  116,  142,  183,  222,  258,  297,  340,  403,  464],
+        PVC:  [null, null, null, null, null, 61,   78,   96,   117,  150,  183,  212,  245,  280,  330,   381],
+        XLPE: [null, null, null, null, null, 77,   97,   120,  146,  187,  227,  263,  304,  347,  409,   471],
       },
     },
   },
-  // F — single-core cables touching (trefoil), free air
-  // Source: BS 7671 Table 4E3A (XLPE) and 4D3A (PVC), method F.
+  // Single-core cables touching: two side by side, or three in trefoil. The tables start at 25 mm².
   F: {
     2: {
       Cu: {
-        PVC:  [19.5, 26,   35,   45,   61,   81,  106,  131,  158,  200,  241,  278,  318,  362,  424,  486],
-        XLPE: [24,   33,   45,   58,   80,  107,  138,  171,  209,  269,  328,  382,  441,  506,  599,  693],
+        PVC:  [null, null, null, null, null, null, 131,  162,  196,  251,  304,  352,  406,  463,  546,   629],
+        XLPE: [null, null, null, null, null, null, 161,  200,  242,  310,  377,  437,  504,  575,  679,   783],
       },
       Al: {
-        PVC:  [null, null, null, null, null,  62,   82,  101,  122,  155,  187,  216,  248,  282,  331,  381],
-        XLPE: [null, null, null, null, null,  84,  107,  133,  163,  211,  257,  300,  346,  397,  470,  543],
+        PVC:  [null, null, null, null, null, null, 98,   122,  149,  192,  235,  273,  316,  363,  430,   497],
+        XLPE: [null, null, null, null, null, null, 121,  150,  184,  237,  289,  337,  389,  447,  530,   613],
       },
     },
     3: {
       Cu: {
-        PVC:  [17.5, 23,   31,   40,   54,   73,   95,  117,  141,  179,  216,  249,  285,  324,  380,  435],
-        XLPE: [22,   30,   40,   51,   70,   94,  119,  148,  180,  232,  282,  328,  379,  434,  514,  593],
+        PVC:  [null, null, null, null, null, null, 110,  137,  167,  216,  264,  308,  356,  409,  485,   561],
+        XLPE: [null, null, null, null, null, null, 135,  169,  207,  268,  328,  383,  444,  510,  607,   703],
       },
       Al: {
-        PVC:  [null, null, null, null, null,  57,   74,   91,  110,  140,  170,  197,  226,  256,  300,  344],
-        XLPE: [null, null, null, null, null,  73,   93,  116,  142,  183,  222,  258,  297,  340,  403,  464],
+        PVC:  [null, null, null, null, null, null, 84,   105,  128,  166,  203,  237,  274,  315,  375,   434],
+        XLPE: [null, null, null, null, null, null, 103,  129,  159,  206,  253,  296,  343,  395,  471,   547],
       },
     },
   },
@@ -176,9 +181,11 @@ const AMPACITY_IEC = {
 
 /**
  * AS/NZS 3008.1.1:2017 base ampacity tables, reference ambient 40 °C.
- * Values derived from AS/NZS 3008.1.1:2017 Tables 7, 8 for above-ground
- * installation in still air (installation method C equivalent) and in free
- * air (method E equivalent). Method B2 values scaled from AS/NZS Table 7.
+ * These are derived values, not cells of the standard, which is not public. For three-core X-90
+ * copper cable they are 3 to 23 % below the ratings that makers publish from it, for example
+ *   MEC XV: https://media.goelectrical.com.au/Datasheets/MEC/MEC_XV.pdf
+ *   Tricab: https://cdn.shopify.com/s/files/1/0342/1247/9111/files/Tricab_Industrial_Part_B.pdf
+ * PVC and aluminum have not been compared.
  *
  * Al values not available below 16 mm².
  */
@@ -329,23 +336,38 @@ export const TEMP_CORRECTION_ASNZS = {
 // ---------------------------------------------------------------------------
 
 /**
- * Grouping derating factors for cables in enclosed conduit or trunking (Method B2).
- * Source: IEC 60364-5-52:2009 Table B.52.17 / BS 7671:2018 Table 4C1.
- * @type {Object.<number,number>}
+ * Grouping factors, IEC 60364-5-52 Table B.52.17 (BS 7671 Table 4C1), by number of circuits or cables.
+ * All rows read from Prysmian, Electrical Information for Low Voltage Cables, section 2.5
+ *   https://asean.prysmian.com/sites/asean.prysmian.com/files/media/documents/241218%20-%20Prysmian%20Electrical%20Information%20for%20Low%20Voltage%20Cables.pdf
+ * They are for cables that touch, all alike and equally loaded.
  */
-export const GROUPING_ENCLOSED = {
+
+/** Item 1: bunched in air, on a surface, embedded or enclosed. @type {Object.<number,number>} */
+export const GROUPING_BUNCHED = {
   1: 1.00, 2: 0.80, 3: 0.70, 4: 0.65, 5: 0.60,
   6: 0.57, 7: 0.54, 8: 0.52, 9: 0.50, 12: 0.45, 16: 0.41, 20: 0.38,
 };
 
-/**
- * Grouping derating factors for cables clipped, on tray or in free air (Methods C, E, F).
- * Source: IEC 60364-5-52:2009 Table B.52.17 / BS 7671:2018 Table 4C1.
- * @type {Object.<number,number>}
- */
-export const GROUPING_OPEN = {
-  1: 1.00, 2: 0.88, 3: 0.82, 4: 0.77, 5: 0.75,
-  6: 0.73, 7: 0.73, 8: 0.72, 9: 0.72, 12: 0.69, 16: 0.66, 20: 0.63,
+/** Item 2: one layer on a wall, a floor or an unperforated tray. It falls no further after nine. @type {Object.<number,number>} */
+export const GROUPING_SURFACE_LAYER = {
+  1: 1.00, 2: 0.85, 3: 0.79, 4: 0.75, 5: 0.73, 6: 0.72, 7: 0.72, 8: 0.71, 9: 0.70,
+};
+
+/** Item 4: one layer on a perforated tray. It falls no further after nine. @type {Object.<number,number>} */
+export const GROUPING_TRAY_LAYER = {
+  1: 1.00, 2: 0.88, 3: 0.82, 4: 0.77, 5: 0.75, 6: 0.73, 7: 0.73, 8: 0.72, 9: 0.72,
+};
+
+/** How the cables of a group lie. Bunched is the lowest, so it is what applies when nobody says. */
+export const GROUP_ARRANGEMENTS = {
+  bunched: { label: 'Bunched or in more than one layer', factors: GROUPING_BUNCHED },
+  surface: { label: 'One layer on a wall, floor or solid tray', factors: GROUPING_SURFACE_LAYER },
+  tray: { label: 'One layer on a perforated tray', factors: GROUPING_TRAY_LAYER },
+};
+
+/** The arrangements each method can have. Cables in one conduit are always a bunch, and method C lies on a surface. */
+export const METHOD_ARRANGEMENTS = {
+  B2: ['bunched'], C: ['bunched', 'surface'], E: ['bunched', 'surface', 'tray'], F: ['bunched', 'surface', 'tray'],
 };
 
 // ---------------------------------------------------------------------------
@@ -382,6 +404,9 @@ export function lookupAmpacity(standard, method, phases, material, insulation, s
   const amps = table[method]?.[phases]?.[material]?.[insulation]?.[idx];
 
   if (amps == null) {
+    if (sizeMm2 < smallestSize(standard, method, material) && method === 'F' && standard !== 'AS_NZS_3008') {
+      throw new Error(`Single-core cables in free air (method F) are not rated below 25 mm² (requested ${sizeMm2} mm²)`);
+    }
     if (material === 'Al' && sizeMm2 < 16) {
       throw new Error(
         `Aluminium conductors are not rated below 16 mm² (requested ${sizeMm2} mm²)`
@@ -393,6 +418,12 @@ export function lookupAmpacity(standard, method, phases, material, insulation, s
     );
   }
   return amps;
+}
+
+/** The smallest size the tables of a standard hold for a method and a material, mm². */
+function smallestSize(standard, method, material) {
+  if (method === 'F' && standard !== 'AS_NZS_3008') return 25;
+  return material === 'Al' ? 16 : 1.5;
 }
 
 // ---------------------------------------------------------------------------
@@ -443,20 +474,22 @@ export function getTempCorrectionFactor(standard, insulation, ambientTemp) {
 
 /**
  * Return the grouping (bunching) derating factor.
- * Uses the enclosed-conduit table for Method B2; open-tray table for C, E, F.
- * For numbers of circuits beyond the highest tabulated value the lowest
- * tabulated factor is returned (conservative).
+ * An arrangement the method can't have (a perforated tray for cables on a wall, a layer inside
+ * a conduit) is taken as bunched, the lowest. Between two counts of the table the factor is
+ * interpolated, which is below the step the table itself takes. Beyond the last count it stays.
  *
  * @param {string} method    — installation method
  * @param {number} numGroups — number of circuits / cables grouped together (≥ 1)
+ * @param {string} [arrangement] — 'bunched' (default) | 'surface' | 'tray'
  * @returns {number} grouping factor
  */
-export function getGroupingFactor(method, numGroups) {
+export function getGroupingFactor(method, numGroups, arrangement = 'bunched') {
   if (!Number.isFinite(numGroups) || numGroups < 1) {
     throw new Error('numGroups must be a positive integer');
   }
   const n = Math.floor(numGroups);
-  const table = method === 'B2' ? GROUPING_ENCLOSED : GROUPING_OPEN;
+  if (!GROUP_ARRANGEMENTS[arrangement]) throw new Error(`Unknown cable arrangement: ${arrangement}`);
+  const table = GROUP_ARRANGEMENTS[METHOD_ARRANGEMENTS[method]?.includes(arrangement) ? arrangement : 'bunched'].factors;
   const keys = Object.keys(table).map(Number).sort((a, b) => a - b);
 
   // Exact match
@@ -485,6 +518,7 @@ export function getGroupingFactor(method, numGroups) {
  * @property {number} loadAmps    — design current in amperes (Ib)
  * @property {number} [ambientTemp] — ambient temperature in °C (defaults to standard reference)
  * @property {number} [numGroups]   — number of grouped circuits (default 1)
+ * @property {string} [arrangement] — how the group lies: 'bunched' (default) | 'surface' | 'tray'
  */
 
 /**
@@ -525,10 +559,10 @@ export function sizeCable(params) {
   }
 
   const tempFactor  = getTempCorrectionFactor(standard, insulation, ambientTemp);
-  const groupFactor = getGroupingFactor(method, numGroups);
+  const groupFactor = getGroupingFactor(method, numGroups, params.arrangement);
   const totalFactor = Math.round(tempFactor * groupFactor * 10000) / 10000;
 
-  const minSize = material === 'Al' ? 16 : 1.5;
+  const minSize = smallestSize(standard, method, material);
   const candidateSizes = CABLE_SIZES_MM2.filter(s => s >= minSize);
 
   const skippedSizes = [];
@@ -623,7 +657,7 @@ export function checkCableAdequacy(params) {
   const numGroups   = params.numGroups   ?? 1;
 
   const tempFactor  = getTempCorrectionFactor(standard, insulation, ambientTemp);
-  const groupFactor = getGroupingFactor(method, numGroups);
+  const groupFactor = getGroupingFactor(method, numGroups, params.arrangement);
   const totalFactor = Math.round(tempFactor * groupFactor * 10000) / 10000;
 
   const baseAmpacity      = lookupAmpacity(standard, method, phases, material, insulation, size);
@@ -667,8 +701,8 @@ export function checkCableAdequacy(params) {
 export function cableSizeLadder(params) {
   const { standard, method, phases, material, insulation, loadAmps } = params;
   const factor = Math.round(getTempCorrectionFactor(standard, insulation, params.ambientTemp ?? STANDARDS[standard].refAmbient)
-    * getGroupingFactor(method, params.numGroups ?? 1) * 10000) / 10000;
-  return CABLE_SIZES_MM2.filter(size => size >= (material === 'Al' ? 16 : 1.5)).flatMap(size => {
+    * getGroupingFactor(method, params.numGroups ?? 1, params.arrangement) * 10000) / 10000;
+  return CABLE_SIZES_MM2.filter(size => size >= smallestSize(standard, method, material)).flatMap(size => {
     try {
       const ampacity = Math.round(lookupAmpacity(standard, method, phases, material, insulation, size) * factor * 100) / 100;
       return [{ size, ampacity, passes: ampacity >= loadAmps }];

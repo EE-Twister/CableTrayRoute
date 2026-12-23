@@ -404,6 +404,7 @@ function buildAmpacityParams(norm, key) {
     ambientTempC,
     frequencyHz: ambient.frequencyHz,
     U0_kV: cable.U0_kV,
+    voltageClass: cable.voltageClass,
     nCables: 1,
     groupArrangement: norm.grouping.arrangement,
     // Sizes between IEC preferred cross-sections (AWG/kcmil) interpolate R20.

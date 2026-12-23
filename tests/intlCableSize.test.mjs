@@ -17,8 +17,7 @@ import {
   checkCableAdequacy,
   TEMP_CORRECTION_IEC,
   TEMP_CORRECTION_ASNZS,
-  GROUPING_ENCLOSED,
-  GROUPING_OPEN,
+  GROUPING_TRAY_LAYER,
 } from '../analysis/intlCableSize.mjs';
 
 function describe(name, fn) {
@@ -87,34 +86,34 @@ describe('CABLE_SIZES_MM2 — sanity', () => {
 // All values taken from IEC 60364-5-52:2009 Annex B / BS 7671:2018 App 4.
 // ---------------------------------------------------------------------------
 describe('lookupAmpacity — IEC_60364 spot checks', () => {
-  // BS 7671 Table 4E2A, method C, 3-phase, Cu, XLPE: 95 mm² → 238 A
-  it('method C, 3-phase, Cu, XLPE, 95 mm² = 238 A', () => {
-    assert.strictEqual(lookupAmpacity('IEC_60364', 'C', 3, 'Cu', 'XLPE', 95), 238);
+  // BS 7671 Table 4E2A, method C, 3-phase, Cu, XLPE: 95 mm² → 278 A (238 A is the PVC method E column)
+  it('method C, 3-phase, Cu, XLPE, 95 mm² = 278 A', () => {
+    assert.strictEqual(lookupAmpacity('IEC_60364', 'C', 3, 'Cu', 'XLPE', 95), 278);
   });
 
-  // BS 7671 Table 4E2A, method C, 3-phase, Cu, XLPE: 35 mm² → 126 A
-  it('method C, 3-phase, Cu, XLPE, 35 mm² = 126 A', () => {
-    assert.strictEqual(lookupAmpacity('IEC_60364', 'C', 3, 'Cu', 'XLPE', 35), 126);
+  // BS 7671 Table 4E2A, method C, 3-phase, Cu, XLPE: 35 mm² → 147 A
+  it('method C, 3-phase, Cu, XLPE, 35 mm² = 147 A', () => {
+    assert.strictEqual(lookupAmpacity('IEC_60364', 'C', 3, 'Cu', 'XLPE', 35), 147);
   });
 
-  // BS 7671 Table 4D2A, method C, 3-phase, Cu, PVC: 25 mm² → 84 A
-  it('method C, 3-phase, Cu, PVC, 25 mm² = 84 A', () => {
-    assert.strictEqual(lookupAmpacity('IEC_60364', 'C', 3, 'Cu', 'PVC', 25), 84);
+  // BS 7671 Table 4D2A, method C, 3-phase, Cu, PVC: 25 mm² → 96 A
+  it('method C, 3-phase, Cu, PVC, 25 mm² = 96 A', () => {
+    assert.strictEqual(lookupAmpacity('IEC_60364', 'C', 3, 'Cu', 'PVC', 25), 96);
   });
 
-  // BS 7671 Table 4E2A, method E, 3-phase, Cu, XLPE: 70 mm² → 232 A
-  it('method E, 3-phase, Cu, XLPE, 70 mm² = 232 A', () => {
-    assert.strictEqual(lookupAmpacity('IEC_60364', 'E', 3, 'Cu', 'XLPE', 70), 232);
+  // BS 7671 Table 4E2A, method E, 3-phase, Cu, XLPE: 70 mm² → 246 A
+  it('method E, 3-phase, Cu, XLPE, 70 mm² = 246 A', () => {
+    assert.strictEqual(lookupAmpacity('IEC_60364', 'E', 3, 'Cu', 'XLPE', 70), 246);
   });
 
-  // BS 7671 Table 4E2A, method B2, 3-phase, Cu, XLPE: 50 mm² → 147 A
-  it('method B2, 3-phase, Cu, XLPE, 50 mm² = 147 A', () => {
-    assert.strictEqual(lookupAmpacity('IEC_60364', 'B2', 3, 'Cu', 'XLPE', 50), 147);
+  // BS 7671 Table 4E2A, method B2, 3-phase, Cu, XLPE: 50 mm² → 154 A
+  it('method B2, 3-phase, Cu, XLPE, 50 mm² = 154 A', () => {
+    assert.strictEqual(lookupAmpacity('IEC_60364', 'B2', 3, 'Cu', 'XLPE', 50), 154);
   });
 
-  // BS 7671 Table 4D2A, method B2, 3-phase, Cu, PVC: 10 mm² → 42 A
-  it('method B2, 3-phase, Cu, PVC, 10 mm² = 42 A', () => {
-    assert.strictEqual(lookupAmpacity('IEC_60364', 'B2', 3, 'Cu', 'PVC', 10), 42);
+  // BS 7671 Table 4D2A, method B2, 3-phase, Cu, PVC: 10 mm² → 46 A
+  it('method B2, 3-phase, Cu, PVC, 10 mm² = 46 A', () => {
+    assert.strictEqual(lookupAmpacity('IEC_60364', 'B2', 3, 'Cu', 'PVC', 10), 46);
   });
 
   // Single-phase (2-conductor) is higher than three-phase for same size
@@ -136,6 +135,48 @@ describe('lookupAmpacity — IEC_60364 spot checks', () => {
     const xlpe = lookupAmpacity('IEC_60364', 'E', 3, 'Cu', 'XLPE', 70);
     const pvc  = lookupAmpacity('IEC_60364', 'E', 3, 'Cu', 'PVC',  70);
     assert.ok(xlpe > pvc, `Expected XLPE (${xlpe}) > PVC (${pvc})`);
+  });
+});
+
+// Whole published rows, 1.5 to 300 mm². Sources:
+//   BS 7671 Tables 4D2A and 4E2A, Eland: https://elandcables.com/media/ek1mri4h/table-4d2a-and-4d2b.pdf
+//     and https://www.elandcables.com/media/ksllepjp/table-4e2a-and-4e2b.pdf
+//   IEC 60364-5-52 Tables B.52.11 and B.52.13, TiSoft:
+//     https://www.ti-soft.com/en/support/help/electricaldesign/standards/iec-60364-5-52/current-carrying-capacity/table_b_52_11
+//     https://www.ti-soft.com/en/support/help/electricaldesign/standards/iec-60364-5-52/current-carrying-capacity/table_b_52_13
+//   BS 7671 Table 4E1A, Eland: https://elandcables.com/media/ehkk3rg2/table-4e1a-and-4e1b.pdf
+describe('lookupAmpacity — published rows', () => {
+  const row = (method, phases, material, insulation, from = 1.5) => CABLE_SIZES_MM2.filter(size => size >= from)
+    .map(size => lookupAmpacity('BS_7671', method, phases, material, insulation, size));
+
+  it('4D2A, PVC copper, B2, three loaded', () => {
+    assert.deepStrictEqual(row('B2', 3, 'Cu', 'PVC'), [15, 20, 27, 34, 46, 62, 80, 99, 118, 149, 179, 206, 225, 255, 297, 339]);
+  });
+  it('4D2A, PVC copper, C, two loaded', () => {
+    assert.deepStrictEqual(row('C', 2, 'Cu', 'PVC'), [19.5, 27, 36, 46, 63, 85, 112, 138, 168, 213, 258, 299, 344, 392, 461, 530]);
+  });
+  it('4E2A, XLPE copper, C, three loaded', () => {
+    assert.deepStrictEqual(row('C', 3, 'Cu', 'XLPE'), [22, 30, 40, 52, 71, 96, 119, 147, 179, 229, 278, 322, 371, 424, 500, 576]);
+  });
+  it('4E2A, XLPE copper, E, two loaded', () => {
+    assert.deepStrictEqual(row('E', 2, 'Cu', 'XLPE'), [26, 36, 49, 63, 86, 115, 149, 185, 225, 289, 352, 410, 473, 542, 641, 741]);
+  });
+  it('B.52.11, PVC aluminum, E, three loaded', () => {
+    assert.deepStrictEqual(row('E', 3, 'Al', 'PVC', 16), [61, 78, 96, 117, 150, 183, 212, 245, 280, 330, 381]);
+  });
+  it('B.52.13, XLPE aluminum, F, trefoil', () => {
+    assert.deepStrictEqual(row('F', 3, 'Al', 'XLPE', 25), [103, 129, 159, 206, 253, 296, 343, 395, 471, 547]);
+  });
+  it('4E1A, XLPE copper, F, trefoil', () => {
+    const sizes = [25, 70, 95, 120, 240, 300];
+    assert.deepStrictEqual(sizes.map(size => lookupAmpacity('BS_7671', 'F', 3, 'Cu', 'XLPE', size)), [135, 268, 328, 383, 607, 703]);
+  });
+
+  it('single-core cables in free air start at 25 mm², as the tables do', () => {
+    assert.throws(() => lookupAmpacity('IEC_60364', 'F', 3, 'Cu', 'XLPE', 16), /below 25 mm²/);
+    const r = sizeCable({ standard: 'IEC_60364', method: 'F', phases: 3, material: 'Cu', insulation: 'XLPE', loadAmps: 20 });
+    assert.strictEqual(r.size, 25);
+    assert.deepStrictEqual(r.skippedSizes, []);
   });
 });
 
@@ -309,31 +350,68 @@ describe('getGroupingFactor — enclosed (Method B2)', () => {
   });
 });
 
-describe('getGroupingFactor — open (Methods C, E, F)', () => {
+describe('getGroupingFactor — one layer (Methods C, E, F)', () => {
   it('1 circuit = 1.00', () => {
     assert.strictEqual(getGroupingFactor('C', 1), 1.00);
   });
 
-  it('2 circuits = 0.88 on open tray', () => {
-    assert.strictEqual(getGroupingFactor('E', 2), 0.88);
+  it('2 circuits = 0.88 on a perforated tray', () => {
+    assert.strictEqual(getGroupingFactor('E', 2, 'tray'), 0.88);
   });
 
-  it('3 circuits = 0.82 on open tray', () => {
-    assert.strictEqual(getGroupingFactor('C', 3), 0.82);
+  it('3 circuits = 0.79 in one layer on a wall', () => {
+    assert.strictEqual(getGroupingFactor('C', 3, 'surface'), 0.79);
   });
 
-  it('5 circuits = 0.75 on open tray', () => {
-    assert.strictEqual(getGroupingFactor('F', 5), 0.75);
+  it('5 circuits = 0.75 on a perforated tray', () => {
+    assert.strictEqual(getGroupingFactor('F', 5, 'tray'), 0.75);
+  });
+});
+
+// IEC 60364-5-52 Table B.52.17, read from Prysmian, Electrical Information for Low Voltage Cables, section 2.5
+// https://asean.prysmian.com/sites/asean.prysmian.com/files/media/documents/241218%20-%20Prysmian%20Electrical%20Information%20for%20Low%20Voltage%20Cables.pdf
+describe('getGroupingFactor — the published rows', () => {
+  const counts = [1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 16, 20];
+  const rows = {
+    bunched: [1, 0.80, 0.70, 0.65, 0.60, 0.57, 0.54, 0.52, 0.50, 0.45, 0.41, 0.38],
+    surface: [1, 0.85, 0.79, 0.75, 0.73, 0.72, 0.72, 0.71, 0.70, 0.70, 0.70, 0.70],
+    tray: [1, 0.88, 0.82, 0.77, 0.75, 0.73, 0.73, 0.72, 0.72, 0.72, 0.72, 0.72],
+  };
+  for (const [arrangement, factors] of Object.entries(rows)) {
+    it(`${arrangement} equals Table B.52.17`, () => {
+      assert.deepStrictEqual(counts.map(n => getGroupingFactor('E', n, arrangement)), factors);
+    });
+  }
+
+  it('takes a bunch when nobody says how the cables lie', () => {
+    for (const method of ['B2', 'C', 'E', 'F']) assert.strictEqual(getGroupingFactor(method, 9), 0.50);
+  });
+
+  it('takes a bunch where the method cannot have the arrangement', () => {
+    assert.strictEqual(getGroupingFactor('B2', 9, 'tray'), 0.50);
+    assert.strictEqual(getGroupingFactor('C', 9, 'tray'), 0.50);
+    assert.throws(() => getGroupingFactor('C', 9, 'heap'), /arrangement/);
+  });
+
+  // TLC wiring regulations example 4.2, 16th edition values: a 15 A circuit in two-core PVC cable, clipped
+  // direct and bunched with seven others, needs 4 mm². https://www.tlc-direct.co.uk/Book/4.3.9.htm
+  it('sizes eight bunched cables on a wall as the TLC example does', () => {
+    const asked = { standard: 'BS_7671', method: 'C', phases: 2, material: 'Cu', insulation: 'PVC', loadAmps: 15, numGroups: 8 };
+    const r = sizeCable(asked);
+    assert.strictEqual(r.groupFactor, 0.52);
+    assert.strictEqual(r.size, 4);
+    assert.strictEqual(sizeCable({ ...asked, arrangement: 'surface' }).size, 2.5);
   });
 });
 
 describe('getGroupingFactor — between-table interpolation', () => {
-  // Between 9 (0.72) and 12 (0.69) for open, at 10 → interpolated
-  it('10 circuits on open tray interpolates between 9 and 12', () => {
-    const f10 = getGroupingFactor('C', 10);
-    // Linear between 9→0.72 and 12→0.69: at 10, f = 0.72 + (10-9)/(12-9) * (0.69-0.72) = 0.72 - 0.01 = 0.71
-    assert.ok(f10 > GROUPING_OPEN[12] && f10 < GROUPING_OPEN[9],
-      `Expected between 0.69 and 0.72, got ${f10}`);
+  // The table keeps 0.50 until 12 circuits. Between 9 (0.50) and 12 (0.45) the page goes lower: 0.50 - 0.05 / 3.
+  it('10 bunched circuits interpolate between 9 and 12', () => {
+    assert.strictEqual(getGroupingFactor('C', 10), 0.4833);
+  });
+
+  it('one layer falls no further after nine circuits', () => {
+    assert.strictEqual(getGroupingFactor('E', 40, 'tray'), GROUPING_TRAY_LAYER[9]);
   });
 });
 
@@ -352,7 +430,7 @@ describe('getGroupingFactor — error handling', () => {
 // ---------------------------------------------------------------------------
 describe('sizeCable — IEC_60364 basic sizing (no derating)', () => {
   // Design current 100 A, method C, 3-phase, Cu, XLPE, 30 °C, 1 group
-  // From table: 16 mm² → 80 A (< 100), 25 mm² → 101 A (≥ 100) → minimum adequate size
+  // From table: 16 mm² → 96 A (< 100), 25 mm² → 119 A (≥ 100) → minimum adequate size
   it('sizes 100 A load to 25 mm² Cu XLPE method C, 3-phase at 30 °C', () => {
     const r = sizeCable({
       standard: 'IEC_60364', method: 'C', phases: 3,
@@ -362,14 +440,13 @@ describe('sizeCable — IEC_60364 basic sizing (no derating)', () => {
     assert.strictEqual(r.size, 25);
   });
 
-  // 80 A → 35 mm² (126 A ≥ 80 A); 25 mm² only gives 101 A ≥ 80 A → should be 25 mm²
-  it('sizes 80 A load to 25 mm² Cu XLPE method C, 3-phase at 30 °C', () => {
+  // From table: 10 mm² → 71 A (< 80), 16 mm² → 96 A (≥ 80)
+  it('sizes 80 A load to 16 mm² Cu XLPE method C, 3-phase at 30 °C', () => {
     const r = sizeCable({
       standard: 'IEC_60364', method: 'C', phases: 3,
       material: 'Cu', insulation: 'XLPE', loadAmps: 80,
     });
     assert.strictEqual(r.status, 'PASS');
-    // 25 mm² → 101 A ≥ 80 A; 16 mm² → 80 A ≥ 80 A → 16 mm² is minimum
     assert.strictEqual(r.size, 16);
   });
 
@@ -396,8 +473,8 @@ describe('sizeCable — IEC_60364 basic sizing (no derating)', () => {
 
 describe('sizeCable — temperature derating', () => {
   // At 40 °C, XLPE factor = 0.91. Design current 200 A, method E, 3-phase, Cu, XLPE.
-  // Table values: 70 mm² → 232 A; 95 mm² → 282 A.
-  // Derated: 70 mm² → 232 × 0.91 = 211.12 A ≥ 200 A → 70 mm² should be selected
+  // Table values: 50 mm² → 192 A; 70 mm² → 246 A.
+  // Derated: 70 mm² → 246 × 0.91 = 223.86 A ≥ 200 A → 70 mm² should be selected
   it('applies 40 °C XLPE temperature factor of 0.91 and selects 70 mm²', () => {
     const r = sizeCable({
       standard: 'IEC_60364', method: 'E', phases: 3,
@@ -407,9 +484,9 @@ describe('sizeCable — temperature derating', () => {
     assert.strictEqual(r.status, 'PASS');
     assert.strictEqual(r.tempFactor, 0.91);
     assert.strictEqual(r.size, 70);
-    // Derated ampacity = 232 × 0.91 = 211.12
-    assert.ok(Math.abs(r.correctedAmpacity - 211.12) < 0.01,
-      `Expected ≈211.12 A, got ${r.correctedAmpacity}`);
+    // Derated ampacity = 246 × 0.91 = 223.86
+    assert.ok(Math.abs(r.correctedAmpacity - 223.86) < 0.01,
+      `Expected ≈223.86 A, got ${r.correctedAmpacity}`);
   });
 
   it('selects a larger size at elevated temperature vs reference temperature', () => {
@@ -423,7 +500,7 @@ describe('sizeCable — temperature derating', () => {
 describe('sizeCable — grouping derating', () => {
   // 3 cables in conduit (B2) → grouping factor = 0.70
   // Design current 50 A, method B2, Cu, XLPE, 3-phase, 30 °C
-  // Derated: 57 mm² (10 mm²) → 57 × 0.70 = 39.9 A < 50; 76 A (16 mm²) × 0.70 = 53.2 A ≥ 50
+  // Derated: 60 A (10 mm²) × 0.70 = 42 A < 50; 80 A (16 mm²) × 0.70 = 56 A ≥ 50
   it('applies B2 grouping factor 0.70 for 3 circuits; selects 16 mm²', () => {
     const r = sizeCable({
       standard: 'IEC_60364', method: 'B2', phases: 3,
@@ -485,7 +562,7 @@ describe('sizeCable — error handling', () => {
 // checkCableAdequacy — verification mode
 // ---------------------------------------------------------------------------
 describe('checkCableAdequacy — passing cases', () => {
-  // 95 mm² Cu XLPE method C, 3-phase at 30 °C → 238 A ≥ 200 A → PASS
+  // 95 mm² Cu XLPE method C, 3-phase at 30 °C → 278 A ≥ 200 A → PASS
   it('95 mm² Cu XLPE method C, 3-phase at 30 °C passes for 200 A load', () => {
     const r = checkCableAdequacy({
       standard: 'IEC_60364', method: 'C', phases: 3,
@@ -493,13 +570,13 @@ describe('checkCableAdequacy — passing cases', () => {
       loadAmps: 200, size: 95,
     });
     assert.strictEqual(r.status, 'PASS');
-    assert.strictEqual(r.baseAmpacity, 238);
-    assert.strictEqual(r.correctedAmpacity, 238); // no derating at 30 °C, 1 group
+    assert.strictEqual(r.baseAmpacity, 278);
+    assert.strictEqual(r.correctedAmpacity, 278); // no derating at 30 °C, 1 group
   });
 });
 
 describe('checkCableAdequacy — failing cases', () => {
-  // 25 mm² Cu XLPE method B2, 3-phase at 30 °C → 99 A < 120 A → UNDERSIZED
+  // 25 mm² Cu XLPE method B2, 3-phase at 30 °C → 105 A < 120 A → UNDERSIZED
   it('25 mm² Cu XLPE method B2, 3-phase at 30 °C fails for 120 A load', () => {
     const r = checkCableAdequacy({
       standard: 'IEC_60364', method: 'B2', phases: 3,
@@ -513,9 +590,9 @@ describe('checkCableAdequacy — failing cases', () => {
 });
 
 describe('checkCableAdequacy — with derating', () => {
-  // 95 mm² Cu XLPE method C, 3-phase at 40 °C: 238 × 0.91 = 216.58 A
-  // For 220 A load → UNDERSIZED; for 200 A load → PASS
-  it('95 mm² Cu XLPE passes 200 A at 40 °C but fails 220 A', () => {
+  // 95 mm² Cu XLPE method C, 3-phase at 40 °C: 278 × 0.91 = 252.98 A
+  // For 260 A load → UNDERSIZED; for 200 A load → PASS
+  it('95 mm² Cu XLPE passes 200 A at 40 °C but fails 260 A', () => {
     const pass = checkCableAdequacy({
       standard: 'IEC_60364', method: 'C', phases: 3,
       material: 'Cu', insulation: 'XLPE',
@@ -524,7 +601,7 @@ describe('checkCableAdequacy — with derating', () => {
     const fail = checkCableAdequacy({
       standard: 'IEC_60364', method: 'C', phases: 3,
       material: 'Cu', insulation: 'XLPE',
-      loadAmps: 220, size: 95, ambientTemp: 40,
+      loadAmps: 260, size: 95, ambientTemp: 40,
     });
     assert.strictEqual(pass.status, 'PASS');
     assert.strictEqual(fail.status, 'UNDERSIZED');
@@ -547,16 +624,17 @@ describe('checkCableAdequacy — error handling', () => {
 // Combined derating: temperature + grouping
 // ---------------------------------------------------------------------------
 describe('Combined temperature and grouping derating — hand calculation', () => {
-  // Method E, 3-phase, Cu, XLPE, 40 °C, 4 grouped circuits
-  // tempFactor = 0.91; groupFactor (open, 4 groups) = 0.77; total = 0.91 × 0.77 = 0.7007
+  // Method E, 3-phase, Cu, XLPE, 40 °C, 4 grouped circuits in one layer on a perforated tray
+  // tempFactor = 0.91; groupFactor = 0.77; total = 0.91 × 0.77 = 0.7007
   // loadAmps = 100 A
-  // 50 mm² base = 180 A; derated = 180 × 0.7007 = 126.13 A ≥ 100 A → should be selected
+  // 25 mm² base = 127 A; derated = 88.99 A < 100 A. 35 mm² base = 158 A; derated = 110.71 A ≥ 100 A
   it('selects correct size under combined temperature + grouping derating', () => {
     const r = sizeCable({
       standard: 'IEC_60364', method: 'E', phases: 3,
       material: 'Cu', insulation: 'XLPE',
-      loadAmps: 100, ambientTemp: 40, numGroups: 4,
+      loadAmps: 100, ambientTemp: 40, numGroups: 4, arrangement: 'tray',
     });
+    assert.strictEqual(r.size, 35);
     assert.strictEqual(r.status, 'PASS');
     assert.strictEqual(r.tempFactor, 0.91);
     assert.strictEqual(r.groupFactor, 0.77);
