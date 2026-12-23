@@ -91,7 +91,8 @@ test('generator sizing and cyber compliance run on what was typed', async ({ pag
   await page.locator('#add-cyber-asset-btn').click();
   await page.locator('#cyber-assets tbody input').first().fill('RELAY-1');
   await page.locator('#run-cyber-study-btn').click();
-  await expect(line(page)).toContainText('Not saved.');
+  // The assets are records, so they are kept in this browser, and the result with them.
+  await expect(line(page)).toContainText('Not in a project. Kept in this browser with what you typed.');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 

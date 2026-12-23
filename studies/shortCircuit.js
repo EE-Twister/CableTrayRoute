@@ -12,6 +12,7 @@ import { describeStudyChanges } from '../analysis/studyChanges.mjs';
 import { buildShortCircuitExportTable, shortCircuitInputQuality as inputQuality } from './shortCircuitExportTable.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
 import { faultResultRows } from '../analysis/transformerFaultSides.mjs';
+import { describeWhereSaved } from '../src/saveShownStudy.mjs';
 
 function projectComponents() {
   const sheets = getOneLine()?.sheets;
@@ -377,7 +378,7 @@ function initializeShortCircuitPage() {
         if (exportButton) exportButton.disabled = !reviewableResults(latestResults);
         if (status) status.textContent = latestResults._meta?.keptSavedStudy
           ? 'No fault current could be worked out, so nothing was saved. The last saved study was kept. Reload the page to see it.'
-          : 'Study complete and saved to the active project.';
+          : `Study complete. ${describeWhereSaved()}`;
       } catch (error) {
         if (status) status.textContent = `Study blocked: ${error.message}`;
         const output = document.getElementById('shortcircuit-output');

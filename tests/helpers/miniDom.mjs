@@ -53,6 +53,7 @@ function compile(selector) {
     else if (take(/^:checked/)) tests.push(el => el.checked === true || el.selected === true);
     else if (take(/^:required/)) tests.push(el => el.hasAttribute('required'));
     else if (take(/^:first-child/)) tests.push(el => el.parentElement?.children[0] === el);
+    else if (take(/^:last-child/)) tests.push(el => el.parentElement?.lastElementChild === el);
     else throw new Error(`miniDom does not know the selector ${selector}`);
   }
   alternatives.push(steps);
@@ -317,8 +318,11 @@ export class MiniElement extends Listeners {
   get tHead() { return this.children.find(child => child.localName === 'thead') || null; }
   get rows() { return this.querySelectorAll('tr'); }
   get cells() { return this.children.filter(child => /^t[dh]$/.test(child.localName)); }
-  insertRow() { return this.appendChild(new MiniElement('tr', this.ownerDocument)); }
-  insertCell() { return this.appendChild(new MiniElement('td', this.ownerDocument)); }
+  createTHead() { if (!this.tHead) this.prepend(new MiniElement('thead', this.ownerDocument)); return this.tHead; }
+  createTBody() { return this.appendChild(new MiniElement('tbody', this.ownerDocument)); }
+  deleteRow(index) { this.rows[index].remove(); }
+  insertRow(index = -1) { return this.insertBefore(new MiniElement('tr', this.ownerDocument), this.rows[index] || null); }
+  insertCell(index = -1) { return this.insertBefore(new MiniElement('td', this.ownerDocument), this.cells[index] || null); }
 }
 for (const name of ['id', 'name', 'title', 'href', 'src', 'placeholder', 'htmlFor', 'min', 'max', 'step', 'role', 'download', 'rel', 'target', 'lang']) {
   const attribute = name === 'htmlFor' ? 'for' : name;

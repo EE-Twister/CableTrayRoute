@@ -25,6 +25,7 @@ import {
   getLifecyclePackages,
   getReportSnapshots,
   getProjectMeta,
+  scratch,
   getDesignBasis,
   getItem,
   removeItem,
@@ -34,6 +35,7 @@ import { getPageStudyOutputKey } from "./src/pageContractReadiness.js";
 import { initStudyLifecycle } from "./src/components/studyLifecycle.js";
 import { pageFileName } from "./src/utils/pageName.js";
 import { initUnsavedResultLine } from "./src/components/unsavedResultLine.js";
+import { initWorkspaceLine } from "./src/components/workspaceLine.js";
 import { confirmProjectImport } from "./src/projectImport.js";
 import { captureProjectTransactionSnapshot, restoreProjectTransactionSnapshot, whenProjectStorageSettled } from "./projectStorage.js";
 import { normalizeProjectMeta } from "./analysis/projectIntegration.mjs";
@@ -901,7 +903,10 @@ async function loadProjectFromHash(){
       if(!name||openProject(name)) return;
       // Not saved here: the address names the project that is open instead.
       const heldName=getProjectState()?.name;
-      if(heldName&&heldName!==name&&!getProjectNameFromOtherTab()) setProjectInAddress(heldName);
+      if(getProjectNameFromOtherTab()) return;
+      if(heldName&&heldName!==name) setProjectInAddress(heldName);
+      // Work typed with no project open is not taken for the project of an old address.
+      else if(!heldName&&scratch.describe()){ window.currentProjectId='default'; setProjectInAddress(''); }
     }catch(e){console.error('hash load failed',e);}
   }
 }
@@ -1297,7 +1302,8 @@ function initSettings(){
         return;
       }
       try{
-        const updated=manager.renameProject(next);
+        // The project tools may still be loading (src/components/navigation.js).
+        const updated=await manager.renameProject(next);
         const resolved=(updated||next).trim();
         if(resolved!==nameInput.value) nameInput.value=resolved;
         nameInput.dataset.originalName=resolved;
@@ -1317,10 +1323,8 @@ function initSettings(){
     };
     nameInput.addEventListener('input',e=>{
       try{
-        const proj=getProjectState();
-        proj.name=e.target.value;
-        setProjectState(proj);
-        save(proj,{flush:true,reason:'name-input'});
+        // Shown as it is typed. Stored when it is done: a half-typed name can be another project's.
+        save({...getProjectState(),name:e.target.value},{flush:true,reason:'name-input'});
       }catch(e){ console.warn('Could not save project name during input:', e); }
     });
     nameInput.addEventListener('change',()=>{commitProjectNameChange().catch(console.error);});
@@ -2099,6 +2103,7 @@ globalThis.document?.addEventListener('DOMContentLoaded',initActiveSampleWorkflo
 
 globalThis.document?.addEventListener('DOMContentLoaded', initStudyLifecycle);
 globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimSharedShellFeature('unsaved-result-line')) initUnsavedResultLine(); });
+globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimSharedShellFeature('workspace-line')) initWorkspaceLine(); });
 
 function initCommonProjectFieldBindings(){
   if(typeof document==='undefined') return;

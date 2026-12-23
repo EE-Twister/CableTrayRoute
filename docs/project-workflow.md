@@ -48,9 +48,10 @@ Workflow and issue-readiness indicators do not establish engineering accuracy or
 
 Home, the Project Dashboard, guided workflow strips, DRC, and the Project Report derive their completion and next-action state from the same core workflow diagnostics. A saved route therefore advances routing consistently on each surface, and active DRC counts remain consistent when moving between them.
 
-CableTrayRoute supports three ways of working:
+CableTrayRoute supports four ways of working:
 
 - **One-off calculation:** Open a study page with no project and run it. See [One-off results](#one-off-results).
+- **Schedules without a project:** Type, import or paste into any schedule with no project open. It is kept in this browser. See [Working with no project open](#working-with-no-project-open).
 - **Focused project:** Create a separate project for one calculation or schedule you want to keep, then use only the page needed for that work. Its inputs remain isolated from every other project.
 - **Integrated project:** Follow the shared project path. Core equipment, panel, load, cable, and raceway records remain the same records regardless of which page edits them:
 
@@ -70,7 +71,35 @@ When an input changes after the run, the line reads "Not saved. Inputs changed. 
 
 Cancelling at any step leaves the result on the page and stores nothing. A result saved into a project whose schedules or drawing differ from the data it ran on reads as out of date until it is run again. If the project uses the other unit system, the page fills its inputs from the saved result instead of from what was typed.
 
-Schedules and the One-Line still need a project before a row or a symbol can be kept. A study that reads its network from the One-Line, such as IEC 60909, says so in words when there is nothing to calculate. Optimal Route draws its routes without a project but does not write them to the Cable Schedule.
+When something was typed in a schedule with no project open, the result is kept with it and the line reads "Not in a project. Kept in this browser with what you typed." A study that reads its network from the One-Line, such as IEC 60909, says so in words when there is nothing to calculate. Optimal Route writes its routes to the Cable Schedule once something was typed in a schedule with no project open; otherwise it only draws them.
+
+## Working with no project open
+
+Equipment List, Load List, Cable Schedule, Raceway Schedule, Panel Schedule and the One-Line keep what is entered with no project open. It is one shared workspace in this browser: the Cable Schedule sees the loads typed in the Load List, and all of it is there after a reload. A line under the page heading reads "Not in a project. Kept in this browser." with two buttons:
+
+- **Save as a project** names the workspace. Every row, drawing, setting, scenario and study result goes into the new project, and the workspace is empty the next time no project is open. A name that is in use is refused.
+- **Clear** deletes the workspace after a question.
+
+Opening a project puts the workspace aside. It is never mixed into the project, and it is never deleted without a question.
+
+- The schedules, Home and the Dashboard then show "Typed with no project open and still kept in this browser" with what there is, and offer **Save as a project**, **Delete** and **Not now**.
+- Closing the project brings the workspace back. If something else was typed meanwhile, both are kept, and **Bring back** appears once no project is open and nothing else is typed.
+- **New Project** asks whether to put what was typed into the new project or to start empty.
+- When the browser has no room to put the workspace aside, the project is not opened until you save the workspace as a project or agree to lose it.
+
+It stays in this browser only. It is not uploaded to an account until it is saved as a project. In a private window, or when the browser blocks storage, the line says that nothing is stored. Clearing the browser's data deletes it.
+
+Blank rows, column choices and rows that a page fills in by itself do not count as work, so they are neither kept aside nor offered.
+
+### Closing a project
+
+**Close Project** in the Project menu, or **Close** in My Projects, leaves the project without deleting it. It asks first when there are unsaved changes. Other tabs that show the project say that it was closed and store nothing more.
+
+## Trying something without changing the project
+
+With a project open, study and calculator pages save their inputs and results into it. The **Quick calculation** switch under the page heading turns that off for the page. While it is on, nothing on the page is written to the project, and a result reads that it is lost when you leave the page. **Save to project** keeps it. Turning the switch off with something unsaved asks whether to save it.
+
+The switch is off each time a page opens. Pages that edit the project's own records do not have it: the schedules, Ductbank, Optimal Route, Cost Estimate and Pull Cards.
 
 ## Integrated Path
 
@@ -99,7 +128,7 @@ status and the remaining requirements.
 
 Core workflow pages keep project guidance in a compact navigation row above the workspace. It identifies the current step, shows a small readiness status, and provides previous, dashboard, and next links without displacing the page's primary tools. Hovering the status exposes the current readiness explanation.
 
-Each page remains usable as a focused calculator, table, diagram, or deliverable builder with its own direct entry, import, and export path, but all persisted inputs belong to the active project. Create a new project before entering one-off data; do not use a page-local copy inside an unrelated project. The shared status is driven by `src/workflowStatus.js`, so aliases such as Tray Fill, Conduit Fill, Ductbank, and Optimal Route report the same Fill / Routing readiness while preserving their specialized page tools. Page-specific panels can still show deeper diagnostics, but they should use the same status vocabulary: schedule-ready, routing-ready, route-results-ready, study-saved, and deliverable-ready.
+Each page remains usable as a focused calculator, table, diagram, or deliverable builder with its own direct entry, import, and export path, but all persisted inputs belong to the active project. Close the open project before entering one-off data, or use the Quick calculation switch on a study page. The shared status is driven by `src/workflowStatus.js`, so aliases such as Tray Fill, Conduit Fill, Ductbank, and Optimal Route report the same Fill / Routing readiness while preserving their specialized page tools. Page-specific panels can still show deeper diagnostics, but they should use the same status vocabulary: schedule-ready, routing-ready, route-results-ready, study-saved, and deliverable-ready.
 
 The handoff-level inputs, outputs, readiness rules, and downstream consumers for every Workflow and Studies navigation page are generated in [Workflow and Studies Page Contracts](page-contracts.md) from `src/pageContracts.js`. The static contract-to-code comparison is generated in [Page Contract Code Audit](page-contract-audit.md) from `scripts/auditPageContracts.mjs`.
 
@@ -129,7 +158,7 @@ Deleting a referenced canonical record does not silently cascade-delete dependen
 
 This browser keeps one working copy: the project that is open. Opening another project replaces it.
 
-- **Unsaved changes.** Create New Project, Load Project, Open or Reload in My Projects, a gallery sample and a share link ask first when the open project has unsaved changes: **Save and continue**, **Discard changes** or **Cancel**. Save keeps the changes in this browser; it does not upload them to your account. A workspace that was never named is saved as "Untitled project".
+- **Unsaved changes.** Create New Project, Load Project, Open or Reload in My Projects, a gallery sample and a share link ask first when the open project has unsaved changes: **Save and continue**, **Discard changes** or **Cancel**. Save keeps the changes in this browser; it does not upload them to your account. What was typed with no project open is put aside instead, see [Working with no project open](#working-with-no-project-open).
 - **Opening a project by its address** (a bookmark, or reloading a tab after another tab opened a project) cannot ask. Unsaved work in the open project is kept as a project of its own, "*name* (unsaved changes)", and a notice says so. If the address names a project that is not saved in this browser, the open project stays open.
 - **Share links.** Settings > Copy Share Link makes a link that holds a copy of the project: every scenario, schedule, diagram, study and project setting, but not display preferences. Projects too large for a link (about 2,000 characters) download as a file to send instead. Whoever opens the link is told what it holds and asked before anything changes. It opens as a separate project; if they already have a project of that name, the copy is named "*name* (2)". Links made by earlier versions still open. They carry only the scenario that was open when they were made. A link that unpacks to more than 10 MB is refused.
 - **Deleting.** Deleting a project removes it from this browser, also when its storage is full. If the browser refuses, the project stays and the app says so. Deleting the project that is open also closes it and clears its data, so it is not saved again. A project that is open in another tab is deleted from that tab, or after this one is reloaded.
