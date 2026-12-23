@@ -27,6 +27,7 @@ import {
   setItem,
   upsertDeliverableArtifact,
 } from '../../dataStore.mjs';
+import { getLatestRouteResults } from '../savedRoutes.js';
 import { showAlertModal } from '../components/modal.js';
 import { normalizeDeliverableArtifact } from '../../analysis/deliverableArtifacts.mjs';
 import { normalizeRouteResults } from '../../analysis/routeResults.mjs';
@@ -333,7 +334,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const trays  = getTrays();
     const conduits = getConduits();
     const ductbanks = getDuctbanks();
-    const savedRoutes = getItem('latestRouteResults', null);
+    const savedRoutes = getLatestRouteResults();
     const latestRouteResults = normalizeRouteResults(savedRoutes);
     const availableRoutes = latestRouteResults.length ? latestRouteResults : normalizeRouteResults(getStudies().routeResults || []);
     const routeResults = fromSchedules ? [] : availableRoutes;

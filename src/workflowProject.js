@@ -3,13 +3,14 @@ import {
   getFieldObservations, getItem, getLifecyclePackages, getLoads, getOneLine, getProjectInputFingerprint, getReportSnapshots,
   getStudies, getStudyApprovals, getStudyAssessments, getTrays
 } from '../dataStore.mjs';
+import { getLatestRouteResults } from './savedRoutes.js';
 
 /**
  * The open project as buildWorkflowCoreDiagnostics() reads it. Home and the Project Dashboard both read it here,
  * so that they count the same workflow steps as done.
  */
 export function readWorkflowProject() {
-  const latestRouteResults = getItem('latestRouteResults', null);
+  const latestRouteResults = getLatestRouteResults();
   return {
     equipment: getEquipment(),
     loads: getLoads(),

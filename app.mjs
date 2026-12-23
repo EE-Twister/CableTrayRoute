@@ -112,6 +112,7 @@ import {
     renderRouteSummaryPanel as renderRouteSummaryPanelView
 } from './src/routing/routeReviewView.mjs';
 import { createRoutingState } from './src/routing/routingState.mjs';
+import { currentRouteInputs, getLatestRouteResults } from './src/savedRoutes.js';
 import { savedRoutesHtml } from './src/routing/savedRoutesPanel.mjs';
 import { ROUTE_CACHE_PREFIX, routingCacheKey, routingInputsHash, routingResultHash } from './src/routing/projectHash.mjs';
 import { sendRoutedLengths } from './src/routing/sendRoutedLengths.mjs';
@@ -250,7 +251,7 @@ async function initializeApp() {
             && !Array.isArray(meta.trayCableMap);
         // Results from before the last edit stay marked as from before it.
         const run = state.resultsRun;
-        if (run && !routeResultsAreStale()) run.fingerprint = getProjectInputFingerprint();
+        if (run && !routeResultsAreStale()) Object.assign(run, { fingerprint: getProjectInputFingerprint(), routeInputs: currentRouteInputs() });
         try {
             const compactTrayCableMap = hasValidMap
                 ? compactTrayCableMapForStorage(meta.trayCableMap)
@@ -262,6 +263,7 @@ async function initializeApp() {
                 ...meta,
                 ...(run ? { projectHash: routingResultHash(run.inputs, run.options) } : {}),
                 inputFingerprint: run?.fingerprint ?? getProjectInputFingerprint(),
+                routeInputs: run?.routeInputs ?? currentRouteInputs(),
                 ...(hasValidMap ? { trayCableMap: compactTrayCableMap } : {})
             }, { cables: state.cableList.map(compactCableReference) });
             const storedState = compactRouteResultStateForStorage(nextState);
@@ -1103,7 +1105,7 @@ async function initializeApp() {
     };
 
     const hydrateSavedRouteResults = () => {
-        const saved = getItem('latestRouteResults', null);
+        const saved = getLatestRouteResults();
         const normalizedState = normalizeRouteResultState(saved, { cables: state.cableList });
         const rows = normalizedState.batchResults;
         if (!rows.length) return false;
@@ -1138,7 +1140,7 @@ async function initializeApp() {
         }
 
         state.latestRouteData = applyPullChecksToResults(structuredClone(rows));
-        state.resultsRun = run;
+        state.resultsRun = { ...run, fingerprint: saved?.inputFingerprint || null, routeInputs: saved?.routeInputs };
         state.trayCableMap = structuredClone(normalizedState.trayCableMap);
         state.finalTrays = Array.isArray(saved?.finalTrays)
             ? structuredClone(saved.finalTrays)

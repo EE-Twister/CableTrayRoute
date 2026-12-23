@@ -21,6 +21,7 @@ import {
   upsertDeliverableArtifact,
   keys,
 } from '../../dataStore.mjs';
+import { getLatestRouteResults } from '../savedRoutes.js';
 import { normalizeDeliverableArtifact } from '../../analysis/deliverableArtifacts.mjs';
 import { renderIsometricSvg } from '../utils/isometricSvg.js';
 import { showAlertModal } from '../components/modal.js';
@@ -307,7 +308,7 @@ document.addEventListener('DOMContentLoaded', () => {
       conduits: getConduits(),
       ductbanks: getDuctbanks(),
     };
-    addRouteCandidate(candidates, seen, 'latestRouteResults', 'Latest project route results', getItem('latestRouteResults', null), projectData);
+    addRouteCandidate(candidates, seen, 'latestRouteResults', 'Latest project route results', getLatestRouteResults(), projectData);
 
     for (const key of keys()) {
       const lower = String(key).toLowerCase();
