@@ -191,7 +191,9 @@ function composeCpAnalysisResult({
     standardsBasis: CP_STANDARD_BASIS,
     outputBasis: isIccp
       ? {
-        requiredCurrentA: 'Uses exposed-area current demand adjusted for distribution and source availability.',
+        requiredCurrentA: coatingModel.modelType === COATING_MODEL_TYPES.degradationCurve
+          ? 'Uses exposed-area current demand with the coating at its worst, normally at the end of life, adjusted for distribution and source availability.'
+          : 'Uses exposed-area current demand with the coating factor as entered, adjusted for distribution and source availability. The rectifier has to last to the end of life, so enter the factor expected then.',
         requiredRectifierCurrentA: 'Applies the ICCP reserve factor to the required structure current.',
         requiredRectifierVoltageV: 'Adds the cable and polarization allowance to the calculated groundbed circuit voltage.',
         sourceHeadroom: 'Compares the entered rectifier current and voltage ratings with the preliminary source requirements.'
@@ -210,6 +212,7 @@ function composeCpAnalysisResult({
     distributionAdjustedCurrentA: roundTo(distributionAdjustedCurrentA, 4),
     distributionModel,
     requiredCurrentA: roundTo(adjustedRequiredCurrentA, 4),
+    highestRequiredCurrentA: roundTo(adjustedRequiredCurrentA * (coatingModel.peakRatio ?? 1), 4),
     minimumAnodeMassKg: isIccp ? null : roundTo(minimumAnodeMassKg, 3),
     minimumAnodeMassLb: isIccp ? null : roundTo(minimumAnodeMassKg / LB_TO_KG, 3),
     predictedLifeYears: isIccp ? null : roundTo(predictedLifeYears, 2),
@@ -243,7 +246,7 @@ export function runCathodicProtectionAnalysis(input) {
     : lookupCurrentDensity(analysisInput.assetType, analysisInput.moistureCategory, analysisInput.soilResistivityOhmM, analysisInput.soilPh, analysisInput.pipeMaterial);
 
   const distributionModel = computeDistributionBySegment(buildDistributionInput(analysisInput));
-  const coatingModel = resolveCoatingModel(analysisInput, { segmentCount: distributionModel.segments.length });
+  const coatingModel = resolveCoatingModel(analysisInput, { segmentCount: distributionModel.segments.length, forRectifier: analysisInput.anodeTypeSystem === 'iccp' });
   const criteriaCheckEvidence = evaluateCriteriaChecks(analysisInput, CP_STANDARDS_PROFILE);
   const interferenceAssessment = evaluateInterferenceAssessment(analysisInput);
 

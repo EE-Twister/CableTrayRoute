@@ -243,7 +243,7 @@ function sustainabilityStored(options = { gridRegion: 'us', projectLifeYears: 25
     altitudeM: 0,
     groundingType: 'solidly_grounded',
     approach: 'deterministic',
-    lightningImpulse: { representativeKvPeak: 60, arresterResidualKvPeak: 45 },
+    lightningImpulse: { representativeKvPeak: 60, arresterResidualKvPeak: 45, distanceM: 3, steepnessKvPerUs: 500 },
     surgeArresterMcovKv: 10.2,
   });
   const stored = roundTrip({ ...engine, projectLink: { scopeValue: 'equipment:SWGR-1' } });
@@ -253,7 +253,7 @@ function sustainabilityStored(options = { gridRegion: 'us', projectLifeYears: 25
   assert.strictEqual(sec.title, 'Insulation Coordination (BIL/SIL)');
   assert.deepStrictEqual(labels(sec), [
     'Check', 'Voltage basis', 'Representative overvoltage (kV)', 'Required withstand / minimum (kV)',
-    'Selected standard level / provided (kV)', 'Arrester protective margin (%)', 'Required margin (%)', 'Result', 'Note',
+    'Selected standard level / provided (kV)', 'Protective margin (%)', 'Required margin (%)', 'Result', 'Note',
   ]);
   assert.deepStrictEqual(sec.rows.map(row => row.check), [
     'Lightning impulse (BIL)', 'Temporary overvoltage (PFWV)', 'Surge arrester MCOV',
@@ -267,6 +267,12 @@ function sustainabilityStored(options = { gridRegion: 'us', projectLifeYears: 25
   assert.strictEqual(li.marginPct, engine.liResult.protectiveMargin.marginPct);
   assert.strictEqual(li.minMarginPct, 20);
   assert.strictEqual(li.status, 'PASS');
+  assert.match(li.note, /^55 kV at the equipment, 3 m from the arrester, for a surge of 500 kV\/µs$/);
+  // Without the distance there is no verdict, also for a study saved when only the margin at the arrester was worked out.
+  const { equipmentKvPeak: _at, arresterMargin, ...oldLi } = engine.liResult;
+  const [oldRow] = section('insulationCoord', 'insulationCoordination', { ...engine, liResult: { ...oldLi, protectiveMargin: arresterMargin } }).rows;
+  assert.deepStrictEqual([oldRow.marginPct, oldRow.status], [null, null]);
+  assert.match(oldRow.note, /Margin at the equipment not checked.*At the arrester it is 66\.7%/);
   const tov = sec.rows[1];
   assert.strictEqual(tov.voltageBasis, 'kV rms');
   assert.strictEqual(tov.selectedKv, engine.tovResult.selectedPfwvKv);

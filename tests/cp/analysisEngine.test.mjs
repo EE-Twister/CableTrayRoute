@@ -24,6 +24,7 @@ import {
   runCathodicProtectionAnalysis as runWorkerAnalysis,
   terminate as terminateWorkerClient
 } from '../../src/workers/cathodicProtectionClient.js';
+import { describeCathodicProtection } from '../../analysis/answers/cathodicAnswer.mjs';
 import { CP_WORKER_OPERATIONS } from '../../src/studies/cp/workerOperations.js';
 
 function baseInput(overrides = {}) {
@@ -87,6 +88,42 @@ function withoutGeneratedTimes(result) {
   assert.strictEqual(entryCalculatePredictedDesignLife, engineCalculatePredictedDesignLife);
   assert.strictEqual(entryCalculateIccpSourceSizing, engineCalculateIccpSourceSizing);
   assert.strictEqual(runEntryAnalysis, runEngineAnalysis);
+})();
+
+(function testRectifierIsSizedOnTheEndOfLifeCoating() {
+  // 100 m2 at 10 mA/m2 with a coating that goes from 2% to 10% breakdown, one soil, availability 1.
+  // DNV-RP-B401 (2005), 6.4.4: the final factor is a + b x tf = 0.10, the mean one 0.06. 7.8.4: the final demand
+  // must be met too. https://www.engr.mun.ca/~sbruneau/teaching/8751ocean/DNV%20cathode%20design.pdf
+  const curve = overrides => runEngineAnalysis(baseInput({
+    currentDensityMethod: 'manual', manualCurrentDensityMaM2: 10, surfaceAreaM2: 100, availabilityFactor: 1,
+    coatingModelType: 'degradation-curve', coatingInitialBreakdownFactor: 0.02, coatingEndOfLifeBreakdownFactor: 0.10, coatingDegradationExponent: 1,
+    anodeTypeSystem: 'iccp', iccpRatedVoltageV: 50, iccpGroundbedResistanceOhm: 1.5, iccpVoltageAllowanceV: 5, iccpReserveFactor: 1.25,
+    ...overrides
+  }));
+  const spread = curve({}).distributionModel.globalAttenuationFactor;
+  const needed = 100 * 0.10 * 0.010 * spread * 1.25; // by hand; on the average factor it was 40% lower
+  const small = curve({ iccpRatedCurrentA: needed * 0.75 });
+  assert.ok(Math.abs(small.iccpSizing.requiredRectifierCurrentA - needed) < 1e-3);
+  assert.equal(small.iccpSizing.overallStatus, 'fail'); // passed on the average, which needs 0.6 of it
+  assert.equal(curve({ iccpRatedCurrentA: needed * 1.01 }).iccpSizing.overallStatus, 'pass');
+  assert.equal(small.coatingBreakdownFactor, 0.1);
+  // The table under the result agrees with it.
+  const base = small.sensitivity.find(scenario => scenario.key === 'base');
+  assert.equal(base.requiredRectifierCurrentA, small.iccpSizing.requiredRectifierCurrentA);
+  assert.equal(base.approvalStatus, 'Review required');
+  // A curve entered the wrong way round still counts at its highest.
+  assert.equal(curve({ coatingInitialBreakdownFactor: 0.10, coatingEndOfLifeBreakdownFactor: 0.02 }).coatingBreakdownFactor, 0.1);
+
+  // Anode mass keeps the average, and the current at the end of life is stated beside it.
+  const galvanic = curve({ anodeTypeSystem: 'galvanic' });
+  assert.equal(galvanic.coatingBreakdownFactor, 0.06);
+  assert.ok(Math.abs(galvanic.highestRequiredCurrentA / galvanic.requiredCurrentA - 0.10 / 0.06) < 0.002);
+  assert.match(describeCathodicProtection(galvanic).meaning, /average over the life\. With the coating at its worst it needs .* A\. This page does not check/);
+  assert.match(describeCathodicProtection(small).meaning, /normally at the end of life/);
+  const saved = structuredClone(small);
+  delete saved.coatingModel.factorBasis; // a result saved before the rectifier went by the end of life
+  assert.match(describeCathodicProtection(saved).meaning, /average coating over the life, from an earlier version/);
+  assert.match(describeCathodicProtection(curve({ coatingModelType: 'fixed' })).meaning, /Enter the one expected at the end of life/);
 })();
 
 (function testValidationMessagesAndOrderingAreStable() {

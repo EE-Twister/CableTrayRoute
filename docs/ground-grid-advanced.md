@@ -235,11 +235,33 @@ equals GPR = Ig × Rg, which ties the map to the Sverak grid resistance.
 Touch voltage at a point is approximated as `GPR − V(x,y)`. Step voltage is the
 largest potential difference between (x,y) and a point 1 m away, checked in eight directions.
 
+The step voltages are then multiplied by one factor, so that the highest one on the map equals
+the step voltage Es of the analysis. Uniform leakage puts too little current at the edge of the
+grid, where the step voltage is worst. Without the factor the highest step read 35 to 47% low on
+four published square grids:
+
+| Square grid, 100 Ω·m | Published, % of GPR | Map before | Map now (Es) |
+|---|---|---|---|
+| 40 m, 16 meshes, 1.0 m deep | 8.40 | 5.4 | 7.6 |
+| 60 m, 36 meshes, 1.0 m deep | 7.50 | 4.4 | 7.0 |
+| 70 m, 49 meshes, 0.5 m deep | 11.32 | 6.9 | 11.5 |
+| 80 m, 64 meshes, 0.5 m deep | 10.87 | 5.8 | 11.2 |
+
+Published values: Balakrishnan, thesis, Montana State University 1990, table 2 (RESIS program),
+https://scholarworks.montana.edu/bitstreams/81e41043-1c23-4936-8918-f92b708b5e80/download.
+A map that already reads higher than Es, as on a very small grid, is left as it is.
+Close to a corner a single cell can still read low, by up to about 15% of Es in our own check
+with uneven leakage. Where the analysis fails on step voltage, don't take a green cell near the
+edge as cleared.
+
+The touch voltages are not scaled. They usually read higher than the mesh voltage Em, so the
+map can show a touch risk that the analysis does not.
+
 This simplified superposition:
 - Assumes uniform leakage along the conductors (real grids leak more near the perimeter)
 - Assumes homogeneous soil
 - Does not solve the boundary-value problem on the conductor surface
-- Can over- or under-estimate the hazard zone width in some configurations
+- Can over- or under-estimate the hazard zone width in some configurations, although the highest step voltage is never below Es
 
 **Use SES CDEGS or XGSLab for final design verification.**
 

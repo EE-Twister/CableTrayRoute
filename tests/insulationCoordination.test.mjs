@@ -9,6 +9,7 @@ import {
   selectStandardBil,
   statisticalRiskOfFailure,
   insulationVerdict,
+  voltageAtEquipment,
   runInsulationCoordinationStudy,
   IEC60071_RANGE_I,
   IEC60071_RANGE_II,
@@ -302,8 +303,8 @@ import { describeInsulationCoordination } from '../analysis/answers/insulationCo
   assert.equal(result.liResult.ucwKvPeak, 478.4, 'Ucw = 478.4 kV');
   assert.equal(result.liResult.selectedBilKv, 550, 'selected BIL = 550 kV');
 
-  // Protective margin: (478.4/340 − 1)*100 ≈ 40.7% → PASS
-  assert.ok(result.liResult.protectiveMargin.pass, 'margin PASS with adequate arrester');
+  // Margin at the arrester: 550/340 − 1 = 61.8%. The distance isn't entered, so there is none at the equipment yet.
+  assert.deepEqual([result.liResult.arresterMargin.marginPct, result.liResult.protectiveMargin], [61.8, null]);
 
   // MCOV check: 84 ≥ 83.7 → PASS
   assert.ok(result.mcovCheck, 'mcovCheck performed');
@@ -313,8 +314,13 @@ import { describeInsulationCoordination } from '../analysis/answers/insulationCo
   assert.ok(result.tovResult, 'TOV result present for Range I');
   assert.ok(result.tovResult.selectedPfwvKv != null, 'PFWV selected');
 
-  // No standard switching level exists at Um = 145 kV, so nothing failed but not everything was checked.
-  assert.equal(result.status, 'not-fully-checked');
+  // Without the distance and the steepness the margin at the equipment is missing.
+  assert.equal(result.status, 'incomplete');
+  // With them, no standard switching level exists at Um = 145 kV: nothing failed but not everything was checked.
+  // 340 + 2 x 1000 x 5 / 300 = 373.3 kV, and 550 / 373.3 - 1 = 47.3%.
+  const placed = runInsulationCoordinationStudy({ ...base, lightningImpulse: { ...base.lightningImpulse, distanceM: 5, steepnessKvPerUs: 1000 } });
+  assert.equal(placed.liResult.protectiveMargin.marginPct, 47.3);
+  assert.equal(placed.status, 'not-fully-checked');
   assert.equal(result.allPassed, false, 'a check that was not made is not a pass');
 
   console.log('✓ runInsulationCoordinationStudy — 138 kV base case');
@@ -426,9 +432,9 @@ import { describeInsulationCoordination } from '../analysis/answers/insulationCo
   });
   assert.equal(blank.allPassed, false, 'checks that are on but blank must not pass');
   assert.equal(blank.status, 'incomplete');
-  assert.equal(blank.missingInputs.length, 4);
+  assert.equal(blank.missingInputs.length, 6);
   assert.ok(blank.warnings.some(w => /Not enough input/.test(w)));
-  assert.deepEqual(blank.inputs.lightningImpulse, { representativeKvPeak: null, arresterResidualKvPeak: null });
+  assert.deepEqual(blank.inputs.lightningImpulse, { representativeKvPeak: null, arresterResidualKvPeak: null, distanceM: null, steepnessKvPerUs: null });
 
   // A BIL without the arrester voltage leaves the protective margin unchecked.
   const noMargin = runInsulationCoordinationStudy({
@@ -454,24 +460,30 @@ import { describeInsulationCoordination } from '../analysis/answers/insulationCo
 
   // The impulse inputs are saved, so a reopened study shows what was entered.
   const done = runInsulationCoordinationStudy({
-    ...base, lightningImpulse: { representativeKvPeak: 416, arresterResidualKvPeak: 340 },
+    ...base, lightningImpulse: { representativeKvPeak: 416, arresterResidualKvPeak: 340, distanceM: 5, steepnessKvPerUs: 1000 },
   });
   assert.equal(done.status, 'not-fully-checked', 'an overall pass stood above "Not checked: Surge arrester MCOV"');
-  assert.deepEqual(done.inputs.lightningImpulse, { representativeKvPeak: 416, arresterResidualKvPeak: 340 });
+  assert.deepEqual(done.inputs.lightningImpulse, { representativeKvPeak: 416, arresterResidualKvPeak: 340, distanceM: 5, steepnessKvPerUs: 1000 });
   assert.ok(done.notChecked.some(c => /MCOV/.test(c)));
   // A study saved with the old rule keeps its values, but no longer reads as a pass.
   assert.equal(insulationVerdict({ ...done, status: 'pass', allPassed: true }), 'not-fully-checked');
   assert.equal(insulationVerdict({ ...done, status: 'pass', notChecked: undefined, mcovCheck: null }), 'not-fully-checked');
 
-  // Above 245 kV every check has a standard level. Ucw = 900 x 1.15 = 1035 -> BIL 1050 kV, 1035/750 - 1 = 38 %;
+  // Above 245 kV every check has a standard level. Ucw = 900 x 1.15 = 1035 -> BIL 1050 kV;
+  // 750 + 2 x 1000 x 5 / 300 = 783.3 kV at the equipment, 1050/783.3 - 1 = 34 %;
   // switching 700 x 1.15 = 805 -> SIL 850 kV, 805/600 - 1 = 34 %.
   const every = runInsulationCoordinationStudy({
     ...base, nominalVoltageKv: 345, umKv: 362, surgeArresterMcovKv: 220,
-    lightningImpulse: { representativeKvPeak: 900, arresterResidualKvPeak: 750 },
+    lightningImpulse: { representativeKvPeak: 900, arresterResidualKvPeak: 750, distanceM: 5, steepnessKvPerUs: 1000 },
     switchingImpulse: { representativeKvPeak: 700, arresterResidualKvPeak: 600 },
   });
   assert.deepEqual([every.status, every.allPassed, every.notChecked], ['pass', true, []]);
   assert.equal(insulationVerdict(every), 'pass');
+  // The same pass saved before the distance counted held only the margin at the arrester.
+  const { equipmentKvPeak, arresterMargin, ...old } = every.liResult;
+  assert.ok(equipmentKvPeak && arresterMargin);
+  assert.equal(insulationVerdict({ ...every, liResult: old }), 'not-fully-checked');
+  assert.match(describeInsulationCoordination({ ...every, liResult: old }).headline, /margin at the equipment is not checked/);
 
   console.log('✓ blank checks are incomplete, never a pass');
 })();
@@ -496,6 +508,45 @@ import { describeInsulationCoordination } from '../analysis/answers/insulationCo
   console.log('✓ the safety factor follows the insulation');
 })();
 
+// An arrester protects less the further it stands from the equipment.
+// IS/IEC 60071-2:1996, 2.3.4.5: Urp = Upl + 2 S T, at most 2 Upl, T = L / 300 m/µs (law.resource.org/pub/in/bis/S05/is.iec.60071.2.1996.pdf).
+// Electrical Engineering Book, example 18.4 (www.electricalengineering-book.com/pdf/chapter-391027.pdf): 844 kV residual voltage,
+// 2000 kV/µs, 8 m: 844 + 107 = 951 kV, and a BIL of at least 1.20 x 951 = 1141 kV.
+(function testArresterDistanceCounts() {
+  assert.ok(Math.abs(voltageAtEquipment(844, 2000, 8) - 951) < 0.5);
+  assert.equal(voltageAtEquipment(844, 2000, 200), 1688, 'never more than twice the residual voltage');
+  for (const wrong of [[0, 2000, 8], [844, 0, 8], [844, 2000, 0], [844, NaN, 8]]) assert.throws(() => voltageAtEquipment(...wrong), /greater than zero/);
+
+  const study = (lightning = {}, extra = {}) => runInsulationCoordinationStudy({
+    nominalVoltageKv: 380, umKv: 420, surgeArresterMcovKv: 268, insulationType: 'external',
+    lightningImpulse: { representativeKvPeak: 951, arresterResidualKvPeak: 844, distanceM: 8, steepnessKvPerUs: 2000, ...lightning },
+    switchingImpulse: { representativeKvPeak: 700, arresterResidualKvPeak: 700 }, ...extra,
+  });
+  // BIL 1050 stands 24.4% above the arrester, which passed. At the equipment it is 10.4%.
+  const near = study();
+  assert.deepEqual([near.liResult.selectedBilKv, near.liResult.arresterMargin.marginPct, near.liResult.protectiveMargin.marginPct], [1050, 24.4, 10.4]);
+  assert.equal(near.status, 'fail');
+  assert.match(describeInsulationCoordination(near).headline, /^The lightning margin at the equipment is 10\.4%, below 20%\./);
+
+  // One of the two missing: no margin at the equipment, and never a pass.
+  for (const gap of [{ distanceM: NaN }, { steepnessKvPerUs: NaN }, { distanceM: 0 }]) {
+    const open = study(gap);
+    assert.deepEqual([open.status, open.liResult.protectiveMargin, open.missingInputs.length], ['incomplete', null, 1]);
+    const answer = describeInsulationCoordination(open);
+    assert.match(answer.headline, /The lightning margin at the equipment is not checked\./);
+    assert.ok(answer.coverage.missed.some(({ label }) => label === 'Lightning'));
+    assert.ok(answer.next.some(({ action }) => action === 'distance'));
+  }
+  // A margin that is too small at the arrester itself fails without them.
+  assert.equal(study({ representativeKvPeak: 951, arresterResidualKvPeak: 900, distanceM: NaN }).status, 'fail');
+
+  // A surge entered without the rise doesn't choose too low a level: 951 x 1.15 = 1093 -> 1175, not 844 x 1.15 = 971 -> 1050.
+  const raised = study({ representativeKvPeak: 844 }, { insulationType: 'internal' });
+  assert.deepEqual([raised.liResult.selectedBilKv, raised.liResult.surgeKvPeak, raised.status], [1175, 950.67, 'pass']);
+  assert.ok(raised.warnings.some(text => /more than the 844 kV entered/.test(text)));
+  console.log('✓ the distance from the arrester counts');
+})();
+
 // Standard levels above 245 kV, from two published tables:
 //   ABB Switchgear Manual, chapter 4, table 4-2 (from IEC 60071-1), files.engineering.com/files/e177fa9f-1694-479d-a95d-ad354d39b263/Chapter_4.pdf
 //     525 kV: switching 950, 1050, 1175. 765 kV: switching 1300, 1425, 1550 with lightning 1675, 1800, 1950, 2100.
@@ -504,7 +555,7 @@ import { describeInsulationCoordination } from '../analysis/answers/insulationCo
 (function testLevelsAbove245kV() {
   const study = (nominalVoltageKv, umKv, lightning, switching) => runInsulationCoordinationStudy({
     nominalVoltageKv, umKv, surgeArresterMcovKv: umKv,
-    lightningImpulse: { representativeKvPeak: lightning, arresterResidualKvPeak: lightning },
+    lightningImpulse: { representativeKvPeak: lightning, arresterResidualKvPeak: lightning - 100, distanceM: 5, steepnessKvPerUs: 1000 },
     switchingImpulse: { representativeKvPeak: switching, arresterResidualKvPeak: switching },
   });
   // 1000 x 1.15 = 1150 kV: 1175 exists at 550 kV, and nothing under 1300 exists at 800 kV.

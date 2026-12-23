@@ -73,7 +73,7 @@ const READERS = {
   iec60287: r => [number('Rated current', r.I_rated, 'A'), number('Conductor size', r.sizeMm2, 'mm²'), number('Before grouping', r.I_base, 'A')],
   cableThermalDetailed: r => [number('Rated current', r.ampacityA, 'A')],
   cableThermalEnvironment: r => [words('Best installation', caseLabel(r, r.comparison?.bestCase)), ...extreme('Lowest ampacity', listed(r.cases), 'deratedAmpacity_A', 'A', true)],
-  insulationCoordination: r => [number('Impulse level (BIL)', r.liResult?.selectedBilKv, 'kV'), number('Protective margin', r.liResult?.protectiveMargin?.marginPct, '%'), number('Power frequency withstand', r.tovResult?.selectedPfwvKv, 'kV')],
+  insulationCoordination: r => [number('Impulse level (BIL)', r.liResult?.selectedBilKv, 'kV'), number('Lightning margin at the equipment', r.liResult?.equipmentKvPeak ? r.liResult.protectiveMargin?.marginPct : null, '%'), number('Power frequency withstand', r.tovResult?.selectedPfwvKv, 'kV')],
   lighting: r => [number('Average light', r.lumenMethod?.avgFc, 'fc'), number('Least light', r.pointGrid?.minFc, 'fc'), number('Fixtures', r._inputs?.numFixtures)],
   lightningProtection: r => [words('Protection level', r.lpl?.level), typeof r.lpl?.required === 'boolean' ? words('Protection needed', r.lpl.required ? 'Yes' : 'No') : null, number('Expected strikes', r.expectedStrikesPerYear, 'per year')],
   optimalPowerFlow: r => [number('Cost', r.totalCostPerHr, '$/h'), number('Generation', r.totalGenMW, 'MW'), typeof r.feasible === 'boolean' ? { label: 'Demand met', value: r.feasible ? 'Yes' : 'No', warn: !r.feasible } : null],

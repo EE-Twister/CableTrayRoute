@@ -50,6 +50,11 @@ export function describeCathodicProtection(result) {
   const failed = !enough || cover.failed.length > 0 || evidence === 'fail' || risk;
   const joined = reach ? `${source}${enough === !cover.failed.length ? ', and ' : ', but '}${reach}.` : `${source}.`;
   const extra = [evidence === 'fail' ? 'The field readings do not meet the criteria.' : '', risk ? 'A high risk of interference is not solved.' : ''].filter(Boolean).join(' ');
+  const curve = result.coatingModel?.modelType === 'degradation-curve';
+  const endCurrent = numberOf(result.highestRequiredCurrentA);
+  const coating = isIccp
+    ? (curve ? (result.coatingModel.factorBasis === 'highest-over-life' ? ' That is with the coating at its worst, normally at the end of life.' : ' That is with the average coating over the life, from an earlier version. Run it again to size the rectifier for the end of life.') : ' That is with the coating factor as entered. Enter the one expected at the end of life.')
+    : (curve && endCurrent !== null && endCurrent > result.requiredCurrentA ? ` That is the average over the life. With the coating at its worst it needs ${tidyNumber(endCurrent)} A. This page does not check that the anodes can still give that.` : '');
   const highest = cover.potentialKnown ? cover.places.reduce((/** @type {any} */ a, /** @type {any} */ b) => (b.potentialMv > a.potentialMv ? b : a)) : null;
   const least = cover.places.length ? cover.places.reduce((/** @type {any} */ a, /** @type {any} */ b) => (b.effectiveness < a.effectiveness ? b : a)) : null;
   const missed = [
@@ -71,7 +76,7 @@ export function describeCathodicProtection(result) {
       ...(least ? [{ label: 'Weakest reach of an anode', item: `stretch ${least.number}`, value: least.effectiveness, unit: '%', digits: 0, min: cover.leastEffectiveness, status: passIf(!least.tooFar) }] : []),
     ],
     coverage: { done: 4 - missed.length, total: 4, unit: 'checks', missed },
-    meaning: `The structure needs ${tidyNumber(result.requiredCurrentA)} A.${cover.failed.length ? ' A stretch that falls short can corrode although there is enough anode in total. Move anodes closer, add some, or look at the soil there.' : ''} This is a first sizing. Only potentials measured in the field show that the structure is protected.`,
+    meaning: `The structure needs ${tidyNumber(result.requiredCurrentA)} A.${coating}${cover.failed.length ? ' A stretch that falls short can corrode although there is enough anode in total. Move anodes closer, add some, or look at the soil there.' : ''} This is a first sizing. Only potentials measured in the field show that the structure is protected.`,
     next: [
       ...(!enough ? [{ label: isIccp ? 'Change the rectifier' : 'Change the anode mass', action: isIccp ? 'rectifier' : 'mass' }] : []),
       ...(cover.failed.length ? [{ label: 'See where it falls short', action: 'coverage' }] : []),

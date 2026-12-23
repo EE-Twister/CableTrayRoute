@@ -212,6 +212,18 @@
               <input type="number" id="li-ures" min="0.1" step="any" value="416" aria-describedby="li-ures-hint">
               <p id="li-ures-hint" class="field-hint">What the arrester lets through, from its data sheet: at 10 kA for station class, 5 kA for intermediate class.</p>
             </div>
+
+            <div class="field-row">
+              <label for="li-distance">Distance from arrester to equipment (m)</label>
+              <input type="number" id="li-distance" min="0.1" step="any" value="" placeholder="e.g. 8" aria-describedby="li-distance-hint">
+              <p id="li-distance-hint" class="field-hint">Along the conductor, plus both leads of the arrester and its own length. The voltage at the equipment rises with it. Without it the margin at the equipment is not checked.</p>
+            </div>
+
+            <div class="field-row">
+              <label for="li-steepness">Steepness of the lightning surge (kV/µs)</label>
+              <input type="number" id="li-steepness" min="0.1" step="any" value="" placeholder="e.g. 2000" aria-describedby="li-steepness-hint">
+              <p id="li-steepness-hint" class="field-hint">How fast the incoming surge rises, from the lightning study of the lines. A published 420 kV example uses 2000.</p>
+            </div>
           </div>
         </fieldset>
 
