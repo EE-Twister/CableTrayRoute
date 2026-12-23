@@ -1968,7 +1968,6 @@ Coverage: 80 contracts for 80 navigation routes.
 
 **Outputs**
 - `studyResults.bessHazard` (study-result): Saved BESS hazard, separation, propagation, and deflagration venting result. Consumers: `projectreport.html`.
-- `settings.siteData` (setting): Highest ambient temperature entered in the site data strip. Consumers: `battery.html`, `autosize.html`.
 - `settings.studyApprovals` (setting): Engineer approval records written by the shared study approval panel. Consumers: `projectreport.html`.
 - `export-only` (export): BESS hazard reports. Consumers: `projectreport.html`.
 
@@ -2755,7 +2754,6 @@ Coverage: 80 contracts for 80 navigation routes.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 
 **Outputs**
-- `settings.siteData` (setting): Site values corrected in the strip above the soil section. Consumers: `groundgrid.html`, `cathodicprotection.html`.
 - `export-only` (export): Ground grid safety reports and hazard map exports. Consumers: `projectreport.html`.
 
 **Readiness**
@@ -2793,7 +2791,6 @@ Coverage: 80 contracts for 80 navigation routes.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 
 **Outputs**
-- `settings.siteData` (setting): Flash density corrected in the strip above the inputs. Consumers: `lightningprotection.html`.
 - `studyResults.lightningProtection` (study-result): Saved lightning risk, recommended LPL, rolling-sphere sizing, and arrester MCOV. Consumers: `projectreport.html`.
 - `settings.studyApprovals` (setting): Engineer approval records written by the shared study approval panel. Consumers: `projectreport.html`.
 - `export-only` (export): Lightning protection assessment CSV exports. Consumers: `projectreport.html`.
@@ -2827,7 +2824,6 @@ Coverage: 80 contracts for 80 navigation routes.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
-- `settings.siteData` (setting): Soil resistivity corrected in the strip above the form. Consumers: `groundgrid.html`, `cathodicprotection.html`.
 - `studyResults.cathodicProtection` (study-result): Saved CP sizing, commissioning plan, compliance history, layout, and report export payload. Consumers: `projectreport.html`.
 - `settings.studyApprovals` (setting): Engineer approval records written by the shared study approval panel. Consumers: `projectreport.html`.
 - `export-only` (export): Cathodic protection JSON/PDF reports. Consumers: `projectreport.html`.

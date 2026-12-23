@@ -279,7 +279,6 @@ export function buildCpProfileData({ input, adjustedRequiredCurrentA, distributi
   }));
 
   const buildScenarioRows = (multiplier) => {
-    // Without an entered potential there is nothing to compare with the limit, and no number is put in its place.
     const potential = !Number.isFinite(modeledReferencePotentialMv) ? [] : segments.map((segment, index) => {
       const attenuationFactor = segment.attenuationFactor ?? 1;
       const distanceM = roundTo((index + 1) * stepDistanceM, 3);
@@ -542,7 +541,6 @@ export function validateCathodicProtectionInputs(input) {
     errors.push('zoneResistivityOhmM input must be a comma-separated list of positive numbers.');
   }
 
-  // Blank is allowed: the potential along the pipe is then not evaluated.
   if (input.modeledReferencePotentialMv !== null && input.modeledReferencePotentialMv !== undefined && !Number.isFinite(input.modeledReferencePotentialMv)) {
     errors.push('modeledReferencePotentialMv must be a finite number.');
   }

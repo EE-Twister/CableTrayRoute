@@ -930,7 +930,6 @@ export const PAGE_CONTRACTS_BY_HREF = {
     standaloneInputs: ['Keraunic level or ground flash density, location factor, structure geometry, tolerable strike frequency, and optional system voltage/grounding.'],
     projectInputs: [siteData, oneLine, designBasis, approvals, ...optionalUnless(sharedValueInputs, [oneLine])],
     outputs: [
-      output('settings.siteData', 'setting', 'Flash density corrected in the strip above the inputs.', ['lightningprotection.html']),
       output('studyResults.lightningProtection', 'study-result', 'Saved lightning risk, recommended LPL, rolling-sphere sizing, and arrester MCOV.', ['projectreport.html']),
       studyApprovalOutput,
       exportOnly('Lightning protection assessment CSV exports.', ['projectreport.html'])
@@ -1046,7 +1045,6 @@ export const PAGE_CONTRACTS_BY_HREF = {
     projectInputs: [siteData, equipment, projectMeta, projectInput('studyResults.batterySizing', 'study-result', false, 'Battery sizing result used to seed energy and chemistry.'), designBasis, approvals],
     outputs: [
       output('studyResults.bessHazard', 'study-result', 'Saved BESS hazard, separation, propagation, and deflagration venting result.', ['projectreport.html']),
-      output('settings.siteData', 'setting', 'Highest ambient temperature entered in the site data strip.', ['battery.html', 'autosize.html']),
       studyApprovalOutput,
       exportOnly('BESS hazard reports.', ['projectreport.html'])
     ],
@@ -1105,7 +1103,6 @@ export const PAGE_CONTRACTS_BY_HREF = {
     standaloneInputs: ['Grid geometry, soil resistivity, fault current, clearing time, surface layer, and risk points.'],
     projectInputs: [siteData, equipment, projectInput('studyResults.shortCircuit', 'study-result', false, 'Fault current context for ground grid checks.'), designBasis, ...optionalUnless(sharedValueInputs, ['studyResults.shortCircuit'])],
     outputs: [
-      output('settings.siteData', 'setting', 'Site values corrected in the strip above the soil section.', ['groundgrid.html', 'cathodicprotection.html']),
       exportOnly('Ground grid safety reports and hazard map exports.', ['projectreport.html'])
     ],
     readiness: ready('Ready when grid geometry, soil model, and fault clearing inputs are valid.', ['Missing grid dimensions, soil data, fault current, or clearing time.']),
@@ -1116,7 +1113,6 @@ export const PAGE_CONTRACTS_BY_HREF = {
     standaloneInputs: ['Structure geometry, coating, soil resistivity, design life, anode data, measurements, and layout canvas edits.'],
     projectInputs: [siteData, equipment, designBasis, approvals],
     outputs: [
-      output('settings.siteData', 'setting', 'Soil resistivity corrected in the strip above the form.', ['groundgrid.html', 'cathodicprotection.html']),
       output('studyResults.cathodicProtection', 'study-result', 'Saved CP sizing, commissioning plan, compliance history, layout, and report export payload.', ['projectreport.html']),
       studyApprovalOutput,
       exportOnly('Cathodic protection JSON/PDF reports.', ['projectreport.html'])

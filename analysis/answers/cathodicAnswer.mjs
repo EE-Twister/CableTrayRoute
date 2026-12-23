@@ -9,6 +9,8 @@ import { countOf, tidyNumber } from '../answerModel.mjs';
 const POTENTIAL_LIMIT_MV = -850;
 const LEAST_EFFECTIVENESS = 75;
 
+/** @returns {import('../answerModel.mjs').AnswerStatus} */
+const passIf = (/** @type {boolean} */ ok) => (ok ? 'pass' : 'fail');
 const numberOf = (/** @type {any} */ value) => (value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null);
 
 /**
@@ -62,11 +64,11 @@ export function describeCathodicProtection(result) {
       isIccp
         ? { label: 'Rectifier current needed', value: numberOf(sizing.requiredRectifierCurrentA), unit: 'A', max: numberOf(result.iccpRatedCurrentA), limitName: 'rated', status: sizing.currentCapacityStatus === 'fail' ? 'fail' : 'pass' }
         : { label: 'Life of the anodes', value: result.predictedLifeYears, unit: 'years', min: result.targetLifeYears, limitName: 'wanted', status: enough ? 'pass' : 'fail', from: 0, to: Math.max(result.targetLifeYears * 1.5, Math.min(result.predictedLifeYears * 1.05, result.targetLifeYears * 4)) },
-      ...(isIccp ? [{ label: 'Rectifier voltage needed', value: numberOf(sizing.requiredRectifierVoltageV), unit: 'V', max: numberOf(result.iccpRatedVoltageV), limitName: 'rated', status: /** @type {const} */ (sizing.voltageCapacityStatus === 'fail' ? 'fail' : 'pass') }] : []),
+      ...(isIccp ? [{ label: 'Rectifier voltage needed', value: numberOf(sizing.requiredRectifierVoltageV), unit: 'V', max: numberOf(result.iccpRatedVoltageV), limitName: 'rated', status: passIf(sizing.voltageCapacityStatus !== 'fail') }] : []),
       highest
         ? { label: 'Highest pipe potential', item: `stretch ${highest.number}`, value: highest.potentialMv, unit: 'mV', digits: 0, max: cover.potentialLimitMv, limitName: 'protected at', status: highest.tooHigh ? 'fail' : 'pass', from: Math.min(cover.potentialLimitMv, highest.potentialMv) - 100, to: Math.max(cover.potentialLimitMv, highest.potentialMv) + 100 }
         : { label: 'Pipe potential', value: null, note: 'Not evaluated. Enter a potential from a survey or a model.' },
-      ...(least ? [{ label: 'Weakest reach of an anode', item: `stretch ${least.number}`, value: least.effectiveness, unit: '%', digits: 0, min: cover.leastEffectiveness, status: /** @type {const} */ (least.tooFar ? 'fail' : 'pass') }] : []),
+      ...(least ? [{ label: 'Weakest reach of an anode', item: `stretch ${least.number}`, value: least.effectiveness, unit: '%', digits: 0, min: cover.leastEffectiveness, status: passIf(!least.tooFar) }] : []),
     ],
     coverage: { done: 4 - missed.length, total: 4, unit: 'checks', missed },
     meaning: `The structure needs ${tidyNumber(result.requiredCurrentA)} A.${cover.failed.length ? ' A stretch that falls short can corrode although there is enough anode in total. Move anodes closer, add some, or look at the soil there.' : ''} This is a first sizing. Only potentials measured in the field show that the structure is protected.`,
