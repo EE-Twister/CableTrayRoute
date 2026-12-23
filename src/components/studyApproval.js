@@ -15,6 +15,7 @@ import {
   getStudyApprovals,
   setStudyApproval,
   clearStudyApproval,
+  hasNamedProjectContext,
 } from '../../dataStore.mjs';
 
 const TODAY = new Date().toISOString().split('T')[0];
@@ -72,6 +73,11 @@ export function initStudyApprovalPanel(studyKey, containerId = 'study-review-pan
 
   const container = document.getElementById(containerId);
   if (!container) return;
+  // A review belongs to a project. A one-off calculation has nothing to keep it with.
+  const card = container.parentElement;
+  const alone = card?.matches?.('section.card') && [...card.children].every(child => child === container || /^H\d$/i.test(child.tagName));
+  const place = alone ? card : container;
+  place.hidden = !hasNamedProjectContext();
   const checklistItems = Array.isArray(options.checklistItems) ? options.checklistItems : [];
 
   // ── Build the panel DOM ───────────────────────────────────────────────────
@@ -106,12 +112,13 @@ export function initStudyApprovalPanel(studyKey, containerId = 'study-review-pan
   }).join('');
 
   container.innerHTML = `
-    <div class="study-review-panel">
-      <h2 id="${headingId}" class="study-review-panel__heading">Engineer Review</h2>
-
-      <div class="study-review-panel__current" aria-live="polite">
-        <span id="${badgeId}" class="approval-badge approval-badge--pending">● Pending Review</span>
-      </div>
+    <details class="study-review-panel">
+      <summary>
+        <h2 id="${headingId}" class="study-review-panel__heading">Engineer Review</h2>
+        <span class="study-review-panel__current" aria-live="polite">
+          <span id="${badgeId}" class="approval-badge approval-badge--pending">● Pending Review</span>
+        </span>
+      </summary>
 
       <form class="study-review-panel__form" novalidate aria-labelledby="${headingId}">
         <div class="auth-field">
@@ -163,7 +170,7 @@ export function initStudyApprovalPanel(studyKey, containerId = 'study-review-pan
           <button type="button" id="${containerId}-clear-btn" class="btn">Clear</button>
         </div>
       </form>
-    </div>`;
+    </details>`;
 
   // ── Element references ────────────────────────────────────────────────────
 
@@ -194,7 +201,8 @@ export function initStudyApprovalPanel(studyKey, containerId = 'study-review-pan
       renderBadge(null);
       return;
     }
-    statusSel.value = approval.status   ?? 'pending';
+    // An older record can hold a status that is no longer offered. An empty list would say nothing.
+    statusSel.value = approval.status === 'flagged' ? 'flagged' : 'pending';
     byInput.value   = approval.reviewedBy ?? '';
     dateInput.value = approval.approvedAt ?? TODAY;
     noteTA.value    = approval.note       ?? '';
@@ -212,6 +220,8 @@ export function initStudyApprovalPanel(studyKey, containerId = 'study-review-pan
 
   const existing = getStudyApprovals()[studyKey] ?? null;
   populateForm(existing);
+  // Open where somebody wrote something, closed where there is nothing to read yet.
+  container.querySelector('details').open = Boolean(existing?.reviewedBy || existing?.note);
 
   // ── Event handlers ────────────────────────────────────────────────────────
 
