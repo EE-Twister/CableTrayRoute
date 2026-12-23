@@ -194,6 +194,9 @@ describe('a self-regulating cable on a warm pipe', () => {
     assert.deepStrictEqual(schedule.rows.map(row => row.status), ['incomplete', 'incomplete', 'withinLimit']);
     assert.strictEqual(schedule.summary.incompleteCount, 2);
     assert.strictEqual(schedule.rows[1].selectedWPerFt, null);
+    // Blank in the workbook of the project report. They were 0 A and 0 W.
+    for (const row of schedule.rows.slice(0, 2)) assert.deepStrictEqual([row.loadAmps, row.installedLoadAmps, row.totalWatts, row.totalKw, row.installedTotalWatts], [null, null, null, null, null]);
+    assert.strictEqual(schedule.summary.totalLoadAmps, schedule.rows[2].loadAmps);
     // Only the known one is a load: 10 W/ft x 200 ft.
     assert.strictEqual(schedule.summary.totalConnectedWatts, 2000);
     const html = renderHeatTraceReportHTML(buildHeatTraceReport({ activeResult: open.result, activeInputs: open.inputs, circuitCases: [open, known] }));

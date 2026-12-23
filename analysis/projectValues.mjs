@@ -18,6 +18,7 @@ import { KW_PER_HP, loadCurrent, loadPower, PLANT_LOAD_MEASURES, plantLoad } fro
 import { motorLoadType } from './motorCircuit.mjs';
 import { buildProjectScopeOptions, normalizeProjectEntities, resolveProjectScope } from './projectIntegration.mjs';
 import { cableTag } from './racewayAssignments.mjs';
+import { withCheckedBank } from './batteryScreen.mjs';
 import { savedFaultAt, savedLoadFlow, savedStudyResult } from './savedStudyValues.mjs';
 import { cableFacts, trayFacts } from './scheduleFacts.mjs';
 import { cableUnitWeight, trayCableLoad } from './supportSpan.mjs';
@@ -301,9 +302,10 @@ export function createProjectValues(project = {}) {
   /** The bank that Battery Sizing chose. */
   function battery() {
     const saved = savedStudyResult('batterySizing', studies, studyAssessments, studyOptions);
+    const bank = withCheckedBank(saved.result);
     /** @type {any} */
     let rack = null;
-    try { rack = saved.result ? buildBatteryRackLayoutModel(saved.result, saved.result.rackLayoutInputs || {}) : null; } catch { /* a result with no bank size has no layout */ }
+    try { rack = bank ? buildBatteryRackLayoutModel(bank, bank.rackLayoutInputs || {}) : null; } catch { /* a result with no bank size has no layout */ }
     const strings = saved.result?.dutyCycleSizing?.requiredParallelStrings ?? rack?.summary?.requiredParallelStrings;
     /** @param {any} value @param {string} unit @param {string} detail */
     const own = (value, unit, detail) => (value === null || value === undefined || value === '' ? missingValue(unit, saved.reason ? `${saved.reason} Run Battery Sizing, or enter the value.` : 'Battery Sizing has no value for this.', 'Battery Sizing') : studyValue(value, unit, 'Battery Sizing', detail));
@@ -313,7 +315,7 @@ export function createProjectValues(project = {}) {
       cellsInSeries: own(rack?.summary?.cellsPerString ?? null, '', 'Cells in one string of the rack layout.'),
       parallelStrings: own(strings, '', 'Strings in parallel.'),
       cellCapacityAh: own(positive(rack?.inputs?.cellCapacityAh), 'Ah', 'Capacity of one cell.'),
-      bankKwh: own(positive(saved.result?.selectedBankKwh), 'kWh', 'Chosen bank size.'),
+      bankKwh: own(positive(bank?.selectedBankKwh), 'kWh', 'Chosen bank size.'),
       runtimeHours: own(positive(saved.result?.runtimeHours), 'h', 'Time the bank carries the load.'),
     };
   }

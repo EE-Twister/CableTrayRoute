@@ -21,26 +21,10 @@
  * The screen stops at one hour, see SHORTEST_SCREEN_HOURS.
  */
 
-/**
- * The shortest discharge the energy screen covers. It takes the same kWh out of a battery at any rate, and a battery
- * gives far less when it is emptied fast. C&D's UPS12-350MR, 12 V and 93.2 Ah at 20 h, gives 619, 440, 350, 216 and
- * 123 W per cell for 5, 10, 15, 30 and 60 minutes to 1.67 V: 28, 39, 47, 58 and 66% of its 20 h energy.
- * https://mitsubishicritical.com/wp-content/uploads/2025/02/cd-12_1029_0915-brochure.pdf
- * 100 kW with 1.25 for aging and 1.10 margin then needs 41, 58, 73, 119 and 208 kWh. The screen gives 17, 34, 51, 101
- * and 202 kWh.
- */
-export const SHORTEST_SCREEN_HOURS = 1;
+import { SHORTEST_SCREEN_HOURS, energyScreenCovers } from './batteryScreen.mjs';
+export { SHORTEST_SCREEN_HOURS, energyScreenCovers };
 
 export const MAKER_DATA_NEEDED = 'Enter the maker’s discharge table and the duty cycle, with the sizing basis set to manufacturer data.';
-
-/**
- * Whether the energy screen may size this bank. A saved result from before the limit is judged on its runtime.
- * @param {any} result a result or its inputs
- */
-export function energyScreenCovers(result) {
-  if (result?.sizingMethod === 'manufacturer-duty-cycle') return true;
-  return Number(result?.dischargeHours ?? result?.runtimeHours) >= SHORTEST_SCREEN_HOURS;
-}
 
 /** Hours the whole duty would last at its highest power. A short peak empties the battery fast, however long the rest is. */
 const hoursAtHighestPower = periods => periods.reduce((energy, period) => energy + period.powerKw * period.durationHours, 0)

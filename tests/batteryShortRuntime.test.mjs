@@ -9,6 +9,9 @@ import { describe, it } from 'node:test';
 import { buildAnswer } from '../analysis/answerModel.mjs';
 import { describeBatterySizing } from '../analysis/answers/batteryAnswer.mjs';
 import { designCapacityKwh, energyScreenCovers, runBatterySizingAnalysis, runtimeCurve } from '../analysis/batterySizing.mjs';
+import { buildBessHazardProjectInputs } from '../analysis/projectIntegration.mjs';
+import { createProjectValues } from '../analysis/projectValues.mjs';
+import { getStudyKeyResults } from '../analysis/studyKeyResults.mjs';
 import { batteryBuildUp, batteryRuntimeChart } from '../src/sizing/batteryCharts.mjs';
 
 const MAKER = { 5: 619, 10: 440, 15: 350, 30: 216, 60: 123 };
@@ -48,6 +51,11 @@ describe('battery energy screen under an hour', () => {
   it('says Incomplete for a result saved before the limit', () => {
     const { dischargeHours, ...old } = { ...run({}), runtimeHours: 0.25, selectedBankKwh: 60, kwhFinal: 50.55 };
     assert.equal(buildAnswer(describeBatterySizing(old)).label, 'Incomplete');
+    // Nor do the lists of key results, the BESS page and the pages that ask for the bank show its 60 kWh.
+    assert.deepEqual(getStudyKeyResults('batterySizing', old).map(item => item.label), ['UPS size', 'Runtime']);
+    assert.equal(getStudyKeyResults('batterySizing', run({}))[0].value, 250);
+    assert.equal(buildBessHazardProjectInputs({ studies: { batterySizing: { ...old, rackLayoutSummary: { installedKwh: 64 } } }, allowUnassessedStudies: true }).inputs.ratedKwh, null);
+    assert.equal(createProjectValues({ studies: { batterySizing: old }, allowUnassessedStudies: true }).battery().bankKwh.value, null);
   });
 
   it('leaves out loads that would empty the bank in under an hour', () => {

@@ -707,13 +707,13 @@ export function buildLineList(circuits, catalog) {
       effectiveLengthFt: Number(circuit.effectiveTraceLengthFt) || 0,
       productFamily: product ? product.family : incomplete ? 'Incomplete' : 'No match',
       productType: product ? product.type : '',
-      nominalWPerFt: product ? product.nominalWPerFt : 0,
+      nominalWPerFt: product ? product.nominalWPerFt : '—',
       requiredWPerFt: Number(circuit.requiredWPerFt) || 0,
       incomplete,
       circuitKw: incomplete ? '—' : Math.round((Number(circuit.installedTotalWatts) || 0) / 10) / 100,
       circuitAmps: incomplete ? '—' : Number(circuit.installedLoadAmps) || 0,
       voltageV,
-      maxCircuitLengthFt: maxLen,
+      maxCircuitLengthFt: product ? maxLen : '—',
       circuitLengthCheck: circuitLengthOk ? 'PASS' : (product ? 'EXCEEDS' : incomplete ? 'INCOMPLETE' : 'NO PRODUCT'),
       controllerTag: String(circuit.controllerTag || 'HTC-1'),
       panelSource: String(circuit.panelSource || '—'),
@@ -722,7 +722,7 @@ export function buildLineList(circuits, catalog) {
       flangePairCount: countComponents(circuit, 'flangePair'),
       startupCurrentA: product
         ? Math.round(((Number(circuit.installedLoadAmps) || 0) * (product.startupCurrentMultiplier || 1)) * 100) / 100
-        : 0,
+        : '—',
       warnings: Array.isArray(circuit.warnings) ? circuit.warnings : [],
     };
   });

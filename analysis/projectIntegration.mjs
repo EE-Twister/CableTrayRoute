@@ -5,6 +5,7 @@ import { applyCableScheduleToSheets, sheetConnectionWithRow } from './drawnCable
 import { createEntityOwnership } from './scheduleRowOwners.mjs';
 import { KW_PER_HP, enteredCableCurrent, enteredPowerFactor, loadCurrent, loadPower } from './loadPower.mjs';
 import { firstVoltage, readSystemVoltage } from './systemVoltage.mjs';
+import { withCheckedBank } from './batteryScreen.mjs';
 import { savedFaultAt } from './savedStudyValues.mjs';
 import { cableRacewayPlaces } from './racewayAssignments.mjs';
 import { isPowerCable, powerCablesTogether } from './cableGroupCount.mjs';
@@ -974,7 +975,7 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
 
 export function buildBessHazardProjectInputs(project = {}) {
   const battery = studyIsEligible(project.studyAssessments, 'batterySizing', project.allowUnassessedStudies)
-    ? (project.studies?.batterySizing || {}) : {};
+    ? withCheckedBank(project.studies?.batterySizing || {}) : {};
   const equipment = (Array.isArray(project.equipment) ? project.equipment : []).find(item => (
     /battery|bess|ups|energy storage/i.test([item.category, item.subCategory, item.description, item.tag].filter(Boolean).join(' '))
   )) || {};
