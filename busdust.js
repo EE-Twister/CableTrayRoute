@@ -366,7 +366,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const rows = [
       ['Section', 'Parameter', 'Value', 'Unit', 'Status'],
       // Ampacity
-      ['Ampacity', 'Run label',             escapeHtml(saved.label),     '',      ''],
+      ['Ampacity', 'Run label',             saved.label,                 '',      ''],
       ['Ampacity', 'Conductor material',    sb.material,                 '',      ''],
       ['Ampacity', 'Selected busway rating', sb.rating,                  'A',     ''],
       ['Ampacity', 'Selection adequacy',     sb.adequacyStatus || (sb.adequate ? 'adequate' : 'inadequate'), '', sb.adequate ? 'Pass' : 'FAIL'],

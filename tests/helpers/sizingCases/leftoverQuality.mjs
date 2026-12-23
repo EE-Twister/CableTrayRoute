@@ -170,4 +170,17 @@ export default {
       page.clean();
     },
   },
+  busductExportName: {
+    title: 'Bus Duct writes the name of the run in its export as it was typed',
+    async run() {
+      const page = await openPage('busdust', () => {});
+      let file = null;
+      URL.createObjectURL = blob => { file = blob; return 'blob:x'; };
+      page.type('run-label', 'MCC-1 & "B" <spare>');
+      await page.run('#calculate-btn');
+      page.byId('export-btn').click();
+      assert.match(await file.text(), /"Run label","MCC-1 & ""B"" <spare>"/);
+      page.clean();
+    },
+  },
 };
