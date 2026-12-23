@@ -31,7 +31,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -51,8 +51,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -86,6 +86,16 @@
         <h1>IEC 60287 Ampacity</h1>
         <p class="page-subtitle">Cable current rating from the IEC 60287 thermal circuit model.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Conductor size, insulation, sheath and armor, how it is installed, burial depth, soil resistivity and ambient temperature.</dd></div>
+          <div><dt>What you get</dt><dd>The steady current that brings the conductor to its limit, with the losses and each thermal resistance.</dd></div>
+          <div><dt>What it means</dt><dd>The load current must stay below the rating. In the ground, soil resistivity changes the answer most, so use a measured or a dry-season value.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
@@ -115,7 +125,7 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
         share its air gap, wall and soil path when they fit in it; otherwise each gets its own conduit.
         Groups in tray or free air use a screening factor table.</p>
 
-        <p>See full documentation: <a href="docs/iec60287.md">IEC 60287 Ampacity Guide</a>.
+        <p>See full documentation: <a href="docs/guide.html?doc=iec60287">IEC 60287 Ampacity Guide</a>.
         See also: <a href="autosize.html">Auto-Size Equipment</a> (NEC),
         <a href="intlCableSize.html">International Cable Sizing</a>,
         <a href="shortCircuit.html">Short Circuit</a>.</p>
@@ -487,7 +497,7 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
         </tbody>
       </table>
 
-      <p>See full documentation: <a href="docs/iec60287.md">IEC 60287 Ampacity Guide</a>.</p>
+      <p>See full documentation: <a href="docs/guide.html?doc=iec60287">IEC 60287 Ampacity Guide</a>.</p>
     </div>
   </div>
 

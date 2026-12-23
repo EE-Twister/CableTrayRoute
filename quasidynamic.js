@@ -20,6 +20,7 @@ import { initStudyBasisPanel } from './src/components/studyBasis.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
 import { studyLifecycleMetadataRows } from './analysis/studyExportMetadata.mjs';
 import { guardSpreadsheetText } from './utils/csv.mjs';
+import { drawToFit } from './src/components/drawToFit.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -346,7 +347,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
       </section>`;
 
-    renderChart(timeSeries, busEnvelope);
+    drawToFit(document.getElementById('qd-chart'), () => renderChart(timeSeries, busEnvelope));
   }
 
   // ---------------------------------------------------------------------------
@@ -356,7 +357,6 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderChart(timeSeries, busEnvelope) {
     const svg = document.getElementById('qd-chart');
     if (!svg || timeSeries.length === 0) return;
-    while (svg.lastChild && svg.lastChild.nodeName !== 'title') svg.removeChild(svg.lastChild);
 
     const W = parseInt(svg.getAttribute('width'), 10)  || 700;
     const H = parseInt(svg.getAttribute('height'), 10) || 300;
@@ -405,7 +405,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // Voltage limit lines
-    [[VOLTAGE_HIGH_PU, '#d9534f'], [VOLTAGE_LOW_PU, '#d9534f']].forEach(([v, color]) => {
+    [[VOLTAGE_HIGH_PU, 'var(--chart-fail)'], [VOLTAGE_LOW_PU, 'var(--chart-fail)']].forEach(([v, color]) => {
       const y = yVm(v);
       g.appendChild(el('line', { x1: m.left, x2: m.left + iW, y1: y, y2: y, stroke: color, 'stroke-dasharray': '5,3', 'stroke-opacity': '0.7' }));
     });
@@ -414,11 +414,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (vmMaxArr.length > 1) {
       const topPts  = converged.map((t, i) => `${xScale(t.hour).toFixed(1)},${yVm(vmMaxArr[i]).toFixed(1)}`).join(' ');
       const botPts  = [...converged].reverse().map((t, i) => `${xScale(t.hour).toFixed(1)},${yVm(vmMinArr[converged.length - 1 - i]).toFixed(1)}`).join(' ');
-      const band = el('polygon', { points: `${topPts} ${botPts}`, fill: '#5bc0de', 'fill-opacity': '0.25' });
+      const band = el('polygon', { points: `${topPts} ${botPts}`, fill: 'var(--chart-1)', 'fill-opacity': '0.25' });
       g.appendChild(band);
 
       // Envelope boundary lines
-      const polyline = pts => el('polyline', { points: pts, fill: 'none', stroke: '#5bc0de', 'stroke-width': '1.5', 'stroke-opacity': '0.8' });
+      const polyline = pts => el('polyline', { points: pts, fill: 'none', stroke: 'var(--chart-1)', 'stroke-width': '1.5', 'stroke-opacity': '0.8' });
       g.appendChild(polyline(topPts));
       g.appendChild(polyline(converged.map((t, i) => `${xScale(t.hour).toFixed(1)},${yVm(vmMinArr[i]).toFixed(1)}`).join(' ')));
     }
@@ -426,12 +426,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // Load profile line
     if (loads.length > 1) {
       const pts = converged.map(t => `${xScale(t.hour).toFixed(1)},${yLoad(t.totalLoadKw).toFixed(1)}`).join(' ');
-      g.appendChild(el('polyline', { points: pts, fill: 'none', stroke: '#f0ad4e', 'stroke-width': '2' }));
+      g.appendChild(el('polyline', { points: pts, fill: 'none', stroke: 'var(--chart-2)', 'stroke-width': '2' }));
     }
 
     // X axis labels (up to 12 ticks)
     const span = hourMax - hourMin;
-    const step = Math.ceil(span / 12);
+    const step = Math.ceil(span / Math.min(12, Math.max(4, Math.floor(iW / 34))));
     for (let h = hourMin; h <= hourMax; h += Math.max(step, 1)) {
       const x = xScale(h);
       g.appendChild(el('line', { x1: x, x2: x, y1: m.top + iH, y2: m.top + iH + 4, stroke: 'currentColor', 'stroke-opacity': '0.4' }));
@@ -446,7 +446,7 @@ document.addEventListener('DOMContentLoaded', () => {
     g.appendChild(yLblL);
 
     // Y-axis label (right — voltage)
-    const yLblR = el('text', { x: m.top + iH / 2, y: -(W - 12), transform: 'rotate(90)', 'text-anchor': 'middle', 'font-size': '10', fill: '#5bc0de' });
+    const yLblR = el('text', { x: m.top + iH / 2, y: -(W - 12), transform: 'rotate(90)', 'text-anchor': 'middle', 'font-size': '10', fill: 'currentColor' });
     yLblR.textContent = 'Vm (pu)';
     g.appendChild(yLblR);
 
@@ -454,7 +454,7 @@ document.addEventListener('DOMContentLoaded', () => {
     [vmPlotMin, VOLTAGE_LOW_PU, 1.0, VOLTAGE_HIGH_PU, vmPlotMax].forEach(v => {
       if (v < vmPlotMin - 0.001 || v > vmPlotMax + 0.001) return;
       const y = yVm(v);
-      const lbl = el('text', { x: m.left + iW + 4, y: y + 4, 'text-anchor': 'start', 'font-size': '9', fill: '#5bc0de' });
+      const lbl = el('text', { x: m.left + iW + 4, y: y + 4, 'text-anchor': 'start', 'font-size': '9', fill: 'currentColor' });
       lbl.textContent = v.toFixed(2);
       g.appendChild(lbl);
     });
@@ -467,11 +467,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // Legend
     const legendY = m.top + iH + 36;
     [
-      ['■ Load profile', '#f0ad4e', 0],
-      ['■ Voltage envelope', '#5bc0de', 120],
-      ['— 0.95/1.05 pu limits', '#d9534f', 250],
-    ].forEach(([text, color, dx]) => {
-      const t = el('text', { x: m.left + dx, y: legendY, 'font-size': '9', fill: color });
+      ['Load', 'var(--chart-2)', 0],
+      ['Voltage range', 'var(--chart-1)', 0.24],
+      ['0.95 and 1.05 pu limits', 'var(--chart-fail)', 0.6],
+    ].forEach(([text, color, share]) => {
+      const x = m.left + share * iW;
+      g.appendChild(el('rect', { x, y: legendY - 8, width: 8, height: 8, fill: color }));
+      const t = el('text', { x: x + 12, y: legendY, 'font-size': '10', fill: 'currentColor' });
       t.textContent = text;
       g.appendChild(t);
     });

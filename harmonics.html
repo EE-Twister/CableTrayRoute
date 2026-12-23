@@ -43,7 +43,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -63,8 +63,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -97,6 +97,16 @@
         <h1>Harmonics</h1>
         <p>Investigate source, bus, branch, and point-of-common-coupling harmonic distortion.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Loads with a harmonic spectrum on the One-Line, and the maximum demand current at the point of common coupling.</dd></div>
+          <div><dt>What you get</dt><dd>Voltage and current distortion for each bus and branch, with the IEEE 519 limit beside it.</dd></div>
+          <div><dt>What it means</dt><dd>IEEE 519 limits apply at the point of common coupling, not at each machine. If a bus is over its limit, look at the dominant order and at its local sources first.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
       <div class="alert warning"><strong>Network screening only—not final IEEE 519 compliance.</strong> Bus and PCC results use the modeled radial impedances and source spectra. Current TDD is shown only when maximum demand load current is provided; field measurements and frequency-dependent equipment data remain required for final evaluation.</div>
 
       <section class="card" id="harmonic-network-section" aria-labelledby="harmonic-network-heading">

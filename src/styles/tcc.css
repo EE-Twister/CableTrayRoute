@@ -1,7 +1,7 @@
 .is-selected-device .tcc-context-chip-label,
 .is-selected-device .selected-device-role,
 .is-selected-device .component-selection-role {
-    color: #1e3a8a;
+    color: var(--link-color);
 }
 
 body.dark-mode .is-selected-device .tcc-context-chip-label,

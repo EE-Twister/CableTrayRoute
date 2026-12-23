@@ -1,0 +1,73 @@
+/* Help on every page: the three lines under a heading, Site Help and the "?" beside a label.
+   Built by scripts/generatePageShell.mjs and src/components/siteHelp.js. */
+.page-help {
+    grid-column: 1 / -1;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-surface-strong);
+    color: var(--color-text);
+}
+.page-help[hidden] { display: none; }
+.page-help > summary {
+    display: list-item;
+    width: auto;
+    margin: 0;
+    padding: .35rem .75rem;
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    font-size: .875rem;
+    font-weight: 600;
+    text-align: start;
+    cursor: pointer;
+}
+.page-help > summary:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.page-help__lines {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+    gap: .5rem 1.25rem;
+    margin: 0;
+    padding: .1rem .75rem .65rem;
+    font-size: .875rem;
+    line-height: 1.45;
+}
+.page-help__lines > div { padding-inline-start: .65rem; border-inline-start: 3px solid var(--chart-1); }
+.page-help__lines > div:nth-child(2) { border-inline-start-color: var(--chart-3); }
+.page-help__lines > div:nth-child(3) { border-inline-start-color: var(--chart-4); }
+.page-help__lines dt { font-weight: 700; }
+.page-help__lines dd { margin: 0; }
+.page-help--index { margin-block: .35rem; }
+.page-help--index > p { margin: 0; padding: 0 .75rem .65rem; font-size: .875rem; }
+.site-help-page { margin-block: .5rem 1rem; }
+.site-help-page h3 { margin-block: .25rem .5rem; }
+.site-help-page .page-help__lines { padding-inline: 0; }
+.site-help-links { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: .25rem 0 0; }
+.field-help {
+    position: absolute;
+    z-index: 1300;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(24rem, calc(100vw - 1rem));
+    padding: .75rem .9rem;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-surface-strong);
+    color: var(--color-text);
+    box-shadow: 0 8px 24px rgb(0 0 0 / .25);
+    font-size: .875rem;
+    line-height: 1.45;
+}
+.field-help > p { margin: .35rem 0 0; }
+.field-help > .close-btn { float: inline-end; margin: -.35rem -.4rem 0 .5rem; }
+.helpBtn[hidden] { display: none; }
+@media print {
+    .page-help, .field-help { display: none !important; }
+}
+
+/* On a low laptop screen the first rows of the Cable Schedule stay in view; Site Help has the lines. */
+@media (min-width: 900px) and (max-height: 760px) {
+    body[data-report-title="Cable Schedule"] .page-help:not([open]) { display: none; }
+}

@@ -44,7 +44,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -64,8 +64,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -98,6 +98,16 @@
         <h1>Time-Current Curves (TCC)</h1>
         <p>Review protective-device operation, equipment limits, and coordination margins.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help">
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Pick devices from the One-Line or the library, set their trips, and pick the cable or transformer to protect.</dd></div>
+          <div><dt>What you get</dt><dd>Their time-current curves on one chart, with the margin between each pair.</dd></div>
+          <div><dt>What it means</dt><dd>The curve nearest the load must lie below and to the left of the next one up to the available fault current. Where bands touch, both devices may open.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
       <section id="tcc-context-banner" class="tcc-context-banner hidden" aria-live="polite">
         <div class="tcc-context-main">
           <span class="tcc-context-eyebrow">One-Line Context</span>
@@ -118,7 +128,7 @@
             </button>
             <div id="selected-device-summary" class="selected-device-summary" aria-live="polite"></div>
           </div>
-          <button id="plot-btn" type="button">Update Plot</button>
+          <button class="btn primary-btn" id="plot-btn" type="button">Update Plot</button>
           <button id="auto-coord-btn" type="button" title="Requires calculation-ready device evidence and a project short-circuit result">Auto-Coordinate</button>
           <button id="add-annotation-btn" type="button" disabled title="Update the plot before adding annotations.">Add Annotation</button>
           <details class="tcc-action-menu">

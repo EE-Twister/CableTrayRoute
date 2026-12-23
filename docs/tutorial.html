@@ -38,6 +38,15 @@
       <li>Generate paths on the <strong>Optimal Route</strong> page to complete the process.</li>
     </ol>
     <p>This sequence builds a project from scratch and produces routed cables ready for export.</p>
+    <section id="trayfill">
+      <h2>Tray Fill, step by step</h2>
+      <ol>
+        <li>Open <a href="../cabletrayfill.html">Tray Fill</a> and enter the inside width and load depth of the tray, or pick a tray from the project.</li>
+        <li>Add one row for each cable. The outside diameter and the weight per foot are on the cable’s data sheet.</li>
+        <li>Give single conductors of one circuit the same group number, so that they are drawn together. Give cables on each side of a barrier their own compartment number.</li>
+        <li>Read the fill result first: it names the NEC 392.22 rule it used. Then look at the drawing and the weight.</li>
+      </ol>
+    </section>
     <section>
       <h2>Corrosion Design Check</h2>
       <p>When your design mixes metals (for example aluminum tray and stainless hardware), run the <a href="../dissimilarmetals.html">Dissimilar Metals</a> page to screen galvanic compatibility and identify mitigation options before finalizing materials. Common assembly presets seed typical material pairs, area ratios, exposure duty, and protection assumptions. The results compare representative NASA-STD-6012A potential groups with the 0.25 V compatibility criterion, then show heuristic relative-risk, isolation comparisons, and planning timelines. Treat the rate and allowance interval as screening outputs rather than measured corrosion predictions; qualify final designs with assembly-specific current-density or weight-loss data.</p>
@@ -57,7 +66,7 @@
       <span>CableTrayRoute</span>
     </div>
     <nav class="footer-links" aria-label="Footer">
-      <a href="../README.md">README</a>
+      <a href="guide.html?doc=README">README</a>
       <a href="quickstart.html">Quick Start</a>
       <a href="index.html">Docs</a>
       <a href="mailto:contact@example.com">Contact</a>

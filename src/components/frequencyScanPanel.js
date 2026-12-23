@@ -3,6 +3,7 @@ import { saveShownStudy } from '../saveShownStudy.mjs';
 import { frequencyScan } from '../../analysis/harmonics.js';
 import { savedFrequencyScans } from '../../analysis/savedFrequencyScans.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
+import { drawToFit } from './drawToFit.mjs';
 
 export function initFrequencyScanPanel() {
     const d3 = globalThis.d3;
@@ -17,7 +18,7 @@ export function initFrequencyScanPanel() {
     inputError.id = 'fs-input-error';
     inputError.hidden = true;
     inputError.setAttribute('role', 'alert');
-    inputError.style.cssText = 'background:var(--color-warning-bg,#fffbeb);border:1px solid var(--color-warning, #d97706);border-radius:4px;padding:0.75rem 1rem;margin-top:0.75rem;color:var(--color-warning,#92400e);';
+    inputError.style.cssText = 'background:var(--warning-bg);border:1px solid var(--warning-text);border-radius:4px;padding:0.75rem 1rem;margin-top:0.75rem;color:var(--warning-text);';
     runBtn.parentElement.insertBefore(inputError, runBtn);
     const saved = savedFrequencyScans(getStudies()).harmonicScan;
 
@@ -93,9 +94,9 @@ export function initFrequencyScanPanel() {
     }
 
     function riskColor(risk) {
-      if (risk === 'danger')  return 'crimson';
-      if (risk === 'caution') return 'darkorange';
-      return 'steelblue';
+      if (risk === 'danger')  return 'var(--chart-fail)';
+      if (risk === 'caution') return 'var(--chart-warn)';
+      return 'var(--chart-1)';
     }
 
     function clampHMax(value) {
@@ -139,7 +140,6 @@ export function initFrequencyScanPanel() {
       const height = Number(chartEl.getAttribute('height')) || 350;
       const m = { top: 20, right: 20, bottom: 50, left: 60 };
       const svg = d3.select(chartEl);
-      svg.selectAll('*').remove();
 
       if (!safeSweep.length) return;
 
@@ -156,7 +156,7 @@ export function initFrequencyScanPanel() {
       // Axis
       svg.append('g')
         .attr('transform', `translate(0,${height - m.bottom})`)
-        .call(d3.axisBottom(xScale).ticks(Math.min(safeHMax, 25)).tickFormat(d => `h${d}`))
+        .call(d3.axisBottom(xScale).ticks(Math.min(safeHMax, 25, Math.floor(width / 32))).tickFormat(d => `h${d}`))
         .selectAll('text').attr('font-size', '11px');
 
       svg.append('g')
@@ -166,14 +166,14 @@ export function initFrequencyScanPanel() {
       svg.append('text')
         .attr('x', m.left + (width - m.left - m.right) / 2)
         .attr('y', height - 8)
-        .attr('text-anchor', 'middle').attr('fill', '#555').attr('font-size', '12px')
+        .attr('text-anchor', 'middle').attr('fill', 'currentColor').attr('font-size', '12px')
         .text('Harmonic Order');
 
       svg.append('text')
         .attr('transform', 'rotate(-90)')
         .attr('x', -(m.top + (height - m.top - m.bottom) / 2))
         .attr('y', 16)
-        .attr('text-anchor', 'middle').attr('fill', '#555').attr('font-size', '12px')
+        .attr('text-anchor', 'middle').attr('fill', 'currentColor').attr('font-size', '12px')
         .text('Impedance Z (pu)');
 
       // Danger zone bands (±0.3 around each integer harmonic)
@@ -183,11 +183,11 @@ export function initFrequencyScanPanel() {
           .attr('width', xScale(h + 0.3) - xScale(h - 0.3))
           .attr('y', m.top)
           .attr('height', height - m.top - m.bottom)
-          .attr('fill', 'rgba(220,53,69,0.08)');
+          .attr('fill', 'color-mix(in srgb, var(--chart-fail) 9%, transparent)');
         svg.append('line')
           .attr('x1', xScale(h)).attr('x2', xScale(h))
           .attr('y1', m.top).attr('y2', height - m.bottom)
-          .attr('stroke', '#ccc').attr('stroke-dasharray', '3,3');
+          .attr('stroke', 'var(--chart-grid)').attr('stroke-dasharray', '3,3');
       }
 
       // Impedance curve
@@ -199,7 +199,7 @@ export function initFrequencyScanPanel() {
       svg.append('path')
         .datum(safeSweep)
         .attr('fill', 'none')
-        .attr('stroke', 'steelblue')
+        .attr('stroke', 'var(--chart-1)')
         .attr('stroke-width', 2)
         .attr('d', line);
 
@@ -210,11 +210,11 @@ export function initFrequencyScanPanel() {
         svg.append('circle')
           .attr('cx', cx).attr('cy', cy).attr('r', 6)
           .attr('fill', riskColor(r.risk))
-          .attr('stroke', '#fff').attr('stroke-width', 1.5);
+          .attr('stroke', 'var(--chart-surface)').attr('stroke-width', 1.5);
         svg.append('text')
           .attr('x', cx).attr('y', cy - 10)
           .attr('text-anchor', 'middle')
-          .attr('fill', riskColor(r.risk))
+          .attr('fill', 'currentColor')
           .attr('font-size', '11px')
           .attr('font-weight', '600')
           .text(`h=${r.hOrder.toFixed(1)}`);
@@ -222,30 +222,30 @@ export function initFrequencyScanPanel() {
 
       // Legend
       const legend = svg.append('g').attr('transform', `translate(${m.left + 10},${m.top + 10})`);
-      [['danger', 'crimson'], ['caution', 'darkorange'], ['series min', 'steelblue']].forEach(([label, color], i) => {
+      [['danger', 'var(--chart-fail)'], ['caution', 'var(--chart-warn)'], ['series resonance', 'var(--chart-1)']].forEach(([label, color], i) => {
         legend.append('circle').attr('cx', 0).attr('cy', i * 18).attr('r', 5).attr('fill', color);
-        legend.append('text').attr('x', 10).attr('y', i * 18 + 4).attr('font-size', '11px').attr('fill', '#444').text(label);
+        legend.append('text').attr('x', 10).attr('y', i * 18 + 4).attr('font-size', '11px').attr('fill', 'currentColor').text(label);
       });
     }
 
     function showScan(sweep, resonances, hMax) {
-      renderFreqChart(sweep, resonances, hMax);
+      drawToFit(chartEl, () => renderFreqChart(sweep, resonances, hMax));
 
       // Populate results table
       resultsTbody.innerHTML = '';
       const safeResonances = Array.isArray(resonances) ? resonances.filter(isValidResonance) : [];
       if (!safeResonances.length) {
-        resultsTbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--text-muted,#666);">
+        resultsTbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--color-text-muted);">
           No resonance peaks detected in the sweep range.</td></tr>`;
       } else {
         safeResonances.forEach(r => {
-          const riskStyle = `color:${riskColor(r.risk)};font-weight:600`;
+          const riskBadge = { danger: 'fail', caution: 'warn' }[r.risk] || 'na';
           const tr = document.createElement('tr');
           tr.innerHTML = `
             <td>${r.hOrder.toFixed(1)}</td>
             <td>${r.zPu.toFixed(3)}</td>
             <td>${escapeHtml(r.type)}</td>
-            <td style="${riskStyle}">${escapeHtml(r.risk.toUpperCase())}</td>
+            <td><span class="viz-badge viz-badge--${riskBadge}">${escapeHtml(r.risk.toUpperCase())}</span></td>
             <td style="max-width:30rem;">${r.detuneRecommendation || '—'}</td>`;
           resultsTbody.appendChild(tr);
         });

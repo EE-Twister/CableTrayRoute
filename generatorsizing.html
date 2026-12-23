@@ -33,7 +33,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -53,8 +53,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -88,6 +88,16 @@
         <h1>Generator Sizing</h1>
         <p class="page-subtitle">Size a standby or emergency generator to NFPA 110 and NEC 700 to 702.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Loads with demand factors, altitude, ambient temperature, the largest motor and how it starts, and the fuel tank.</dd></div>
+          <div><dt>What you get</dt><dd>The smallest standard set after site derating, the voltage dip when the motor starts and the runtime.</dd></div>
+          <div><dt>What it means</dt><dd>Either the running load or the motor start can set the size. If the dip is over your limit, use a softer start or a larger alternator.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <div class="alert warning"><strong>Preliminary screening only.</strong> Generic derating, motor-start, and fuel-consumption assumptions must be replaced with selected-manufacturer data before procurement or final design.</div>
 
@@ -118,7 +128,7 @@ altitudeFactor = 1 − 0.01 × max(0, (altitude_ft − 500) / 1000)   [turbochar
 runtime (hr) = tankCapacity_gal / fuelRate</pre>
         <p>Default SFC = 0.38 lb/hp-hr (diesel, ~75% load). Diesel density = 6.791 lb/US gal at 60 °F.</p>
 
-        <p>Citations: <a href="docs/generator-sizing.md">Generator Sizing Guide</a>.
+        <p>Citations: <a href="docs/guide.html?doc=generator-sizing">Generator Sizing Guide</a>.
         See also: <a href="motorStart.html">Motor Starting</a>,
         <a href="loadFlow.html">Load Flow</a>,
         <a href="battery.html">Battery / UPS Sizing</a>.</p>
@@ -373,7 +383,7 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
         <li><strong>IEEE 446-1995</strong> — Motor start step load analysis</li>
         <li><strong>ISO 8528-1</strong> — Generator rating point (40 °C, sea level)</li>
       </ul>
-      <p>See full documentation: <a href="docs/generator-sizing.md">Generator Sizing Guide</a>.</p>
+      <p>See full documentation: <a href="docs/guide.html?doc=generator-sizing">Generator Sizing Guide</a>.</p>
     </div>
   </div>
 

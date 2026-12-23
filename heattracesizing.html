@@ -33,7 +33,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -53,8 +53,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -100,6 +100,16 @@
           <button type="button" class="btn heattrace-more-action" aria-label="More heat trace options">...</button>
         </div>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Pipe size, insulation, lowest ambient temperature, wind, the temperature to maintain, supply voltage and circuit length.</dd></div>
+          <div><dt>What you get</dt><dd>Heat loss per foot, the cable rating needed, the circuit load and a bill of materials.</dd></div>
+          <div><dt>What it means</dt><dd>The cable’s output at the maintain temperature must be at least the heat loss with margin. If the circuit is too long for its breaker, split it.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <div class="heattrace-shell">
         <form id="heat-trace-form" class="heattrace-sidebar" novalidate>

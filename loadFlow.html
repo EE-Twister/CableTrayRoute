@@ -43,7 +43,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -63,8 +63,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -97,13 +97,23 @@
         <h1>Load Flow</h1>
         <p>Run a Newton–Raphson load flow analysis.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>A connected One-Line with a source, loads and impedances. Here you set only the base MVA and whether the system is balanced.</dd></div>
+          <div><dt>What you get</dt><dd>Voltage at each bus, and power, current and voltage drop in each branch, also shown on the One-Line.</dd></div>
+          <div><dt>What it means</dt><dd>Look for buses below 0.95 or above 1.05 per unit and for branches above their rating. A bus shown as de-energized has no closed path to a source.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
       <section class="card">
         <form id="loadflow-form" novalidate>
           <label for="baseMVA">Base MVA <input type="number" id="baseMVA" name="baseMVA" value="100" min="0.1" step="any" aria-describedby="basemva-hint"></label>
           <span id="basemva-hint" class="field-hint">System base power in MVA (typically 100).</span>
           <label><input type="checkbox" name="balanced" checked> Balanced three-phase</label>
           <span class="field-hint">Clear for an A/B/C phase study. Loads with no phase assignment are divided evenly; set Phase Assignment in One-Line Properties for single- or two-phase loads.</span>
-          <button id="run-loadflow-btn" type="submit">Run Study</button>
+          <button class="btn primary-btn" id="run-loadflow-btn" type="submit">Run Study</button>
           <button id="export-loadflow-btn" type="button" disabled>Export Valid Result</button>
         </form>
         <div id="loadflow-readiness" class="study-readiness" aria-live="polite"></div>

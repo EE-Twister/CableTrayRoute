@@ -48,7 +48,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -68,8 +68,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -102,6 +102,16 @@
         <h1>Cable Schedule</h1>
         <p>Centralized table for managing cable data.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help">
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>One row for each cable: tag, from, to, conductors, size, insulation, voltage, load current and length. Raceways can be typed or come from Optimal Route.</dd></div>
+          <div><dt>What you get</dt><dd>The cable list that fill, voltage drop, short circuit damage checks, pull cards and cost all read, with a flag on rows that need attention.</dd></div>
+          <div><dt>What it means</dt><dd>Compare the load current with the ampacity in the row. A flag means that a value is missing or that a check fails.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
       <div id="schedule-summary" class="study-chart" aria-live="polite"></div>
       <p id="cross-link-bar" class="cross-link-bar" role="status" aria-live="polite" hidden></p>
       <section class="card cable-schedule-card">

@@ -255,19 +255,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const sy = y => pad + (y - minY) * scale;
 
     const gg = `<polygon points="${gp.map(p => `${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ')}"
-        fill="none" stroke="#2e8b57" stroke-width="1.5" stroke-dasharray="6 4"></polygon>`;
+        fill="none" stroke="var(--chart-6)" stroke-width="1.5" stroke-dasharray="6 4"></polygon>`;
     const fence = `<rect x="${sx(r.fence.x).toFixed(1)}" y="${sy(r.fence.y).toFixed(1)}"
         width="${(r.fence.width * scale).toFixed(1)}" height="${(r.fence.height * scale).toFixed(1)}"
-        fill="none" stroke="#d9822b" stroke-width="1.5" stroke-dasharray="5 3"></rect>`;
+        fill="none" stroke="var(--chart-2)" stroke-width="1.5" stroke-dasharray="5 3"></rect>`;
 
     const items = r.footprints.map(p => {
       const ex = sx(p.envX), ey = sy(p.envY), ew = p.envW * scale, eh = p.envH * scale;
       const fx = sx(p.x), fy = sy(p.y), fw = p.w * scale, fh = p.h * scale;
-      const fill = p.voltageKv >= 100 ? '#3a7bd5' : p.voltageKv >= 10 ? '#5aa469' : '#9b59b6';
+      const fill = p.voltageKv >= 100 ? 'var(--chart-1)' : p.voltageKv >= 10 ? 'var(--chart-3)' : 'var(--chart-5)';
       const showLabel = fw > 26;
       return `<g>
         <rect x="${ex.toFixed(1)}" y="${ey.toFixed(1)}" width="${ew.toFixed(1)}" height="${eh.toFixed(1)}"
-          fill="none" stroke="#888" stroke-width="0.75" stroke-dasharray="2 2"></rect>
+          fill="none" stroke="var(--chart-axis)" stroke-width="0.75" stroke-dasharray="2 2"></rect>
         <rect x="${fx.toFixed(1)}" y="${fy.toFixed(1)}" width="${fw.toFixed(1)}" height="${fh.toFixed(1)}"
           fill="${fill}" opacity="0.8" rx="1"></rect>
         ${showLabel ? `<text x="${(fx + fw / 2).toFixed(1)}" y="${(fy + fh / 2 + 3).toFixed(1)}" text-anchor="middle" font-size="9" fill="#fff">${escapeHtml(p.tag)}</text>` : ''}

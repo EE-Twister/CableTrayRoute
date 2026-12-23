@@ -390,10 +390,6 @@ body[data-home-state="empty"] .home-next-action {
     text-decoration: underline;
 }
 
-button.home-section__link {
-    color: var(--button-text);
-}
-
 button.home-section__link[hidden] {
     display: none;
 }
@@ -461,7 +457,7 @@ button.home-section__link[hidden] {
 }
 
 .workflow-card .status {
-    color: #8a6100;
+    color: var(--warning-text);
     font-size: 0.76rem;
     font-weight: 650;
     line-height: 1.25;
@@ -880,7 +876,6 @@ button.home-section__link[hidden] {
     opacity: 1;
 }
 
-body.dark-mode .home-page,
 body.dark-mode.home-page {
     background: var(--color-surface);
 }

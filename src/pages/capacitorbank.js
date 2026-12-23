@@ -3,6 +3,7 @@ import { runCapacitorBankAnalysis } from '../../analysis/capacitorBank.mjs';
 import { getStudies, getStudyProvenance, captureStudyRunContext } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
+import { showInputError } from '../components/fieldMessage.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -35,7 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
       runContext = captureStudyRunContext('capacitorBank', { inputs, options: inputs });
       result = runCapacitorBankAnalysis(inputs);
     } catch (err) {
-      showModal('Analysis Error', `<p>${err.message}</p>`, 'error');
+      showInputError(err, { title: 'Study not run', form });
       return;
     }
 
@@ -72,15 +73,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const busLabel = get('bus-label').value.trim();
 
     if (!pKw || pKw <= 0) {
-      showModal('Input Error', '<p>Real power P (kW) must be greater than zero.</p>', 'error');
+      showInputError('Real power P (kW) must be greater than zero.', { field: 'p-kw' });
       return null;
     }
     if (pfExisting <= 0 || pfExisting > 1) {
-      showModal('Input Error', '<p>Existing power factor must be between 0 (exclusive) and 1.0.</p>', 'error');
+      showInputError('Existing power factor must be between 0 and 1.0.');
       return null;
     }
     if (pfTarget <= 0 || pfTarget > 1) {
-      showModal('Input Error', '<p>Target power factor must be between 0 (exclusive) and 1.0.</p>', 'error');
+      showInputError('Target power factor must be between 0 and 1.0.');
       return null;
     }
 

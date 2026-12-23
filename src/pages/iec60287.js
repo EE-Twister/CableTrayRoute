@@ -29,6 +29,7 @@ import {
 import { IEC60287_FIELDS, savedIec60287Inputs } from '../iec60287SavedInputs.mjs';
 import { escapeHtml as escHtml } from '../htmlUtils.mjs';
 import { showAlertModal } from '../components/modal.js';
+import { showInputError } from '../components/fieldMessage.js';
 
 const GROUPING_METHOD_LABELS = {
   'image-method': 'Mutual heating from the cable positions (image method)',
@@ -223,7 +224,7 @@ document.addEventListener('DOMContentLoaded', () => {
       snapshot.scopeValue = selectedScopeValue;
       result = withStudyProvenance({ ...result, inputs: { ...inputs, voltageClass: voltageClassSel.value } }, snapshot);
     } catch (err) {
-      showModal('Calculation Error', err.message || 'The cable ampacity calculation could not be completed.');
+      showInputError(err, { title: 'Study not run' });
       return;
     }
 
@@ -268,7 +269,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const groupArrangement = get('group-arrangement').value;
 
     if (!Number.isFinite(insulThickMm) || insulThickMm <= 0) {
-      showModal('Input Error', 'Insulation wall thickness must be greater than 0 mm. Use the Use Default Thickness button to populate a standard value.');
+      showInputError('Insulation wall thickness must be greater than 0 mm. Use the Use Default Thickness button to populate a standard value.');
       return null;
     }
     if (!Number.isFinite(sizeMm2) || sizeMm2 <= 0) {
@@ -276,40 +277,40 @@ document.addEventListener('DOMContentLoaded', () => {
       return null;
     }
     if (!Number.isFinite(outerSheathMm) || outerSheathMm < 0) {
-      showModal('Input Error', 'Outer sheath thickness must be finite and non-negative.');
+      showInputError('Outer sheath thickness must be finite and non-negative.');
       return null;
     }
     if (!Number.isInteger(nCores) || nCores < 1 || nCores > 3) {
-      showModal('Input Error', 'Current-carrying cores must be an integer from 1 to 3.');
+      showInputError('Current-carrying cores must be an integer from 1 to 3.', { field: 'n-cores' });
       return null;
     }
     if (!Number.isFinite(frequencyHz) || frequencyHz <= 0) {
-      showModal('Input Error', 'System frequency must be a finite positive value.');
+      showInputError('System frequency must be a finite positive value.');
       return null;
     }
     if (!Number.isFinite(U0_kV) || U0_kV < 0) {
-      showModal('Input Error', 'Phase-to-earth voltage U₀ must be finite and non-negative.');
+      showInputError('Phase-to-earth voltage U₀ must be finite and non-negative.');
       return null;
     }
     if (!Number.isFinite(nCables) || !Number.isInteger(nCables) || nCables < 1) {
-      showModal('Input Error', 'Number of grouped cables must be a positive integer.');
+      showInputError('Number of grouped cables must be a positive integer.');
       return null;
     }
     if (!Number.isFinite(burialDepthMm) || burialDepthMm <= 0 || !Number.isFinite(soilResistivity) || soilResistivity <= 0) {
-      showModal('Input Error', 'Burial depth and soil thermal resistivity must be finite positive values.');
+      showInputError('Burial depth and soil thermal resistivity must be finite positive values.');
       return null;
     }
     if (!Number.isFinite(conduitOD_mm) || conduitOD_mm < 0) {
-      showModal('Input Error', 'Conduit outer diameter must be finite and non-negative.');
+      showInputError('Conduit outer diameter must be finite and non-negative.');
       return null;
     }
     if (!Number.isFinite(ambientTempC)) {
-      showModal('Input Error', 'Ambient temperature (°C) is required.');
+      showInputError('Ambient temperature (°C) is required.');
       return null;
     }
     const thetaMax = MAX_TEMP_C[insulation] ?? 90;
     if (ambientTempC >= thetaMax) {
-      showModal('Input Error', `Ambient temperature (${ambientTempC} °C) must be less than the maximum conductor temperature (${thetaMax} °C for ${insulation}).`);
+      showInputError(`Ambient temperature (${ambientTempC} °C) must be less than the maximum conductor temperature (${thetaMax} °C for ${insulation}).`);
       return null;
     }
 

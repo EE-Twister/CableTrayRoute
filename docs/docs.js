@@ -17,7 +17,7 @@ const DOC_NAV = [
       { href: "geometry-fields.html", title: "Geometry Fields" },
       { href: "tray_id_convention.html", title: "Tray ID Convention" },
       { href: "componentLibrary.html", title: "Component Library" },
-      { href: "mcc-lineups.md", title: "MCC Lineups" },
+      { href: "guide.html?doc=mcc-lineups", title: "MCC Lineups" },
     ],
   },
   {
@@ -29,9 +29,9 @@ const DOC_NAV = [
       { href: "load_calculation_formulas.html", title: "Load Calculation" },
       { href: "cable_fill_rules.html", title: "Cable Fill Rules" },
       { href: "routing_assumptions.html", title: "Routing Assumptions" },
-      { href: "heat-trace-sizing.md", title: "Heat Trace Sizing" },
-      { href: "cathodic_protection.md", title: "Cathodic Protection" },
-      { href: "voltage-drop.md", title: "Voltage Drop" },
+      { href: "guide.html?doc=heat-trace-sizing", title: "Heat Trace Sizing" },
+      { href: "guide.html?doc=cathodic_protection", title: "Cathodic Protection" },
+      { href: "guide.html?doc=voltage-drop", title: "Voltage Drop" },
     ],
   },
   {
@@ -40,8 +40,8 @@ const DOC_NAV = [
       { href: "standards.html", title: "Engineering References" },
       { href: "nec_reference.html", title: "NEC Reference Tables" },
       { href: "iec-60909.html", title: "IEC 60909 Short-Circuit" },
-      { href: "heat-trace-sizing.md", title: "Heat Trace Sizing (IEEE 515 Context)" },
-      { href: "cathodic_protection.md", title: "Cathodic Protection (AMPP/NACE/ISO Context)" },
+      { href: "guide.html?doc=heat-trace-sizing", title: "Heat Trace Sizing (IEEE 515 Context)" },
+      { href: "guide.html?doc=cathodic_protection", title: "Cathodic Protection (AMPP/NACE/ISO Context)" },
     ],
   },
   {
@@ -60,7 +60,7 @@ function buildNav(items) {
       const link = document.createElement("a");
       link.href = item.href;
       link.textContent = item.title;
-      if (location.pathname.endsWith(item.href)) {
+      if (`${location.pathname}${location.search}`.endsWith(`/${item.href}`)) {
         link.classList.add("active");
         link.setAttribute("aria-current", "page");
       }
@@ -108,6 +108,16 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         section.style.display = visible ? "" : "none";
       });
+      let none = document.getElementById("doc-search-none");
+      if (!none) {
+        none = document.createElement("p");
+        none.id = "doc-search-none";
+        none.setAttribute("role", "status");
+        document.getElementById("doc-list").before(none);
+      }
+      none.textContent = sections.some((section) => section.style.display !== "none")
+        ? ""
+        : `No guide has "${search.value.trim()}" in its name. Try one word, or open Help for the list of tools.`;
     });
   }
 });

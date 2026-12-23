@@ -31,7 +31,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -51,8 +51,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -84,7 +84,7 @@
       <h2 id="help-modal-title">Site Help</h2>
       <p>Use the form to define the differential protection zone, enter CT ratios and relay settings,
          then run the study. Results show the trip/no-trip determination and the dual-slope characteristic
-         curve. See <a href="docs/differential-protection.md">Differential Protection Guide</a> for
+         curve. See <a href="docs/guide.html?doc=differential-protection">Differential Protection Guide</a> for
          full methodology and worked examples.</p>
       <button id="close-help-btn" class="btn">Close</button>
     </div>
@@ -97,6 +97,16 @@
         <h1>Differential Protection (87)</h1>
         <p class="page-subtitle">Check bus (87B), transformer (87T) and generator (87G) differential settings.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>The kind of zone, both CT ratios, voltages, tap, slopes and pickup from the relay setting sheet, and the currents to test.</dd></div>
+          <div><dt>What you get</dt><dd>The relay’s operating curve with your test point on it, and whether the relay would trip.</dd></div>
+          <div><dt>What it means</dt><dd>A point above the curve trips. Test an outside fault, which must stay below, as well as an inside one, which must be above.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
@@ -120,7 +130,7 @@ Slope 2 region  (I_rst ≥ I_bp):
         <pre>87T: 2nd harmonic ≥ 15% → restrain (inrush blocking)
 87T/87G: 5th harmonic ≥ 35% → restrain (over-excitation blocking)</pre>
 
-        <p>Citations: <a href="docs/differential-protection.md">Differential Protection Guide</a>.
+        <p>Citations: <a href="docs/guide.html?doc=differential-protection">Differential Protection Guide</a>.
         See also: <a href="tcc.html">Time-Current Curves (TCC)</a>,
         <a href="shortCircuit.html">Short Circuit</a>,
         <a href="arcFlash.html">Arc Flash</a>.</p>

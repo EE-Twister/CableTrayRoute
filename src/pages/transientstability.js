@@ -1,3 +1,4 @@
+import { chartColors, onThemeChange } from '../components/chartColors.mjs';
 import {
   simulateSwingEquation,
   findCriticalClearingTime,
@@ -18,6 +19,7 @@ import { saveShownStudy } from '../saveShownStudy.mjs';
 import { buildTransientStabilityProjectInputs } from '../../analysis/transientStabilityProjectInputs.mjs';
 import { createStudyRunMetadata, isStudyResultStale, staleResultWords } from '../../analysis/studyResultReadiness.mjs';
 import { showAlertModal } from '../components/modal.js';
+import { showInputError } from '../components/fieldMessage.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -25,6 +27,10 @@ document.addEventListener('DOMContentLoaded', () => {
   initCompactMode();
   initHelpModal('help-btn', 'help-modal', 'close-help-btn');
   initNavToggle();
+
+  // Theme changes repaint the last curve with the new theme's colors.
+  let plotted = null;
+  onThemeChange(() => { if (plotted) renderPlot(...plotted); });
 
   const calcBtn   = document.getElementById('calc-btn');
   const cctBtn    = document.getElementById('cct-btn');
@@ -120,27 +126,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function validate(inp) {
     if (!Number.isFinite(inp.H) || inp.H <= 0) {
-      showAlertModal('Input Error', 'Inertia constant H must be a positive number (MW·s/MVA).');
+      showInputError('Inertia constant H must be a positive number (MW·s/MVA).');
       return false;
     }
     if (!Number.isFinite(inp.Pm) || inp.Pm <= 0) {
-      showAlertModal('Input Error', 'Mechanical power Pm must be positive (pu).');
+      showInputError('Mechanical power Pm must be positive (pu).', { field: 'mech-power' });
       return false;
     }
     if (!Number.isFinite(inp.Pmax_pre) || inp.Pmax_pre <= 0) {
-      showAlertModal('Input Error', 'Pre-fault Pmax must be positive (pu).');
+      showInputError('Pre-fault Pmax must be positive (pu).', { field: 'pmax-pre' });
       return false;
     }
     if (!Number.isFinite(inp.Pmax_fault) || inp.Pmax_fault < 0) {
-      showAlertModal('Input Error', 'During-fault Pmax must be ≥ 0 (pu).');
+      showInputError('During-fault Pmax must be ≥ 0 (pu).', { field: 'pmax-fault' });
       return false;
     }
     if (!Number.isFinite(inp.Pmax_post) || inp.Pmax_post <= 0) {
-      showAlertModal('Input Error', 'Post-fault Pmax must be positive (pu).');
+      showInputError('Post-fault Pmax must be positive (pu).', { field: 'pmax-post' });
       return false;
     }
     if (!Number.isFinite(inp.t_clear) || inp.t_clear <= 0) {
-      showAlertModal('Input Error', 'Fault clearing time must be positive (s).');
+      showInputError('Fault clearing time must be positive (s).');
       return false;
     }
     return true;
@@ -194,7 +200,7 @@ document.addEventListener('DOMContentLoaded', () => {
       delta0 = initialRotorAngle(inp.Pm, inp.Pmax_pre);
       simResult = simulateSwingEquation({ ...inp, delta0, t_fault: 0 });
     } catch (err) {
-      showAlertModal('Simulation Error', err.message);
+      showInputError(err, { title: 'Study not run' });
       return;
     }
 
@@ -279,6 +285,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderPlot(sim, inp) {
+    plotted = [sim, inp];
     const container = document.getElementById('plot-container');
     if (!container || typeof Plotly === 'undefined') return;
     container.hidden = false;
@@ -291,38 +298,39 @@ document.addEventListener('DOMContentLoaded', () => {
       d_deg.push(sim.delta[i] * 180 / Math.PI);
     }
 
+    const colors = chartColors();
     const traces = [
       {
         x: t, y: d_deg,
         type: 'scatter', mode: 'lines',
         name: 'Rotor Angle δ (deg)',
-        line: { color: '#2563eb', width: 2 },
+        line: { color: colors.series[0], width: 2 },
       },
       {
         x: [inp.t_clear, inp.t_clear],
         y: [Math.min(...d_deg) - 5, Math.max(...d_deg) + 5],
         type: 'scatter', mode: 'lines',
         name: `Fault Cleared (t=${inp.t_clear}s)`,
-        line: { color: '#dc2626', width: 1, dash: 'dash' },
+        line: { color: colors.fail, width: 2, dash: 'dash' },
       },
       {
         x: [t[0], t[t.length - 1]],
         y: [180, 180],
         type: 'scatter', mode: 'lines',
         name: 'Stability Limit (180°)',
-        line: { color: '#f59e0b', width: 1, dash: 'dot' },
+        line: { color: colors.warn, width: 2, dash: 'dot' },
       },
     ];
 
     const layout = {
       title: 'Rotor Angle vs Time',
-      xaxis: { title: 'Time (s)', zeroline: false },
-      yaxis: { title: 'Rotor Angle (degrees)', zeroline: false },
+      xaxis: { title: 'Time (s)', zeroline: false, gridcolor: colors.grid, linecolor: colors.axis },
+      yaxis: { title: 'Rotor Angle (degrees)', zeroline: false, gridcolor: colors.grid, linecolor: colors.axis },
       legend: { orientation: 'h', y: -0.2 },
       margin: { t: 40, b: 80, l: 60, r: 20 },
       paper_bgcolor: 'transparent',
       plot_bgcolor: 'transparent',
-      font: { color: getComputedStyle(document.documentElement).getPropertyValue('--color-text') || '#1e293b' },
+      font: { color: colors.text },
     };
 
     Plotly.newPlot('plot-div', traces, layout, { responsive: true, displayModeBar: false });

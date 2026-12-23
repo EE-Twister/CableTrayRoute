@@ -17,6 +17,7 @@ import { showAlertModal } from './components/modal.js';
 import { initStudyBasisPanel } from './components/studyBasis.js';
 import { initStudyApprovalPanel } from './components/studyApproval.js';
 import { escapeHtml } from './htmlSafety.mjs';
+import { showInputError } from './components/fieldMessage.js';
 
 const STUDY_KEY = 'cableThermalEnvironment';
 
@@ -86,7 +87,7 @@ document.addEventListener('DOMContentLoaded', () => {
       renderAll(study);
       saveShownStudy(STUDY_KEY, study, runContext);
     } catch (err) {
-      showAlertModal('Cable Thermal Environment', err.message);
+      showInputError(err, { title: 'Study not run' });
     }
   });
 
@@ -336,17 +337,17 @@ function renderTimeline(study) {
   const linePath = safeTimeline.map((p, i) => `${i === 0 ? 'M' : 'L'}${xs(i).toFixed(1)},${ys(p.tempC).toFixed(1)}`).join(' ');
   const thetaMaxY = ys(safeThetaMax);
 
-  const xTicks = [0, 6, 12, 18, 23].map(h => `<g><line x1="${xs(h)}" x2="${xs(h)}" y1="${padT}" y2="${h === 23 ? 240 - padB : 240 - padB}" stroke="#ddd" stroke-dasharray="2,2"/><text x="${xs(h)}" y="${240 - padB + 14}" font-size="10" text-anchor="middle">${h}h</text></g>`).join('');
+  const xTicks = [0, 6, 12, 18, 23].map(h => `<g><line x1="${xs(h)}" x2="${xs(h)}" y1="${padT}" y2="${h === 23 ? 240 - padB : 240 - padB}" stroke="var(--chart-grid)" stroke-dasharray="2,2"/><text x="${xs(h)}" y="${240 - padB + 14}" font-size="10" text-anchor="middle">${h}h</text></g>`).join('');
 
   chart.innerHTML = `
     <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Conductor temperature over 24 hours">
-      <rect x="${padL}" y="${padT}" width="${w - padL - padR}" height="${h - padT - padB}" fill="#fff" stroke="#ccc"/>
+      <rect x="${padL}" y="${padT}" width="${w - padL - padR}" height="${h - padT - padB}" fill="var(--chart-surface)" stroke="var(--chart-axis)"/>
       ${xTicks}
-      <line x1="${padL}" x2="${w - padR}" y1="${thetaMaxY}" y2="${thetaMaxY}" stroke="#c62828" stroke-dasharray="6,4"/>
-      <text x="${w - padR - 4}" y="${thetaMaxY - 4}" text-anchor="end" font-size="10" fill="#c62828">θ_max ${formatNumber(safeThetaMax)} °C</text>
-      <path d="${linePath}" fill="none" stroke="#0277bd" stroke-width="2"/>
-      <text x="${padL}" y="${padT - 4}" font-size="11" fill="#666">Temperature (°C)</text>
-      <text x="${w / 2}" y="${h - 4}" font-size="11" fill="#666" text-anchor="middle">Hour of day</text>
+      <line x1="${padL}" x2="${w - padR}" y1="${thetaMaxY}" y2="${thetaMaxY}" stroke="var(--chart-fail)" stroke-dasharray="6,4"/>
+      <text x="${w - padR - 4}" y="${thetaMaxY - 4}" text-anchor="end" font-size="10" fill="currentColor">θ_max ${formatNumber(safeThetaMax)} °C</text>
+      <path d="${linePath}" fill="none" stroke="var(--chart-1)" stroke-width="2"/>
+      <text x="${padL}" y="${padT - 4}" font-size="11" fill="currentColor">Temperature (°C)</text>
+      <text x="${w / 2}" y="${h - 4}" font-size="11" fill="currentColor" text-anchor="middle">Hour of day</text>
     </svg>
   `;
 }

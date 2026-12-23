@@ -31,7 +31,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -45,8 +45,8 @@
       </select>
     </label>
     <label><input type="checkbox" id="compact-toggle" aria-label="Enable compact table mode"> Compact Mode</label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -88,6 +88,16 @@
         <h1>BESS Hazard / Thermal Runaway</h1>
         <p>Screen layout distances, generic thermal-runaway sensitivity, and preliminary deflagration-vent inputs before completing the project-specific code, test-report, and engineering review.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Capacity, chemistry and arrangement of the batteries, the room, the vent, and the distance to each exposure.</dd></div>
+          <div><dt>What you get</dt><dd>Distances that need review, an estimate of how a cell failure spreads and a first vent area.</dd></div>
+          <div><dt>What it means</dt><dd>These are triggers for review and not code clearances. The UL 9540A test report and the adopted fire code decide.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Standards</summary>
@@ -177,7 +187,7 @@
       </section>
 
       <div class="action-row" style="margin:1.5rem 0; display:flex; gap:.75rem; flex-wrap:wrap">
-        <button type="button" id="calculate-btn" class="btn btn--primary">Run Hazard Screening</button>
+        <button type="button" id="calculate-btn" class="btn btn--primary primary-btn">Run Hazard Screening</button>
         <button type="button" id="export-btn" class="btn" disabled aria-disabled="true">Export CSV</button>
       </div>
 

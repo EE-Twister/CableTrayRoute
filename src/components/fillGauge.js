@@ -1,16 +1,16 @@
 /**
- * fillGauge.js — Reusable semi-circular SVG fill gauge component.
+ * fillGauge.js: reusable semi-circular SVG fill gauge component.
  *
  * Usage:
  *   import { createFillGauge } from './src/components/fillGauge.js';
  *   const gauge = createFillGauge('my-container-id', { label: 'Tray Fill %' });
- *   gauge.update(35.2);
+ *   gauge.update(35.2, 40); // percent, and the limit that applies
  */
 
 const DEFAULT_ZONES = [
-  { limit: 40,  color: '#28a745' }, // green  — safe (0–40%)
-  { limit: 50,  color: '#ffc107' }, // yellow — caution (40–50%)
-  { limit: 200, color: '#dc3545' }, // red    — over limit (50%+)
+  { limit: 40,  color: 'var(--chart-pass)' }, // green  — safe (0–40%)
+  { limit: 50,  color: 'var(--chart-warn)' }, // yellow — caution (40–50%)
+  { limit: 200, color: 'var(--chart-fail)' }, // red    — over limit (50%+)
 ];
 
 /**
@@ -32,7 +32,7 @@ export function createFillGauge(containerId, options = {}) {
 
   const height = Math.round(width * 0.62);
   const cx = width / 2;
-  const cy = height - strokeWidth / 2 - 2; // arc center near bottom of viewport
+  const cy = height - strokeWidth / 2 - 2; // arc center near the bottom
   const r  = cx - strokeWidth;             // radius leaves room for stroke
 
   const container = document.getElementById(containerId);
@@ -67,21 +67,24 @@ export function createFillGauge(containerId, options = {}) {
   // Start collapsed (zero-length arc at leftmost point)
   fillArc.setAttribute('d', `M ${cx - r} ${cy} L ${cx - r} ${cy}`);
 
-  // ── Zone tick marks at 40 % and 50 % ─────────────────────────────────────
-  const ticks = [40, 50].map(pct => {
-    const { x, y } = arcPoint(cx, cy, r, pct);
-    const inner = arcPoint(cx, cy, r - strokeWidth * 0.65, pct);
-    const outer = arcPoint(cx, cy, r + strokeWidth * 0.65, pct);
-    const line = document.createElementNS(svgNS, 'line');
-    line.setAttribute('x1', String(inner.x));
-    line.setAttribute('y1', String(inner.y));
-    line.setAttribute('x2', String(outer.x));
-    line.setAttribute('y2', String(outer.y));
-    line.setAttribute('stroke', 'var(--text-color, #1e293b)');
-    line.setAttribute('stroke-width', '2');
-    line.setAttribute('stroke-linecap', 'round');
-    return line;
-  });
+  // ── Limit marks: the limit that applies once update() gives one, 40 % and 50 % until then ──
+  const markLimits = limits => {
+    svg.querySelectorAll('.fill-gauge-limit').forEach(line => line.remove());
+    limits.forEach(pct => {
+      const inner = arcPoint(cx, cy, r - strokeWidth * 0.65, pct);
+      const outer = arcPoint(cx, cy, r + strokeWidth * 0.65, pct);
+      const line = document.createElementNS(svgNS, 'line');
+      line.setAttribute('class', 'fill-gauge-limit');
+      line.setAttribute('x1', String(inner.x));
+      line.setAttribute('y1', String(inner.y));
+      line.setAttribute('x2', String(outer.x));
+      line.setAttribute('y2', String(outer.y));
+      line.setAttribute('stroke', 'var(--text-color, #1e293b)');
+      line.setAttribute('stroke-width', '2');
+      line.setAttribute('stroke-linecap', 'round');
+      svg.appendChild(line);
+    });
+  };
 
   // ── Numeric value text ────────────────────────────────────────────────────
   const valueText = document.createElementNS(svgNS, 'text');
@@ -94,21 +97,17 @@ export function createFillGauge(containerId, options = {}) {
   valueText.setAttribute('fill', 'var(--text-color, #1e293b)');
   valueText.textContent = '—';
 
-  // ── Label text ────────────────────────────────────────────────────────────
-  const labelText = document.createElementNS(svgNS, 'text');
-  labelText.setAttribute('x', String(cx));
-  labelText.setAttribute('y', String(height - 2));
-  labelText.setAttribute('text-anchor', 'middle');
-  labelText.setAttribute('font-size', String(Math.round(width * 0.088)));
-  labelText.setAttribute('fill', 'var(--text-muted, #64748b)');
-  labelText.textContent = label;
+  // The caption is ordinary text under the arc, so a long one wraps instead of covering the number.
+  const caption = document.createElement('p');
+  caption.className = 'fill-gauge-caption';
+  caption.textContent = label;
 
-  svg.appendChild(track);
-  svg.appendChild(fillArc);
-  ticks.forEach(t => svg.appendChild(t));
-  svg.appendChild(valueText);
-  svg.appendChild(labelText);
-  container.appendChild(svg);
+  svg.append(track, fillArc, valueText);
+  markLimits([40, 50]);
+  const gauge = document.createElement('div');
+  gauge.className = 'fill-gauge';
+  gauge.append(svg, caption);
+  container.appendChild(gauge);
 
   // ── Public API ────────────────────────────────────────────────────────────
   function update(percentage, allowedLimit = null) {
@@ -127,7 +126,7 @@ export function createFillGauge(containerId, options = {}) {
 
     fillArc.setAttribute('stroke', color);
     valueText.textContent = `${percentage.toFixed(1)}%`;
-    valueText.setAttribute('fill', color);
+    if (Number.isFinite(allowedLimit) && allowedLimit > 0) markLimits([Math.min(allowedLimit, 100)]);
     svg.setAttribute('aria-valuenow', percentage.toFixed(1));
   }
 
@@ -165,7 +164,7 @@ function getColorForValue(pct, zones, allowedLimit) {
   if (!Number.isFinite(allowedLimit) || allowedLimit <= 0) {
     return getZoneColor(pct, zones);
   }
-  if (pct > allowedLimit) return '#dc3545';
-  if (pct > allowedLimit * 0.9) return '#ffc107';
-  return '#28a745';
+  if (pct > allowedLimit) return 'var(--chart-fail)';
+  if (pct > allowedLimit * 0.9) return 'var(--chart-warn)';
+  return 'var(--chart-pass)';
 }

@@ -16,6 +16,7 @@ import {
   on,
 } from '../../dataStore.mjs';
 import { showAlertModal } from '../components/modal.js';
+import { showInputError } from '../components/fieldMessage.js';
 
 const SVG_WIDTH = 860;
 const SVG_HEIGHT = 430;
@@ -264,7 +265,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     if (readOptions().sectionLengthFt <= 0) {
-      showAlertModal('Invalid Input', 'Section length must be a positive number.');
+      showInputError('Section length must be a positive number.');
       return;
     }
 

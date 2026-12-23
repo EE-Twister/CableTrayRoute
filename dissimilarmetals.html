@@ -30,7 +30,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -50,8 +50,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -91,6 +91,16 @@
           <li><span>3</span>Review mitigation</li>
         </ol>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>The two metals, the environment, how often the joint is wet, both exposed areas and how well they are isolated.</dd></div>
+          <div><dt>What you get</dt><dd>The driving voltage between the metals, a relative risk and what lowers it.</dd></div>
+          <div><dt>What it means</dt><dd>A small anode beside a large cathode is the worst case. The risk ranks one joint against another and does not predict a corrosion rate.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <section class="corrosion-workspace" aria-labelledby="corrosion-study-heading">
         <div class="corrosion-input-card">
@@ -208,7 +218,7 @@
 Compatibility screen = compare driving potential with 0.25 V
 Heuristic rate = relative planning model for comparing exposure and mitigation choices</pre>
             <p class="field-hint">Potential groups follow NASA-STD-6012A Table 1. The heuristic rate is not a measured corrosion rate or a qualified replacement interval.</p>
-            <p class="field-hint"><a href="docs/dissimilar-metals.md">Engineering basis</a> · <a href="https://standards.nasa.gov/sites/default/files/standards/NASA/A/2022-01-11-NASA-STD-6012A-Approved.pdf" target="_blank" rel="noopener noreferrer">NASA-STD-6012A</a> · <a href="https://quicksearch.dla.mil/qsDocDetails.aspx?ident_number=36032" target="_blank" rel="noopener noreferrer">MIL-STD-889D record</a></p>
+            <p class="field-hint"><a href="docs/guide.html?doc=dissimilar-metals">Engineering basis</a> · <a href="https://standards.nasa.gov/sites/default/files/standards/NASA/A/2022-01-11-NASA-STD-6012A-Approved.pdf" target="_blank" rel="noopener noreferrer">NASA-STD-6012A</a> · <a href="https://quicksearch.dla.mil/qsDocDetails.aspx?ident_number=36032" target="_blank" rel="noopener noreferrer">MIL-STD-889D record</a></p>
           </details>
 
           <section class="corrosion-reference-card" aria-labelledby="reference-heading">

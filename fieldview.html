@@ -109,9 +109,9 @@
       text-transform: uppercase;
       white-space: nowrap;
     }
-    .fv-type-power   { background: #fee2e2; color: #b91c1c; }
-    .fv-type-control { background: #fef3c7; color: #92400e; }
-    .fv-type-signal  { background: #d1fae5; color: #065f46; }
+    .fv-type-power   { background: var(--error-bg); color: var(--error-text); }
+    .fv-type-control { background: var(--warning-bg); color: var(--warning-text); }
+    .fv-type-signal  { background: var(--success-bg); color: var(--success-text); }
     .fv-tray-label   { font-size: 1rem; color: var(--color-text-muted, #555); }
 
     /* Field rows — label above value for narrow screens */
@@ -171,8 +171,8 @@
     }
 
     .fv-btn-primary {
-      background: var(--color-primary, #1a56db);
-      color: #fff;
+      background: var(--button-bg);
+      color: var(--button-text);
     }
     .fv-btn-primary:hover { background: var(--color-primary-dark, #1343b5); }
 
@@ -213,11 +213,11 @@
       white-space: nowrap;
     }
     .fv-status-accepted,
-    .fv-status-tested { background: #dcfce7; color: #166534; }
-    .fv-status-blocked { background: #fee2e2; color: #991b1b; }
+    .fv-status-tested { background: var(--success-bg); color: var(--success-text); }
+    .fv-status-blocked { background: var(--error-bg); color: var(--error-text); }
     .fv-status-installed,
-    .fv-status-terminated { background: #dbeafe; color: #1e40af; }
-    .fv-status-staged { background: #fef3c7; color: #92400e; }
+    .fv-status-terminated { background: var(--info-bg); color: var(--link-color); }
+    .fv-status-staged { background: var(--warning-bg); color: var(--warning-text); }
     .fv-execution-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -236,7 +236,7 @@
       width: 100%;
       box-sizing: border-box;
       padding: 0.55rem;
-      border: 1px solid var(--color-border, #ccc);
+      border: 1px solid var(--color-control-border);
       border-radius: 5px;
       background: var(--color-surface, #fff);
       color: var(--color-text, #111);
@@ -363,7 +363,7 @@
       }
       .fv-card {
         box-shadow: none;
-        border: 1px solid #999;
+        border: 1px solid var(--color-border);
       }
       .fv-tag { font-size: 1.4rem; }
     }
@@ -536,6 +536,16 @@
       </div>
     </nav>
     <!-- /page-shell -->
+    <!-- page-help {"hidden": true} -->
+    <details id="page-help" class="page-help" hidden>
+      <summary>How to use this page</summary>
+      <dl class="page-help__lines">
+        <div><dt>What to enter</dt><dd>Scan the QR code on a pull card or a label, or open a link that names a cable or a tray.</dd></div>
+        <div><dt>What you get</dt><dd>The data of that one item, sized for a phone, with room to record what you find.</dd></div>
+        <div><dt>What it means</dt><dd>It shows the project as it is in this browser. Compare it with what is installed and record any difference.</dd></div>
+      </dl>
+    </details>
+    <!-- /page-help -->
   </header>
 
   <div class="fv-shell">
