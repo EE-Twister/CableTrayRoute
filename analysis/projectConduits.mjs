@@ -102,3 +102,12 @@ export function locateConduit(racewayIds, { conduits = [], ductbanks = [] } = {}
     ductbankPlace: ductbank ? [...new Set([...ductbankNames(ductbank), ...own.flatMap(entry => [...entry.full, ...entry.short.filter(name => times.get(name) === 1)])])] : [],
   };
 }
+
+/** Every name a route or a cable can use for a conduit of the project, short or full, in lower case. @returns {Set<string>} */
+export function everyConduitName({ conduits = [], ductbanks = [] } = {}) {
+  const names = [
+    ...rows(ductbanks).flatMap(ductbank => rows(ductbank.conduits).map(conduit => namesOf(conduit, ductbank))),
+    ...rows(conduits).map(conduit => namesOf(conduit, null)),
+  ];
+  return new Set(names.flatMap(({ short, full }) => [...short, ...full]));
+}
