@@ -152,6 +152,8 @@ document.addEventListener('DOMContentLoaded', () => {
     ['wind-speed', !(V > 0), 'Enter the basic wind speed for your site. The ASCE 7 Hazard Tool gives it for an address.'],
     ['tray-height', !(z_ft >= 0), inUnits('Enter the height of the tray, 0 ft or more.', 'ft')],
     ['k-zt', !(readKzt() >= 1), 'The topographic factor Kzt must be 1.0 or more. Blank is taken as 1.0.'],
+    ['force-coefficient-override', readOptionalNumber('force-coefficient-override') <= 0, 'The force coefficient must be more than 0, or blank to use the one for this tray.'],
+    ['projected-area-factor', readOptionalNumber('projected-area-factor') <= 0, 'The projected area factor must be more than 0. Blank is taken as 1.0.'],
   ];
   const spanProblem = span => ['span-length', !(span > 0), inUnits('Enter the distance between supports. It must be more than 0 ft.', 'ft')];
 
@@ -167,7 +169,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const cableWeight = parseFloat(document.getElementById('cable-weight').value) || 0;
     const nemaClass   = document.getElementById('nema-class').value;
 
-    if (firstProblem(fail, [...windProblems({ V, z_ft }), ['tray-width', !(trayWidth > 0), inUnits('Enter the tray width. It must be more than 0 in.', 'in')], spanProblem(spanLength)])) return;
+    if (firstProblem(fail, [...windProblems({ V, z_ft }), ['tray-width', !(trayWidth > 0), inUnits('Enter the tray width. It must be more than 0 in.', 'in')], spanProblem(spanLength),
+      ['cable-weight', cableWeight < 0, 'The cable load must be 0 or more, or blank.']])) return;
 
     let result;
     try {

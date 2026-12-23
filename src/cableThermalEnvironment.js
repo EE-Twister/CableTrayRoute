@@ -13,7 +13,8 @@ import { saveShownStudy } from './saveShownStudy.mjs';
 import { initStudyBasisPanel } from './components/studyBasis.js';
 import { initStudyApprovalPanel } from './components/studyApproval.js';
 import { escapeHtml } from './htmlSafety.mjs';
-import { clearFieldMessages, fieldName, showInputError } from './components/fieldMessage.js';
+import { clearFieldMessages, showInputError } from './components/fieldMessage.js';
+import { neededNumber, numberOrBlank } from './components/neededNumber.mjs';
 import { loadCheck } from '../analysis/answers/thermalEnvAnswer.mjs';
 import { mountChart } from './components/chartKit.mjs';
 import { createInputSketch } from './components/inputSketch.mjs';
@@ -150,32 +151,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // ---------------------------------------------------------------------------
 
 /** {key: value} when the field holds a number, {} when it is blank (use the default). */
-function optionalNumber(id, key) {
-  const raw = document.getElementById(id)?.value;
-  if (raw == null || String(raw).trim() === '') return {};
-  const value = Number(raw);
-  return Number.isFinite(value) ? { [key]: value } : {};
-}
-
-/**
- * A number that one of the ticked installations uses. A blank box is asked for: read as 0 it would rate a bank as
- * one circuit, or leave the installation out. A field that isn't in use keeps what it holds.
- */
-function needed(id, { atLeast = -Infinity, above = -Infinity, atMost = Infinity } = {}) {
-  const field = document.getElementById(id);
-  const value = field.value.trim() === '' ? NaN : Number(field.value);
-  if (field.closest('[hidden]')) return Number.isFinite(value) ? value : undefined;
-  const name = fieldName(field).replace(/\s*\([^)]*\)$/, '');
-  const problem = !Number.isFinite(value) ? 'a number' : value <= above ? `more than ${above}` : value < atLeast ? `${atLeast} or more` : value > atMost ? `${atMost} or less` : '';
-  if (problem) throw Object.assign(new Error(`${name} must be ${problem}`), { field: id });
-  return value;
-}
-
-/** A current that can be left blank. 0 stands for blank, a negative one is a slip. */
-function currentOrBlank(id) {
-  const field = document.getElementById(id);
-  return field.value.trim() === '' ? null : needed(id, { atLeast: 0 }) || null;
-}
+const optionalNumber = (id, key, limits) => { const value = numberOrBlank(id, limits); return value === null ? {} : { [key]: value }; };
 
 function readForm() {
   const hourlyRaw = (document.getElementById('ct-profile-hourly').value || '').trim();
@@ -188,51 +164,51 @@ function readForm() {
 
   return {
     cable: {
-      sizeMm2:      needed('ct-size', { above: 0 }),
+      sizeMm2:      neededNumber('ct-size', { above: 0 }),
       material:     document.getElementById('ct-material').value,
       insulation:   document.getElementById('ct-insulation').value,
       nCores:       Number(document.getElementById('ct-cores').value),
       voltageClass: document.getElementById('ct-voltageclass').value,
     },
     ambient: {
-      tempC:       needed('ct-ambient-air'),
-      soilTempC:   needed('ct-ambient-soil'),
+      tempC:       neededNumber('ct-ambient-air'),
+      soilTempC:   neededNumber('ct-ambient-soil'),
       frequencyHz: Number(document.getElementById('ct-frequency').value),
     },
     grouping: {
       // More than 50 would keep the browser busy for minutes.
-      nCables:     needed('ct-ncables', { atLeast: 1, atMost: 50 }),
+      nCables:     neededNumber('ct-ncables', { atLeast: 1, atMost: 50 }),
       arrangement: document.getElementById('ct-arrangement').value,
     },
     installations: {
       tray:            { included: document.getElementById('ct-inst-tray').checked },
       conduit:         {
         included:       document.getElementById('ct-inst-conduit').checked,
-        conduitOD_mm:   needed('ct-conduit-od', { above: 0 }),
-        burialDepthMm:  needed('ct-burial-depth', { above: 0 }),
+        conduitOD_mm:   neededNumber('ct-conduit-od', { above: 0 }),
+        burialDepthMm:  neededNumber('ct-burial-depth', { above: 0 }),
       },
       'duct-bank':     {
         included:       document.getElementById('ct-inst-duct').checked,
-        ductCount:      needed('ct-duct-count', { atLeast: 1 }),
-        spacingMm:      needed('ct-duct-spacing', { atLeast: 0 }),
-        ...optionalNumber('ct-duct-rows', 'rows'),
-        ...optionalNumber('ct-duct-cols', 'cols'),
-        conduitOD_mm:   needed('ct-conduit-od', { above: 0 }),
-        burialDepthMm:  needed('ct-burial-depth', { above: 0 }),
+        ductCount:      neededNumber('ct-duct-count', { atLeast: 1 }),
+        spacingMm:      neededNumber('ct-duct-spacing', { atLeast: 0 }),
+        ...optionalNumber('ct-duct-rows', 'rows', { atLeast: 1 }),
+        ...optionalNumber('ct-duct-cols', 'cols', { atLeast: 1 }),
+        conduitOD_mm:   neededNumber('ct-conduit-od', { above: 0 }),
+        burialDepthMm:  neededNumber('ct-burial-depth', { above: 0 }),
       },
       'direct-burial': {
         included:        document.getElementById('ct-inst-burial').checked,
-        burialDepthMm:   needed('ct-burial-depth', { above: 0 }),
-        soilResistivity: needed('ct-soil-rho', { above: 0 }),
-        ...optionalNumber('ct-burial-spacing', 'spacingMm'),
+        burialDepthMm:   neededNumber('ct-burial-depth', { above: 0 }),
+        soilResistivity: neededNumber('ct-soil-rho', { above: 0 }),
+        ...optionalNumber('ct-burial-spacing', 'spacingMm', { atLeast: 0 }),
       },
     },
     loadProfile: hourly && hourly.length > 0 ? {
       hourly,
       basis:    document.getElementById('ct-profile-basis').value,
-      peakAmps: currentOrBlank('ct-profile-peak'),
+      peakAmps: numberOrBlank('ct-profile-peak', { above: 0 }),
     } : null,
-    designCurrentA: currentOrBlank('ct-design-current'),
+    designCurrentA: numberOrBlank('ct-design-current', { atLeast: 0 }) || null,
     plannedInstallation: document.getElementById('ct-planned').value,
   };
 }

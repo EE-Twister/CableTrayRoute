@@ -19,6 +19,7 @@ import { missingValue } from '../analysis/valueRecord.mjs';
 import { hasNamedProjectContext } from '../dataStore.mjs';
 import { renderAnswer } from './components/answerStrip.mjs';
 import { clearFieldMessages, showInputError } from './components/fieldMessage.js';
+import { neededNumber } from './components/neededNumber.mjs';
 import { createInputSketch } from './components/inputSketch.mjs';
 import { offerCableChanges, proposalOutcomeText } from './components/scheduleProposalDialog.js';
 import { mountSiteDataStrip } from './components/siteDataStrip.js';
@@ -141,35 +142,31 @@ function renderCandidateControls() {
 
 function readForm() {
   const value = id => document.getElementById(id).value;
-  // The study has its own starting values for these. A field that was cleared must not fall back on them unseen.
-  const entered = (id, name) => {
-    if (value(id).trim() === '') throw Object.assign(new Error(`${name} must be a number`), { field: id });
-    return value(id);
-  };
+  // The study has its own starting values, such as 102 A. A blank field must not fall back on them unseen.
   if (value('db-circuits').trim() !== '' && !(Number(value('db-circuits')) >= 1)) throw new Error('Circuits needed must be 1 or more, or blank to find the most that fit');
   const checked = name => [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(el => el.value);
 
   return {
-    requiredCurrentA: value('db-current'),
-    continuousFactor: entered('db-continuous', 'Continuous-load multiplier'),
-    designMarginPct: entered('db-margin', 'Model margin'),
+    requiredCurrentA: neededNumber('db-current', { above: 0 }),
+    continuousFactor: neededNumber('db-continuous', { atLeast: 1 }),
+    designMarginPct: neededNumber('db-margin', { atLeast: 0 }),
     requiredCircuits: value('db-circuits'),
-    cover: { coverMm: Number(value('db-cover')) * MM_PER_IN },
+    cover: { coverMm: neededNumber('db-cover', { above: 0 }) * MM_PER_IN },
     cable: {
       material: value('db-material'),
       insulation: value('db-insulation'),
       arrangement: value('db-arrangement'),
     },
     soil: {
-      resistivityKmW: entered('db-rho', 'Soil thermal resistivity'),
-      tempC: entered('db-soil-temp', 'Soil temperature'),
+      resistivityKmW: neededNumber('db-rho', { above: 0 }),
+      tempC: neededNumber('db-soil-temp'),
     },
     frequencyHz: value('db-frequency'),
     sizes: checked('db-size'),
     spacingsMm: checked('db-spacing').map(Number),
     costs: {
-      trenchCostPerCubicYard: value('db-trench-cost'),
-      aluminumPriceFactor: value('db-al-factor'),
+      trenchCostPerCubicYard: neededNumber('db-trench-cost', { atLeast: 0 }),
+      aluminumPriceFactor: neededNumber('db-al-factor', { above: 0 }),
     },
   };
 }

@@ -61,6 +61,7 @@ export function structuralInputChecks(p, everyTray = false) {
     ['wind-speed', none(p.windSpeed_mph), 'Enter the basic wind speed for your site, or 0 for an indoor or sheltered tray.'],
     ['wind-kzt', !(p.windK_zt >= 1), 'The topographic factor Kzt must be 1.0 or more.'],
     ['wind-height', p.windHeight_ft !== undefined && none(p.windHeight_ft), 'The height for the wind must be 0 or more, or blank.'],
+    ['force-coefficient-override', p.forceCoefficientOverride !== undefined && notPositive(p.forceCoefficientOverride), 'The force coefficient must be more than 0, or blank.'],
     ['projected-area-factor', notPositive(p.projectedAreaFactor), 'The projected area factor must be more than 0.'],
     ['sds', none(p.sds), 'Enter SDS for your site, or 0 to leave the earthquake out.'],
     ['sd1', none(p.sd1), 'Enter SD1 for your site, or 0 to leave the earthquake out.'],
@@ -72,6 +73,9 @@ export function structuralInputChecks(p, everyTray = false) {
     ['height', p.height_ft > p.buildingHeight_ft, 'The tray can’t be higher than the roof.'],
     ['tray-width', notPositive(p.trayWidth_in), 'Enter the tray inside width. It must be more than 0.'],
     ['span-length', notPositive(p.spanLength_ft), 'Enter the support span. It must be more than 0.'],
+    // Left out in silence, a wrong capacity would read as one that nobody entered.
+    ['vert-capacity', p.verticalCapacity_lbs_ft !== undefined && notPositive(p.verticalCapacity_lbs_ft), 'The vertical capacity must be more than 0, or blank.'],
+    ['lat-capacity', p.lateralCapacity_lbs_ft !== undefined && notPositive(p.lateralCapacity_lbs_ft), 'The lateral capacity must be more than 0, or blank.'],
   ];
 }
 
