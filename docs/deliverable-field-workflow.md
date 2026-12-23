@@ -45,6 +45,10 @@ The shared data model is independent of the mobile presentation. Field records
 can be included in Submittal and Project Report packages and survive project
 save/export operations.
 
+### Field View on a phone
+
+The page opens with how many cables and trays are tested or accepted, blocked or not started. Search by tag, or scan the label. A cable shows the way it runs: from, each raceway in turn, and to. Photos are made smaller before they are stored.
+
 ## Status boundaries
 
 Deliverables use `draft`, `issued`, `superseded`, or `void`. Field records use

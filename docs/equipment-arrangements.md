@@ -42,6 +42,12 @@ An earlier version wrote the room position over `X` and `Y`. Two items placed in
 
 The earlier coordinates were not kept, so the page can't put them back. Correct `X` and `Y` in the Equipment List, or from an older export of the project. Then clear the length of each cable that Auto-Build made from those items, and run it again. A cable that already has a length keeps it.
 
+## The answer above the plan
+
+The page says whether every item has its working space and how deep that space is. Each space shows its depth and the condition (1, 2 or 3) of NEC 110.26 or 110.34. An item without a voltage can't be checked and says so. Headroom, the width of the space for equipment narrower than 30 in and large equipment entrances are not checked.
+
+When the Equipment List holds newer sizes or voltages than the plan, a note lists them with a button to use them. Nothing changes until you press it.
+
 ## Lineups, dimensions, and sheets
 
 Use the lineup controls to assign the selected equipment to a named lineup, reselect that lineup later, and equal-space the items along their strongest horizontal or vertical run. The same lineup value syncs back to the Equipment List for shared project use.

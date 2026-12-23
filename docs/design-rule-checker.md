@@ -38,6 +38,12 @@ A cable with no tag is counted as not checked. A cable with no route is left out
 
 One empty tray beside filled ones is listed for information and does not change the result.
 
+### Fill of each raceway
+
+One bar for each tray and conduit shows its fill against its limit. The fullest comes first, and each one links to its row in the Raceway Schedule.
+
+A cable without a load current can take it from the Load List or the last Load Flow. The page shows the values it found, and a button fills only the cells that are blank.
+
 ## DRC-03 — Ampacity of cables in cable tray
 
 DRC-03 checks multiconductor power cables routed through cable tray under NEC 392.80(A)(1)(a) and Table 310.15(C)(1):

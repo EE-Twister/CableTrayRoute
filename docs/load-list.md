@@ -29,6 +29,12 @@ The Load List page is designed for fast load entry first, with deeper engineerin
 - **MCC Unit Type**, **Starter Type**, **Control Scheme**, **Breaker Trip (A)**, and **Breaker Frame (A)** remain visible in every view preset so MCC classifications and sizing inputs are not hidden by a previously saved view.
 - On narrow screens, the active view is rendered as editable row cards rather than a desktop-width grid. Secondary workflow shortcuts collapse so the first load record stays close to the top of the page.
 
+## Demand by source
+
+Above the table, one bar for each source shows its demand and how much of it each load takes. A source that is not in the Equipment List, the Panel Schedule or the One-Line is named, with a button to use a tag that looks like it or to add it.
+
+**Current (A)** is the full-load current: rated kW over efficiency, power factor and voltage. It is not multiplied by the load factor or the demand factor. Before December 2026 the column showed the current of the demand, which is lower.
+
 ## Batch Editing
 
 - Select load rows with the row checkboxes and use **Batch** to apply shared source, load type, MCC unit type, starter type, control scheme, breaker trip/frame ratings, voltage, phases, duty, or demand factor values. Each updated load retains the control scheme only when it is compatible with that load's resulting controller type.
