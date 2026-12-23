@@ -41,7 +41,7 @@ document.addEventListener('DOMContentLoaded', () => {
   Object.keys(NEMA_LOAD_CLASSES).forEach(cls => {
     const opt = document.createElement('option');
     opt.value = cls;
-    opt.textContent = `Class ${cls} — ${NEMA_LOAD_CLASSES[cls].ratedLoad} lbs/ft`;
+    opt.textContent = `Class ${cls} — ${NEMA_LOAD_CLASSES[cls].ratedLoad} lb/ft`;
     loadClassSel.appendChild(opt);
   });
   // Nobody chose this class yet, and the tag beside it says so.
@@ -77,8 +77,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const snow = strengthGroundSnow(record).value;
     const ice = siteValue(record, 'iceThicknessIn');
     const lines = [
-      snow ? `ground snow of ${snow} psf is about ${snowOnTray(snow, 24)} lbs/ft (0.7 × ${snow} × width, no drift)` : '',
-      ice ? `${ice} in of ice is ${iceOnTray(ice, 24)} lbs/ft` : '',
+      snow ? `ground snow of ${snow} psf is about ${snowOnTray(snow, 24)} lb/ft (0.7 × ${snow} × width, no drift)` : '',
+      ice ? `${ice} in of ice is ${iceOnTray(ice, 24)} lb/ft` : '',
     ].filter(Boolean);
     const hint = document.getElementById('weather-load-hint');
     hint.hidden = !lines.length;
@@ -145,7 +145,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const cell = tr.querySelector('.row-weight-cell');
       cell.textContent = unit.weightLbFt === null
         ? '— (unknown)'
-        : `${rowWeight.toFixed(3)} lbs/ft${unit.basis === 'estimate' ? ' (estimate)' : ''}`;
+        : `${rowWeight.toFixed(3)} lb/ft${unit.basis === 'estimate' ? ' (estimate)' : ''}`;
       if (unit.weightLbFt === null) unknownRows += 1;
       totalWeight += rowWeight;
     });
@@ -230,11 +230,11 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr><th scope="row">Max Support Span</th>
                 <td><strong>${result.maxSpan} ft</strong> <span data-units-only="imperial">(${(result.maxSpan * 0.3048).toFixed(2)} m)</span></td></tr>
             <tr><th scope="row">Actual Cable Load</th>
-                <td>${(actualLoad - (result.inputs.otherLoad_lbs_ft || 0)).toFixed(3)} lbs/ft</td></tr>
+                <td>${(actualLoad - (result.inputs.otherLoad_lbs_ft || 0)).toFixed(3)} lb/ft</td></tr>
             ${result.inputs.otherLoad_lbs_ft ? `<tr><th scope="row">Snow, ice or other load</th>
-                <td>${Number(result.inputs.otherLoad_lbs_ft.toFixed(2))} lbs/ft</td></tr>` : ''}
+                <td>${Number(result.inputs.otherLoad_lbs_ft.toFixed(2))} lb/ft</td></tr>` : ''}
             <tr><th scope="row">Rated Load (Class ${loadClass})</th>
-                <td>${result.ratedLoad} lbs/ft at ${result.ratedSpan} ft span</td></tr>
+                <td>${result.ratedLoad} lb/ft at ${result.ratedSpan} ft span</td></tr>
             <tr><th scope="row">Load Utilization</th>
                 <td>${utilPct}%</td></tr>
           </tbody>
@@ -361,7 +361,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <th scope="col">Tray ID</th>
             <th scope="col">Type</th>
             <th scope="col" data-base-unit="in">Width (in)</th>
-            <th scope="col" data-base-unit="lb/ft">Cable Load (lbs/ft)</th>
+            <th scope="col" data-base-unit="lb/ft">Cable Load (lb/ft)</th>
             <th scope="col" data-base-unit="ft">Max Span (ft)</th>
             <th scope="col">Utilization</th>
             <th scope="col">Status</th>
