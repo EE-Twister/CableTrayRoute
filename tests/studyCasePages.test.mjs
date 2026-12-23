@@ -50,7 +50,7 @@ TOOLS.cybercompliance = { ...PAGES.cybercompliance, start: null, prepare: (page,
 // These two have no field that can be typed: Voltage Drop reads the schedules, and the assets are the project's own list.
 const NO_FIELDS = new Set(['voltagedropstudy', 'cybercompliance']);
 // Pages whose rows are added and removed here without a run.
-const WITH_ROWS = { generatorsizing: '#add-load-btn', dcshortcircuit: '#add-device-btn', voltagestability: '#add-bus-btn', conduitbend: '#add-run-btn' };
+const WITH_ROWS = { sustainability: '#typed-items .typed-add', generatorsizing: '#add-load-btn', dcshortcircuit: '#add-device-btn', voltagestability: '#add-bus-btn', conduitbend: '#add-run-btn' };
 
 async function inChild(name, stage, payload, out) {
   const { openBlankPage } = await import('./helpers/blankPage.mjs');
@@ -147,7 +147,7 @@ async function inChild(name, stage, payload, out) {
     out({ opened, ran, storage: page.storage() });
   } else if (stage === 'back') {
     // Change something and do not run it.
-    if (WITH_ROWS[name]) page.byId(WITH_ROWS[name].slice(1)).click();
+    if (WITH_ROWS[name]) page.document.querySelector(WITH_ROWS[name]).click();
     nudge(3);
     await page.wait(50);
     const changed = seen();
