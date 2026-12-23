@@ -2169,7 +2169,7 @@ async function refreshFaultStudy() {
     calculate: async options => {
       const projectDevices = libraryDevices.filter(device => !device.catalogShard);
       const deviceCatalog = await loadReferencedProtectiveDevices(getOneLine(), { catalog: protectiveDeviceCatalog, additionalDevices: projectDevices }).catch(() => projectDevices);
-      return runShortCircuit({ ...options, deviceCatalog });
+      return runShortCircuit({ ...options, prefaultFactor: getItem('studySettings', null)?.shortCircuit?.prefaultFactor, deviceCatalog });
     }
   });
   faultStudy = next;

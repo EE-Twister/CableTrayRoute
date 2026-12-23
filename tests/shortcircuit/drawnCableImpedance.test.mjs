@@ -4,7 +4,8 @@ import { runShortCircuit } from '../../analysis/shortCircuit.mjs';
 import { close, place, placeBus, placeUtility } from '../helpers/oneLinePlacementFixture.mjs';
 
 // Source: 50 MVA at 480 V, X/R 10: 0.4585 + j4.585 mohm. Fault at the load bus: 1.05 x 480 / sqrt3 = 290.98 V
-// over |Zs + Zc|. Cable ohms are NEC Table 9, copper in PVC: 500 kcmil 0.027 + j0.039, #2 0.19 + j0.045 per 1000 ft.
+// over |Zs + Zc|. Cable ohms are NEC Table 9, copper in PVC: 500 kcmil 0.027 + j0.039, #2 0.19 + j0.045 per 1000 ft at 75 °C. The
+// maximum current takes R at 20 °C: over 1 + 0.004 x 55 = 1.22, so 0.02213 and 0.15574.
 const kA = (r, x) => 290.98 / Math.hypot(0.4585 + r, 4.585 + x);
 const row = (extra = {}) => ({
   id: 'circuit-7', tag: 'C-101', from_tag: 'A', to_tag: 'B',
@@ -21,16 +22,16 @@ const at = (comps, cables, options) => study(comps, cables, options).B.threePhas
 
 describe('a drawn cable uses its size, length and parallel sets', () => {
   it('1000 ft of 500 kcmil, one set and four', () => {
-    close(at(plant({ length_ft: 1000 })), 5.65, 0.011, 'one set'); // 27.46 + j43.59 = 51.51 mohm
-    close(at(plant({ length_ft: 1000, parallel_sets: 4 })), 18.13, 0.011, 'four sets'); // 7.21 + j14.34 = 16.05 mohm
+    close(at(plant({ length_ft: 1000 })), 5.93, 0.011, 'one set'); // 22.59 + j43.59 = 49.09 mohm
+    close(at(plant({ length_ft: 1000, parallel_sets: 4 })), 18.73, 0.011, 'four sets'); // 5.99 + j14.34 = 15.54 mohm
   });
 
   it('1000 ft of #2 AWG', () => {
-    close(at(plant({ length_ft: 1000, size_awg_kcmil: '#2 AWG' })), 1.48, 0.011, '#2'); // 190.5 + j49.6 = 196.8 mohm
+    close(at(plant({ length_ft: 1000, size_awg_kcmil: '#2 AWG' })), 1.78, 0.011, '#2'); // 156.2 + j49.6 = 163.9 mohm
   });
 
   it('gives the same answer from every solver', () => {
-    for (const solver of ['radial', 'network']) close(at(plant({ length_ft: 1000, parallel_sets: 4 }), [], { solver }), 18.13, 0.011, solver);
+    for (const solver of ['radial', 'network']) close(at(plant({ length_ft: 1000, parallel_sets: 4 }), [], { solver }), 18.73, 0.011, solver);
   });
 
   it('uses ohms per 1000 ft typed on the symbol, per set', () => {
@@ -55,8 +56,8 @@ describe('a drawn cable uses its size, length and parallel sets', () => {
 describe('a linked Cable Record governs', () => {
   const linked = value => ({ extra: { cableRef: value, scheduleLinks: { cable: value } } });
   it('by tag or by the row id the picker stores', () => {
-    // 500 ft of #2: 95.46 + j27.09 = 99.23 mohm
-    for (const value of ['C-101', 'circuit-7']) close(at(plant({}, linked(value)), [row()]), 2.93, 0.011, value);
+    // 500 ft of #2: 78.33 + j27.09 = 82.88 mohm
+    for (const value of ['C-101', 'circuit-7']) close(at(plant({}, linked(value)), [row()]), 3.51, 0.011, value);
   });
 
   it('withholds every downstream current when the record is missing or lacks a length', () => {
@@ -88,7 +89,7 @@ describe('a cable set in the cable chooser is counted once', () => {
 
   it('with its data on the symbol, on the outgoing connection and in the schedule', () => {
     for (const cables of [[], [row({ from_tag: 'C', to_tag: 'B' })]]) {
-      close(at(plant({}, { cable, outbound: { cable: { ...cable } } }), cables), 2.93, 0.011, `${cables.length} rows`);
+      close(at(plant({}, { cable, outbound: { cable: { ...cable } } }), cables), 3.51, 0.011, `${cables.length} rows`);
     }
   });
 
@@ -107,13 +108,13 @@ describe('a cable set in the cable chooser is counted once', () => {
   it('follows a size changed later in the Cable Schedule', () => {
     const schedule = [row({ conductor_size: '4/0 AWG', length: '450' })];
     // 4/0: 0.062 + j0.041 per 1000 ft x 450 ft
-    close(at(plant({}, { cable }), schedule), kA(27.9, 18.45), 0.011, '4/0 AWG');
+    close(at(plant({}, { cable }), schedule), kA(27.9 / 1.22, 18.45), 0.011, '4/0 AWG');
   });
 
   it('is not overridden by the row the One-Line writes for an unlinked symbol', () => {
     // On save the One-Line adds a row under the symbol label with the drawn line length and no size.
     const comps = plant({ length_ft: 1000, parallel_sets: 4 }, { cable: { length: '160.00' }, outbound: { length: 160 } });
-    close(at(comps, [{ tag: 'C', from_tag: 'A', to_tag: 'B', length: '160.00' }]), 18.13, 0.011, 'symbol data');
+    close(at(comps, [{ tag: 'C', from_tag: 'A', to_tag: 'B', length: '160.00' }]), 18.73, 0.011, 'symbol data');
   });
 });
 

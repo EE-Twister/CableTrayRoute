@@ -108,7 +108,7 @@ describe('IEC 60909 maximum current', () => {
     near(B.threePhaseKA, 500 / (Math.sqrt(3) * 13.8), 0.1, 'I"k');
   });
 
-  it('takes a Table 9 cable at 20 °C, and an ANSI run keeps 75 °C', () => {
+  it('takes a Table 9 cable at 20 °C, and an ANSI minimum keeps 75 °C', () => {
     // #6 copper in steel, 150 ft: NEC Table 9 gives 0.49 ohm per 1000 ft at 75 °C, so 0.0735 ohm; at 20 °C
     // 0.0735 / (1 + 0.004 x 55) = 0.06025 ohm (IEC 60909-0: R = R20 (1 + 0.004 (T - 20))).
     // The minimum is at the end of the fault, 250 °C for this insulation: 0.06025 x (1 + 0.004 x 230) = 0.1157 ohm.
@@ -116,7 +116,8 @@ describe('IEC 60909 maximum current', () => {
     const conductor = options => run(plant, options).E.impedanceProvenance.segments.find(segment => segment.tag === 'C');
     near(conductor({ method: 'IEC' }).rOhm, 0.06025, 0.1, 'IEC maximum');
     near(conductor({ method: 'IEC', cMode: 'min' }).rOhm, 0.1157, 0.1, 'IEC minimum');
-    near(conductor({ method: 'ANSI' }).rOhm, 0.0735, 0.1, 'ANSI');
+    near(conductor({ method: 'ANSI' }).rOhm, 0.06025, 0.1, 'ANSI maximum');
+    near(conductor({ method: 'ANSI', cMode: 'min' }).rOhm, 0.0735, 0.1, 'ANSI minimum');
   });
 });
 

@@ -1819,6 +1819,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - `oneLineDiagram` (model, required): One-line components, connections, sheets, layers, and linked schedule references.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
+- `settings.studySettings` (setting, optional): Voltage before the fault used by an ANSI short-circuit study.
 - `settings.tccSettings` (setting, optional): Protective device selections, relay settings, chart options, and coordination context.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 - `settings.studyApprovals` (setting, optional): Engineer review records for study outputs.
@@ -1826,6 +1827,7 @@ Coverage: 80 contracts for 80 navigation routes.
 
 **Outputs**
 - `studyResults.shortCircuit` (study-result): Saved short-circuit duty result by bus or device. Consumers: `arcFlash.html`, `tcc.html`, `equipmentevaluation.html`, `projectreport.html`.
+- `settings.studySettings` (setting): Voltage before the fault used by an ANSI short-circuit study. Consumers: `oneline.html`, `tcc.html`.
 - `settings.studyApprovals` (setting): Engineer approval records written by the shared study approval panel. Consumers: `projectreport.html`.
 - `export-only` (export): Short-circuit reports and duty tables. Consumers: `projectreport.html`.
 

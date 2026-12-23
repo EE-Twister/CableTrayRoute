@@ -20,7 +20,7 @@ const check = (components, arcFlash, id = 'C', shortCircuit = runShortCircuit(co
   result: evaluateEquipment(components, [], { shortCircuit, arcFlash }).find(entry => entry.id === id)
 });
 
-// 1500 kVA, 5.75% at 480 V: about 31 kA at the bus and 6.7 kA after 200 ft of #2.
+// 1500 kVA, 5.75% at 480 V: about 31 kA at the bus and 7.8 kA after 200 ft of #2.
 const feeder = (props = {}) => [
   placeUtility('U', 13.8, 500, ['T']), transformer('B'), placeBus('B', 0.48, ['CB']),
   place('lv_cb', 'CB', {}, ['C']), cable('C', 'B2', props), placeBus('B2', 0.48)
@@ -30,13 +30,13 @@ describe('cable damage check at both ends', () => {
   it('uses the current at the end the cable is fed from', () => {
     const { shortCircuit, result } = check(feeder(), { CB: cleared(0.05), C: cleared(0.05) });
     const near = Math.max(shortCircuit.B.threePhaseKA, shortCircuit.B.lineToGroundKA, shortCircuit.B.doubleLineGroundKA);
-    assert.ok(near > 31 && shortCircuit.C.threePhaseKA < 7, `${near} ${shortCircuit.C.threePhaseKA}`);
+    assert.ok(near > 31 && shortCircuit.C.threePhaseKA < 8, `${near} ${shortCircuit.C.threePhaseKA}`);
     assert.equal(result.faultKA, near);
     // THWN 75 to 150 °C, k = 104.5: about 31800 x sqrt(0.05) / 104.5 = 68 mm² against the 33.6 mm² of #2.
-    // The far end alone needs 6700 x sqrt(0.05) / 104.5 = 14 mm², which used to pass the cable.
+    // The far end alone needs 7800 x sqrt(0.05) / 104.5 = 17 mm², which used to pass the cable.
     assert.ok(Math.abs(result.checks.thermal.minMm2 - near * 1000 * Math.sqrt(0.05) / 104.5) < 0.2, String(result.checks.thermal.minMm2));
     assert.equal(result.status, 'fail');
-    assert.match(result.checks.thermal.note, /wired to .+; the far end sees 6\.\d+ kA/);
+    assert.match(result.checks.thermal.note, /wired to .+; the far end sees 7\.\d+ kA/);
   });
 
   it('pairs each end with its own clearing time and reports the worse', () => {

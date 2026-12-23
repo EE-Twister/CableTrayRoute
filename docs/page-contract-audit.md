@@ -470,7 +470,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `cableSchedule`
   - analysis/harmonicNetwork.mjs:277 getCables()
   - analysis/loadFlow.js:1557 getCables()
-  - analysis/shortCircuit.mjs:1567 getCables()
+  - analysis/shortCircuit.mjs:1589 getCables()
   - oneline.js:2808 getCables()
   - oneline.js:3363 getCables()
   - ... 11 more
@@ -537,7 +537,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/arcFlash.mjs:978 getSiteData()
   - analysis/harmonicNetwork.mjs:299 getSiteData()
   - analysis/harmonics.js:194 getSiteData()
-  - analysis/shortCircuit.mjs:1558 getSiteData()
+  - analysis/shortCircuit.mjs:1580 getSiteData()
   - oneline.js:3235 getSiteData()
 - `settings.studyProvenance`
   - analysis/motorStart.js:206 getStudyAssessments()
@@ -551,7 +551,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - oneline.js:1748 getItem(studySettings)
 - `settings.tccSettings`
   - analysis/arcFlash.mjs:593 getItem(tccSettings)
-  - analysis/shortCircuit.mjs:697 getItem(tccSettings)
+  - analysis/shortCircuit.mjs:718 getItem(tccSettings)
   - oneline.js:3234 getItem(tccSettings)
   - oneline.js:3752 getItem(tccSettings)
 - `settings.transferStudySteps`
@@ -2052,27 +2052,28 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/shortCircuit.mjs:1567 getCables()
+  - analysis/shortCircuit.mjs:1589 getCables()
   - analysis/tcc.js:3039 getCables()
 - `oneLineDiagram`
   - analysis/arcFlash.mjs:963 getOneLine()
-  - analysis/shortCircuit.mjs:1561 getOneLine()
+  - analysis/shortCircuit.mjs:1583 getOneLine()
   - analysis/tcc.js:2171 getOneLine()
   - analysis/tcc.js:2278 getOneLine()
   - analysis/tcc.js:3541 getOneLine()
   - ... 4 more
 - `settings.siteData`
   - analysis/arcFlash.mjs:978 getSiteData()
-  - analysis/shortCircuit.mjs:1558 getSiteData()
+  - analysis/shortCircuit.mjs:1580 getSiteData()
 - `settings.studyProvenance`
   - analysis/tcc.js:2161 getStudyAssessment()
   - analysis/tcc.js:2168 getStudyProvenance()
   - analysis/tcc.js:3909 captureStudyRunContext()
 - `settings.studySettings`
   - analysis/arcFlash.mjs:878 getItem(studySettings)
+  - analysis/tcc.js:2172 getItem(studySettings)
 - `settings.tccSettings`
   - analysis/arcFlash.mjs:593 getItem(tccSettings)
-  - analysis/shortCircuit.mjs:697 getItem(tccSettings)
+  - analysis/shortCircuit.mjs:718 getItem(tccSettings)
   - analysis/tcc.js:2162 getItem(tccSettings)
   - analysis/tcc.js:800 getItem(tccSettings)
 - `settings.trayHardwareCatalogCustomProducts`
@@ -2827,17 +2828,17 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/shortCircuit.mjs:1567 getCables()
+  - analysis/shortCircuit.mjs:1589 getCables()
   - studies/shortCircuit.js:33 getCables()
 - `oneLineDiagram`
-  - analysis/shortCircuit.mjs:1561 getOneLine()
+  - analysis/shortCircuit.mjs:1583 getOneLine()
   - src/quick-network/drawnNetwork.js:5 getOneLine()
   - studies/shortCircuit.js:28 getOneLine()
 - `settings.designBasis`
   - src/components/studyBasis.js:37 getDesignBasis()
 - `settings.siteData`
-  - analysis/shortCircuit.mjs:1558 getSiteData()
-  - studies/shortCircuit.js:151 getSiteData()
+  - analysis/shortCircuit.mjs:1580 getSiteData()
+  - studies/shortCircuit.js:166 getSiteData()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:196 getStudyApprovals()
   - src/components/studyApproval.js:227 getStudyApprovals()
@@ -2845,22 +2846,26 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/studyLifecycle.mjs:282 captureStudyRunContext()
   - analysis/studyLifecycle.mjs:510 captureStudyRunContext()
   - src/components/studyApproval.js:192 getStudyProvenance()
-  - studies/shortCircuit.js:144 captureStudyRunContext()
-  - studies/shortCircuit.js:173 getStudyAssessments()
+  - studies/shortCircuit.js:159 captureStudyRunContext()
+  - studies/shortCircuit.js:188 getStudyAssessments()
   - ... 3 more
+- `settings.studySettings`
+  - studies/shortCircuit.js:145 getItem(studySettings)
+  - studies/shortCircuit.js:150 getItem(studySettings)
+  - studies/shortCircuit.js:156 getItem(studySettings)
 - `settings.tccSettings`
-  - analysis/shortCircuit.mjs:697 getItem(tccSettings)
+  - analysis/shortCircuit.mjs:718 getItem(tccSettings)
 - `studyResults`
-  - studies/shortCircuit.js:152 getStudies()
-  - studies/shortCircuit.js:173 getStudyAssessments()
-  - studies/shortCircuit.js:262 getStudyAssessments()
-  - studies/shortCircuit.js:313 getStudyAssessments()
-  - studies/shortCircuit.js:399 getStudies()
+  - studies/shortCircuit.js:167 getStudies()
+  - studies/shortCircuit.js:188 getStudyAssessments()
+  - studies/shortCircuit.js:277 getStudyAssessments()
+  - studies/shortCircuit.js:328 getStudyAssessments()
+  - studies/shortCircuit.js:416 getStudies()
   - ... 1 more
 - `studyResults.shortCircuit`
-  - studies/shortCircuit.js:153 studies.shortCircuit
-  - studies/shortCircuit.js:154 studies.shortCircuit
-  - studies/shortCircuit.js:399 getStudies().shortCircuit
+  - studies/shortCircuit.js:168 studies.shortCircuit
+  - studies/shortCircuit.js:169 studies.shortCircuit
+  - studies/shortCircuit.js:416 getStudies().shortCircuit
 
 **Detected Writes**
 - `settings.studyApprovals`
@@ -2869,11 +2874,13 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
-  - studies/shortCircuit.js:164 saveStudyResult()
+  - studies/shortCircuit.js:179 saveStudyResult()
+- `settings.studySettings`
+  - studies/shortCircuit.js:151 setItem(studySettings)
 - `studyResults`
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
-  - studies/shortCircuit.js:164 saveStudyResult()
+  - studies/shortCircuit.js:179 saveStudyResult()
 
 ### IEC 60909 Short-Circuit (`iec60909.html`)
 
@@ -2901,17 +2908,17 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/shortCircuit.mjs:1567 getCables()
+  - analysis/shortCircuit.mjs:1589 getCables()
   - src/iec60909Page.js:119 getCables()
 - `oneLineDiagram`
-  - analysis/shortCircuit.mjs:1561 getOneLine()
+  - analysis/shortCircuit.mjs:1583 getOneLine()
   - src/iec60909Page.js:113 getOneLine()
   - src/iec60909Page.js:303 getOneLine()
   - src/quick-network/drawnNetwork.js:5 getOneLine()
 - `settings.designBasis`
   - src/components/studyBasis.js:37 getDesignBasis()
 - `settings.siteData`
-  - analysis/shortCircuit.mjs:1558 getSiteData()
+  - analysis/shortCircuit.mjs:1580 getSiteData()
   - src/iec60909Page.js:305 getSiteData()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:196 getStudyApprovals()
@@ -2921,7 +2928,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/iec60909Page.js:101 getStudyAssessments()
   - src/iec60909Page.js:251 captureStudyRunContext()
 - `settings.tccSettings`
-  - analysis/shortCircuit.mjs:697 getItem(tccSettings)
+  - analysis/shortCircuit.mjs:718 getItem(tccSettings)
 - `studyResults`
   - src/iec60909Page.js:101 getStudyAssessments()
   - src/iec60909Page.js:102 getStudies()

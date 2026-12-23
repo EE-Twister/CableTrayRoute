@@ -5,7 +5,7 @@ import { siteValue } from './siteData.mjs';
 import { scaleCurve } from './tccUtils.js';
 import { isFiniteNumber } from '../utils/finiteNumber.mjs';
 
-/** @typedef {{ cMode?: string, lvTolerancePct?: number, cable?: { temperatureC: number, text: string } }} IecCorrections */
+/** @typedef {{ cMode?: string, lvTolerancePct?: number }} IecCorrections */
 /** @typedef {import('./drawnCableImpedance.mjs').CableResolver} CableResolver */
 import { resolveCtForComponent } from './ctMetadata.mjs';
 import { resolvePtVtForComponent } from './ptVtMetadata.mjs';
@@ -535,9 +535,30 @@ function createIecCorrectionContext(opts = {}) {
   if (requested !== 'IEC') return null;
   return {
     cMode: opts.cMode || 'max',
-    lvTolerancePct: opts.lvTolerancePct ?? 10,
-    cable: cableTemperature(opts)
+    lvTolerancePct: opts.lvTolerancePct ?? 10
   };
+}
+
+/** The voltage before the fault on an ANSI run, over the normal one, where no other is entered. */
+export const DEFAULT_PREFAULT_FACTOR = 1.05;
+export const PREFAULT_FACTOR_RANGE = Object.freeze([0.8, 1.2]);
+
+/** @param {any} entered @returns {number} the factor entered in the study's settings, or the default where it is blank or out of range */
+export function prefaultFactor(entered) {
+  const factor = entered === '' || entered === null ? NaN : Number(entered);
+  return factor >= PREFAULT_FACTOR_RANGE[0] && factor <= PREFAULT_FACTOR_RANGE[1] ? factor : DEFAULT_PREFAULT_FACTOR;
+}
+
+/**
+ * The conductor temperature of a run. A cool cable gives the highest current, so the maximum takes 20 °C by any method, as
+ * IEC 60909 does. An ANSI minimum and arc flash (the current of a plant that is running) keep the 75 °C of NEC Table 9.
+ * @param {Record<string, any>} opts @returns {{ temperatureC: number | null, text: string }}
+ */
+function studyCableTemperature(opts) {
+  if (opts.atPrefaultVoltage || (opts.cMode === 'min' && String(opts.method || '').toUpperCase() !== 'IEC')) {
+    return { temperatureC: null, text: 'NEC Table 9 resistance at 75 °C.' };
+  }
+  return cableTemperature(opts);
 }
 
 /** Refer an impedance between transformer voltage sides in ohms. */
@@ -1540,6 +1561,7 @@ function computePrefaultKV(comp, comps, compMap, cache, visited = new Set(), not
  *   - `method` ('ANSI' or 'IEC')
  * With `opts.atPrefaultVoltage` every current is E/Z at the voltage before the fault: no 1.05 and no IEC voltage factor
  * c, whatever method the component names. A `v_factor` entered on a component still counts. Arc flash uses this.
+ * `opts.prefaultFactor` is the voltage before the fault on an ANSI run, over the normal one; 1.05 where it is blank.
  */
 export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
   let comps, opts, cables;
@@ -1664,8 +1686,9 @@ function solveFaults(drawn, cables, opts, only = null) {
   const drawnMap = comps === drawn ? compMap : byId(drawn);
   const impedanceCache = new Map();
   const iecCorrections = createIecCorrectionContext(opts);
-  const cableResolver = createCableScheduleResolver(cables, { temperatureC: iecCorrections?.cable?.temperatureC ?? null });
-  const cableNote = { cableResistance: iecCorrections?.cable?.text ?? 'NEC Table 9 resistance at 75 °C.', cableTemperatureC: iecCorrections?.cable?.temperatureC ?? 75 };
+  const cableBasis = studyCableTemperature(opts);
+  const cableResolver = createCableScheduleResolver(cables, { temperatureC: cableBasis.temperatureC });
+  const cableNote = { cableResistance: cableBasis.text, cableTemperatureC: cableBasis.temperatureC ?? 75 };
   const voltageCache = new Map();
   const voltageNotes = new Map();
   const systemFrequencyHz = resolveSystemFrequencyHz(comps, opts);
@@ -2096,8 +2119,8 @@ function solveFaults(drawn, cables, opts, only = null) {
         }
       }
     } else {
-      // ANSI/IEEE C37 calculation (unchanged)
-      const vFactor = comp.v_factor || (opts.atPrefaultVoltage ? 1 : 1.05);
+      // ANSI/IEEE C37 calculation
+      const vFactor = comp.v_factor || (opts.atPrefaultVoltage ? 1 : prefaultFactor(opts.prefaultFactor));
       const V = (prefaultKV * vFactor) / Math.sqrt(3); // phase voltage in kV
 
       const I3 = incomplete ? null : (V / mag(z1)) * emfFactor + injectionKA;
@@ -2145,7 +2168,7 @@ function solveFaults(drawn, cables, opts, only = null) {
         calculationStatus: incomplete ? 'incomplete' : 'screening-only',
         requiredInputs: incomplete ? missingInputs : [],
         warnings: [],
-        provenance: { standard: 'ANSI/IEEE C37', method: 'symmetrical-components' },
+        provenance: { standard: 'ANSI/IEEE C37', method: 'symmetrical-components', prefaultFactor: vFactor, ...cableNote },
         modelLimits: { doubleLineGround: 'B/C faulted-phase RMS currents and earth residual are computed from complex symmetrical components; compatibility current is max(B,C).' },
         threePhaseKA: isFiniteNumber(I3) ? Number(I3.toFixed(2)) : null,
         asymKA: isFiniteNumber(asym) ? Number(asym.toFixed(2)) : null,

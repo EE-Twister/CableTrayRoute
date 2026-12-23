@@ -70,10 +70,24 @@ describe('IEC 60909 cable resistance temperature', () => {
     close(bus.lineToGroundKA, hand(1.1, 20), 0.006, 'Z0 = Z1');
   });
 
-  it('leaves ANSI runs at 75 C', () => {
+  it('takes 20 C for the maximum of an ANSI run too, and leaves its minimum at 75 C', () => {
     const rq = (0.48 ** 2 / 30) / Math.sqrt(37);
     close(run({ method: 'ANSI', cMode: 'min', endTemperatureC: 150 }).threePhaseKA, (1.05 * 0.48 / Math.sqrt(3)) / Math.hypot(rq + 0.062, 6 * rq + 0.0096), 0.006, 'ANSI');
-    assert.equal(run({ method: 'ANSI' }).impedanceProvenance.segments.at(-1).conductorTemperatureC, undefined);
+    close(run({ method: 'ANSI' }).threePhaseKA, (1.05 * 0.48 / Math.sqrt(3)) / Math.hypot(rq + 0.062 / 1.22, 6 * rq + 0.0096), 0.006, 'ANSI maximum');
+    assert.equal(run({ method: 'ANSI' }).impedanceProvenance.segments.at(-1).conductorTemperatureC, 20);
+    assert.equal(run({ method: 'ANSI' }).provenance.cableTemperatureC, 20);
+    assert.equal(run({ method: 'ANSI', cMode: 'min' }).impedanceProvenance.segments.at(-1).conductorTemperatureC, undefined);
+    // Arc flash takes the current of a running plant, so its cables stay at 75 C.
+    assert.equal(run({ atPrefaultVoltage: true }).impedanceProvenance.segments.at(-1).conductorTemperatureC, undefined);
+  });
+
+  it('takes the voltage before the fault that is entered, on an ANSI run only', () => {
+    const at = prefaultFactor => run({ method: 'ANSI', prefaultFactor });
+    close(at(1).threePhaseKA * 1.05, at(null).threePhaseKA, 0.011, 'entered 1');
+    assert.equal(at(1).provenance.prefaultFactor, 1);
+    for (const blank of [undefined, null, '', 0, 5, 'high']) assert.equal(at(blank).provenance.prefaultFactor, 1.05, `${blank}`);
+    assert.equal(run({ method: 'IEC', prefaultFactor: 1 }).threePhaseKA, run({ method: 'IEC' }).threePhaseKA);
+    assert.equal(run({ atPrefaultVoltage: true, prefaultFactor: 1.1 }).provenance.prefaultFactor, 1, 'arc flash');
   });
 
   it('says the temperature on the quick network too', () => {
@@ -81,6 +95,7 @@ describe('IEC 60909 cable resistance temperature', () => {
     assert.match(words({ method: 'IEC', cMode: 'max' }), /to 20 °C, for the maximum current/);
     assert.match(words({ method: 'IEC', cMode: 'min', endTemperatureC: 160 }), /to 160 °C, the end temperature entered/);
     assert.match(words({ method: 'IEC' }), /at the supply reads as entered/);
-    assert.doesNotMatch(words({ method: 'ANSI' }), /°C/);
+    assert.match(words({ method: 'ANSI' }), /to 20 °C, for the maximum current/);
+    assert.match(words({ arc: true }), /Table 9, at 75 °C/);
   });
 });

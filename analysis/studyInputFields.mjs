@@ -266,7 +266,7 @@ const FIELD_NAMES = /** @type {Record<string, FieldName>} */ ({
   'routingDefaults.defaultTrayDepthIn': ['default tray depth', 'in'], 'routingDefaults.defaultTrayElevationFt': ['default tray elevation', 'ft'],
   'routingDefaults.fillLimitPct': ['fill limit', '%'], 'routingDefaults.defaultLengthFt': ['default cable length', 'ft'],
   'loadFlow.baseMVA': ['Load Flow base', 'MVA'], 'loadFlow.maxIterations': ['Load Flow iteration limit'], 'loadFlow.balanced': ['Load Flow balanced network'],
-  'shortCircuit.method': ['Short Circuit method'], 'arcFlash.maxArcDurationS': ['longest arc duration', 's'],
+  'shortCircuit.method': ['Short Circuit method'], 'shortCircuit.prefaultFactor': ['voltage before an ANSI fault', '× normal'], 'arcFlash.maxArcDurationS': ['longest arc duration', 's'],
 });
 
 /** A unit written at the end of a field's name. */

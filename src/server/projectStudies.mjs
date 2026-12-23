@@ -27,6 +27,7 @@ const STUDIES = {
     return {
       shortCircuit: runShortCircuit({
         method: shortCircuitMethod(data.settings),
+        prefaultFactor: data.settings?.studySettings?.shortCircuit?.prefaultFactor,
         oneLine: canonical.oneLine,
         cables: canonical.cables,
         tccSettings: data.settings?.tccSettings || data.tccSettings || {},
