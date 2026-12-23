@@ -55,7 +55,7 @@ const RESULT_SCOPES = Object.freeze({
     regions: ['motorstart-results'], companions: ['motorstart-chart', 'motorstart-readiness'],
   }),
   'cybercompliance.html': page(['run-cyber-study-btn'], {
-    inputs: '#cyber-assets', regions: ['cyber-results-body'], companions: ['cyber-summary'], noted: ['cyber-summary'],
+    inputs: '#cyber-assets', regions: ['cyber-output'], companions: ['cyber-summary'], noted: ['cyber-summary'],
   }),
   'hazareaclassification.html': page(['run-study-btn'], {
     regions: ['equipment-results', 'area-results'], companions: ['warnings-panel'],

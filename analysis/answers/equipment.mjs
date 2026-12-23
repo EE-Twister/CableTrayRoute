@@ -3,6 +3,7 @@
 import { registerStudyAnswers } from '../studyAnswers.mjs';
 import { describeBessHazard } from './bessHazardAnswer.mjs';
 import { describeCathodicProtection } from './cathodicAnswer.mjs';
+import { describeCyberCompliance } from './cyberAnswer.mjs';
 import { describeDissimilarMetals } from './dissimilarMetalsAnswer.mjs';
 import { describeGroundGrid } from './groundGridAnswer.mjs';
 import { describeHazArea } from './hazAreaAnswer.mjs';
@@ -11,6 +12,7 @@ import { describeLighting } from './lightingAnswer.mjs';
 
 registerStudyAnswers({
   cathodicProtection: { describe: describeCathodicProtection, page: 'cathodicprotection.html' },
+  cyberCompliance: { describe: describeCyberCompliance, page: 'cybercompliance.html' },
   dissimilarMetals: { describe: describeDissimilarMetals, page: 'dissimilarmetals.html' },
   groundGrid: { describe: describeGroundGrid, page: 'groundgrid.html' },
   hazAreaClassification: { describe: describeHazArea, page: 'hazareaclassification.html' },

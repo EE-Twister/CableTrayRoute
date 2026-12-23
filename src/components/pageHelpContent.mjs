@@ -445,7 +445,7 @@ export const PAGE_HELP = Object.freeze({
   },
   'cybercompliance.html': {
     enter: 'Each networked device with its class, zone, firmware, protocols, remote access and the evidence you hold.',
-    get: 'A matrix of NERC CIP and IEC 62443 controls with what is missing for each device.',
+    get: 'A table of your devices against the NERC CIP and IEC 62443 rules, with what is recorded and what is missing.',
     means: 'It finds gaps in evidence. The asset owner decides which rules apply and accepts the evidence.'
   },
   'fieldview.html': {

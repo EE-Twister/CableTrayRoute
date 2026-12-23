@@ -357,6 +357,37 @@ const cases = {
     assert.equal(JSON.stringify(getStudies().dissimilarMetals), stored);
     assert.deepEqual(page.problems, []);
   },
+
+  async cyber() {
+    const page = await open('cybercompliance', {
+      project: 'Plant',
+      before: store => {
+        store.setEquipment([{ tag: 'RTU-1', category: 'RTU' }, { tag: 'REL-1', category: 'Relay' }]);
+        store.setItem('cyberComplianceAssets', [{ id: 'REL-1', cyberAssetClass: 'Protective relay', cyberCriticality: 'critical', zone: 'ESP-01' }]);
+      },
+    });
+    const cell = (row, key) => page.document.querySelectorAll('#cyber-assets tbody tr')[row].querySelector(`[data-key="${key}"]`);
+    // A word that is not one of the choices stays, and the row says what it counts as.
+    assert.equal(cell(0, 'cyberCriticality').value, 'critical');
+    assert.match(text(cell(0, 'cyberCriticality').closest('td')), /Not one of the choices\. It counts as medium/);
+    // Only what is new comes in, and it can be taken out again.
+    page.byId('seed-cyber-assets-btn').click();
+    assert.deepEqual([cell(0, 'id').value, cell(0, 'zone').value, cell(1, 'id').value], ['REL-1', 'ESP-01', 'RTU-1']);
+    assert.match(text(page.byId('cyber-seed-message')), /Added 1 device\..*1 was already in the list and stayed as you left it/);
+    page.byId('cyber-seed-message').querySelector('button').click();
+    assert.equal(page.document.querySelectorAll('#cyber-assets tbody tr').length, 1);
+    page.byId('seed-cyber-assets-btn').click();
+    page.byId('add-cyber-asset-btn').click();
+    assert.match(text(cell(2, 'id').closest('td')), /Needs an ID/);
+    page.byId('run-cyber-study-btn').click();
+    await page.wait(30);
+    assert.match(answer(page), /Evidence missing 2 of 2 devices have evidence missing, 8 entries in all/);
+    assert.match(text(page.byId('cyber-summary')), /2 assets reviewed\. 1 row without an ID was left out/);
+    assert.match(text(page.byId('cyber-grid')), /REL-1.*Missing.*Recorded.*RTU-1/);
+    const { getItem } = await import('../dataStore.mjs');
+    assert.deepEqual(getItem('cyberComplianceAssets').map(asset => [asset.id, asset.cyberCriticality]), [['REL-1', 'critical'], ['RTU-1', 'medium']], 'kept as it was typed');
+    assert.deepEqual(page.problems, []);
+  },
 };
 
 if (process.argv[2] in cases) {

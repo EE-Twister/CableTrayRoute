@@ -63,7 +63,12 @@ export function deriveCyberAssets({ equipment = [], panels = [], oneLine = {} } 
     if (/relay|rtu|plc|switch|breaker|meter|controller/i.test(`${component?.type} ${component?.subtype} ${component?.description}`)) candidates.push(component);
   }));
   const seen = new Set();
-  return candidates.map(normalizeCyberAsset).filter(asset => {
+  // The tag is what people know a device by. The record's own id is made by the app, and older lists may hold it.
+  return candidates.map(record => {
+    const shown = text(record?.tag || record?.ref || record?.label);
+    const asset = normalizeCyberAsset(shown ? { ...record, id: shown } : record);
+    return shown && text(record.id) && text(record.id) !== shown ? { ...asset, recordId: text(record.id) } : asset;
+  }).filter(asset => {
     const key = asset.id.toLowerCase();
     if (!key || seen.has(key)) return false;
     seen.add(key);

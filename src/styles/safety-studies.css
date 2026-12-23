@@ -37,3 +37,13 @@
 .corrosion-rate-scale__step span { color: var(--color-text-muted); font-size: 0.85rem; }
 .corrosion-rate-scale__step em { font-style: normal; font-weight: 700; }
 .corrosion-rate-scale__step[aria-current] { outline: 2px solid var(--color-text); outline-offset: -2px; }
+
+/* Cyber compliance: a wide table scrolls in its own box at every width, and its first column stays in view. */
+.cyber-scroll { max-width: 100%; margin: 0.75rem 0 1rem; overflow-x: auto; }
+.cyber-scroll table { width: 100%; border-collapse: collapse; }
+.cyber-scroll :is(th, td) { padding: 0.4rem 0.5rem; text-align: left; vertical-align: top; }
+#cyber-assets :is(input:not([type="checkbox"]), select) { min-width: 9rem; width: 100%; box-sizing: border-box; }
+.cyber-scroll :is(#cyber-assets, .cyber-grid) :is(td, th):first-child { position: sticky; left: 0; z-index: 1; background: var(--color-surface-strong); }
+.cyber-note { display: block; max-width: 12rem; color: var(--error-text); }
+.cyber-grid caption { padding-bottom: 0.35rem; font-weight: 600; text-align: left; }
+.cyber-grid thead small { display: block; font-weight: 400; }
