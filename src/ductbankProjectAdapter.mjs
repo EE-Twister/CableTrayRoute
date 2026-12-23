@@ -65,7 +65,8 @@ function normalizeCable(cable = {}, assignedConduitId = '') {
     conductor_size: text(cable.conductor_size || cable.size),
     insulation_thickness: finite(cable.insulation_thickness),
     weight: normalizePullCable(cable).weight ?? 0,
-    est_load: finite(cable.est_load ?? cable.load_current ?? cable.current ?? cable.amps),
+    // A blank stays a blank: no load entered is not 0 A.
+    est_load: [cable.est_load, cable.load_current, cable.current, cable.amps].filter(value => text(value) !== '').map(Number).find(Number.isFinite) ?? null,
     conduit_id: assignedConduitId,
     conductor_material: normalizeMaterial(cable.conductor_material || cable.material),
     insulation_type: text(cable.insulation_type || cable.insulation) || 'XLPE',

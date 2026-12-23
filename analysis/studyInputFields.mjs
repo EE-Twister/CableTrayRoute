@@ -181,18 +181,21 @@ export const DRAWN_WIRE_FIELDS = Object.freeze([
  */
 const WORKED_OUT = Object.freeze(['calc_ampacity', 'voltage_drop_pct', 'sizing_warning', 'code_reference']);
 
+/** Which breaker of a panel feeds what. The Panel Schedule reads it, and no study does: a study goes by the panel a load is fed from. */
+export const PANEL_CIRCUITS = Object.freeze(['breakers', 'breakerLayout', 'breakerDetails']);
+
 /** Fields left out, for each part. A dot reaches into a nested record. */
 export const IGNORED = /** @type {Record<InputPart, ReadonlySet<string>>} */ (Object.freeze({
   equipment: new Set([...REMARKS, ...CYBER_FIELDS, 'x', 'y', 'z']),
   equipmentCyber: new Set(REMARKS),
-  loads: new Set(REMARKS),
-  panels: new Set(REMARKS),
+  loads: new Set([...REMARKS, 'breaker', 'breakerPoles', 'circuit']),
+  panels: new Set([...REMARKS, ...PANEL_CIRCUITS]),
   // load_flow_current is a result copied from Load Flow for reading.
   cables: new Set([...REMARKS, ...WORKED_OUT, 'load_flow_current', 'start_x', 'start_y', 'start_z', 'end_x', 'end_y', 'end_z']),
   trays: new Set(REMARKS),
   conduits: new Set(REMARKS),
   ductbanks: new Set(REMARKS),
-  oneLine: new Set([...REMARKS, ...CYBER_FIELDS, ...DRAWN_PLACE, 'cable.load_flow_current']),
+  oneLine: new Set([...REMARKS, ...CYBER_FIELDS, ...DRAWN_PLACE, ...PANEL_CIRCUITS, 'cable.load_flow_current']),
   // The cover sheet, and the name of the project
   projectMeta: new Set([
     ...REMARKS, 'schemaVersion', 'id', 'projectId', 'name', 'projectName', 'number', 'projectNumber', 'client', 'owner', 'site', 'location',
@@ -219,7 +222,7 @@ const FIELD_NAMES = /** @type {Record<string, FieldName>} */ ({
   from_tag: ['from tag'], to_tag: ['to tag'], from: ['from end'], to: ['to end'], source: ['source'], target: ['to end'],
   length: ['length', 'ft'], length_ft: ['length', 'ft'], length_m: ['length', 'm'],
   raceway_ids: ['raceway'], conduit_id: ['conduit'], tray_id: ['tray'], ductbank_id: ['ductbank'], route_preference: ['raceway'], manual_path: ['typed route'], zone: ['cable zone'],
-  panel_id: ['panel'], circuit_number: ['circuit number'], circuit: ['circuit'], circuit_group: ['circuit group'],
+  panel_id: ['panel'], panelId: ['panel'], circuit_number: ['circuit number'], circuit: ['circuit'], circuit_group: ['circuit group'],
   allowed_cable_group: ['allowed group'],
   cable_type: ['cable type'], cable_rating: ['cable rating', 'V'], cable_od: ['outside diameter', 'in'], outside_diameter: ['outside diameter', 'in'],
   diameter: ['outside diameter', 'in'], cable_area: ['cross-section', 'in²'], weight: ['weight', 'lb/ft'],
@@ -315,4 +318,4 @@ export function describeInputField(field) {
 }
 
 /** `conduit CND-101`: the kind of record in small letters, its own tag as it is written. @param {string} owner */
-const spokenOwner = owner => owner.split(' ').map((word, index) => (index === 0 ? word.toLowerCase() : word)).join(' ');
+const spokenOwner = owner => owner.split(' ').map((word, index) => (index === 0 ? word.replace(/([a-z\d])([A-Z])/g, '$1 $2').toLowerCase() : word)).join(' ');

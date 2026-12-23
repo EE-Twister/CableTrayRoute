@@ -66,4 +66,23 @@ export default {
       page.clean();
     },
   },
+  ductbankLoads: {
+    title: 'Ductbank takes the load of a cable from what it feeds, and never a blank for 0 A',
+    async run() {
+      const page = await openDuctbank(store => {
+        store.setDuctbanks([{ ductbank_id: 'DB-1', tag: 'DB-1', conduits: [{ conduit_id: 'C1', type: 'RMC', trade_size: '4' }, { conduit_id: 'C2', type: 'RMC', trade_size: '4', column: 2 }] }]);
+        const cable = { cable_type: 'Power', conductors: 3, conductor_size: '#4 AWG', conductor_material: 'Copper', insulation_type: 'THHN', insulation_rating: 90, cable_od: 0.75, operating_voltage: 480, phases: 3 };
+        store.setLoads([{ id: 'P-1', tag: 'P-1', source: 'MCC', kw: '18.6', efficiency: '92', powerFactor: '0.85', voltage: '480', phases: '3', loadType: 'Motor' }]);
+        store.setCables([{ ...cable, id: 'A', tag: 'A', from_tag: 'MCC', to_tag: 'P-1', raceway_ids: ['C1'] }, { ...cable, id: 'B', tag: 'B', from_tag: 'MCC', to_tag: 'NOWHERE', raceway_ids: ['C2'] }]);
+      });
+      // 18.6 kW / 0.92 / 0.85 = 23.79 kVA, / (1.732 x 0.48) = 28.6 A
+      assert.deepEqual(page.all('#cableTable [name="est_load"]').map(field => field.value), ['28.6', '']);
+      assert.match(page.answer(), /1 of 2 cables was checked/);
+      assert.match(page.answer(), /Load of A, the tightest ?29 A/);
+      assert.match(page.answer(), /A has no load of its own in the Cable Schedule, so the full-load current of what it feeds in the Load List was taken/);
+      assert.match(page.answer(), /B: It has no load, so its heat is missing from the bank too/);
+      assert.doesNotMatch(page.answer(), /\b0%/);
+      page.clean();
+    },
+  },
 };

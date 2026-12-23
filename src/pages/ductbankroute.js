@@ -36,7 +36,7 @@ function forceShowResumeIfE2E() {
 
 window.E2E = E2E;
 
-import { getItem, setItem, removeItem, getCables, getConduits, getDuctbanks, setDuctbanks, keepSavedState } from '../../dataStore.mjs';
+import { getItem, setItem, removeItem, getCables, getConduits, getDuctbanks, getLoads, setDuctbanks, keepSavedState } from '../../dataStore.mjs';
 import { openModal, showAlertModal } from '../components/modal.js';
 import { buildProjectDuctbankRoute, parseDuctbankRouteData } from '../ductbankProjectAdapter.mjs';
 import { buildDuctbankBOM, DEFAULT_DUCTBANK_BOM_ASSUMPTIONS, DEFAULT_DUCTBANK_BOM_OPTIONAL_MATERIALS } from '../../analysis/ductbankBom.mjs';
@@ -53,6 +53,7 @@ import {
 } from '../ductbank-route/thermalPrimitives.js';
 import { createDuctbankAmpacityModel } from '../ductbank-route/ampacityModel.js';
 import { solveFiniteAmpacities } from '../ductbank-route/finiteAmpacity.mjs';
+import { fillRouteLoads, withKnownLoads } from '../ductbank-route/cableLoads.mjs';
 import { fitDrawing, overText, setAssumedValues, showDuctbankResult, showHeatScale, showScheduleDifferences } from '../ductbank-route/resultView.mjs';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
 import { siteFieldsFor } from '../siteFieldMap.mjs';
@@ -660,7 +661,7 @@ function rowToCable(tr){
    conductor_size:getVal(4),
    insulation_thickness:parseFloat(getVal(5))||0,
    weight:parseFloat(getVal(6))||0,
-   est_load:parseFloat(getVal(7))||0,
+   est_load:Number.isFinite(parseFloat(getVal(7)))?parseFloat(getVal(7)):null,
    conduit_id:getVal(8),
    conductor_material:getVal(9),
    insulation_type:getVal(10),
@@ -1115,7 +1116,7 @@ document.addEventListener('ctr:remote-applied', () => { loadDuctbankSession(); }
 function loadCablesFromSchedule(){
   const tbody=document.querySelector('#cableTable tbody');
   if(!tbody||tbody.children.length>0) return;
-  const cables=getCables();
+  const cables=withKnownLoads(getCables(),getLoads());
   if(!cables||cables.length===0) return;
   const conduitSet=new Set(getAllConduits().map(c=>c.conduit_id));
   let added=false;
@@ -4644,7 +4645,7 @@ loadConductorProperties().then(()=>{
   applyDuctbankDefaults({onlyBlank:true,silent:true,persist:false});
   const projectDuctbanks=getDuctbanks();
   const projectConduits=getConduits();
-  const projectCables=getCables();
+  const projectCables=withKnownLoads(getCables(),getLoads());
   const requestedDuctbankId=new URLSearchParams(location.search).get('ductbank')||'';
   const storedSession=getItem('ductbankSession');
   const site=mountSiteDataStrip({before:document.getElementById('site-strip-place'),fields:siteFieldsFor('ductbankroute.html')});
@@ -4665,7 +4666,7 @@ loadConductorProperties().then(()=>{
   keepSavedState(()=>{
     const storedRoute=parseDuctbankRouteData(getItem('ductbankRouteData'));
     if(storedRoute&&!requestedDuctbankId){
-      applyDuctbankRouteData(storedRoute);
+      applyDuctbankRouteData(fillRouteLoads(storedRoute,projectCables));
       removeItem('ductbankRouteData');
     }else if(requestedDuctbankId||!storedSession){
       const projectRoute=buildProjectDuctbankRoute({
