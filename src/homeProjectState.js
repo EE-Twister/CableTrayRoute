@@ -10,6 +10,7 @@ import { escapeText, statusBadgeHtml } from './components/resultViz.mjs';
 import { countDashboardStudies, listDashboardStudies } from './dashboardStudies.mjs';
 import { readProjectValues } from './projectValues.js';
 import { readWorkflowProject } from './workflowProject.js';
+import { getStudyCaseList } from './studyCaseStore.mjs';
 
 const STATUS_WORDS = { pass: 'Within the limit', warn: 'Needs a look', fail: 'Over the limit', info: 'For information', na: 'Not checked' };
 
@@ -28,7 +29,11 @@ function render() {
   flow.innerHTML = workflowFlowHtml(buildWorkflowFlow(diagnostics, { studyRuns: countDashboardStudies(listDashboardStudies()) }));
   headlines.innerHTML = projectHeadlines({
     studies: getStudies(), assessments: getStudyAssessments(), trayFill: diagnostics.trayFill, plant: readProjectValues().plant(),
-    components: symbolsOf(getOneLine())
+    components: symbolsOf(getOneLine()),
+    activeCases: Object.fromEntries(['voltageDropStudy', 'shortCircuit', 'arcFlash'].map(studyKey => {
+      const cases = getStudyCaseList(studyKey);
+      return [studyKey, { name: cases.find(entry => entry.active)?.name || '', count: cases.length }];
+    }))
   }).map(headlineHtml).join('');
 }
 

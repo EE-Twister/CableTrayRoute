@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { describe, it } from 'node:test';
 import { buildDesignBasisReview } from '../analysis/designBasis.mjs';
+import { projectHeadlines } from '../analysis/projectHeadlines.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = file => fs.readFileSync(new URL(file, root), 'utf8');
@@ -52,5 +53,17 @@ describe('pages that were drawn wrong', () => {
     const help = read('help.html');
     assert.doesNotMatch(help, /tray_project|helpSamples|to open a downloaded file/);
     assert.match(help, /<h2>Sample Projects<\/h2>\s*<p>The <a href="samplegallery\.html">/);
+  });
+});
+
+describe('a study with several cases', () => {
+  it('says on Home and in Scenario Comparison that only the active case counts', () => {
+    const shown = count => projectHeadlines({
+      studies: { arcFlash: { bus1: { incidentEnergy: 3.2, equipmentTag: 'SWBD-1' } } }, assessments: { arcFlash: { present: true, freshness: 'stale', eligible: false } },
+      trayFill: null, activeCases: { arcFlash: { name: 'Bus tie open', count } },
+    }).find(headline => headline.label === 'Highest arc energy');
+    assert.match(shown(3).note, /Run it again\. Case Bus tie open, one of 3\.$/);
+    assert.doesNotMatch(shown(1).note, /Case/);
+    assert.match(read('scenarios.html'), /only its active case is compared/);
   });
 });

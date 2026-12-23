@@ -37,14 +37,20 @@ function trayFill({ checked, notChecked, highest }) {
 }
 
 /**
- * @param {{ studies: any, assessments: any, components?: any[], trayFill: any, plant?: { demandKw?: any, ratedKw?: any } }} project
+ * @param {{ studies: any, assessments: any, components?: any[], trayFill: any, plant?: { demandKw?: any, ratedKw?: any }, activeCases?: Record<string, { name: string, count: number }> }} project
+ *   `activeCases` names the case that a study with several cases shows here
  * @returns {Headline[]}
  */
-export function projectHeadlines({ studies = {}, assessments = {}, components = [], trayFill: fill, plant = {} }) {
+export function projectHeadlines({ studies = {}, assessments = {}, components = [], trayFill: fill, plant = {}, activeCases = {} }) {
+  /** The number is the active case's alone, which can hide a worse one. @param {string} studyKey @param {Headline} headline */
+  const ofCase = (studyKey, headline) => {
+    const shown = activeCases[studyKey];
+    return shown?.count > 1 && headline.value !== 'Not run' ? { ...headline, note: `${headline.note.replace(/([^.])$/, '$1.')} Case ${shown.name}, one of ${shown.count}.`.trim() } : headline;
+  };
   return [
     plantLoad(plant.demandKw, plant.ratedKw),
     trayFill(fill || { checked: 0, notChecked: 0, highest: null }),
-    ...STUDIES.map(([studyKey, label, href]) => {
+    ...STUDIES.map(([studyKey, label, href]) => ofCase(studyKey, (() => {
       const answer = describeStudyAnswer(studyKey, studies[studyKey], { assessment: assessments[studyKey] || null, components });
       const measure = answer?.measures.find(item => item.value !== null);
       if (!answer || !measure) return /** @type {Headline} */ ({ label, value: 'Not run', status: 'na', note: 'Run the study to see it.', href });
@@ -59,6 +65,6 @@ export function projectHeadlines({ studies = {}, assessments = {}, components = 
       // A good number is no pass while the study left something out.
       const partly = measure.status === 'pass' && answer.label === PARTLY_CHECKED;
       return /** @type {Headline} */ ({ label, value: measure.valueText, status: partly ? 'warn' : measure.status, href, note: `${[measure.item, near ? measure.limitText : ''].filter(Boolean).join(', ')}${partly && answer.coverage ? `. ${answer.coverage.text}` : ''}` });
-    }),
+    })())),
   ];
 }
