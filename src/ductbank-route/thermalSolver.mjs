@@ -139,16 +139,9 @@ export function ductWallResistance(conduit,params){
 export function solveDuctbankTemperatures({conduits,cables,params,width,height,heatLoss,onProgress}){
   const scale=40,margin=20;
   const gridSize=params.gridSize||DEFAULT_GRID_SIZE;
-  let minCenterIn=Infinity;
-  conduits.forEach(cd=>{
-    const area=CONDUIT_SPECS[cd.conduit_type]?.[cd.trade_size];
-    if(!Number.isFinite(area) || area<=0) return;
-    const Rin=Math.sqrt(area/Math.PI);
-    minCenterIn=Math.min(minCenterIn,(finiteNumber(cd.y,0)+Rin));
-  });
-  if(!Number.isFinite(minCenterIn)) minCenterIn=0;
+  // The cover runs to the top of the envelope, where y is 0, so a conduit's centre lies at cover + y + radius.
   const depthIn=Math.max(0,finiteNumber(params.ductbankDepth,0));
-  const coverOffsetPx=Math.max(0,(depthIn-minCenterIn)*scale);
+  const coverOffsetPx=depthIn*scale;
   const boundaryPadPx=Math.max(12,depthIn || 36)*scale;
   const solverWidth=width+2*boundaryPadPx;
   const solverHeight=height+coverOffsetPx+boundaryPadPx;
@@ -173,8 +166,8 @@ export function solveDuctbankTemperatures({conduits,cables,params,width,height,h
   const ny=Math.ceil(solverHeight/step);
   /* Thermal resistivity model based on Neher-McGrath and IEEE Std 835
      see docs/AMPACITY_METHOD.md#soil-resistivity-ranges */
-  let soil=(params.soilResistivity)||90;
-  soil*=1-Math.min(params.moistureContent||0,100)/200;
+  // The resistivity is used as entered: a measured value already holds the soil's moisture.
+  const soil=(params.soilResistivity)||90;
   const k=100/soil;
   const hConv=10; // W/(m^2*K)
   const Bi=hConv*dx/k;

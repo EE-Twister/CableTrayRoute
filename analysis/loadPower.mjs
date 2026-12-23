@@ -127,6 +127,24 @@ export function loadPower(load, { defaultPowerFactor = ASSUMED_POWER_FACTOR, bas
 }
 
 /**
+ * What a symbol drawn from a Load List row holds: the row's full-load input as kW and kvar, by the rule above, and
+ * the hp that delivers its kW. A row with no size gives none, so that a symbol's default size doesn't stand in for it.
+ * @param {any} row
+ * @returns {{ load: { kw: number, kvar: number }, hp: number, powerFactor: number, efficiency: number|null } | null}
+ */
+export function drawnLoadPower(row) {
+  const power = loadPower(row);
+  if (!(power.inputKw > 0)) return null;
+  const round = (/** @type {number} */ value) => Number(value.toFixed(3));
+  return {
+    load: { kw: round(power.inputKw), kvar: round(power.inputKw * Math.tan(Math.acos(power.usedPowerFactor))) },
+    hp: firstPositive(row, HP_FIELDS) ?? round(power.outputKw / KW_PER_HP),
+    powerFactor: power.usedPowerFactor,
+    efficiency: power.efficiency
+  };
+}
+
+/**
  * Current drawn at an electrical input power. Two phases is a single-phase load connected line to line.
  * @param {{ inputKw: number, volts: number|null, phases?: any, powerFactor: number }} circuit
  */

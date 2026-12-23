@@ -61,6 +61,7 @@ const STUDIES = {
       voltageDrop: runVoltageDropStudy(canonical.cables, {
         loads: canonical.loads,
         loadFlow,
+        raceways: { trays: canonical.trays, conduits: canonical.conduits, ductbanks: canonical.ductbanks },
         source: {
           inputHash: getCanonicalProjectInputFingerprint(canonical),
           studyProvenance,

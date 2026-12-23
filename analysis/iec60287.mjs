@@ -23,6 +23,8 @@
  *     Table 2 ks/kp) with the conductor diameter and core/cable spacing.
  *   - No armour loss (λ2 = 0) for unarmoured cables; basic steel-wire armour λ2
  *     is included when armoured=true.
+ *   - No screen or sheath loss (λ1 = 0) and a fixed low filler resistance T2. Above 1 kV both
+ *     rate the cable too high, and the result says so.
  *   - Dielectric losses W_d included for HV cables (> 36 kV) only.
  *   - External thermal resistance T4 uses Kennelly's formula for direct burial.
  *   - Buried groups use the IEC 60287-2-1 image method on the cable positions.
@@ -61,7 +63,7 @@ export const MAX_TEMP_C = {
   'Paper-HV': 65,
 };
 
-/** Insulation thermal resistivity (K·m/W). */
+/** Insulation thermal resistivity (K·m/W), for rated voltages up to 3 kV where the voltage matters. */
 const INSULATION_RESISTIVITY = {
   XLPE: 3.5,
   EPR: 3.5,
@@ -71,6 +73,24 @@ const INSULATION_RESISTIVITY = {
   'Paper-MV': 6.0,
   'Paper-HV': 6.0,
 };
+
+/**
+ * EPR and PVC for rated voltages above 3 kV (K·m/W): the insulation is a different compound there.
+ * IEC 60287-2-1 Table 1, as listed at https://www.cableizer.com/documentation/rho_i/ and
+ * https://www.buyawg.com/wp-content/uploads/thermal-resistivities-of-materials.pdf
+ */
+const INSULATION_RESISTIVITY_ABOVE_3_KV = { EPR: 5.0, PVC: 6.0 };
+
+/**
+ * Rated voltage between phases (kV): the higher of the voltage class ('12/20kV' is 20) and √3 times the
+ * phase-to-earth voltage. 0 when neither is known, which is taken as low voltage.
+ */
+function ratedVoltageKv(voltageClass, U0_kV) {
+  const named = Number.parseFloat(String(voltageClass ?? '').split('/')[1]) || 0;
+  // 1.8 kV to earth is the 3 kV class, not 3.12 kV.
+  const fromEarth = finitePositive(U0_kV) ? Math.round(U0_kV * Math.sqrt(3) * 10) / 10 : 0;
+  return Math.max(named, fromEarth);
+}
 
 /**
  * Log-log interpolation of tabulated R20 for non-preferred cross-sections
@@ -276,6 +296,8 @@ export function dielectricLoss({
  * @param {number} [p.conduitOD_mm=0]  Outer diameter of conduit (mm), used for conduit T4
  * @param {number} [p.nCores=3]       Number of current-carrying cores (1, 2, or 3)
  * @param {boolean} [p.armoured=false] Whether cable has metallic armour
+ * @param {string} [p.voltageClass]   Rated voltage U0/U such as '12/20kV'; sets the resistivity of EPR and PVC
+ * @param {number} [p.U0_kV=0]        Phase-to-earth voltage (kV), used the same way
  * @returns {{ T1: number, T2: number, T3: number, T4: number, lambdaSheath: number }}
  */
 export function thermalResistances({
@@ -289,6 +311,8 @@ export function thermalResistances({
   conduitOD_mm = 0,
   nCores = 3,
   armoured = false,
+  voltageClass = '',
+  U0_kV = 0,
 }) {
   if (!finitePositive(sizeMm2)) throw new Error('Conductor cross-section must be a finite positive number.');
   if (!finitePositive(insulThickMm)) throw new Error('Insulation thickness must be a finite positive number.');
@@ -304,7 +328,8 @@ export function thermalResistances({
   }
   const supportedMethods = ['direct-burial', 'conduit', 'tray', 'air'];
   if (!supportedMethods.includes(installMethod)) throw new Error(`Unsupported installation method: ${installMethod}.`);
-  const rho_i = INSULATION_RESISTIVITY[insulation] ?? 3.5; // K·m/W
+  const rho_i = (ratedVoltageKv(voltageClass, U0_kV) > 3.1 ? INSULATION_RESISTIVITY_ABOVE_3_KV[insulation] : undefined)
+    ?? INSULATION_RESISTIVITY[insulation]; // K·m/W
 
   // Conductor outer diameter (mm) — circle of equivalent cross-section
   const d_c = 2 * Math.sqrt(sizeMm2 / Math.PI);
@@ -316,7 +341,10 @@ export function thermalResistances({
 
   // T2 — Filler/bedding between insulation screen and metallic sheath (for multi-core)
   // Simplified: for screened single-core cables T2 ≈ 0 (the screen is directly on insulation).
-  // For three-core belted cables a small filler gap exists; use a conservative 0.02 K·m/W.
+  // For multicore cables a small filler gap exists. 0.02 K·m/W suits low voltage cable, whose ratings match
+  // the published tables with it. For separately screened cores the standard has T2 = ρ/(6π)·G
+  // (https://eprints.soton.ac.uk/415374/1/SCETM_DChatz_JAPilg_Final.pdf), with G from the filler's shape and ρ
+  // of 6 to 13 K·m/W from its material. The page asks for neither, so it warns instead (lossWarnings).
   const T2 = nCores > 1 ? 0.02 : 0.0;
 
   // T3 — Outer jacket thermal resistance (cylindrical wall)
@@ -385,8 +413,8 @@ export function thermalResistances({
 
   // Sheath/screen loss factor λ1 (simplified — screen dissipation factor)
   // For a copper screen with no sheath circulating currents (solidly bonded single-point): λ1 ≈ 0
-  // Conservative value for cross-bonded HV cables: λ1 ≈ 0.05
-  // We return λ1 = 0 for distribution cables (≤ 33 kV); user can scale externally.
+  // With the screens bonded at both ends it is not zero: 0.294 in CIGRE TB 880 Case 0.
+  // The screen and its bonding are not inputs, so λ1 stays 0 and the result warns above 1 kV (lossWarnings).
   const lambdaSheath = 0.0;
 
   if (![T1, T2, T3, T4, D_e_mm, d_c].every(Number.isFinite)) {
@@ -558,6 +586,7 @@ export function ambientTempCorrection(insulation, thetaAmbient, thetaRef = 20) {
  * @param {number} [p.ambientTempC=20]     Ambient temperature (°C)
  * @param {number} [p.frequencyHz=50]      System frequency (Hz)
  * @param {number} [p.U0_kV=0]            Phase-to-earth voltage (kV); for W_d calculation
+ * @param {string} [p.voltageClass]       Rated voltage U0/U such as '12/20kV'; low voltage when neither it nor U0_kV says otherwise
  * @param {number} [p.nCables=1]           Number of cables in group. Buried groups are rated
  *   from the cable positions; cables in a conduit share it when they fit
  * @param {'flat'|'trefoil'|'flat-touching'} [p.groupArrangement='flat'] Grouping arrangement
@@ -586,6 +615,7 @@ export function calcAmpacity({
   groupArrangement = 'flat',
   externalT4Extra = 0,
   interpolateResistance = false,
+  voltageClass = '',
 }) {
   // --- Validate ---
   if (!finitePositive(sizeMm2)) throw new Error('sizeMm2 must be a finite positive number.');
@@ -615,7 +645,7 @@ export function calcAmpacity({
     T1, T2, T3, T4: T4_self, lambdaSheath, D_e_mm, d_c_mm, conduitParts,
   } = thermalResistances({
     sizeMm2, insulation, insulThickMm, outerSheathMm,
-    installMethod, burialDepthMm, soilResistivity, conduitOD_mm, nCores, armoured,
+    installMethod, burialDepthMm, soilResistivity, conduitOD_mm, nCores, armoured, voltageClass, U0_kV,
   });
 
   // --- AC resistance at operating temperature ---
@@ -701,6 +731,7 @@ export function calcAmpacity({
     thetaConductorActual: Math.round(thetaConductor * 10) / 10,
     warnings: [
       ...(buriedGroup?.note ? [buriedGroup.note] : []),
+      ...lossWarnings(nCores, ratedVoltageKv(voltageClass, U0_kV)),
       ...buildWarnings({ sizeMm2, ambientTempC, thetaMax, f_group, I_rated, installMethod, soilResistivity }),
     ],
   };
@@ -716,6 +747,20 @@ function besselApproxF(x2) { return (x2 ** 2) / (192 + 0.8 * x2 ** 2); }
 function round6(v) { return Math.round(v * 1e6) / 1e6; }
 function finiteNumber(v) { return typeof v === 'number' && Number.isFinite(v); }
 function finitePositive(v) { return finiteNumber(v) && v > 0; }
+
+/**
+ * What the model leaves out for screened cables, and how far off that has been against published ratings.
+ *   Single core: CIGRE TB 880 Case 0 is 821.8 A with the screens bonded at both ends and this model gives 875.5 A
+ *     (+6.5 %); Eupen's 12/20 kV 500 mm² copper laid flat is 672 A against 717 A (+6.7 %).
+ *   Three core: Eupen's 12/20 kV 95 and 240 mm² copper are 262 and 434 A against 276 and 460 A (+5.4 and +6.0 %).
+ *     https://www.eupen.com/cable/wp-content/uploads/sites/2/EUPEN_Technical_Data_for_Medium_Voltage_XLPE_insulated_cables_Ed_09-2023.pdf
+ */
+function lossWarnings(nCores, ratedKv) {
+  if (!(ratedKv > 1.1)) return [];
+  return [nCores === 1
+    ? 'The heat of currents in the screens is not included. With the screens bonded at both ends, this rating can be about 7 % too high. The detailed direct-burial screen on the IEC 60287 page takes a sheath loss factor.'
+    : 'The filling between the screened cores of cable above 1 kV holds back more heat than this model allows for. This rating can be about 6 % too high.'];
+}
 
 function buildWarnings({ sizeMm2, ambientTempC, thetaMax, f_group, I_rated, installMethod, soilResistivity }) {
   const warnings = [];

@@ -32,6 +32,7 @@ import {
   CU_COST_PER_FT,
   AL_COST_PER_FT,
 } from '../analysis/autoSize.mjs';
+import { describeTransformerSize } from '../analysis/answers/autoSizeAnswer.mjs';
 
 function describe(name, fn) {
   console.log(name);
@@ -378,17 +379,50 @@ describe('sizeTransformer — NEC 450.3(B)', () => {
     assert.strictEqual(r.primaryOcpdFactor, '125%');
   });
 
-  it('uses 167% factor for primary current ≤ 9A', () => {
-    // 15 kVA (minimum 3-phase standard), 12470V primary → primary current ≤ 9A → 167%
-    const r = sizeTransformer({
-      loadKva: 3,
-      primaryVoltage: 12470,
-      secondaryVoltage: 208,
-      phase: '3ph'
-    });
-    assert.strictEqual(r.xfmrKva, 15);
-    assert.ok(r.primaryRatedAmps <= 9, `Expected primary ≤ 9A, got ${r.primaryRatedAmps}`);
+  // This expected 167% on a 12,470 V primary, but Table 450.3(B) stops at 1000 V. The smallest three-phase unit
+  // is below 9 A only close to 1000 V: 15 kVA at 1000 V is 8.66 A.
+  it('uses 167% below 9 A as a hard limit, with the next lower size', () => {
+    const r = sizeTransformer({ loadKva: 15, primaryVoltage: 1000, secondaryVoltage: 208, phase: '3ph' });
     assert.strictEqual(r.primaryOcpdFactor, '167%');
+    assert.strictEqual(r.primaryOcpdRequired, 14.5);
+    // 15 A would be 173%. EEPower's 6 kVA, 480 V example goes down in the same way: 12.06 A gives a 10 A fuse
+    // (https://eepower.com/technical-articles/transformer-overcurrent-protection/).
+    assert.strictEqual(r.primaryOcpdRating, 10);
+  });
+
+  // Electrical Engineering Portal, "Overcurrent Protection of Transformer (NEC 450.3)"
+  // (https://electrical-engineering-portal.com/overcurrent-protection-transformer-nec-450-3): 750 kVA, 11 kV to 415 V,
+  // 5%, unsupervised. Primary 39 A: fuse 118 A, so 125 A, or breaker 236 A, so 250 A. Secondary 1043 A: 1304 A, so 1600 A.
+  it('sizes a primary above 1000 V by Table 450.3(A), as published', () => {
+    const r = sizeTransformer({ loadKva: 750, primaryVoltage: 11000, secondaryVoltage: 415, impedancePct: 5 });
+    assert.strictEqual(r.protectionTable, '450.3(A)');
+    assert.deepStrictEqual([r.primaryOcpdFactor, r.primaryOcpdRating], ['600%', 250]);
+    assert.deepStrictEqual([r.primaryFuseFactor, r.primaryFuseRating], ['300%', 125]);
+    assert.deepStrictEqual([r.secondaryOcpdFactor, r.secondaryOcpdRating], ['125%', 1600]);
+    assert.match(r.nec.primaryRule, /Table 450\.3\(A\), any location/);
+  });
+
+  // Same page: 10 MVA, 8%, unsupervised is 400% on the primary breaker, and 250% on a secondary above 1000 V.
+  it('takes 400% at more than 6%, and where no impedance is entered', () => {
+    // 1500 kVA at 13.8 kV is 62.8 A: 4 x 62.8 = 251 A, so 300 A. It used to be 80 A by the table for 1000 V or less.
+    const base = { loadKva: 1500, primaryVoltage: 13800, secondaryVoltage: 480 };
+    const at8 = sizeTransformer({ ...base, impedancePct: 8 });
+    assert.deepStrictEqual([at8.primaryOcpdFactor, at8.primaryOcpdRating, at8.impedanceAssumed], ['400%', 300, false]);
+    const blank = sizeTransformer(base);
+    assert.deepStrictEqual([blank.primaryOcpdFactor, blank.primaryOcpdRating, blank.impedanceAssumed], ['400%', 300, true]);
+    assert.match(blank.nec.primaryRule, /because none is entered/);
+    assert.match(describeTransformerSize(blank).meaning, /Enter the impedance: at 6% or less the breaker may be up to 600%/);
+    assert.strictEqual(sizeTransformer({ ...base, impedancePct: 5.75 }).primaryOcpdRating, 400);
+  });
+
+  it('gives no device above 10%, and no 2000 V cable on a medium-voltage secondary', () => {
+    const beyond = sizeTransformer({ loadKva: 1500, primaryVoltage: 13800, secondaryVoltage: 480, impedancePct: 12 });
+    assert.deepStrictEqual([beyond.primaryOcpdRating, beyond.secondaryOcpdRating, beyond.secondaryConductorSize], [null, null, null]);
+    assert.match(describeTransformerSize(beyond).headline, /^Use a 1,?500 kVA transformer\.$/);
+    assert.match(describeTransformerSize(beyond).meaning, /stops at an impedance of 10%/);
+    const medium = sizeTransformer({ loadKva: 2500, primaryVoltage: 13800, secondaryVoltage: 4160, impedancePct: 8 });
+    assert.deepStrictEqual([medium.secondaryOcpdFactor, medium.secondaryOcpdRating, medium.secondaryConductorSize], ['250%', 1000, null]);
+    assert.match(medium.nec.conductorRule, /medium-voltage cable/);
   });
 
   it('rounds up to next standard kVA', () => {
@@ -573,6 +607,23 @@ describe('sizeFeeder — installation conditions', () => {
 // ---------------------------------------------------------------------------
 // sizeMotorBranch — installation conditions
 // ---------------------------------------------------------------------------
+// Electrical Contractor, "Sizing Conductors, Part XLIV"
+// (https://www.ecmag.com/magazine/articles/article-detail/codes-standards-sizing-conductors-part-xliv): a 20 hp, 230 V motor
+// with THHN and 75 °C terminals takes 4 AWG at 30 °C and at 48 °C, and 3 AWG at 45 °C with 6 conductors.
+describe('sizeMotorBranch — insulation temperature rating', () => {
+  const size = more => sizeMotorBranch({ hp: 20, voltage: 230, terminalTempRating: 75, ...more }).conductorSize;
+  it('corrects from the column of the insulation, as published', () => {
+    assert.strictEqual(size({ tempRating: 90 }), '#4 AWG');
+    assert.strictEqual(size({ tempRating: 90, ambientTempC: 48 }), '#4 AWG');
+    assert.strictEqual(size({ tempRating: 90, ambientTempC: 45, bundledConductors: 6 }), '#3 AWG');
+  });
+  it('keeps 75 °C where none is given', () => {
+    assert.strictEqual(size({ ambientTempC: 48 }), '#3 AWG');
+    assert.strictEqual(size({ ambientTempC: 45, bundledConductors: 6 }), '#2 AWG');
+    assert.strictEqual(sizeMotorBranch({ hp: 20, voltage: 230 }).insulationTempRating, 75);
+  });
+});
+
 describe('sizeMotorBranch — installation conditions', () => {
   it('tray_touching upsizes motor branch conductor', () => {
     const baseline = sizeMotorBranch({ hp: 25, voltage: 460 });

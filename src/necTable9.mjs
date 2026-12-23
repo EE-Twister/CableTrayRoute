@@ -80,19 +80,22 @@ function isAluminum(material) {
 
 /**
  * Classify a conduit description into the Table 9 raceway column.
- * Steel / iron / rigid metal / IMC / EMT are magnetic ('steel'); aluminum
- * conduit has its own resistance column ('aluminum'); PVC, fiberglass and
- * anything unrecognised use the PVC column ('pvc').
+ * Steel and iron conduit are magnetic ('steel'): RMC (also sold as RGS and GRC, galvanized rigid), IMC, EMT and,
+ * where nothing says aluminum, flexible metal conduit (FMC, LFMC). Aluminum conduit has its own resistance
+ * column ('aluminum'). PVC, ENT, LFNC, fiberglass and other nonmetallic conduit use the PVC column ('pvc'),
+ * also when they are called rigid. A PVC coating doesn't change the steel under it.
  *
  * @param {string} conduit
- * @returns {'pvc'|'aluminum'|'steel'}
+ * @param {string} [unrecognised] what to answer for a blank or unknown description
+ * @returns {any} 'pvc', 'aluminum' or 'steel', or `unrecognised`
  */
-export function table9ConduitType(conduit) {
+export function table9ConduitType(conduit, unrecognised = 'pvc') {
   const text = String(conduit || '');
-  if (/alumin(?:um|ium)/i.test(text)) return 'aluminum';
+  if (/alumin(?:um|ium)|\bal(?:um)?\b/i.test(text)) return 'aluminum';
   if (/non[- ]?magnetic/i.test(text)) return 'pvc';
-  if (/steel|iron|rigid|rmc|imc|emt|grc|magnetic/i.test(text)) return 'steel';
-  return 'pvc';
+  if (/pvc|non[- ]?metallic|fib(?:er|re)[- ]?glass|\b(?:ent|lfnc|rtrc|hdpe|frp)\b/i.test(text) && !/coated/i.test(text)) return 'pvc';
+  if (/steel|iron|galvani[sz]ed|rigid|rmc|rgs|grc|grs|imc|emt|\bl?fmc\b|metal|magnetic/i.test(text)) return 'steel';
+  return unrecognised;
 }
 
 /**

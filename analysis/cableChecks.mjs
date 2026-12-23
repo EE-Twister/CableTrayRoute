@@ -30,13 +30,13 @@ function insulationRating(cable) {
 
 /**
  * @param {any[]} cables
- * @param {{ loads?: any[], equipment?: any[], loadFlow?: any, limits?: any, conduitIds?: any }} [project] `conduitIds` as collectRacewayOptions() gives them
+ * @param {{ loads?: any[], equipment?: any[], loadFlow?: any, limits?: any, conduitIds?: any, raceways?: { trays?: any[], conduits?: any[], ductbanks?: any[] } }} [project] `conduitIds` as collectRacewayOptions() gives them
  * @returns {CheckedCable[]}
  */
-export function checkCables(cables, { loads = [], equipment = [], loadFlow = null, limits, conduitIds } = {}) {
+export function checkCables(cables, { loads = [], equipment = [], loadFlow = null, limits, conduitIds, raceways } = {}) {
   const rows = Array.isArray(cables) ? cables : [];
   const resolved = resolveCableStudyInputs(rows, loads, loadFlow);
-  const drops = runVoltageDropStudy(rows, { loads, loadFlow, limits }).results;
+  const drops = runVoltageDropStudy(rows, { loads, loadFlow, limits, raceways }).results;
   const countConductors = conduitIds ? createConduitConductorCounter(rows, conduitIds) : null;
   const motorTags = collectMotorTags([...loads, ...equipment]);
   return rows.map((cable, index) => {

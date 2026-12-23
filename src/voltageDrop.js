@@ -17,8 +17,9 @@ import { createCalculationResult } from "../analysis/resultContract.mjs";
  *   - R and X are taken from NEC Chapter 9, Table 9 (AC resistance and reactance
  *     at 75 °C, 60 Hz, three single conductors in conduit) when the conductor
  *     size is listed. Conduit material selects the reactance/resistance column:
- *     steel/IMC/RMC/EMT are treated as magnetic; PVC/aluminum as non-magnetic
- *     (default when `cable.conduit_material` is not given).
+ *     steel, aluminum or PVC conduit (PVC when `cable.conduit_material` is not
+ *     given). Callers fill it from the conduit the cable is assigned to, with
+ *     withRacewayMaterial() of analysis/cableRacewayMaterial.mjs.
  *   - When the size is not in Table 9, R falls back to the DC resistance
  *     temperature-corrected to `cable.insulation_rating` (or 75 °C), and X = 0.
  *   - Load power factor comes from `cable.power_factor`; when absent it defaults
@@ -111,7 +112,7 @@ export function calculateVoltageDropResult(cable = {}, length = 0, phase = 3) {
       units: '%',
       validity: Number.isFinite(value) ? 'evaluated' : 'unevaluated',
       inputSources: { cable: 'Cable Schedule', impedance: describeVoltageDropBasis(cable) },
-      assumptions: { phaseCount, parallelCount, powerFactor: cable.power_factor ?? 0.9, conduitMaterial: cable.conduit_material ?? cable.raceway_material ?? cable.conduit_type ?? null, impedanceOverride: cable.impedance_per_1000ft ?? cable.impedance ?? null, temperatureRating: cable.insulation_rating ?? 75 },
+      assumptions: { phaseCount, parallelCount, powerFactor: cable.power_factor ?? 0.9, conduitMaterial: cable.conduit_material ?? cable.raceway_material ?? cable.conduit_type ?? null, ...(cable._racewayMaterial ? { conduitColumn: cable._racewayMaterial.text } : {}), impedanceOverride: cable.impedance_per_1000ft ?? cable.impedance ?? null, temperatureRating: cable.insulation_rating ?? 75 },
       modelLimits: { model: 'screening voltage drop' },
       warnings,
       inputs: { cable: { ...cable, power_factor: cable.power_factor ?? 0.9, parallel_count: parallelCount, conduit_material: cable.conduit_material ?? cable.raceway_material ?? cable.conduit_type ?? null, impedance_per_1000ft: cable.impedance_per_1000ft ?? cable.impedance ?? null }, length, phase: phaseCount },
@@ -133,7 +134,8 @@ export function describeVoltageDropBasis(cable = {}) {
     return 'Unsupported conductor size (voltage drop not evaluated)';
   }
   if (table9Impedance(cable.conductor_size, cable.conductor_material, cable.conduit_material || cable.raceway_material || cable.conduit_type)) {
-    return 'NEC Ch. 9 Table 9 AC resistance and reactance (load power factor applied)';
+    const column = cable._racewayMaterial?.text;
+    return `NEC Ch. 9 Table 9 AC resistance and reactance (load power factor applied)${column ? `; ${column}` : ''}`;
   }
   const temperature = parseFloat(cable.insulation_rating) || 75;
   const dc = ampacity.dcResistance(cable.conductor_size, cable.conductor_material, temperature);

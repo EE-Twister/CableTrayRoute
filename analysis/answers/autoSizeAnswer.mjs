@@ -80,11 +80,20 @@ export function describeMotorSize(result) {
 export function describeTransformerSize(result) {
   if (!result || result.error || !result.xfmrKva) return null;
   const wires = result.secondaryConductorSize ? conductorWords(result.secondaryConductorSets || 1, result.secondaryConductorSize, 'copper') : '';
+  const transformer = aOrAn(withUnit(Number(result.xfmrKva), 'kVA'));
+  const secondary = aOrAn(withUnit(numberOrNull(result.secondaryOcpdRating), 'A'));
+  const medium = result.protectionTable === '450.3(A)';
+  const devicesKnown = Boolean(result.primaryOcpdFactor);
+  const noWires = !devicesKnown ? 'Its breakers aren’t sized: NEC Table 450.3(A) stops at an impedance of 10%.'
+    : result.mediumVoltageSecondary ? 'The secondary needs medium-voltage cable, which isn’t sized here.'
+      : 'The secondary current is above the largest standard breaker, so its conductors aren’t sized here.';
   return {
-    headline: `Use ${aOrAn(withUnit(Number(result.xfmrKva), 'kVA'))} transformer with ${aOrAn(withUnit(numberOrNull(result.primaryOcpdRating), 'A'))} primary and ${aOrAn(withUnit(numberOrNull(result.secondaryOcpdRating), 'A'))} secondary breaker.`,
+    headline: !devicesKnown ? `Use ${transformer} transformer.`
+      : medium ? `Use ${transformer} transformer with a primary breaker of at most ${withUnit(numberOrNull(result.primaryOcpdRating), 'A')} and ${secondary} secondary breaker.`
+        : `Use ${transformer} transformer with ${aOrAn(withUnit(numberOrNull(result.primaryOcpdRating), 'A'))} primary and ${secondary} secondary breaker.`,
     label: 'Sized',
     measures: [{ label: 'Load', value: Number(result.loadKva), unit: 'kVA', max: Number(result.xfmrKva), limitName: 'transformer', warnAt: 1 }],
-    meaning: `${withUnit((Number(result.loadKva) / Number(result.xfmrKva)) * 100, '%', 0)} of the transformer is used. ${wires ? `The secondary needs ${wires} conductors.` : 'The secondary current is above the largest standard breaker, so its conductors aren’t sized here.'}`,
+    meaning: `${withUnit((Number(result.loadKva) / Number(result.xfmrKva)) * 100, '%', 0)} of the transformer is used. ${wires ? `The secondary needs ${wires} conductors.` : noWires}${medium && devicesKnown ? ` The primary is above 1000 V, so NEC Table 450.3(A) counts: a breaker up to ${result.primaryOcpdFactor}, or a fuse up to ${withUnit(numberOrNull(result.primaryFuseRating), 'A')} (${result.primaryFuseFactor}), in any location.${result.impedanceAssumed ? ' Enter the impedance: at 6% or less the breaker may be up to 600%.' : ''}` : ''}`,
     next: [{ label: 'Check the fault current at the secondary', href: 'shortCircuit.html' }],
     notes: ['The secondary conductors have a length limit (NEC 240.21(C)). It depends on where they run.', NOT_IN_IT],
   };

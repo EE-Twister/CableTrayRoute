@@ -145,7 +145,8 @@ function buildSummaryList(summary, lossContext = {}) {
     const unserved = data.unservedLoadKW || data.unservedLoadKVAR
       ? `, Not served ${formatNumber(data.unservedLoadKW, 1, '0.0')} kW / ${formatNumber(data.unservedLoadKVAR, 1, '0.0')} kvar`
       : '';
-    html += `<li><strong>${escapeHtml(label)}</strong>: Load ${loadKw} kW / ${loadKvar} kvar${unserved}, Generation ${genKw} kW / ${genKvar} kvar, Loss ${loss.text} kW / ${lossKvar} kvar</li>`;
+    const shunts = data.totalShuntKVAR ? `, Capacitors and reactors ${formatNumber(data.totalShuntKVAR, 1, '0.0')} kvar` : '';
+    html += `<li><strong>${escapeHtml(label)}</strong>: Load ${loadKw} kW / ${loadKvar} kvar${unserved}${shunts}, Generation ${genKw} kW / ${genKvar} kvar, Loss ${loss.text} kW / ${lossKvar} kvar</li>`;
   });
   html += '</ul><p class="field-hint">Load here is what the loads draw from the network. For a motor that is more than its kW in the Load List, which is what the shaft delivers, because the motor has losses.</p>';
   if (lossWarnings.length) {

@@ -52,7 +52,7 @@ import {
   resolveCableTemperatureRating
 } from '../ductbank-route/thermalPrimitives.js';
 import { createDuctbankAmpacityModel } from '../ductbank-route/ampacityModel.js';
-import { solveFiniteAmpacities } from '../ductbank-route/finiteAmpacity.mjs';
+import { solveBankRatings } from '../ductbank-route/finiteAmpacity.mjs';
 import { fillRouteLoads, withKnownLoads } from '../ductbank-route/cableLoads.mjs';
 import { fitDrawing, overText, setAssumedValues, showDuctbankResult, showHeatScale, showScheduleDifferences } from '../ductbank-route/resultView.mjs';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
@@ -293,7 +293,7 @@ function runNeherMcGrathTests(){
 
 const CTR_VERSION='1.0.0';
 // Raise with thermalWorker.js. A browser that keeps the old worker would ignore what this page now sends it.
-const THERMAL_WORKER_URL='thermalWorker.js?v=2';
+const THERMAL_WORKER_URL='thermalWorker.js?v=3';
 runNeherMcGrathTests();
 
 function conduitSizeOptions(type){
@@ -1360,6 +1360,9 @@ function ampacityDetails(cable,params,count=1,total=0){
  return ductbankAmpacityModel.ampacityDetails(cable,params,count,total);
 }
 
+// The bank a cable shares its heat with. `cables` must be the list the rated cable comes from.
+const inBank=(params,cables)=>({...params,bank:{conduits:getAllConduits(),cables}});
+
 function cableHeatLoss(cable,current=finiteNumber(cable?.est_load,0),rating=cableTemperatureRating(cable)){
  return ductbankAmpacityModel.cableHeatLoss(cable,current,rating);
 }
@@ -1410,7 +1413,8 @@ function updateAmpacityReport(scroll=false){
  const countMap={};
  cables.forEach(c=>{countMap[c.conduit_id]=(countMap[c.conduit_id]||0)+1;});
  const known=value=>Number.isFinite(parseFloat(value))?parseFloat(value):null;
- const terms=new Map(cables.map(c=>[c.tag,ampacityDetails(c,params,countMap[c.conduit_id],total)]));
+ const bankParams=inBank(params,cables);
+ const terms=new Map(cables.map(c=>[c.tag,ampacityDetails(c,bankParams,countMap[c.conduit_id],total)]));
  const checked=showDuctbankResult(cables.map(c=>{
   const d=terms.get(c.tag);
   return {tag:c.tag,conduit:c.conduit_id,load:known(c.est_load),screening:known(reportNumber(d.ampacity,0)),finite:known(window.finiteAmpacity?.[c.tag]),
@@ -2724,8 +2728,8 @@ const params={
   solverReferenceHeight:Math.max(360,height-(drawingContext.showContext ? Math.max(0,drawingContext.skyHeight+drawingContext.soilPad+drawingContext.bottomSoilPx-DUCTBANK_DRAWING_MARGIN) : 0))
  };
 
- // The temperatures are one solve; the ratings are one more for each conduit with cables.
- const share=1/(1+new Set(cables.map(c=>c.conduit_id)).size);
+ // The temperatures are one solve; the ratings are one more for each conduit with cables, and one for the unloaded bank.
+ const share=1/(2+new Set(cables.map(c=>c.conduit_id)).size);
  showProgress(0,'Solving temperatures at the entered loads');
  const result=await solveDuctbankTemperaturesWorker(conduits,cables,params,(it,max)=>
   showProgress(Math.round(it/max*share*100),`Solving temperatures at the entered loads (${it} sweeps)`));
@@ -2749,14 +2753,12 @@ if(heatVisible) drawHeatMap(grid,conduitTemps,conduits,ambientRes);
  window.finiteAmpacity = {};
  window.cableOverLimit = {};
  window.cableThermalTemps = {};
- const ampacities=await solveFiniteAmpacities({
-  cables,
-  present:result,
+ const ampacities=await solveBankRatings({
+  cables,present:result,
   solve:heated=>solveDuctbankTemperaturesWorker(conduits,heated,params),
-  heatLoss:cableHeatLoss,
-  selfResistance:cableSelfThermalResistance,
-  rating:cableTemperatureRating,
-  onProgress:(done,count)=>showProgress(Math.round((share+(1-share)*done/Math.max(1,count))*100),`Rating cables: conduit ${done} of ${count} done`)
+  heatLoss:cableHeatLoss,selfResistance:cableSelfThermalResistance,
+  load:c=>finiteNumber(c.est_load,0),conductorTemperature:cableConductorTemperature,rating:cableTemperatureRating,
+  onProgress:(done,count)=>showProgress(Math.round((share+(1-2*share)*done/Math.max(1,count))*100),`Rating cables: conduit ${done} of ${count} done`)
  });
  cables.forEach((c,index)=>{
   const amp=ampacities[index];
@@ -3327,7 +3329,7 @@ function formatDuctbankAmpacity(value){
 
 function collectDuctbankAmpacityOverEntries(context){
  if(!context.ampacityCables.size) return [];
- const params=currentDuctbankAmpacityParams();
+ const params=inBank(currentDuctbankAmpacityParams(),context.cables);
  const total=context.cables.length;
  const countMap={};
  context.cables.forEach(cable=>{countMap[cable.conduit_id]=(countMap[cable.conduit_id]||0)+1;});

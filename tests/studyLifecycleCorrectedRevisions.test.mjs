@@ -70,6 +70,24 @@ const secondHalf = {
   iec60287: 'iec60287-calculation-v3',
   cableThermalEnvironment: 'cable-thermal-environment-calculation-v2',
 };
+// Corrected again after the studies were run against published worked examples.
+const publishedExamples = {
+  shortCircuit: 'short-circuit-calculation-v5',
+  iec60909: 'iec60909-calculation-v4',
+  duty: 'duty-calculation-v5',
+  arcFlash: 'arc-flash-calculation-v5',
+  harmonicNetwork: 'harmonic-network-calculation-v5',
+  voltageStability: 'voltage-stability-calculation-v4',
+  voltageDropStudy: 'voltage-drop-calculation-v4',
+  frequencyScan: 'frequency-scan-calculation-v3',
+  loadFlow: 'load-flow-calculation-v9',
+  contingency: 'contingency-calculation-v9',
+  probabilisticLoadFlow: 'probabilisticLoadFlow-calculation-v9',
+  quasiDynamic: 'quasiDynamic-calculation-v9',
+  transformerTapOptimization: 'transformer-tap-calculation-v8',
+  iec60287: 'iec60287-calculation-v4',
+  cableThermalEnvironment: 'cable-thermal-environment-calculation-v3',
+};
 const base = {
   projectSnapshot: { projectMeta: { projectId: 'p1' }, oneLine: { sheets: [] } },
   projectIdentity: { projectId: 'p1', projectName: 'P1' },
@@ -103,6 +121,15 @@ for (const [studyKey, calculationRevision] of Object.entries(closeout)) {
 
 for (const [studyKey, calculationRevision] of Object.entries(secondHalf)) {
   test(`${studyKey} results from before the second half of the UI and UX review read as out of date`, () => {
+    const current = captureStudyRunContext(studyKey, base);
+    const before = captureStudyRunContext(studyKey, { ...base, calculationRevision });
+    const old = assessStudyResult(studyKey, result, buildStudyProvenance(studyKey, result, before), current);
+    assert.ok(old.reasons.includes('calculation_revision_changed'));
+  });
+}
+
+for (const [studyKey, calculationRevision] of Object.entries(publishedExamples)) {
+  test(`${studyKey} results from before the check against published examples read as out of date`, () => {
     const current = captureStudyRunContext(studyKey, base);
     const before = captureStudyRunContext(studyKey, { ...base, calculationRevision });
     const old = assessStudyResult(studyKey, result, buildStudyProvenance(studyKey, result, before), current);

@@ -273,7 +273,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let result;
     try {
-      result = calcAmpacity(inputs);
+      result = calcAmpacity({ ...inputs, voltageClass: voltageClassSel.value });
       const snapshot = createStudyInputSnapshot('iec60287', inputs, projectInputModel?.bindings || {}, projectOverrides);
       snapshot.scopeValue = selectedScopeValue;
       result = withStudyProvenance({ ...result, loadCurrentA: inputs.loadCurrentA, inputs: { ...inputs, voltageClass: voltageClassSel.value } }, snapshot);

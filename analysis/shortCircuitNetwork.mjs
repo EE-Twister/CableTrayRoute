@@ -25,13 +25,14 @@ export const SLOTS = 4;
 export const portOrDefault = (port, fallback) => (port === undefined || port === null || !Number.isFinite(Number(port)) ? fallback : Number(port));
 const TINY_PU = 1e-12;
 const NO_IMPEDANCE_PU = 1e-9;
-/** Rounding, not an off-nominal ratio. */
-const RATIO_TOLERANCE = 1e-9;
+/** A ratio closer to one than this is rounding in the entered voltages, not an off-nominal ratio. */
+export const RATIO_TOLERANCE = 1e-6;
 /**
- * A winding or source this many times above or below the voltage it is wired to is a wrong entry, not a
+ * A winding or source further than this above or below the voltage it is wired to is a wrong entry, not a
  * tap or a rating a class away (120 on 110 kV, 13.2 on 13.8 kV, 480 on 400 V). No standard sets the number.
  */
-export const MAX_VOLTAGE_RATIO = 1.2;
+export const MAX_RATING_MISMATCH = 0.2;
+export const MAX_VOLTAGE_RATIO = 1 + MAX_RATING_MISMATCH;
 
 /**
  * @typedef {{ r: number, x: number }} Impedance

@@ -6,6 +6,8 @@
 // shows. Nothing here touches the DOM or project storage; oneline.js adds
 // the components and connections.
 
+import { drawnLoadPower } from '../../analysis/loadPower.mjs';
+
 /**
  * @typedef {Record<string, any>} ScheduleRecord
  * @typedef {Record<string, any>} DiagramComponent
@@ -200,6 +202,40 @@ export function loadUpstreamReference(record) {
 }
 
 /**
+ * Put the size of a Load List row on its symbol, in place of the 150 hp or 300 kW the library gives every new load:
+ * the load record that load flow reads, and the ratings the symbol's own fields work that record out from.
+ *
+ * @param {DiagramComponent} comp
+ * @param {ScheduleRecord} record
+ */
+function applyLoadPower(comp, record) {
+  const power = drawnLoadPower(record);
+  /** @param {string} key @param {any} value */
+  const setRating = (key, value) => {
+    const inProps = Object.prototype.hasOwnProperty.call(comp.props, key);
+    if (inProps) comp.props[key] = value;
+    if (inProps || Object.prototype.hasOwnProperty.call(comp, key)) comp[key] = value;
+  };
+  const load = power ? { ...power.load } : { kw: '', kvar: '' };
+  comp.load = load;
+  if (comp.props.load) comp.props.load = { ...load };
+  setRating('watts', power ? Number((power.load.kw * 1000).toFixed(3)) : '');
+  setRating('kva', power ? Number(Math.hypot(power.load.kw, power.load.kvar).toFixed(3)) : '');
+  setRating('hp', power?.hp ?? '');
+  setRating('rated_hp', power?.hp ?? '');
+  setRating('rated_kw', power ? Number((power.load.kw * (power.efficiency ?? 1)).toFixed(3)) : '');
+  if (!power) return;
+  setRating('pf', power.powerFactor);
+  setRating('full_load_pf', power.powerFactor);
+  ['efficiency', 'full_load_efficiency_pct'].forEach(key => {
+    // Where the row has none, its kW counts as the electrical input, as in the Load List. The 95 % of the library
+    // would make the property dialog work out another kW.
+    if (power.efficiency !== null) setRating(key, Number((power.efficiency * 100).toFixed(2)));
+    else [comp, comp.props].forEach(holder => { delete holder[key]; });
+  });
+}
+
+/**
  * Copy a schedule record's identity and nameplate fields onto a generated
  * component (keeping values the component already has), mark it as a
  * generated assumption, and return the id to link it to the schedule.
@@ -235,6 +271,7 @@ export function applyScheduleRecordFields(comp, record, linkKey, { normalizeTagV
   if (linkKey === 'load') {
     comp.kw = comp.kw || record.kw || record.load_kw || '';
     comp.source = comp.source || record.source || record.panelId || '';
+    applyLoadPower(comp, record);
   }
   return record.id || record.tag || record.ref || tag;
 }

@@ -142,22 +142,61 @@ export function createDuctbankAmpacityModel({
     return 1.87 / (1 + 0.1 * (0.312 + 0.0037 * thetaM) * bundle);
   }
 
+  // The cover runs to the top of the envelope, where a conduit's y is 0, so its centre is one radius below its own top.
+  const conduitCenterDepth = (conduit, params) => (
+    ((params.ductbankDepth || 0) + Math.max(0, finiteNumber(conduit?.y, 0))) * 0.0254 + conduitEquivalentDiameterMeters(conduit) / 2
+  );
+
+  // No upper clamp: dry sand and rock backfill exceed 150 C-cm/W, and capping the
+  // entered value would silently understate the temperature rise.
+  const soilResistivityKmW = params => Math.max(20, params.soilResistivity || 90) / 100;
+
   function calcRcaComponents(cable, params, count = 1) {
     const { Rcond, Rins } = conductorThermalResistance(cable);
     const conduit = findConduit(cable.conduit_id) || {};
+    const sharing = (params.bank?.cables || []).filter(other => sameConduit(other, cable));
     const Rduct = getDuctThermalResistance(conduit, params);
-    const Rgap = ductAirGapResistance(conduit, Array.from({ length: Math.max(1, count) }, () => cable));
-    // No upper clamp: dry sand and rock backfill exceed 150 C-cm/W, and capping the
-    // entered value would silently understate the temperature rise.
-    const soilResistivity = Math.max(20, params.soilResistivity || 90) / 100;
-    const burialDepth = (params.ductbankDepth || 0) * 0.0254;
+    const Rgap = ductAirGapResistance(conduit, sharing.length ? sharing : Array.from({ length: Math.max(1, count) }, () => cable));
     const conduitDiameter = conduitEquivalentDiameterMeters(conduit);
-    const Rsoil = burialDepth > 0 && conduitDiameter > 0
-      ? (soilResistivity / (2 * Math.PI)) * Math.log(4 * burialDepth / conduitDiameter)
+    const Rsoil = conduitDiameter > 0
+      ? (soilResistivityKmW(params) / (2 * Math.PI)) * Math.log(4 * conduitCenterDepth(conduit, params) / conduitDiameter)
       : 0;
     return { Rcond, Rins, Rduct, Rgap, Rsoil, Rca: Rcond + Rins + Rduct + Rgap + Rsoil };
   }
 
+  const sameConduit = (one, other) => normalizeConduitId(one?.conduit_id) === normalizeConduitId(other?.conduit_id);
+
+  /**
+   * Temperature rise (K) that the other cables of the bank give this one at their entered loads. Those in its own
+   * conduit share the gap, the wall and the soil. Those in other conduits add ρ/2π · ln(d'/d) for each W/m, with d the
+   * distance to them and d' to their image above grade: the image method of Neher and McGrath and of IEC 60287-2-1.
+   */
+  function heatFromOthers(cable, params, components) {
+    const { conduits = [], cables = [] } = params.bank || {};
+    const place = id => conduits.find(conduit => sameConduit(conduit, { conduit_id: id }));
+    const center = conduit => ({
+      x: finiteNumber(conduit?.x, 0) * 0.0254 + conduitEquivalentDiameterMeters(conduit) / 2, y: conduitCenterDepth(conduit, params)
+    });
+    const own = center(place(cable.conduit_id) || findConduit(cable.conduit_id));
+    const shared = components.Rduct + components.Rgap + components.Rsoil;
+    return cables.filter(other => other !== cable).reduce((rise, other) => {
+      const loss = cableHeatLoss(other);
+      if (!(loss > 0)) return rise;
+      if (sameConduit(other, cable)) return rise + loss * shared;
+      const conduit = place(other.conduit_id);
+      if (!conduit) return rise;
+      const at = center(conduit);
+      const distance = Math.hypot(at.x - own.x, at.y - own.y);
+      if (!(distance > 0)) return rise + loss * shared;
+      return rise + loss * (soilResistivityKmW(params) / (2 * Math.PI)) * Math.log(Math.hypot(at.x - own.x, at.y + own.y) / distance);
+    }, 0);
+  }
+
+  /**
+   * Quick rating of one cable. With `params.bank` ({ conduits, cables }) it counts the heat of the other cables, and is
+   * the current at the cable's limit when every load of the bank changes in the same proportion. Without it the cable
+   * is alone. A cable with no load of its own is rated while the others keep theirs.
+   */
   function ampacityDetails(cable, params, count = 1) {
     const areaCircularMils = sizeToArea(cable.conductor_size);
     if (!areaCircularMils) return { ampacity: Number.NaN, problem: conductorProblem(cable) };
@@ -169,26 +208,26 @@ export function createDuctbankAmpacityModel({
     const ambient = Math.max(Number.isFinite(params.earthTemp) ? params.earthTemp : 20, Number.isNaN(Number(params.airTemp)) ? -Infinity : params.airTemp);
     const temperatureMargin = rating - (ambient + deltaTd);
     const conductorFactor = cableCurrentCarryingConductors(cable);
-    const ampacity = temperatureMargin <= 0 || !Number.isFinite(Rdc) || Rdc <= 0 || !Number.isFinite(components.Rca) || components.Rca <= 0
-      ? 0
-      : Math.sqrt(temperatureMargin / (Rdc * (1 + Yc) * components.Rca * conductorFactor));
     // The reported raceway resistance is the duct wall plus the cable-to-duct air gap.
-    return { Rdc, Yc, deltaTd, ...components, Rduct: components.Rduct + components.Rgap, ampacity, rating, conductorFactor };
+    const terms = { Rdc, Yc, deltaTd, ...components, Rduct: components.Rduct + components.Rgap, Rother: 0, rating, conductorFactor };
+    const lossPerAmpSquared = Rdc * (1 + Yc) * conductorFactor;
+    if (temperatureMargin <= 0 || !(lossPerAmpSquared > 0) || !Number.isFinite(components.Rca) || components.Rca <= 0) return { ...terms, ampacity: 0 };
+    const ownLoss = cableHeatLoss(cable);
+    const riseFromOthers = heatFromOthers(cable, params, components);
+    if (ownLoss > 0) {
+      const Rother = riseFromOthers / ownLoss;
+      return { ...terms, Rother, ampacity: Math.sqrt(temperatureMargin / (lossPerAmpSquared * (components.Rca + Rother))) };
+    }
+    if (!riseFromOthers && (params.bank?.cables?.length || 0) > 1) {
+      return { ...terms, ampacity: Number.NaN, problem: 'No cable in the bank has a load, so its heat is not known. Enter the loads.' };
+    }
+    return { ...terms, ampacity: Math.sqrt(Math.max(0, temperatureMargin - riseFromOthers) / (lossPerAmpSquared * components.Rca)) };
   }
 
+  /** The ampacity alone, see ampacityDetails(). */
   function estimateAmpacity(cable, params, count = 1) {
-    const rating = getCableTemperatureRating(cable);
-    const resistance = dcResistance(cable.conductor_size, cable.conductor_material, rating);
-    const skinEffectFactor = skinEffect(cable.conductor_size);
-    const dielectricTemperatureRise = dielectricRise(cable.voltage_rating);
-    const components = calcRcaComponents(cable, params, count);
-    const thermalResistance = components.Rcond + components.Rins + components.Rduct + components.Rgap + components.Rsoil;
-    if (!Number.isFinite(thermalResistance) || thermalResistance <= 0) return { ampacity: Number.NaN };
-    const ambient = Math.max(Number.isFinite(params.earthTemp) ? params.earthTemp : 20, Number.isNaN(Number(params.airTemp)) ? -Infinity : params.airTemp);
-    const temperatureMargin = rating - (ambient + dielectricTemperatureRise);
-    if (temperatureMargin <= 0 || !Number.isFinite(resistance) || resistance <= 0) return { ampacity: 0 };
-    const conductorFactor = cableCurrentCarryingConductors(cable);
-    return { ampacity: Math.sqrt(temperatureMargin / (resistance * (1 + skinEffectFactor) * thermalResistance * conductorFactor)) };
+    const { ampacity } = ampacityDetails(cable, params, count);
+    return { ampacity };
   }
 
   function cableHeatLoss(cable, current = finiteNumber(cable?.est_load, 0), rating = getCableTemperatureRating(cable)) {

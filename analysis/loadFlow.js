@@ -4,6 +4,7 @@ import { isFiniteNumber } from '../utils/finiteNumber.mjs';
 import { buildLoadFlowModel, cloneData, isBusComponent, isIBRDevice, deriveIBRProfile } from './loadFlowModel.js';
 import { ibrPQCapability } from './ibrModeling.mjs';
 import { contractIdealCableTies, getIdealCableTieCurrent, recoverIdealCableTieCurrents } from './idealCableTieContraction.mjs';
+import { assignedPhases, phasePowerShare, sharePQ } from './phaseShares.mjs';
 
 const IGNORED_TYPES = new Set(['annotation', 'dimension']);
 const MIN_COMPLEX_MAG = 1e-12;
@@ -152,6 +153,14 @@ function nodeFields(bus) {
   return bus.internalNode ? { internalNode: true, ...(bus.terminalOf ? { terminalOf: bus.terminalOf } : {}) } : {};
 }
 
+/** The largest mismatch a solved network may have, in per unit of the base power. */
+const MISMATCH_TOLERANCE_PU = 1e-6;
+/**
+ * What Newton-Raphson aims for, in kW. On the default 100 MVA base 1e-6 pu is 0.1 kW, so a network of 95 W loads
+ * passed at its flat start, with no load on it.
+ */
+const MISMATCH_TARGET_KW = 1e-4;
+
 /** Basic complex number helpers used by the load-flow solver */
 function toComplex(re = 0, im = 0) {
   return { re, im };
@@ -296,8 +305,7 @@ function buildRadialSweepModel(buses, baseMVA) {
   if (buses.some(bus => {
     const type = String(bus.type || '').toUpperCase();
     return !['SLACK', 'PQ'].includes(type)
-      || bus.ibrProfile?.voltVarEnabled
-      || hasNonZeroShunt(bus.shunt);
+      || bus.ibrProfile?.voltVarEnabled;
   })) return null;
 
   const indexById = new Map(buses.map((bus, index) => [bus.id, index]));
@@ -308,14 +316,16 @@ function buildRadialSweepModel(buses, baseMVA) {
       const to = indexById.get(conn?.target);
       if (to === undefined || to === from) continue;
       const tapMagnitude = Number(conn.tap?.ratio ?? conn.tap ?? 1);
-      const tapAngle = Number(conn.tap?.angle ?? 0);
-      if (!Number.isFinite(tapMagnitude)
-        || Math.abs(tapMagnitude - 1) > 1e-12
-        || Math.abs(tapAngle) > 1e-12
+      const tapAngle = Number(conn.tap?.angle ?? 0) * Math.PI / 180;
+      if (!(tapMagnitude > 0)
+        || !Number.isFinite(tapMagnitude)
+        || !Number.isFinite(tapAngle)
         || hasNonZeroShunt(conn.shunt?.from)
         || hasNonZeroShunt(conn.shunt?.to)) return null;
       const impedance = toPerUnitZ(conn.impedance || { r: 0, x: 0 }, bus.baseKV, baseMVA);
       if (impedance.re * impedance.re + impedance.im * impedance.im < MIN_COMPLEX_MAG) return null;
+      const tap = toComplex(tapMagnitude * Math.cos(tapAngle), tapMagnitude * Math.sin(tapAngle));
+      const plain = Math.abs(tapMagnitude - 1) <= 1e-12 && Math.abs(tapAngle) <= 1e-12;
       const low = Math.min(from, to);
       const high = Math.max(from, to);
       const key = `${low}:${high}`;
@@ -327,26 +337,29 @@ function buildRadialSweepModel(buses, baseMVA) {
           : true;
         const sameImpedance = Math.abs(existing.impedance.re - impedance.re) < 1e-12
           && Math.abs(existing.impedance.im - impedance.im) < 1e-12;
-        if (!sameComponent || !sameImpedance) return null;
+        if (!sameComponent || !sameImpedance || !plain || existing.tap) return null;
         continue;
       }
       edges.set(key, {
         from,
         to,
         impedance,
+        tap: plain ? null : tap,
         componentId: conn.componentId || conn.id || null
       });
     }
   }
   if (edges.size !== buses.length - 1) return null;
 
-  const adjacency = Array.from({ length: buses.length }, () => /** @type {Array<{index: number, impedance: any}>} */ ([]));
+  const adjacency = Array.from({ length: buses.length }, () => /** @type {Array<{index: number, impedance: any, tap: any, tapAtParent: boolean}>} */ ([]));
   edges.forEach(edge => {
-    adjacency[edge.from].push({ index: edge.to, impedance: edge.impedance });
-    adjacency[edge.to].push({ index: edge.from, impedance: edge.impedance });
+    adjacency[edge.from].push({ index: edge.to, impedance: edge.impedance, tap: edge.tap, tapAtParent: true });
+    adjacency[edge.to].push({ index: edge.from, impedance: edge.impedance, tap: edge.tap, tapAtParent: false });
   });
   const parent = new Array(buses.length).fill(-1);
   const parentImpedance = new Array(buses.length).fill(null);
+  /** The tap of the branch to the parent, and whether its winding is at the parent's end. @type {Array<{tap: any, tapAtParent: boolean} | null>} */
+  const parentTap = new Array(buses.length).fill(null);
   const order = [slack[0]];
   parent[slack[0]] = slack[0];
   for (let cursor = 0; cursor < order.length; cursor++) {
@@ -355,11 +368,24 @@ function buildRadialSweepModel(buses, baseMVA) {
       if (parent[neighbor.index] !== -1) continue;
       parent[neighbor.index] = current;
       parentImpedance[neighbor.index] = neighbor.impedance;
+      parentTap[neighbor.index] = neighbor.tap ? { tap: neighbor.tap, tapAtParent: neighbor.tapAtParent } : null;
       order.push(neighbor.index);
     }
   }
   if (order.length !== buses.length) return null;
-  return { slack: slack[0], parent, parentImpedance, order };
+  const shunt = buses.map(bus => (hasNonZeroShunt(bus.shunt) ? toPerUnitY(bus.shunt, bus.baseKV, baseMVA) : null));
+  return { slack: slack[0], parent, parentImpedance, parentTap, shunt, order };
+}
+
+/** What the parent supplies for the current a child takes: a tap t at the parent's end divides it by t*, one at the child's multiplies it. */
+function currentAtParent(link, current) {
+  if (!link) return current;
+  return link.tapAtParent ? div(current, conj(link.tap)) : current;
+}
+
+/** Current through the branch impedance for the current a child takes. */
+function currentInBranch(link, current) {
+  return link && !link.tapAtParent ? mul(current, conj(link.tap)) : current;
 }
 
 function solveRadialPQVoltages(buses, powerBaseMVA, Vm, Va, maxIterations, model) {
@@ -381,12 +407,14 @@ function solveRadialPQVoltages(buses, powerBaseMVA, Vm, Va, maxIterations, model
       const safeVoltage = voltage.re * voltage.re + voltage.im * voltage.im > MIN_COMPLEX_MAG
         ? voltage
         : toComplex(1, 0);
-      return conj(div(power, safeVoltage));
+      const drawn = conj(div(power, safeVoltage));
+      return model.shunt[index] ? add(drawn, mul(model.shunt[index], voltage)) : drawn;
     });
     for (let cursor = model.order.length - 1; cursor > 0; cursor--) {
       const index = model.order[cursor];
       const parent = model.parent[index];
-      accumulatedCurrents[parent] = add(accumulatedCurrents[parent], accumulatedCurrents[index]);
+      accumulatedCurrents[index] = currentInBranch(model.parentTap[index], accumulatedCurrents[index]);
+      accumulatedCurrents[parent] = add(accumulatedCurrents[parent], currentAtParent(model.parentTap[index], accumulatedCurrents[index]));
     }
 
     const nextVoltages = new Array(buses.length);
@@ -395,10 +423,10 @@ function solveRadialPQVoltages(buses, powerBaseMVA, Vm, Va, maxIterations, model
     for (let cursor = 1; cursor < model.order.length; cursor++) {
       const index = model.order[cursor];
       const parent = model.parent[index];
-      nextVoltages[index] = sub(
-        nextVoltages[parent],
-        mul(model.parentImpedance[index], accumulatedCurrents[index])
-      );
+      const link = model.parentTap[index];
+      const drop = mul(model.parentImpedance[index], accumulatedCurrents[index]);
+      if (link?.tapAtParent) nextVoltages[index] = sub(div(nextVoltages[parent], link.tap), drop);
+      else nextVoltages[index] = link ? mul(sub(nextVoltages[parent], drop), link.tap) : sub(nextVoltages[parent], drop);
       const change = sub(nextVoltages[index], voltages[index]);
       maxVoltageChange = Math.max(maxVoltageChange, Math.hypot(change.re, change.im));
     }
@@ -427,17 +455,24 @@ function calcRadialPQ(model, Vm, Va) {
   for (let cursor = 1; cursor < model.order.length; cursor++) {
     const child = model.order[cursor];
     const parent = model.parent[child];
-    const current = div(
-      sub(voltages[parent], voltages[child]),
-      model.parentImpedance[child]
-    );
-    const parentPower = mul(voltages[parent], conj(current));
-    const childPower = mul(voltages[child], conj(toComplex(-current.re, -current.im)));
+    const link = model.parentTap[child];
+    const atParent = link?.tapAtParent ? div(voltages[parent], link.tap) : voltages[parent];
+    const atChild = link && !link.tapAtParent ? div(voltages[child], link.tap) : voltages[child];
+    const current = div(sub(atParent, atChild), model.parentImpedance[child]);
+    // An ideal tap passes the power on, so the terminal powers are those at the ends of the impedance.
+    const parentPower = mul(atParent, conj(current));
+    const childPower = mul(atChild, conj(toComplex(-current.re, -current.im)));
     P[parent] += parentPower.re;
     Q[parent] += parentPower.im;
     P[child] += childPower.re;
     Q[child] += childPower.im;
   }
+  voltages.forEach((voltage, index) => {
+    if (!model.shunt[index]) return;
+    const power = mul(voltage, conj(mul(model.shunt[index], voltage)));
+    P[index] += power.re;
+    Q[index] += power.im;
+  });
   return { P, Q };
 }
 
@@ -504,7 +539,6 @@ function solvePhase(buses, baseMVA, options = {}) {
     ? null
     : buildRadialSweepModel(working, baseMVA);
   const maxIter = Math.max(1, requestedIter && requestedIter > 0 ? requestedIter : 20);
-  const tol = 1e-6;
   let iterations = 0;
   let maxMis = 0;
   let converged = false;
@@ -535,15 +569,19 @@ function solvePhase(buses, baseMVA, options = {}) {
       ...PQ.map(index => Math.abs(Qspec[index] - Qcalc[index]))
     ];
     maxMis = mismatch.length ? Math.max(...mismatch) : 0;
-    converged = radialResult.converged && maxMis < tol;
+    converged = radialResult.converged && maxMis < MISMATCH_TOLERANCE_PU;
   } else for (let iter = 0; iter < maxIter; iter++) {
     const { P: Pcalc, Q: Qcalc } = calcPQ(working, Y, Vm, Va);
     const dP = nonSlack.map(i => Pspec[i] - Pcalc[i]);
     const dQ = PQ.map(i => Qspec[i] - Qcalc[i]);
     const mismatch = [...dP, ...dQ];
     const mismatchVals = mismatch.map(v => Math.abs(v));
+    const lastMis = maxMis;
     maxMis = mismatchVals.length ? Math.max(...mismatchVals) : 0;
-    if (maxMis < tol) {
+    // Round-off keeps a large network, or one with ideal ties, from reaching the target. Within the per-unit
+    // tolerance it is solved once a further step no longer helps.
+    const settled = iter === maxIter - 1 || (iter > 0 && maxMis > lastMis / 2);
+    if (maxMis <= MISMATCH_TARGET_KW / (powerBaseMVA * 1000) || (maxMis < MISMATCH_TOLERANCE_PU && settled)) {
       converged = true;
       iterations = iter + 1;
       break;
@@ -716,6 +754,9 @@ function solvePhase(buses, baseMVA, options = {}) {
     return { Pg, Qg };
   });
 
+  /** What the capacitors (positive) and reactors (negative) on a bus give at its solved voltage. */
+  const shuntKvar = outputWorking.map((bus, i) => (hasNonZeroShunt(bus.shunt)
+    ? toPerUnitY(bus.shunt, bus.baseKV, baseMVA).im * outputVm[i] ** 2 * baseKW : 0));
   const busRes = outputWorking.map((b, i) => {
     const angleDeg = outputVa[i] * 180 / Math.PI;
     const voltageKV = b.baseKV * outputVm[i];
@@ -740,7 +781,8 @@ function solvePhase(buses, baseMVA, options = {}) {
       Pd: b.Pd,
       Qd: b.Qd,
       Pg: actualGeneration[i].Pg,
-      Qg: actualGeneration[i].Qg
+      Qg: actualGeneration[i].Qg,
+      ...(shuntKvar[i] ? { shuntKvar: shuntKvar[i] } : {})
     };
   });
 
@@ -924,13 +966,15 @@ function solvePhase(buses, baseMVA, options = {}) {
     };
   }).filter(src => src && (Math.abs(src.Pg) > 1e-6 || Math.abs(src.Qg) > 1e-6 || (src.type || '').toLowerCase() === 'slack'));
 
+  /** @type {Record<string, any>} */
   const summary = {
     totalLoadKW: outputWorking.reduce((sum, bus) => sum + (bus.Pd || 0), 0),
     totalLoadKVAR: outputWorking.reduce((sum, bus) => sum + (bus.Qd || 0), 0),
     totalGenKW: actualGeneration.reduce((sum, gen) => sum + gen.Pg, 0),
     totalGenKVAR: actualGeneration.reduce((sum, gen) => sum + gen.Qg, 0),
     totalLossKW: Number.isFinite(losses.P) ? losses.P : 0,
-    totalLossKVAR: Number.isFinite(losses.Q) ? losses.Q : 0
+    totalLossKVAR: Number.isFinite(losses.Q) ? losses.Q : 0,
+    ...(shuntKvar.some(Boolean) ? { totalShuntKVAR: shuntKvar.reduce((sum, kvar) => sum + kvar, 0) } : {})
   };
 
   const branchConnections = [];
@@ -1297,35 +1341,17 @@ function resolvePhaseRecord(record, phase) {
   return null;
 }
 
-function phaseSetFromValue(value) {
-  const candidates = Array.isArray(value)
-    ? value
-    : typeof value === 'string'
-      ? value.split(/[\s,;/]+/)
-      : [];
-  return [...new Set(candidates
-    .map(candidate => String(candidate || '').trim().toUpperCase())
-    .filter(candidate => ['A', 'B', 'C'].includes(candidate)))];
-}
-
 function explicitAssignedPhases(record) {
   if (!record || typeof record !== 'object') return [];
-  const fromDedicatedField = phaseSetFromValue(
+  const fromDedicatedField = assignedPhases(
     record.phase ?? record.phaseAssignment ?? record.phase_assignment,
   );
   if (fromDedicatedField.length) return fromDedicatedField;
-  return phaseSetFromValue(record.phases);
+  return assignedPhases(record.phases);
 }
 
 function hasExplicitPhaseRecords(record) {
   return ['A', 'B', 'C'].some(phase => resolvePhaseRecord(record, phase) !== null);
-}
-
-function dividedPQ(total, divisor) {
-  return {
-    kw: total.kw / divisor,
-    kvar: total.kvar / divisor,
-  };
 }
 
 function extractPhasePQ(record, phase, balanced) {
@@ -1343,16 +1369,19 @@ function extractPhasePQ(record, phase, balanced) {
   // missing phase is zero; falling back to the aggregate would duplicate it.
   if (hasExplicitPhaseRecords(record)) return { kw: 0, kvar: 0 };
   const total = sumPQ(record);
-  const assigned = explicitAssignedPhases(record);
-  if (assigned.length) {
-    return assigned.includes(phase)
-      ? dividedPQ(total, assigned.length)
-      : { kw: 0, kvar: 0 };
-  }
-  // Ordinary project load records express three-phase totals. In an
-  // unbalanced solve, retain that total by distributing it evenly unless the
-  // model supplies a per-phase record or an explicit phase assignment.
-  return dividedPQ(total, 3);
+  // Ordinary project load records express three-phase totals, which spread evenly over the phases. An explicit
+  // phase assignment puts the total on one phase, or between two.
+  return sharePQ(total, phasePowerShare(explicitAssignedPhases(record), phase));
+}
+
+/**
+ * The shunt of a bus on one phase. Siemens are per phase, so a balanced { g, b } is the same on each. A shunt by
+ * phase has A, B and C, itself or in `phases`; its own `b` is not phase B.
+ */
+function extractPhaseShunt(shunt, phase, balanced) {
+  if (balanced || !shunt) return shunt;
+  const byPhase = [shunt.phases, shunt].find(record => record && ['A', 'B', 'C'].some(key => record[key] !== undefined));
+  return byPhase ? byPhase[phase] : shunt;
 }
 
 /** A bus set as the reference, by its bus type or, in a plain bus list, by its type. */
@@ -1592,7 +1621,7 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
     const buses = solvable.map(c => {
       const loadPQ = extractPhasePQ(c.load, phase, balanced);
       const genPQ = extractPhasePQ(c.generation, phase, balanced);
-      const shunt = balanced ? c.shunt : resolvePhaseRecord(c.shunt, phase);
+      const shunt = extractPhaseShunt(c.shunt, phase, balanced);
       const name = normalizeIdentifier(c.name);
       const label = normalizeIdentifier(c.label);
       const ref = normalizeIdentifier(c.ref);

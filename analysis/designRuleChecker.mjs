@@ -32,6 +32,7 @@ import {
   nextStandardOcpd,
   normalizeConductorMaterial,
   normalizeTemperatureRating,
+  ocpdProtectsAmpacity,
   selectConductorSize,
   smallConductorMaxOcpd,
   tableAmpacity,
@@ -43,6 +44,10 @@ import { getCableAssignedRacewayIds } from './scheduleWorkflow.mjs';
 import { addToGroup } from '../utils/addToGroup.mjs';
 import { awgSizeProblem, conductorMaterialOf, conductorSizeLabel, parseConductorSize } from '../utils/conductorSize.mjs';
 import { collectMotorTags, isMotorCircuitCable } from './motorCircuit.mjs';
+import { createConduitConductorCounter } from './conduitConductorCount.mjs';
+import { calculateInstalledAmpacity } from '../sizing.js';
+import { collectRacewayOptions } from '../src/cable-schedule/optionModel.js';
+import { INSULATION_TEMP_LIMIT } from '../src/cable-schedule/scheduleConfig.js';
 import { cableGroupKey } from './cableGroups.mjs';
 import { checkedCountText, createRuleCoverage, DRC_RULE_STATUS_TEXT, overallCoverage, summarizeRuleCoverage } from './designRuleCoverage.mjs';
 import { evaluateTrayFill, evaluateTrayFillWithCompartments, summarizeTrayFillResult, trayFillTableReference, trayInsideWidthIn, traySlotCount, trayUsableDepthIn } from './trayFill.mjs';
@@ -992,61 +997,117 @@ function checkGrounding(cables, motorTags, track) {
   return findings;
 }
 
+/** Tags of the transformers in the Equipment List, for the conductors on their secondary side. @param {any[]} equipment */
+function collectTransformerTags(equipment) {
+  const isTransformer = item => /transformer|\bxfmr\b/i.test([item?.category, item?.subCategory, item?.type, item?.subtype].join(' '));
+  return new Set((Array.isArray(equipment) ? equipment : []).filter(isTransformer)
+    .flatMap(item => [item.tag, item.ref, item.id].map(value => String(value ?? '').trim().toLowerCase()).filter(Boolean)));
+}
+
+/**
+ * The ampacity of a cable's conductors as installed, worked out as the Cable Schedule does: the Table 310.16 value
+ * of the insulation, corrected for the ambient temperature (NEC 310.15(B)(1)) and the number of current-carrying
+ * conductors in the cable or its conduit (310.15(C)(1)), and not above the terminal column (110.14(C)).
+ * @param {any} cable
+ * @param {string} conductorSize
+ * @param {{ circuitAmps: number, countConductors: (cable: any) => { conductors: number, conduitId: string | null }, terminalTempRating?: number }} circuit
+ *   `circuitAmps` chooses the terminal column where none is entered
+ */
+function installedAmpacity(cable, conductorSize, { circuitAmps, countConductors, terminalTempRating = cableTerminalTempRating(cable, circuitAmps) }) {
+  /** @type {string[]} what was missing on the row and what was taken for it */
+  const assumed = [];
+  const material = /** @type {'copper' | 'aluminum'} */ (cableConductorMaterial(cable));
+  const sets = cableRunCount(cable);
+  const enteredRating = Number.parseFloat(cable.insulation_rating) || INSULATION_TEMP_LIMIT[String(cable.insulation_type ?? '').trim().toUpperCase()];
+  if (!enteredRating) assumed.push(`no insulation is entered, so ${terminalTempRating} °C was taken`);
+  const insulationRating = !enteredRating ? terminalTempRating : enteredRating >= 90 ? 90 : enteredRating >= 75 ? 75 : 60;
+  const enteredAmbient = Number.parseFloat(cable.ambient_temp);
+  if (!Number.isFinite(enteredAmbient)) assumed.push(`no ambient temperature is entered, so ${TABLE_AMBIENT_C} °C was taken`);
+  const ambientC = Number.isFinite(enteredAmbient) ? enteredAmbient : TABLE_AMBIENT_C;
+  const shared = countConductors(cable);
+  const hasCount = Number.parseInt(cable.conductors, 10) > 0;
+  // "4-#4 AWG" in the size field gives the count of a row that leaves Conductors blank.
+  const inSize = hasCount ? 0 : parseConductorSize(firstDefinedText(cable, CONDUCTOR_SIZE_FIELDS)).conductors || 0;
+  const conductors = Math.max(shared.conductors, inSize);
+  if (!hasCount && !inSize) assumed.push(`no number of conductors is entered, so ${conductors} current-carrying were taken`);
+  const installed = calculateInstalledAmpacity({
+    conductor_size: conductorSize, conductor_material: material, parallel_count: sets,
+    insulation_rating: insulationRating, terminal_temp_rating: terminalTempRating,
+  }, { ambient: ambientC, conductors, motor: false });
+  const terminalPerSet = tableAmpacity(conductorSize, material, Math.min(terminalTempRating, insulationRating));
+  const total = installed ? Math.round(installed.total * 10) / 10 : null;
+  const reasons = [
+    ambientC > TABLE_AMBIENT_C ? `${ambientC} °C ambient` : '',
+    conductors > 3 ? `${conductors} current-carrying conductors${shared.conduitId ? ` in conduit ${shared.conduitId}` : ''}` : '',
+  ].filter(Boolean);
+  const derated = total !== null && terminalPerSet !== null && total < terminalPerSet * sets - 0.05;
+  return {
+    total, sets, material, terminalTempRating, insulationRating, ambientC, assumed, derated,
+    // The size is in the table, so only the ambient can be outside it.
+    problem: terminalPerSet === null ? 'no ampacity for this conductor size' : total === null ? `no ampacity factor for ${ambientC} °C ambient` : '',
+    basis: derated ? `after correction for ${reasons.join(' and ')} (${insulationRating} °C insulation)` : `at the ${terminalTempRating}C terminal column`,
+  };
+}
+
 /**
  * A motor circuit's conductor against 125% of its load (NEC 430.22). The breaker says nothing about
  * it (NEC 240.4(G)), so without this a #14 on a 52 A motor would pass. With no load entered, only a
  * conductor that the breaker protects anyway is sure to be large enough.
- * @returns {DrcFinding[]}
+ * @returns {{ findings: DrcFinding[], missed: string, assumed: string[] }}
  */
-function motorConductorFindings(cable, name, conductorSize, load, ocpdRating) {
-  const material = cableConductorMaterial(cable);
-  const sets = cableRunCount(cable);
+function motorConductorFindings(cable, name, conductorSize, load, ocpdRating, countConductors) {
   const required = load ? load * 1.25 : ocpdRating;
-  const terminalTempRating = cableTerminalTempRating(cable, required);
-  const perSet = tableAmpacity(conductorSize, material, terminalTempRating);
+  const ampacity = installedAmpacity(cable, conductorSize, { circuitAmps: required, countConductors });
+  const { total, sets, material, assumed } = ampacity;
   const smallLimit = load ? null : smallConductorMaxOcpd(conductorSize, material);
-  const enough = perSet !== null && perSet * sets >= required - 1e-9 && (smallLimit === null || ocpdRating <= smallLimit);
-  if (enough) return [];
-  if (!load || perSet === null) {
-    return [{
+  const enough = total !== null && total >= required - 1e-9 && (smallLimit === null || ocpdRating <= smallLimit);
+  if (enough) return { findings: [], missed: '', assumed };
+  if (!load || total === null) {
+    const missed = load ? ampacity.problem : 'no motor current is entered';
+    return { missed, assumed, findings: [{
       notEvaluated: true,
       ruleId: 'DRC-09',
       severity: DRC_SEVERITY.WARNING,
       location: name,
-      message: `Motor cable "${name}" was not checked: ${load ? `NEC Table 310.16 has no ${material} value for ${conductorSize}` : 'no load current is entered'}.`,
+      message: `Motor cable "${name}" was not checked: ${!load ? 'no load current is entered' : tableAmpacity(conductorSize, material, 75) === null ? `NEC Table 310.16 has no ${material} value for ${conductorSize}` : `there is ${ampacity.problem}`}.`,
       detail: 'A motor circuit conductor is sized on 125 % of the motor current, not on the breaker.',
-      remediation: load ? 'Check the conductor size and material.' : `Enter the motor current as Est Load (A) for cable "${name}".`,
+      remediation: load ? 'Check the conductor size, material and ambient temperature.' : `Enter the motor current as Est Load (A) for cable "${name}".`,
       reference: 'NEC 430.22 / 240.4(G)',
-    }];
+    }] };
   }
   // Design B, C and D motors may use 75 °C terminals below 100 A (NEC 110.14(C)(1)(a)(4)), so only a
   // conductor that is too small at 75 °C as well is certainly wrong.
-  const at75 = (tableAmpacity(conductorSize, material, 75) ?? 0) * sets;
-  return [{
+  const at75 = installedAmpacity(cable, conductorSize, { circuitAmps: required, countConductors, terminalTempRating: 75 }).total ?? 0;
+  return { missed: '', assumed, findings: [{
     ruleId: 'DRC-09',
     severity: at75 < required - 1e-9 ? DRC_SEVERITY.ERROR : DRC_SEVERITY.WARNING,
     location: name,
     message:
-      `Motor cable "${name}" ${sets > 1 ? `${sets} sets of ` : ''}${conductorSize} ${material} has ${perSet * sets} A ampacity ` +
-      `at the ${terminalTempRating}C terminal column, below 125 % of its ${load} A load (${Math.round(required * 10) / 10} A).`,
-    remediation: `Use a larger conductor for cable "${name}", or enter the terminal temperature rating if the terminals are marked for a higher one.`,
-    reference: 'NEC 430.22 / 110.14(C)',
-  }];
+      `Motor cable "${name}" ${sets > 1 ? `${sets} sets of ` : ''}${conductorSize} ${material} has ${total} A ampacity ` +
+      `${ampacity.basis}, below 125 % of its ${load} A load (${Math.round(required * 10) / 10} A).`,
+    remediation: ampacity.derated
+      ? `Use a larger conductor for cable "${name}", or fewer conductors in its conduit.`
+      : `Use a larger conductor for cable "${name}", or enter the terminal temperature rating if the terminals are marked for a higher one.`,
+    reference: ampacity.derated ? 'NEC 430.22 / 310.15(B), (C)' : 'NEC 430.22 / 110.14(C)',
+  }] };
 }
 
 /**
  * DRC-09 — Conductor overcurrent protection screening.
  * Screens the selected phase conductor size against small-conductor limits,
- * standard OCPD ratings, and the inferred or recorded terminal temperature
- * ampacity. This is intentionally conservative because Article 240 includes
+ * standard OCPD ratings, and the ampacity as installed (ambient temperature,
+ * conductor count and terminal temperature). What a row leaves out is assumed
+ * and named. This is intentionally conservative because Article 240 includes
  * next-size, motor, tap, and equipment-specific rules that still require review.
  *
  * @param {object[]} cables  Cable schedule rows.
  * @param {Set<string>|undefined} motorTags  Tags of the project's motors.
+ * @param {Set<string>} transformerTags  Tags of the project's transformers.
+ * @param {(cable: any) => { conductors: number, conduitId: string | null }} countConductors  Current-carrying conductors to adjust for.
  * @param {import('./designRuleCoverage.mjs').CoverageRecorder} track
  * @returns {DrcFinding[]}
  */
-function checkOcpdProtection(cables, motorTags, track) {
+function checkOcpdProtection(cables, motorTags, transformerTags, countConductors, track) {
   /** @type {DrcFinding[]} */
   const findings = [];
   for (const [index, cable] of cables.entries()) {
@@ -1102,11 +1163,10 @@ function checkOcpdProtection(cables, motorTags, track) {
     // NEC 240.4(G): a motor circuit's breaker is sized by 430.52, not by the conductor.
     if (isMotorCircuitCable(cable, motorTags)) {
       const load = cableDesignCurrent(cable);
-      const motorFindings = motorConductorFindings(cable, name, conductorSize, load, ocpdRating);
-      if (motorFindings.some(finding => finding.notEvaluated)) {
-        track.miss('DRC-09', name, load ? 'no ampacity for this conductor size' : 'no motor current is entered');
-      }
-      findings.push(...motorFindings);
+      const motor = motorConductorFindings(cable, name, conductorSize, load, ocpdRating, countConductors);
+      if (motor.missed) track.miss('DRC-09', name, motor.missed);
+      motor.assumed.forEach(assumption => track.assume('DRC-09', name, assumption));
+      findings.push(...motor.findings);
       const limit = load ? nextStandardOcpd(load * 2.5) : null;
       if (limit !== null && ocpdRating > limit) {
         findings.push({
@@ -1123,14 +1183,11 @@ function checkOcpdProtection(cables, motorTags, track) {
       continue;
     }
 
-    const material = cableConductorMaterial(cable);
-    const terminalTempRating = cableTerminalTempRating(cable, ocpdRating);
     // Parallel sets share the circuit, so the OCPD is compared with all of them (NEC 310.10(G)).
-    const sets = cableRunCount(cable);
-    const ampacityPerSet = tableAmpacity(conductorSize, material, terminalTempRating);
-    const terminalAmpacity = ampacityPerSet === null ? null : ampacityPerSet * sets;
+    const ampacity = installedAmpacity(cable, conductorSize, { circuitAmps: ocpdRating, countConductors });
+    const { total, sets, material, terminalTempRating } = ampacity;
     const smallConductorMax = smallConductorMaxOcpd(conductorSize, material);
-    if (terminalAmpacity === null) track.miss('DRC-09', name, 'no ampacity for this conductor size');
+    ampacity.assumed.forEach(assumption => track.assume('DRC-09', name, assumption));
 
     if (smallConductorMax !== null && ocpdRating > smallConductorMax) {
       const hasAllowanceCue = hasCircuitSpecificOcpdAllowance(cable);
@@ -1152,22 +1209,66 @@ function checkOcpdProtection(cables, motorTags, track) {
       continue;
     }
 
-    if (terminalAmpacity !== null && ocpdRating > terminalAmpacity) {
+    if (total === null) {
+      track.miss('DRC-09', name, ampacity.problem);
+      if (ampacity.problem.includes('ambient')) {
+        findings.push({
+          notEvaluated: true,
+          ruleId: 'DRC-09',
+          severity: DRC_SEVERITY.WARNING,
+          location: name,
+          message: `Cable "${name}" was not checked against its ${ocpdRating} A OCPD: there is ${ampacity.problem}.`,
+          remediation: 'Check the ambient temperature and the insulation rating. The insulation is not rated for this ambient, or it is outside NEC Table 310.15(B)(1)(1).',
+          reference: 'NEC 310.15(B)(1)',
+        });
+      }
+      continue;
+    }
+
+    const conductors = `Cable "${name}" ${sets > 1 ? `${sets} sets of ` : ''}${conductorSize} ${material} has ${total} A ampacity ${ampacity.basis}`;
+    const load = cableDesignCurrent(cable);
+    // DRC-03 reports a load above the uncorrected ampacity, so this adds only what the corrections bring to light.
+    if (ampacity.derated && load && load > total + 1e-9) {
+      findings.push({
+        ruleId: 'DRC-09',
+        severity: DRC_SEVERITY.ERROR,
+        location: name,
+        message: `${conductors}, below its ${load} A load.`,
+        remediation: `Use a larger conductor for cable "${name}", or fewer conductors in its conduit.`,
+        reference: 'NEC 210.19(A) / 215.2(A)',
+      });
+      continue;
+    }
+
+    // NEC 240.4(B): up to 800 A, the next standard rating above the ampacity protects the conductor. 240.21(C) rules
+    // that out for the secondary conductors of a transformer, as Auto-Size does.
+    const transformerSecondary = transformerTags.has(String(cable.from_tag ?? '').trim().toLowerCase());
+    if (ocpdRating > total && ocpdProtectsAmpacity(total, ocpdRating, !transformerSecondary)) {
+      findings.push({
+        ruleId: 'DRC-09',
+        severity: DRC_SEVERITY.INFO,
+        location: name,
+        message: `${conductors}. Its ${ocpdRating} A OCPD is the next standard rating above that, which NEC 240.4(B) allows.`,
+        remediation: `Confirm that cable "${name}" is not a branch circuit with more than one receptacle for cord-and-plug loads, or on the secondary side of a transformer. 240.4(B) does not apply there.`,
+        reference: 'NEC 240.4(B)',
+      });
+    } else if (ocpdRating > total) {
+      const allowed = ocpdRating > 800 || transformerSecondary ? null : nextStandardOcpd(total - 1e-6);
       findings.push({
         ruleId: 'DRC-09',
         severity: DRC_SEVERITY.WARNING,
         location: name,
-        message:
-          `Cable "${name}" ${sets > 1 ? `${sets} sets of ` : ''}${conductorSize} ${material} has ${terminalAmpacity} A ampacity ` +
-          `at the ${terminalTempRating}C terminal column, below the ${ocpdRating} A OCPD rating.`,
+        message: `${conductors}, below the ${ocpdRating} A OCPD rating.`,
         detail:
           `Terminal temperature basis: ${terminalTempRating}C; conductor material: ${material}.` +
-          `${sets > 1 ? ` ${ampacityPerSet} A for each of ${sets} parallel sets.` : ''}` +
+          `${sets > 1 ? ` ${Math.round(total / sets * 10) / 10} A for each of ${sets} parallel sets.` : ''}` +
+          `${transformerSecondary ? ' The next-size-up rule does not apply to transformer secondary conductors (NEC 240.21(C)).' : ''}` +
+          `${allowed ? ` The largest device NEC 240.4(B) allows for it is ${allowed} A.` : ''}` +
           `${ocpdRating > 800 ? ' Above 800 A the next-size-up rule does not apply (NEC 240.4(C)).' : ''}`,
         remediation:
-          `Verify NEC 240.4(B) next-size conditions or any circuit-specific Article 240/430/440 allowance. ` +
+          `Verify any circuit-specific Article 240/430/440 allowance. ` +
           `If none applies, lower the OCPD or upsize the conductor for cable "${name}".`,
-        reference: 'NEC 110.14(C) / 240.4(B)',
+        reference: `${ampacity.derated ? 'NEC 310.15(B), (C)' : 'NEC 110.14(C)'} / ${transformerSecondary ? '240.21(C)' : '240.4(B)'}`,
       });
     }
   }
@@ -1594,7 +1695,7 @@ export function runDRC(input, options = {}) {
     ...checkSegregation(trays, trayMap, track),
     ...unless(options.skipAmpacity, 'DRC-03', checkAmpacity(cables, trayMap, track, currents)),
     ...unless(options.skipGrounding, 'DRC-04', checkGrounding(cables, motorTags, track)),
-    ...unless(options.skipOcpdProtection, 'DRC-09', checkOcpdProtection(cables, motorTags, track)),
+    ...unless(options.skipOcpdProtection, 'DRC-09', checkOcpdProtection(cables, motorTags, collectTransformerTags(equipment), createConduitConductorCounter(cables, collectRacewayOptions({ conduits, ductbanks })), track)),
     ...unless(options.skipConduitFill, 'DRC-10', checkConduitFill(conduitUse.conduits, conduitMap, track, conduitUse.unclear.size > 0)),
     ...checkUnroutedCables(cables, trayMap, routedNames, track),
     ...checkDataCableSegregation(trayMap, track),

@@ -74,6 +74,13 @@ export function buildVoltageStabilityProjectInputs(oneLine = {}, options = {}) {
     source.connections.push({ target: branch.to, r, x });
   });
 
+  // The study's bus table has no column for a shunt or a tap.
+  const nameOf = item => item.label || item.name || item.id;
+  const shuntBuses = model.buses.filter(bus => isFed(bus) && bus.shunt?.b).map(bus => String(nameOf(bus)).replace(/ terminals$/, ''));
+  const tapped = [...new Set(model.branches.filter(branch => (branch.tap?.ratio ?? branch.tap ?? 1) !== 1).map(nameOf))];
+  if (shuntBuses.length) warnings.push(`This study has no capacitors or reactors, so those at ${shuntBuses.join(', ')} are left out. Load Flow counts them.`);
+  if (tapped.length) warnings.push(`This study has no transformer taps, so ${tapped.join(', ')} ${tapped.length === 1 ? 'is' : 'are'} taken at the ratio of the bus voltages. Load Flow counts the tap or rated ratio.`);
+
   const firstPq = buses.find(bus => bus.type === 'PQ');
   const inputs = {
     buses,

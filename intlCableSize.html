@@ -115,13 +115,15 @@
         <p><strong>Supported standards:</strong></p>
         <ul>
           <li><strong>IEC 60364-5-52:2009</strong> — International, reference ambient 30 °C.
-            Ampacity tables from Annex B (Tables B.52.2–B.52.9). Temperature
+            Ampacities from Tables B.52.2 to B.52.5 and B.52.10 to B.52.13. Temperature
             correction from Table B.52.14. Grouping factors from Table B.52.17.</li>
           <li><strong>BS 7671:2018 (18th Edition)</strong> — UK wiring regulations.
-            Base ampacity tables are identical to IEC 60364-5-52 Annex B
-            (Tables 4D1A–4E4A in Appendix 4). Reference ambient 30 °C.</li>
+            Uses the IEC 60364-5-52 values. For multicore copper cable they equal
+            Tables 4D2A and 4E2A of Appendix 4. Reference ambient 30 °C.</li>
           <li><strong>AS/NZS 3008.1.1:2017</strong> — Australia and New Zealand.
-            Independent ampacity tables at reference ambient 40 °C (Tables 7, 8).
+            Reference ambient 40 °C. The ampacities are derived values, not the tables of the standard.
+            For three-core XLPE copper cable they are 3 to 23% below the ratings cable makers publish.
+            PVC and aluminium were not compared. The grouping factors are those of IEC 60364-5-52.
             Temperature correction above 40 °C from published manufacturer and table data
             for 90 °C XLPE and 75 °C PVC; check it against Table 27 of your copy of the standard.</li>
         </ul>
@@ -129,23 +131,26 @@
         <p><strong>Installation methods:</strong></p>
         <ul>
           <li><strong>B2</strong> — Multicore cable in conduit on wall or surface trunking.
-            Grouping factor from enclosed-conduit table.</li>
-          <li><strong>C</strong> — Single layer multicore cable clipped direct to a
+            Several circuits in one conduit are always a bunch.</li>
+          <li><strong>C</strong> — Multicore cable clipped direct to a
             non-metallic surface (wall, structure).</li>
-          <li><strong>E</strong> — Multicore cable in free air on a ventilated cable tray.</li>
-          <li><strong>F</strong> — Single-core cables touching in trefoil in free air.</li>
+          <li><strong>E</strong> — Multicore cable in free air or on a perforated cable tray.</li>
+          <li><strong>F</strong> — Single-core cables touching in free air, three in trefoil or two side by side.
+            Available from 25 mm².</li>
         </ul>
 
+        <p><strong>Grouped cables:</strong> the factor depends on how the cables lie. Nine cables
+        keep 50% of their rating in a bunch, 70% in one layer on a wall and 72% in one layer on a
+        perforated tray. The factors are for equal cables that touch and carry the same load.</p>
+
         <p><strong>Aluminium conductors:</strong> available in 16 mm² and above only.
-        Values are from the published standard tables and are typically 75–82%
-        of equivalent copper ratings.</p>
+        They carry about 72 to 81% of what the same size in copper carries.</p>
 
         <p><strong>Limitations:</strong> This tool covers the single-cable ampacity
         check. Voltage drop, short-circuit withstand, and protection coordination
         require separate analysis. Ground burial (Method D1/D2) and harmonic
-        derating are not included in this calculator. Values are representative —
-        always verify against the current edition of the applicable standard before
-        final design.</p>
+        derating are not included in this calculator. Always verify the
+        values against the current edition of the applicable standard before final design.</p>
 
         <p>Citations:
           <a href="docs/standards.html">IEC 60364-5-52, BS 7671:2018, AS/NZS 3008.1.1</a>
@@ -287,9 +292,20 @@
           <input type="number" id="numGroups" min="1" max="50" step="1"
                  value="1" aria-describedby="numGroupsHint">
           <p id="numGroupsHint" class="field-hint">
-            Number of cables or circuits bundled together in the same conduit,
+            Number of cables or circuits that touch in the same conduit,
             tray, or trunking. Each additional circuit reduces the allowable
             current due to mutual heating. Enter 1 for a single isolated cable.
+          </p>
+        </div>
+
+        <div class="field-row">
+          <label for="arrangement">How the Group Lies</label>
+          <select id="arrangement" aria-describedby="arrangementHint">
+            <!-- Populated by JS -->
+          </select>
+          <p id="arrangementHint" class="field-hint">
+            A bunch heats more than one flat layer. Pick one layer only if the cables
+            will be laid and kept that way.
           </p>
         </div>
       </fieldset>
