@@ -222,7 +222,11 @@ test.describe('narrow window', () => {
       expect(fieldBox.x + fieldBox.width).toBeLessThanOrEqual(500);
     }
     // The buttons of a row stand at its end and cover no other column.
-    const [actions, last] = [await row.locator('.sticky-action-col').boundingBox(), await row.locator('td:nth-last-child(2)').boundingBox()];
-    expect(actions.x).toBeGreaterThanOrEqual(last.x + last.width - 1);
+    const gap = await row.evaluate(tr => {
+      const actions = tr.querySelector('.sticky-action-col');
+      const others = [...tr.cells].filter(cell => cell !== actions && cell.offsetWidth);
+      return actions.getBoundingClientRect().left - Math.max(...others.map(cell => cell.getBoundingClientRect().right));
+    });
+    expect(gap).toBeGreaterThanOrEqual(-1);
   });
 });
