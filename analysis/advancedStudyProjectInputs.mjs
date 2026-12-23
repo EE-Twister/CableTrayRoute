@@ -42,6 +42,7 @@ export function buildVoltageStabilityProjectInputs(oneLine = {}, options = {}) {
   const unfed = model.buses.filter(bus => !isFed(bus));
   const buses = model.buses.filter(isFed).map(bus => ({
     id: bus.id,
+    label: String(bus.displayLabel || bus.label || bus.id).replace(/ terminals$/, ''),
     type: String(bus.busType || bus.type || '').toLowerCase() === 'slack' ? 'slack'
       : (bus.generation?.p > 0 ? 'PV' : 'PQ'),
     baseKV: finite(bus.baseKV, 13.8) || 13.8,

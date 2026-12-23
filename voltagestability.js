@@ -5,9 +5,20 @@ import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
 import { showAlertModal } from './src/components/modal.js';
 import { buildVoltageStabilityProjectInputs } from './analysis/advancedStudyProjectInputs.mjs';
-import { createStudyRunMetadata, isStudyResultStale, staleResultWords } from './analysis/studyResultReadiness.mjs';
+import { createStudyRunMetadata } from './analysis/studyResultReadiness.mjs';
 import { studyLifecycleMetadataRows } from './analysis/studyExportMetadata.mjs';
-import { explainInputError, showInputError } from './src/components/fieldMessage.js';
+import { describeStudyAnswer } from './analysis/studyAnswers.mjs';
+import './analysis/answers/power.mjs';
+import { defaultValue, typedValue } from './analysis/valueRecord.mjs';
+import { renderAnswer } from './src/components/answerStrip.mjs';
+import { mountChart } from './src/components/chartKit.mjs';
+import { clearFieldMessages, showFieldMessage } from './src/components/fieldMessage.js';
+import { showValueSource } from './src/components/valueSourceTag.js';
+import { mountNetworkPicture } from './src/network-studies/networkPicture.mjs';
+import { readNumberField } from './src/network-studies/networkStudyForm.mjs';
+import { enteredPicture, loadCurve, reactiveCurve, reactiveRange } from './src/network-studies/voltageStabilityView.mjs';
+
+const KINDS = { slack: 'Source', PQ: 'Load or bus', PV: 'Generator that holds its voltage' };
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -18,469 +29,246 @@ document.addEventListener('DOMContentLoaded', () => {
 
   initStudyApprovalPanel('voltageStability');
 
-  const form = document.getElementById('vs-form');
-  const resultsDiv = document.getElementById('results');
-  const errorsDiv = document.getElementById('calc-errors');
-  const exportBtn = document.getElementById('export-csv-btn');
-  const sourceDiv = document.getElementById('vs-input-source');
-  // Chart size, needed below when a saved result is drawn.
-  const SVG_W = 480, SVG_H = 300, PAD = { t: 20, r: 20, b: 70, l: 55 };
-  const CW = SVG_W - PAD.l - PAD.r;
-  const CH = SVG_H - PAD.t - PAD.b;
+  const field = id => document.getElementById(id);
+  const form = field('vs-form');
+  const output = field('results');
+  const exportBtn = field('export-csv-btn');
+  const sourceLine = field('vs-input-source');
+  const busRows = () => [...document.querySelectorAll('#bus-list tr')];
+  const branchRows = () => [...document.querySelectorAll('#branch-list tr')];
+  const Q_FIELDS = ['q-low-kvar', 'q-high-kvar', 'q-step-kvar'];
   let importedSourceFingerprint = null;
   let busCounter = 0;
-  let branchCounter = 0;
+  let rangeTyped = false;
+  let shown = null;
 
-  document.getElementById('add-bus-btn').addEventListener('click', () => addBusRow());
-  document.getElementById('add-branch-btn').addEventListener('click', () => addBranchRow());
-  document.getElementById('import-oneline-btn').addEventListener('click', () => {
-    const imported = buildVoltageStabilityProjectInputs(getOneLine(), {
-      cables: getCables(),
-      baseMVA: parseFloat(document.getElementById('base-mva').value) || 100,
+  /** The tag of a bus. Older imports kept the internal id of the One-Line, so look that up. */
+  let labels = null;
+  const nameOf = id => {
+    labels ??= new Map(readProject().inputs.buses.map(bus => [bus.id, bus.label]));
+    return String(labels.get(id) || id);
+  };
+
+  // ---------------------------------------------------------------------------
+  // Rows
+  // ---------------------------------------------------------------------------
+  function addBusRow(defaults = {}) {
+    busCounter += 1;
+    const type = KINDS[defaults.type] ? defaults.type : busCounter === 1 ? 'slack' : 'PQ';
+    const name = defaults.id || `B${busCounter}`;
+    const number = (kind, value, label, min = 0) => `<td><input type="number" class="bus-${kind}" value="${value ?? ''}" min="${min}" step="any" aria-label="${label}"></td>`;
+    const row = document.createElement('tr');
+    row.innerHTML = `<td><input type="text" class="bus-id" value="${escapeHtml(String(name))}" aria-label="Bus name"></td>
+      <td><select class="bus-type" aria-label="Kind of bus">${Object.entries(KINDS).map(([key, text]) => `<option value="${key}"${key === type ? ' selected' : ''}>${text}</option>`).join('')}</select></td>
+      ${number('kv', defaults.baseKV ?? 13.8, 'Voltage (kV)')}${number('pd', defaults.Pd ?? 0, 'Load (kW)')}${number('qd', defaults.Qd ?? 0, 'Reactive load (kvar)')}${number('pg', defaults.Pg ?? 0, 'Generation (kW)')}
+      <td><button type="button" class="btn btn-sm remove-row-btn" aria-label="Remove this bus">Remove</button></td>`;
+    row.querySelector('.remove-row-btn').addEventListener('click', () => { row.remove(); changed(); });
+    field('bus-list').appendChild(row);
+  }
+
+  function addBranchRow(defaults = {}) {
+    const row = document.createElement('tr');
+    row.innerHTML = `<td><input type="text" class="branch-from" list="vs-buses" autocomplete="off" value="${escapeHtml(defaults.from || '')}" aria-label="From bus"></td>
+      <td><input type="text" class="branch-to" list="vs-buses" autocomplete="off" value="${escapeHtml(defaults.to || '')}" aria-label="To bus"></td>
+      <td><input type="number" class="branch-r" value="${defaults.r ?? ''}" min="0" step="any" aria-label="Resistance (Ω)"></td>
+      <td><input type="number" class="branch-x" value="${defaults.x ?? ''}" min="0" step="any" aria-label="Reactance (Ω)"></td>
+      <td><button type="button" class="btn btn-sm remove-row-btn" aria-label="Remove this branch">Remove</button></td>`;
+    row.querySelector('.remove-row-btn').addEventListener('click', () => { row.remove(); changed(); });
+    field('branch-list').appendChild(row);
+  }
+
+  field('add-bus-btn').addEventListener('click', () => { addBusRow(); changed(); });
+  field('add-branch-btn').addEventListener('click', () => { addBranchRow(); changed(); });
+
+  const textIn = (row, name) => row.querySelector(`.${name}`).value.trim();
+  const numberIn = (row, name) => { const text = textIn(row, name); return text === '' ? null : Number(text); };
+
+  /** The network as it stands in the rows, with whatever is still wrong in it. */
+  function readRows() {
+    const buses = busRows().map(row => ({
+      id: textIn(row, 'bus-id'), type: textIn(row, 'bus-type'), baseKV: numberIn(row, 'bus-kv'),
+      Pd: numberIn(row, 'bus-pd') ?? 0, Qd: numberIn(row, 'bus-qd') ?? 0, Pg: numberIn(row, 'bus-pg') ?? 0, Vm: 1.0, Va: 0, connections: [],
+    }));
+    const problems = [];
+    const byName = new Map();
+    buses.forEach((bus, index) => {
+      const row = busRows()[index];
+      if (!bus.id) problems.push([row.querySelector('.bus-id'), 'Enter a name.']);
+      else if (byName.has(bus.id)) problems.push([row.querySelector('.bus-id'), 'Another bus has this name.']);
+      else byName.set(bus.id, bus);
+      if (!(bus.baseKV > 0)) problems.push([row.querySelector('.bus-kv'), 'Enter a voltage above 0 kV.']);
+      ['Pd', 'Qd', 'Pg'].forEach(key => { if (!Number.isFinite(bus[key])) problems.push([row.querySelector(`.bus-${key.toLowerCase()}`), 'Enter a number.']); });
     });
-    if (!imported.ready) {
+    branchRows().forEach(row => {
+      const [from, to, r, x] = [textIn(row, 'branch-from'), textIn(row, 'branch-to'), numberIn(row, 'branch-r'), numberIn(row, 'branch-x')];
+      if (!byName.has(from)) problems.push([row.querySelector('.branch-from'), 'Enter the name of a bus above.']);
+      if (!byName.has(to) || to === from) problems.push([row.querySelector('.branch-to'), 'Enter the name of another bus above.']);
+      // An imported tie without impedance has 0 in both, and that is kept.
+      if (r === null || !(r >= 0)) problems.push([row.querySelector('.branch-r'), 'Enter the resistance, 0 or more.']);
+      if (x === null || !(x >= 0)) problems.push([row.querySelector('.branch-x'), 'Enter the reactance, 0 or more.']);
+      byName.get(from)?.connections.push({ target: to, r: r ?? 0, x: x ?? 0 });
+    });
+    return { buses, problems };
+  }
+
+  /** After any change: the names to choose from, the reactive range that follows the load, and the picture. */
+  function changed() {
+    const { buses } = readRows();
+    field('vs-buses').innerHTML = buses.filter(bus => bus.id).map(bus => `<option value="${escapeHtml(bus.id)}"></option>`).join('');
+    const range = reactiveRange(buses.reduce((sum, bus) => sum + (Number(bus.Pd) || 0), 0));
+    Q_FIELDS.forEach((id, index) => {
+      if (!rangeTyped) field(id).value = [range.min, range.max, range.step][index];
+      showValueSource(field(id), rangeTyped ? typedValue(field(id).value, 'kvar') : defaultValue(field(id).value, 'kvar', 'Set from the total load above.'),
+        rangeTyped && index === 0 ? { label: 'Set the range from the load', run: () => { rangeTyped = false; changed(); } } : null);
+    });
+    mountNetworkPicture(field('vs-picture'), enteredPicture(buses.map(bus => ({ ...bus, connections: bus.connections.filter(branch => branch.target) }))));
+  }
+  form.addEventListener('input', event => {
+    if (Q_FIELDS.includes(event.target.id)) rangeTyped = true;
+    if (event.target.closest('#bus-list, #branch-list') || Q_FIELDS.includes(event.target.id)) changed();
+  });
+
+  // ---------------------------------------------------------------------------
+  // The project, a saved run, or the example
+  // ---------------------------------------------------------------------------
+  const readProject = () => buildVoltageStabilityProjectInputs(getOneLine(), { cables: getCables(), baseMVA: Number(field('base-mva').value) || 100 });
+
+  /** One-Line buses under their tags. Two with the same tag get a number. */
+  function byTag({ buses, ...inputs }) {
+    const names = new Map();
+    buses.forEach(bus => {
+      const used = [...names.values()];
+      const label = bus.label || bus.id;
+      let name = label;
+      for (let index = 2; used.includes(name); index += 1) name = `${label} (${index})`;
+      names.set(bus.id, name);
+    });
+    return { ...inputs, targetBusId: names.get(inputs.targetBusId), buses: buses.map(({ label, ...bus }) => ({ ...bus, id: names.get(bus.id), connections: bus.connections.map(branch => ({ ...branch, target: names.get(branch.target) || branch.target })) })) };
+  }
+
+  function useProject(project) {
+    restoreForm({ ...byTag(project.inputs), qRangeFromLoad: true });
+    importedSourceFingerprint = project.sourceFingerprint;
+    sourceLine.className = project.warnings.length ? 'result-warn' : 'result-ok';
+    sourceLine.textContent = `From the One-Line: ${project.counts.buses} buses and ${project.counts.branches} branches. You can change the numbers here without changing the drawing.${project.warnings.length ? ` ${project.warnings.join(' ')}` : ''}`;
+  }
+
+  field('import-oneline-btn').addEventListener('click', () => {
+    const project = readProject();
+    if (!project.ready) {
       const message = 'The project One-Line needs at least two buses, a branch, and a slack bus before it can seed this study.';
-      sourceDiv.className = 'result-fail';
-      sourceDiv.textContent = message;
+      sourceLine.className = 'result-fail';
+      sourceLine.textContent = message;
       showAlertModal('Project Data Incomplete', message, { variant: 'danger' });
       return;
     }
-    restoreForm(imported.inputs);
-    importedSourceFingerprint = imported.sourceFingerprint;
-    sourceDiv.className = imported.warnings.length ? 'result-warn' : 'result-ok';
-    sourceDiv.textContent = `Imported ${imported.counts.buses} buses and ${imported.counts.branches} branches from the project One-Line.${imported.warnings.length ? ` Review: ${imported.warnings.join(' ')}` : ''}`;
-    exportBtn.hidden = true;
+    useProject(project);
   });
 
-  const saved = getStudies().voltageStability;
-  if (saved && saved.inputs) {
-    restoreForm(saved.inputs);
-    renderResults(saved);
-    const stale = saved.runMetadata?.sourceFingerprint
-      ? isStudyResultStale(saved, buildVoltageStabilityProjectInputs(getOneLine(), { cables: getCables() }).sourceFingerprint, getStudyAssessments().voltageStability)
-      : false;
-    exportBtn.hidden = saved.runMetadata?.valid !== true || stale;
-    sourceDiv.className = stale ? 'result-warn' : 'field-hint';
-    sourceDiv.textContent = stale
-      ? `${staleResultWords(getStudyAssessments().voltageStability).text} Import from the project and run again.`
-      : (saved.runMetadata?.source === 'project-one-line' ? 'Saved inputs were imported from the project One-Line.' : 'Saved manual inputs restored.');
-  } else {
-    addDefaultSystem();
-  }
-
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    let inputs, result;
-    try {
-      inputs = readInputs();
-      result = runVoltageStabilityStudy(inputs);
-    } catch (err) {
-      const msg = explainInputError(err).text;
-      errorsDiv.hidden = false;
-      errorsDiv.textContent = msg;
-      showInputError(err, { title: 'Study not run' });
-      return;
-    }
-    errorsDiv.hidden = true;
-    errorsDiv.textContent = '';
-
-    const valid = result.pvCurve?.points?.some(point => point.converged && Math.abs(point.lambda - 1) < 1e-6)
-      && result.qvCurve?.points?.some(point => point.converged && Math.abs(point.qInjMvar) <= (inputs.qStepMvar / 2));
-    result.runMetadata = createStudyRunMetadata(
-      'voltageStability',
-      { ready: valid, sourceFingerprint: importedSourceFingerprint, counts: { buses: inputs.buses.length } },
-      { valid, convergedCount: valid ? 2 : 0, totalCount: 2 },
-      { source: importedSourceFingerprint ? 'project-one-line' : 'manual', persisted: valid }
-    );
-    if (!valid) {
-      errorsDiv.hidden = false;
-      errorsDiv.textContent = 'The base P-V or Q-V operating point did not converge. This result was not saved or enabled for export.';
-    }
-
-    renderResults(result);
-    exportBtn.hidden = !valid;
-    if (valid) saveShownStudy('voltageStability', result, captureStudyRunContext('voltageStability', { inputs, options: {} }));
-  });
-
-  exportBtn.addEventListener('click', () => {
-    const saved = getStudies().voltageStability;
-    if (saved) exportCSV(saved);
-  });
-
-  // ---------------------------------------------------------------------------
-  // Bus rows
-  // ---------------------------------------------------------------------------
-  function addBusRow(defaults = {}) {
-    busCounter++;
-    const id = defaults.id || `B${busCounter}`;
-    const type = defaults.type || (busCounter === 1 ? 'slack' : 'PQ');
-    const baseKV = defaults.baseKV ?? 13.8;
-    const Pd = defaults.Pd ?? 0;
-    const Qd = defaults.Qd ?? 0;
-    const Pg = defaults.Pg ?? 0;
-
-    const row = document.createElement('div');
-    row.className = 'dynamic-row';
-    row.setAttribute('role', 'listitem');
-    row.innerHTML = `
-      <label class="sr-only">Bus ID</label>
-      <input type="text" class="bus-id" value="${escapeHtml(String(id))}" placeholder="ID" aria-label="Bus ID" required style="width:5rem">
-      <label class="sr-only">Bus type</label>
-      <select class="bus-type" aria-label="Bus type">
-        <option value="slack"${type === 'slack' ? ' selected' : ''}>Slack</option>
-        <option value="PQ"${type === 'PQ' ? ' selected' : ''}>PQ</option>
-        <option value="PV"${type === 'PV' ? ' selected' : ''}>PV</option>
-      </select>
-      <label class="sr-only">Base kV</label>
-      <input type="number" class="bus-kv" value="${baseKV}" min="0.1" step="0.01" aria-label="Base kV" title="Base kV" style="width:5rem">
-      <label class="sr-only">Load Pd (kW)</label>
-      <input type="number" class="bus-pd" value="${Pd}" min="0" step="1" aria-label="Active load Pd (kW)" title="Active load Pd (kW)" style="width:6rem">
-      <label class="sr-only">Load Qd (kVAR)</label>
-      <input type="number" class="bus-qd" value="${Qd}" min="0" step="1" aria-label="Reactive load Qd (kVAR)" title="Reactive load Qd (kVAR)" style="width:6rem">
-      <label class="sr-only">Generation Pg (kW)</label>
-      <input type="number" class="bus-pg" value="${Pg}" min="0" step="1" aria-label="Generation Pg (kW)" title="Generation Pg (kW)" style="width:6rem">
-      <button type="button" class="btn btn-sm remove-row-btn" aria-label="Remove bus">✕</button>`;
-    row.querySelector('.remove-row-btn').addEventListener('click', () => row.remove());
-
-    const labels = document.createElement('div');
-    labels.className = 'dynamic-row-labels';
-    labels.innerHTML = '<span style="width:5rem">ID</span><span style="width:5rem">Type</span><span style="width:5rem">Base kV</span><span style="width:6rem">Pd (kW)</span><span style="width:6rem">Qd (kVAR)</span><span style="width:6rem">Pg (kW)</span>';
-
-    const list = document.getElementById('bus-list');
-    if (list.children.length === 0) list.appendChild(labels);
-    list.appendChild(row);
-  }
-
-  // ---------------------------------------------------------------------------
-  // Branch rows
-  // ---------------------------------------------------------------------------
-  function addBranchRow(defaults = {}) {
-    branchCounter++;
-    const from = defaults.from || '';
-    const to = defaults.to || '';
-    const r = defaults.r ?? 0.3;
-    const x = defaults.x ?? 1.0;
-
-    const row = document.createElement('div');
-    row.className = 'dynamic-row';
-    row.setAttribute('role', 'listitem');
-    row.innerHTML = `
-      <label class="sr-only">From bus</label>
-      <input type="text" class="branch-from" value="${escapeHtml(from)}" placeholder="From bus ID" aria-label="From bus ID" style="width:6rem">
-      <label class="sr-only">To bus</label>
-      <input type="text" class="branch-to" value="${escapeHtml(to)}" placeholder="To bus ID" aria-label="To bus ID" style="width:6rem">
-      <label class="sr-only">R (ohms)</label>
-      <input type="number" class="branch-r" value="${r}" min="0" step="0.001" aria-label="R (ohms)" title="Resistance (Ω)" style="width:6rem">
-      <label class="sr-only">X (ohms)</label>
-      <input type="number" class="branch-x" value="${x}" min="0.001" step="0.001" aria-label="X (ohms)" title="Reactance (Ω)" style="width:6rem">
-      <button type="button" class="btn btn-sm remove-row-btn" aria-label="Remove branch">✕</button>`;
-    row.querySelector('.remove-row-btn').addEventListener('click', () => row.remove());
-
-    const list = document.getElementById('branch-list');
-    if (list.children.length === 0) {
-      const labels = document.createElement('div');
-      labels.className = 'dynamic-row-labels';
-      labels.innerHTML = '<span style="width:6rem">From</span><span style="width:6rem">To</span><span style="width:6rem">R (Ω)</span><span style="width:6rem">X (Ω)</span>';
-      list.appendChild(labels);
-    }
-    list.appendChild(row);
-  }
-
-  // ---------------------------------------------------------------------------
-  // Default 3-bus 13.8 kV system
-  // ---------------------------------------------------------------------------
-  function addDefaultSystem() {
-    busCounter = 0;
-    branchCounter = 0;
-    addBusRow({ id: 'B1', type: 'slack', baseKV: 13.8, Pd: 0, Qd: 0, Pg: 0 });
-    addBusRow({ id: 'B2', type: 'PQ', baseKV: 13.8, Pd: 2000, Qd: 800, Pg: 0 });
-    addBusRow({ id: 'B3', type: 'PQ', baseKV: 13.8, Pd: 1500, Qd: 600, Pg: 0 });
-    addBranchRow({ from: 'B1', to: 'B2', r: 0.3, x: 1.0 });
-    addBranchRow({ from: 'B2', to: 'B3', r: 0.4, x: 1.2 });
-  }
-
-  // ---------------------------------------------------------------------------
-  // Read inputs from form
-  // ---------------------------------------------------------------------------
-  function readInputs() {
-    const flt = id => parseFloat(document.getElementById(id).value);
-
-    const busRows = [...document.querySelectorAll('#bus-list .dynamic-row')];
-    const branchRows = [...document.querySelectorAll('#branch-list .dynamic-row')];
-
-    if (busRows.length === 0) throw new Error('Add at least one bus before running.');
-
-    const buses = busRows.map(row => ({
-      id: row.querySelector('.bus-id').value.trim(),
-      type: row.querySelector('.bus-type').value,
-      baseKV: parseFloat(row.querySelector('.bus-kv').value) || 13.8,
-      Pd: parseFloat(row.querySelector('.bus-pd').value) || 0,
-      Qd: parseFloat(row.querySelector('.bus-qd').value) || 0,
-      Pg: parseFloat(row.querySelector('.bus-pg').value) || 0,
-      Vm: 1.0,
-      Va: 0,
-      connections: [],
-    }));
-
-    const busMap = new Map(buses.map(b => [b.id, b]));
-
-    branchRows.forEach(row => {
-      const from = row.querySelector('.branch-from').value.trim();
-      const to = row.querySelector('.branch-to').value.trim();
-      const r = parseFloat(row.querySelector('.branch-r').value) || 0;
-      const x = parseFloat(row.querySelector('.branch-x').value) || 0;
-      if (from && to && busMap.has(from)) {
-        busMap.get(from).connections.push({ target: to, r, x });
-      }
-    });
-
-    const targetId = document.getElementById('target-bus-id').value.trim() || undefined;
-
-    return {
-      buses,
-      baseMVA: flt('base-mva') || 100,
-      lambdaMax: flt('lambda-max') || 3.0,
-      lambdaStep: flt('lambda-step') || 0.05,
-      targetBusId: targetId,
-      qMinMvar: flt('q-min') || -50,
-      qMaxMvar: flt('q-max') || 50,
-      qStepMvar: flt('q-step') || 2,
-      systemLabel: document.getElementById('system-label').value.trim(),
-    };
-  }
-
-  // ---------------------------------------------------------------------------
-  // Restore saved form state
-  // ---------------------------------------------------------------------------
   function restoreForm(inputs) {
-    if (!inputs) return;
-    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    const set = (id, value) => { field(id).value = value ?? ''; };
     set('base-mva', inputs.baseMVA ?? 100);
-    set('system-label', inputs.systemLabel ?? '');
+    set('system-label', inputs.systemLabel);
     set('lambda-max', inputs.lambdaMax ?? 3.0);
     set('lambda-step', inputs.lambdaStep ?? 0.05);
-    set('target-bus-id', inputs.targetBusId ?? '');
-    set('q-min', inputs.qMinMvar ?? -50);
-    set('q-max', inputs.qMaxMvar ?? 50);
-    set('q-step', inputs.qStepMvar ?? 2);
-
+    set('min-voltage', inputs.minVoltagePu ?? 0.9);
+    set('target-bus-id', inputs.targetBusId);
+    rangeTyped = inputs.qRangeFromLoad !== true;
+    if (rangeTyped) [inputs.qMinMvar ?? -50, inputs.qMaxMvar ?? 50, inputs.qStepMvar ?? 2].forEach((value, index) => set(Q_FIELDS[index], Number((value * 1000).toPrecision(10))));
     busCounter = 0;
-    branchCounter = 0;
-    document.getElementById('bus-list').innerHTML = '';
-    document.getElementById('branch-list').innerHTML = '';
+    field('bus-list').innerHTML = '';
+    field('branch-list').innerHTML = '';
+    (inputs.buses || []).forEach(bus => addBusRow(bus));
+    (inputs.buses || []).forEach(bus => (bus.connections || []).forEach(branch => addBranchRow({ from: bus.id, to: branch.target, r: branch.r, x: branch.x })));
+    changed();
+  }
 
-    if (Array.isArray(inputs.buses)) {
-      const seenBranches = new Set();
-      inputs.buses.forEach(b => {
-        addBusRow(b);
-        (b.connections || []).forEach(conn => {
-          const key = `${b.id}:${conn.target}`;
-          if (!seenBranches.has(key)) {
-            seenBranches.add(key);
-            addBranchRow({ from: b.id, to: conn.target, r: conn.r, x: conn.x });
-          }
-        });
-      });
+  const saved = getStudies().voltageStability;
+  if (saved?.inputs) {
+    restoreForm(saved.inputs);
+    show(saved, getStudyAssessments().voltageStability || null);
+    importedSourceFingerprint = saved.runMetadata?.sourceFingerprint || null;
+    sourceLine.textContent = saved.runMetadata?.source === 'project-one-line' ? 'These are the inputs of the saved run. They came from the One-Line.' : 'These are the inputs of the saved run.';
+  } else {
+    const project = readProject();
+    if (project.ready) useProject(project);
+    else {
+      restoreForm({ qRangeFromLoad: true, buses: [
+        { id: 'B1', type: 'slack', baseKV: 13.8, Pd: 0, Qd: 0, Pg: 0, connections: [{ target: 'B2', r: 0.3, x: 1.0 }] },
+        { id: 'B2', type: 'PQ', baseKV: 13.8, Pd: 2000, Qd: 800, Pg: 0, connections: [{ target: 'B3', r: 0.4, x: 1.2 }] },
+        { id: 'B3', type: 'PQ', baseKV: 13.8, Pd: 1500, Qd: 600, Pg: 0, connections: [] },
+      ] });
+      sourceLine.textContent = 'This is an example with three buses. Change it to yours.';
     }
   }
 
   // ---------------------------------------------------------------------------
-  // Render results
+  // The run
   // ---------------------------------------------------------------------------
-  function renderResults(result) {
-    const { summary, pvCurve, qvCurve, warnings } = result;
-
-    const convergedPoints = pvCurve.points.filter(p => p.converged);
-    let html = `
-      <section class="result-section" aria-label="Voltage Stability Results">
-        <h2>Results${summary.systemLabel ? ` — ${escapeHtml(summary.systemLabel)}` : ''}</h2>
-        <div class="result-warn" role="alert"><strong>Screening only.</strong> Sequential Newton-Raphson nonconvergence is a numerical boundary, not proof of a physical voltage-collapse nose. Use continuation power flow for final margins.</div>
-
-        <table class="results-table" aria-label="Stability summary">
-          <thead><tr><th>Parameter</th><th>Value</th><th>Status</th></tr></thead>
-          <tbody>
-            <tr>
-              <td>Operating Load</td>
-              <td>${summary.operatingLoadMW.toFixed(3)} MW</td>
-              <td>—</td>
-            </tr>
-            <tr>
-              <td>Last Converged Sample</td>
-              <td>${summary.maxLoadMW.toFixed(3)} MW</td>
-              <td>${summary.solverLimitEncountered ? 'Solver boundary follows' : 'Sweep limit reached'}</td>
-            </tr>
-            <tr>
-              <td>Sampled Converged Range</td>
-              <td>${summary.loadabilityMarginMW.toFixed(3)} MW (${summary.loadabilityMarginPct.toFixed(1)}%)</td>
-              <td>Not a physical margin</td>
-            </tr>
-            <tr>
-              <td>Voltage-Limited Margin (${summary.voltageLimitLambda != null ? 'below 0.90 pu' : 'no violation in sweep'})</td>
-              <td>${summary.voltageLimitedMarginMW != null ? `${summary.voltageLimitedMarginMW.toFixed(3)} MW (${summary.voltageLimitedMarginPct.toFixed(1)}%)` : '—'}</td>
-              <td>${summary.voltageLimitedMarginMW != null ? 'Load before a bus falls below 0.90 pu' : 'Sweep ended before the limit'}</td>
-            </tr>
-            <tr>
-              <td>Critical Bus</td>
-              <td>${escapeHtml(summary.criticalBusId || '—')}</td>
-              <td>—</td>
-            </tr>
-            <tr>
-              <td>Reactive Margin (${escapeHtml(String(summary.targetBusId))})</td>
-              <td>Not determined by this screen</td>
-              <td>CPF required</td>
-            </tr>
-            <tr>
-              <td>Solver Boundary at λ</td>
-              <td>${summary.solverLimitLambda != null ? summary.solverLimitLambda.toFixed(3) : 'Not encountered'}</td>
-              <td>Numerical only</td>
-            </tr>
-          </tbody>
-        </table>`;
-
-    if (warnings && warnings.length > 0) {
-      html += `<div class="result-warn" role="alert"><strong>Warnings:</strong><ul>${warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul></div>`;
+  function readInputs() {
+    clearFieldMessages(form);
+    const { buses, problems } = readRows();
+    problems.forEach(([control, text]) => showFieldMessage(control, text));
+    if (!buses.some(bus => bus.type === 'slack')) {
+      const first = document.querySelector('.bus-type');
+      if (first) showFieldMessage(first, 'One bus has to be the source.'); else showFieldMessage(field('add-bus-btn'), 'Add at least one bus before running.');
+      problems.push(1);
     }
-
-    // Voltage profile at operating point
-    const opPt = pvCurve.points.find(p => Math.abs(p.lambda - 1.0) < 1e-6 && p.converged);
-    if (opPt) {
-      html += `<h3>Voltage Profile (Operating Point)</h3>
-        <table class="results-table" aria-label="Voltage profile">
-          <thead><tr><th>Bus</th><th>|V| (pu)</th><th>Angle (°)</th></tr></thead>
-          <tbody>${opPt.buses.map(b => `<tr><td>${escapeHtml(b.id)}</td><td>${b.Vm.toFixed(4)}</td><td>${b.Va.toFixed(3)}</td></tr>`).join('')}</tbody>
-        </table>`;
-    }
-
-    html += '</section>';
-    html += `<section class="result-section" aria-label="P-V Curve">
-      <h2>P-V Screening Sweep</h2>
-      ${renderPVChart(pvCurve)}
-    </section>`;
-
-    html += `<section class="result-section" aria-label="Q-V Curve">
-      <h2>Q-V Curve — Bus ${escapeHtml(String(summary.targetBusId))}</h2>
-      ${renderQVChart(qvCurve)}
-    </section>`;
-
-    resultsDiv.innerHTML = html;
+    const target = field('target-bus-id').value.trim();
+    if (target && !buses.some(bus => bus.id === target)) { showFieldMessage(field('target-bus-id'), 'Enter the name of a bus above, or leave it empty.'); problems.push(1); }
+    const [low, high, step] = [readNumberField(field(Q_FIELDS[0]), { unit: 'kvar' }), readNumberField(field(Q_FIELDS[1]), { unit: 'kvar' }), readNumberField(field(Q_FIELDS[2]), { above: 0, unit: 'kvar' })];
+    if (low !== null && high !== null && high <= low) { showFieldMessage(field(Q_FIELDS[1]), 'Enter a highest value above the lowest one.'); problems.push(1); }
+    const inputs = {
+      buses, baseMVA: readNumberField(field('base-mva'), { above: 0, unit: 'MVA' }),
+      lambdaMax: readNumberField(field('lambda-max'), { above: 1, max: 10 }), lambdaStep: readNumberField(field('lambda-step'), { min: 0.01, max: 0.5 }),
+      minVoltagePu: readNumberField(field('min-voltage'), { min: 0.5, max: 1, unit: 'pu' }),
+      targetBusId: target || undefined, qMinMvar: low === null ? null : low / 1000, qMaxMvar: high === null ? null : high / 1000, qStepMvar: step === null ? null : step / 1000,
+      qRangeFromLoad: !rangeTyped, systemLabel: field('system-label').value.trim(),
+    };
+    return problems.length || Object.values(inputs).includes(null) ? null : inputs;
   }
 
-  // ---------------------------------------------------------------------------
-  // SVG chart helpers
-  // ---------------------------------------------------------------------------
-  function mapX(v, min, max) { return PAD.l + ((v - min) / (max - min || 1)) * CW; }
-  function mapY(v, min, max) { return PAD.t + CH - ((v - min) / (max - min || 1)) * CH; }
+  const block = text => { shown = null; output.innerHTML = `<div class="result-card result-warn" role="status"><p>${escapeHtml(text)}</p></div>`; exportBtn.hidden = true; };
 
-  function renderPVChart(pvCurve) {
-    const pts = pvCurve.points.filter(p => p.converged);
-    if (pts.length === 0) return '<p class="result-fail">No converged points — check bus/branch data.</p>';
-
-    const busIds = pts[0].buses.map(b => b.id);
-    const xVals = pts.map(p => p.totalLoadMW);
-    const xMin = 0, xMax = Math.max(...xVals) * 1.05;
-
-    const allVm = pts.flatMap(p => p.buses.map(b => b.Vm));
-    const yMin = Math.max(0, Math.min(...allVm) - 0.05);
-    const yMax = Math.min(1.1, Math.max(...allVm) + 0.05);
-
-    const colors = [1, 2, 3, 4, 5, 6].map(slot => `var(--chart-${slot})`);
-
-    let paths = '';
-    busIds.forEach((id, bi) => {
-      const d = pts.map((p, i) => {
-        const bv = p.buses.find(b => b.id === id);
-        if (!bv) return '';
-        const cx = mapX(p.totalLoadMW, xMin, xMax);
-        const cy = mapY(bv.Vm, yMin, yMax);
-        return `${i === 0 ? 'M' : 'L'}${cx.toFixed(1)},${cy.toFixed(1)}`;
-      }).join(' ');
-      paths += `<path d="${d}" fill="none" stroke="${colors[bi % colors.length]}" stroke-width="2"/>`;
-    });
-
-    // Numerical solver-boundary marker. This is deliberately not labeled as a
-    // physical nose or collapse point.
-    let collapseMarker = '';
-    if (pvCurve.solverLimitEncountered && xVals.length > 0) {
-      const lastX = mapX(xVals[xVals.length - 1], xMin, xMax);
-      collapseMarker = `<line x1="${lastX.toFixed(1)}" y1="${PAD.t}" x2="${lastX.toFixed(1)}" y2="${PAD.t + CH}" stroke="var(--chart-fail)" stroke-dasharray="4,3" stroke-width="1.5"/>
-        <text x="${(lastX + 3).toFixed(1)}" y="${(PAD.t + 10).toFixed(1)}" font-size="11" fill="currentColor">solver boundary</text>`;
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const inputs = readInputs();
+    if (!inputs) { block('Complete the marked fields.'); form.querySelector('[aria-invalid="true"]')?.focus(); return; }
+    let result;
+    try {
+      result = runVoltageStabilityStudy(inputs);
+    } catch (error) {
+      block(`Study not run. ${error.message}`);
+      return;
     }
+    const today = result.pvCurve.points.some(point => point.converged && Math.abs(point.lambda - 1) < 1e-6);
+    // A range that starts above 0 leaves out today's point, which is no reason to throw the rest away.
+    const reactive = inputs.qMinMvar > 0 || inputs.qMaxMvar < 0 ? result.qvCurve.points.some(point => point.converged) : result.qvCurve.points.some(point => point.converged && Math.abs(point.qInjMvar) <= inputs.qStepMvar / 2);
+    if (!today || !reactive) { block('The network has no solution at today’s load, so there is no curve to draw. Check the impedances and the loads. Nothing was saved.'); return; }
+    result.runMetadata = createStudyRunMetadata('voltageStability', { ready: true, sourceFingerprint: importedSourceFingerprint, counts: { buses: inputs.buses.length } },
+      { valid: true, convergedCount: 2, totalCount: 2 }, { source: importedSourceFingerprint ? 'project-one-line' : 'manual', persisted: true });
+    show(result);
+    saveShownStudy('voltageStability', result, captureStudyRunContext('voltageStability', { inputs, options: {} }));
+  });
 
-    // Axes
-    const xTicks = 5;
-    let xAxis = '', yAxis = '';
-    for (let i = 0; i <= xTicks; i++) {
-      const v = xMin + (i / xTicks) * (xMax - xMin);
-      const cx = mapX(v, xMin, xMax);
-      xAxis += `<line x1="${cx.toFixed(1)}" y1="${PAD.t + CH}" x2="${cx.toFixed(1)}" y2="${PAD.t + CH + 4}" stroke="currentColor" stroke-width="1"/>
-        <text x="${cx.toFixed(1)}" y="${PAD.t + CH + 16}" text-anchor="middle" font-size="11">${v.toFixed(1)}</text>`;
-    }
-    const yTicks = 5;
-    for (let i = 0; i <= yTicks; i++) {
-      const v = yMin + (i / yTicks) * (yMax - yMin);
-      const cy = mapY(v, yMin, yMax);
-      yAxis += `<line x1="${PAD.l - 4}" y1="${cy.toFixed(1)}" x2="${PAD.l}" y2="${cy.toFixed(1)}" stroke="currentColor" stroke-width="1"/>
-        <text x="${PAD.l - 6}" y="${cy.toFixed(1)}" dominant-baseline="middle" text-anchor="end" font-size="11">${v.toFixed(2)}</text>`;
-    }
-
-    // Legend
-    const legend = busIds.map((id, i) => `<g transform="translate(${PAD.l + i * 80},${SVG_H - 10})">
-      <line x1="0" y1="0" x2="20" y2="0" stroke="${colors[i % colors.length]}" stroke-width="2"/>
-      <text x="24" y="4" font-size="11">${escapeHtml(id)}</text></g>`).join('');
-
-    return `<svg viewBox="0 0 ${SVG_W} ${SVG_H}" width="100%" style="max-width:${SVG_W}px;font-family:inherit" aria-label="P-V sequential load sweep">
-      <rect x="${PAD.l}" y="${PAD.t}" width="${CW}" height="${CH}" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
-      ${paths}${collapseMarker}${xAxis}${yAxis}
-      <text x="${PAD.l + CW / 2}" y="${PAD.t + CH + 34}" text-anchor="middle" font-size="12">Total Load (MW)</text>
-      <text transform="rotate(-90)" x="${-(PAD.t + CH / 2)}" y="14" text-anchor="middle" font-size="11">Voltage (pu)</text>
-      ${legend}
-    </svg>`;
+  function show(result, assessment = null) {
+    shown = result;
+    const load = loadCurve(result, nameOf);
+    const reactive = reactiveCurve(result, nameOf);
+    const today = result.pvCurve?.points?.find(point => Math.abs(point.lambda - 1) < 1e-6 && point.converged);
+    output.innerHTML = `<h2>Results${result.summary?.systemLabel ? `: ${escapeHtml(result.summary.systemLabel)}` : ''}</h2><div id="vs-answer"></div>
+      ${load ? '<div id="vs-load-curve"></div>' : ''}${reactive ? '<div id="vs-reactive-curve"></div><p class="field-hint">A steep curve means that this bus needs little reactive power to move its voltage. This sweep does not give a reactive margin.</p>' : ''}
+      ${today ? `<h3>Voltages at today’s load</h3><div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">Bus</th><th scope="col">Voltage (pu)</th><th scope="col">Angle (°)</th></tr></thead>
+        <tbody>${today.buses.map(bus => `<tr><th scope="row">${escapeHtml(nameOf(bus.id))}</th><td>${bus.Vm.toFixed(4)}</td><td>${bus.Va.toFixed(3)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${result.warnings?.length ? `<details class="study-more"><summary>Notes from the run</summary><ul>${result.warnings.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul></details>` : ''}`;
+    renderAnswer(field('vs-answer'), describeStudyAnswer('voltageStability', result, { assessment, nameOf }));
+    if (load) mountChart(field('vs-load-curve'), load);
+    if (reactive) mountChart(field('vs-reactive-curve'), reactive);
+    exportBtn.hidden = Boolean(assessment) && assessment.eligible !== true;
   }
 
-  function renderQVChart(qvCurve) {
-    const pts = qvCurve.points.filter(p => p.converged);
-    if (pts.length === 0) return '<p class="result-fail">No converged Q-V points.</p>';
+  exportBtn.addEventListener('click', () => { if (shown) exportCSV(shown); });
 
-    const xVals = pts.map(p => p.qInjMvar);
-    const yVals = pts.map(p => p.voltage);
-    const xMin = Math.min(...xVals) - 1, xMax = Math.max(...xVals) + 1;
-    const yMin = Math.max(0, Math.min(...yVals) - 0.05), yMax = Math.min(1.2, Math.max(...yVals) + 0.05);
-
-    const d = pts.map((p, i) => {
-      const cx = mapX(p.qInjMvar, xMin, xMax);
-      const cy = mapY(p.voltage, yMin, yMax);
-      return `${i === 0 ? 'M' : 'L'}${cx.toFixed(1)},${cy.toFixed(1)}`;
-    }).join(' ');
-
-    // Axes
-    const xTicks = 6;
-    let xAxis = '', yAxis = '';
-    for (let i = 0; i <= xTicks; i++) {
-      const v = xMin + (i / xTicks) * (xMax - xMin);
-      const cx = mapX(v, xMin, xMax);
-      xAxis += `<line x1="${cx.toFixed(1)}" y1="${PAD.t + CH}" x2="${cx.toFixed(1)}" y2="${PAD.t + CH + 4}" stroke="currentColor" stroke-width="1"/>
-        <text x="${cx.toFixed(1)}" y="${PAD.t + CH + 16}" text-anchor="middle" font-size="11">${v.toFixed(0)}</text>`;
-    }
-    const yTicks = 5;
-    for (let i = 0; i <= yTicks; i++) {
-      const v = yMin + (i / yTicks) * (yMax - yMin);
-      const cy = mapY(v, yMin, yMax);
-      yAxis += `<line x1="${PAD.l - 4}" y1="${cy.toFixed(1)}" x2="${PAD.l}" y2="${cy.toFixed(1)}" stroke="currentColor" stroke-width="1"/>
-        <text x="${PAD.l - 6}" y="${cy.toFixed(1)}" dominant-baseline="middle" text-anchor="end" font-size="11">${v.toFixed(2)}</text>`;
-    }
-
-    return `<svg viewBox="0 0 ${SVG_W} ${SVG_H}" width="100%" style="max-width:${SVG_W}px;font-family:inherit" aria-label="Q-V curve">
-      <rect x="${PAD.l}" y="${PAD.t}" width="${CW}" height="${CH}" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
-      <path d="${d}" fill="none" stroke="var(--chart-1)" stroke-width="2"/>
-      ${xAxis}${yAxis}
-      <text x="${PAD.l + CW / 2}" y="${PAD.t + CH + 34}" text-anchor="middle" font-size="12">Q Injection (MVAR)</text>
-      <text transform="rotate(-90)" x="${-(PAD.t + CH / 2)}" y="14" text-anchor="middle" font-size="11">Voltage (pu)</text>
-    </svg>`;
-  }
-
-  // ---------------------------------------------------------------------------
-  // CSV export
-  // ---------------------------------------------------------------------------
   function exportCSV(result) {
     const rows = [['Type', 'Lambda', 'Total Load MW', 'Bus ID', 'Vm (pu)', 'Va (deg)', 'Converged']];
     studyLifecycleMetadataRows(result, { assessment: getStudyAssessments().voltageStability }).forEach(([key, value]) => rows.push(['Lifecycle', key, value]));

@@ -105,3 +105,10 @@
 .volt-map--fail { fill: var(--chart-fail); }
 .volt-map--na { fill: var(--color-text-muted); }
 #profile-text { width: 100%; font-family: var(--font-mono, monospace); }
+
+/* ---- rows of buses, branches, generators and the like ---- */
+.study-table { width: 100%; margin: 0.25rem 0 0.5rem; }
+.study-table :is(input, select) { width: 100%; min-width: 5.5rem; margin: 0; }
+.study-table input[type="text"] { min-width: 8rem; }
+.study-table td { vertical-align: top; }
+.study-table .remove-row-btn { width: auto; margin: 0; }

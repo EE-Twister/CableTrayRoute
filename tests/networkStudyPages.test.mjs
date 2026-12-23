@@ -265,6 +265,46 @@ const cases = {
     assert.match(textOf(page.byId('results')), /0% of the runs go below 0\.95/);
     assert.deepEqual(page.problems, []);
   },
+
+  async voltageStability() {
+    const page = await openSample({ html: 'voltagestability.html', scripts: ['src/voltageStability.js'] });
+    // The page starts from the One-Line, under the tags of the drawing.
+    assert.match(textOf(page.byId('vs-input-source')), /From the One-Line: 9 buses and 8 branches/);
+    const names = [...page.document.querySelectorAll('.bus-id')].map(input => input.value);
+    assert.ok(names.includes('MCC-101') && names.includes('CMP-101'), names.join());
+    assert.ok(!names.some(name => /^comp-/.test(name)));
+    // 155.8 kW of load makes a range of 200 kvar each way, not 50 Mvar.
+    assert.deepEqual(['q-low-kvar', 'q-high-kvar', 'q-step-kvar'].map(id => page.byId(id).value), ['-200', '200', '10']);
+    page.byId('vs-form').dispatchEvent(new Event('submit', { bubbles: true }));
+    await page.wait(60);
+    assert.match(answer(page), /Voltages stay above 0\.9\d pu up to 3 times today’s load\. CMP-101 is the weakest bus/);
+    assert.equal(page.store.getStudyAssessments().voltageStability.freshness, 'current', 'a fresh result is not called out of date');
+    // 0 is a value: a sweep from 0 starts at 0.
+    page.type('q-low-kvar', '0');
+    page.byId('vs-form').dispatchEvent(new Event('submit', { bubbles: true }));
+    await page.wait(60);
+    assert.equal(page.store.getStudies().voltageStability.qvCurve.points[0].qInjMvar, 0);
+    assert.match(textOf(page.byId('q-low-kvar').closest('.field-group')), /Typed here/);
+    page.document.querySelectorAll('.branch-x')[0].value = '';
+    page.byId('vs-form').dispatchEvent(new Event('submit', { bubbles: true }));
+    assert.match(textOf(page.document.querySelector('.field-message')), /Enter the reactance/);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async voltageStabilityOld() {
+    // An older import kept the internal ids and the wide range. It opens as it was, under the tags in the result.
+    const { runVoltageStabilityStudy } = await import('../analysis/voltageStability.mjs');
+    const { buildVoltageStabilityProjectInputs } = await import('../analysis/advancedStudyProjectInputs.mjs');
+    const page = await openSample({ html: 'voltagestability.html', scripts: ['src/voltageStability.js'] }, { prepare: store => {
+      const { inputs } = buildVoltageStabilityProjectInputs(store.getOneLine(), { cables: store.getCables() });
+      const old = { ...inputs, buses: inputs.buses.map(({ label, ...bus }) => bus) };
+      store.saveStudyResult('voltageStability', runVoltageStabilityStudy(old), store.captureStudyRunContext('voltageStability', { inputs: old, options: {} }));
+    } });
+    assert.equal(page.byId('q-low-kvar').value, '-50000');
+    assert.match(answer(page), /CMP-101/);
+    assert.doesNotMatch(answer(page), /comp-/);
+    assert.deepEqual(page.problems, []);
+  },
 };
 
 const inOwnProcess = await runCases(import.meta.url, cases);
@@ -281,3 +321,5 @@ it('Quasi-Dynamic still opens a result saved with every bus of every hour', () =
 it('Quasi-Dynamic runs a day and a year on a typed network', () => inOwnProcess('quasiDynamicBlank'));
 it('Probabilistic shows what is assumed and always marks the limit', () => inOwnProcess('probabilistic'));
 it('Probabilistic brings the inputs of the saved run back', () => inOwnProcess('probabilisticReturn'));
+it('Voltage Stability starts from the One-Line under its tags, with a range that suits the load', () => inOwnProcess('voltageStability'));
+it('Voltage Stability opens a result with internal names and the old range', () => inOwnProcess('voltageStabilityOld'));

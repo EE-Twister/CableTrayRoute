@@ -109,80 +109,97 @@
       <form id="vs-form" novalidate>
 
         <fieldset>
-          <legend><strong>System Base</strong></legend>
-          <div class="field-row">
-            <label for="base-mva">System MVA base</label>
-            <input type="number" id="base-mva" min="1" step="1" value="100" required aria-describedby="base-mva-hint">
-            <p id="base-mva-hint" class="field-hint">Common values: 100 MVA (transmission), 10 MVA (industrial). All per-unit calculations use this base.</p>
+          <legend>Network</legend>
+          <p id="vs-input-source" class="field-hint" aria-live="polite"></p>
+          <button type="button" id="import-oneline-btn" class="btn btn-sm">Use the One-Line of the project</button>
+          <h3>Buses</h3>
+          <div class="table-scroll">
+            <table class="study-table">
+              <thead><tr><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Voltage (kV)</th><th scope="col">Load (kW)</th><th scope="col">Reactive load (kvar)</th><th scope="col">Generation (kW)</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
+              <tbody id="bus-list"></tbody>
+            </table>
           </div>
-          <div class="field-row">
-            <label for="system-label">Study label <span class="optional">(optional)</span></label>
-            <input type="text" id="system-label" maxlength="80" placeholder="e.g., 13.8 kV industrial feeder">
+          <button type="button" id="add-bus-btn" class="btn btn-sm">Add bus</button>
+          <h3>Cables, lines and transformers</h3>
+          <p class="field-hint">Give the impedance of each one in ohms, at the voltage of the bus it starts from.</p>
+          <div class="table-scroll">
+            <table class="study-table">
+              <thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Resistance (Ω)</th><th scope="col">Reactance (Ω)</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
+              <tbody id="branch-list"></tbody>
+            </table>
+          </div>
+          <datalist id="vs-buses"></datalist>
+          <button type="button" id="add-branch-btn" class="btn btn-sm">Add branch</button>
+          <div id="vs-picture" class="study-picture"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>How far to raise the load</legend>
+          <div class="study-fields">
+            <div class="field-group">
+              <label for="lambda-max">Raise the load up to (times today’s)</label>
+              <input type="number" id="lambda-max" min="1.05" max="10" step="0.05" value="3.0" aria-describedby="lambda-max-hint">
+              <p id="lambda-max-hint" class="field-hint">3 is three times today’s load. It stops earlier when there is no solution.</p>
+            </div>
+            <div class="field-group">
+              <label for="lambda-step">In steps of (times today’s)</label>
+              <input type="number" id="lambda-step" min="0.01" max="0.5" step="0.01" value="0.05" aria-describedby="lambda-step-hint">
+              <p id="lambda-step-hint" class="field-hint">0.05 is 5% of today’s load.</p>
+            </div>
+            <div class="field-group">
+              <label for="min-voltage">Lowest voltage you accept (pu)</label>
+              <input type="number" id="min-voltage" min="0.5" max="1" step="0.01" value="0.90" aria-describedby="min-voltage-hint">
+              <p id="min-voltage-hint" class="field-hint">0.90 is this page’s own starting value, not a rule. Range A of ANSI C84.1 is 0.95 at the service, and its line is on the chart too.</p>
+            </div>
           </div>
         </fieldset>
 
         <fieldset>
-          <legend><strong>Buses</strong></legend>
-          <p class="field-hint">Define at least one slack bus and one PQ load bus. Base kV applies to that bus's per-unit conversion.</p>
-          <div id="bus-list" role="list" aria-label="Bus rows"></div>
-          <button type="button" id="add-bus-btn" class="btn btn-sm">+ Add Bus</button>
-          <button type="button" id="import-oneline-btn" class="btn btn-sm">Import Project One-Line</button>
-          <div id="vs-input-source" class="field-hint" aria-live="polite">Inputs are currently manual.</div>
-        </fieldset>
-
-        <fieldset>
-          <legend><strong>Branches</strong></legend>
-          <p class="field-hint">Enter series impedance in ohms. Each branch is added once; the admittance is reflected at both endpoints automatically.</p>
-          <div id="branch-list" role="list" aria-label="Branch rows"></div>
-          <button type="button" id="add-branch-btn" class="btn btn-sm">+ Add Branch</button>
-        </fieldset>
-
-        <fieldset>
-          <legend><strong>P-V Curve Parameters</strong></legend>
-          <div class="field-row">
-            <label for="lambda-max">Maximum load factor (λ<sub>max</sub>)</label>
-            <input type="number" id="lambda-max" min="1.05" max="10" step="0.05" value="3.0" required aria-describedby="lambda-max-hint">
-            <p id="lambda-max-hint" class="field-hint">The sweep continues until the power flow diverges or λ reaches this value. A value of 3.0 means 300% of base load.</p>
-          </div>
-          <div class="field-row">
-            <label for="lambda-step">Load step size (Δλ)</label>
-            <input type="number" id="lambda-step" min="0.01" max="0.5" step="0.01" value="0.05" required aria-describedby="lambda-step-hint">
-            <p id="lambda-step-hint" class="field-hint">Smaller steps give a smoother sensitivity sweep but do not convert solver nonconvergence into a physical nose-point calculation.</p>
+          <legend>Reactive power at one bus</legend>
+          <div class="study-fields">
+            <div class="field-group">
+              <label for="target-bus-id">Bus</label>
+              <input type="text" id="target-bus-id" list="vs-buses" autocomplete="off" aria-describedby="target-bus-hint">
+              <p id="target-bus-hint" class="field-hint">Leave it empty for the first load bus.</p>
+            </div>
+            <div class="field-group">
+              <label for="q-low-kvar">From (kvar)</label>
+              <input type="number" id="q-low-kvar" step="1" aria-describedby="q-low-hint">
+              <p id="q-low-hint" class="field-hint">Below 0 takes reactive power, above 0 gives it, as a capacitor bank does.</p>
+            </div>
+            <div class="field-group">
+              <label for="q-high-kvar">To (kvar)</label>
+              <input type="number" id="q-high-kvar" step="1">
+            </div>
+            <div class="field-group">
+              <label for="q-step-kvar">In steps of (kvar)</label>
+              <input type="number" id="q-step-kvar" min="0" step="any">
+            </div>
           </div>
         </fieldset>
 
-        <fieldset>
-          <legend><strong>Q-V Curve Parameters</strong></legend>
-          <div class="field-row">
-            <label for="target-bus-id">Target bus ID</label>
-            <input type="text" id="target-bus-id" placeholder="e.g., B2 (leave blank for first PQ bus)" aria-describedby="target-bus-hint">
-            <p id="target-bus-hint" class="field-hint">The bus at which reactive injection is swept. Leave blank to use the first PQ bus automatically.</p>
+        <details class="study-more">
+          <summary>Name of the study and calculation base</summary>
+          <div class="study-fields">
+            <div class="field-group">
+              <label for="system-label">Name of the study <span class="optional">(optional)</span></label>
+              <input type="text" id="system-label" maxlength="80">
+            </div>
+            <div class="field-group">
+              <label for="base-mva">Base MVA</label>
+              <input type="number" id="base-mva" min="0" step="any" value="100" aria-describedby="base-mva-hint">
+              <p id="base-mva-hint" class="field-hint">Only the base of the calculation. It doesn’t change the answer.</p>
+            </div>
           </div>
-          <div class="field-row">
-            <label for="q-min">Q injection min (MVAR)</label>
-            <input type="number" id="q-min" min="-500" max="0" step="1" value="-50" required>
-          </div>
-          <div class="field-row">
-            <label for="q-max">Q injection max (MVAR)</label>
-            <input type="number" id="q-max" min="0" max="500" step="1" value="50" required>
-          </div>
-          <div class="field-row">
-            <label for="q-step">Q step size (MVAR)</label>
-            <input type="number" id="q-step" min="0.1" max="50" step="0.5" value="2" required>
-          </div>
-        </fieldset>
+        </details>
 
         <div class="form-actions">
-          <button type="submit" class="btn btn-primary" id="run-btn">Run Voltage Stability Study</button>
+          <button type="submit" class="btn primary-btn" id="run-btn">Run Voltage Stability Study</button>
           <button type="button" id="export-csv-btn" class="btn" hidden>Export CSV</button>
         </div>
       </form>
 
-      <div id="calc-errors" class="result-fail" hidden aria-live="polite"></div>
-
-      <div id="results" aria-live="polite">
-        <!-- Results rendered dynamically -->
-      </div>
+      <div id="results" data-study-result aria-live="polite"></div>
 
     </main>
   </div>

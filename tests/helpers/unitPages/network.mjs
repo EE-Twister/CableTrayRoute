@@ -39,5 +39,7 @@ export default {
     regions: ['results', 'network-sketch'],
     shows: [/250 kcmil, 61\.0 m/, /All 50 runs/],
     neverShows: [/\d ft\b/]
-  }
+  },
+  // kV, kW, kvar, per unit and ohms are the same in both systems. There is no length on this page.
+  voltagestability: { press: '#vs-form', type: { 'q-high-kvar': '4000' }, regions: ['results'], shows: [/B3 is the weakest bus/], neverShows: [/\d ft\b/] }
 };
