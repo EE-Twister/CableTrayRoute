@@ -19,6 +19,7 @@
  *   NEMA VE 2-2013 §8.4 — Tray clearances
  */
 
+import { reviewBeforeRunText } from './reviewAge.mjs';
 import { LENGTH_MISMATCH_TOLERANCE_FRACTION, LENGTH_MISMATCH_TOLERANCE_FT, lengthsDisagree } from './cableLengthGap.mjs';
 import { checkedCountText, DRC_RULE_STATUS_TEXT } from './designRuleCoverage.mjs';
 import { detectClashes, overallSeverity } from './clashDetect.mjs';
@@ -1558,14 +1559,16 @@ export function renderPackageHTML(pkg, baseReport = {}) {
   <p class="report-empty">This section is not available from the current project data.</p>
 </section>`;
 
-  const approvalBadgeHTML = (approval) => {
+  const approvalBadgeHTML = (approval, metadata = null) => {
     if (!approval || !approval.status) return '';
+    const older = reviewBeforeRunText(approval, metadata?.runAt);
     const cls = approval.status === 'approved' ? 'badge-ok' : approval.status === 'flagged' ? 'badge-error' : 'badge-warn';
     return `<p class="report-approval">
       <span class="badge ${cls}">${esc(approval.status.toUpperCase())}</span>
       ${approval.reviewedBy ? ` &nbsp; Reviewed by: <strong>${esc(approval.reviewedBy)}</strong>` : ''}
       ${approval.approvedAt ? ` &nbsp; Date: ${esc(approval.approvedAt)}` : ''}
       ${approval.note ? `<br><em>${esc(approval.note)}</em>` : ''}
+      ${older ? `<br><strong>${esc(older)}</strong>` : ''}
     </p>`;
   };
 
@@ -1785,7 +1788,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     html += `
 <section class="report-section" id="rpt-arcFlash">
   <h2>Arc Flash Study</h2>
-  ${approvalBadgeHTML(s.approval)}
+  ${approvalBadgeHTML(s.approval, s.studyMetadata?.shortCircuit || s.studyMetadata)}
   ${studyMetadataHTML(s.studyMetadata)}
   ${s.empty ? emptySection('Arc Flash') : `
   <div class="report-scroll"><table class="report-table">
@@ -1809,7 +1812,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     html += `
 <section class="report-section" id="rpt-shortCircuit">
   <h2>Short Circuit Analysis</h2>
-  ${approvalBadgeHTML(s.approval)}
+  ${approvalBadgeHTML(s.approval, s.studyMetadata?.shortCircuit || s.studyMetadata)}
   ${studyMetadataHTML(s.studyMetadata?.shortCircuit || s.studyMetadata?.iec60909)}
   ${s.empty ? emptySection('Short Circuit') : `${summaryHtml}
   ${(s.rows || []).length ? `
@@ -1840,7 +1843,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     html += `
 <section class="report-section" id="rpt-loadFlow">
   <h2>Load Flow Analysis</h2>
-  ${approvalBadgeHTML(s.approval)}
+  ${approvalBadgeHTML(s.approval, s.studyMetadata?.shortCircuit || s.studyMetadata)}
   ${studyMetadataHTML(s.studyMetadata)}
   ${s.empty ? emptySection('Load Flow') : `
   <h3>Bus Results</h3>
@@ -1869,7 +1872,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     html += `
 <section class="report-section" id="rpt-harmonics">
   <h2>Harmonics Analysis</h2>
-  ${approvalBadgeHTML(s.approval)}
+  ${approvalBadgeHTML(s.approval, s.studyMetadata?.shortCircuit || s.studyMetadata)}
   ${studyMetadataHTML(s.studyMetadata)}
   ${s.empty ? emptySection('Harmonics') : `
   <div class="report-scroll"><table class="report-table">
@@ -1887,7 +1890,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     html += `
 <section class="report-section" id="rpt-motorStart">
   <h2>Motor Starting Study</h2>
-  ${approvalBadgeHTML(s.approval)}
+  ${approvalBadgeHTML(s.approval, s.studyMetadata?.shortCircuit || s.studyMetadata)}
   ${studyMetadataHTML(s.studyMetadata)}
   ${s.empty ? emptySection('Motor Starting') : `
   <div class="report-scroll"><table class="report-table">
@@ -1905,7 +1908,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     html += `
 <section class="report-section" id="rpt-voltageDrop">
   <h2>Voltage Drop Study</h2>
-  ${approvalBadgeHTML(s.approval)}
+  ${approvalBadgeHTML(s.approval, s.studyMetadata?.shortCircuit || s.studyMetadata)}
   ${studyMetadataHTML(s.studyMetadata)}
   ${s.empty ? emptySection('Voltage Drop') : `
   <p class="report-readiness-note ${s.readiness?.valid ? 'report-readiness-note--ready' : 'report-readiness-note--warning'}">
@@ -1954,7 +1957,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     html += `
 <section class="report-section" id="rpt-${esc(key)}">
   <h2>${esc(s.title || key)}</h2>
-  ${approvalBadgeHTML(s.approval)}
+  ${approvalBadgeHTML(s.approval, s.studyMetadata?.shortCircuit || s.studyMetadata)}
   ${studyMetadataHTML(s.studyMetadata)}
   ${s.empty ? emptySection(s.title || key) : `
   <p class="report-readiness-note ${readinessClass}">

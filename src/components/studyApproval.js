@@ -15,7 +15,9 @@ import {
   getStudyApprovals,
   setStudyApproval,
   clearStudyApproval,
+  getStudyProvenance, on, STORAGE_KEYS,
 } from '../../dataStore.mjs';
+import { reviewBeforeRunText } from '../../analysis/reviewAge.mjs';
 
 const TODAY = new Date().toISOString().split('T')[0];
 
@@ -180,7 +182,11 @@ export function initStudyApprovalPanel(studyKey, containerId = 'study-review-pan
 
   function renderBadge(approval) {
     badgeEl.innerHTML = getApprovalBadgeHTML(approval);
+    const older = reviewBeforeRunText(approval, getStudyProvenance()?.[studyKey]?.capturedAt);
+    if (older) badgeEl.append(Object.assign(document.createElement('span'), { className: 'field-hint', textContent: ` ${older}` }));
   }
+  // A new run is not what the person looked at.
+  on(STORAGE_KEYS.studies, () => { if (container.isConnected !== false) renderBadge(getStudyApprovals()[studyKey] ?? null); });
 
   function populateForm(approval) {
     if (!approval) {

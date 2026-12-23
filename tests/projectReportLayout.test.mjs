@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { buildLoadFlowSection, renderPackageHTML } from '../analysis/projectReport.mjs';
 import { buildStudyCasesSection } from '../analysis/studyCaseReport.mjs';
+import { reviewBeforeRunText } from '../analysis/reviewAge.mjs';
 import { buildReportPackage } from '../analysis/reportPackage.mjs';
 
 const anchors = html => [...html.matchAll(/<(?:header|nav|section) class="report-[^"]*" id="rpt-([^"]+)"/g)].map(match => match[1]);
@@ -59,6 +60,16 @@ describe('The project report on paper', () => {
     assert.ok(cells.includes('<td>1.0000</td><td>0.480</td><td>0.00</td>'), 'no minus sign on a rounded zero');
     assert.ok(cells.includes('<td>-61.1</td><td>-34.2</td><td>27</td>'));
     assert.match(html, /held against: NEC Table 310\.16/);
+  });
+
+  it('says when a review is older than the result it stands under', () => {
+    // The sample's review of 16 July stood under a result of 23 December as if that person had seen it.
+    const approval = { reviewedBy: 'Sample Engineer', approvedAt: '2026-07-16', status: 'pending' };
+    assert.match(reviewBeforeRunText(approval, '2026-12-23T12:00:00.000Z'), /run again on 2026-12-23, after the review of 2026-07-16\. The new result has not been reviewed\./);
+    assert.equal(reviewBeforeRunText({ ...approval, approvedAt: '2026-12-23' }, '2026-12-23T12:00:00.000Z'), '');
+    assert.equal(reviewBeforeRunText({ ...approval, reviewedBy: '' }, '2026-12-23T12:00:00.000Z'), '');
+    const html = renderPackageHTML(buildReportPackage({ sections: ['loadFlow'] }, { loadFlow: { key: 'loadFlow', empty: true, approval, studyMetadata: { runAt: '2026-12-23T12:00:00.000Z' } } }), {});
+    assert.match(html, /The new result has not been reviewed/);
   });
 
   it('lets cells wrap in columns as wide as their words', () => {
