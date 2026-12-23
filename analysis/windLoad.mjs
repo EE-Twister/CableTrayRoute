@@ -12,7 +12,7 @@
  *     q_z = 0.00256 × K_z × K_zt × K_e × V²   (lbs/ft²)
  *
  *   Design wind force on tray (projected area method, ASCE 7-22 §29.4):
- *     F = q_z × G × C_f × A_f
+ *     F = q_z × K_d × G × C_f × A_f, and at least 16 lbs/ft² × A_f (ASCE 7 §29.7)
  *
  *   where:
  *     K_z  = velocity pressure exposure coefficient (ASCE 7-22 Table 26.10-1)
@@ -20,13 +20,20 @@
  *     K_e  = ground elevation factor (1.0 at sea level — conservative default)
  *     V    = basic wind speed (mph), from ASCE 7-22 Fig. 26.5-1A/B/C
  *     G    = gust factor (0.85 for rigid structures per ASCE 7-22 §26.11)
- *     C_f  = force coefficient for open-framed / attached structure
- *     A_f  = projected area exposed to wind (tray width × span, ft²)
+ *     K_d  = wind directionality factor (0.85). ASCE 7-16 has it in q_z, ASCE 7-22 in the force.
+ *     C_f  = force coefficient
+ *     A_f  = projected area exposed to wind (side height × span, ft²)
  *
- * Force coefficient C_f for cable trays (ASCE 7-22 §29.4.1, similar to
- * solid freestanding walls / signboards):
- *   Empty tray  → C_f ≈ 1.3  (open ladder tray; wind passes through sides)
- *   Filled tray → C_f ≈ 2.0  (solid-fill tray; acts like a flat plate)
+ * The wind blows sideways at a level tray, so it meets the side rail and not the width:
+ *   Cooper B-Line, 6 in side rail at 25.6 lbs/ft²: 25.6 × 6/12 = 12.8 lbs/ft
+ *   https://galileo.phys.virginia.edu/research/groups/hep/aag/nova/cable_trays/cooper_bline_catalog.pdf
+ *   ABB: 0.00256 V² × H / 12, H = height of the side rail
+ *   https://tnb.ca.abb.com/en/pdf-catalogues/cable-tray-systems/tnb-cable-tray/Technical_information.pdf
+ *
+ * Force coefficient C_f: 2.0 for every fill, cover and construction, because the wind meets the solid side rail
+ * whatever lies in the tray. ASCE 7 has no value for cable tray; 2.0 is pipe rack practice (PIP), quoted at
+ *   https://eng-tips.com/viewthread.cfm?qid=466468
+ * An engineer can enter another value.
  *
  * References:
  *   ASCE 7-22  — Minimum Design Loads and Associated Criteria for Buildings and
@@ -43,14 +50,16 @@
 /**
  * Compute K_z using power-law interpolation per ASCE 7-22 Table 26.10-1.
  *
- * For heights between 15 ft and 500 ft:
- *   K_z = 2.01 × (z / z_g)^(2/α)
+ * For heights from 15 ft up to z_g:
+ *   K_z = 2.41 × (z / z_g)^(2/α)
  * For z < 15 ft, use z = 15 ft (minimum per ASCE 7-22 Table 26.10-1 note).
  *
  * Exposure category parameters (ASCE 7-22 Table 26.11-1):
- *   B: α = 7.0,  z_g = 1200 ft
- *   C: α = 9.5,  z_g = 900 ft
- *   D: α = 11.5, z_g = 700 ft
+ *   B: α = 7.5,  z_g = 3280 ft
+ *   C: α = 9.8,  z_g = 2460 ft
+ *   D: α = 11.5, z_g = 1935 ft
+ * ASCE 7-16 had 2.01 with 7.0 / 1200, 9.5 / 900 and 11.5 / 700. Both sets, with table values, are in
+ * https://iccsafe.org/wp-content/uploads/Ever-changing-Structural-Provisions-of-our-Building-Codes-Wind.pdf
  *
  * @param {number} z_ft  – Height above ground (ft); minimum 15 ft applied
  * @param {'B'|'C'|'D'} exposure
@@ -58,13 +67,14 @@
  */
 export function calcKz(z_ft, exposure) {
   const params = {
-    B: { alpha: 7.0,  zg: 1200 },
-    C: { alpha: 9.5,  zg: 900  },
-    D: { alpha: 11.5, zg: 700  },
+    B: { alpha: 7.5,  zg: 3280 },
+    C: { alpha: 9.8,  zg: 2460 },
+    D: { alpha: 11.5, zg: 1935 },
   };
   const { alpha, zg } = params[exposure] || params['C'];
-  const z = Math.max(z_ft, 15);  // ASCE 7-22 Table 26.10-1 minimum
-  return 2.01 * Math.pow(z / zg, 2 / alpha);
+  // Table 26.10-1: 15 ft at least, and no increase above z_g.
+  const z = Math.min(Math.max(z_ft, 15), zg);
+  return 2.41 * Math.pow(z / zg, 2 / alpha);
 }
 
 // ---------------------------------------------------------------------------
@@ -119,11 +129,18 @@ export const FILL_LEVEL_LABELS = {
   full: 'Fully filled',
 };
 
-const BASE_FILL_CF = {
-  empty: 1.3,
-  partial: 1.6,
-  full: 2.0,
-};
+/** Force coefficient of a cable tray, whatever its fill, cover or construction. */
+export const TRAY_CF = 2.0;
+/** Wind directionality factor, ASCE 7 Table 26.6-1: the value for signs and similar structures. */
+export const WIND_KD = 0.85;
+/** The least wind pressure on the projected area of a structure that isn't a building, ASCE 7 §29.7 (lbs/ft²). */
+export const MIN_WIND_PRESSURE_PSF = 16;
+/** What the wind force counts, for the pages and the report. */
+export const SIDE_HEIGHT_NOTE = 'Only the side height is counted. Add the height of a cover, or of cables above the side rail, to it.';
+/** For a result saved before the side height was asked for. */
+export const OLD_WIND_NOTE = 'This saved result has no side height: the wind was taken on the width of the tray, not on its side. Calculate it again.';
+/** Side height used where nobody gave one (in): the side rail of the B-Line example above. */
+export const DEFAULT_SIDE_HEIGHT_IN = 6;
 
 function normalizeToken(value) {
   return String(value ?? '')
@@ -205,32 +222,7 @@ export function trayWindProfile(params = {}) {
     'Force coefficient override',
   );
 
-  let Cf = BASE_FILL_CF[fillLevel] ?? BASE_FILL_CF.partial;
-  const basis = [FILL_LEVEL_LABELS[fillLevel]];
-
-  if (trayConstruction === 'solid-bottom') {
-    Cf = Math.max(Cf, 2.0);
-    basis.push('solid-bottom tray');
-  } else if (trayConstruction === 'ventilated') {
-    basis.push('ventilated tray');
-  } else {
-    basis.push('open ladder tray');
-  }
-
-  if (coverCondition === 'solid') {
-    Cf = Math.max(Cf, 2.0);
-    basis.push('solid cover');
-  } else if (coverCondition === 'ventilated') {
-    Cf = Math.max(Cf, 1.6);
-    basis.push('ventilated cover');
-  } else {
-    basis.push('no cover');
-  }
-
-  if (override !== null) {
-    Cf = override;
-    basis.push('engineer override');
-  }
+  const Cf = override ?? TRAY_CF;
 
   return {
     Cf,
@@ -240,7 +232,7 @@ export function trayWindProfile(params = {}) {
     fillLevelLabel: FILL_LEVEL_LABELS[fillLevel],
     coverCondition,
     coverConditionLabel: COVER_CONDITION_LABELS[coverCondition],
-    forceCoefficientSource: basis.join(', '),
+    forceCoefficientSource: override === null ? 'pipe rack practice, for every fill, cover and tray type' : 'engineer override',
   };
 }
 
@@ -255,7 +247,7 @@ export function trayWindProfile(params = {}) {
  * @param {number} params.V             – Basic wind speed (mph)
  * @param {number} params.z_ft          – Tray installation height above grade (ft)
  * @param {'B'|'C'|'D'} params.exposure – Terrain exposure category
- * @param {number} params.trayWidth_in  – Tray inside width (inches)
+ * @param {number} [params.sideHeight_in=6] – Height of what the wind meets: the side rail, plus any cover or cables above it (inches)
  * @param {number} params.spanLength_ft – Support span length (ft)
  * @param {'empty'|'partial'|'full'} params.fillLevel – Tray fill level
  * @param {'ladder'|'ventilated'|'solid-bottom'} [params.trayConstruction] – Tray construction
@@ -264,12 +256,17 @@ export function trayWindProfile(params = {}) {
  * @param {number} [params.projectedAreaFactor=1.0] – Optional exposed-area multiplier
  * @param {number} [params.K_zt=1.0]   – Topographic factor
  * @param {number} [params.G=0.85]     – Gust factor (0.85 rigid per ASCE 7-22)
+ * @param {number} [params.K_d=0.85]   – Wind directionality factor
  * @returns {{
  *   Kz:              number,  // Velocity pressure exposure coefficient
  *   q_z_psf:         number,  // Velocity pressure (lbs/ft²)
  *   Cf:              number,  // Force coefficient
  *   G:               number,  // Gust factor
- *   baseProjectedArea_ft2: number, // Width x span before factor (ft²)
+ *   K_d:             number,  // Wind directionality factor
+ *   sideHeight_in:   number,
+ *   sideHeightAssumed: boolean, // nobody gave a side height, so the default was used
+ *   minimumGoverns:  boolean, // the 16 lbs/ft² minimum is more than the calculated pressure
+ *   baseProjectedArea_ft2: number, // Side height x span before factor (ft²)
  *   projectedAreaFactor: number,
  *   projectedArea_ft2: number, // Tray projected area (ft²)
  *   windForce_lbs:   number,  // Total wind force per span (lbs)
@@ -279,9 +276,12 @@ export function trayWindProfile(params = {}) {
  */
 export function calcWindForce(params) {
   const {
-    V, z_ft, exposure, trayWidth_in, spanLength_ft,
+    V, z_ft, exposure, spanLength_ft,
   } = params;
   const G   = params.G   ?? 0.85;
+  const K_d = params.K_d ?? WIND_KD;
+  const enteredSideHeight = optionalPositiveNumber(params.sideHeight_in, 'Side height');
+  const sideHeight_in = enteredSideHeight ?? DEFAULT_SIDE_HEIGHT_IN;
   const windProfile = trayWindProfile(params);
   const Cf = windProfile.Cf;
   const projectedAreaFactor = optionalPositiveNumber(
@@ -289,30 +289,32 @@ export function calcWindForce(params) {
     'Projected area factor',
   ) ?? 1.0;
 
-  if (!Number.isFinite(trayWidth_in) || trayWidth_in <= 0) {
-    throw new Error('Tray width must be a positive number (inches)');
-  }
   if (!Number.isFinite(spanLength_ft) || spanLength_ft <= 0) {
     throw new Error('Span length must be a positive number (ft)');
   }
 
-  const trayWidth_ft = trayWidth_in / 12;
-  const baseProjectedArea_ft2 = trayWidth_ft * spanLength_ft;
+  const baseProjectedArea_ft2 = (sideHeight_in / 12) * spanLength_ft;
   const projectedArea_ft2 = baseProjectedArea_ft2 * projectedAreaFactor;
 
   const q_z_psf = calcVelocityPressure({ V, z_ft, exposure, K_zt: params.K_zt, K_e: params.K_e });
   const Kz      = calcKz(z_ft, exposure);
 
-  const windForce_lbs    = q_z_psf * G * Cf * projectedArea_ft2;
+  const calculatedPressure_psf = q_z_psf * K_d * G * Cf;
+  const windPressure_psf = Math.max(calculatedPressure_psf, MIN_WIND_PRESSURE_PSF);
+  const windForce_lbs    = windPressure_psf * projectedArea_ft2;
   const windForce_per_ft = windForce_lbs / spanLength_ft;
-  const windPressure_psf = q_z_psf * G * Cf;
 
   return {
     Kz:               Math.round(Kz * 10000) / 10000,
     q_z_psf:          Math.round(q_z_psf * 100) / 100,
     Cf,
     G,
+    K_d,
     ...windProfile,
+    sideHeight_in,
+    sideHeightAssumed: enteredSideHeight === null,
+    calculatedPressure_psf: Math.round(calculatedPressure_psf * 100) / 100,
+    minimumGoverns: calculatedPressure_psf < MIN_WIND_PRESSURE_PSF,
     baseProjectedArea_ft2: Math.round(baseProjectedArea_ft2 * 100) / 100,
     projectedAreaFactor,
     projectedArea_ft2: Math.round(projectedArea_ft2 * 100) / 100,

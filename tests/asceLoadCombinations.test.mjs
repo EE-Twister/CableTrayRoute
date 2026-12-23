@@ -23,15 +23,16 @@ const near = (actual, expected, label, tolerance = 0.011) =>
 
 const structuralInputs = {
   trayWeight_lbs_ft: 3, cableWeight_lbs_ft: 12, windSpeed_mph: 115, windExposure: 'C', sds: 0.5, sd1: 0.2,
-  riskCategory: 'II', height_ft: 20, buildingHeight_ft: 30, trayWidth_in: 12, spanLength_ft: 12, fillLevel: 'partial',
+  riskCategory: 'II', height_ft: 20, buildingHeight_ft: 30, trayWidth_in: 12, sideHeight_in: 6, spanLength_ft: 12, fillLevel: 'partial',
 };
 const structural = calcStructuralCombinations(structuralInputs);
 
-assert.equal(structural.windLateral_lbs_ft, 41.5);
-assert.equal(structural.governingLateral.demand_lbs_ft, 41.5);
+// 30.55 psf x 0.85 (Kd) x 0.85 (G) x 2.0 (Cf) on a 6 in side = 22.1 lb/ft, worked out in windLoad.test.mjs
+assert.equal(structural.windLateral_lbs_ft, 22.1);
+assert.equal(structural.governingLateral.demand_lbs_ft, 22.1);
 
 const expected = {
-  'LC-D1': [21, 0], 'LC-D2': [18, 0], 'LC-W1': [18, 41.5], 'LC-W2': [13.5, 41.5], 'LC-S1': [19.5, 2.8], 'LC-S2': [12, 2.8],
+  'LC-D1': [21, 0], 'LC-D2': [18, 0], 'LC-W1': [18, 22.1], 'LC-W2': [13.5, 22.1], 'LC-S1': [19.5, 2.8], 'LC-S2': [12, 2.8],
 };
 const applicable = structural.loadCombinations.filter(row => row.applicable);
 assert.deepEqual(applicable.map(row => row.id), Object.keys(expected));
@@ -44,7 +45,7 @@ for (const row of applicable) {
 
 // Allowable stress design keeps 0.6W.
 const asd = calcStructuralCombinations({ ...structuralInputs, designMethod: 'ASD' });
-near(asd.governingLateral.demand_lbs_ft, 24.9, 'ASD wind');
+near(asd.governingLateral.demand_lbs_ft, 13.26, 'ASD wind');
 
 // A speed from the old maps, brought to the new ones, gives the same load as 1.6W did: V^2 takes the 1.6.
 near((90 * OLD_WIND_MAP_SPEED_FACTOR) ** 2, 1.6 * 90 ** 2, 'old map speed', 1e-6);

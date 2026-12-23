@@ -41,9 +41,9 @@ const words = (sketch, given, width = 640) => toMarkup(sketchNode({ ...sketch, w
 
 const CASES = {
   windSketch: [windSketch, [
-    { speed: 115, height: 20, width: 12, span: 12, cover: 'none', fill: 'partial', weight: 25, exposure: 'C', construction: 'ladder', kzt: 1 },
-    { speed: 300, height: 999, width: 48, span: 30, cover: 'solid', fill: 'full', weight: 12345.678, exposure: 'D', construction: 'solid-bottom', kzt: 3 },
-    { speed: 90, height: 0, width: 4, span: 1, cover: 'ventilated', fill: 'empty', weight: 0, exposure: 'B', construction: 'ladder', kzt: 1, everyTray: true },
+    { speed: 115, height: 20, width: 12, side: 6, span: 12, cover: 'none', fill: 'partial', weight: 25, exposure: 'C', construction: 'ladder', kzt: 1 },
+    { speed: 300, height: 999, width: 48, side: 12, span: 30, cover: 'solid', fill: 'full', weight: 12345.678, exposure: 'D', construction: 'solid-bottom', kzt: 3 },
+    { speed: 90, height: 0, width: 4, side: 4, span: 1, cover: 'ventilated', fill: 'empty', weight: 0, exposure: 'B', construction: 'ladder', kzt: 1, everyTray: true },
   ]],
   seismicSketch: [seismicSketch, [
     { sds: 1.1, sd1: 0.6, height: 20, roof: 30, weight: 25, risk: 'II', ip: '1.5' },
@@ -105,10 +105,10 @@ test('the drawings show what the pages work out', () => {
   assert.match(words(bend[0], bend[1][0]), /45° offset \(counts as 90°\).*8\.48 in/s);
   assert.match(words(bend[0], bend[1][1]), /7 in.*Take-up 5 in/s);
   assert.match(words(bend[0], bend[1][4]), /too short for this bender/);
-  // 115 mph, exposure C, 20 ft, 12 in ladder tray: 41.5 lb/ft, and 498 lb on a 12 ft span (the review's example).
+  // 115 mph, exposure C, 20 ft, 6 in side: 30.56 x 0.85 x 0.85 x 2.0 x 0.5 = 22.1 lb/ft, and 265 lb on a 12 ft span.
   const wind = words(windSketch, CASES.windSketch[1][0]);
-  assert.match(wind, /41\.5 lb\/ft/);
-  assert.match(wind, /498 lb sideways each/);
+  assert.match(wind, /22\.1 lb\/ft/);
+  assert.match(wind, /265 lb sideways each/);
   // Class 16A is 50 lb/ft on 16 ft: 16 x √(50 / 80) = 12.65 ft for 60 + 20 lb/ft.
   assert.match(words(spanSketch, CASES.spanSketch[1][0]), /Longest allowed 12\.[67]\d? ft/);
   // Category A needs no braces.

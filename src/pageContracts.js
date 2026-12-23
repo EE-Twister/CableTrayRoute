@@ -543,7 +543,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   }),
   'windload.html': contract({
     workflowStep: 'studies',
-    standaloneInputs: ['Wind speed, exposure, height, tray dimensions, cover condition, and fill profile.'],
+    standaloneInputs: ['Wind speed, exposure, height, tray width, side height, cover condition, and fill profile.'],
     projectInputs: [
       trays, cables, siteData,
       projectInput('studyResults.supportSpan', 'study-result', false, 'Planned support span.'),
@@ -552,7 +552,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     outputs: [
       output('studyResults.windLoad', 'study-result', 'Saved wind pressure and side force, for one tray or every tray.', ['structuralcombinations.html', 'projectreport.html'])
     ],
-    readiness: ready('Ready when wind inputs and tray dimensions are valid.', ['Missing wind speed, exposure, tray width, or span.']),
+    readiness: ready('Ready when wind inputs and tray dimensions are valid.', ['Missing wind speed, exposure, tray width, side height, or span.']),
     downstream: ['structuralcombinations.html', 'projectreport.html']
   }),
   'structuralcombinations.html': contract({

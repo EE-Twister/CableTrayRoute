@@ -259,3 +259,12 @@ console.log('sagTension.test.mjs — all assertions passed');
   assert.match(describeStudyAnswer('sagTension', old).headline, /^The 554 ft span sags 6\.9 ft at most \(hot, 120 °F\)\.$|^The 555 ft span sags 6\.9 ft/);
   assert.equal(describeStudyAnswer('sagTension', { ...open, loadingCases: [{ tensionPctUts: 65 }] }).status, 'fail', 'over the NESC limit');
 }
+
+// Areas from the strands: Linnet 336.4 kcmil (0.2642 in²) + 7 x 0.0884 in steel (0.0430 in²) = 0.307 in²;
+// Hawk 477 kcmil (0.3746 in²) + 7 x 0.1053 in steel (0.0610 in²) = 0.4356 in². Cosmos: 8,360 lb in Prysmian's AAC table.
+{
+  const byName = name => CONDUCTOR_LIBRARY.find(item => item.name.includes(name));
+  approx(byName('Linnet').area, 0.307, 0.001, 'Linnet area');
+  approx(byName('Hawk').area, 0.4354, 0.001, 'Hawk area');
+  assert.deepEqual([byName('Cosmos').uts, byName('Cosmos').diameter], [8360, 0.792]);
+}

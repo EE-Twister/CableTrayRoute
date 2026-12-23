@@ -114,7 +114,8 @@
 
         <p><strong>D</strong> = tray + cable weight. <strong>S</strong> = snow on the tray.
         <strong>W</strong> = wind, with q<sub>z</sub> = 0.00256 × K<sub>z</sub> × K<sub>zt</sub> × K<sub>e</sub> × V²
-        and the same force coefficient C<sub>f</sub> as <a href="windload.html">Wind Load</a>.
+        on the side of the tray, with K<sub>d</sub> 0.85, the same force coefficient C<sub>f</sub> as
+        <a href="windload.html">Wind Load</a> and at least 16 lbs/ft².
         <strong>Eh</strong> = earthquake sideways and <strong>Ev</strong> = 0.2 × S<sub>DS</sub> × weight, up or down.
         Live, roof live and rain loads are zero for a cable tray.</p>
 
@@ -264,9 +265,9 @@
         <div class="field-row">
           <label for="fill-level">Tray fill level</label>
           <select id="fill-level">
-            <option value="empty">Empty: C<sub>f</sub> = 1.3</option>
-            <option value="partial" selected>Partial: C<sub>f</sub> = 1.6</option>
-            <option value="full">Full: C<sub>f</sub> = 2.0</option>
+            <option value="empty">Empty</option>
+            <option value="partial" selected>Partial</option>
+            <option value="full">Full</option>
           </select>
         </div>
 
@@ -277,7 +278,7 @@
             <option value="ventilated">Ventilated / wire basket</option>
             <option value="solid-bottom">Solid bottom</option>
           </select>
-          <p id="constructionHint" class="field-hint">A solid bottom or a solid cover raises C<sub>f</sub> to 2.0.</p>
+          <p id="constructionHint" class="field-hint">Fill, construction and cover are kept with the result. C<sub>f</sub> is 2.0 for all of them.</p>
         </div>
 
         <div class="field-row">
@@ -298,7 +299,7 @@
           </div>
           <div class="field-row">
             <label for="force-coefficient-override">C<sub>f</sub> override (optional)</label>
-            <input type="number" id="force-coefficient-override" min="0.1" max="5" step="any" placeholder="Auto">
+            <input type="number" id="force-coefficient-override" min="0.1" max="5" step="any" placeholder="2.0">
           </div>
           <div class="field-row">
             <label for="projected-area-factor">Projected area factor</label>
@@ -388,6 +389,14 @@
         <div class="field-row">
           <label for="tray-width">Tray inside width (in)</label>
           <input type="number" id="tray-width" data-base-unit="in" min="1" max="60" step="any" value="12" aria-required="true">
+        </div>
+        <div class="field-row">
+          <label for="side-height">Side height, what the wind meets (in)</label>
+          <input type="number" id="side-height" data-base-unit="in" min="1" max="60" step="any" value="6" aria-describedby="sideHeightHint" aria-required="true">
+          <p id="sideHeightHint" class="field-hint">
+            The outside height of the side rail. The page starts with a 6 inch rail. A tray of the Raceway Schedule brings its depth.
+            Add the height of a cover, or of cables stacked above the rail.
+          </p>
         </div>
         <div class="field-row">
           <label for="span-length">Support span length (ft)</label>

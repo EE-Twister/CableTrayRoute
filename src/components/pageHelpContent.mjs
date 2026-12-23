@@ -161,9 +161,9 @@ export const PAGE_HELP = Object.freeze({
     means: 'A spool that is over the shipping length or the handling weight has to be split, and the page can split long runs for you. The groups come from position only, so check access and field welds yourself.'
   },
   'windload.html': {
-    enter: 'Basic wind speed from the ASCE 7 Hazard Tool, the exposure category, the height, the tray width, its covers and the support span.',
+    enter: 'Basic wind speed from the ASCE 7 Hazard Tool, the exposure category, the height of the tray above grade, the height of its side and the support span.',
     get: 'Design wind pressure and the side force per foot and on each support.',
-    means: 'The side force is what the support and its bracing must resist. Speed counts most, because the force grows with its square. Tray height, covers and a longer span raise it too.'
+    means: 'The side force is what the support and its bracing must resist. Speed counts most, because the force grows with its square. A higher tray, a higher side and a longer span raise it too.'
   },
   'structuralcombinations.html': {
     enter: 'Tray and cable weight, wind and seismic data for the site, the geometry, and the capacity of the support if you know it.',
