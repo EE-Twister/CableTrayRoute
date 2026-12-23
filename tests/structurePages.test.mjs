@@ -110,6 +110,50 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'clash: two typed trays with no project'() {
+    const page = await open('clashdetect');
+    assert.equal(page.byId('mode-pair').checked, true, 'without trays the page offers two typed ones');
+    await press(page, 'runBtn');
+    assert.match(text(page.document.querySelector('.field-message')), /Enter the inside width of tray A/);
+    Object.entries({ 'width-a': '24', 'depth-a': '4', 'bottom-a': '0', 'width-b': '12', 'depth-b': '4', 'bottom-b': '0', 'pair-apart': '20' }).forEach(([id, value]) => page.type(id, value));
+    await press(page, 'runBtn');
+    const results = page.byId('results');
+    // 20 - 12 - 6 = 2 in between them.
+    assert.equal(headline(results), 'The trays are 2 in apart, and 3 in is wanted.');
+    page.type('pair-apart', '16');
+    await page.wait(30);
+    assert.equal(headline(results), 'The trays run into each other by 2 in.');
+    assert.equal(badge(results), 'Trays clash');
+    page.type('bottom-b', '10');
+    await page.wait(30);
+    assert.equal(headline(results), 'The trays are clear of each other by 3 in or more.');
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'clash: project trays with numbered places, links and assumed sizes'() {
+    const row = (tray_id, start, end, more = {}) => ({ tray_id, start_x: start[0], start_y: start[1], start_z: start[2], end_x: end[0], end_y: end[1], end_z: end[2], ...more });
+    const page = await open('clashdetect', { project: 'Plant', run: store => store.setTrays([
+      row('TR-1', [0, 0, 10], [100, 0, 10], { inside_width: 24, tray_depth: 4 }), row('TR-2', [40, -20, 10.1], [40, 20, 10.1]), row('TR-3', [0, 2.2, 10], [30, 2.2, 10], { inside_width: 24, tray_depth: 4 }), { tray_id: 'TR-4' },
+    ]) });
+    await press(page, 'runBtn');
+    const results = page.byId('results');
+    assert.equal(headline(results), '1 pair of trays runs into each other, and 1 more is closer than 3 in.');
+    assert.match(text(results.querySelector('.answer')), /TR-4.*no start and end point/);
+    assert.match(text(results.querySelector('.answer')), /Assumed 12 in wide or 4 in deep.*TR-2/);
+    const [first, second] = results.querySelectorAll('tbody tr');
+    assert.match(text(first), /^1 ?TR-1 ?TR-2 ?width and depth assumed ?Hard clash/);
+    assert.match(text(first), /40\.0 ft ?0\.0 ft/, 'the place in X and Y');
+    assert.match(first.querySelector('a').getAttribute('href'), /racewayschedule\.html\?highlight=TR-1/);
+    assert.match(text(second), /Too close/);
+    assert.equal(results.querySelectorAll('#clash-picture [data-clash="1"]').length, 2, 'marked from above and from the side');
+    page.byId('showSoft').checked = false;
+    change(page.byId('showSoft'));
+    await page.wait(30);
+    assert.equal(results.querySelectorAll('tbody tr').length, 1);
+    assert.match(text(results), /1 pair is closer than the clearance and not listed/);
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'product: the chosen type is used, and an unusual one is explained'() {
     const page = await open('productconfig');
     assert.match(text(page.byId('span').closest('.form-row')), /Default/);

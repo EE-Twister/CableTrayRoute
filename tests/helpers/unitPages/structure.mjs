@@ -51,6 +51,13 @@ export default {
     // 20 in² at half of 4 in: 12 in = 305 mm wide. 30 lb/ft = 44.6 kg/m of the 74.4 kg/m of Class 12A, on 3.05 of 3.66 m.
     shows: [/305 mm wide and 102 mm deep, Class 12A/, /Load used 44\.6 kg\/m Class 12A carries 74\.4 kg\/m/, /12,?903 mm²/, /Supports every 3\.05 m/]
   },
+  clashdetect: {
+    press: '#runBtn',
+    type: { clearance: ['3', '76.2'], 'width-a': ['24', '609.6'], 'depth-a': ['4', '101.6'], 'bottom-a': ['0', '0'], 'width-b': ['12', '304.8'], 'depth-b': ['4', '101.6'], 'bottom-b': ['0', '0'], 'pair-apart': ['20', '508'] },
+    regions: ['results', 'pair-sketch'],
+    // 20 in between the center lines less half of 24 and half of 12: 2 in = 50.8 mm apart, with 76.2 mm wanted.
+    shows: [/The trays are 50\.8 mm apart, and 76\.2 mm is wanted/, /A: 610 mm x 102 mm, at 0 mm/, /Center to center 508 mm/]
+  },
   conduitfill: {
     press: '#drawBtn',
     start: page => { page.byId('conduitType').value = 'EMT'; page.byId('tradeSize').value = '2'; },

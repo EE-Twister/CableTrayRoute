@@ -648,7 +648,11 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'productconfig.html': contract({
     workflowStep: 'deliverables',
     standaloneInputs: ['Tray loading, environment, material, width/depth, and application selections.'],
-    projectInputs: [cables, trays, designBasis],
+    projectInputs: [
+      cables, trays, designBasis,
+      projectInput('studyResults.windLoad', 'study-result', false, 'Span between supports.'),
+      projectInput('studyResults.supportSpan', 'study-result', false, 'Planned support span.')
+    ],
     outputs: [
       exportOnly('Product configuration recommendations and specification text.', ['procurementschedule.html', 'projectreport.html'])
     ],

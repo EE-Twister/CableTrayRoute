@@ -141,9 +141,9 @@ export const PAGE_HELP = Object.freeze({
     means: 'Quantities come from the geometry alone, so add your own allowance for waste and field changes. Trays without coordinates are left out.'
   },
   'clashdetect.html': {
-    enter: 'Trays with start and end points, width and depth in the Raceway Schedule, and the smallest clearance that you accept.',
-    get: 'Each pair of trays that touch or come too close, with the place and the distance.',
-    means: 'A hard clash is two trays in the same space. A clearance warning is a pair closer than your limit. Only trays are compared, not steel, pipe or ducts.'
+    enter: 'The smallest clearance that you accept. The trays come from the Raceway Schedule with their start and end points, or type two trays here.',
+    get: 'The trays from above and from the side with a number at each place that is too close, and a table with the distance and the X, Y and Z.',
+    means: 'A hard clash is two trays in the same space. Too close is a pair nearer than your limit. Only trays are compared, not steel, pipe or ducts.'
   },
   'designrulechecker.html': {
     enter: 'Nothing new: it reads the Cable Schedule, the Raceway Schedule and the routes. Set the fill limit and the checks to skip.',

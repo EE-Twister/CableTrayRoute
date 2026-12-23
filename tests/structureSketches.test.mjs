@@ -18,13 +18,16 @@ import { layOutTray } from '../src/tray-fill/packing.mjs';
 import { trayFillSketch } from '../src/tray-fill/section.mjs';
 import { measured } from '../src/structural/sketchFields.mjs';
 import { productSketch } from '../src/product-config/drawing.mjs';
+import { detectClashes } from '../analysis/clashDetect.mjs';
+import { clashViews, pairSketch } from '../src/clash/drawing.mjs';
+import { worstFirst } from '../src/clash/results.mjs';
 import { lineSketch, sagChart } from '../src/sag-tension/drawing.mjs';
 import { CONDUCTOR_LIBRARY, runSagTension } from '../analysis/sagTension.mjs';
 import { combinationsSketch, seismicSketch, spanSketch, windSketch } from '../src/structural/structuralSketches.mjs';
 
 const WIDTHS = [280, 320, 500, 540, 640];
 /** What the page's own ticks and lists would give; a tick is read from its element. */
-const TICKS = ['everyTray', 'fromDiameter'];
+const TICKS = ['everyTray', 'fromDiameter', 'crossing'];
 const valuesOf = (sketch, given) => Object.fromEntries(Object.entries(sketch.fields).map(([key, field]) => [key, TICKS.includes(key)
   ? readSketchField(key, { ...field, input: undefined }, { type: 'checkbox', checked: Boolean(given[key]) })
   : field.read ? readSketchField(key, { ...field, input: undefined }, { type: 'text', value: `${given[key] ?? ''}` })
@@ -66,6 +69,11 @@ const CASES = {
     { weight: 30, span: 10, area: 20, fill: 50, depth: 4, type: '', environment: 'indoorDry', application: 'power' },
     { weight: 12345.6, span: 40, area: 9999.99, fill: 100, depth: 6, type: 'fiberglass', environment: 'corrosive', application: 'mixed' },
     { weight: 1, span: 1, area: 0.1, fill: 1, depth: 2, type: 'solidBottom', environment: 'outdoor', application: 'control' }, { weight: 30, span: '', area: '', fill: 50, depth: 4, type: '', environment: 'indoorDry', application: 'power' },
+  ]],
+  pairSketch: [{ ...pairSketch, fields: { ...pairSketch.fields, apart: { ...pairSketch.fields.apart, optional: false } } }, [
+    { widthA: 24, depthA: 4, bottomA: 0, widthB: 12, depthB: 4, bottomB: 0, apart: 22 }, { widthA: 24, depthA: 4, bottomA: 0, widthB: 12, depthB: 4, bottomB: 6, crossing: true },
+    { widthA: 24, depthA: 4, bottomA: 0, widthB: 24, depthB: 6, bottomB: 12, apart: 0 }, { widthA: 24, depthA: 4, bottomA: 120, widthB: 12, depthB: 4, bottomB: 0, apart: 9999 },
+    { widthA: 24, depthA: 4, bottomA: 0, widthB: 12, depthB: 4, bottomB: 2, apart: 10 },
   ]],
   lineSketch: [lineSketch, [
     { spans: '500, 600, 550', conductor: '0', district: 'heavy', tension: 50, cold: 0, hot: 120, service: 167, height: 35, clearance: 18.5 },
@@ -189,4 +197,19 @@ test('the tray section is readable with few, many, large, missing and bound cabl
   // Cables that lie in the tray don't overlap.
   const placed = pictures[2].layouts[0].placed;
   placed.forEach((a, index) => placed.slice(index + 1).forEach(b => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r - 1e-3)));
+});
+
+test('the clash pictures are readable for a few trays, long parallel ones and a crowd', () => {
+  const tray = (tray_id, start, end, inside_width = 24) => ({ tray_id, start_x: start[0], start_y: start[1], start_z: start[2], end_x: end[0], end_y: end[1], end_z: end[2], inside_width, tray_depth: 4 });
+  const sites = [
+    [tray('TR-MAIN', [0, 0, 12], [120, 0, 12]), tray('TR-B', [60, -40, 12.1], [60, 40, 12.1], 12), tray('TR-C', [0, 2.2, 12], [100, 2.2, 12]), tray('TR-RISER', [120, 0, 12], [120, 0, 24]), tray('TR-D', [20, 30, 18], [110, 30, 18])],
+    [tray('A', [0, 0, 0], [5, 0, 0])],
+    [tray('A', [0, 0, 0], [0, 300, 0]), tray('B', [1, 0, 0.1], [1, 300, 0.1]), tray('C', [2, 0, 0], [2, 300, 0])],
+    Array.from({ length: 30 }, (_, index) => tray(`TRAY-LONG-NAME-${index}`, [0, index * 1.5, 10], [100, (index % 7) * 6, 10 + (index % 3) * 0.1])),
+  ];
+  sites.forEach((trays, index) => {
+    const clashes = worstFirst(detectClashes(trays).clashes);
+    [...WIDTHS, 960].forEach(width => assert.deepEqual(findLayoutProblems(clashViews(trays, clashes, { width })), [], `trays ${index} at ${width} px`));
+  });
+  assert.equal(clashViews([{ tray_id: 'no place' }], [], { width: 640 }), null);
 });

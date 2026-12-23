@@ -13,7 +13,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - Missing contracts: 0
 - Extra contracts: 0
 - Routes without source files: 0
-- Routes with undocumented reads: 1
+- Routes with undocumented reads: 0
 - Routes with undocumented writes: 0
 - Routes with declared inputs not statically read: 46
 - Routes with explicitly indirect project inputs: 47
@@ -21,7 +21,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - Direct browser storage hits: 2
 - Unclassified direct browser storage hits: 0
 - Direct browser storage classifications: session-handoff=2
-- Actionable failures: 3
+- Actionable failures: 0
 - Warnings: 74
 
 ## Findings
@@ -1090,7 +1090,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Validation
-- Source files: `analysis/clashDetect.mjs`, `analysis/clashGeometry.mjs`, `src/clashdetect.js`, `src/components/fieldMessage.js`, `src/pages/clashdetect.js`, `src/projectManagerEntry.js`, `src/routing/racewayGeometry.mjs`
+- Source files: `analysis/answerModel.mjs`, `analysis/clashDetect.mjs`, `analysis/clashGeometry.mjs`, `analysis/routeResults.mjs`, `analysis/valueRecord.mjs`, `src/clash/drawing.mjs`, `src/clash/results.mjs`, `src/clashdetect.js`, `src/components/answerStrip.mjs`, `src/components/crossHighlight.mjs`, `src/components/fieldMessage.js`, `src/components/inputSketch.mjs`, `src/components/resultFreshness.js`, `src/components/resultFreshnessRegistry.js`, `src/components/resultViz.mjs`, `src/components/sketchParts.mjs`, `src/components/svgKit.mjs`, `src/components/valueSourceTag.js`, `src/htmlSafety.mjs`, `src/pages/clashdetect.js`, `src/projectManagerEntry.js`, `src/routing/racewayGeometry.mjs`, `src/structural/pageMessages.mjs`, `src/structural/sketchFields.mjs`, `src/structural/textOut.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `units.js`, `utils/csv.mjs`
 
 **Undocumented Reads**
 - None
@@ -1114,7 +1114,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `traySchedule`
-  - src/pages/clashdetect.js:19 getTrays()
+  - src/pages/clashdetect.js:28 getTrays()
 
 **Detected Writes**
 - None
@@ -1736,9 +1736,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - Source files: `analysis/answerModel.mjs`, `analysis/cableGroups.mjs`, `analysis/conduitFill.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/productConfig.mjs`, `analysis/projectTrayLoads.mjs`, `analysis/pullCards.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/racewayAssignments.mjs`, `analysis/structuralProjectInputs.mjs`, `analysis/supportSpan.mjs`, `analysis/trayElevation.mjs`, `analysis/trayFill.mjs`, `analysis/valueRecord.mjs`, `src/components/answerStrip.mjs`, `src/components/fieldMessage.js`, `src/components/inputSketch.mjs`, `src/components/resultFreshness.js`, `src/components/resultFreshnessRegistry.js`, `src/components/resultViz.mjs`, `src/components/sketchParts.mjs`, `src/components/svgKit.mjs`, `src/components/valueSourceTag.js`, `src/htmlSafety.mjs`, `src/necTable9.mjs`, `src/pages/productconfig.js`, `src/product-config/answer.mjs`, `src/product-config/drawing.mjs`, `src/productconfig.js`, `src/pullCalc.js`, `src/routing/cableOdEstimate.mjs`, `src/structural/otherPageInputs.mjs`, `src/structural/pageMessages.mjs`, `src/structural/sketchFields.mjs`, `src/structural/textOut.mjs`, `src/structural/trayPicker.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `units.js`, `utils/conductorSize.mjs`
 
 **Undocumented Reads**
-- `studyResults`
-- `settings.studyProvenance`
-- `studyResults.supportSpan`
+- None
 
 **Undocumented Writes**
 - None

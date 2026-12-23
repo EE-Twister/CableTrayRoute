@@ -52,3 +52,9 @@
 .sk-outline { stroke: var(--color-text); stroke-width: 1px; }
 .conduitfill-page #cableTable :is(input, select) { width: 100%; min-width: 4.5rem; max-width: 12rem; margin: 0; }
 .conduitfill-page #cableTable [name="tag"], .conduitfill-page #cableTable [name="conductor_size"] { min-width: 7rem; }
+
+/* Clash Detection. A clash is a filled mark, too little room a ring. */
+.sk-clash { fill: color-mix(in srgb, var(--color-error) 30%, var(--color-surface-strong)); stroke: var(--color-error); stroke-width: 2.5px; }
+.pair-trays { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: 0 1rem; }
+.pair-trays h3 { margin: 0.5rem 0 0.25rem; }
+.clash-picture { margin: 1rem 0; }

@@ -1249,6 +1249,9 @@ Coverage: 80 contracts for 80 navigation routes.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
 - `traySchedule` (schedule, required): Tray IDs, dimensions, fill limits, material, and route geometry.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
+- `studyResults.windLoad` (study-result, optional): Span between supports.
+- `studyResults.supportSpan` (study-result, optional): Planned support span.
+- `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
 - `export-only` (export): Product configuration recommendations and specification text. Consumers: `procurementschedule.html`, `projectreport.html`.

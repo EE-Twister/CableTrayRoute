@@ -851,7 +851,7 @@ test.describe('Clash Detection', () => {
   });
 
   test('has clearance input', async ({ page }) => {
-    await expect(page.locator('#clearanceFt')).toBeVisible();
+    await expect(page.locator('#clearance')).toHaveValue('3');
   });
 
   test('results region is present', async ({ page }) => {
@@ -862,9 +862,12 @@ test.describe('Clash Detection', () => {
     await expect(page.locator('#showSoft')).toBeChecked();
   });
 
-  test('running with no route data does not crash', async ({ page }) => {
+  test('checks two typed trays with no project', async ({ page }) => {
+    await expect(page.locator('#mode-pair')).toBeChecked();
+    for (const [id, value] of [['width-a', '24'], ['depth-a', '4'], ['bottom-a', '0'], ['width-b', '12'], ['depth-b', '4'], ['bottom-b', '6']]) await page.fill(`#${id}`, value);
+    await page.check('#pair-crossing');
     await page.click('#runBtn');
-    await expect(page.locator('body')).toBeVisible();
+    await expect(page.locator('#results .answer__headline')).toHaveText('The trays are 2 in apart, and 3 in is wanted.');
   });
 
   test('results shows no-data message when no routes loaded', async ({ page }) => {
