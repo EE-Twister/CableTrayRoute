@@ -122,6 +122,10 @@ table.is-first-column-pinned > thead > tr > :first-child:not([colspan]) {
 main :where(label, fieldset, .field, .field-row, .form-row, .form-group, .form-field) > input:is([type="number"], [type="date"], [type="time"]) {
     max-width: 14rem;
 }
+/* Where short fields share a line (form-rows.css), each fills its own column. */
+main .field-row-inline > label > input:is([type="number"], [type="date"]) {
+    max-width: 100%;
+}
 
 @media (max-width: 700px) {
     /* A flex basis meant as a width becomes a height when a row turns into a column. */

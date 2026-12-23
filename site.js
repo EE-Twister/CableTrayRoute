@@ -39,6 +39,7 @@ import { pageFileName } from "./src/utils/pageName.js";
 import { initUnsavedResultLine } from "./src/components/unsavedResultLine.js";
 import { initWorkspaceLine } from "./src/components/workspaceLine.js";
 import { initStudyCasePicker } from "./src/components/studyCasePicker.js";
+import { initAnswerInView } from "./src/components/answerInView.js";
 import { confirmProjectImport } from "./src/projectImport.js";
 import { captureProjectTransactionSnapshot, restoreProjectTransactionSnapshot, whenProjectStorageSettled } from "./projectStorage.js";
 import { normalizeProjectMeta } from "./analysis/projectIntegration.mjs";
@@ -2040,6 +2041,7 @@ globalThis.document?.addEventListener('DOMContentLoaded', initStudyLifecycle);
 globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimSharedShellFeature('unsaved-result-line')) initUnsavedResultLine(); });
 globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimSharedShellFeature('workspace-line')) initWorkspaceLine(); });
 globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimSharedShellFeature('study-cases')) initStudyCasePicker(); });
+globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimSharedShellFeature('answer-in-view')) initAnswerInView(); });
 
 function initCommonProjectFieldBindings(){
   if(typeof document==='undefined') return;

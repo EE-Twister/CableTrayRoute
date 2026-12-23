@@ -48,8 +48,8 @@ export function measureBarHtml(measure) {
   // A lower limit's text ends at its line and an upper one's starts there, so that the two never meet. Past the middle an only one turns round.
   const name = measure.limitName || 'limit';
   const words = limit => (min && max
-    ? (limit.kind === 'min' ? `${name} ${withUnit(limit.value)}` : withUnit(limit.value, measure.unit))
-    : `${name} ${withUnit(limit.value, measure.unit)}`);
+    ? (limit.kind === 'min' ? `${name} ${withUnit(limit.value)}` : measure.maxText)
+    : `${name} ${limit.kind === 'min' ? measure.minText : measure.maxText}`);
   const turned = limit => (min && max ? limit.kind === 'min' : limit.at > 50);
   const limits = bar.limits.map(limit => `<span class="answer-bar__limit${turned(limit) ? ' answer-bar__limit--before' : ''}" style="left:${limit.at.toFixed(2)}%"><span>${escapeText(words(limit))}</span></span>`).join('');
   const value = bar.filled
@@ -69,7 +69,7 @@ function coverageHtml({ coverage }) {
   const list = missed.length ? `<details class="answer__missed"><summary>What was left out</summary><ul>${missed.slice(0, ITEMS_SHOWN)
     .map(entry => `<li>${linked(entry)}${entry.reason ? `: ${escapeText(entry.reason)}` : ''}</li>`).join('')}${missed.length > ITEMS_SHOWN ? `<li>and ${countOf(missed.length - ITEMS_SHOWN, 'more', 'more')}</li>` : ''}</ul></details>` : '';
   const share = coverage.total ? Math.min(100, (coverage.done / coverage.total) * 100) : 0;
-  return `<div class="answer__fact"><dt>Checked</dt><dd><span class="answer-coverage" aria-hidden="true"><span style="width:${share.toFixed(1)}%"></span></span>${escapeText(coverage.text)}${list}</dd></div>`;
+  return `<div class="answer__fact"><dt>Checked</dt><dd>${coverage.complete ? '' : `<span class="answer-coverage" aria-hidden="true"><span style="width:${share.toFixed(1)}%"></span></span>`}${escapeText(coverage.text)}${list}</dd></div>`;
 }
 
 /**

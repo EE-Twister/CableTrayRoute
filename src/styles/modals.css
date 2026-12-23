@@ -699,7 +699,7 @@ body.dark-mode .btn.secondary-btn:hover {
 }
 
 body.dark-mode .shortcuts-overlay-panel {
-    background: #2c3034;
+    background: var(--color-surface-strong);
 }
 
 .shortcuts-overlay-title {

@@ -399,9 +399,9 @@ const ADD_FORM_FIELDS = `
     <legend>Physical &amp; commercial</legend>
     <label class="catalog-filter-label">Material <input class="catalog-filter-input" name="material" placeholder="steel"></label>
     <label class="catalog-filter-label">Finish <input class="catalog-filter-input" name="finish" placeholder="pre-galvanized"></label>
-    <label class="catalog-filter-label">Width (in) <input class="catalog-filter-input" name="width_in" type="number" min="0" step="0.25"></label>
-    <label class="catalog-filter-label">Depth (in) <input class="catalog-filter-input" name="depth_in" type="number" min="0" step="0.25"></label>
-    <label class="catalog-filter-label">Weight (lb) <input class="catalog-filter-input" name="weight_lb" type="number" min="0" step="0.1"></label>
+    <label class="catalog-filter-label">Width (in) <input class="catalog-filter-input" name="width_in" type="number" min="0" step="any"></label>
+    <label class="catalog-filter-label">Depth (in) <input class="catalog-filter-input" name="depth_in" type="number" min="0" step="any"></label>
+    <label class="catalog-filter-label">Weight (lb) <input class="catalog-filter-input" name="weight_lb" type="number" min="0" step="any"></label>
     <label class="catalog-filter-label">Load Class <input class="catalog-filter-input" name="load_class" placeholder="20A"></label>
     <label class="catalog-filter-label">Unit
       <select class="catalog-filter-select" name="unit">
@@ -410,7 +410,7 @@ const ADD_FORM_FIELDS = `
         <option value="LF">LF</option>
       </select>
     </label>
-    <label class="catalog-filter-label">List Price (USD) <input class="catalog-filter-input" name="list_price_usd" type="number" min="0" step="0.01" value="0"></label>
+    <label class="catalog-filter-label">List Price (USD) <input class="catalog-filter-input" name="list_price_usd" type="number" min="0" step="any" value="0"></label>
   </fieldset>
   <fieldset class="catalog-form-group">
     <legend>Heat trace selection (heat_trace only)</legend>
@@ -423,11 +423,11 @@ const ADD_FORM_FIELDS = `
       </select>
     </label>
     <label class="catalog-filter-label">Voltages (V) <input class="catalog-filter-input" name="heat_trace_voltages" placeholder="120;240"></label>
-    <label class="catalog-filter-label">Nominal W/ft <input class="catalog-filter-input" name="heat_trace_nominal_w_per_ft" type="number" min="0" step="0.1"></label>
+    <label class="catalog-filter-label">Nominal W/ft <input class="catalog-filter-input" name="heat_trace_nominal_w_per_ft" type="number" min="0" step="any"></label>
     <label class="catalog-filter-label">Max lengths (ft) <input class="catalog-filter-input" name="heat_trace_max_circuit_lengths" placeholder="120:300;240:500"></label>
-    <label class="catalog-filter-label">Max exposure (C) <input class="catalog-filter-input" name="heat_trace_max_exposure_temp_c" type="number" min="0" step="1"></label>
+    <label class="catalog-filter-label">Max exposure (C) <input class="catalog-filter-input" name="heat_trace_max_exposure_temp_c" type="number" min="0" step="any"></label>
     <label class="catalog-filter-label">Hazardous area rating <input class="catalog-filter-input" name="heat_trace_hazardous_area_rating" placeholder="Class I Div 2 / Zone 1"></label>
-    <label class="catalog-filter-label">Startup multiplier <input class="catalog-filter-input" name="heat_trace_startup_current_multiplier" type="number" min="0" step="0.1"></label>
+    <label class="catalog-filter-label">Startup multiplier <input class="catalog-filter-input" name="heat_trace_startup_current_multiplier" type="number" min="0" step="any"></label>
     <label class="catalog-filter-label">Family <input class="catalog-filter-input" name="heat_trace_family" placeholder="Product family"></label>
   </fieldset>
   <fieldset class="catalog-form-group">
@@ -437,7 +437,7 @@ const ADD_FORM_FIELDS = `
     <label class="catalog-filter-label">Conductor size <input class="catalog-filter-input" name="cable_conductor_size" placeholder="#12 AWG"></label>
     <label class="catalog-filter-label">Conductor material <input class="catalog-filter-input" name="cable_conductor_material" placeholder="Copper"></label>
     <label class="catalog-filter-label">Insulation type <input class="catalog-filter-input" name="cable_insulation_type" placeholder="THHN/THWN-2"></label>
-    <label class="catalog-filter-label">Voltage rating (V) <input class="catalog-filter-input" name="cable_voltage_rating" type="number" min="1" step="1"></label>
+    <label class="catalog-filter-label">Voltage rating (V) <input class="catalog-filter-input" name="cable_voltage_rating" type="number" min="1" step="any"></label>
     <label class="catalog-filter-label">Terminal temperature rating <input class="catalog-filter-input" name="cable_terminal_temp_rating" placeholder="75"></label>
     <label class="catalog-filter-label">Shielding / jacket <input class="catalog-filter-input" name="cable_shielding_jacket" placeholder="Nylon jacket"></label>
   </fieldset>
@@ -459,9 +459,9 @@ const ADD_FORM_FIELDS = `
     <label class="catalog-filter-label">Trip-unit model <input class="catalog-filter-input" name="protective_device_trip_unit_model" placeholder="Electronic trip unit"></label>
     <label class="catalog-filter-label">Interrupting ratings <input class="catalog-filter-input" name="protective_device_interrupting_ratings" placeholder="480:65;600:50"></label>
     <label class="catalog-filter-label">Curve points <input class="catalog-filter-input" name="protective_device_curve" placeholder="100:100;500:1;1000:0.1"></label>
-    <label class="catalog-filter-label">Pickup (A) <input class="catalog-filter-input" name="protective_device_pickup" type="number" min="0" step="1"></label>
-    <label class="catalog-filter-label">Time (s) <input class="catalog-filter-input" name="protective_device_time" type="number" min="0" step="0.01"></label>
-    <label class="catalog-filter-label">Instantaneous (A) <input class="catalog-filter-input" name="protective_device_instantaneous" type="number" min="0" step="1"></label>
+    <label class="catalog-filter-label">Pickup (A) <input class="catalog-filter-input" name="protective_device_pickup" type="number" min="0" step="any"></label>
+    <label class="catalog-filter-label">Time (s) <input class="catalog-filter-input" name="protective_device_time" type="number" min="0" step="any"></label>
+    <label class="catalog-filter-label">Instantaneous (A) <input class="catalog-filter-input" name="protective_device_instantaneous" type="number" min="0" step="any"></label>
     <label class="catalog-filter-label">Curve document <input class="catalog-filter-input" name="protective_device_curve_document" placeholder="Manufacturer curve sheet"></label>
     <label class="catalog-filter-label">Curve revision <input class="catalog-filter-input" name="protective_device_curve_revision" placeholder="Rev. 3"></label>
     <label class="catalog-filter-label">Curve ID / page <input class="catalog-filter-input" name="protective_device_curve_id" placeholder="Figure 7 / page 12"></label>
@@ -492,7 +492,7 @@ const ADD_FORM_FIELDS = `
     <label class="catalog-filter-label">BIM Family <input class="catalog-filter-input" name="bimFamilyName" placeholder="Cable Tray - Ventilated"></label>
     <label class="catalog-filter-label">EPD Source <input class="catalog-filter-input" name="epdSource" placeholder="Vendor EPD reference"></label>
     <label class="catalog-filter-label">EPD Valid Until <input class="catalog-filter-input" name="epdValidUntil" type="date"></label>
-    <label class="catalog-filter-label">CO2e (kg/unit) <input class="catalog-filter-input" name="co2eKgPerUnit" type="number" min="0" step="0.01"></label>
+    <label class="catalog-filter-label">CO2e (kg/unit) <input class="catalog-filter-input" name="co2eKgPerUnit" type="number" min="0" step="any"></label>
   </fieldset>
   <div class="catalog-add-actions">
     <button type="submit" class="catalog-add-submit">Add Item</button>

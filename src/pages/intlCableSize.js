@@ -181,6 +181,12 @@ document.addEventListener('DOMContentLoaded', () => {
     renderResult(result, baseParams, mode);
   }
   calcBtn.addEventListener('click', () => calculate());
+  // The page has no form, so Enter in a field presses the button.
+  document.getElementById('intl-inputs').addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || !event.target.matches('input:not([type="checkbox"], [type="radio"])')) return;
+    event.preventDefault();
+    calcBtn.click();
+  });
   recalculateOnInput({ inputs: '#intl-inputs', regions: ['results'], run: ['calcBtn'], recalculate: calculate });
 
   // ---------------------------------------------------------------------------

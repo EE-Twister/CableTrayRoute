@@ -48,7 +48,7 @@ const regionsOf = scope => [...elementsOf(scope.regions), ...elementsOf(scope.co
  */
 function hasResult(scope) {
   return elementsOf(scope.regions).some(region => !region.hidden && !region.classList.contains('hidden')
-    && !region.querySelector('[data-no-result]') && Boolean(region.childElementCount || region.textContent.trim()));
+    && !region.querySelector('[data-no-result]:not([hidden])') && Boolean(region.childElementCount || region.textContent.trim()));
 }
 
 function noteFor(scope, region) {

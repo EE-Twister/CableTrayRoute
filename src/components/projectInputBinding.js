@@ -1,5 +1,5 @@
 import { VALUE_SOURCE_PAGES, projectValue, defaultValue, missingValue, typedValue } from '../../analysis/valueRecord.mjs';
-import { showValueSource } from './valueSourceTag.js';
+import { removeValueSource, showValueSource } from './valueSourceTag.js';
 
 const STYLE_ID = 'project-input-binding-styles';
 
@@ -40,6 +40,9 @@ function offerProjectValue(element, value, overrides, fieldName, binding) {
     },
   });
 }
+/** Is the field, or the group it is in, marked as optional on the page? */
+const isOptional = element => /\boptional\b/i.test([document.querySelector(`label[for="${element.id}"]`), element.closest?.('label'), element.closest?.('fieldset')?.querySelector('legend')]
+  .map(part => part?.textContent || '').join(' '));
 const isBlank = value => value === null || value === undefined || value === '';
 
 function ensureStyles() {
@@ -172,7 +175,9 @@ export function applyLinkedValue(element, value, overrides, fieldName, binding, 
         binding.sourcePath = `manual.${fieldName}`;
         binding.sourceLabel = 'Manual input';
         binding.state = String(element.value ?? '').trim() ? 'default' : 'missing';
-        tagField(element, { detail: binding.detail }, binding.state);
+        // An empty box that is marked optional is no warning.
+        if (binding.state === 'missing' && isOptional(element)) removeValueSource(element);
+        else tagField(element, { detail: binding.detail }, binding.state);
       }
       element.dataset.projectInputState = 'manual';
       delete element.dataset.projectSource;
@@ -185,7 +190,7 @@ export function applyLinkedValue(element, value, overrides, fieldName, binding, 
     element.dataset.projectInputState = 'linked';
     delete element.dataset.projectApplying;
     if (binding) binding.state = 'missing';
-    tagField(element, binding, 'missing');
+    if (isOptional(element)) removeValueSource(element); else tagField(element, binding, 'missing');
     return false;
   }
   element.dataset.projectApplying = 'true';
@@ -197,6 +202,30 @@ export function applyLinkedValue(element, value, overrides, fieldName, binding, 
   if (binding && !['default', 'study'].includes(binding.state)) binding.state = 'project';
   tagField(element, binding, binding?.state === 'default' ? 'default' : 'project');
   return true;
+}
+
+/**
+ * Take a picked record out of the fields again: each goes back to what the page starts with, and what somebody typed for
+ * that record goes with it.
+ * @param {Record<string, string>} fields the id of each input @param {Set<string>} overrides
+ * @returns {Record<string, any>} the bindings of a page where everything is typed
+ */
+export function releaseProjectFields(fields, overrides) {
+  const bindings = {};
+  Object.entries(fields).forEach(([name, id]) => {
+    const element = document.getElementById(id);
+    if (!element) return;
+    overrides.delete(name);
+    element.value = element.localName === 'select'
+      ? (element.querySelector('option[selected]') || element.querySelector('option'))?.value ?? '' : element.getAttribute('value') ?? '';
+    delete element.dataset.projectLinkedValueAssigned;
+    bindings[name] = { sourcePath: '', sourceLabel: 'Manual input' };
+    applyLinkedValue(element, null, overrides, name, bindings[name]);
+    element.title = '';
+    // Nothing is missing on a page where a person types what they know.
+    if (isBlank(element.value)) removeValueSource(element);
+  });
+  return bindings;
 }
 
 /** One line under a field that says where its value comes from, or why there is none. */
@@ -240,7 +269,8 @@ export function renderStudyStaleBanner(container, staleness, onRefresh = null) {
   return banner;
 }
 
-export function renderProjectScopeSelector({ container, title = 'Project scope', options = [], selectedValue = '', onSelect } = {}) {
+/** `typed` adds a first choice for a person who only wants to type the values. onSelect gets '' for it. */
+export function renderProjectScopeSelector({ container, title = 'Project scope', options = [], selectedValue = '', onSelect, typed = false } = {}) {
   if (!container || typeof document === 'undefined') return null;
   ensureStyles();
   const panel = document.createElement('section');
@@ -260,20 +290,20 @@ export function renderProjectScopeSelector({ container, title = 'Project scope',
     select.appendChild(option);
     select.disabled = true;
   } else {
-    options.forEach(item => {
+    [...(typed ? [{ value: '', label: 'Nothing picked, type the values' }] : []), ...options].forEach(item => {
       const option = document.createElement('option');
       option.value = item.value;
       option.textContent = item.label;
       select.appendChild(option);
     });
-    select.value = options.some(item => item.value === selectedValue) ? selectedValue : options[0].value;
+    select.value = options.some(item => item.value === selectedValue) ? selectedValue : typed ? '' : options[0].value;
   }
   label.appendChild(select);
   panel.appendChild(label);
   const hint = document.createElement('p');
   hint.className = 'project-input-panel__summary';
   hint.textContent = options.length
-    ? 'Select the project record this calculation represents. Linked values remain editable as study overrides.'
+    ? 'Pick what this calculation is for and its values fill the fields below. You can still change each of them.'
     : 'Add a compatible schedule record to enable project-linked inputs.';
   panel.appendChild(hint);
   select.addEventListener('change', () => onSelect?.(select.value, { force: true }));

@@ -1,0 +1,32 @@
+/* One look for the fields of every calculator page: the label above, the field under it, then the tag that says where the
+   value comes from, then the hint. A new field starts on a new line. A page that lays its fields out itself (layer pages)
+   still wins. The tag has its own rule beside this (src/components/valueSourceTag.js). */
+
+/* ---- the box around a group ---- */
+:where(main fieldset) { min-width: 0; margin: 0 0 1rem; padding: 0.75rem 1rem 1rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+:where(main fieldset > legend) { padding: 0 0.35rem; font-weight: 700; }
+
+/* Short fields stand beside each other where there is room. Everything else in the box takes the whole width. */
+:where(main fieldset:has(> .field-row):not([hidden], .hidden)) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); column-gap: 1.25rem; align-items: start; }
+main fieldset:has(> .field-row) > :not(.field-row),
+main fieldset > .field-row:has(textarea, table, input[type="checkbox"], input[type="radio"], .arrangement-gallery, .checkbox-group) { grid-column: 1 / -1; }
+
+/* ---- label and field side by side in the page's code: under each other on the page ---- */
+main :is(.field-row, .form-row) { min-width: 0; margin: 0 0 0.9rem; }
+main :is(.field-row, .form-row, .field-group, fieldset) > label:not([hidden], .hidden, .sr-only, .btn, :has(input, select, textarea)) { display: block; margin: 0 0 0.25rem; font-weight: 600; }
+main :is(.field-row, .form-row, .field-group, fieldset) > :is(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), select, textarea):not([hidden], .hidden) { display: block; max-width: 36rem; margin: 0 0 0.25rem; box-sizing: border-box; }
+main :is(.field-row, .form-row) > textarea { width: 100%; }
+main :is(.field-row, .form-row, .field-row-inline > label) > .field-hint { margin: 0; }
+
+/* A number with its unit beside it. */
+main .field-row > input:has(+ .field-unit):not([hidden], .hidden) { display: inline-block; width: calc(100% - 5rem); margin-right: 0.4rem; }
+
+/* ---- several short fields to a line, each inside its label ---- */
+main .field-row-inline:not([hidden], .hidden) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: 0.75rem 1rem; align-items: start; margin: 0 0 0.9rem; }
+main :is(.field-row-inline, .form-row, fieldset) > label:not([hidden], .hidden):has(> :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea)) { display: block; min-width: 0; margin: 0 0 0.75rem; font-weight: 600; }
+main .field-row-inline > label:not([hidden], .hidden):has(> :is(input, select, textarea)) { margin: 0; }
+main :is(.field-row-inline, .form-row, fieldset) > label > :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea):not([hidden], .hidden) { display: block; width: 100%; max-width: 36rem; margin: 0.25rem 0 0; box-sizing: border-box; font-weight: 400; }
+
+/* ---- choices: one to a line, and a second line of words starts under the first ---- */
+main :is(fieldset, .field-row, .field-row-inline) > label:not([hidden], .hidden):has(> :is(input[type="checkbox"], input[type="radio"])) { display: block; margin: 0.35rem 0; padding-left: 1.6rem; font-weight: 400; }
+main :is(fieldset, .field-row, .field-row-inline) > label > :is(input[type="checkbox"], input[type="radio"]) { width: 1rem; margin: 0 0.6rem 0 -1.6rem; vertical-align: -0.1rem; }

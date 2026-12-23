@@ -201,7 +201,8 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
   const sizingDefaults = designBasis?.sizingDefaults || {};
   const meta = normalizeProjectMeta(projectMeta);
   const rawMeta = projectMeta && typeof projectMeta === 'object' ? projectMeta : {};
-  const rawAmbient = rawMeta.batteryAmbientTempC ?? rawMeta.minAmbientTempC;
+  // The room the battery stands in. The site's lowest ambient is outdoor air: a heated room is warmer, and -10 °C would size a far larger bank.
+  const rawAmbient = rawMeta.batteryAmbientTempC;
   const hasAmbient = rawAmbient !== undefined && rawAmbient !== null && String(rawAmbient).trim() !== '';
   const hasRuntime = rawMeta.batteryRuntimeHours !== undefined
     && rawMeta.batteryRuntimeHours !== null
@@ -228,7 +229,7 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
       averageLoadKw: { sourcePath: 'loads', sourceLabel: choice.sourceLabel },
       peakLoadKw: { sourcePath: peakFromStudy ? 'studyResults.motorStart' : 'loads', sourceLabel: peakFromStudy ? 'Motor Starting' : choice.sourceLabel },
       runtimeHours: { sourcePath: 'projectMeta.batteryRuntimeHours', sourceLabel: 'Project metadata' },
-      ambientTempC: { sourcePath: 'siteData.ambientMinC', sourceLabel: 'Lowest ambient, site data' },
+      ambientTempC: { sourcePath: 'projectMeta.batteryAmbientTempC', sourceLabel: 'Project details' },
       upsPowerFactor: { sourcePath: 'designBasis.sizingDefaults.defaultPowerFactor', sourceLabel: 'Design Basis' }
     },
     missing: linkedLoads.length ? [] : [choice.rows.length ? 'No load is ticked. Tick the loads this UPS feeds.' : 'Add at least one load with a kW, kVA, watts, or horsepower value.']
@@ -659,6 +660,7 @@ export function resolveProjectScope(scopeValue, { equipment = [], loads = [], ca
 export function buildBusDuctProjectInputs(scope, projectMeta = {}) {
   const meta = normalizeProjectMeta(projectMeta);
   const faultCurrentLinked = Number.isFinite(scope.faultCurrentKA) && scope.faultCurrentKA > 0;
+  const from = { load: 'Load List', circuit: 'Cable Schedule', equipment: 'Equipment List' }[String(scope.scopeValue || '').split(':')[0]] || 'Selected project scope';
   return {
     inputs: {
       label: scope.label,
@@ -672,9 +674,9 @@ export function buildBusDuctProjectInputs(scope, projectMeta = {}) {
       faultCurrentKA: scope.faultCurrentKA,
     },
     bindings: {
-      label: { sourcePath: scope.scopeValue, sourceLabel: 'Selected project scope' },
-      phases: { sourcePath: `${scope.scopeValue}.phases`, sourceLabel: 'Selected project scope' },
-      systemVoltageV: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: scope.sources?.voltage || 'Selected project scope', detail: scope.voltageV ? '' : `${scope.label} has no voltage. Enter it there or type it here.` },
+      label: { sourcePath: scope.scopeValue, sourceLabel: from },
+      phases: { sourcePath: `${scope.scopeValue}.phases`, sourceLabel: from },
+      systemVoltageV: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: scope.sources?.voltage || from, detail: scope.voltageV ? '' : `${scope.label} has no voltage. Enter it there or type it here.` },
       currentA: { sourcePath: `${scope.scopeValue}.load`, sourceLabel: scope.sources?.current || 'Load List', detail: scope.currentA ? '' : `${scope.label} has no current, or no power and voltage to work it out from.` },
       lengthFt: { sourcePath: `${scope.scopeValue}.length`, sourceLabel: 'Cable Schedule', detail: scope.lengthFt ? '' : `${scope.label} has no cable with a length. Type the length of the busway.` },
       powerFactor: { sourcePath: `${scope.scopeValue}.powerFactor`, sourceLabel: scope.sources?.powerFactor || 'Load List', detail: scope.sources?.powerFactor ? '' : `${scope.label} has no power factor.` },

@@ -143,7 +143,8 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
         <a href="capacitorbank.html">Capacitor Bank Sizing</a>.</p>
       </details>
 
-      <div id="site-strip-place"></div>
+      <div class="tool-columns">
+        <div class="tool-columns__inputs">
       <form id="battery-form" novalidate>
 
         <!-- System / UPS Identification (Optional) -->
@@ -221,21 +222,21 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
             <div class="battery-layout-grid">
               <div class="field-row">
                 <label for="reference-capacity-ah">Reference capacity (Ah)</label>
-                <input type="number" id="reference-capacity-ah" min="0.1" step="0.1" value="100">
+                <input type="number" id="reference-capacity-ah" min="0.1" step="any" value="100">
               </div>
               <div class="field-row">
                 <label for="end-voltage-v-per-cell">End voltage (V/cell)</label>
-                <input type="number" id="end-voltage-v-per-cell" min="0.1" step="0.01"
+                <input type="number" id="end-voltage-v-per-cell" min="0.1" step="any"
                        placeholder="From manufacturer table">
               </div>
               <div class="field-row">
                 <label for="temperature-capacity-factor">Temperature capacity factor</label>
-                <input type="number" id="temperature-capacity-factor" min="0.01" max="1" step="0.01" value="1">
+                <input type="number" id="temperature-capacity-factor" min="0.01" max="1" step="any" value="1">
                 <p class="field-hint">Available-capacity fraction from manufacturer data; 1.00 is neutral.</p>
               </div>
               <div class="field-row">
                 <label for="end-of-life-capacity-pct">End-of-life capacity (%)</label>
-                <input type="number" id="end-of-life-capacity-pct" min="1" max="100" step="1" value="80">
+                <input type="number" id="end-of-life-capacity-pct" min="1" max="100" step="any" value="80">
                 <p class="field-hint">Required capacity is multiplied by 100 / this value.</p>
               </div>
             </div>
@@ -253,7 +254,7 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
               P<sub>avg</sub> — Average continuous load (kW)
               <button type="button" class="helpBtn" aria-label="Help — average load">?</button>
             </label>
-            <input type="number" id="avg-load-kw" min="0.1" step="0.1" value="50"
+            <input type="number" id="avg-load-kw" min="0.1" step="any" value="50"
                    required aria-describedby="avg-load-hint">
             <p id="avg-load-hint" class="field-hint">
               The sustained load the battery must support for the full required runtime.
@@ -268,7 +269,7 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
               P<sub>peak</sub> — Peak instantaneous load (kW)
               <button type="button" class="helpBtn" aria-label="Help — peak load">?</button>
             </label>
-            <input type="number" id="peak-load-kw" min="0.1" step="0.1" value="50"
+            <input type="number" id="peak-load-kw" min="0.1" step="any" value="50"
                    required aria-describedby="peak-load-hint">
             <p id="peak-load-hint" class="field-hint">
               Maximum instantaneous load, including motor starting transients. Used to determine
@@ -282,7 +283,7 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
               t — Required runtime (hours)
               <button type="button" class="helpBtn" aria-label="Help — runtime">?</button>
             </label>
-            <input type="number" id="runtime-hours" min="0.01" step="0.01" value="2"
+            <input type="number" id="runtime-hours" min="0.01" step="any" value="2"
                    required aria-describedby="runtime-hint">
             <p id="runtime-hint" class="field-hint">
               Duration the battery must sustain the load after utility power loss.
@@ -317,15 +318,15 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
 
           <div class="field-row">
             <label for="ambient-temp-c">
-              T<sub>amb</sub> — Ambient temperature (&deg;C)
+              T<sub>amb</sub> — Battery room temperature (&deg;C)
               <button type="button" class="helpBtn" aria-label="Help — ambient temperature">?</button>
             </label>
-            <input type="number" id="ambient-temp-c" min="-40" max="60" step="1" value="25"
+            <input type="number" id="ambient-temp-c" min="-40" max="60" step="any" value="25"
                    required aria-describedby="temp-hint">
             <p id="temp-hint" class="field-hint">
-              Battery room or enclosure operating temperature. The screening model uses 25 &deg;C
-              as its reference. Use the lowest expected ambient, then verify the correction against
-              the selected manufacturer's discharge data.
+              The lowest temperature of the battery room or enclosure, not of the site: a heated room stays warm in winter.
+              For a battery that stands outdoors, type the lowest outdoor temperature. The reference is 25 &deg;C.
+              Verify the correction against the selected manufacturer's discharge data.
             </p>
           </div>
         </fieldset>
@@ -339,7 +340,7 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
               Design margin (%)
               <button type="button" class="helpBtn" aria-label="Help — design margin">?</button>
             </label>
-            <input type="number" id="design-margin-pct" min="0" max="50" step="1" value="10"
+            <input type="number" id="design-margin-pct" min="0" max="50" step="any" value="10"
                    required aria-describedby="margin-hint">
             <p id="margin-hint" class="field-hint">
               User-entered allowance for load growth and uncertainty. Project criteria and the
@@ -353,7 +354,7 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
               PF<sub>UPS</sub> — UPS output power factor
               <button type="button" class="helpBtn" aria-label="Help — UPS power factor">?</button>
             </label>
-            <input type="number" id="ups-pf" min="0.5" max="1.0" step="0.01" value="0.9"
+            <input type="number" id="ups-pf" min="0.5" max="1.0" step="any" value="0.9"
                    required aria-describedby="ups-pf-hint">
             <p id="ups-pf-hint" class="field-hint">
               The power factor at which the UPS inverter is rated. Modern double-conversion UPS
@@ -377,7 +378,7 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
           <div class="battery-layout-grid">
             <div class="field-row">
               <label for="rack-dc-bus-voltage-v">DC bus voltage (V)</label>
-              <input type="number" id="rack-dc-bus-voltage-v" min="1" step="1" value="480"
+              <input type="number" id="rack-dc-bus-voltage-v" min="1" step="any" value="480"
                      aria-describedby="rack-dc-bus-voltage-hint">
               <p id="rack-dc-bus-voltage-hint" class="field-hint">
                 Nominal battery string / UPS DC bus voltage used to compute cells in series.
@@ -386,7 +387,7 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
 
             <div class="field-row">
               <label for="rack-cell-voltage-v">Nominal cell voltage (V)</label>
-              <input type="number" id="rack-cell-voltage-v" min="0.1" step="0.1" value="2"
+              <input type="number" id="rack-cell-voltage-v" min="0.1" step="any" value="2"
                      aria-describedby="rack-cell-voltage-hint">
               <p id="rack-cell-voltage-hint" class="field-hint">
                 Typical values: 2.0 V lead-acid, 3.2 V lithium-ion, 1.2 V NiCd.
@@ -395,7 +396,7 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
 
             <div class="field-row">
               <label for="rack-cell-capacity-ah">Cell capacity (Ah)</label>
-              <input type="number" id="rack-cell-capacity-ah" min="1" step="1" value="200"
+              <input type="number" id="rack-cell-capacity-ah" min="1" step="any" value="200"
                      aria-describedby="rack-cell-capacity-hint">
               <p id="rack-cell-capacity-hint" class="field-hint">
                 Amp-hour capacity per cell string branch at the selected discharge rate.
@@ -431,37 +432,37 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
 
             <div class="field-row">
               <label for="rack-width-ft">Rack width (ft)</label>
-              <input type="number" id="rack-width-ft" data-base-unit="ft" min="0.1" step="0.1" value="2.5">
+              <input type="number" id="rack-width-ft" data-base-unit="ft" min="0.1" step="any" value="2.5">
             </div>
 
             <div class="field-row">
               <label for="rack-depth-ft">Rack depth (ft)</label>
-              <input type="number" id="rack-depth-ft" data-base-unit="ft" min="0.1" step="0.1" value="3">
+              <input type="number" id="rack-depth-ft" data-base-unit="ft" min="0.1" step="any" value="3">
             </div>
 
             <div class="field-row">
               <label for="rack-height-ft">Rack height (ft)</label>
-              <input type="number" id="rack-height-ft" data-base-unit="ft" min="0.1" step="0.1" value="7">
+              <input type="number" id="rack-height-ft" data-base-unit="ft" min="0.1" step="any" value="7">
             </div>
 
             <div class="field-row">
               <label for="rack-front-aisle-ft">Front aisle (ft)</label>
-              <input type="number" id="rack-front-aisle-ft" data-base-unit="ft" min="0.1" step="0.1" value="3">
+              <input type="number" id="rack-front-aisle-ft" data-base-unit="ft" min="0.1" step="any" value="3">
             </div>
 
             <div class="field-row">
               <label for="rack-rear-clearance-ft">Rear clearance (ft)</label>
-              <input type="number" id="rack-rear-clearance-ft" data-base-unit="ft" min="0.1" step="0.1" value="1">
+              <input type="number" id="rack-rear-clearance-ft" data-base-unit="ft" min="0.1" step="any" value="1">
             </div>
 
             <div class="field-row">
               <label for="rack-side-clearance-ft">Side clearance (ft)</label>
-              <input type="number" id="rack-side-clearance-ft" data-base-unit="ft" min="0.1" step="0.1" value="2">
+              <input type="number" id="rack-side-clearance-ft" data-base-unit="ft" min="0.1" step="any" value="2">
             </div>
 
             <div class="field-row">
               <label for="rack-row-spacing-ft">Row spacing (ft)</label>
-              <input type="number" id="rack-row-spacing-ft" data-base-unit="ft" min="0.1" step="0.1" value="4">
+              <input type="number" id="rack-row-spacing-ft" data-base-unit="ft" min="0.1" step="any" value="4">
             </div>
 
             <div class="field-row">
@@ -485,8 +486,12 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
 
 
       </form>
-
+        </div>
+        <div class="tool-columns__answer">
       <div id="results" role="region" aria-live="polite" aria-label="Battery and UPS sizing results"></div>
+        </div>
+      </div>
+      <div id="battery-racks"></div>
 
       <!-- Engineer Review / Approval Panel -->
       <section class="card" aria-labelledby="study-review-panel-heading">

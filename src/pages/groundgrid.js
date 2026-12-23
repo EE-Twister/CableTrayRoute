@@ -42,6 +42,7 @@ import { toMarkup } from '../components/svgKit.mjs';
 import { linkFieldsToProject } from '../components/valueSourceTag.js';
 import { readProjectValues } from '../projectValues.js';
 import { siteFieldsFor } from '../siteFieldMap.mjs';
+import { dimensionNode, legendNode } from '../safety/groundGridDrawing.mjs';
 import { shareHue, shownCheck, voltageScaleNode } from '../safety/groundVoltageScale.mjs';
 import { chooseUnits, measure, measureHtml, onUnitsChange, unitLabel } from '../units/unitLayer.mjs';
 
@@ -123,8 +124,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  const svgWidth = 520;
-  const svgHeight = 360;
   let latestAnalysisResult = null;
   /** The last result, when it belongs to the grid of the first tab and not to the outline of the second. */
   const rectangularResult = () => (latestAnalysisResult?.isIrregular ? null : latestAnalysisResult);
@@ -307,7 +306,7 @@ document.addEventListener('DOMContentLoaded', () => {
     hint.textContent = `Current layout: ${params.rodLayout.count} corner/perimeter rods (set interstitial spacing above 0 ${unitLabel('ft')} to add interior rods).`;
   }
 
-  function clearAndPrimeSvg(svgEl, titleText) {
+  function clearAndPrimeSvg(svgEl, titleText, svgWidth, svgHeight) {
     svgEl.innerHTML = '';
     svgEl.setAttribute('viewBox', `0 0 ${svgWidth} ${svgHeight}`);
     svgEl.setAttribute('width', String(svgWidth));
@@ -317,17 +316,11 @@ document.addEventListener('DOMContentLoaded', () => {
     svgEl.appendChild(title);
   }
 
-  function drawDimension(svgEl, x1, y1, x2, y2, label, textOffset = -8) {
-    const g = makeSvg('g', { class: 'grid-dimension' });
-    g.appendChild(makeSvg('line', { x1, y1, x2, y2, class: 'grid-dimension-line' }));
-    g.appendChild(makeSvg('line', { x1, y1, x2: x1 + (x1 <= x2 ? 7 : -7), y2: y1 - 4, class: 'grid-dimension-arrow' }));
-    g.appendChild(makeSvg('line', { x1, y1, x2: x1 + (x1 <= x2 ? 7 : -7), y2: y1 + 4, class: 'grid-dimension-arrow' }));
-    g.appendChild(makeSvg('line', { x1: x2, y1: y2, x2: x2 + (x2 >= x1 ? -7 : 7), y2: y2 - 4, class: 'grid-dimension-arrow' }));
-    g.appendChild(makeSvg('line', { x1: x2, y1: y2, x2: x2 + (x2 >= x1 ? -7 : 7), y2: y2 + 4, class: 'grid-dimension-arrow' }));
-    const text = makeSvg('text', { x: (x1 + x2) / 2, y: (y1 + y2) / 2 + textOffset, class: 'grid-dimension-text' });
-    text.textContent = label;
-    g.appendChild(text);
-    svgEl.appendChild(g);
+  /** Adds a drawing part made with svgKit. */
+  function addPart(svgEl, node) {
+    const group = makeSvg('g');
+    group.innerHTML = toMarkup(node);
+    svgEl.appendChild(group);
   }
 
   const chosenCheck = () => document.getElementById('overlay-check')?.value || 'governing';
@@ -336,18 +329,28 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!svgEl) {
       return;
     }
-    clearAndPrimeSvg(svgEl, 'Ground grid top view with conductor matrix and spacing dimensions');
     const showStepOverlay = document.getElementById('show-step-overlay')?.checked ?? false;
-    const topReserved = showStepOverlay ? 132 : 62;
-    const leftReserved = 76;
-    const rightReserved = 44;
-    const bottomReserved = 46;
-    const drawableWidth = svgWidth - leftReserved - rightReserved;
+    const check = showStepOverlay && rectangularResult() ? shownCheck(rectangularResult(), chosenCheck()) : null;
+    const svgWidth = 520;
+    const svgHeight = check ? 470 : 380;
+    clearAndPrimeSvg(svgEl, 'Ground grid top view with conductor matrix and spacing dimensions', svgWidth, svgHeight);
+    // The legend, and the scale of the colors under it, stand above the grid.
+    const legend = legendNode([
+      { mark: 'line', className: 'grid-conductor', text: 'Conductor' },
+      ...(params.hasRods ? [{ mark: 'dot', className: 'grid-rod', text: params.rodLayout.intermediateCount > 0 ? `${params.rodLayout.count} rods where conductors cross` : 'Rods at the edge and corners' }] : []),
+      ...(showStepOverlay ? [{ mark: 'box', className: 'grid-step-overlay-legend', text: check ? check.name : 'Pattern, not worked out yet' }] : []),
+    ], { width: svgWidth - 28 });
+    addPart(svgEl, legend.node);
+    if (check) addPart(svgEl, voltageScaleNode(check, { x: 14, y: legend.bottom + 8, width: svgWidth - 28 }));
+    const topReserved = legend.bottom + (check ? 98 : 0) + 38;
+    const sideReserved = 116;
+    const bottomReserved = 48;
+    const drawableWidth = svgWidth - (2 * sideReserved);
     const drawableHeight = svgHeight - topReserved - bottomReserved;
     const scale = Math.min(drawableWidth / params.gridLx, drawableHeight / params.gridLy);
     const drawWidth = params.gridLx * scale;
     const drawHeight = params.gridLy * scale;
-    const startX = leftReserved + ((drawableWidth - drawWidth) / 2);
+    const startX = sideReserved + ((drawableWidth - drawWidth) / 2);
     const startY = topReserved + ((drawableHeight - drawHeight) / 2);
     const endX = startX + drawWidth;
     const endY = startY + drawHeight;
@@ -444,51 +447,32 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
-    drawDimension(svgEl, startX, endY + 24, endX, endY + 24, `Lx = ${formatFeet(params.gridLx)}`);
-    drawDimension(svgEl, startX - 24, endY, startX - 24, startY, `Ly = ${formatFeet(params.gridLy)}`, -10);
-    drawDimension(svgEl, startX, startY - 18, Math.min(endX, startX + dx), startY - 18, `Sx = ${formatFeet(params.spacingX)}`);
-    drawDimension(svgEl, endX + 18, startY, endX + 18, Math.min(endY, startY + dy), `Sy = ${formatFeet(params.spacingY)}`, -10);
-
-    const legend = makeSvg('g', { class: 'grid-legend' });
-    legend.appendChild(makeSvg('rect', { x: 16, y: 14, width: 190, height: 66, rx: 6, class: 'grid-legend-box' }));
-    legend.appendChild(makeSvg('line', { x1: 28, y1: 34, x2: 58, y2: 34, class: 'grid-conductor' }));
-    const conductorText = makeSvg('text', { x: 65, y: 38, class: 'grid-legend-text' });
-    conductorText.textContent = 'Grid conductor';
-    legend.appendChild(conductorText);
-    legend.appendChild(makeSvg('circle', { cx: 43, cy: 56, r: 5, class: 'grid-rod' }));
-    const rodText = makeSvg('text', { x: 65, y: 60, class: 'grid-legend-text' });
-    if (!params.hasRods) {
-      rodText.textContent = 'Corner rod (disabled)';
-    } else if (params.rodLayout.intermediateCount > 0) {
-      rodText.textContent = `Rods @ intersections (${params.rodLayout.count} total)`;
-    } else {
-      rodText.textContent = 'Perimeter/corner rods';
-    }
-    legend.appendChild(rodText);
-    if (showStepOverlay) {
-      legend.appendChild(makeSvg('rect', { x: 28, y: 68, width: 30, height: 10, class: 'grid-step-overlay-legend' }));
-      const overlayText = makeSvg('text', { x: 65, y: 76, class: 'grid-legend-text' });
-      overlayText.textContent = rectangularResult() ? shownCheck(rectangularResult(), chosenCheck()).name : 'Pattern, not worked out yet';
-      legend.appendChild(overlayText);
-    }
-    svgEl.appendChild(legend);
-    if (showStepOverlay && rectangularResult()) {
-      const scale = makeSvg('g');
-      scale.innerHTML = toMarkup(voltageScaleNode(shownCheck(rectangularResult(), chosenCheck()), { x: svgWidth - 210, y: 14 }));
-      svgEl.appendChild(scale);
-    }
+    addPart(svgEl, dimensionNode({ x1: startX, y1: endY + 20, x2: endX, y2: endY + 20, text: `Lx = ${formatFeet(params.gridLx)}`, side: 'below' }));
+    addPart(svgEl, dimensionNode({ x1: startX - 18, y1: startY, x2: startX - 18, y2: endY, text: `Ly = ${formatFeet(params.gridLy)}`, side: 'left' }));
+    addPart(svgEl, dimensionNode({ x1: startX, y1: startY - 14, x2: Math.min(endX, startX + dx), y2: startY - 14, text: `Sx = ${formatFeet(params.spacingX)}` }));
+    addPart(svgEl, dimensionNode({ x1: endX + 18, y1: startY, x2: endX + 18, y2: Math.min(endY, startY + dy), text: `Sy = ${formatFeet(params.spacingY)}`, side: 'right' }));
   }
 
   function renderElevationView(params, svgEl) {
     if (!svgEl) {
       return;
     }
-    clearAndPrimeSvg(svgEl, 'Ground grid elevation with burial depth, layer thickness, and rod depth');
-    const left = 70;
-    const right = svgWidth - 60;
-    const gradeY = 102;
+    const svgWidth = 480;
+    const svgHeight = 350;
+    clearAndPrimeSvg(svgEl, 'Ground grid elevation with burial depth, layer thickness, and rod depth', svgWidth, svgHeight);
+    const legend = legendNode([
+      { mark: 'line', className: 'grid-grade-line', text: 'Grade' },
+      ...(params.hs > 0 ? [{ mark: 'box', className: 'grid-layer-surface', text: 'Surface layer (hs)' }] : []),
+      { mark: 'box', className: 'grid-conductor-band', text: 'Conductors in their trench' },
+      ...(params.hasRods ? [{ mark: 'line', className: 'grid-rod', text: 'Rods' }] : []),
+    ], { width: svgWidth - 28 });
+    addPart(svgEl, legend.node);
+    const left = 110;
+    const right = svgWidth - 122;
+    const gradeY = legend.bottom + 26;
+    const soilBottom = svgHeight - 18;
     const maxDepth = Math.max(params.burialDepth + params.hs + params.rodLength, params.burialDepth + 0.3);
-    const depthScale = (svgHeight - 96 - gradeY) / maxDepth;
+    const depthScale = (soilBottom - 30 - gradeY) / maxDepth;
     const surfaceBottom = gradeY + (params.hs * depthScale);
     const conductorY = gradeY + (params.burialDepth * depthScale);
     const conductorBand = Math.max(4, Math.min(10, (params.conductorDiameter / 12) * depthScale * 6));
@@ -497,50 +481,27 @@ document.addEventListener('DOMContentLoaded', () => {
     if (params.hs > 0) {
       svgEl.appendChild(makeSvg('rect', { x: left, y: gradeY, width: right - left, height: surfaceBottom - gradeY, class: 'grid-layer-surface' }));
     }
-    svgEl.appendChild(makeSvg('rect', { x: left, y: surfaceBottom, width: right - left, height: svgHeight - 54 - surfaceBottom, class: 'grid-layer-soil' }));
+    svgEl.appendChild(makeSvg('rect', { x: left, y: surfaceBottom, width: right - left, height: soilBottom - surfaceBottom, class: 'grid-layer-soil' }));
     svgEl.appendChild(makeSvg('rect', { x: left + 18, y: conductorY - (conductorBand / 2), width: right - left - 36, height: conductorBand, class: 'grid-conductor-band' }));
     svgEl.appendChild(makeSvg('rect', { x: left + 18, y: conductorY - 16, width: right - left - 36, height: 32, class: 'grid-trench-band' }));
 
     if (params.hasRods) {
       const rodCount = params.rodLayout.intermediateCount > 0 ? 3 : 1;
-      const firstRodX = right - 112;
-      const rodGap = 32;
-      const rodBottom = Math.min(svgHeight - 54, gradeY + ((params.burialDepth + params.rodLength) * depthScale));
+      const rodGap = 28;
+      const firstRodX = right - 110 - ((rodCount - 1) * rodGap);
+      const rodBottom = Math.min(soilBottom, gradeY + ((params.burialDepth + params.rodLength) * depthScale));
       for (let rodIndex = 0; rodIndex < rodCount; rodIndex += 1) {
         const rodX = firstRodX + (rodIndex * rodGap);
         svgEl.appendChild(makeSvg('line', { x1: rodX, y1: conductorY, x2: rodX, y2: rodBottom, class: 'grid-rod' }));
       }
       const dimX = firstRodX + ((rodCount - 1) * rodGap) + 16;
-      drawDimension(svgEl, dimX, conductorY, dimX, rodBottom, `Rod = ${formatFeet(params.rodLength)}`, -10);
+      addPart(svgEl, dimensionNode({ x1: dimX, y1: conductorY, x2: dimX, y2: rodBottom, text: `Rod = ${formatFeet(params.rodLength)}`, side: 'right' }));
     }
 
-    drawDimension(svgEl, left - 24, gradeY, left - 24, conductorY, `h = ${formatFeet(params.burialDepth)}`, -10);
+    addPart(svgEl, dimensionNode({ x1: left - 16, y1: gradeY, x2: left - 16, y2: conductorY, text: `h = ${formatFeet(params.burialDepth)}`, side: 'left' }));
     if (params.hs > 0) {
-      drawDimension(svgEl, right + 20, gradeY, right + 20, surfaceBottom, `hs = ${formatSurfaceDepth(params.hsDisplay)}`, -10);
+      addPart(svgEl, dimensionNode({ x1: right + 16, y1: gradeY, x2: right + 16, y2: surfaceBottom, text: `hs = ${formatSurfaceDepth(params.hsDisplay)}`, side: 'right' }));
     }
-
-    const gradeLabel = makeSvg('text', { x: left + 4, y: gradeY - 8, class: 'grid-legend-text' });
-    gradeLabel.textContent = 'Grade line';
-    svgEl.appendChild(gradeLabel);
-    const conductorLabel = makeSvg('text', { x: left + 24, y: conductorY - 10, class: 'grid-legend-text' });
-    conductorLabel.textContent = `Conductor depth @ ${formatFeet(params.burialDepth)}`;
-    svgEl.appendChild(conductorLabel);
-
-    const legend = makeSvg('g', { class: 'grid-legend' });
-    legend.appendChild(makeSvg('rect', { x: 16, y: 14, width: 214, height: 84, rx: 6, class: 'grid-legend-box' }));
-    legend.appendChild(makeSvg('line', { x1: 28, y1: 32, x2: 56, y2: 32, class: 'grid-grade-line' }));
-    const t1 = makeSvg('text', { x: 64, y: 36, class: 'grid-legend-text' });
-    t1.textContent = 'Grade';
-    legend.appendChild(t1);
-    legend.appendChild(makeSvg('rect', { x: 28, y: 44, width: 28, height: 10, class: 'grid-layer-surface' }));
-    const t2 = makeSvg('text', { x: 64, y: 53, class: 'grid-legend-text' });
-    t2.textContent = params.hs > 0 ? 'Surface layer (hs)' : 'No surface layer';
-    legend.appendChild(t2);
-    legend.appendChild(makeSvg('rect', { x: 28, y: 63, width: 28, height: 8, class: 'grid-conductor-band' }));
-    const t3 = makeSvg('text', { x: 64, y: 70, class: 'grid-legend-text' });
-    t3.textContent = 'Cable / trench zone';
-    legend.appendChild(t3);
-    svgEl.appendChild(legend);
   }
 
   function renderGridPreview() {
@@ -846,8 +807,8 @@ document.addEventListener('DOMContentLoaded', () => {
     tbody.innerHTML = soilMeasurements.map((m, i) => `
       <tr data-row="${i}">
         <td>${i + 1}</td>
-        <td><input type="number" class="sm-a" step="0.5" min="0.1" value="${m.a}" aria-label="Electrode spacing row ${i+1}"></td>
-        <td><input type="number" class="sm-rho" step="1" min="1" value="${m.rhoA}" aria-label="Apparent resistivity row ${i+1}"></td>
+        <td><input type="number" class="sm-a" step="any" min="0.1" value="${m.a}" aria-label="Electrode spacing row ${i+1}"></td>
+        <td><input type="number" class="sm-rho" step="any" min="1" value="${m.rhoA}" aria-label="Apparent resistivity row ${i+1}"></td>
         <td><button type="button" class="sm-del btn btn--small" aria-label="Delete row ${i+1}">×</button></td>
       </tr>`).join('');
 
@@ -1013,8 +974,8 @@ document.addEventListener('DOMContentLoaded', () => {
     tbody.innerHTML = polygonVertices.map((v, i) => `
       <tr data-vrow="${i}">
         <td>${i + 1}</td>
-        <td><input type="number" class="pv-x" step="1" value="${v.x}" aria-label="X vertex ${i+1}"></td>
-        <td><input type="number" class="pv-y" step="1" value="${v.y}" aria-label="Y vertex ${i+1}"></td>
+        <td><input type="number" class="pv-x" step="any" value="${v.x}" aria-label="X vertex ${i+1}"></td>
+        <td><input type="number" class="pv-y" step="any" value="${v.y}" aria-label="Y vertex ${i+1}"></td>
         <td><button type="button" class="pv-del btn btn--small" aria-label="Delete vertex ${i+1}">×</button></td>
       </tr>`).join('');
 

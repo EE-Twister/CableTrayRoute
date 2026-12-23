@@ -67,6 +67,7 @@ button.helpBtn::after {
     .btn-accent .control-icon,
     :is(.primary-btn, .btn-primary):not(:disabled) .control-icon,
     :is(.sidebar-toggle-btn, .nav-toggle) .control-icon,
+    .settings-menu :is(#save-project-btn, .settings-menu__action--primary) .control-icon,
     body.dark-mode :is(.primary-btn, .btn-primary, .btn-accent, .sidebar-toggle-btn) img[src*="icons/"] {
         filter: brightness(0) invert(1);
     }

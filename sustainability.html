@@ -127,7 +127,7 @@
             </select>
           </label>
           <label for="custom-grid-factor" id="custom-grid-label">Custom grid factor (kg CO₂e/kWh)
-            <input type="number" id="custom-grid-factor" value="0.400" min="0" max="2" step="0.001"
+            <input type="number" id="custom-grid-factor" value="0.400" min="0" max="2" step="any"
                    aria-label="Custom grid emission factor in kg CO₂e per kWh">
           </label>
           <label for="project-life">Project life (years)
@@ -165,7 +165,7 @@
             </select>
           </label>
           <label for="losses-kw" id="losses-kw-label">Annual average losses (kW)
-            <input type="number" id="losses-kw" value="0" min="0" step="0.1"
+            <input type="number" id="losses-kw" value="0" min="0" step="any"
                    aria-label="Annual average I²R conductor losses in kilowatts" disabled>
           </label>
         </div>
@@ -197,7 +197,7 @@
         </div>
         <div id="alt-losses-row" hidden>
           <label for="alt-losses-kw">Losses of the other design (kW, optional)
-            <input type="number" id="alt-losses-kw" min="0" step="0.1" placeholder="same as this design">
+            <input type="number" id="alt-losses-kw" min="0" step="any" placeholder="same as this design">
           </label>
           <p class="hint">Larger conductors hold more carbon but waste less energy. Leave this empty to take the same losses for both.</p>
         </div>

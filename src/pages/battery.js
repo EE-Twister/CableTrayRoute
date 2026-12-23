@@ -17,16 +17,11 @@ import {
   renderStudyStaleBanner,
 } from '../components/projectInputBinding.js';
 import { clearFieldMessages, showFieldMessage, showInputError } from '../components/fieldMessage.js';
-import { mountSiteDataStrip } from '../components/siteDataStrip.js';
-import { siteFieldsFor } from '../siteFieldMap.mjs';
 import { mountChart } from '../components/chartKit.mjs';
 import { mountLoadPicker } from '../components/projectLoadPicker.js';
 import { batteryBuildUp, batteryRuntimeChart, dutySectionChart } from '../sizing/batteryCharts.mjs';
-import { followSiteStrip, siteStartingValues } from '../sizing/siteBindings.mjs';
 import { showStudyAnswer } from '../sizing/studyAnswerView.mjs';
 import { formatMeasure, onUnitsChange } from '../units/unitLayer.mjs';
-
-const SITE_INPUTS = { ambientTempC: 'ambientMinC' };
 
 const CELL_VOLTAGE_DEFAULTS = {
   'lead-acid-agm': 2,
@@ -55,6 +50,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const form = document.getElementById('battery-form');
   const resultsDiv = document.getElementById('results');
+  const racksDiv = document.getElementById('battery-racks');
   const chemistrySelect = document.getElementById('chemistry');
   const cellVoltageInput = document.getElementById('rack-cell-voltage-v');
   const sizingMethodSelect = document.getElementById('sizing-method');
@@ -91,7 +87,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  const site = mountSiteDataStrip({ before: document.getElementById('site-strip-place'), fields: siteFieldsFor('battery.html') });
   const savedStudy = getStudies().batterySizing;
   const picker = mountLoadPicker({
     host: document.getElementById('battery-loads'), name: 'battery', what: 'this UPS',
@@ -121,10 +116,9 @@ document.addEventListener('DOMContentLoaded', () => {
       averageLoadKw: 'avg-load-kw',
       peakLoadKw: 'peak-load-kw',
       runtimeHours: 'runtime-hours',
+      ambientTempC: 'ambient-temp-c',
       upsPowerFactor: 'ups-pf',
     };
-    if (force) site.refresh();
-    followSiteStrip(site, SITE_INPUTS, projectInputModel.bindings, projectOverrides);
     Object.entries(fieldIds).forEach(([fieldName, id]) => {
       const element = document.getElementById(id);
       const binding = projectInputModel.bindings[fieldName];
@@ -151,6 +145,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     restoreManufacturerDutyCycleInputs(saved);
     (saved.projectLink?.overrides || []).forEach(field => projectOverrides.add(field));
+    // Older results took the outdoor temperature of the site data. The number stays, as one that this page keeps.
+    if (/^siteData\./.test(saved.projectLink?.bindings?.ambientTempC?.sourcePath || '')) projectOverrides.add('ambientTempC');
     const savedFieldIds = {
       systemLabel: 'system-label', averageLoadKw: 'avg-load-kw', peakLoadKw: 'peak-load-kw',
       runtimeHours: 'runtime-hours', ambientTempC: 'ambient-temp-c', upsPowerFactor: 'ups-pf',
@@ -159,7 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!projectOverrides.has(fieldName) || saved[fieldName] == null) return;
       const element = document.getElementById(id);
       element.value = saved[fieldName];
-      if (!(fieldName in SITE_INPUTS)) bindProjectField(element, projectInputModel.bindings[fieldName], projectOverrides, fieldName);
+      bindProjectField(element, projectInputModel.bindings[fieldName], projectOverrides, fieldName);
     });
     Object.entries(savedFieldIds).forEach(([fieldName, id]) => {
       const sourcePath = saved.projectLink?.bindings?.[fieldName]?.sourcePath;
@@ -169,8 +165,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     applyProjectInputs(false);
     restoreManualBatteryInputs(saved);
-    site.restored();
-    followSiteStrip(site, SITE_INPUTS, projectInputModel.bindings, projectOverrides);
     renderResults(saved, { saved: true });
     const currentInputs = readFormInputs();
     if (currentInputs) {
@@ -203,7 +197,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const rackLayout = buildBatteryRackLayoutModel(result, inputs.rackLayoutInputs);
       result.sizingMethod = inputs.sizingMethod;
       result.servedLoads = servedLoads();
-      result.startingValues = siteStartingValues(site, Object.values(SITE_INPUTS));
+      result.startingValues = document.getElementById('ambient-temp-c').dataset.valueState === 'default' ? [`Battery room ${inputs.ambientTempC} °C`] : [];
       result.rackLayoutInputs = rackLayout.inputs;
       result.rackLayoutSummary = rackLayout.summary;
       const snapshot = createStudyInputSnapshot('batterySizing', inputs, projectInputModel.bindings, projectOverrides);
@@ -418,6 +412,10 @@ document.addEventListener('DOMContentLoaded', () => {
       rackLayoutError = err.message;
     }
 
+    // The rack drawings take the whole width of the page, under the inputs and the answer.
+    racksDiv.innerHTML = rackLayoutModel ? renderRackLayoutSection(rackLayoutModel)
+      : `<div class="alert-warn" role="note"><strong>Rack layout unavailable.</strong> ${escHtml(rackLayoutError)}</div>`;
+
     const warnings = Array.isArray(r.warnings) ? r.warnings : [];
     const warningsHtml = warnings.length
       ? `<ul class="drc-findings">${warnings.map(w =>
@@ -587,9 +585,6 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
         </details>
 
-        ${rackLayoutModel
-          ? renderRackLayoutSection(rackLayoutModel)
-          : `<div class="alert-warn" role="note"><strong>Rack layout unavailable.</strong> ${escHtml(rackLayoutError)}</div>`}
 
         <p class="field-hint result-timestamp">Analysis run: ${new Date(r.timestamp).toLocaleString()}</p>
       </section>`;
@@ -701,9 +696,6 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
         </div>
 
-        ${rackLayoutModel
-          ? renderRackLayoutSection(rackLayoutModel)
-          : `<div class="alert-warn" role="note"><strong>Rack layout unavailable.</strong> ${escHtml(rackLayoutError)}</div>`}
 
         <p class="field-hint result-timestamp">Analysis run: ${new Date(r.timestamp).toLocaleString()}</p>
       </section>`;

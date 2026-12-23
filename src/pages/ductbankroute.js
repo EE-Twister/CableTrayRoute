@@ -4184,7 +4184,7 @@ async function loadCompleteDuctbankExample(){
  await loadSampleCables({silent:true});
  validateDuctbankInputs({scrollToWarnings:false});
  saveDuctbankSession();
- showToast('Example loaded. CBL29 is over its limit on purpose.');
+ showToast('Example loaded. Press Thermal: one cable is over its limit on purpose.');
 }
 
 document.getElementById('addConduit').addEventListener('click',openConduitEntryModal);
@@ -4403,7 +4403,7 @@ function ductbankBomSpecificationCell(row){
    </select>
   </label>
   <label>Allowance (%)
-   <input type="number" min="0" step="0.5" value="${escapeHtml(ductbankBomOptionState.groundWireWastePct)}" data-bom-option-input="groundWireWastePct" aria-label="Ground wire allowance percent" ${disabled}>
+   <input type="number" min="0" step="any" value="${escapeHtml(ductbankBomOptionState.groundWireWastePct)}" data-bom-option-input="groundWireWastePct" aria-label="Ground wire allowance percent" ${disabled}>
   </label>
  </div>`;
 }

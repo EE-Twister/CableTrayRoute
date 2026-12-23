@@ -94,7 +94,7 @@ async function inChild(name, stage, payload, out) {
     // Up by the step, else down, else half of the way to the upper limit: a page may refuse what is outside its limits.
     const fits = value => (max === null || value <= Number(max)) && (min === null || value >= Number(min));
     const [now, change] = [Number(field.value), step * times];
-    field.value = String(Number(([now + change, now - change].find(fits) ?? (max === null ? now + change : (now + Number(max)) / 2)).toFixed(6)));
+    field.value = String(Number(([now + change, now - change].find(fits) ?? (max === null ? now + change : (now + Number(max)) / 2)).toPrecision(4)));
     ['input', 'change'].forEach(type => field.dispatchEvent(new Event(type, { bubbles: true })));
   });
   const run = async () => {

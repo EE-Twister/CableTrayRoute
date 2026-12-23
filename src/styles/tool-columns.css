@@ -46,6 +46,17 @@
     }
 }
 
+/* The place of the answer says what comes there, so that the column is no hole before the first run. */
+.tool-columns__answer > #results:empty::before {
+    content: "The answer appears here after a run.";
+    display: block;
+    padding: 1.5rem 1rem;
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-muted);
+    text-align: center;
+}
+
 /* Where the inputs are a wide table, they take the whole width, with the answer and the drawing beside each other below. */
 @container main-content (min-width: 48rem) {
     .tool-columns--table {
