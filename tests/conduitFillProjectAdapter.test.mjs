@@ -9,8 +9,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const sample = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'samples', 'ductbank-network.json'), 'utf8'));
 
 function describe(name, fn) { console.log(name); fn(); }
-function it(name, fn) {
-  try { fn(); console.log('  OK', name); }
+async function it(name, fn) {
+  try { await fn(); console.log('  OK', name); }
   catch (error) { console.error('  FAIL', name, error.message || error); process.exitCode = 1; }
 }
 
@@ -47,6 +47,35 @@ describe('conduit fill project adapter', () => {
       cables: [{ tag: 'A', raceway_ids: ['DB-1-C1'] }, { tag: 'B', raceway_ids: 'C1, T-9' }, { tag: 'C', raceway_ids: ['T-9'] }]
     });
     assert.deepEqual(context.cables.map(row => row.tag), ['A', 'B']);
+  });
+
+  it('keeps C1 of two ductbanks apart, with its own size and cables', () => {
+    const bank = (tag, size) => ({ id: size * 10.5, tag, conduits: [{ conduit_id: 'C1', type: 'EMT', trade_size: String(size) }] });
+    const project = {
+      ductbanks: [bank('DB-1', 4), bank('DB-2', 2)],
+      cables: [{ tag: 'A', diameter: 1.5, raceway_ids: ['DB-1-C1'] }, { tag: 'B', diameter: 1, raceway_ids: ['DB-2-C1'] }, { tag: 'X', diameter: 1, raceway_ids: ['C1'] },
+        // Optimal Route put this one in, and the Cable Schedule names nothing.
+        { tag: 'R', diameter: 1, route_segments: [{ type: 'ductbank', tray_id: 'DB-2-C1', conduit_id: 'C1', ductbankTag: 'DB-2' }] }],
+    };
+    assert.equal(listProjectConduits(project).length, 2);
+    const first = buildProjectConduitFillContext(project);
+    assert.deepEqual(first.availableConduits.map(row => [row.id, row.ductbankId, row.tradeSize, row.cableCount]), [['DB-1-C1', 'DB-1', '4', 1], ['DB-2-C1', 'DB-2', '2', 2]]);
+    assert.deepEqual([first.tradeSize, first.cables.map(cable => cable.tag), first.unclear], ['4', ['A'], { name: 'C1', cables: ['X'] }]);
+    const second = buildProjectConduitFillContext({ ...project, selectedConduitId: 'db-2-c1' });
+    assert.deepEqual([second.conduitId, second.tradeSize, second.cables.map(cable => cable.tag)], ['DB-2-C1', '2', ['B', 'R']]);
+    // One ductbank alone: its short ID and its full name open the same conduit.
+    const alone = { ...project, ductbanks: [bank('DB-2', 2)] };
+    assert.deepEqual(['C1', 'DB-2-C1'].map(selectedConduitId => buildProjectConduitFillContext({ ...alone, selectedConduitId }).conduitId), ['C1', 'C1']);
+  });
+
+  it('draws both in the Design Rule Checker, with the ductbank to open', async () => {
+    const { fixLinks, racewayFillRows, readKnownRows } = await import('../src/design-rule-checker/insights.js');
+    const bank = (tag, size) => ({ tag, conduits: [{ conduit_id: 'C1', type: 'EMT', trade_size: size }] });
+    const project = { trays: [], conduits: [], ductbanks: [bank('DB-1', '4'), bank('DB-2', '2')], cables: [{ tag: 'A', diameter: 1.5, raceway_ids: ['DB-1-C1'] }, { tag: 'B', diameter: 1, raceway_ids: ['DB-2-C1'] }] };
+    // 1.767 / 14.753 in² = 12.0% and 0.785 / 3.356 in² = 23.4%, each of the 53% for one cable: 23% and 44%.
+    assert.deepEqual(racewayFillRows({ ...project, routeSource: null }).map(row => [row.label, row.valueLabel]), [['DB-1-C1', '23% of its limit'], ['DB-2-C1', '44% of its limit']]);
+    readKnownRows(project);
+    assert.match(fixLinks({ location: 'DB-2-C1' }).links[0].label, /Open DB-2 in the Raceway Schedule/);
   });
 
   it('agrees with the design rule check on every conduit of the samples', () => {
