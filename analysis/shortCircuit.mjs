@@ -33,7 +33,7 @@ import {
   METHOD_C_FREQUENCY_RATIO
 } from './iec60909.mjs';
 import { ibrFaultContribution, IBR_DEFAULTS } from './ibrModeling.mjs';
-import { solveShortCircuitNetwork } from './shortCircuitNetwork.mjs';
+import { MAX_VOLTAGE_RATIO, solveShortCircuitNetwork } from './shortCircuitNetwork.mjs';
 import { createFaultCurrentSplit } from './faultCurrentSplit.mjs';
 import { explicitSwitchState, isSwitchOpen } from './switchState.mjs';
 import { solveZeroSequenceNetwork } from './zeroSequenceNetwork.mjs';
@@ -629,13 +629,19 @@ function getSourceImpedance(comp, corrections = null, negative = false) {
     if (!xdpp) return { r: 0, x: 0 };
     const x2 = negative ? parseNumeric(pickValue(comp, 'x2_pu')) : null;
     zMag *= x2 && x2 > 0 ? x2 : xdpp;
+    // Z_G = x"d x U_rG² / S_rG: X"d is on the machine's rated voltage, which can be off the system's (10.5 on 10 kV).
+    // A rated voltage from another class is one left behind when the generator's voltage was changed.
+    // https://raw.githubusercontent.com/e2nIEE/pandapower/master/pandapower/shortcircuit/ppc_conversion.py
+    const rated = corrections ? pickKV(comp, ['rated_kv', 'volts']) : null;
+    const ratedKV = rated && rated / kv <= MAX_VOLTAGE_RATIO && kv / rated <= MAX_VOLTAGE_RATIO ? rated : kv;
+    zMag *= (ratedKV / kv) ** 2;
     // Z_GK = K_G × Z_G (IEC 60909-0:2016 §6.6.1). K_G is defined for
     // synchronous machines; induction (asynchronous) generators have their own
     // treatment in the standard and are left uncorrected here.
     if (corrections && comp.subtype !== 'asynchronous') {
       const kG = generatorCorrectionKG({
         unKV: kv,
-        urgKV: pickKV(comp, ['rated_kv', 'volts']) || kv,
+        urgKV: ratedKV,
         xdppPu: xdpp,
         ratedPF: parseNumeric(pickValue(comp, 'pf') ?? pickValue(comp, 'full_load_pf')),
         cMax: iecCFactor(kv, 'max', corrections.lvTolerancePct)

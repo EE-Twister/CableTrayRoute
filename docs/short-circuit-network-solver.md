@@ -107,7 +107,7 @@ for a correction. A breaker, fuse, switch, recloser or contactor that far off is
 
 ## Generator rating
 
-A generator's impedance is kV² / rating × X″d, worked out on every run. The rating is read from `rated_mva`,
+A generator's impedance is kV² / rating × X″d, worked out on every run. An IEC run uses its rated voltage for kV, an ANSI run the system voltage. The rating is read from `rated_mva`,
 `rated_kva`, `kva` or `mva` and the reactance from `xdpp_pu`, `xd_double_prime_pu` or `reactance_pu`
 (`utils/generatorRating.mjs`). The library fills all of them, so in a project where only one was edited, a
 field still at its library value is ignored beside one that is not. If two edited values disagree, the one
