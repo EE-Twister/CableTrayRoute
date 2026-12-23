@@ -7,10 +7,6 @@
     box-shadow: var(--elevation-sm);
 }
 
-body.dark-mode .card {
-    background: #2c3034;
-}
-
 body.dark-mode h2,
 body.dark-mode h3,
 body.dark-mode h4 {
@@ -34,6 +30,12 @@ input[type="number"], input[type="text"], select {
     border: 1px solid var(--color-control-border);
     border-radius: var(--control-radius);
     box-sizing: border-box;
+}
+
+/* Lists and text boxes have the same background, so that a list does not look switched off in the dark theme. */
+:where(main, .modal, .modal-content, dialog) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="image"], [type="button"], [type="submit"], [type="reset"]), select, textarea) {
+    background-color: var(--field-bg);
+    color: var(--color-text);
 }
 
 input[type="number"]:focus-visible,
@@ -129,6 +131,12 @@ main button:where([aria-pressed="true"], [aria-selected="true"], [aria-current]:
 }
 button:where(:not(main *)):hover {
     background-color: var(--button-hover-bg);
+}
+/* The actions of the settings menu are quiet too; saving is the main one. */
+.settings-menu button:not(#save-project-btn, .settings-menu__action--primary) {
+    background: var(--color-surface);
+    border-color: var(--color-border);
+    color: var(--color-text);
 }
 .primary-btn,
 .btn-primary {

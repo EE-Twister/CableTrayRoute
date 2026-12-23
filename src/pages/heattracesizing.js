@@ -644,6 +644,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     const warnings = Array.isArray(result.warnings) ? result.warnings : [];
+    sideWarningsList.closest?.('.heattrace-side-warnings')?.classList.toggle('is-clear', !warnings.length);
     if (!warnings.length) {
       sideWarningsList.innerHTML = `
         <article class="heattrace-warning-card heattrace-warning-card--success">

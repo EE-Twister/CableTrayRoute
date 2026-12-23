@@ -67,14 +67,12 @@
 }
 
 .groundgrid-input-panel {
-  position: sticky;
-  top: 1rem;
-  max-height: calc(100vh - 2rem);
-  overflow: auto;
+  min-width: 0;
 }
 
 .groundgrid-input-panel form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
 }
 
@@ -133,10 +131,8 @@
 }
 
 .groundgrid-sticky-actions {
-  position: sticky;
-  bottom: 0;
   padding: 1rem 1.15rem;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--groundgrid-panel) 86%, transparent), var(--groundgrid-panel));
+  background: var(--groundgrid-panel);
   border-top: 1px solid var(--groundgrid-line);
 }
 
@@ -146,6 +142,7 @@
 
 .groundgrid-visual-workspace {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   min-width: 0;
 }
@@ -248,9 +245,7 @@
   min-height: 280px;
   border: 1px solid var(--groundgrid-line);
   border-radius: 16px;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.86), rgba(240, 246, 255, 0.76)),
-    radial-gradient(circle at 50% 48%, rgba(20, 99, 255, 0.08), transparent 58%);
+  background: var(--chart-surface);
   display: block;
 }
 
@@ -460,12 +455,7 @@
   .groundgrid-shell,
   .ground-grid-preview-wrap,
   .groundgrid-guidance-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .groundgrid-input-panel {
-    position: static;
-    max-height: none;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .ground-grid-preview--map {

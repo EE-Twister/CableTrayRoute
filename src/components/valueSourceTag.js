@@ -19,6 +19,8 @@ function ensureStyles() {
   style.id = STYLE_ID;
   style.textContent = `
     .value-source{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.15rem .5rem;max-width:100%;margin:.2rem 0;font-size:var(--font-size-xs,.75rem);font-weight:400;line-height:1.35;color:var(--color-text-muted,var(--text-color))}
+    /* Under its field, so that the next field starts on a line of its own. */
+    :is(label,.field-row,.form-row,.form-field,.form-group,.field-group,.quick-field,.site-strip__field)>.value-source{display:flex}
     .value-source__text::before{content:attr(data-mark);display:inline-block;min-width:1em;margin-right:.25rem;font-weight:700}
     .value-source a{color:inherit;text-decoration:underline}
     .value-source button{all:unset;box-sizing:border-box;cursor:pointer;text-decoration:underline;color:var(--color-primary,var(--primary-color))}
@@ -129,8 +131,9 @@ export function showValueSource(field, record, action = null) {
     const holder = field.closest(HOLDER);
     const wrapped = holder && holder !== field.parentElement ? field.parentElement : null;
     // Inside a unit wrapper the tag goes below the wrapper, not between the number and its unit.
-    if (holder) (wrapped && wrapped.parentElement === holder ? wrapped : field).insertAdjacentElement('afterend', tag);
-    else field.insertAdjacentElement('afterend', tag);
+    const box = wrapped && wrapped.parentElement === holder ? wrapped : field;
+    // Nor between a field and the unit written beside it.
+    (box.nextElementSibling?.matches?.('.field-unit') ? box.nextElementSibling : box).insertAdjacentElement('afterend', tag);
     tags.set(field, tag);
   }
   const focused = tag.contains(document.activeElement);

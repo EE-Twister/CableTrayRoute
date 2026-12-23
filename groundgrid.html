@@ -172,7 +172,7 @@
                   rho - Soil resistivity (ohm-m)
                   <button type="button" class="helpBtn" aria-label="Help - soil resistivity">?</button>
                 </label>
-                <input type="number" id="soil-rho" min="1" max="100000" step="1"
+                <input type="number" id="soil-rho" min="1" max="100000" step="any"
                        value="100" aria-describedby="soil-rho-hint" required>
                 <p id="soil-rho-hint" class="field-hint">
                   Measured by Wenner four-pin method (IEEE 81). Typical values: sand 200-2000, clay 10-100,
@@ -187,7 +187,7 @@
                 <label for="grid-lx">
                   Grid length L<sub>x</sub> (ft)
                 </label>
-                <input type="number" id="grid-lx" data-base-unit="ft" min="1" step="1"
+                <input type="number" id="grid-lx" data-base-unit="ft" min="1" step="any"
                        value="100" required aria-describedby="grid-lx-hint">
                 <p id="grid-lx-hint" class="field-hint">Length of the grid in the x-direction.</p>
               </div>
@@ -196,7 +196,7 @@
                 <label for="grid-ly">
                   Grid width L<sub>y</sub> (ft)
                 </label>
-                <input type="number" id="grid-ly" data-base-unit="ft" min="1" step="1"
+                <input type="number" id="grid-ly" data-base-unit="ft" min="1" step="any"
                        value="100" required aria-describedby="grid-ly-hint">
                 <p id="grid-ly-hint" class="field-hint">Width of the grid in the y-direction.</p>
               </div>
@@ -227,7 +227,7 @@
                 <label for="burial-depth">
                   h - Burial depth (ft)
                 </label>
-                <input type="number" id="burial-depth" data-base-unit="ft" min="0.1" step="0.1"
+                <input type="number" id="burial-depth" data-base-unit="ft" min="0.1" step="any"
                        value="1.5" required aria-describedby="burial-depth-hint">
                 <p id="burial-depth-hint" class="field-hint" data-units-skip>
                   Depth of grid conductors below grade. IEEE 80 commonly uses about 0.5 m (1.5 ft).
@@ -238,7 +238,7 @@
                 <label for="conductor-diameter">
                   d - Conductor diameter (in)
                 </label>
-                <input type="number" id="conductor-diameter" data-base-unit="in" min="0.01" step="0.01"
+                <input type="number" id="conductor-diameter" data-base-unit="in" min="0.01" step="any"
                        value="0.5" required aria-describedby="conductor-diameter-hint">
                 <p id="conductor-diameter-hint" class="field-hint">
                   Diameter of buried conductor. 2/0 AWG Cu approx. 0.418 in, 4/0 AWG approx. 0.528 in.
@@ -259,7 +259,7 @@
                 <label for="rod-length">
                   L<sub>r</sub> - Length of each ground rod (ft)
                 </label>
-                <input type="number" id="rod-length" data-base-unit="ft" min="0" step="0.1" disabled
+                <input type="number" id="rod-length" data-base-unit="ft" min="0" step="any" disabled
                        value="10" aria-describedby="rod-length-hint">
                 <p id="rod-length-hint" class="field-hint" data-units-skip>
                   Length of rod in contact with soil. Common rods are 8 ft, 10 ft and 20 ft (2.4, 3 and 6 m). Longer rods lower the calculated voltages, so enter the length on the drawing.
@@ -270,7 +270,7 @@
                 <label for="rod-spacing-x">
                   Interstitial rod spacing in x-direction (ft, 0 = corners only)
                 </label>
-                <input type="number" id="rod-spacing-x" data-base-unit="ft" min="0" step="0.1" disabled
+                <input type="number" id="rod-spacing-x" data-base-unit="ft" min="0" step="any" disabled
                        value="0" aria-describedby="rod-spacing-x-hint">
                 <p id="rod-spacing-x-hint" class="field-hint">
                   Target spacing between rod columns along L<sub>x</sub>. Rods snap to conductor intersections.
@@ -281,7 +281,7 @@
                 <label for="rod-spacing-y">
                   Interstitial rod spacing in y-direction (ft, 0 = corners only)
                 </label>
-                <input type="number" id="rod-spacing-y" data-base-unit="ft" min="0" step="0.1" disabled
+                <input type="number" id="rod-spacing-y" data-base-unit="ft" min="0" step="any" disabled
                        value="0" aria-describedby="rod-spacing-y-hint">
                 <p id="rod-spacing-y-hint" class="field-hint">
                   Target spacing between rod rows along L<sub>y</sub>. Set x and y spacing to place interior rods.
@@ -307,7 +307,7 @@
                   I<sub>g</sub> - Maximum grid current (A)
                   <button type="button" class="helpBtn" aria-label="Help - grid current">?</button>
                 </label>
-                <input type="number" id="grid-current" min="1" step="1"
+                <input type="number" id="grid-current" min="1" step="any"
                        value="5000" required aria-describedby="grid-current-hint">
                 <p id="grid-current-hint" class="field-hint">
                   Maximum grid current I<sub>G</sub> = decrement factor × current split factor × symmetrical ground fault current (3I0). Use the asymmetrical value, not the raw fault current. Obtain 3I0 from the Short Circuit study.
@@ -321,7 +321,7 @@
                 <label for="fault-duration">
                   t<sub>f</sub> - Fault clearing time (s)
                 </label>
-                <input type="number" id="fault-duration" min="0.01" max="3.0" step="0.01"
+                <input type="number" id="fault-duration" min="0.01" max="3.0" step="any"
                        value="0.5" required aria-describedby="fault-duration-hint">
                 <p id="fault-duration-hint" class="field-hint">
                   Duration before the protective device clears. Typical primary relay plus breaker clearing is 0.1-0.5 s.
@@ -348,7 +348,7 @@
                 <label for="surface-rho">
                   rho<sub>s</sub> - Surface layer resistivity (ohm-m, 0 = none)
                 </label>
-                <input type="number" id="surface-rho" min="0" step="100"
+                <input type="number" id="surface-rho" min="0" step="any"
                        value="0" aria-describedby="surface-rho-hint">
                 <p id="surface-rho-hint" class="field-hint">
                   Crushed granite: 2000-5000 ohm-m; asphalt: 10000-2000000 ohm-m. Leave 0 if no surface layer.
@@ -359,7 +359,7 @@
                 <label for="surface-hs">
                   h<sub>s</sub> - Surface layer thickness (in, 0 = none)
                 </label>
-                <input type="number" id="surface-hs" data-base-unit="in&gt;m" min="0" step="0.01"
+                <input type="number" id="surface-hs" data-base-unit="in&gt;m" min="0" step="any"
                        value="0" aria-describedby="surface-hs-hint">
                 <p id="surface-hs-hint" class="field-hint" data-units-skip>
                   Typical crushed stone layer: 4-6 in (0.1-0.2 m).
@@ -551,23 +551,23 @@
               <p class="field-hint">Soil, current, time, body weight, depth and conductor follow the first tab until you type them here.</p>
               <div class="field-row">
                 <label for="irr-spacing-x">Mesh spacing X (m)</label>
-                <input type="number" id="irr-spacing-x" data-base-unit="m" min="0.5" step="0.5" value="3">
+                <input type="number" id="irr-spacing-x" data-base-unit="m" min="0.5" step="any" value="3">
               </div>
               <div class="field-row">
                 <label for="irr-spacing-y">Mesh spacing Y (m)</label>
-                <input type="number" id="irr-spacing-y" data-base-unit="m" min="0.5" step="0.5" value="3">
+                <input type="number" id="irr-spacing-y" data-base-unit="m" min="0.5" step="any" value="3">
               </div>
               <div class="field-row">
                 <label for="irr-depth">Burial depth (m)</label>
-                <input type="number" id="irr-depth" data-base-unit="m" min="0.1" step="0.1" value="0.5">
+                <input type="number" id="irr-depth" data-base-unit="m" min="0.1" step="any" value="0.5">
               </div>
               <div class="field-row">
                 <label for="irr-diameter">Conductor diameter (m)</label>
-                <input type="number" id="irr-diameter" data-base-unit="m&gt;in" min="0.005" step="0.001" value="0.013">
+                <input type="number" id="irr-diameter" data-base-unit="m&gt;in" min="0.005" step="any" value="0.013">
               </div>
               <div class="field-row">
                 <label for="irr-rho">Soil resistivity (&#x2126;&#xB7;m)</label>
-                <input type="number" id="irr-rho" min="1" step="1" value="100">
+                <input type="number" id="irr-rho" min="1" step="any" value="100">
               </div>
               <div class="field-row">
                 <label for="irr-soil-source">Resistivity to use</label>
@@ -578,11 +578,11 @@
               </div>
               <div class="field-row">
                 <label for="irr-current">Max grid current I<sub>g</sub> (A)</label>
-                <input type="number" id="irr-current" min="1" step="100" value="5000">
+                <input type="number" id="irr-current" min="1" step="any" value="5000">
               </div>
               <div class="field-row">
                 <label for="irr-tf">Fault duration (s)</label>
-                <input type="number" id="irr-tf" min="0.01" step="0.01" value="0.5">
+                <input type="number" id="irr-tf" min="0.01" step="any" value="0.5">
               </div>
               <div class="field-row">
                 <label for="irr-bw">Body weight</label>
@@ -692,11 +692,11 @@
             </div>
             <div class="field-row">
               <label for="rp-x">X coordinate (m)</label>
-              <input type="number" id="rp-x" data-base-unit="m" step="0.5" value="0">
+              <input type="number" id="rp-x" data-base-unit="m" step="any" value="0">
             </div>
             <div class="field-row">
               <label for="rp-y">Y coordinate (m)</label>
-              <input type="number" id="rp-y" data-base-unit="m" step="0.5" value="0">
+              <input type="number" id="rp-y" data-base-unit="m" step="any" value="0">
             </div>
             <div class="gg-risk-form-actions">
               <button type="button" id="rp-add-confirm-btn" class="primary-btn">Add Point</button>

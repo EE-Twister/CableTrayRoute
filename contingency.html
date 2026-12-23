@@ -142,12 +142,12 @@
             <legend>Limits</legend>
             <div class="study-fields">
               <div class="field-group"><label for="voltage-min">Lowest voltage (pu)</label>
-                <input type="number" id="voltage-min" name="voltageMin" value="0.95" min="0.5" max="1.0" step="0.01" aria-describedby="vmin-hint">
+                <input type="number" id="voltage-min" name="voltageMin" value="0.95" min="0.5" max="1.0" step="any" aria-describedby="vmin-hint">
                 <p id="vmin-hint" class="field-hint">0.95 and 1.05 are Range A of ANSI C84.1 at the service.</p></div>
               <div class="field-group"><label for="voltage-max">Highest voltage (pu)</label>
-                <input type="number" id="voltage-max" name="voltageMax" value="1.05" min="1.0" max="1.5" step="0.01"></div>
+                <input type="number" id="voltage-max" name="voltageMax" value="1.05" min="1.0" max="1.5" step="any"></div>
               <div class="field-group"><label for="overload-pct">Overload above (% of rating)</label>
-                <input type="number" id="overload-pct" name="overloadPct" value="100" min="0" step="1" aria-describedby="overload-hint">
+                <input type="number" id="overload-pct" name="overloadPct" value="100" min="0" step="any" aria-describedby="overload-hint">
                 <p id="overload-hint" class="field-hint">100% is the rating. Some owners allow more for a short time.</p></div>
               <div class="field-group"><label for="base-mva">Base MVA</label>
                 <input type="number" id="base-mva" name="baseMVA" value="100" min="0" step="any" aria-describedby="basemva-hint">
@@ -160,10 +160,10 @@
             <p class="field-hint">This needs a generator with an output on the One-Line.</p>
             <div id="contingency-stability" class="study-fields" hidden>
               <div class="field-group"><label for="generator-inertia">Generator inertia H (s)</label>
-                <input type="number" id="generator-inertia" name="generatorInertiaH" value="5.0" min="1" max="20" step="0.5" aria-describedby="inertia-hint">
+                <input type="number" id="generator-inertia" name="generatorInertiaH" value="5.0" min="1" max="20" step="any" aria-describedby="inertia-hint">
                 <p id="inertia-hint" class="field-hint">H is on the machine’s own rating. Typical values from Kundur (1994): hydro 2 to 4 s, two-pole steam or gas 2.5 to 6 s, four-pole steam 4 to 10 s. Use the maker’s value when you have it.</p></div>
               <div class="field-group"><label for="fault-clearing">Fault clearing time (s)</label>
-                <input type="number" id="fault-clearing" name="faultClearingTime_s" value="0.1" min="0.02" max="1.0" step="0.01" aria-describedby="fct-hint">
+                <input type="number" id="fault-clearing" name="faultClearingTime_s" value="0.1" min="0.02" max="1.0" step="any" aria-describedby="fct-hint">
                 <p id="fct-hint" class="field-hint">0.1 s is 6 cycles at 60 Hz.</p></div>
             </div>
           </fieldset>
