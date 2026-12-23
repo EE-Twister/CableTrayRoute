@@ -90,6 +90,15 @@ await runPageCases(import.meta.url, {
     assert.equal(page.store.getProjectMeta().client, '');
   },
 
+  async 'the name and number that an older Submittal page stored'() {
+    const page = await openOnSample({ ...report, change: async store => { store.setProjectMeta({ name: 'Plant', projectName: 'Plant, phase 2', projectNumber: 'P-9' }); } });
+    // Before: the report said "Plant", the Submittal said "Plant, phase 2", and one edit here dropped the second name.
+    assert.equal(page.byId('rpt-project-name').value, 'Plant, phase 2');
+    page.type('rpt-client', 'A client');
+    const { name, number, projectName } = page.store.getProjectMeta();
+    assert.deepEqual([name, number, projectName], ['Plant, phase 2', 'P-9', undefined]);
+  },
+
   async 'the conduits of a ductbank in a released package'() {
     let id = '';
     const page = await openOnSample({
