@@ -126,9 +126,10 @@ export function parseHarmonicSpectrumPoints(spectrum) {
       if (Number.isFinite(percent) && percent > 0 && order > 1) valuesByOrder.set(order, percent);
     });
   } else if (typeof spectrum === 'string') {
-    spectrum.split(/[,\s]+/).forEach(part => {
+    // In the notations that the studies read (analysis/harmonics.js, parseSpectrum), such as "5: 20%; 7=14".
+    spectrum.replace(/%/g, '').replace(/\s*([:=])\s*/g, '$1').split(/[,;\s]+/).forEach(part => {
       if (!part) return;
-      const [orderPart, percentPart] = part.split(':');
+      const [orderPart, percentPart] = part.split(/[:=]/);
       const order = Number(orderPart);
       const percent = Number(percentPart ?? orderPart);
       if (Number.isFinite(order) && Number.isFinite(percent) && order > 1 && percent >= 0) {

@@ -38,6 +38,9 @@ it('reads a spectrum typed with spaces around the colon', async () => {
   const { parseHarmonicSpectrum } = await import('../analysis/harmonicNetwork.mjs');
   // "5: 20, 7 : 14" was read as order 20 at 20% and order 14 at 14%.
   for (const parse of [parseSpectrum, parseHarmonicSpectrum]) assert.deepEqual(parse('5: 20, 7 : 14; 11=9%'), { 5: 20, 7: 14, 11: 9 });
+  // The preview on the One-Line drew bars at orders 14 and 20 for it, which the study didn't count.
+  const { parseHarmonicSpectrumPoints } = await import('../src/one-line/harmonicProfiles.mjs');
+  assert.deepEqual(parseHarmonicSpectrumPoints('5: 20, 7 : 14; 11=9%'), [{ order: 5, pct: 20 }, { order: 7, pct: 14 }, { order: 11, pct: 9 }]);
   assert.deepEqual(unreadSpectrumParts('5: 20, 7;14 1:3 9:-2'), ['7', '14', '1:3', '9:-2']);
   assert.deepEqual(unreadSpectrumParts(''), []);
 });
