@@ -59,6 +59,9 @@ import { mountSiteDataStrip } from '../components/siteDataStrip.js';
 import { siteFieldsFor } from '../siteFieldMap.mjs';
 import { DUCT_RESISTANCE_TABLE, isCompleteHeatSource, solveDuctbankTemperatures } from '../ductbank-route/thermalSolver.mjs';
 import { buildCalcExport, buildCalcReport, reportNumber } from '../ductbank-route/calcReportModel.mjs';
+import { DRAWING_MARGIN, crossSectionContext } from '../ductbank-route/crossSectionModel.mjs';
+import { drawCrossSection } from '../ductbank-route/crossSectionView.mjs';
+import { HEAT_COLORS, markConduitTemperature, paintHeatMap } from '../ductbank-route/heatMapView.mjs';
 import { captureSvgPng, createCalcReportDocument } from '../ductbank-route/calcReportView.mjs';
 import {
   buildDuctbankIssueContext,
@@ -77,7 +80,7 @@ import {
 import { escapeHtml } from '../htmlSafety.mjs';
 import { inUnits, onUnitsChange, shownValueOf } from '../units/unitLayer.mjs';
 import {
-  ductbankBomQuantity, drawingDimension, drawingTemperature, formatDuctbankDepthCallout, formatDuctbankDiameter, formatDuctbankRouteLength
+  ductbankBomQuantity, formatDuctbankDiameter, formatDuctbankRouteLength
 } from '../ductbank-route/unitDisplay.mjs';
 
 function projectDuctbankId(ductbank={}){
@@ -482,32 +485,6 @@ function makeTableSortable(tableId){
   });
  });
  refreshDuctbankTableControls(table);
-}
-
-function packCircles(cables,R){
- const placed=[];
- cables.sort((a,b)=>b.r-a.r);
- function yAtBoundary(x,r){return Math.sqrt(Math.max(0,(R-r)*(R-r)-x*x));}
- for(const c of cables){
-  let best=null;let bestY=-Infinity;const maxX=R-c.r;const step=Math.max(0.05,c.r/4);
-  for(let x=-maxX;x<=maxX;x+=step){
-   let y=yAtBoundary(x,c.r);
-   for(const p of placed){
-     const dx=x-p.x;if(Math.abs(dx)<p.r+c.r){const dy=Math.sqrt((p.r+c.r)*(p.r+c.r)-dx*dx);y=Math.min(y,p.y-dy);}
-   }
-   if(y>bestY){bestY=y;best={x,y};}
-  }
-  if(best){
-   let y=yAtBoundary(best.x,c.r);
-   for(const p of placed){
-     const dx=best.x-p.x;if(Math.abs(dx)<p.r+c.r){const dy=Math.sqrt((p.r+c.r)*(p.r+c.r)-dx*dx);y=Math.min(y,p.y-dy);}
-   }
-   placed.push({x:best.x,y,r:c.r,tag:c.tag});
-  }else{
-   placed.push({x:0,y:0,r:c.r,tag:c.tag});
-  }
- }
- return placed;
 }
 
 function generateNextCableTag(sample){
@@ -1687,282 +1664,18 @@ function initDuctbankCablePopover(){
  });
 }
 
-const DUCTBANK_DRAWING_MARGIN=20;
-const DUCTBANK_DRAWING_SCALE=40;
-const DUCTBANK_SKY_HEIGHT=64;
-const DUCTBANK_MAX_COVER_PIXELS=220;
-const DUCTBANK_SIDE_CONTEXT_PIXELS=44;
-const DUCTBANK_BOTTOM_CONTEXT_PIXELS=44;
-
-function appendDuctbankSvgElement(parent, tag, attrs={}, text=''){
- const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
- Object.entries(attrs).forEach(([key,value])=>{
-   if(value!==undefined && value!==null) el.setAttribute(key,String(value));
+function ductbankDrawingContext(){
+ return crossSectionContext({
+  depth:document.getElementById('ductbankDepth')?.value,
+  showContext:document.getElementById('showEarthContext')?.checked !== false
  });
- if(text) el.textContent=text;
- parent.appendChild(el);
- return el;
-}
-
-function showDuctbankEarthContext(){
- return document.getElementById('showEarthContext')?.checked !== false;
-}
-
-function ductbankDrawingContext(scale=DUCTBANK_DRAWING_SCALE){
- const depthIn=Math.max(0,finiteNumber(document.getElementById('ductbankDepth')?.value,0));
- const showContext=showDuctbankEarthContext();
- const skyHeight=showContext ? DUCTBANK_SKY_HEIGHT : 0;
- const gradeY=skyHeight;
- const actualCoverPx=showContext ? depthIn * scale : 0;
- const visualCoverPx=showContext ? Math.min(actualCoverPx,DUCTBANK_MAX_COVER_PIXELS) : 0;
- const coverCompressed=actualCoverPx>visualCoverPx;
- const ductTopY=showContext ? gradeY + visualCoverPx : DUCTBANK_DRAWING_MARGIN;
- return {
-  depthIn,
-  showContext,
-  skyHeight,
-  gradeY,
-  actualCoverPx,
-  visualCoverPx,
-  coverCompressed,
-  sideSoilPx:showContext ? DUCTBANK_SIDE_CONTEXT_PIXELS : 0,
-  bottomSoilPx:showContext ? DUCTBANK_BOTTOM_CONTEXT_PIXELS : 0,
-  ductTopY
- };
-}
-
-function drawDuctbankSoilContext(svg, defs, options){
- const { width, height, originX, originY, gradeY, ductWidth, ductHeight, scale, showContext } = options;
- const skyGradient=appendDuctbankSvgElement(defs,'linearGradient',{
-   id:'ductbank-sky-gradient',
-   x1:'0%',
-   y1:'0%',
-   x2:'0%',
-   y2:'100%'
- });
- appendDuctbankSvgElement(skyGradient,'stop',{offset:'0%', 'stop-color':'#dbeafe'});
- appendDuctbankSvgElement(skyGradient,'stop',{offset:'100%', 'stop-color':'#eff6ff'});
-
- const soilPattern=appendDuctbankSvgElement(defs,'pattern',{
-   id:'ductbank-soil-pattern',
-   width:28,
-   height:22,
-   patternUnits:'userSpaceOnUse'
- });
- appendDuctbankSvgElement(soilPattern,'rect',{x:0,y:0,width:28,height:22,fill:'#f7efdf'});
- appendDuctbankSvgElement(soilPattern,'path',{
-   d:'M2 16 C7 12 11 20 17 14 S25 12 28 17',
-   fill:'none',
-   stroke:'#d4b985',
-   'stroke-width':1,
-   'stroke-opacity':0.55
- });
- appendDuctbankSvgElement(soilPattern,'circle',{cx:8,cy:7,r:1.2,fill:'#b7935a','fill-opacity':0.45});
- appendDuctbankSvgElement(soilPattern,'circle',{cx:21,cy:5,r:1,fill:'#b7935a','fill-opacity':0.35});
- appendDuctbankSvgElement(soilPattern,'circle',{cx:24,cy:17,r:1.3,fill:'#b7935a','fill-opacity':0.32});
-
- const marker=appendDuctbankSvgElement(defs,'marker',{
-   id:'ductbank-dim-arrow',
-   viewBox:'0 0 8 8',
-   refX:4,
-   refY:4,
-   markerWidth:6,
-   markerHeight:6,
-   orient:'auto-start-reverse'
- });
- appendDuctbankSvgElement(marker,'path',{d:'M0 0 L8 4 L0 8 Z',fill:'#334155'});
-
- if(showContext){
-   appendDuctbankSvgElement(svg,'rect',{
-     x:0,
-     y:0,
-     width,
-     height:gradeY,
-     fill:'url(#ductbank-sky-gradient)',
-     class:'ductbank-sky-backdrop'
-   });
-
-   appendDuctbankSvgElement(svg,'rect',{
-     x:0,
-     y:gradeY,
-     width,
-     height:Math.max(0,height-gradeY),
-     fill:'url(#ductbank-soil-pattern)',
-     class:'ductbank-soil-backdrop'
-   });
-
-   appendDuctbankSvgElement(svg,'rect',{
-     x:0,
-     y:gradeY-3,
-     width,
-     height:6,
-     class:'ductbank-grade-surface'
-   });
- }else{
-   appendDuctbankSvgElement(svg,'rect',{
-     x:0,
-     y:0,
-     width,
-     height,
-     fill:'#ffffff',
-     class:'ductbank-no-context-backdrop'
-   });
- }
-
- appendDuctbankSvgElement(svg,'rect',{
-   x:originX,
-   y:originY,
-   width:ductWidth*scale,
-   height:ductHeight*scale,
-   fill:document.getElementById('concreteEncasement')?.checked ? '#d9dde3' : '#f8fafc',
-   'fill-opacity':document.getElementById('concreteEncasement')?.checked ? 0.92 : 0.76,
-   class:'ductbank-envelope-fill'
- });
-}
-
-function drawDuctbankGradeCallout(svg, options){
- const {
-   width,
-   height,
-   originX,
-   originY,
-   gradeY,
-   ductWidth,
-   scale,
-   depthIn,
-   coverCompressed=false,
-   utilHeatmap: showLegend=false
- } = options;
- const group=appendDuctbankSvgElement(svg,'g',{class:'ductbank-grade-callout-layer'});
- appendDuctbankSvgElement(group,'line',{
-   x1:0,
-   x2:width,
-   y1:gradeY,
-   y2:gradeY,
-   class:'ductbank-grade-line',
-   stroke:'#7c5f2f',
-   'stroke-width':2
- });
- appendDuctbankSvgElement(group,'text',{
-   x:originX,
-   y:gradeY-6,
-   class:'ductbank-grade-label',
-   fill:'#334155',
-   'font-size':10,
-   'font-weight':800
- },'GRADE / GROUND LEVEL');
- appendDuctbankSvgElement(group,'text',{
-   x:Math.max(originX, width - 62),
-   y:Math.max(16, gradeY/2 + 4),
-   class:'ductbank-sky-label',
-   fill:'#1e3a8a',
-   'font-size':10,
-   'font-weight':800
- },'Sky');
-
- const ductTopY=originY;
- const coverPx=Math.max(0, ductTopY - gradeY);
- const dimX=Math.max(8,originX-10);
- appendDuctbankSvgElement(group,'line',{
-   x1:dimX,
-   x2:dimX,
-   y1:gradeY,
-   y2:ductTopY,
-   class:'ductbank-dimension-line',
-   stroke:'#334155',
-   'stroke-width':1.4,
-   'marker-start':'url(#ductbank-dim-arrow)',
-   'marker-end':'url(#ductbank-dim-arrow)'
- });
- if(coverCompressed){
-  const breakY=gradeY+Math.max(34,coverPx*0.52);
-  appendDuctbankSvgElement(group,'path',{
-   d:`M${dimX - 6} ${breakY - 9} L${dimX + 6} ${breakY - 3} L${dimX - 6} ${breakY + 3} L${dimX + 6} ${breakY + 9}`,
-   class:'ductbank-dimension-break',
-   stroke:'#334155',
-   'stroke-width':2,
-   fill:'none'
-  });
- }
- appendDuctbankSvgElement(group,'line',{
-   x1:dimX-5,
-   x2:originX,
-   y1:gradeY,
-   y2:gradeY,
-   class:'ductbank-dimension-extension',
-   stroke:'#334155',
-   'stroke-width':1.4
- });
- appendDuctbankSvgElement(group,'line',{
-   x1:dimX-5,
-   x2:originX,
-   y1:ductTopY,
-   y2:ductTopY,
-   class:'ductbank-dimension-extension',
-   stroke:'#334155',
-   'stroke-width':1.4
- });
-
- const labelWidth=coverCompressed ? 238 : 190;
- const labelX=Math.max(originX + 44, Math.min(width-labelWidth-12, originX + Math.max(120, ductWidth*scale*0.18)));
- const labelY=coverPx >= 90
-   ? Math.min(ductTopY - 20, gradeY + Math.max(58, coverPx*0.08))
-   : Math.max(gradeY + 54, ductTopY + 44);
- appendDuctbankSvgElement(group,'path',{
-   d:`M${dimX + 4} ${Math.min(ductTopY - 6, gradeY + Math.max(20, coverPx*0.18))} L${labelX - 10} ${labelY - 6}`,
-   class:'ductbank-dimension-leader',
-   stroke:'#334155',
-   'stroke-width':1.4,
-   fill:'none'
- });
- appendDuctbankSvgElement(group,'rect',{
-   x:labelX - 8,
-   y:labelY - 18,
-   width:labelWidth + 14,
-   height:coverCompressed ? 44 : 28,
-   rx:5,
-   class:'ductbank-depth-callout-bg',
-   fill:'#ffffff',
-   'fill-opacity':0.98,
-   stroke:'#94a3b8'
- });
- appendDuctbankSvgElement(group,'text',{
-   x:labelX,
-   y:labelY,
-   class:'ductbank-depth-callout',
-   fill:'#0f172a',
-   'font-size':13,
-   'font-weight':800
- },`Elevation to grade: ${formatDuctbankDepthCallout(depthIn)}`);
- if(coverCompressed){
-  appendDuctbankSvgElement(group,'text',{
-   x:labelX,
-   y:labelY+15,
-   class:'ductbank-depth-scale-note',
-   fill:'#64748b',
-   'font-size':10,
-   'font-weight':700
-  },'Depth compressed for drawing clarity');
- }
- appendDuctbankSvgElement(group,'text',{
-   x:Math.max(originX, width - 118),
-   y:Math.min(height - (showLegend ? 72 : 12), gradeY + 28),
-   class:'ductbank-soil-label',
-   fill:'#334155',
-   'font-size':10,
-   'font-weight':800
- },'Native soil');
 }
 
 function drawGrid(){
  const svg=document.getElementById('grid');
- const heat=document.getElementById('tempCanvas');
- const overlay=document.getElementById('tempOverlay');
- if(heat){const ctx=heat.getContext('2d');ctx.clearRect(0,0,heat.width,heat.height);}
- if(overlay){const octx=overlay.getContext('2d');octx.clearRect(0,0,overlay.width,overlay.height);}
+ const heatCanvases=['tempCanvas','tempOverlay'].map(id=>document.getElementById(id)).filter(Boolean);
+ heatCanvases.forEach(canvas=>canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height));
  svg.innerHTML='';
- const oldLegend=document.getElementById('fillLegend');
- if(oldLegend) oldLegend.remove();
  autoPlaceConduits();
  const conduits=getAllConduits();
  if(conduits.length===0){
@@ -1970,494 +1683,51 @@ function drawGrid(){
   hideDuctbankCablePopover();
   return;
  }
- const topPad=parseFloat(document.getElementById('topPad').value)||0;
- const bottomPad=parseFloat(document.getElementById('bottomPad').value)||0;
- const leftPad=parseFloat(document.getElementById('leftPad').value)||0;
- const rightPad=parseFloat(document.getElementById('rightPad').value)||0;
-const margin=DUCTBANK_DRAWING_MARGIN;
-const scale=DUCTBANK_DRAWING_SCALE; // pixels per inch
-const { depthIn, showContext, gradeY, ductTopY, sideSoilPx, bottomSoilPx, coverCompressed } = ductbankDrawingContext(scale);
-const originX=margin + sideSoilPx;
-const originY=ductTopY;
-const fillMap=fillResults();
-const cableLegendEntries=[];
-const seenCableTags=new Set();
-conduits.forEach(conduit=>{
-  const data=fillMap[conduit.conduit_id];
-  (data?.cables||[]).forEach(cable=>{
-    if(!cable?.tag || seenCableTags.has(cable.tag))return;
-    seenCableTags.add(cable.tag);
-    cableLegendEntries.push({
-      marker:cableLegendEntries.length+1,
-      tag:cable.tag,
-      diameter:Number(cable.diameter)||0,
-      conduitId:conduit.conduit_id
-    });
-  });
-});
-const cableMarkerByTag=new Map(cableLegendEntries.map(entry=>[entry.tag,entry.marker]));
-let maxX=0,maxY=0;
-conduits.forEach(c=>{
-  const Rin=Math.sqrt(CONDUIT_SPECS[c.conduit_type][c.trade_size]/Math.PI);
-  maxX=Math.max(maxX,c.x+2*Rin);
-  maxY=Math.max(maxY,c.y+2*Rin);
-});
-maxY+=topPad;
-maxX+=rightPad;
-const ductWidth=maxX;
-const ductHeight=maxY;
-
-let overallMaxX=ductWidth;
-let overallMaxY=ductHeight;
-if(document.getElementById('heatSources').checked){
-  getAllHeatSources().forEach(h=>{
-    const w=parseFloat(h.width)||0;
-    const ht=parseFloat(h.height)||0;
-    if((h.shape||'').toLowerCase()==='circle'){
-      const r=Math.max(w,ht)/2;
-      overallMaxX=Math.max(overallMaxX,(parseFloat(h.x)||0)+2*r);
-      overallMaxY=Math.max(overallMaxY,(parseFloat(h.y)||0)+2*r);
-    }else{
-      overallMaxX=Math.max(overallMaxX,(parseFloat(h.x)||0)+w);
-      overallMaxY=Math.max(overallMaxY,(parseFloat(h.y)||0)+ht);
-    }
-  });
-}
-
-const rightContextPx=showContext ? sideSoilPx : 0;
-const bottomContextPx=showContext ? bottomSoilPx : margin;
-const width=Math.round(Math.max(overallMaxX*scale+originX+rightContextPx+margin+80,360));
-const height=Math.round(overallMaxY*scale+originY+bottomContextPx+(utilHeatmap?60:20));
-svg.setAttribute('width',width);
-svg.setAttribute('height',height);
-
- const defs=document.createElementNS('http://www.w3.org/2000/svg','defs');
- svg.appendChild(defs);
-
- drawDuctbankSoilContext(svg, defs, {
-   width,
-   height,
-   originX,
-   originY,
-   gradeY,
-   ductWidth,
-   ductHeight,
-   scale,
-   showContext
+ const pad=id=>parseFloat(document.getElementById(id).value)||0;
+ const context=ductbankDrawingContext();
+ const {width,height,cableEntries}=drawCrossSection(svg,{
+  conduits,
+  fillMap:fillResults(),
+  heatSources:document.getElementById('heatSources').checked ? getAllHeatSources() : [],
+  pads:{top:pad('topPad'),bottom:pad('bottomPad'),left:pad('leftPad'),right:pad('rightPad')},
+  context,
+  tag:document.getElementById('ductbankTag').value.trim(),
+  encased:Boolean(document.getElementById('concreteEncasement')?.checked),
+  showFill:utilHeatmap,
+  isFocusConduit:id=>Boolean(selectedDuctbankConduitId) && normalizeDuctbankId(id)===selectedDuctbankConduitId,
+  isSelectedCable:tag=>normalizeDuctbankId(tag)===normalizeDuctbankId(selectedDuctbankCableTag),
+  cableTitle:ductbankCableTitle
  });
-
- const rect=document.createElementNS('http://www.w3.org/2000/svg','rect');
- rect.setAttribute('x',originX);
- rect.setAttribute('y',originY);
- rect.setAttribute('width',ductWidth*scale);
- rect.setAttribute('height',ductHeight*scale);
- rect.setAttribute('fill','none');
- rect.setAttribute('stroke','#64748b');
- rect.setAttribute('stroke-dasharray','4 2');
- svg.appendChild(rect);
-
- if(document.getElementById('concreteEncasement')?.checked){
-   const minimumCover=Math.min(topPad,bottomPad,leftPad,rightPad);
-   const coverLabel=document.createElementNS('http://www.w3.org/2000/svg','text');
-   coverLabel.setAttribute('x',originX+8);
-   coverLabel.setAttribute('y',originY+16);
-   coverLabel.setAttribute('font-size','10');
-   coverLabel.setAttribute('font-weight','700');
-   coverLabel.setAttribute('fill','#334155');
-   coverLabel.textContent=`CONCRETE ENCASEMENT - ${drawingDimension(minimumCover)} MIN COVER`;
-   svg.appendChild(coverLabel);
- }
-
- // overall dimension lines
- const widthY=originY+ductHeight*scale+15;
- const wStart=originX, wEnd=originX+ductWidth*scale;
- const widthLine=document.createElementNS('http://www.w3.org/2000/svg','line');
- widthLine.setAttribute('x1',wStart);
- widthLine.setAttribute('x2',wEnd);
- widthLine.setAttribute('y1',widthY);
- widthLine.setAttribute('y2',widthY);
- widthLine.setAttribute('stroke','black');
- svg.appendChild(widthLine);
- const tick1=document.createElementNS('http://www.w3.org/2000/svg','line');
- tick1.setAttribute('x1',wStart);
- tick1.setAttribute('x2',wStart);
- tick1.setAttribute('y1',widthY-4);
- tick1.setAttribute('y2',widthY+4);
- tick1.setAttribute('stroke','black');
- svg.appendChild(tick1);
- const tick2=document.createElementNS('http://www.w3.org/2000/svg','line');
- tick2.setAttribute('x1',wEnd);
- tick2.setAttribute('x2',wEnd);
- tick2.setAttribute('y1',widthY-4);
- tick2.setAttribute('y2',widthY+4);
- tick2.setAttribute('stroke','black');
- svg.appendChild(tick2);
-const widthText=document.createElementNS('http://www.w3.org/2000/svg','text');
-widthText.setAttribute('x',(wStart+wEnd)/2);
-widthText.setAttribute('y',widthY-6);
-widthText.setAttribute('font-size','10');
-widthText.setAttribute('text-anchor','middle');
-widthText.textContent=drawingDimension(ductWidth);
-svg.appendChild(widthText);
-
- const tag=document.getElementById('ductbankTag').value.trim();
- if(tag){
-   const tagText=document.createElementNS('http://www.w3.org/2000/svg','text');
-   tagText.setAttribute('x',originX+ductWidth*scale/2);
-   tagText.setAttribute('y',originY-4);
-   tagText.setAttribute('font-size','14');
-   tagText.setAttribute('text-anchor','middle');
-   tagText.textContent=tag;
-   svg.appendChild(tagText);
- }
-
- const heightX=originX+ductWidth*scale+15;
- const hStart=originY, hEnd=originY+ductHeight*scale;
- const heightLine=document.createElementNS('http://www.w3.org/2000/svg','line');
- heightLine.setAttribute('x1',heightX);
- heightLine.setAttribute('x2',heightX);
- heightLine.setAttribute('y1',hStart);
- heightLine.setAttribute('y2',hEnd);
- heightLine.setAttribute('stroke','black');
- svg.appendChild(heightLine);
- const hTick1=document.createElementNS('http://www.w3.org/2000/svg','line');
- hTick1.setAttribute('x1',heightX-4);
- hTick1.setAttribute('x2',heightX+4);
- hTick1.setAttribute('y1',hStart);
- hTick1.setAttribute('y2',hStart);
- hTick1.setAttribute('stroke','black');
- svg.appendChild(hTick1);
- const hTick2=document.createElementNS('http://www.w3.org/2000/svg','line');
- hTick2.setAttribute('x1',heightX-4);
- hTick2.setAttribute('x2',heightX+4);
- hTick2.setAttribute('y1',hEnd);
- hTick2.setAttribute('y2',hEnd);
- hTick2.setAttribute('stroke','black');
- svg.appendChild(hTick2);
- const heightText=document.createElementNS('http://www.w3.org/2000/svg','text');
- heightText.setAttribute('x',heightX+6);
- heightText.setAttribute('y',(hStart+hEnd)/2);
- heightText.setAttribute('font-size','10');
- heightText.setAttribute('text-anchor','start');
- heightText.setAttribute('dominant-baseline','middle');
-heightText.textContent=drawingDimension(ductHeight);
- svg.appendChild(heightText);
-
- conduits.forEach(c=>{
-   const Rin=Math.sqrt(CONDUIT_SPECS[c.conduit_type][c.trade_size]/Math.PI);
-   const R=Rin*scale;
-   const cx=c.x*scale+R+originX;
-   const cy=c.y*scale+R+originY;
-  const isRouteFocus=Boolean(selectedDuctbankConduitId) && normalizeDuctbankId(c.conduit_id)===selectedDuctbankConduitId;
-  const data=fillMap[c.conduit_id];
-  let color=utilHeatmap?'green':'lightgray';
-  if(utilHeatmap && data){
-    const count=data.cables.length;
-    const limit=count===1?53:count===2?31:40;
-    if(data.fillPct>limit)color='red';else if(data.fillPct>0.8*limit)color='yellow';
+ heatCanvases.forEach(canvas=>{
+  canvas.width=width;
+  canvas.height=height;
+  canvas.style.width=width+'px';
+  canvas.style.height=height+'px';
+ });
+ if(heatVisible){
+  if(heatGridFits(width,height,context)){
+   drawHeatMap(window.lastHeatGrid, window.lastConduitTemps || {}, conduits, window.lastAmbient||0);
+  }else{
+   heatCanvases.forEach(canvas=>{canvas.style.display='none';});
   }
-   const clip=document.createElementNS('http://www.w3.org/2000/svg','clipPath');
-   const clipId=`clip-${c.conduit_id}`;
-   clip.setAttribute('id',clipId);
-   const clipCircle=document.createElementNS('http://www.w3.org/2000/svg','circle');
-   clipCircle.setAttribute('cx',cx);clipCircle.setAttribute('cy',cy);clipCircle.setAttribute('r',R);
-   clip.appendChild(clipCircle);
-   defs.appendChild(clip);
-   if(isRouteFocus){
-    const focusHalo=document.createElementNS('http://www.w3.org/2000/svg','circle');
-    focusHalo.setAttribute('cx',cx);
-    focusHalo.setAttribute('cy',cy);
-    focusHalo.setAttribute('r',R+8);
-    focusHalo.setAttribute('class','ductbank-route-focus-halo');
-    focusHalo.setAttribute('data-ductbank-conduit-focus',c.conduit_id);
-    const focusTitle=document.createElementNS('http://www.w3.org/2000/svg','title');
-    focusTitle.textContent=`Selected from Routing Results: ${c.conduit_id}`;
-    focusHalo.appendChild(focusTitle);
-    svg.appendChild(focusHalo);
-   }
-   if(data){
-     const placed=packCircles(data.cables.map(cb=>({tag:cb.tag,r:cb.diameter/2})),Rin);
-    placed.forEach(p=>{
-       const cable=ductbankCableByTag(p.tag);
-       const cableGroup=document.createElementNS('http://www.w3.org/2000/svg','g');
-       cableGroup.classList.add('ductbank-cable-marker');
-       cableGroup.dataset.ductbankCableTag=p.tag;
-       cableGroup.setAttribute('role','button');
-       cableGroup.setAttribute('tabindex','0');
-       cableGroup.setAttribute('aria-pressed',String(normalizeDuctbankId(p.tag)===normalizeDuctbankId(selectedDuctbankCableTag)));
-       cableGroup.setAttribute('aria-label',`Cable ${p.tag} in conduit ${c.conduit_id}. Select to view quick properties.`);
-       cableGroup.setAttribute('clip-path',`url(#${clipId})`);
-       const title=document.createElementNS('http://www.w3.org/2000/svg','title');
-       title.textContent=cable
-         ? `${p.tag}: ${formatDuctbankQuickValue(cable.cable_type)} cable in ${formatDuctbankQuickValue(cable.conduit_id,'','unassigned conduit')}`
-         : `${p.tag}: cable in ${c.conduit_id}`;
-       cableGroup.appendChild(title);
-       const sc=document.createElementNS('http://www.w3.org/2000/svg','circle');
-       sc.setAttribute('cx',cx+p.x*scale);
-       sc.setAttribute('cy',cy+p.y*scale);
-       sc.setAttribute('r',p.r*scale);
-       sc.setAttribute('fill','lightblue');
-       sc.setAttribute('stroke','black');
-       sc.classList.add('ductbank-cable-shape');
-       cableGroup.appendChild(sc);
-       if(p.tag){
-         const marker=String(cableMarkerByTag.get(p.tag)||'');
-         const fs=Math.max(8,Math.min(13,p.r*scale*1.15));
-         const text=document.createElementNS('http://www.w3.org/2000/svg','text');
-         text.setAttribute('x',cx+p.x*scale);
-         text.setAttribute('y',cy+p.y*scale);
-         text.setAttribute('font-size',fs);
-         text.setAttribute('font-weight','800');
-         text.setAttribute('text-anchor','middle');
-         text.setAttribute('dominant-baseline','middle');
-         text.classList.add('ductbank-cable-label');
-         text.textContent=marker;
-         cableGroup.appendChild(text);
-       }
-       svg.appendChild(cableGroup);
-     });
-   }
-   const circle=document.createElementNS('http://www.w3.org/2000/svg','circle');
-   circle.setAttribute('cx',cx);circle.setAttribute('cy',cy);circle.setAttribute('r',R);
-  circle.setAttribute('fill',color);
-  circle.setAttribute('fill-opacity',utilHeatmap?'0.4':'0.0');
-   circle.setAttribute('stroke','black');
-  if(isRouteFocus) circle.setAttribute('class','ductbank-route-focus-conduit');
-  circle.setAttribute('pointer-events','stroke');
-  if(data){
-    const names=data.cables.map(c=>c.tag).join(', ');
-    circle.setAttribute('title',`${c.conduit_id}: ${data.fillPct.toFixed(1)}% - ${names}`);
-  }
-  svg.appendChild(circle);
-  const cidText=document.createElementNS('http://www.w3.org/2000/svg','text');
-  cidText.setAttribute('x',cx);
-  cidText.setAttribute('y',cy-R-22);
-  cidText.setAttribute('font-size','10');
-  if(isRouteFocus) cidText.setAttribute('class','ductbank-route-focus-label');
-  cidText.setAttribute('text-anchor','middle');
-  cidText.textContent=c.conduit_id;
-  svg.appendChild(cidText);
-  const typeText=document.createElementNS('http://www.w3.org/2000/svg','text');
-  typeText.setAttribute('x',cx);
-  typeText.setAttribute('y',cy-R-10);
-  typeText.setAttribute('font-size','8');
-  typeText.setAttribute('text-anchor','middle');
-  typeText.textContent=`${c.conduit_type} ${c.trade_size}\"`;
-  svg.appendChild(typeText);
-});
-
- if(document.getElementById('heatSources').checked){
-   const heatSources=getAllHeatSources();
-   heatSources.forEach(h=>{
-     const x=parseFloat(h.x)||0;
-     const y=parseFloat(h.y)||0;
-     const w=parseFloat(h.width)||0;
-     const ht=parseFloat(h.height)||0;
-     const shape=(h.shape||'').toLowerCase();
-     const color='orange';
-     let hx=x*scale+originX;
-     let hy=y*scale+originY;
-     let wScaled=w*scale;
-     let hScaled=ht*scale;
-     if(shape==='circle'){
-       const r=Math.max(w,ht)/2*scale;
-       hx=x*scale+originX;
-       hy=y*scale+originY;
-       wScaled=hScaled=2*r;
-       const cx=hx+r;
-       const cy=hy+r;
-       const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
-       c.setAttribute('cx',cx);
-       c.setAttribute('cy',cy);
-       c.setAttribute('r',r);
-       c.setAttribute('fill','none');
-       c.setAttribute('stroke',color);
-       c.setAttribute('stroke-dasharray','4 2');
-       svg.appendChild(c);
-       if(h.temperature){
-         const t=document.createElementNS('http://www.w3.org/2000/svg','text');
-         t.setAttribute('x',cx);
-         t.setAttribute('y',cy);
-         t.setAttribute('font-size','10');
-         t.setAttribute('text-anchor','middle');
-         t.setAttribute('dominant-baseline','middle');
-         t.textContent=drawingTemperature(h.temperature);
-         svg.appendChild(t);
-       }
-       if(h.tag){
-         const tagText=document.createElementNS('http://www.w3.org/2000/svg','text');
-         tagText.setAttribute('x',cx);
-         // place the tag inside the circle above the temperature value
-         tagText.setAttribute('y',cy - r/2);
-         tagText.setAttribute('font-size','10');
-         tagText.setAttribute('text-anchor','middle');
-         tagText.setAttribute('dominant-baseline','middle');
-         tagText.textContent=h.tag;
-         svg.appendChild(tagText);
-       }
-     }else{
-       const rect=document.createElementNS('http://www.w3.org/2000/svg','rect');
-       rect.setAttribute('x',hx);
-       rect.setAttribute('y',hy);
-       rect.setAttribute('width',wScaled);
-       rect.setAttribute('height',hScaled);
-       rect.setAttribute('fill','none');
-       rect.setAttribute('stroke',color);
-       rect.setAttribute('stroke-dasharray','4 2');
-       svg.appendChild(rect);
-       if(h.temperature){
-         const t=document.createElementNS('http://www.w3.org/2000/svg','text');
-         t.setAttribute('x',hx+wScaled/2);
-         t.setAttribute('y',hy+hScaled/2);
-         t.setAttribute('font-size','10');
-         t.setAttribute('text-anchor','middle');
-         t.setAttribute('dominant-baseline','middle');
-         t.textContent=drawingTemperature(h.temperature);
-         svg.appendChild(t);
-       }
-       if(h.tag){
-         const tagText=document.createElementNS('http://www.w3.org/2000/svg','text');
-         tagText.setAttribute('x',hx+wScaled/2);
-         // place the tag inside the rectangle above the temperature value
-         tagText.setAttribute('y',hy+hScaled/2-6);
-         tagText.setAttribute('font-size','10');
-         tagText.setAttribute('text-anchor','middle');
-         tagText.setAttribute('dominant-baseline','middle');
-         tagText.textContent=h.tag;
-         svg.appendChild(tagText);
-       }
-     }
-     const rightEdge=originX+ductWidth*scale;
-    const bottomEdge=originY+ductHeight*scale;
-    const topEdge=originY;
-    // horizontal dimension
-     const dx=x-ductWidth;
-     const lineH=document.createElementNS('http://www.w3.org/2000/svg','line');
-     lineH.setAttribute('x1',rightEdge);
-     lineH.setAttribute('x2',hx);
-     lineH.setAttribute('y1',hy+hScaled/2);
-     lineH.setAttribute('y2',hy+hScaled/2);
-     lineH.setAttribute('stroke','black');
-     svg.appendChild(lineH);
-     const ht1=document.createElementNS('http://www.w3.org/2000/svg','line');
-     ht1.setAttribute('x1',rightEdge);
-     ht1.setAttribute('x2',rightEdge);
-     ht1.setAttribute('y1',hy+hScaled/2-4);
-     ht1.setAttribute('y2',hy+hScaled/2+4);
-     ht1.setAttribute('stroke','black');
-     svg.appendChild(ht1);
-     const ht2=document.createElementNS('http://www.w3.org/2000/svg','line');
-     ht2.setAttribute('x1',hx);
-     ht2.setAttribute('x2',hx);
-     ht2.setAttribute('y1',hy+hScaled/2-4);
-     ht2.setAttribute('y2',hy+hScaled/2+4);
-     ht2.setAttribute('stroke','black');
-     svg.appendChild(ht2);
-     const textH=document.createElementNS('http://www.w3.org/2000/svg','text');
-     textH.setAttribute('x',(rightEdge+hx)/2);
-     textH.setAttribute('y',hy+hScaled/2-6);
-     textH.setAttribute('font-size','10');
-     textH.setAttribute('text-anchor','middle');
-     textH.textContent=drawingDimension(Math.max(0,dx));
-     svg.appendChild(textH);
-
-    // vertical dimension from top of ductbank
-    const dy=y;
-    const lineV=document.createElementNS('http://www.w3.org/2000/svg','line');
-    lineV.setAttribute('x1',hx+wScaled/2);
-    lineV.setAttribute('x2',hx+wScaled/2);
-    lineV.setAttribute('y1',topEdge);
-    lineV.setAttribute('y2',hy);
-     lineV.setAttribute('stroke','black');
-     svg.appendChild(lineV);
-     const vt1=document.createElementNS('http://www.w3.org/2000/svg','line');
-    vt1.setAttribute('x1',hx+wScaled/2-4);
-    vt1.setAttribute('x2',hx+wScaled/2+4);
-    vt1.setAttribute('y1',topEdge);
-    vt1.setAttribute('y2',topEdge);
-     vt1.setAttribute('stroke','black');
-     svg.appendChild(vt1);
-     const vt2=document.createElementNS('http://www.w3.org/2000/svg','line');
-     vt2.setAttribute('x1',hx+wScaled/2-4);
-     vt2.setAttribute('x2',hx+wScaled/2+4);
-     vt2.setAttribute('y1',hy);
-     vt2.setAttribute('y2',hy);
-     vt2.setAttribute('stroke','black');
-     svg.appendChild(vt2);
-    const textV=document.createElementNS('http://www.w3.org/2000/svg','text');
-    textV.setAttribute('x',hx+wScaled/2+6);
-    textV.setAttribute('y',(topEdge+hy)/2);
-    textV.setAttribute('font-size','10');
-    textV.setAttribute('text-anchor','start');
-    textV.setAttribute('dominant-baseline','middle');
-    textV.textContent=drawingDimension(Math.abs(dy));
-     svg.appendChild(textV);
-   });
  }
- if(showContext){
-   drawDuctbankGradeCallout(svg, {
-     width,
-     height,
-     originX,
-     originY,
-     gradeY,
-     ductWidth,
-     scale,
-     depthIn,
-     coverCompressed,
-     utilHeatmap
-   });
- }
- if(utilHeatmap){
-   addFillLegend(svg, originX, overallMaxY*scale+originY+20);
- }
-svg.style.background=showContext ? '#f7efdf' : '#ffffff';
-if(heat){
-  heat.width=width;
-  heat.height=height;
-  heat.style.width=width+'px';
-  heat.style.height=height+'px';
-}
-if(overlay){
-  overlay.width=width;
-  overlay.height=height;
-  overlay.style.width=width+'px';
-  overlay.style.height=height+'px';
-}
-const heatMeta=window.lastHeatGridMeta || {};
-if(heatVisible && window.lastHeatGrid && heatMeta.width===width && heatMeta.height===height && heatMeta.originX===originX && heatMeta.originY===originY && heatMeta.showContext===showContext){
-  drawHeatMap(window.lastHeatGrid, window.lastConduitTemps || {}, conduits, window.lastAmbient||0);
-}else if(heatVisible){
-  if(heat) heat.style.display='none';
-  if(overlay) overlay.style.display='none';
-}
-renderDuctbankCableKey(cableLegendEntries);
-syncDuctbankCableSelection();
+ renderDuctbankCableKey(cableEntries);
+ syncDuctbankCableSelection();
  fitDuctbankDrawing();
 }
 
-function addFillLegend(svg,x,y){
-  const legend=document.createElementNS('http://www.w3.org/2000/svg','g');
-  legend.setAttribute('id','fillLegend');
-  legend.setAttribute('transform',`translate(${x},${y})`);
-  const entries=[
-    {color:'green',text:'\u226480%'},
-    {color:'yellow',text:'80-100%'},
-    {color:'red',text:'>100%'}
-  ];
-  entries.forEach((e,i)=>{
-    const g=document.createElementNS('http://www.w3.org/2000/svg','g');
-    g.setAttribute('transform',`translate(${i*80},0)`);
-    const r=document.createElementNS('http://www.w3.org/2000/svg','rect');
-    r.setAttribute('width',20);r.setAttribute('height',20);r.setAttribute('fill',e.color);
-    g.appendChild(r);
-    const t=document.createElementNS('http://www.w3.org/2000/svg','text');
-    t.setAttribute('x',25);t.setAttribute('y',15);t.setAttribute('font-size','12');
-    t.textContent=e.text;
-    g.appendChild(t);
-    legend.appendChild(g);
-  });
-  svg.appendChild(legend);
+function ductbankCableTitle(tag,conduitId){
+ const cable=ductbankCableByTag(tag);
+ return cable
+  ? `${tag}: ${formatDuctbankQuickValue(cable.cable_type)} cable in ${formatDuctbankQuickValue(cable.conduit_id,'','unassigned conduit')}`
+  : `${tag}: cable in ${conduitId}`;
+}
+
+// Whether the last solved temperatures were for a drawing of this size and place.
+function heatGridFits(width,height,context){
+ const meta=window.lastHeatGridMeta || {};
+ return Boolean(window.lastHeatGrid) && meta.width===width && meta.height===height
+  && meta.originX===context.originX && meta.originY===context.ductTopY && meta.showContext===context.showContext;
 }
 
 function checkInsulationThickness(){
@@ -2696,8 +1966,8 @@ async function solveDuctbankThermal(showProgress){
  const octx=overlay.getContext('2d');
  octx.clearRect(0,0,width,height);
  const scale=40,margin=20;
- const drawingContext=ductbankDrawingContext(DUCTBANK_DRAWING_SCALE);
- const drawingOriginX=DUCTBANK_DRAWING_MARGIN + drawingContext.sideSoilPx;
+ const drawingContext=ductbankDrawingContext();
+ const drawingOriginX=drawingContext.originX;
  const drawingOriginY=drawingContext.ductTopY;
  const earthF=parseFloat(document.getElementById('earthTemp').value);
  const airF=parseFloat(document.getElementById('airTemp').value);
@@ -2721,7 +1991,7 @@ const params={
   drawingOriginX,
   drawingOriginY,
   solverReferenceWidth:Math.max(360,width-(drawingContext.showContext ? drawingContext.sideSoilPx*2 : 0)),
-  solverReferenceHeight:Math.max(360,height-(drawingContext.showContext ? Math.max(0,drawingContext.skyHeight+drawingContext.soilPad+drawingContext.bottomSoilPx-DUCTBANK_DRAWING_MARGIN) : 0))
+  solverReferenceHeight:Math.max(360,height-(drawingContext.showContext ? Math.max(0,drawingContext.skyHeight+drawingContext.soilPad+drawingContext.bottomSoilPx-DRAWING_MARGIN) : 0))
  };
 
  // The temperatures are one solve; the ratings are one more for each conduit with cables.
@@ -2774,137 +2044,32 @@ function drawHeatMap(grid, conduitTemps, conduits, ambient){
  const canvas=document.getElementById('tempCanvas');
  const overlay=document.getElementById('tempOverlay');
  if(!canvas||!overlay)return;
- const ctx=canvas.getContext('2d');
- const octx=overlay.getContext('2d');
  const svg=document.getElementById('grid');
  const width=Math.round(parseFloat(svg.getAttribute('width'))||svg.clientWidth);
  const height=Math.round(parseFloat(svg.getAttribute('height'))||svg.clientHeight);
-const rows=Array.isArray(grid)?grid.length:0;
-const cols=rows ? (grid[0]?.length||0) : 0;
-if(!rows || !cols) return;
-const cellX=width/cols;
-const cellY=height/rows;
-const heatContext=ductbankDrawingContext(DUCTBANK_DRAWING_SCALE);
-const heatmapStartY=heatContext.showContext ? heatContext.gradeY : 0;
-const img=ctx.createImageData(width,height);
-let maxT=-Infinity,maxPx=0,maxPy=0;
-let minT=Infinity;
-
- const VIRIDIS=[[68,1,84],[71,44,122],[59,81,139],[44,113,142],[33,144,141],
-                [39,173,129],[92,200,99],[170,220,50],[253,231,37]];
- function viridisColor(f){
-   f=Math.min(Math.max(f,0),1);
-   const n=VIRIDIS.length-1;
-   const idx=Math.floor(f*n);
-   const t=f*n-idx;
-   const c1=VIRIDIS[idx];
-   const c2=VIRIDIS[Math.min(idx+1,n)];
-   return [
-     Math.round(c1[0]+(c2[0]-c1[0])*t),
-     Math.round(c1[1]+(c2[1]-c1[1])*t),
-     Math.round(c1[2]+(c2[2]-c1[2])*t)
-   ];
- }
- for(let j=0;j<grid.length;j++){
-   const rowCenterY=(j+0.5)*cellY;
-   if(rowCenterY < heatmapStartY) continue;
-   for(let i=0;i<cols;i++){
-     const T=finiteNumber(grid[j]?.[i],ambient);
-     if(!Number.isFinite(T)) continue;
-     if(T>maxT){maxT=T;maxPx=i*cellX+cellX/2;maxPy=rowCenterY;}
-     if(T<minT)minT=T;
-   }
- }
- if(!Number.isFinite(maxT) || !Number.isFinite(minT)){
-   maxT=finiteNumber(ambient,20);
-   minT=maxT;
-   maxPx=width/2;
-   maxPy=Math.max(heatmapStartY,height/2);
- }
- const range=maxT-minT||1;
- for(let j=0;j<grid.length;j++){
-   const yStart=Math.max(Math.floor(j*cellY),Math.ceil(heatmapStartY));
-   const yEnd=Math.min(height,Math.ceil((j+1)*cellY));
-   if(yEnd<=yStart) continue;
-   for(let i=0;i<cols;i++){
-     const T=finiteNumber(grid[j]?.[i],ambient);
-     const frac=(T-minT)/range;
-     const [r,g,b]=viridisColor(frac);
-     const xStart=Math.floor(i*cellX);
-     const xEnd=Math.min(width,Math.ceil((i+1)*cellX));
-     for(let y=yStart;y<yEnd;y++){
-       for(let x=xStart;x<xEnd;x++){
-         const idx=(y*width+x)*4;
-        img.data[idx]=r;
-        img.data[idx+1]=g;
-        img.data[idx+2]=b;
-        img.data[idx+3]=160;
-      }
-     }
-   }
- }
-ctx.clearRect(0,0,width,height);
-ctx.putImageData(img,0,0);
-window.lastHeatImgData = img;
-octx.clearRect(0,0,width,height);
-const limits=getAllCables().map(cableTemperatureRating).filter(r=>Number.isFinite(r) && r>0);
-showHeatScale({minC:minT,maxC:maxT,limitC:limits.length?Math.min(...limits):getConductorRating(),colors:VIRIDIS});
-
- // legend
- const legendH=80, legendW=12;
- const legendX=width-legendW-10;
- const legendY=10;
- for(let y=0;y<legendH;y++){
-   const frac=1-y/(legendH-1);
-   const [r,g,b]=viridisColor(frac);
-   octx.fillStyle=`rgb(${r},${g},${b})`;
-   octx.fillRect(legendX,legendY+y,legendW,1);
- }
- octx.fillStyle='black';
- octx.font='10px sans-serif';
- octx.fillText(drawingTemperature(maxT*9/5+32,0),legendX-4,legendY+8);
- octx.fillText(drawingTemperature(minT*9/5+32,0),legendX-4,legendY+legendH-2);
- const maxTF=maxT*9/5+32;
+ const context=ductbankDrawingContext();
+ const painted=paintHeatMap(canvas,overlay,{grid,ambient,width,height,startY:context.gradeY});
+ if(!painted) return;
+ window.lastHeatImgData=painted.image;
  const cables=getAllCables();
- const Tc=limits.length?Math.min(...limits):getConductorRating();
- if(maxT>Tc){
-   console.warn(`Maximum temperature ${maxT.toFixed(1)}\u00B0C exceeds ${Tc}\u00B0C rating.`);
+ const ratings=cables.map(cableTemperatureRating).filter(r=>Number.isFinite(r) && r>0);
+ const Tc=ratings.length?Math.min(...ratings):getConductorRating();
+ showHeatScale({minC:painted.minT,maxC:painted.maxT,limitC:Tc,colors:HEAT_COLORS});
+ if(painted.maxT>Tc){
+   console.warn(`Maximum temperature ${painted.maxT.toFixed(1)}\u00B0C exceeds ${Tc}\u00B0C rating.`);
  }
- octx.beginPath();
- octx.arc(maxPx,maxPy,5,0,Math.PI*2);
- octx.fillStyle='yellow';
- octx.fill();
- octx.strokeStyle='red';
- octx.stroke();
- octx.font='12px sans-serif';
- octx.fillStyle='black';
- octx.fillText(drawingTemperature(maxTF,1),maxPx+8,maxPy-8);
-
  window.conduitOverLimit={};
- const scale=DUCTBANK_DRAWING_SCALE;
- const { ductTopY, sideSoilPx } = ductbankDrawingContext(scale);
- const originX=DUCTBANK_DRAWING_MARGIN + sideSoilPx;
- conduits.forEach(cd=>{
-   const Rin=Math.sqrt(CONDUIT_SPECS[cd.conduit_type][cd.trade_size]/Math.PI);
-   const px=(cd.x+Rin)*scale+originX;
-   const py=(cd.y+Rin)*scale+ductTopY;
-   const t=conduitTemps[cd.conduit_id]??ambient;
-   const tf=t*9/5+32;
-   const rating=conduitTemperatureLimit(cd.conduit_id,cables);
-   const over=t>rating;
-   window.conduitOverLimit[cd.conduit_id]={temp:t,over,rating};
+ conduits.forEach(conduit=>{
+   const id=conduit.conduit_id;
+   const temp=conduitTemps[id]??ambient;
+   const rating=conduitTemperatureLimit(id,cables);
+   const over=temp>rating;
+   window.conduitOverLimit[id]={temp,over,rating};
    if(over){
-     console.warn(`Temperature at conduit ${cd.conduit_id} reaches ${t.toFixed(1)}\u00B0C > rating ${rating}\u00B0C`);
+     console.warn(`Temperature at conduit ${id} reaches ${temp.toFixed(1)}\u00B0C > rating ${rating}\u00B0C`);
    }
-   octx.beginPath();
-   octx.arc(px,py,4,0,Math.PI*2);
-   octx.fillStyle=over?'red':'yellow';
-   octx.fill();
-   octx.strokeStyle='black';
-   octx.stroke();
-   octx.fillStyle='black';
-   octx.fillText(drawingTemperature(tf,1)+(over?' ⚠':''),px+6,py+4);
-});
+   markConduitTemperature(overlay,conduit,{context,temp,over});
+ });
 }
 
 let activeDuctbankFilter = 'all';
@@ -4430,11 +3595,8 @@ async function toggleHeatMap(){
  const svg=document.getElementById('grid');
  const width=Math.round(parseFloat(svg.getAttribute('width'))||svg.clientWidth);
  const height=Math.round(parseFloat(svg.getAttribute('height'))||svg.clientHeight);
- const context=ductbankDrawingContext(DUCTBANK_DRAWING_SCALE);
- const originX=DUCTBANK_DRAWING_MARGIN + context.sideSoilPx;
- const originY=context.ductTopY;
- const heatMeta=window.lastHeatGridMeta || {};
- if(window.lastHeatGrid && heatMeta.width===width && heatMeta.height===height && heatMeta.originX===originX && heatMeta.originY===originY && heatMeta.showContext===context.showContext){
+ const context=ductbankDrawingContext();
+ if(heatGridFits(width,height,context)){
    drawHeatMap(window.lastHeatGrid, window.lastConduitTemps||{}, getAllConduits(), window.lastAmbient||0);
    canvas.style.display='block';
    overlay.style.display='block';
