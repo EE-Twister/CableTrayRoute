@@ -110,12 +110,11 @@ document.addEventListener('DOMContentLoaded', () => {
     (saved.projectLink?.overrides || []).forEach(field => projectOverrides.add(field));
     restoreForm(saved.inputs);
     renderResults(saved, { restored: true });
-    applyProjectInputs(false);
-  } else if (projectInputModel.inputs.loadSteps.length) {
-    applyProjectInputs(false);
-  } else {
+  } else if (!projectInputModel.inputs.loadSteps.length) {
     addLoadStepRow('', 1000, 10, 'Other');
   }
+  // Linked now and not at the first run, which would put the project's value over one typed by then.
+  applyProjectInputs(false);
 
   form.addEventListener('submit', e => {
     e.preventDefault();
