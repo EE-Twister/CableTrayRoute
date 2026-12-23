@@ -136,7 +136,8 @@ export function bindProjectField(element, binding, overrides, fieldName) {
     if (event.currentTarget.dataset.projectApplying === 'true') return;
     overrides.add(fieldName);
     event.currentTarget.dataset.projectInputState = 'override';
-    event.currentTarget.title = `Manual override; originally linked to ${binding.sourceLabel || binding.sourcePath}`;
+    const { sourceLabel, sourcePath } = binding;
+    event.currentTarget.title = sourceLabel === 'Manual input' ? '' : `Manual override; originally linked to ${sourceLabel || sourcePath}`;
     tagField(event.currentTarget, binding, 'typed');
   });
 }
@@ -155,7 +156,8 @@ export function applyLinkedValue(element, value, overrides, fieldName, binding, 
   if (isBlank(value)) offered.delete(element);
   else offerProjectValue(element, value, overrides, fieldName, binding);
   if (overrides.has(fieldName) && !force) {
-    tagField(element, binding, 'typed');
+    // With nothing in the project there is no other value to speak of.
+    tagField(element, isBlank(value) ? null : binding, 'typed');
     return false;
   }
   if (force) overrides.delete(fieldName);
