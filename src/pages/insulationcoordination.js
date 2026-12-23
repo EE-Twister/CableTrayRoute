@@ -10,7 +10,7 @@ import {
   SAFETY_FACTOR_DETERMINISTIC,
   SAFETY_FACTOR_STATISTICAL,
 } from '../../analysis/insulationCoordination.mjs';
-import { getStudies, getStudyAssessments, getEquipment, getLoads, getCables, getProjectMeta, captureStudyRunContext } from '../../dataStore.mjs';
+import { getStudies, getStudyAssessments, getEquipment, getLoads, getCables, getSiteProjectMeta, captureStudyRunContext } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { initStudyBasisPanel } from '../components/studyBasis.js';
@@ -76,7 +76,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function applyProjectScope(scopeValue = selectedScopeValue, { force = false } = {}) {
     selectedScopeValue = scopeValue;
-    projectInputModel = buildInsulationCoordinationProjectInputs(resolveProjectScope(scopeValue, projectData()), getProjectMeta());
+    projectInputModel = buildInsulationCoordinationProjectInputs(resolveProjectScope(scopeValue, projectData()), getSiteProjectMeta());
     const fields = {
       studyLabel: 'study-label', nominalVoltageKv: 'nominal-kv', umKv: 'um-select',
       altitudeM: 'altitude-m', surgeArresterMcovKv: 'arrester-mcov',
@@ -104,7 +104,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (saved) {
     (saved.projectLink?.overrides || []).forEach(field => projectOverrides.add(field));
     restoreForm(saved);
-    projectInputModel = buildInsulationCoordinationProjectInputs(resolveProjectScope(selectedScopeValue, projectData()), getProjectMeta());
+    projectInputModel = buildInsulationCoordinationProjectInputs(resolveProjectScope(selectedScopeValue, projectData()), getSiteProjectMeta());
     try {
       const restoredResult = runInsulationCoordinationStudy(readInputs());
       renderResults(restoredResult);

@@ -15,8 +15,8 @@ function htmlIds(href) {
 
 test('every study route has an explicit lifecycle registry entry', () => {
   const coverage = getStudyLifecycleCoverage();
-  assert.equal(coverage.totalRoutes, 46);
-  assert.equal(coverage.registryRoutes, 46);
+  assert.equal(coverage.totalRoutes, 50);
+  assert.equal(coverage.registryRoutes, 50);
   assert.deepEqual(coverage.missing, []);
   assert.deepEqual(coverage.ephemeral.sort(), [
     'autosize.html',
@@ -29,9 +29,13 @@ test('every study route has an explicit lifecycle registry entry', () => {
   ]);
 });
 
+/** Pages outside the Studies menu that save a study result too. */
+const STUDIES_IN_OTHER_MENUS = ['windload.html', 'seismicBracing.html', 'supportspan.html', 'structuralcombinations.html'];
+
 test('lifecycle metadata stays aligned with navigation and page contracts', () => {
+  const byAddress = (a, b) => a.href.localeCompare(b.href);
   const expected = NAV_ROUTES
-    .filter(route => route.section === 'Studies')
+    .filter(route => route.section === 'Studies' || STUDIES_IN_OTHER_MENUS.includes(route.href))
     .map(route => ({
       href: route.href,
       label: route.label,
@@ -42,7 +46,7 @@ test('lifecycle metadata stays aligned with navigation and page contracts', () =
         .map(key => key.slice('studyResults.'.length)),
     }));
   const actual = STUDY_PAGE_LIFECYCLE_REGISTRY.map(({ href, label, resultKeys }) => ({ href, label, resultKeys }));
-  assert.deepEqual(actual, expected);
+  assert.deepEqual(actual.sort(byAddress), expected.sort(byAddress));
 });
 
 test('explicit lifecycle DOM bindings are present in their page HTML', () => {

@@ -13,6 +13,7 @@
  * rows never makes a result read as current.
  */
 
+import { deriveSiteData } from './siteData.mjs';
 import { ALL_PARTS, IGNORED, ROW_PARTS, VALUE_PARTS, CYBER_FIELDS, DRAWN_WIRE_FIELDS, readsValue, studyInputParts } from './studyInputFields.mjs';
 
 /** @typedef {import('./studyInputFields.mjs').RowPart} RowPart */
@@ -212,9 +213,12 @@ function buildRowSet(part, snapshot) {
 /** @param {RowSet} set */
 const fingerprintRowSet = set => fingerprintText(set.rows.map(row => `${row.id}\u0001${row.print}`).join('\u0002'));
 
+/** The site data in use: the project's record, or what its details hold until somebody edits the record. @param {any} snapshot */
+const siteValues = snapshot => snapshot?.siteData || Object.fromEntries(Object.entries(deriveSiteData(snapshot?.projectMeta).values).map(([key, entry]) => [key, entry.value]));
+
 /** @param {ValuePart} part @param {any} snapshot @returns {Fields} */
 function buildValues(part, snapshot) {
-  const source = snapshot?.[part];
+  const source = part === 'siteData' ? siteValues(snapshot) : snapshot?.[part];
   return isObject(source) ? flatten(source, path => IGNORED[part].has(path)) : {};
 }
 
@@ -267,7 +271,7 @@ export function captureInputRecord(snapshot) {
 export const isInputRecord = record => record?.version === INPUT_RECORD_VERSION && isObject(record.parts) && isObject(record.values);
 
 /** The values of one part that a study reads. @param {string} studyKey @param {any} record @param {string} part @returns {Fields} */
-const readValues = (studyKey, record, part) => Object.fromEntries(Object.entries(record.values[part] || {}).filter(([field]) => readsValue(studyKey, field)));
+const readValues = (studyKey, record, part) => Object.fromEntries(Object.entries(record.values[part] || {}).filter(([field]) => readsValue(studyKey, field, part)));
 
 /**
  * The parts a study reads that differ between two records.

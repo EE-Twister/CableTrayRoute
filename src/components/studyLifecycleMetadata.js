@@ -47,6 +47,10 @@ export const STUDY_ROUTE_METADATA = Object.freeze([
   ['transientstability.html', 'Transient Stability', ['transientStability']],
   ['contingency.html', 'N-1 Contingency', ['contingency']],
   ['voltagedropstudy.html', 'Voltage Drop', ['voltageDropStudy']],
+  ['windload.html', 'Wind Load', ['windLoad']],
+  ['seismicBracing.html', 'Seismic Bracing', ['seismicBracing']],
+  ['supportspan.html', 'Support Span', ['supportSpan']],
+  ['structuralcombinations.html', 'Load Combinations', ['structuralCombinations']],
   ['cybercompliance.html', 'Cyber Compliance', ['cyberCompliance']],
 ].map(([href, label, resultKeys]) => Object.freeze({
   href,

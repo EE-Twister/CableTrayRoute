@@ -10,7 +10,7 @@ export function createStudyExecutionController({
   saveStudyResult, getStudyAssessment, haveRunInputsChanged, rebaseStudyRunContext, fingerprintStudyValue,
   getStudyProjectIdentity, getCurrentScenario, buildStudyProvenance,
   getStudySettings, getActiveSheet, getProtectiveDeviceCatalog, loadReferencedProtectiveDevices,
-  getCables, getTccSettings, runLoadFlow, runShortCircuitOffMain, runShortCircuit, runArcFlash, runHarmonics,
+  getCables, getTccSettings, getSiteFrequencyHz, runLoadFlow, runShortCircuitOffMain, runShortCircuit, runArcFlash, runHarmonics,
   runNetworkHarmonics, runMotorStart, runReliability, assertSheetsUnchanged,
   getSheetsRevision, recordProvenance, updateCableOperatingVoltages,
   markScheduleReconcilePending, renderStudyResults, renderLoadFlowResults, render,
@@ -85,7 +85,8 @@ export function createStudyExecutionController({
     method: settings.shortCircuit.method,
     deviceCatalog: await loadReferencedProtectiveDevices(solverInput, { catalog: getProtectiveDeviceCatalog() }),
     ...(typeof getCables === 'function' ? { cables: getCables() } : {}),
-    ...(typeof getTccSettings === 'function' ? { tccSettings: getTccSettings() } : {})
+    ...(typeof getTccSettings === 'function' ? { tccSettings: getTccSettings() } : {}),
+    ...(getSiteFrequencyHz?.() ? { siteFrequencyHz: getSiteFrequencyHz() } : {})
   });
 
   const runShortCircuitStudy = async () => {

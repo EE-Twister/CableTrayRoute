@@ -27,6 +27,7 @@ const SHOWN_ONLY = ['src/components/studyBasis.js', 'src/crossProbe.js'];
 const EXCEPTIONS = {
   frequencyScan: { projectMeta: 'only the project\'s name, in the snapshot kept at import' },
   transientStability: { projectMeta: 'only the project\'s name, in the snapshot kept at import' },
+  voltageDropStudy: { oneLine: 'only to draw the path, with the names and symbols of what it passes' },
   harmonicScan: { oneLine: 'the panel scans the network typed in it' },
   cableThermalDetailed: Object.fromEntries(ALL_PARTS.map(part => [part, 'the panel runs on its own typed form; the page\'s other study reads the project'])),
   transformerTapOptimization: Object.fromEntries(['equipment', 'loads', 'panels', 'projectMeta', 'designBasis', 'trays', 'conduits', 'ductbanks'].map(part => [part, 'the One-Line page edits these; the review runs on the drawing and its cables'])),
@@ -49,7 +50,7 @@ test('every study is compared with all the project data its page reads', async (
   assert.deepEqual(problems, []);
   assert.ok(checked.size > 40, `only ${checked.size} studies were checked`);
   const pageless = Object.keys(STUDY_INPUTS).filter(studyKey => !checked.has(studyKey));
-  assert.deepEqual(pageless.sort(), ['windLoad'], 'a study without a page that saves it can\'t be checked here');
+  assert.deepEqual(pageless.sort(), [], 'a study without a page that saves it can\'t be checked here');
 });
 
 test('every registered study has a list and a name', () => {

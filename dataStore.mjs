@@ -45,6 +45,7 @@ import {
   prepareProjectSnapshotForSave
 } from './src/projectSnapshot.js';
 import { buildOneLineProjectView, hashProjectInputs, normalizeOneLineReferences, normalizeProjectEntities } from './analysis/projectIntegration.mjs';
+import { editSiteData, projectMetaWithSite, resolveSiteData, siteDataForFingerprint } from './analysis/siteData.mjs';
 import { normalizeStudyResultsArcFlashUnits } from './analysis/arcFlashResultUnits.mjs';
 import { normalizeCableOperatingVoltage } from './analysis/cableOperatingVoltage.mjs';
 import { validateAndNormalizeCanonicalProject } from './src/canonicalProject.mjs';
@@ -322,6 +323,7 @@ const EXTRA_KEYS = {
   fieldObservationQueue: 'fieldObservationQueue',
   procurementRegister: 'procurementRegister',
   projectMeta: 'projectMeta',
+  siteData: 'siteData',
   designBasis: 'designBasis',
   designGateApprovals: 'designGateApprovals',
   coachAuditTrail: 'coachAuditTrail',
@@ -343,6 +345,7 @@ const PROJECT_INPUT_KEYS = new Set([
   KEYS.ductbanks,
   KEYS.oneLine,
   EXTRA_KEYS.projectMeta,
+  EXTRA_KEYS.siteData,
   EXTRA_KEYS.designBasis,
 ]);
 const ONE_LINE_VIEW_INPUT_KEYS = new Set([
@@ -800,6 +803,13 @@ export const setProjectMeta = meta => write(
   EXTRA_KEYS.projectMeta,
   meta && typeof meta === 'object' && !Array.isArray(meta) ? meta : {}
 );
+
+// Wind, seismic, snow, soil, ambient, elevation and frequency, entered once for every page (analysis/siteData.mjs).
+export const getSiteData = () => resolveSiteData(read(EXTRA_KEYS.siteData, null), getProjectMeta());
+/** Change some site values; null or '' clears one. Throws with a message for the user when a value is out of range. */
+export const updateSiteData = (patch, options) => write(EXTRA_KEYS.siteData, editSiteData(getSiteData(), patch, options));
+/** The project details with the site values that older adapters read from them; a blank one is absent. */
+export const getSiteProjectMeta = () => projectMetaWithSite(getProjectMeta(), getSiteData());
 
 // Project-level design basis wizard settings
 export const getDesignBasis = () => read(EXTRA_KEYS.designBasis, null);
@@ -1302,7 +1312,7 @@ function getStudySettingsSnapshot(studyKey) {
 
 const RUN_SOURCE_KEYS = [
   KEYS.equipment, KEYS.loads, KEYS.panels, KEYS.cables, KEYS.trays, KEYS.conduits, KEYS.ductbanks, KEYS.oneLine,
-  EXTRA_KEYS.projectMeta, EXTRA_KEYS.designBasis,
+  EXTRA_KEYS.projectMeta, EXTRA_KEYS.designBasis, EXTRA_KEYS.siteData,
 ];
 
 /** What a study's run is compared with. For any scenario, without storing a tidied copy as the getters do. */
@@ -1312,6 +1322,7 @@ const runSource = createRunSource({
     const schedules = getOneLineScheduleCollections(scenario);
     return {
       projectMeta: read(EXTRA_KEYS.projectMeta, {}, scenario),
+      ...withEditedSiteData(scenario),
       designBasis: read(EXTRA_KEYS.designBasis, null, scenario),
       equipment: schedules.get('equipment'),
       loads: schedules.get('load'),
@@ -1697,10 +1708,17 @@ export const getEligibleStudies = (options = {}) => Object.values(getStudyAssess
     result[assessment.studyKey] = assessment;
     return result;
   }, {});
+// Left out until someone edits the site data, so that older results stay comparable.
+function withEditedSiteData(scenario = undefined) {
+  const siteData = siteDataForFingerprint(read(EXTRA_KEYS.siteData, null, scenario));
+  return siteData ? { siteData } : {};
+}
+
 export const getCathodicProtectionDraft = () => read(EXTRA_KEYS.cathodicProtectionDraft, null);
 export const setCathodicProtectionDraft = draft => write(EXTRA_KEYS.cathodicProtectionDraft, draft);
 export const getProjectInputSnapshot = () => ({
   projectMeta: getProjectMeta(),
+  ...withEditedSiteData(),
   designBasis: getDesignBasis(),
   equipment: getEquipment(),
   loads: getLoads(),
@@ -3165,6 +3183,8 @@ if (typeof window !== 'undefined') {
     getProjectReferenceDiagnostics,
     getProjectMeta,
     setProjectMeta,
+    getSiteData,
+    updateSiteData,
     getDesignBasis,
     setDesignBasis,
     getDesignGateApprovals,

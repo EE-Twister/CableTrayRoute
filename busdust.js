@@ -3,7 +3,7 @@ import {
   STANDARD_BUSWAY_RATINGS,
   BUSWAY_LIBRARY,
 } from './analysis/busDuctSizing.mjs';
-import { getStudies, getStudyAssessments, getStudyDependencySnapshots, getStudyProvenance, getLoads, getEquipment, getCables, getProjectMeta, captureStudyRunContext } from './dataStore.mjs';
+import { getStudies, getStudyAssessments, getStudyDependencySnapshots, getStudyProvenance, getLoads, getEquipment, getCables, getSiteProjectMeta, captureStudyRunContext } from './dataStore.mjs';
 import { saveShownStudy } from './src/saveShownStudy.mjs';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
@@ -49,7 +49,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function applyProjectScope(scopeValue = selectedScopeValue, { force = false, fresh = force } = {}) {
     selectedScopeValue = scopeValue;
     const scope = resolveProjectScope(scopeValue, projectData());
-    projectInputModel = buildBusDuctProjectInputs(scope, getProjectMeta());
+    projectInputModel = buildBusDuctProjectInputs(scope, getSiteProjectMeta());
     const fieldIds = {
       label: 'run-label', phases: 'phases', systemVoltageV: 'system-voltage',
       currentA: 'current-a', lengthFt: 'length-ft', ambientC: 'ambient-c', faultCurrentKA: 'fault-ka',
@@ -84,7 +84,7 @@ document.addEventListener('DOMContentLoaded', () => {
     (saved.projectLink?.overrides || []).forEach(field => projectOverrides.add(field));
     restoreInputs(saved._inputs, saved.projectLink);
     const restoredResult = runBusDuctStudy(saved._inputs);
-    projectInputModel = buildBusDuctProjectInputs(resolveProjectScope(selectedScopeValue, projectData()), getProjectMeta());
+    projectInputModel = buildBusDuctProjectInputs(resolveProjectScope(selectedScopeValue, projectData()), getSiteProjectMeta());
     applyProjectScope(selectedScopeValue);
     renderResults({ ...saved, ...restoredResult, _inputs: saved._inputs });
     exportBtn.disabled = !restoredResult.valid;

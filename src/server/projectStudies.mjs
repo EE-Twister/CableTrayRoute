@@ -1,3 +1,4 @@
+import { normalizeSiteData } from '../../analysis/siteData.mjs';
 import {
   assessCanonicalStudy,
   getCanonicalProjectInputFingerprint,
@@ -20,6 +21,7 @@ const STUDIES = {
         oneLine: canonical.oneLine,
         cables: canonical.cables,
         tccSettings: data.settings?.tccSettings || data.tccSettings || {},
+        siteFrequencyHz: normalizeSiteData(data.settings?.siteData).values.frequencyHz?.value,
       }),
     };
   },

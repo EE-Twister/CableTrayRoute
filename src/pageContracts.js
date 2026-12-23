@@ -59,6 +59,7 @@ const studies = projectInput('studyResults', 'study-result', false, 'Saved study
 const studyProvenance = projectInput('settings.studyProvenance', 'setting', false, 'Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.');
 const projectMeta = projectInput('settings.projectMeta', 'setting', false, 'Canonical project identity, client, site, engineer, revision, and environmental context.');
 const designBasis = projectInput('settings.designBasis', 'setting', false, 'Project code basis, sizing defaults, routing defaults, and study prerequisites.', { audit: { expectRead: false, reason: 'Broad workflow context; many pages declare design basis as a readiness/handoff input even when the page does not directly read it.' } });
+const siteData = projectInput('settings.siteData', 'setting', false, 'Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.', { audit: { expectRead: false, reason: 'Pages with the site data strip read and write it through src/components/siteDataStrip.js.' } });
 const designGates = projectInput('settings.designGateApprovals', 'setting', false, 'Review gate status used before deliverable release.');
 const arcFlashStudySettings = projectInput('settings.studySettings', 'setting', false, 'Maximum arc duration used by the arc flash study.');
 const tccSettings = projectInput('settings.tccSettings', 'setting', false, 'Protective device selections, relay settings, chart options, and coordination context.');
@@ -195,6 +196,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     workflowStep: 'equipmentList',
     standaloneInputs: ['Lineup names, bucket entries, starter metadata, and physical lineup dimensions.'],
     projectInputs: [
+      siteData,
       equipment,
       projectInput('loadList', 'schedule', false, 'Optional source-linked loads used to preview, build, and refresh MCC buckets.'),
       projectInput('oneLineDiagram', 'model', false, 'Optional system ratings and MCC component metadata used to prefill matching lineup requirements.'),
@@ -227,7 +229,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     workflowStep: 'oneLineDiagram',
     standaloneInputs: ['Manual diagram drawing, palette components, and imported sample diagrams within the active project.'],
     projectInputs: [
-      equipment, loads, panels, cables, trays, conduits, studies, tccSettings, designSynthesisReviewDraft, designBasis,
+      siteData, equipment, loads, panels, cables, trays, conduits, studies, tccSettings, designSynthesisReviewDraft, designBasis,
       projectInput('settings.manufacturerDefaults', 'setting', false, 'Manufacturer default selections for one-line component properties.'),
       projectInput('settings.diagramScale', 'setting', false, 'Diagram scale setting.'),
       projectInput('settings.oneLineCableLengthsReviewed', 'setting', false, 'Scenarios whose cable lengths were checked for values taken from the drawing.'),
@@ -447,19 +449,19 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'supportspan.html': contract({
     workflowStep: 'fillRouting',
     standaloneInputs: ['Tray dimensions, load class, support span, cable weight, and material assumptions.'],
-    projectInputs: [trays, cables, designBasis],
+    projectInputs: [trays, cables, siteData],
     outputs: [
-      exportOnly('Support span checks and support recommendations.', ['projectreport.html'])
+      output('studyResults.supportSpan', 'study-result', 'Saved longest support span and load class check, for one tray or every tray.', ['structuralcombinations.html', 'projectreport.html'])
     ],
     readiness: ready('Ready when span, tray class, and applied load values are valid.', ['Missing tray span, unsupported load class, or invalid cable weight.']),
-    downstream: ['trayhardwarebom.html', 'projectreport.html']
+    downstream: ['trayhardwarebom.html', 'structuralcombinations.html', 'projectreport.html']
   }),
   'seismicBracing.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Seismic force inputs, brace spacing, tray/equipment weights, and anchorage assumptions.'],
-    projectInputs: [trays, equipment, cables, designBasis],
+    projectInputs: [trays, cables, siteData],
     outputs: [
-      exportOnly('Seismic bracing calculation summaries and reports.', ['structuralcombinations.html', 'projectreport.html'])
+      output('studyResults.seismicBracing', 'study-result', 'Saved brace forces and spacing, for one tray or every tray.', ['structuralcombinations.html', 'projectreport.html'])
     ],
     readiness: ready('Ready when seismic design values and supported weights are valid.', ['Missing seismic coefficients, support spacing, or tributary weight data.']),
     downstream: ['structuralcombinations.html', 'projectreport.html']
@@ -530,41 +532,26 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'windload.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Wind speed, exposure, height, tray dimensions, cover condition, and fill profile.'],
-    projectInputs: [trays, cables, designBasis],
+    projectInputs: [trays, cables, siteData],
     outputs: [
-      exportOnly('Tray wind load calculations and schedule-mode reports.', ['structuralcombinations.html', 'projectreport.html'])
+      output('studyResults.windLoad', 'study-result', 'Saved wind pressure and side force, for one tray or every tray.', ['structuralcombinations.html', 'projectreport.html'])
     ],
     readiness: ready('Ready when wind inputs and tray dimensions are valid.', ['Missing wind speed, exposure, tray width, or span.']),
     downstream: ['structuralcombinations.html', 'projectreport.html']
   }),
   'structuralcombinations.html': contract({
     workflowStep: 'studies',
-    standaloneInputs: ['Dead/live/wind/seismic load cases, factors, and combination selections.'],
-    projectInputs: [equipment, trays, projectInput('studyResults.windLoad', 'study-result', false, 'Wind study results when available.'), designBasis],
-    outputs: [
-      exportOnly('Combined structural load tables and governing case reports.', ['projectreport.html'])
+    standaloneInputs: ['Tray and cable weight, snow, wind, seismic and geometry values, design method, and support capacity.'],
+    projectInputs: [
+      trays, cables, siteData,
+      projectInput('studyResults.windLoad', 'study-result', false, 'Height, span and tray choices of the wind load.'),
+      projectInput('studyResults.seismicBracing', 'study-result', false, 'Tray and roof height of the seismic bracing.'),
+      projectInput('studyResults.supportSpan', 'study-result', false, 'Cable load and span of the support span check.')
     ],
-    readiness: ready('Ready when at least one load case and one combination are defined.', ['Missing load cases, invalid factors, or no selected combinations.']),
-    downstream: ['projectreport.html']
-  }),
-  'seismicwindcombined.html': contract({
-    workflowStep: 'studies',
-    standaloneInputs: ['Seismic and wind forces, load directions, and combined check assumptions.'],
-    projectInputs: [trays, equipment, cables, designBasis],
     outputs: [
-      exportOnly('Seismic plus wind combined load checks.', ['projectreport.html'])
+      output('studyResults.structuralCombinations', 'study-result', 'Saved load combinations, governing cases and support capacity check, for one tray or every tray.', ['projectreport.html'])
     ],
-    readiness: ready('Ready when both seismic and wind inputs are valid for the selected element.', ['Missing seismic force, wind force, or tributary element data.']),
-    downstream: ['projectreport.html']
-  }),
-  'loadcombinations.html': contract({
-    workflowStep: 'studies',
-    standaloneInputs: ['Load case magnitudes, code factors, and combination table selections.'],
-    projectInputs: [equipment, trays, designBasis],
-    outputs: [
-      exportOnly('Load combination summaries and controlling load reports.', ['projectreport.html'])
-    ],
-    readiness: ready('Ready when load cases and factors are defined.', ['Missing load case values or invalid factor sets.']),
+    readiness: ready('Ready when a weight, the wind and seismic values, and the geometry are valid.', ['Missing weight, wind speed, seismic values, or span.']),
     downstream: ['projectreport.html']
   }),
   'optimalRoute.html': contract({
@@ -638,8 +625,9 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'projectreport.html': contract({
     workflowStep: 'deliverables',
     standaloneInputs: ['Report package selections, cover sheet data, revision rows, and manual assumptions.'],
-    projectInputs: [...deliverableInputs, drcAcceptedFindings, lifecyclePackages, tccSettings, projectMeta, oneLineReconcilePending, designSynthesisReviewDraft],
+    projectInputs: [siteData, ...deliverableInputs, drcAcceptedFindings, lifecyclePackages, tccSettings, projectMeta, oneLineReconcilePending, designSynthesisReviewDraft],
     outputs: [
+      output('settings.siteData', 'setting', 'Elevation and design ambient temperatures edited from the report builder.', ['battery.html', 'generatorsizing.html', 'heattracesizing.html', 'autosize.html']),
       output('settings.projectMeta', 'setting', 'Shared project and report metadata edited from the report builder.', ['battery.html', 'generatorsizing.html', 'projectreport.html']),
       output('settings.reportSnapshots', 'setting', 'Saved report package snapshots.', ['workflowdashboard.html', 'projectreport.html']),
       output('settings.deliverableArtifacts', 'setting', 'Deliverable register content included in report packages.', ['submittal.html', 'projectreport.html']),
@@ -672,7 +660,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'intlCableSize.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['International cable sizing inputs, installation conditions, conductor material, and standards selections.'],
-    projectInputs: [cables, loads, designBasis],
+    projectInputs: [siteData, cables, loads, designBasis],
     outputs: [
       exportOnly('International cable sizing recommendations and reports.', ['cableschedule.html', 'projectreport.html'])
     ],
@@ -683,7 +671,8 @@ export const PAGE_CONTRACTS_BY_HREF = {
     workflowStep: 'studies',
     standaloneInputs: ['IEC 60287 thermal inputs, soil/ambient conditions, conductor data, and installation method.'],
     projectInputs: [
-      cables, equipment, loads, trays, conduits, ductbanks, projectMeta, designBasis, approvals,
+      siteData,
+      oneLine, cables, equipment, loads, trays, conduits, ductbanks, projectMeta, designBasis, approvals,
       projectInput('settings.sampleStudyInputs', 'setting', false, 'Sample-specific IEC thermal assumptions used to seed a demonstration calculation.')
     ],
     outputs: [
@@ -698,7 +687,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'cablethermalenv.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Cable construction, ambient conditions, grouping, installation type, and optional load profile inputs.'],
-    projectInputs: [designBasis, approvals],
+    projectInputs: [siteData, designBasis, approvals],
     outputs: [
       output('studyResults.cableThermalEnvironment', 'study-result', 'Saved unified cable thermal environment comparison and load-profile result.', ['designcoach.html', 'projectreport.html']),
       studyApprovalOutput,
@@ -710,7 +699,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'directburial.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Required circuit current, cover depth, soil thermal resistivity and temperature, conductor material and arrangement, candidate sizes and circuit spacings, and cost allowances.'],
-    projectInputs: [],
+    projectInputs: [siteData],
     outputs: [
       exportOnly('Direct-burial size, spacing, circuit-count and cost comparison CSV.', ['projectreport.html'])
     ],
@@ -720,7 +709,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'tcc.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Protective device library selections, relay settings, annotations, chart ranges, and selected references.'],
-    projectInputs: [oneLine, equipment, cables, projectInput('settings.trayHardwareCatalogCustomProducts', 'setting', false, 'Project-owned governed protective-device curves imported from the shared manufacturer catalog.'), projectInput('studyResults.shortCircuit', 'study-result', false, 'Fault current values used for coordination context.'), projectInput('studyResults.arcFlash', 'study-result', false, 'Arc flash results used for equipment overlays.'), arcFlashStudySettings, tccSettings],
+    projectInputs: [siteData, oneLine, equipment, cables, projectInput('settings.trayHardwareCatalogCustomProducts', 'setting', false, 'Project-owned governed protective-device curves imported from the shared manufacturer catalog.'), projectInput('studyResults.shortCircuit', 'study-result', false, 'Fault current values used for coordination context.'), projectInput('studyResults.arcFlash', 'study-result', false, 'Arc flash results used for equipment overlays.'), arcFlashStudySettings, tccSettings],
     outputs: [
       output('settings.tccSettings', 'setting', 'Protective device selections, settings, annotations, chart options, and assignments.', ['shortCircuit.html', 'arcFlash.html', 'projectreport.html']),
       output('oneLineDiagram', 'model', 'One-line protection zone and context updates from TCC review flows.', ['oneline.html']),
@@ -761,6 +750,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     workflowStep: 'studies',
     standaloneInputs: ['System impedance, capacitor size, harmonic orders, and scan range settings.'],
     projectInputs: [
+      siteData,
       oneLine,
       cables,
       projectInput('studyResults.capacitorBank', 'study-result', false, 'Capacitor bank sizing used as scan context.'),
@@ -794,7 +784,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'busdust.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Bus duct load, length, material, orientation, ambient, and fault stress inputs.'],
-    projectInputs: [equipment, loads, cables, projectMeta, projectInput('studyResults.shortCircuit', 'study-result', false, 'Fault current used for bus stress screening.'), designBasis, approvals],
+    projectInputs: [siteData, equipment, loads, cables, projectMeta, projectInput('studyResults.shortCircuit', 'study-result', false, 'Fault current used for bus stress screening.'), designBasis, approvals],
     outputs: [
       output('studyResults.busDuctSizing', 'study-result', 'Saved bus duct sizing, voltage drop, derating, and fault stress result.', ['projectreport.html']),
       studyApprovalOutput,
@@ -818,7 +808,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'battery.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Duty cycle, chemistry, runtime, UPS power, temperature, margin, and rack layout inputs.'],
-    projectInputs: [loads, projectInput('studyResults.motorStart', 'study-result', false, 'Motor starting results used to seed peak UPS load.'), projectMeta, designBasis, approvals],
+    projectInputs: [siteData, loads, projectInput('studyResults.motorStart', 'study-result', false, 'Motor starting results used to seed peak UPS load.'), projectMeta, designBasis, approvals],
     outputs: [
       output('studyResults.batterySizing', 'study-result', 'Saved battery/UPS energy screen or manufacturer-data duty-cycle sizing result, including source provenance, controlling-section math, runtime, and rack layout.', ['bessHazard.html', 'projectreport.html']),
       studyApprovalOutput,
@@ -830,7 +820,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'generatorsizing.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Load profile, starting method, power factor, voltage, and generator margin inputs.'],
-    projectInputs: [loads, equipment, projectMeta, projectInput('studyResults.motorStart', 'study-result', false, 'Motor starting results used for starting kVA context.'), designBasis, approvals],
+    projectInputs: [siteData, loads, equipment, projectMeta, projectInput('studyResults.motorStart', 'study-result', false, 'Motor starting results used for starting kVA context.'), designBasis, approvals],
     outputs: [
       output('studyResults.generatorSizing', 'study-result', 'Saved generator sizing and starting capacity result.', ['projectreport.html']),
       studyApprovalOutput,
@@ -974,7 +964,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'shortCircuit.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Manual source impedance, fault location, equipment ratings, and device settings.'],
-    projectInputs: [oneLine, equipment, cables, tccSettings, designBasis, approvals],
+    projectInputs: [siteData, oneLine, equipment, cables, tccSettings, designBasis, approvals],
     outputs: [
       output('studyResults.shortCircuit', 'study-result', 'Saved short-circuit duty result by bus or device.', ['arcFlash.html', 'tcc.html', 'equipmentevaluation.html', 'projectreport.html']),
       studyApprovalOutput,
@@ -993,7 +983,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'iec60909.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['IEC network source data, transformer/cable impedance, voltage factor, and fault location inputs.'],
-    projectInputs: [oneLine, equipment, cables, tccSettings, designBasis, approvals],
+    projectInputs: [siteData, oneLine, equipment, cables, tccSettings, designBasis, approvals],
     outputs: [
       output('studyResults.iec60909', 'study-result', 'Saved IEC 60909 short-circuit current result.', ['projectreport.html']),
       studyApprovalOutput,
@@ -1005,7 +995,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'arcFlash.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Manual equipment data, working distance, clearing time, enclosure, and label options.'],
-    projectInputs: [oneLine, equipment, cables, projectInput('studyResults.shortCircuit', 'study-result', true, 'Fault current results required for arc flash calculations.'), arcFlashStudySettings, tccSettings, designBasis, approvals],
+    projectInputs: [siteData, oneLine, equipment, cables, projectInput('studyResults.shortCircuit', 'study-result', true, 'Fault current results required for arc flash calculations.'), arcFlashStudySettings, tccSettings, designBasis, approvals],
     outputs: [
       output('studyResults.arcFlash', 'study-result', 'Saved incident energy, boundary, PPE, and label data.', ['tcc.html', 'designcoach.html', 'projectreport.html']),
       output('settings.studySettings', 'setting', 'Maximum arc duration used by the arc flash study.', ['oneline.html', 'tcc.html']),
@@ -1052,7 +1042,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'bessHazard.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Chemistry, rated energy, room volume, separation distances, venting, and propagation assumptions.'],
-    projectInputs: [equipment, projectMeta, projectInput('studyResults.batterySizing', 'study-result', false, 'Battery sizing result used to seed energy and chemistry.'), designBasis, approvals],
+    projectInputs: [siteData, equipment, projectMeta, projectInput('studyResults.batterySizing', 'study-result', false, 'Battery sizing result used to seed energy and chemistry.'), designBasis, approvals],
     outputs: [
       output('studyResults.bessHazard', 'study-result', 'Saved BESS hazard, separation, propagation, and deflagration venting result.', ['projectreport.html']),
       studyApprovalOutput,
@@ -1087,7 +1077,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'insulationcoordination.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['BIL/SIL levels, arrester ratings, altitude, voltage class, and surge assumptions.'],
-    projectInputs: [equipment, loads, cables, oneLine, projectMeta, projectInput('studyResults.shortCircuit', 'study-result', false, 'System strength and voltage context.'), designBasis, approvals],
+    projectInputs: [siteData, equipment, loads, cables, oneLine, projectMeta, projectInput('studyResults.shortCircuit', 'study-result', false, 'System strength and voltage context.'), designBasis, approvals],
     outputs: [
       output('studyResults.insulationCoordination', 'study-result', 'Saved insulation coordination and protective margin result.', ['projectreport.html']),
       studyApprovalOutput,
@@ -1111,7 +1101,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'groundgrid.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Grid geometry, soil resistivity, fault current, clearing time, surface layer, and risk points.'],
-    projectInputs: [equipment, projectInput('studyResults.shortCircuit', 'study-result', false, 'Fault current context for ground grid checks.'), designBasis],
+    projectInputs: [siteData, equipment, projectInput('studyResults.shortCircuit', 'study-result', false, 'Fault current context for ground grid checks.'), designBasis],
     outputs: [
       exportOnly('Ground grid safety reports and hazard map exports.', ['projectreport.html'])
     ],
@@ -1121,7 +1111,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'cathodicprotection.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Structure geometry, coating, soil resistivity, design life, anode data, measurements, and layout canvas edits.'],
-    projectInputs: [equipment, designBasis, approvals],
+    projectInputs: [siteData, equipment, designBasis, approvals],
     outputs: [
       output('studyResults.cathodicProtection', 'study-result', 'Saved CP sizing, commissioning plan, compliance history, layout, and report export payload.', ['projectreport.html']),
       studyApprovalOutput,
@@ -1144,7 +1134,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'autosize.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Load current, motor/transformer/feed type, installation conditions, conductor material, and equipment rating.'],
-    projectInputs: [loads, cables, ...optionalUnless(sharedValueInputs, [loads, cables])],
+    projectInputs: [siteData, loads, cables, ...optionalUnless(sharedValueInputs, [loads, cables])],
     outputs: [
       output('cableSchedule', 'schedule', 'Conductor size, sets, breaker and ground conductor that the user ticked for the picked cable.', ['cableschedule.html', 'voltagedropstudy.html']),
       exportOnly('NEC auto-size recommendations and sizing reports.', ['cableschedule.html', 'projectreport.html'])
@@ -1156,6 +1146,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     workflowStep: 'studies',
     standaloneInputs: ['Pipe geometry, ambient/maintain temperatures, insulation, circuit data, and branch schedule inputs.'],
     projectInputs: [
+      siteData,
       loads,
       equipment,
       designBasis,
@@ -1186,7 +1177,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'emf.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Conductor geometry, current, phase arrangement, exposure criteria, and profile settings.'],
-    projectInputs: [cables, trays, conduits, projectInput('studyResults.loadFlow', 'study-result', false, 'Operating current context for routed conductors.'), designBasis],
+    projectInputs: [siteData, cables, trays, conduits, projectInput('studyResults.loadFlow', 'study-result', false, 'Operating current context for routed conductors.'), designBasis],
     outputs: [
       exportOnly('EMF profile plots, exposure checks, and reports.', ['projectreport.html'])
     ],
@@ -1196,7 +1187,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'transientstability.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Generator inertia, mechanical power, clearing time, transfer reactance, and fault profile inputs.'],
-    projectInputs: [oneLine, equipment, projectInput('studyResults.loadFlow', 'study-result', false, 'Prefault operating point context.'), projectInput('studyResults.shortCircuit', 'study-result', false, 'Fault context for clearing checks.'), projectInput('studyResults.arcFlash', 'study-result', false, 'Clearing time of the device at the generator bus.'), projectMeta, designBasis],
+    projectInputs: [siteData, oneLine, equipment, projectInput('studyResults.loadFlow', 'study-result', false, 'Prefault operating point context.'), projectInput('studyResults.shortCircuit', 'study-result', false, 'Fault context for clearing checks.'), projectInput('studyResults.arcFlash', 'study-result', false, 'Clearing time of the device at the generator bus.'), projectMeta, designBasis],
     outputs: [
       output('studyResults.transientStability', 'study-result', 'Saved OMIB simulation, equal-area screen, and numerical critical-clearing-time result.', ['projectreport.html']),
       exportOnly('Transient stability plots and reports.', ['projectreport.html'])

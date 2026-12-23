@@ -49,6 +49,9 @@ const STUDY_PAGE_LINKS = {
   voltageFlicker: 'voltageflicker.html',
   voltageStability: 'voltagestability.html',
   windLoad: 'windload.html',
+  seismicBracing: 'seismicBracing.html',
+  supportSpan: 'supportspan.html',
+  structuralCombinations: 'structuralcombinations.html',
 };
 
 let lastComparison = null;

@@ -1,0 +1,226 @@
+/**
+ * The site data strip and the structural pages in use: with no project, in a project, after a reload, and one page
+ * reading what another saved. Each case runs in a process of its own (tests/helpers/blankPage.mjs).
+ */
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import { promisify } from 'node:util';
+import { pageEntry } from './helpers/oneOffPageList.mjs';
+
+const open = async (name, options = {}) => (await import('./helpers/blankPage.mjs')).openBlankPage({ ...pageEntry(name), ...options });
+const store = () => import('../dataStore.mjs');
+const near = (actual, expected, places = 2) => assert.equal(Number(Number(actual).toFixed(places)), expected);
+const text = element => element.textContent.replace(/\s+/g, ' ').trim();
+const strip = page => page.document.querySelector('.site-strip');
+const pressIn = async (page, root, label) => {
+  const button = root.querySelectorAll('button').find(item => item.textContent.trim() === label);
+  assert.ok(button, `no "${label}" button in: ${text(root)}`);
+  button.click();
+  await page.wait(60);
+};
+const tag = (page, id) => text(page.byId(`${id}-site-tag`));
+const press = async (page, id) => { page.byId(id).click(); await page.wait(150); };
+
+/** The section of the report for a study that a page just saved. */
+async function reportSection(key) {
+  const { buildStructuralSections } = await import('../analysis/reportStructuralSections.mjs');
+  const { getSiteData, getStudies, getStudyAssessments, getStudyProvenance } = await store();
+  const options = { studyProvenance: getStudyProvenance(), precomputedAssessments: getStudyAssessments(), withholdIneligible: true, siteData: getSiteData() };
+  return buildStructuralSections(getStudies(), {}, options)[key];
+}
+const filled = section => {
+  assert.equal(section.readiness.valid, true, section.readiness.validityLabel);
+  Object.entries(section.summary).forEach(([label, value]) => assert.ok(value !== undefined && !/undefined|NaN/.test(`${value}`), label));
+  section.rows.forEach(row => section.headers.forEach(({ key, label }) => assert.ok(row[key] !== undefined && row[key] !== null, `${label} is blank`)));
+};
+
+const TRAY = { tray_id: 'T-1', inside_width: '24', tray_depth: '4', tray_type: 'Ladder', start_x: '0', start_y: '0', start_z: '12', end_x: '50', end_y: '0', end_z: '12' };
+const CABLES = [{ tag: 'C-1', conductors: '3', conductor_size: '500 kcmil', weight_lb_ft: 6, route_preference: 'T-1' }, { tag: 'C-2', conductors: '3', conductor_size: '#4 AWG', weight_lb_ft: 1.5, route_preference: 'T-1' }];
+
+const CASES = {
+  async 'with no project the strip fills this page and stores nothing'() {
+    const page = await open('windload');
+    assert.match(text(strip(page)), /No project open\. Used on this page only\./);
+    assert.equal(tag(page, 'wind-speed'), page.byId('wind-speed').value === '' ? 'Missing' : 'Default');
+    await pressIn(page, strip(page), 'Edit site data');
+    page.byId('site-data-windSpeedMph').value = '90';
+    page.byId('site-data-windSpeedBasis').value = 'asce7-05';
+    await pressIn(page, strip(page), 'Use on this page');
+    // ASCE 7-22 wants strength level speed: 90 mph from the older maps is 90 × √1.6 = 113.8 mph.
+    near(page.byId('wind-speed').value, 113.8, 1);
+    assert.equal(tag(page, 'wind-speed'), 'Typed here');
+    await press(page, 'calc-btn');
+    assert.ok(text(page.byId('results')).length > 40);
+    assert.doesNotMatch(page.stored(), /siteData/);
+    assert.equal(page.fired('ctr:project-required').length, 0);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'wind load is kept in the project and in the report'() {
+    const page = await open('windload', { project: 'Plant', before: data => data.updateSiteData({ windSpeedMph: 115, windExposure: 'C', windKzt: 1 }, { from: 'Entered' }) });
+    await press(page, 'calc-btn');
+    const { getStudies } = await store();
+    const section = await reportSection('windLoad');
+    filled(section);
+    near(section.rows[0].perFoot, Number(getStudies().windLoad.windForce_per_ft.toFixed(2)));
+    assert.equal(section.summary['Wind speed (mph)'], 115);
+    const site = await reportSection('siteData');
+    assert.deepEqual(site.rows.map(row => [row.label, row.value]).slice(0, 2), [['Basic wind speed V', 115], ['Exposure category', 'C: open terrain']]);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'the strip refuses a value that cannot be right'() {
+    const page = await open('seismicBracing', { project: 'Plant' });
+    await pressIn(page, strip(page), 'Edit site data');
+    page.byId('site-data-seismicSds').value = '40';
+    await pressIn(page, strip(page), 'Save site data');
+    assert.notEqual(text(page.byId('site-data-seismicSds-error')), '');
+    assert.equal(page.byId('site-data-seismicSds').getAttribute('aria-invalid'), 'true');
+    assert.equal((await store()).getSiteData().values.seismicSds, undefined);
+  },
+
+  async 'a project fills the page, and a value typed over it can be saved for every page'() {
+    const page = await open('seismicBracing', { project: 'Plant', before: data => data.updateSiteData({ seismicSds: 1.1, seismicSd1: 0.6, riskCategory: 'III', seismicIp: 1.5 }, { from: 'Entered' }) });
+    assert.equal(page.byId('sds').value, '1.1');
+    assert.equal(page.byId('riskCategory').value, 'III');
+    assert.equal(tag(page, 'sds'), 'From site data');
+    page.type('sds', '0.9');
+    await page.wait(30);
+    assert.equal(tag(page, 'sds'), 'Typed here');
+    assert.match(text(strip(page)), /other values than the site data/);
+    await pressIn(page, strip(page), 'Save to site data');
+    const { getSiteData } = await store();
+    assert.equal(getSiteData().values.seismicSds.value, 0.9);
+    assert.equal(tag(page, 'sds'), 'From site data');
+    page.type('sds', '2');
+    await pressIn(page, strip(page), 'Use site data');
+    assert.equal(page.byId('sds').value, '0.9');
+    await press(page, 'calcBtn');
+    const section = await reportSection('seismicBracing');
+    filled(section);
+    assert.equal(section.summary.Bracing, 'Required');
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'a result follows its inputs and is saved with them'() {
+    const page = await open('supportspan', { project: 'Plant' });
+    page.byId('loadClass').value = '16A'; // 50 lb/ft at 16 ft
+    page.type('cableWeightPerFt', '40');
+    page.type('planned-span', '16');
+    await press(page, 'calcBtn');
+    const { getStudies, getStudyAssessment } = await store();
+    // 40 lb/ft is within the 50 lb/ft of class 16A, so the class span of 16 ft holds.
+    near(getStudies().supportSpan.maxSpan, 16);
+    assert.equal(getStudies().supportSpan.status, 'pass');
+    page.type('other-load', '40');
+    await page.wait(1500);
+    // 40 of cable and 40 of snow: 16 × √(50 / 80) = 12.65 ft, so 16 ft is too long.
+    near(getStudies().supportSpan.maxSpan, 12.65);
+    assert.equal(getStudies().supportSpan.status, 'fail');
+    assert.equal(getStudyAssessment('supportSpan').freshness, 'current');
+    assert.match(text(page.byId('results')), /12\.6/);
+    const section = await reportSection('supportSpan');
+    filled(section);
+    assert.deepEqual([section.rows[0].longest, section.rows[0].used, section.rows[0].status, section.summary.Check], [12.65, '160.0%', 'FAIL', 'FAIL']);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'load combinations take the tray, the site data and the other pages'() {
+    const page = await open('structuralcombinations', {
+      project: 'Plant',
+      before: data => {
+        data.setTrays([TRAY]);
+        data.setCables(CABLES);
+        data.updateSiteData({ windSpeedMph: 115, windSpeedBasis: 'asce7-10', windExposure: 'C', windKzt: 1, seismicSds: 1, seismicSd1: 0.6, riskCategory: 'II', seismicIp: 1 }, { from: 'Entered' });
+      },
+    });
+    assert.equal(page.byId('wind-speed').value, '115');
+    assert.equal(page.byId('sds').value, '1');
+    const picker = page.byId('tray-picker');
+    assert.match(text(picker), /T-1: .*2 cables/);
+    picker.value = 'T-1';
+    picker.dispatchEvent(new Event('change', { bubbles: true }));
+    assert.equal(Number(page.byId('cable-weight').value), 7.5, '6 + 1.5 lb/ft of cable');
+    assert.equal(page.byId('tray-width').value, '24');
+    page.type('span-length', '10');
+    page.type('vert-capacity', '40');
+    page.type('lat-capacity', '30');
+    await press(page, 'calc-btn');
+    const { getStudies, getStudyAssessment } = await store();
+    const saved = getStudies().structuralCombinations;
+    const dead = Number(page.byId('tray-weight').value) + 7.5;
+    // LC-D1 is 1.4 D.
+    near(saved.loadCombinations.find(row => row.id === 'LC-D1').verticalDemand_lbs_ft, Number((1.4 * dead).toFixed(2)));
+    assert.equal(getStudyAssessment('structuralCombinations').freshness, 'current');
+    const results = page.byId('results');
+    assert.ok(results.querySelector('svg'), 'the chart shows');
+    assert.match(text(results), /Governing Vertical: LC-/);
+    assert.match(results.innerHTML, /[Cc]apacity/);
+    const section = await reportSection('structuralCombinations');
+    filled(section);
+    assert.ok(section.rows.some(row => /Down/.test(row.governs)));
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'load combinations check every tray of the project and open again as they were'() {
+    const page = await open('structuralcombinations', {
+      project: 'Plant',
+      before: data => { data.setTrays([TRAY, { ...TRAY, tray_id: 'T-2', inside_width: '12' }]); data.setCables(CABLES); },
+    });
+    page.byId('mode-schedule').checked = true;
+    page.byId('mode-single').checked = false;
+    page.byId('mode-schedule').dispatchEvent(new Event('change', { bubbles: true }));
+    page.type('wind-speed', '115');
+    page.type('sds', '1');
+    page.type('sd1', '0.6');
+    page.type('span-length', '10');
+    await press(page, 'schedule-btn');
+    const { getStudies } = await store();
+    assert.deepEqual(getStudies().structuralCombinations.trays.map(row => row.tray_id), ['T-1', 'T-2']);
+    assert.match(text(page.byId('schedule-results')), /T-1/);
+    const section = await reportSection('structuralCombinations');
+    assert.deepEqual(section.rows.map(row => [row.id, row.status]), [['T-1', 'Not checked'], ['T-2', 'Not checked']]);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'the report page stores only the site value that was edited'() {
+    const { openBlankPage } = await import('./helpers/blankPage.mjs');
+    const page = await openBlankPage({ html: 'projectreport.html', scripts: ['src/projectreport.js'], project: 'Plant' });
+    const { getSiteData, getProjectMeta } = await store();
+    page.type('rpt-project-name', 'Plant A');
+    await page.wait(100);
+    const { ambientMinC, ambientMaxC, elevationFt } = getSiteData().values;
+    assert.deepEqual([ambientMinC, ambientMaxC, elevationFt], [undefined, undefined, undefined], 'no temperature is made up');
+    assert.notEqual(getProjectMeta().ambientMinC, 40);
+    page.type('rpt-max-ambient-temp-c', '45');
+    await page.wait(100);
+    assert.equal(getSiteData().values.ambientMaxC.value, 45);
+    assert.equal(getSiteData().values.ambientMinC, undefined);
+  },
+};
+
+const [, self, stage] = process.argv;
+if (stage) {
+  try {
+    await CASES[stage]();
+  } catch (error) {
+    fs.writeSync(2, `${error.stack}\n`);
+    process.exit(1);
+  }
+  process.exit(0);
+}
+
+const run = promisify(execFile);
+const only = process.env.SITE_CASE;
+let failed = 0;
+for (const name of Object.keys(CASES).filter(item => !only || item.includes(only))) {
+  try {
+    await run(process.execPath, [...process.execArgv, self, name], { timeout: 60_000 });
+    console.log(`  ✓ ${name}`);
+  } catch (error) {
+    failed += 1;
+    console.error(`  ✗ ${name}\n${error.stderr || error.message}`);
+  }
+}
+if (failed) process.exitCode = 1;

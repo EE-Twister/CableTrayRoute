@@ -132,6 +132,8 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
       </details>
 
       <!-- Site seismic parameters -->
+      <div id="site-strip-place"></div>
+
       <fieldset>
         <legend><strong>Site Seismic Parameters</strong></legend>
 
@@ -259,14 +261,14 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
         <button id="calcBtn" type="button">Calculate Brace Forces</button>
       </div>
 
-      <div id="results" role="region" aria-live="polite" aria-label="Seismic bracing results"></div>
+      <div id="results" role="region" aria-live="polite" aria-label="Seismic bracing results" data-study-result="seismicBracing"></div>
 
       <!-- Schedule mode section -->
       <section id="scheduleSection" hidden aria-label="Schedule evaluation">
         <p>This mode reads trays from the Raceway Schedule and combines their
         cable weights with tray self-weight to evaluate every tray section.</p>
         <button type="button" id="loadScheduleBtn">Evaluate Trays from Schedule</button>
-        <div id="scheduleResults" role="region" aria-live="polite"
+        <div id="scheduleResults" data-study-result="seismicBracing" role="region" aria-live="polite"
              aria-label="Schedule seismic evaluation results"></div>
       </section>
 
@@ -288,6 +290,9 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
       then click <em>Calculate Brace Forces</em>.</p>
       <p><strong>Schedule mode:</strong> reads trays and cables from the current
       project and evaluates every tray section using the same site parameters.</p>
+      <p><strong>Site data:</strong> in a project, S<sub>DS</sub>, S<sub>D1</sub>, risk category and
+      I<sub>p</sub> are entered once and used on every page. The result is kept for
+      <a href="structuralcombinations.html">Load Combinations</a> and the report.</p>
       <p>Get S<sub>DS</sub> and S<sub>D1</sub> values from the
       <a href="https://seismicmaps.org" target="_blank" rel="noopener">USGS Seismic Design Maps</a>
       tool for your project location.</p>
