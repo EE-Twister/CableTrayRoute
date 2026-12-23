@@ -1,4 +1,5 @@
 import { describeStudyChanges } from './studyChanges.mjs';
+import { unusedSourceNotes } from './unusedSources.mjs';
 
 function finite(value) {
   return Number.isFinite(Number(value));
@@ -52,6 +53,7 @@ export function validatePowerFlowStudyModel(model, options = {}) {
   buses.filter(bus => bus?.id && !connected.has(bus.id) && !bus.deEnergized).forEach(bus => {
     errors.push(`Bus ${bus.displayLabel || bus.label || bus.id} is isolated.`);
   });
+  warnings.push(...unusedSourceNotes(model));
   const dead = buses.filter(bus => bus?.deEnergized).map(bus => bus.displayLabel || bus.label || bus.id);
   if (dead.length) warnings.push(`De-energized, with no closed path from a source: ${dead.join(', ')}.`);
 

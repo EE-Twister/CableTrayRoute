@@ -1,5 +1,6 @@
 import { buildLoadFlowModel } from '../analysis/loadFlowModel.js';
 import { runLoadFlow } from '../analysis/loadFlow.js';
+import { unusedSourceNotes } from '../analysis/unusedSources.mjs';
 import { renderLoadFlowResultsHtml } from '../analysis/loadFlowResultsRenderer.js';
 import { busStatusLabel, isUnsolvedBus, isUsableLoadFlowResult } from '../analysis/loadFlowBusStatus.mjs';
 import { getCables, getOneLine, getStudies, getStudyAssessments, getStudyProvenance, captureStudyRunContext, saveStudyResult } from '../dataStore.mjs';
@@ -47,6 +48,7 @@ export function validateLoadFlowModel(model) {
   buses.filter(bus => bus?.id && !connected.has(bus.id) && !bus.deEnergized).forEach(bus => {
     errors.push(`Bus ${bus.displayLabel || bus.label || bus.id} is isolated.`);
   });
+  warnings.push(...unusedSourceNotes(model));
   // A bus behind an open device is a valid operating condition; the result lists it as de-energized.
   const dead = buses.filter(bus => bus?.deEnergized).map(bus => bus.displayLabel || bus.label || bus.id);
   if (dead.length) warnings.push(`No closed path from a source reaches ${dead.join(', ')}; the study will list ${dead.length === 1 ? 'it' : 'them'} as de-energized.`);

@@ -55,6 +55,10 @@ In a drawing with no bus, the sources, panels, loads and other equipment stand i
 
 ## Solver selection for large systems
 
+A cable can be a symbol of its own, or be set on the wire between two buses. Both count as a branch. A wire with no cable joins two buses of one voltage as a tie without impedance. Between two voltages it is no connection, because a transformer is missing there.
+
+Each separate network has one source as its reference. Where two utilities feed one network, with no open breaker between them, the study takes all of the load from the first one drawn and nothing from the other. The page names both before the run and with the result. To study the other supply, open the breaker of the first one.
+
 Before solving, explicitly finite zero-ohm cable connections are contracted only when their buses form same-voltage-base forests. A tie group may contain one slack bus, but multiple slack buses or merged PV/IBR controls are unsupported. Original buses and cable identities remain in results; each ideal-cable current is recovered from KCL over its unique tree cut. Cyclic ties, conflicting bases, or unsupported merged controls are reported as non-converged. Tiny but finite cable impedances remain physical.
 
 After supported cable-tie contraction, the study automatically uses a backward/forward-sweep solver when a balanced network has at least 250 buses, or at least 25 points where loads behind cables have nodes of their own, and is a supported radial tree: one slack bus, PQ buses, non-zero series impedances, and no taps, shunts, PV buses, or active IBR Volt-VAR controls. This path scales linearly with the radial branches and is intended for large utility-fed distribution systems.

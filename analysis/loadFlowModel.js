@@ -6,6 +6,7 @@ import { cableLengthFt, drawnSymbolLengthFt } from '../utils/cableLength.mjs';
 import { table9Impedance } from '../src/necTable9.mjs';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
 import { isSwitchOpen } from './switchState.mjs';
+import { unusedSourceNotes } from './unusedSources.mjs';
 import { createCableScheduleResolver, hasImpedance, isConductorSegment, toImpedance } from './drawnCableImpedance.mjs';
 import { loadPower } from './loadPower.mjs';
 import { joinSeriesPaths } from './loadFlowSeriesPaths.mjs';
@@ -1409,16 +1410,25 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
   const drawnSources = components.filter(isGeneratorDevice);
   const sourceDrawn = fedIslands.size > 0 || drawnSources.length > 0;
   const referenceByIsland = new Map();
+  const utilitiesByIsland = new Map();
   drawnSources.forEach(source => {
     const sourceBusId = nearestBusByNode.get(source.id) || findNearestBusId(source, busMap, adjacency);
     const sourceBus = sourceBusId ? busMap.get(sourceBusId) : null;
     if (!sourceBus) return;
     const island = islandByNode.has(source.id) ? islandByNode.get(source.id) : islandByNode.get(sourceBusId);
-    if (fedIslands.has(island)) return;
     const rank = slackSourceRank(source);
+    if (rank === 0) utilitiesByIsland.set(island, [...(utilitiesByIsland.get(island) || []), source]);
+    if (fedIslands.has(island)) return;
     const held = referenceByIsland.get(island);
     if (!held || rank < held.rank) referenceByIsland.set(island, { rank, bus: sourceBus, source });
   });
+  // The study holds one reference per network. A second utility on it gives nothing, so say which ones those are.
+  const unusedSources = [...utilitiesByIsland].flatMap(([island, utilities]) => {
+    const held = referenceByIsland.get(island)?.source;
+    const unused = utilities.filter(source => source !== held);
+    return utilities.length > 1 ? [{ used: describeComponent(held || buses.find(bus => isSlackBus(bus) && islandByNode.get(bus.id) === island)), unused: unused.map(describeComponent) }] : [];
+  });
+  warnings.push(...unusedSourceNotes({ unusedSources }));
   referenceByIsland.forEach(({ bus, rank, source }, island) => {
     bus.busType = 'slack';
     fedIslands.add(island);
@@ -1730,7 +1740,7 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
 
   warnings.push(...cableReader.warnings());
   markUnsolvedBuses({ buses, branches, busMap, islandByNode, fedIslands, sourceDrawn });
-  return { buses, branches, warnings };
+  return { buses, branches, warnings, ...(unusedSources.length ? { unusedSources } : {}) };
 }
 
 /**
