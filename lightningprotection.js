@@ -1283,9 +1283,8 @@ document.addEventListener('DOMContentLoaded', () => {
       [],
       ['Scope exclusions'],
       ...bom.exclusions.map(item => [measurementTextForDisplay(item)]),
-      ...studyLifecycleMetadataLines(r, { assessment: getStudyAssessments().lightningProtection }),
     ];
-    return lines.map(row => row.map(csvCell).join(',')).join('\r\n');
+    return [...lines.map(row => row.map(csvCell).join(',')), ...studyLifecycleMetadataLines(r, { assessment: getStudyAssessments().lightningProtection })].join('\r\n');
   }
 
   function resultToCsv(r) {

@@ -94,7 +94,7 @@ export function exportPanelSchedule(panelId) {
   const loads = dataStore.getLoads().filter(l => l.panelId === panelId);
 
   const circuitCount = getPanelCircuitCount(panel);
-  const panelLabel = panel.ref || panel.panel_id || panel.id || panelId;
+  const panelLabel = panel.ref || panel.panel_id || panel.tag || panel.id || panelId;
   const systemType = getPanelSystem(panel);
 
   const data = [];
@@ -228,8 +228,8 @@ export function exportPanelSchedule(panelId) {
   try {
     const ws = XLSX.utils.aoa_to_sheet(data);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, toExcelSheetName(panelId));
-    XLSX.writeFile(wb, `${toDownloadFileName(panelId)}_panel_schedule.xlsx`);
+    XLSX.utils.book_append_sheet(wb, ws, toExcelSheetName(panelLabel));
+    XLSX.writeFile(wb, `${toDownloadFileName(panelLabel)}_panel_schedule.xlsx`);
   } catch (error) {
     console.error('Panel schedule export failed', error);
     showAlertModal('Export Error', `The panel schedule could not be exported: ${error?.message || error}`);

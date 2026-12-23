@@ -217,7 +217,7 @@ function downloadCsv({ inputs, rows }) {
     r.cost?.costPerCircuitFt ?? '',
   ]);
   const lines = [
-    [`Required current A`, inputs.requiredCurrentA, `Cover mm`, inputs.cover.coverMm, `Soil rho K.m/W`, inputs.soil.resistivityKmW],
+    [`Required current A`, inputs.requiredCurrentA, `Cover mm`, Number(inputs.cover.coverMm.toFixed(1)), `Soil rho K.m/W`, inputs.soil.resistivityKmW],
     headers,
     ...data,
   ].map(r => r.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
