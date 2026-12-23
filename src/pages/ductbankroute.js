@@ -1770,11 +1770,12 @@ window.lastAmbient=ambientRes;
    const rating=conduitTemperatureLimit(conduitId,cables);
    window.conduitOverLimit[conduitId]={temp,over:temp>rating,rating};
  });
+// The scale of the heat map names the hottest conductor, so these come before the drawing.
+window.cableThermalTemps=Object.fromEntries(cables.map(c=>[c.tag,conductorProblem(c)?NaN:cableConductorTemperature(c,conduitTemps[c.conduit_id])]));
 if(heatVisible) drawHeatMap(grid,conduitTemps,conduits,ambientRes);
 
  window.finiteAmpacity = {};
  window.cableOverLimit = {};
- window.cableThermalTemps = {};
  const ampacities=await solveBankRatings({
   cables,present:result,
   solve:heated=>solveDuctbankTemperaturesWorker(conduits,heated,params),
@@ -1784,10 +1785,8 @@ if(heatVisible) drawHeatMap(grid,conduitTemps,conduits,ambientRes);
  });
  cables.forEach((c,index)=>{
   const amp=ampacities[index];
-  const conductorTemp=conductorProblem(c)?NaN:cableConductorTemperature(c,conduitTemps[c.conduit_id],finiteNumber(c.est_load,0));
-  window.cableThermalTemps[c.tag]=conductorTemp;
   window.finiteAmpacity[c.tag]=isFinite(amp)?amp.toFixed(0):'N/A';
-  window.cableOverLimit[c.tag]=(isFinite(amp)&&parseFloat(c.est_load)>amp) || conductorTemp>cableTemperatureRating(c);
+  window.cableOverLimit[c.tag]=(isFinite(amp)&&parseFloat(c.est_load)>amp) || window.cableThermalTemps[c.tag]>cableTemperatureRating(c);
  });
  updateAmpacityReport();
  updateCableRowStyles();
@@ -1808,7 +1807,8 @@ function drawHeatMap(grid, conduitTemps, conduits, ambient){
  const cables=getAllCables();
  const ratings=cables.map(cableTemperatureRating).filter(r=>Number.isFinite(r) && r>0);
  const Tc=ratings.length?Math.min(...ratings):getConductorRating();
- showHeatScale({minC:painted.minT,maxC:painted.maxT,limitC:Tc,colors:HEAT_COLORS});
+ showHeatScale({minC:painted.minT,maxC:painted.maxT,limitC:Tc,colors:HEAT_COLORS,
+  cables:cables.map(c=>({tag:c.tag,conduit:c.conduit_id,tempC:window.cableThermalTemps?.[c.tag],ratingC:cableTemperatureRating(c)}))});
  if(painted.maxT>Tc){
    console.warn(`Maximum temperature ${painted.maxT.toFixed(1)}\u00B0C exceeds ${Tc}\u00B0C rating.`);
  }

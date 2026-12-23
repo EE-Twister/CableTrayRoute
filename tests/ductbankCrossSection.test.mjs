@@ -10,6 +10,7 @@ import {
   packCircles
 } from '../src/ductbank-route/crossSectionModel.mjs';
 import { heatColor, heatRange } from '../src/ductbank-route/heatMapView.mjs';
+import { describeHottestCable } from '../src/ductbank-route/resultView.mjs';
 
 const conduits = [
   { conduit_id: 'C1', conduit_type: 'PVC Sch 40', trade_size: '4', x: 0, y: 0 },
@@ -88,5 +89,19 @@ describe('ductbank heat map', () => {
   it('finds the hottest cell below grade only', () => {
     const range = heatRange([[90, 90], [20, 30], [25, 40]], { ambient: 20, width: 200, height: 300, startY: 100 });
     assert.deepEqual(range, { minT: 20, maxT: 40, maxX: 150, maxY: 250 });
+  });
+
+  it('names the cable closest to its own limit, not the warmest one', () => {
+    const cables = [{ tag: 'A', conduit: 'C1', tempC: 80, ratingC: 90 }, { tag: 'B', conduit: 'C2', tempC: 74, ratingC: 75 }, { tag: 'C', tempC: NaN, ratingC: 90 }];
+    const result = describeHottestCable(cables);
+    assert.equal(result.over, false);
+    assert.match(result.text, /closest to its limit is B in C2: its conductor reaches 165°F, and its insulation allows 167°F/);
+    assert.equal(describeHottestCable([cables[2]]), null);
+  });
+
+  it('says a cable is too hot, even by a fraction of a degree', () => {
+    const result = describeHottestCable([{ tag: 'A', conduit: 'C1', tempC: 90.1, ratingC: 90 }]);
+    assert.equal(result.over, true);
+    assert.match(result.text, /One cable is too hot\. The conductor of A in C1 reaches 194\.2°F, and its insulation allows 194°F/);
   });
 });
