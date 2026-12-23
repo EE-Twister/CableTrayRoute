@@ -60,9 +60,10 @@ export function buildAnsweredCaseRows(listed, { components = [] } = {}) {
  * Bars that compare the studies: each one's nearest value as a share of its own limit, and an empty bar for a result
  * that isn't current. For barChartHtml in src/components/resultViz.mjs.
  * @param {any[]} rows from buildAnsweredCaseRows
+ * @returns {any[]}
  */
 export function limitBarRows(rows) {
-  return rows.flatMap(row => {
+  return rows.flatMap(/** @returns {any[]} */ row => {
     const label = row.shown || row.case !== 'Case 1' ? `${row.study}${row.case === 'Case 1' ? '' : `, ${row.case}`}` : row.study;
     if (row.nearest) {
       return [{ label, value: Math.round(row.nearest.percent * 10) / 10, limit: 100, status: row.nearest.status, valueLabel: `${Math.round(row.nearest.percent)}% of its limit`, note: `${row.nearest.label}${row.nearest.item ? ` at ${row.nearest.item}` : ''}: ${row.nearest.text}` }];

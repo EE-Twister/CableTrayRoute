@@ -84,7 +84,7 @@ export const PAGE_HELP = Object.freeze({
   'cableschedule.html': {
     enter: 'One row for each cable: tag, from, to, conductors, size, insulation, voltage, load current and length. Raceways can be typed or come from Optimal Route.',
     get: 'The cable list that fill, voltage drop, short circuit damage checks, pull cards and cost all read, with a flag on rows that need attention.',
-    means: 'Compare the load current with the ampacity in the row. A flag means that a value is missing or that a check fails.',
+    means: 'The chip under each tag gives the check that is nearest its limit: the load against the ampacity, or the voltage drop. Above 100% the cable is too small. “No length” or “No load current” means that it isn’t checked.',
     open: false
   },
   'panelschedule.html': {
@@ -95,7 +95,7 @@ export const PAGE_HELP = Object.freeze({
   },
   'racewayschedule.html': {
     enter: 'One row for each ductbank, tray and conduit: tag, size, and the start and end point as X, Y and Z.',
-    get: 'The raceways that Optimal Route, Tray Fill, clash checks, supports and the hardware list use.',
+    get: 'A plan drawn from the points, with gaps and open ends marked, and the raceways that Optimal Route, Tray Fill, clash checks, supports and the hardware list use.',
     means: 'Without start and end points a raceway cannot be routed, checked for clashes or counted for hardware. Use one origin for all points.',
     open: false
   },

@@ -30,7 +30,7 @@ export function summarizeCases(cases) {
 /**
  * What the active case of these studies answered, in the words of the study's own page. An out-of-date answer keeps
  * its words and loses its verdict.
- * @param {string[]} studyKeys
+ * @param {readonly string[]} studyKeys
  * @returns {StudyAnswerLine[]}
  */
 function activeAnswers(studyKeys) {

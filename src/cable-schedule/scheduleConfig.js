@@ -135,8 +135,8 @@ export function createCableScheduleColumns({ getEquipmentOptions, getRacewayOpti
   const columns = [
     { key: "tag", label: "Tag", type: "text", group: "Identification", tooltip: "Unique identifier for the cable", sticky: "left", placeholder: "CBL-001" },
     { key: "service_description", label: "Service Description", type: "text", group: "Identification", tooltip: "Description of the cable's purpose" },
-    { key: "from_tag", label: "From Tag", type: "text", datalist: () => getEquipmentOptions(), group: "Terminations", tooltip: "Starting equipment or location tag", sticky: "left" },
-    { key: "to_tag", label: "To Tag", type: "text", datalist: () => getEquipmentOptions(), group: "Terminations", tooltip: "Ending equipment or location tag", sticky: "left" },
+    { key: "from_tag", label: "From Tag", type: "text", datalist: () => getEquipmentOptions(), group: "Terminations", tooltip: "Starting equipment or location tag" },
+    { key: "to_tag", label: "To Tag", type: "text", datalist: () => getEquipmentOptions(), group: "Terminations", tooltip: "Ending equipment or location tag" },
     { key: "raceway_ids", label: "Raceway(s)", type: "select", multiple: true, size: 5, options: () => getRacewayOptions(), group: "Terminations", tooltip: "Select raceway IDs from Raceway Schedule" },
     { key: "panel_id", label: "Panel ID", type: "text", datalist: () => getPanelOptions(), group: "Terminations", tooltip: "Panel identifier from Panel Schedule" },
     { key: "circuit_number", label: "Circuit #", type: "number", group: "Terminations", tooltip: "Circuit number from Panel Schedule" },

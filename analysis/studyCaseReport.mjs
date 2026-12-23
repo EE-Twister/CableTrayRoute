@@ -112,7 +112,7 @@ function endOfSection(html, key) {
 /** How near each study is to its own limit, as bars. @param {ReturnType<typeof limitBarRows>} bars */
 export const limitBarsHtml = bars => (bars.some(row => !row.missing) ? `<figure class="viz-figure report-limit-bars">
     <figcaption><strong>How near each study is to its own limit</strong><br>The mark on each bar is the limit. A study with no limit, or with a range in place of one, has no bar here.</figcaption>
-    ${barChartHtml(bars, { max: 100, ariaLabel: 'Each study as a percentage of its own limit' })}
+    ${barChartHtml(bars, /** @type {any} */ ({ max: 100, ariaLabel: 'Each study as a percentage of its own limit' }))}
   </figure>` : '');
 
 /** The answer of a study above its numbers, in the words of its own page. @param {any} row From buildAnsweredCaseRows. */

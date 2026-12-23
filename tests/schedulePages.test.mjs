@@ -197,4 +197,28 @@ await runPageCases(import.meta.url, {
     assert.match(text(form.querySelector('.raceway-typed-length')), /This run is 50 ft long/);
     assert.deepEqual(page.problems, []);
   },
+
+  async 'cable schedule'() {
+    const page = await openOnSample({ html: 'cableschedule.html', scripts: ['src/components/cableScheduleLinksBoot.js', 'src/pages/cableschedule.js'], change: store => {
+      const cables = store.getCables();
+      const pump = cables.find(cable => cable.tag === 'CBL-MCC-PMP-101');
+      pump.length = '1500';
+      pump.length_assumed_ft = 1500;
+      store.setCables(cables);
+    } });
+    const { byId, document, store } = page;
+    await page.wait(60);
+    const before = JSON.stringify(store.getCables());
+    const answer = text(byId('cable-answer'));
+    assert.match(answer, /too small for the load or the length/);
+    assert.match(answer, /1 cable has an assumed length/);
+    const first = byId('cable-checks-list').querySelector('.cable-check');
+    assert.match(text(first), /CBL-MCC-PMP-101.*#4 AWG, 1,500 ft \(assumed\).*Fail Load [\d.]+ A of [\d.]+ A (Voltage drop|Drop with its feeder) [\d.]+% of/);
+    const row = document.querySelectorAll('#cableScheduleTable tbody tr').find(item => item.querySelector('[name="tag"]').value === 'CBL-MCC-PMP-101');
+    assert.match(text(row.querySelector('.cable-chip--fail')), /#4 AWG · 1,500 ft · (Voltage drop|Drop with its feeder) \d+%/);
+    first.querySelector('button').click();
+    assert.equal(document.activeElement.value, 'CBL-MCC-PMP-101');
+    assert.equal(JSON.stringify(store.getCables()), before, 'the checks store nothing');
+    assert.deepEqual(page.problems, []);
+  },
 });

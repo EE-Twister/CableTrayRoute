@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildAnswer } from '../analysis/answerModel.mjs';
+import { checkCables, chipText, describeCableChecks } from '../analysis/cableChecks.mjs';
 import { buildRacewayPlan, describeRacewayPlan, gapText } from '../analysis/racewayPlan.mjs';
 import { racewayPlanNode } from '../src/components/racewayPlan.mjs';
 import { findLayoutProblems } from '../src/components/svgLayoutCheck.mjs';
@@ -68,4 +69,27 @@ test('the plan is clean at every width', () => {
     const plan = buildRacewayPlan(schedule);
     assert.deepEqual(findLayoutProblems(racewayPlanNode(plan, { width })), [], `${name} at ${width}`);
   }));
+});
+
+test('a cable is checked for its load and its voltage drop, and a missing value is no pass', () => {
+  const base = { cable_type: 'Power', conductors: 3, conductor_size: '#4 AWG', conductor_material: 'Copper', insulation_type: 'THWN-2', operating_voltage: 480, phases: 3 };
+  const [good, hot, long, blank, signal] = checkCables([
+    { ...base, tag: 'GOOD', from_tag: 'A', to_tag: 'B', est_load: 40, length: 100 },
+    { ...base, tag: 'HOT', from_tag: 'A', to_tag: 'C', est_load: 120, length: 50 },
+    { ...base, tag: 'LONG', from_tag: 'A', to_tag: 'D', est_load: 60, length: 900, length_assumed_ft: 900 },
+    { ...base, tag: 'BLANK', from_tag: 'A', to_tag: 'E', est_load: 10, length: '' },
+    { tag: 'SIG', cable_type: 'Signal', conductor_size: '#18 AWG' },
+  ]);
+  assert.equal(good.status, 'pass');
+  assert.equal(hot.status, 'fail');
+  assert.equal(hot.worst.name, 'Load');
+  assert.equal(long.worst.name, 'Voltage drop');
+  assert.equal(long.assumedLength, true);
+  assert.equal(blank.status, 'na');
+  assert.equal(chipText(blank), 'No length');
+  assert.equal(signal.status, 'na');
+  const answer = buildAnswer(describeCableChecks([good, hot, long, blank, signal]));
+  assert.match(answer.headline, /^2 cables of 4 are too small/);
+  assert.deepEqual([answer.coverage.done, answer.coverage.total], [3, 4]);
+  assert.equal(buildAnswer(describeCableChecks([blank])).status, 'na');
 });

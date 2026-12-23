@@ -1,0 +1,136 @@
+// @ts-check
+/**
+ * Is each cable good enough? The load of every row of the Cable Schedule against its installed ampacity, and its voltage
+ * drop against the project's limit. The current and voltage come from where the Voltage Drop study takes them, and the
+ * ampacity is worked out as in the Calc Ampacity column, so the pages agree.
+ */
+import { calculateAmpacityResult } from '../sizing.js';
+import { cableLengthFt } from '../utils/cableLength.mjs';
+import { INSULATION_TEMP_LIMIT } from '../src/cable-schedule/scheduleConfig.js';
+import { countOf, withUnit, worstStatus } from './answerModel.mjs';
+import { createConduitConductorCounter } from './conduitConductorCount.mjs';
+import { collectMotorTags, isMotorCircuitCable } from './motorCircuit.mjs';
+import { runVoltageDropStudy, resolveCableStudyInputs } from './voltageDropStudy.mjs';
+
+/** @typedef {{ name: string, value: number, limit: number, unit: string, share: number, status: 'pass' | 'warn' | 'fail', source: string }} CableCheck */
+/** @typedef {{ tag: string, size: string, lengthFt: number | null, assumedLength: boolean, power: boolean, checks: CableCheck[], worst: CableCheck | null, status: 'pass' | 'warn' | 'fail' | 'na', missing: string[] }} CheckedCable */
+
+const NOT_POWER = /control|signal|instrument|comm|data|fiber/i;
+const NEAR = 0.8;
+/** @param {number} share */
+const statusOf = share => (share > 1 ? 'fail' : share > NEAR ? 'warn' : 'pass');
+
+/** The rating of a row, or that of its insulation, or 60 °C, as the schedule's own columns do. @param {any} cable */
+function insulationRating(cable) {
+  const entered = Number.parseFloat(cable?.insulation_rating);
+  if (entered > 0) return entered;
+  return INSULATION_TEMP_LIMIT[String(cable?.insulation_type ?? '').trim().toUpperCase()] || 60;
+}
+
+/**
+ * @param {any[]} cables
+ * @param {{ loads?: any[], equipment?: any[], loadFlow?: any, limits?: any, conduitIds?: any }} [project] `conduitIds` as collectRacewayOptions() gives them
+ * @returns {CheckedCable[]}
+ */
+export function checkCables(cables, { loads = [], equipment = [], loadFlow = null, limits, conduitIds } = {}) {
+  const rows = Array.isArray(cables) ? cables : [];
+  const resolved = resolveCableStudyInputs(rows, loads, loadFlow);
+  const drops = runVoltageDropStudy(rows, { loads, loadFlow, limits }).results;
+  const countConductors = conduitIds ? createConduitConductorCounter(rows, conduitIds) : null;
+  const motorTags = collectMotorTags([...loads, ...equipment]);
+  return rows.map((cable, index) => {
+    const used = resolved[index];
+    const drop = drops[index];
+    const current = Number(used.est_load) || 0;
+    const size = String(cable?.conductor_size ?? '').trim();
+    const length = cableLengthFt(cable);
+    const power = !NOT_POWER.test(String(cable?.cable_type || ''));
+    /** @type {CableCheck[]} */
+    const checks = [];
+    const missing = [];
+    const sources = used._voltageDropInputSource || {};
+    if (!size) missing.push('conductor size');
+    if (!(current > 0)) missing.push('load current');
+    if (current > 0 && size) {
+      const count = countConductors ? countConductors(cable).conductors : Number.parseInt(cable?.conductors, 10) || 3;
+      const ambient = Number.parseFloat(cable?.ambient_temp);
+      const ampacity = calculateAmpacityResult({ ...cable, est_load: current, insulation_rating: insulationRating(cable) }, {
+        ambient: Number.isFinite(ambient) && ambient > -273 ? ambient : 30, conductors: count, motor: isMotorCircuitCable(cable, motorTags),
+      }).value;
+      if (ampacity !== null && ampacity > 0) checks.push({ name: 'Load', value: current, limit: ampacity, unit: 'A', share: current / ampacity, status: statusOf(current / ampacity), source: sources.current || '' });
+      else missing.push('ampacity for this size');
+    }
+    if (drop?.evaluated && drop.limitPct > 0) {
+      checks.push({ name: 'Voltage drop', value: drop.dropPct, limit: drop.limitPct, unit: '%', share: drop.dropPct / drop.limitPct, status: statusOf(drop.dropPct / drop.limitPct), source: sources.voltage || '' });
+      // The feeder uses part of what the branch may drop.
+      if (drop.pathEvaluated && drop.pathTags?.length > 1 && drop.combinedLimitPct > 0) {
+        const share = drop.combinedDropPct / drop.combinedLimitPct;
+        checks.push({ name: 'Drop with its feeder', value: drop.combinedDropPct, limit: drop.combinedLimitPct, unit: '%', share, status: statusOf(share), source: sources.voltage || '' });
+      }
+    } else {
+      if (!(length > 0)) missing.push('length');
+      if (!(Number(used.operating_voltage) > 0)) missing.push('voltage');
+    }
+    const worst = checks.reduce((most, check) => (!most || check.share > most.share ? check : most), /** @type {CableCheck | null} */ (null));
+    const found = worstStatus(checks.map(check => check.status));
+    const complete = Boolean(drop?.evaluated) && checks.some(check => check.name === 'Load');
+    return {
+      tag: String(cable?.tag ?? '').trim() || `Row ${index + 1}`,
+      size, lengthFt: length > 0 ? length : null,
+      assumedLength: Number(cable?.length_assumed_ft) > 0 && Number(cable.length_assumed_ft) === length,
+      power, checks, worst, missing,
+      // One failed check settles it. A pass needs both.
+      status: checks.length && (complete || found === 'fail') ? /** @type {any} */ (found) : 'na',
+    };
+  });
+}
+
+/** What the chip of a row says. @param {CheckedCable} cable */
+export function chipText(cable) {
+  if (cable.status === 'na') return cable.missing.length ? `No ${cable.missing[0]}` : 'Not checked';
+  const worst = /** @type {CableCheck} */ (cable.worst);
+  return `${worst.name} ${Math.round(worst.share * 100)}%`;
+}
+
+/** In a sentence, for the title of the chip and a screen reader. @param {CheckedCable} cable */
+export function cableInWords(cable) {
+  const facts = [cable.size, cable.lengthFt ? `${withUnit(cable.lengthFt, 'ft')}${cable.assumedLength ? ', assumed' : ''}` : ''].filter(Boolean).join(', ');
+  const checks = cable.checks.map(check => `${check.name} ${withUnit(check.value, check.unit, check.unit === '%' ? 2 : 1)} of ${withUnit(check.limit, check.unit, check.unit === '%' ? undefined : 0)}`);
+  return `${cable.tag}${facts ? `, ${facts}` : ''}. ${[...checks, ...(cable.missing.length ? [`Not entered: ${cable.missing.join(', ')}`] : [])].join('. ')}.`;
+}
+
+/** The answer above the schedule. @param {CheckedCable[]} checked @returns {import('./answerModel.mjs').AnswerInput | null} */
+export function describeCableChecks(checked) {
+  // A control or signal cable without a load has nothing to check here.
+  const counted = checked.filter(cable => cable.power || cable.checks.length);
+  if (!checked.length) return null;
+  if (!counted.length) return { status: 'na', headline: 'There is no power cable to check.', meaning: 'Control and signal cables count toward tray and conduit fill only.' };
+  const fails = counted.filter(cable => cable.status === 'fail');
+  const near = counted.filter(cable => cable.status === 'warn');
+  const done = counted.filter(cable => cable.status !== 'na');
+  const [worst] = [...done].sort((a, b) => /** @type {any} */ (b.worst).share - /** @type {any} */ (a.worst).share);
+  const assumed = checked.filter(cable => cable.assumedLength).length;
+  const measures = ['Load', 'Voltage drop'].flatMap(name => {
+    const [top] = counted.flatMap(cable => cable.checks.filter(check => check.name === name).map(check => ({ cable, check }))).sort((a, b) => b.check.share - a.check.share);
+    return top ? [{ label: name === 'Load' ? 'Highest load' : 'Highest voltage drop', value: top.check.value, unit: top.check.unit, digits: name === 'Load' ? 1 : 2, max: top.check.limit, limitName: name === 'Load' ? 'ampacity' : 'limit', item: top.cable.tag }] : [];
+  });
+  return {
+    headline: fails.length
+      ? `${countOf(fails.length, 'cables')} of ${counted.length} ${fails.length === 1 ? 'is' : 'are'} too small for the load or the length.`
+      : !done.length ? 'No cable can be checked yet.'
+        : `${done.length === counted.length ? (done.length === 1 ? 'The cable' : `All ${done.length} power cables`) : `${countOf(done.length, 'cables')} of ${counted.length}`} ${done.length === 1 ? 'carries its' : 'carry their'} load and ${done.length === 1 ? 'stays' : 'stay'} within the voltage drop limit.${near.length ? ` ${near.length} ${near.length === 1 ? 'is' : 'are'} near a limit.` : ''}`,
+    ...(done.length ? {} : { status: /** @type {'na'} */ ('na') }),
+    measures,
+    ...(worst && worst.status !== 'pass' ? { worst: { item: worst.tag, text: chipText(worst) } } : {}),
+    coverage: { done: done.length, total: counted.length, unit: 'cables', missed: counted.filter(cable => cable.status === 'na').map(cable => ({ label: cable.tag, reason: `no ${cable.missing.join(' or ') || 'data'}` })) },
+    meaning: 'Load is the current against the installed ampacity. The current comes from the row, a current Load Flow result or the Load List. Breakers and fault damage are checked in the Design Rule Checker and Arc Flash pages.',
+    next: [{ label: 'Open Voltage Drop', href: 'voltagedropstudy.html' }, { label: 'Open the Design Rule Checker', href: 'designrulechecker.html' }],
+    notes: assumed ? [`${countOf(assumed, 'cables')} ${assumed === 1 ? 'has' : 'have'} an assumed length, because the ends had no coordinates. Enter the measured length.`] : [],
+  };
+}
+
+/** Worst first, then the ones that can't be checked, then the ones without a load. @param {CheckedCable[]} checked */
+export const byNeed = checked => [...checked].sort((a, b) => rank(b) - rank(a));
+/** @param {CheckedCable} cable */
+const rank = cable => (cable.status === 'na' ? (cable.power ? 0.5 : -1) : cable.status === 'pass' ? /** @type {any} */ (cable.worst).share / 4 : /** @type {any} */ (cable.worst).share + 1);
+
