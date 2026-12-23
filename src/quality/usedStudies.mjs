@@ -26,12 +26,3 @@ export function usedStudies(records) {
 export function studiesOfBindings(bindings = {}, overrides = new Set()) {
   return snapshotsOf(Object.entries(bindings).filter(([field]) => !overrides.has(field)).map(([, binding]) => binding?.sourceLabel));
 }
-
-/**
- * The same for a page whose fields are linked with applyLinkedValue().
- * @param {Record<string, any>} bindings of the project input model @param {Set<string>} overrides the fields that were typed over
- */
-export function studiesOfBindings(bindings, overrides) {
-  return usedStudies(Object.fromEntries(Object.entries(bindings || {}).filter(([field]) => !overrides.has(field))
-    .map(([field, binding]) => [field, { state: 'study', source: binding?.sourceLabel }])));
-}

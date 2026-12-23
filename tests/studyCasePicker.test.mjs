@@ -13,7 +13,6 @@ const text = node => (node ? node.textContent.replace(/\s+/g, ' ').trim() : null
 const STEPS = {
   /** Two cases by hand: GEN-1 with 250 kW, GEN-2 a copy of it. */
   async start({ page, press, dialog, out, run, reloaded }) {
-    page.byId('add-load-btn').click();
     page.type('altitude-ft', '1000');
     page.document.querySelector('.load-kw').value = '250';
     await run();
@@ -106,7 +105,6 @@ const STEPS = {
   async linkedStart({ page, press, dialog, out, run, reloaded, store }) {
     out.linked = page.byId('altitude-ft').dataset.valueState;
     out.altitude = page.byId('altitude-ft').value;
-    page.byId('add-load-btn').click();
     page.document.querySelector('.load-kw').value = '250';
     await run();
     press('New case');

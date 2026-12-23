@@ -79,6 +79,7 @@ const leftovers = {
   transformerTapOptimization: 'transformer-tap-calculation-v8',
   voltageStability: 'voltage-stability-calculation-v4',
   iec60287: 'iec60287-calculation-v4',
+  cableThermalEnvironment: 'cable-thermal-environment-calculation-v3',
   harmonicNetwork: 'harmonic-network-calculation-v5',
   harmonics: 'harmonics-calculation-v3',
 };

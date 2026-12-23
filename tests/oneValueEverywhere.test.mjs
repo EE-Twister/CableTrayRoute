@@ -105,10 +105,10 @@ test('Design Coach and the Design Rule Checker read the typed fill of a divided 
 
 test('Home shows the highest fault current, not the one nearest to its rating', async () => {
   const { projectHeadlines } = await import('../analysis/projectHeadlines.mjs');
-  const shortCircuit = { main: { equipmentTag: 'SWBD-1', threePhaseKA: 26.49, lineToGroundKA: 20 }, panel: { equipmentTag: 'LP-1', threePhaseKA: 4.39, lineToGroundKA: 4 } };
+  const shortCircuit = { main: { equipmentTag: 'SWBD-1', threePhaseKA: 26.49, lineToGroundKA: 20, prefaultKV: 0.48 }, panel: { equipmentTag: 'LP-1', threePhaseKA: 4.39, lineToGroundKA: 4, prefaultKV: 0.48 } };
   const components = [
     { id: 'main', type: 'bus', label: 'SWBD-1' },
-    { id: 'panel', type: 'panel', label: 'LP-1', props: { tag: 'LP-1', main_interrupting_ka: 22 } },
+    { id: 'panel', type: 'panel', label: 'LP-1', props: { tag: 'LP-1', main_interrupting_ka: 22, rated_voltage_kv: 0.48 } },
   ];
   const headline = projectHeadlines({ studies: { shortCircuit }, components }).find(item => item.label === 'Highest fault current');
   assert.equal(headline.value, '26.5 kA');

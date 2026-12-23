@@ -1487,8 +1487,8 @@ export function buildBessHazardSection(studies = {}, approvals = {}) {
 // Full package HTML renderer
 // ---------------------------------------------------------------------------
 
-/** "minArcDurationS" reads "min arc duration s": a record's own names in words, for a line in the report. */
-const spokenKey = key => String(key).replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_.]+/g, ' ').toLowerCase();
+/** "minArcDurationS" reads "min arc duration s": a record's own names in words, for a line in the report. A name with spaces is in words already. */
+const spokenKey = key => (/\s/.test(key) ? String(key) : String(key).replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_.]+/g, ' ').toLowerCase());
 
 /** A saved record as words in place of program text. Empty entries are left out. @param {any} value @returns {string} */
 export function plainWords(value) {
