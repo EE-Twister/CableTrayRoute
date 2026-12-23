@@ -3,6 +3,8 @@ import {
   STANDARDS,
   INSTALLATION_METHODS,
   CABLE_SIZES_MM2,
+  GROUP_ARRANGEMENTS,
+  METHOD_ARRANGEMENTS,
   cableSizeLadder,
   sizeCable,
   checkCableAdequacy,
@@ -37,6 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const loadAmpsInput  = document.getElementById('loadAmps');
   const ambientInput   = document.getElementById('ambientTemp');
   const numGroupsInput = document.getElementById('numGroups');
+  const arrangementSel = document.getElementById('arrangement');
   const modeSelect     = document.getElementById('sizingMode');
   const checkSizeRow   = document.getElementById('checkSizeRow');
   const checkSizeSel   = document.getElementById('checkSize');
@@ -73,6 +76,19 @@ document.addEventListener('DOMContentLoaded', () => {
   // Reactive UI helpers
   // ---------------------------------------------------------------------------
 
+  // Only the arrangements the method can have. One that no longer fits goes back to bunched, the lowest.
+  function updateArrangements() {
+    const picked = arrangementSel.value;
+    const allowed = METHOD_ARRANGEMENTS[methodSel.value];
+    arrangementSel.replaceChildren(...allowed.map(key => {
+      const opt = document.createElement('option');
+      opt.value = key;
+      opt.textContent = GROUP_ARRANGEMENTS[key].label;
+      return opt;
+    }));
+    arrangementSel.value = allowed.includes(picked) ? picked : 'bunched';
+  }
+
   function updateRefAmbientHint() {
     const std = STANDARDS[standardSel.value];
     if (std) {
@@ -92,9 +108,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   standardSel.addEventListener('change', updateRefAmbientHint);
+  methodSel.addEventListener('change', updateArrangements);
   modeSelect.addEventListener('change', updateModeUI);
 
   updateRefAmbientHint();
+  updateArrangements();
   updateModeUI();
   mountMethodPicker(document.getElementById('method-pictures'), methodSel);
 
@@ -162,7 +180,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const baseParams = { standard, method, phases, material, insulation, loadAmps, ambientTemp, numGroups };
+    const baseParams = { standard, method, phases, material, insulation, loadAmps, ambientTemp, numGroups, arrangement: arrangementSel.value };
 
     let result;
     try {
@@ -234,7 +252,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr><th scope="row">Ambient Temperature</th>
                 <td>${params.ambientTemp} °C</td></tr>
             <tr><th scope="row">Grouped Circuits</th>
-                <td>${params.numGroups}</td></tr>
+                <td>${params.numGroups}${params.numGroups > 1 ? `, ${esc(GROUP_ARRANGEMENTS[params.arrangement].label.toLowerCase())}` : ''}</td></tr>
             <tr class="result-divider"><td colspan="2"></td></tr>
             <tr><th scope="row">${mode === 'check' ? 'Size checked' : 'Size chosen'}</th>
                 <td><strong>${esc(sizeDisplay)}</strong></td></tr>

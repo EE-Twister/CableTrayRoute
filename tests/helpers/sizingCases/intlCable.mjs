@@ -12,11 +12,24 @@ export default {
       assert.equal(page.document.querySelector('[data-method="C"]').getAttribute('aria-pressed'), 'true');
       page.type('loadAmps', '100');
       await page.run('#calcBtn');
-      // The page's table for method C, three-phase copper XLPE at 30 °C: 16 mm² 80 A, 25 mm² 101 A, 35 mm² 126 A. 100/101 = 99.0%.
+      // BS 7671 Table 4E2A, method C, three-phase copper XLPE at 30 °C: 16 mm² 96 A, 25 mm² 119 A, 35 mm² 147 A. 100/119 = 84.0%.
       assert.equal(page.headline(), 'Use a 25 mm² copper XLPE cable for 100 A.');
-      assert.match(page.answer(), /99\.?0?% of what it can carry is used\. One size up, 35 mm², carries 126 A/);
+      assert.match(page.answer(), /84\.?0?% of what it can carry is used\. One size up, 35 mm², carries 147 A/);
       assert.match(page.answer(), /Voltage drop, fault rating and the protective device are not/);
       assert.match(text(page.byId('intl-chart')), /25 mm², the smallest that works/);
+      // Six cables: a bunch keeps 0.57 (50 mm² 102.0 A), one layer on the wall 0.72 (35 mm² 105.8 A). Table B.52.17.
+      const choices = () => [...page.byId('arrangement').options].map(option => option.value);
+      assert.deepEqual([page.byId('arrangement').value, choices()], ['bunched', ['bunched', 'surface']]);
+      page.type('numGroups', '6');
+      await page.run('#calcBtn');
+      assert.equal(page.headline(), 'Use a 50 mm² copper XLPE cable for 100 A.');
+      page.type('arrangement', 'surface');
+      await page.run('#calcBtn');
+      assert.equal(page.headline(), 'Use a 35 mm² copper XLPE cable for 100 A.');
+      page.type('method', 'B2');
+      assert.deepEqual([page.byId('arrangement').value, choices()], ['bunched', ['bunched']], 'cables in one conduit are a bunch');
+      page.type('method', 'C');
+      page.type('numGroups', '1');
       page.type('sizingMode', 'check');
       page.type('checkSize', '1.5');
       await page.run('#calcBtn');
