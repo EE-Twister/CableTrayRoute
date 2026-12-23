@@ -245,6 +245,15 @@ const approx = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg} (go
     'a failed standards check prevents BOM procurement readiness');
 })();
 
+// A tip at 8.254 m over an 8 m roof is exactly 10 in up, but the subtraction gives 0.25399999999999956.
+(function testTerminalOfExactlyTenInches() {
+  const rise = airTerminalHeight => runLightningProtection({
+    designStandard: 'nfpa-ul', protectionMethod: 'roof-array', groundFlashDensity: 4, length: 20, width: 12, height: 8, airTerminalHeight,
+  }).designCompliance.criteria.find(item => item.id === 'terminal-rise').pass;
+  assert.equal(rise(8.254), true);
+  assert.equal(rise(8.253), false);
+})();
+
 // NFPA 780 has one rolling sphere, 150 ft = 45.72 m, whatever the IEC class (ABB, NFPA/UL Standards: "single sphere radius of 150
 // feet", library.e.abb.com/public/d6115b12d41145fa87020f93d1cf8a91/NFPA%20UL%20Standards.pdf; EC&M article 20903840).
 (function testNfpaSphere() {

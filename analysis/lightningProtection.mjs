@@ -508,7 +508,7 @@ function buildDesignCompliance({
     {
       id: 'terminal-rise',
       label: 'Air-terminal tips are at least 10 in above the protected surface',
-      pass: terminalRiseM >= NFPA_UL_MIN_TERMINAL_RISE_M,
+      pass: terminalRiseM >= NFPA_UL_MIN_TERMINAL_RISE_M - 1e-9,
       detail: `Entered projection is ${terminalRiseM.toFixed(3)} m; minimum checked value is ${NFPA_UL_MIN_TERMINAL_RISE_M.toFixed(3)} m.`,
     },
     {
