@@ -2,7 +2,7 @@ import { getOneLine } from '../dataStore.mjs';
 import { resolveCtForComponent } from './ctMetadata.mjs';
 import { loadPower } from './loadPower.mjs';
 import { voltageDistortionLimits } from './harmonicLimits.mjs';
-import { DRIVE_ORDERS, judgeResonance } from './resonanceRisk.mjs';
+import { DRIVE_ORDERS, judgeResonance, orderName } from './resonanceRisk.mjs';
 
 // Convert spectrum description to a map of harmonic order to percent
 export function parseSpectrum(spec) {
@@ -516,9 +516,9 @@ export function frequencyScan({
 
       let rec = null;
       if (risk === 'danger') {
-        rec = `Parallel resonance at order ${h.toFixed(1)} falls on the ${nearestHarmonic}th harmonic. Add a detuning reactor to move it away from this order.`;
+        rec = `Parallel resonance at order ${h.toFixed(1)} falls on the ${orderName(nearestHarmonic)} harmonic. Add a detuning reactor to move it away from this order.`;
       } else if (risk === 'caution') {
-        rec = `Resonance at order ${h.toFixed(1)} is near the ${nearestHarmonic}th harmonic. Measure the harmonics, and consider detuning when that order is strong.`;
+        rec = `Resonance at order ${h.toFixed(1)} is near the ${orderName(nearestHarmonic)} harmonic. Measure the harmonics, and consider detuning when that order is strong.`;
       }
 
       resonances.push({ hOrder: h, zPu: curr, type: 'parallel', risk, nearestHarmonic, detuneRecommendation: rec });

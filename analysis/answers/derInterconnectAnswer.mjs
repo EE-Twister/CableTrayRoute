@@ -1,10 +1,11 @@
 // @ts-check
 /** What the DER interconnection screening says: which of the six checks fails, and how near the others are to their limits. */
 import { harmonicLimitPct } from '../derInterconnect.mjs';
+import { orderName as ordinal } from '../resonanceRisk.mjs';
 import { numberOrNull, tidyNumber, withUnit } from '../answerModel.mjs';
 
 /** @param {number} order */
-const orderName = order => `${order}${{ 1: 'st', 2: 'nd', 3: 'rd' }[order % 100 > 10 && order % 100 < 14 ? 0 : order % 10] || 'th'} harmonic`;
+const orderName = order => `${ordinal(order)} harmonic`;
 
 /**
  * The six checks of a saved record, the failed ones first and then the ones nearest to their limit. `spare` is what is left up
