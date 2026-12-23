@@ -359,12 +359,12 @@
           </div>
           <div class="field-row">
             <label for="ap-factor">a<sub>p</sub>: component amplification factor</label>
-            <input type="number" id="ap-factor" min="1" max="2.5" step="any" value="1.0" aria-describedby="apHint">
-            <p id="apHint" class="field-hint">ASCE 7-16 Table 13.6-1: 1.0 is the page's value for cable tray, with R<sub>p</sub> 2.5.</p>
+            <input type="number" id="ap-factor" min="1" max="2.5" step="any" value="2.5" aria-describedby="apHint">
+            <p id="apHint" class="field-hint">ASCE 7-16 Table 13.6-1: cable tray has 2.5, with R<sub>p</sub> 6.</p>
           </div>
           <div class="field-row">
             <label for="rp-factor">R<sub>p</sub>: component response modification factor</label>
-            <input type="number" id="rp-factor" min="1" max="12" step="any" value="2.5">
+            <input type="number" id="rp-factor" min="1" max="12" step="any" value="6">
           </div>
         </details>
       </fieldset>
@@ -395,7 +395,8 @@
           <input type="number" id="side-height" data-base-unit="in" min="1" max="60" step="any" value="6" aria-describedby="sideHeightHint" aria-required="true">
           <p id="sideHeightHint" class="field-hint">
             The outside height of the side rail. The page starts with a 6 inch rail. A tray of the Raceway Schedule brings its depth.
-            Add the height of a cover, or of cables stacked above the rail.
+            If that is the inside depth, enter the outside height here, often 1 inch more. Add the height of a cover, or of cables
+            stacked above the rail. For a vertical run, enter the width.
           </p>
         </div>
         <div class="field-row">

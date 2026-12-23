@@ -9,11 +9,13 @@ import {
   normalizeTrayConstruction,
   NEMA_LOAD_CLASSES,
   OLD_WIND_NOTE,
+  SCHEDULE_SIDE_NOTE,
+  SIDE_FROM,
   SIDE_HEIGHT_NOTE,
 } from '../../analysis/windLoad.mjs';
 import { getTrays, getCables, getStudies } from '../../dataStore.mjs';
 import { missingWeightMessage } from '../../analysis/supportSpan.mjs';
-import { projectTrayLoads, trayCountSentence } from '../../analysis/projectTrayLoads.mjs';
+import { projectTrayLoads, trayCountSentence, traySideForWind } from '../../analysis/projectTrayLoads.mjs';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
 import { createInputSketch } from '../components/inputSketch.mjs';
 import { createStructuralSaver } from '../structuralSave.mjs';
@@ -289,10 +291,10 @@ F = p × A_f` : `F = q_z × G × C_f × width × span
 
       const useElevations = document.getElementById('use-elevations').checked;
       const defaultWidth = parseFloat(document.getElementById('tray-width').value) || 12;
-      const rows = trays.map(({ tray, load, trayWidth_in, sideHeight_in }) => {
+      const rows = trays.map(row => {
+        const { tray, load, trayWidth_in } = row;
         const trayWidth = trayWidth_in ?? defaultWidth;
-        const sideHeight = sideHeight_in ?? defaultSide;
-        const sideHeightFrom = sideHeight_in === null ? 'typed above, because the Raceway Schedule has no depth' : 'Raceway Schedule';
+        const { height: sideHeight, from: sideHeightFrom } = traySideForWind(row, defaultSide);
         const elevation = useElevations ? scheduleHeightFt(tray) : null;
         const height = elevation !== null && elevation >= 0 ? elevation : z_ft;
         const aerodynamicInputs = scheduleAerodynamicInputs(tray, aerodynamicDefaults);
@@ -369,7 +371,8 @@ F = p × A_f` : `F = q_z × G × C_f × width × span
       </tr>`;
     }).join('');
 
-    const noDepth = rows.filter(row => row.sideHeightFrom !== 'Raceway Schedule').map(row => row.tray.tray_id);
+    const sideFrom = from => rows.filter(row => row.sideHeightFrom === from).map(row => row.tray.tray_id);
+    const [noDepth, rising] = [sideFrom(SIDE_FROM.typed), sideFrom(SIDE_FROM.rising)];
     const missingWeights = rows.filter(row => row.load.missing.length)
       .map(row => `<li>${esc(row.tray.tray_id)}: ${esc(missingWeightMessage(row.load))}</li>`);
 
@@ -395,10 +398,11 @@ F = p × A_f` : `F = q_z × G × C_f × width × span
         </thead>
         <tbody>${tableRows}</tbody>
       </table>
-      <p class="method-note">Wind force per ASCE 7-22 §29.4 and §29.7, span = ${esc(String(params.spanLength))} ft. The side height is the tray depth of the Raceway Schedule. ${SIDE_HEIGHT_NOTE}
+      <p class="method-note">Wind force per ASCE 7-22 §29.4 and §29.7, span = ${esc(String(params.spanLength))} ft. ${SCHEDULE_SIDE_NOTE}
       Construction is inferred from Raceway Schedule tray type; cover is read from Raceway Schedule when present and otherwise uses the page default.
       Vertical cable load is the entered cable weights, or published 600 V copper cable weights by conductor count and size, for the cables assigned to each tray; verify with cable data sheets.</p>
       ${noDepth.length ? `<p class="alert warning">The Raceway Schedule has no depth for ${esc(noDepth.join(', '))}. The side height typed above was used there.</p>` : ''}
+      ${rising.length ? `<p class="method-note">On trays that rise the wind meets the width: ${esc(rising.join(', '))}.</p>` : ''}
       ${trayCountSentence(loads) ? `<p class="alert warning">${esc(trayCountSentence(loads))}</p>` : ''}
       ${missingWeights.length ? `<h3>Cable weights to enter</h3><ul>${missingWeights.join('')}</ul>` : ''}`;
   }

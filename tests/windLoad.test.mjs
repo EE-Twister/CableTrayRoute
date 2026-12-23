@@ -115,8 +115,9 @@ describe('calcVelocityPressure — q_z', () => {
 
 // ---------------------------------------------------------------------------
 describe('trayForceCf', () => {
-  // The wind meets the side rail whatever lies in the tray. Pipe rack practice (PIP): "For cable trays Cf = 2.0".
-  // https://eng-tips.com/viewthread.cfm?qid=466468
+  // The wind meets the side rail whatever lies in the tray. ASCE's guide for petrochemical plants, as quoted in
+  // Drake and Walter, AISC Engineering Journal 2010, page 244: "Use a minimum force coefficient of Cf = 2.0 on cable trays."
+  // https://ej.aisc.org/index.php/engj/article/download/991/990
   it('is 2.0 for every fill, construction and cover', () => {
     ['empty', 'partial', 'full', 'bogus', undefined].forEach(fill => assert.strictEqual(trayForceCf(fill), 2.0));
     ['ladder', 'ventilated', 'solid-bottom'].forEach(trayConstruction => assert.strictEqual(trayForceCf('empty', { trayConstruction }), 2.0));
@@ -146,7 +147,7 @@ describe('trayWindProfile', () => {
     });
     assert.strictEqual(profile.Cf, 2.0);
     assert.strictEqual(profile.trayConstructionLabel, 'Solid bottom');
-    assert.ok(profile.forceCoefficientSource.includes('pipe rack practice'));
+    assert.ok(profile.forceCoefficientSource.includes('petrochemical'));
   });
 
   it('allows an engineer force-coefficient override', () => {
@@ -182,9 +183,9 @@ describe('calcWindForce', () => {
     );
   });
 
-  // Cooper B-Line catalog, side load on a 6 in side rail at 25.6 lb/ft² (100 mph): 25.6 × 6 / 12 = 12.8 lb/ft.
-  // https://galileo.phys.virginia.edu/research/groups/hep/aag/nova/cable_trays/cooper_bline_catalog.pdf
-  it('takes the wind on the side rail, as the B-Line example does', () => {
+  // ABB: Wp = 0.00256 V² H / 12 with H the height of the side rail. 100 mph on 6 in: 25.6 × 6 / 12 = 12.8 lb/ft.
+  // https://tnb.ca.abb.com/en/pdf-catalogues/cable-tray-systems/tnb-cable-tray/Technical_information.pdf
+  it('takes the wind on the side rail, as the makers do', () => {
     const r = calcWindForce({ ...base, trayWidth_in: 24, spanLength_ft: 1 });
     assert.strictEqual(r.projectedArea_ft2, 0.5);  // 6 in × 1 ft. The width gave 2 ft².
     assert.ok(Math.abs(r.windForce_per_ft / r.windPressure_psf * 25.6 - 12.8) < 0.05);

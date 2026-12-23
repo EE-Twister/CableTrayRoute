@@ -2,10 +2,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { iceOnTray, evaluateTrays } from '../analysis/supportSpan.mjs';
-import { projectTrayLoads, snowOnTray, trayCountSentence } from '../analysis/projectTrayLoads.mjs';
+import { projectTrayLoads, snowOnTray, trayCountSentence, traySideForWind } from '../analysis/projectTrayLoads.mjs';
 import { structuralInputsFromProject } from '../analysis/structuralProjectInputs.mjs';
 import { describeSeismicBracing, describeStructuralCombinations, describeSupportSpan, describeWindLoad } from '../analysis/structuralAnswers.mjs';
 import { calcStructuralCombinations } from '../analysis/structuralLoadCombinations.mjs';
+import { calcBraceForces } from '../analysis/seismicBracing.mjs';
 import { combinationCharts } from '../src/structural/combinationCharts.mjs';
 import { chartNode } from '../src/components/chartKit.mjs';
 import { toMarkup } from '../src/components/svgKit.mjs';
@@ -88,13 +89,57 @@ check('the answer names the combination that governs and the side without a capa
 check('the wind answers say what side they took, and an older result says that it took the width', () => {
   const inputs = { ...BASE, sideHeight_in: 6 };
   const result = { mode: 'single', ...calcStructuralCombinations(inputs), inputs };
-  assert.match(describeStructuralCombinations(result).meaning, /pushes on the side of the tray, 6 in high\. Only the side height is counted/);
+  assert.match(describeStructuralCombinations(result).meaning, /pushes on the side of the tray, 6 in high\. It is also the value the page starts with, so check it against your tray\. Only the side height is counted/);
   const { sideHeight_in: _side, ...oldWind } = result.windResult;
   assert.match(describeStructuralCombinations({ ...result, windResult: oldWind, inputs: BASE }).meaning, /has no side height.*Calculate it again/);
-  const trays = [{ tray_id: 'T-1', sideHeight_in: 4, sideHeightFrom: 'Raceway Schedule', windForce_per_ft: 10 }, { tray_id: 'T-2', sideHeight_in: 6, sideHeightFrom: 'typed above', windForce_per_ft: 15 }];
+  const trays = [{ tray_id: 'T-1', sideHeight_in: 4, sideHeightFrom: 'Raceway Schedule', windForce_per_ft: 10 }, { tray_id: 'T-2', sideHeight_in: 6, sideHeightFrom: 'typed on the page', windForce_per_ft: 15 }];
   const wind = { mode: 'schedule', inputs: { V: 115, exposure: 'C', z_ft: 20, spanLength_ft: 10 } };
   assert.match(describeWindLoad({ ...wind, trays }).meaning, /between 4 in and 6 in high\. The Raceway Schedule has no depth for T-2/);
   assert.match(describeWindLoad({ ...wind, trays: [{ tray_id: 'T-1', windForce_per_ft: 40 }] }).meaning, /has no side height/);
+});
+
+check('an older result that passed on the width of the tray is incomplete, and one that failed stays failed', () => {
+  const run = extra => {
+    const inputs = { ...BASE, ...extra };
+    const result = { mode: 'single', ...calcStructuralCombinations(inputs), inputs };
+    const { sideHeight_in: _side, ...oldWind } = result.windResult;
+    return { now: describeStructuralCombinations({ ...result, inputs: { ...inputs, sideHeight_in: 6 } }), before: describeStructuralCombinations({ ...result, windResult: oldWind }) };
+  };
+  const enough = run({ verticalCapacity_lbs_ft: 500, lateralCapacity_lbs_ft: 500 });
+  assert.equal(enough.now.status, 'pass');
+  assert.deepEqual([enough.before.status, enough.before.label], ['warn', 'Incomplete']);
+  assert.match(enough.before.headline, /has no side height/);
+  assert.equal(enough.before.measures[1].status, 'na', 'no green bar for the sideways load');
+  assert.equal(run({ verticalCapacity_lbs_ft: 500, lateralCapacity_lbs_ft: 1 }).before.status, 'fail');
+  // Indoors there is no wind, so nothing is missing.
+  assert.equal(run({ windSpeed_mph: 0, verticalCapacity_lbs_ft: 500, lateralCapacity_lbs_ft: 500 }).before.status, 'pass');
+  const row = { tray_id: 'T-1', utilization: 0.5, utilizationSide: 'sideways', utilizationCombination: 'LC-W1', resultant_lbs_ft: 10, governingLabel: 'Wind' };
+  const all = trays => describeStructuralCombinations({ mode: 'schedule', inputs: { windSpeed_mph: 115, spanLength_ft: 10, verticalCapacity_lbs_ft: 50, lateralCapacity_lbs_ft: 50 }, trays });
+  assert.equal(all([{ ...row, sideHeight_in: 4, sideHeightFrom: 'Raceway Schedule' }]).status, 'pass');
+  assert.deepEqual([all([row]).status, all([row]).label], ['warn', 'Incomplete']);
+});
+
+check('a tray that rises shows its width to the wind', () => {
+  const at = (x, z, more = {}) => projectTrayLoads([{ tray_id: 'R', inside_width: 24, tray_depth: 4, start_x: 0, start_y: 0, start_z: 0, end_x: x, end_y: 0, end_z: z, ...more }])[0];
+  assert.deepEqual(traySideForWind(at(20, 0), 6), { height: 4, from: 'Raceway Schedule' });
+  assert.deepEqual(traySideForWind(at(0, 20), 6), { height: 24, from: 'width of a tray that rises' });
+  // 3-4-5 slope: 24 in x 15 / 25 = 14.4 in. A drop of 1 ft in 100 ft is 0.2 in, less than the depth.
+  assert.equal(traySideForWind(at(20, 15), 6).height, 14.4);
+  assert.equal(traySideForWind(at(100, -1), 6).height, 4);
+  assert.deepEqual(traySideForWind(at(20, 0, { tray_depth: '' }), 6), { height: 6, from: 'typed on the page' });
+  assert.equal(traySideForWind(at(0, 20, { start_z: '' }), 6).height, 4, 'one end missing is not a riser');
+  const { sideHeight_in: side } = structuralInputsFromProject({ trays: [at(0, 20).tray], cables: [], trayId: 'R' });
+  assert.deepEqual([side.value, side.detail], [24, 'R rises, so the wind meets its width.']);
+});
+
+check('a result with the old earthquake factors says so', () => {
+  const bracing = { mode: 'single', ...calcBraceForces({ sds: 1, sd1: 0.6, riskCategory: 'II', wp: 25, z: 20, h: 30 }), inputs: { sds: 1 } };
+  assert.doesNotMatch(describeSeismicBracing(bracing).meaning, /ap 1\.0/);
+  const { ap: _ap, rp: _rp, ...before } = bracing;
+  assert.match(describeSeismicBracing(before).meaning, /has ap 1\.0 and Rp 2\.5\. ASCE 7-16 has ap 2\.5 and Rp 6/);
+  const combined = extra => { const inputs = { ...BASE, ...extra }; return describeStructuralCombinations({ mode: 'single', ...calcStructuralCombinations(inputs), inputs }).meaning; };
+  assert.match(combined({ ap: 1, rp: 2.5 }), /has ap 1\.0 and Rp 2\.5/);
+  assert.doesNotMatch(combined({ ap: 2.5, rp: 6 }), /ap 1\.0/);
 });
 
 check('the other pages answer in words, and nothing without a result', () => {

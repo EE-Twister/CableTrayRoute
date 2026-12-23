@@ -13,12 +13,17 @@ result is kept in the project, so Load Combinations and the report can read it.
 
 - **Side height.** The wind blows sideways at a level tray, so it meets the side rail and not the 12 to 36 in
   width. A tray of the Raceway Schedule brings its tray depth. If that is the inside depth, enter the outside
-  height of the rail on the page. Where the schedule has no depth, the side height typed on the page is used and
-  the result names those trays. The page starts with 6 in.
+  height of the rail on the page, often 1 in more. For every tray of the schedule, raise the projected area factor
+  instead. Where the schedule has no depth, the side height typed on the page is used and the result names those
+  trays. The page starts with 6 in.
 - **Covers and cable stacks.** Only the side height is counted. Add the height of a cover, or of cables above the
-  side rail, to it. For a vertical run, enter the width as the side height.
+  side rail, to it.
+- **Trays that rise.** A vertical run shows its width to the wind. For one tray, enter the width as the side height.
+  In the schedule the page does it from the two ends of the tray: width x rise / length, where that is more than the
+  depth. The result names those trays.
 - **`C_f` = 2.0** for every fill, cover and tray type, because the wind meets the solid side rail whatever lies in the
-  tray. ASCE 7 has no value for cable tray; 2.0 is pipe rack practice (PIP). An engineer can enter another value.
+  tray. ASCE 7 has no value for cable tray; 2.0 is the least that ASCE's guide for petrochemical plants gives for it.
+  An engineer can enter another value.
 - **`K_d` = 0.85**, the wind directionality factor. ASCE 7-16 has it in `q_z`, ASCE 7-22 in the force. The page
   follows 7-22, so its `q_z` is without `K_d`.
 - **16 lb/ft2** on the projected area is the least wind load for such structures (ASCE 7 section 29.7).
@@ -31,15 +36,16 @@ One tray on its own is calculated. Shelter from other trays, the extra width tha
 rack, and uplift on covers are not covered.
 
 Results saved before the side height was added took the wind on the width of the tray. They open as they were saved,
-say so, and read as out of date.
+say so, and read as out of date. A support check that rested on that wind reads as incomplete.
 
-Worked check: the Cooper B-Line catalog has a 6 in side rail at 25.6 lb/ft2, 25.6 x 6 / 12 = 12.8 lb/ft.
+Worked check: 100 mph on a 6 in side rail with the formula of ABB's guide: 0.00256 x 100^2 x 6 / 12 = 12.8 lb/ft.
 
-Sources: [Cooper B-Line](https://galileo.phys.virginia.edu/research/groups/hep/aag/nova/cable_trays/cooper_bline_catalog.pdf),
-[ABB](https://tnb.ca.abb.com/en/pdf-catalogues/cable-tray-systems/tnb-cable-tray/Technical_information.pdf),
+Sources: [Eaton, cable tray design considerations](https://www.eaton.com/content/dam/eaton/products/support-systems/cable-management/b-line-cable-tray-design-considerations.pdf) for the side rail,
+[ABB](https://tnb.ca.abb.com/en/pdf-catalogues/cable-tray-systems/tnb-cable-tray/Technical_information.pdf) for the formula and rail heights,
 [Caltrans, Appendix A example 1](https://dot.ca.gov/-/media/dot-media/programs/engineering/documents/structureconstruction/temp-str/temp-str-app-a1-a11y.pdf)
 for `K_d` and 16 lb/ft2, [ICC on the ASCE 7-22 wind changes](https://iccsafe.org/wp-content/uploads/Ever-changing-Structural-Provisions-of-our-Building-Codes-Wind.pdf)
-for `K_z` and `K_d`, and [a discussion of PIP values](https://eng-tips.com/viewthread.cfm?qid=466468) for `C_f`.
+for `K_z` and `K_d`, and [Drake and Walter, Design of Structural Steel Pipe Racks](https://ej.aisc.org/index.php/engj/article/download/991/990)
+for `C_f`.
 
 Schedule mode reads each tray's `tray_type` from the Raceway Schedule to infer construction. If the tray row includes `cover_condition`, the page uses it; otherwise it falls back to the Wind Load page default. The side height is the tray depth of the row. Fill condition and any engineer override are applied from the Wind Load page defaults unless a tray row includes a specific wind fill value such as `wind_fill_level`, `fill_level`, or `current_fill`.
 

@@ -234,6 +234,25 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'Load Combinations: a riser takes its width, and a tray without a depth goes back to the start value'() {
+    const page = await open('structuralcombinations', {
+      project: 'Plant',
+      before: data => { data.setTrays([TRAY, { ...TRAY, tray_id: 'T-2', tray_depth: '' }, { ...TRAY, tray_id: 'T-3', start_x: 0, start_y: 0, start_z: 0, end_x: 0, end_y: 0, end_z: 20 }]); data.setCables(CABLES); },
+    });
+    const pick = id => { page.byId('tray-picker').value = id; page.byId('tray-picker').dispatchEvent(new Event('change', { bubbles: true })); return [page.byId('side-height').value, tag(page, 'side-height')]; };
+    assert.deepEqual([pick('T-1'), pick('T-2'), pick('T-3')], [['4', 'From Raceway Schedule'], ['6', 'Default'], ['24', 'From Raceway Schedule']]);
+    page.byId('mode-schedule').checked = true;
+    page.byId('mode-single').checked = false;
+    page.byId('mode-schedule').dispatchEvent(new Event('change', { bubbles: true }));
+    Object.entries({ 'wind-speed': '115', sds: '1', sd1: '0.6', 'side-height': '6', 'lat-capacity': '500', 'vert-capacity': '500' }).forEach(([id, value]) => page.type(id, value));
+    await press(page, 'schedule-btn');
+    const { trays } = (await store()).getStudies().structuralCombinations;
+    assert.deepEqual(trays.map(row => row.sideHeight_in), [4, 6, 24]);
+    near(trays[2].windLateral_lbs_ft / trays[0].windLateral_lbs_ft, 6, 1);
+    assert.match(text(page.byId('schedule-results')), /has no depth for T-2.*On trays that rise the wind meets the width: T-3/);
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'every tray takes the wind on its own depth, and one without a depth is named'() {
     const page = await open('windload', {
       project: 'Plant',
@@ -275,13 +294,18 @@ const CASES = {
 
   async 'load combinations saved before the side height existed open as they were and say so'() {
     const { calcStructuralCombinations } = await import('../analysis/structuralLoadCombinations.mjs');
-    const inputs = { trayWeight_lbs_ft: 2, cableWeight_lbs_ft: 12, snow_lbs_ft: 0, windSpeed_mph: 115, windExposure: 'C', windK_zt: 1, fillLevel: 'partial', trayConstruction: 'ladder', coverCondition: 'none', projectedAreaFactor: 1, sds: 0.5, sd1: 0.2, riskCategory: 'II', ip: 1, ap: 1, rp: 2.5, height_ft: 20, buildingHeight_ft: 30, trayWidth_in: 12, spanLength_ft: 12, designMethod: 'LRFD', mode: 'single' };
+    const inputs = { trayWeight_lbs_ft: 2, cableWeight_lbs_ft: 12, snow_lbs_ft: 0, windSpeed_mph: 115, windExposure: 'C', windK_zt: 1, fillLevel: 'partial', trayConstruction: 'ladder', coverCondition: 'none', projectedAreaFactor: 1, sds: 0.5, sd1: 0.2, riskCategory: 'II', ip: 1, ap: 1, rp: 2.5, height_ft: 20, buildingHeight_ft: 30, trayWidth_in: 12, spanLength_ft: 12, verticalCapacity_lbs_ft: 500, lateralCapacity_lbs_ft: 500, designMethod: 'LRFD', mode: 'single' };
     const old = { mode: 'single', ...calcStructuralCombinations(inputs), inputs };
     ['sideHeight_in', 'sideHeightAssumed', 'K_d', 'calculatedPressure_psf', 'minimumGoverns'].forEach(key => delete old.windResult[key]);
     const page = await open('structuralcombinations', { project: 'Plant', before: data => data.setStudies({ structuralCombinations: old }) });
     const shown = text(page.byId('results'));
     assert.match(shown, /has no side height: the wind was taken on the width/);
     assert.doesNotMatch(shown, /NaN|undefined/);
+    assert.match(shown, /Lateral[\d.]+% ?Incomplete/);
+    assert.match(shown, /has ap 1\.0 and Rp 2\.5/);
+    const section = await reportSection('structuralCombinations');
+    assert.match(JSON.stringify(section), /has no side height/);
+    assert.doesNotMatch(JSON.stringify(section), /"PASS"/);
     assert.deepEqual([page.byId('side-height').value, tag(page, 'side-height')], ['6', 'Default']);
     assert.deepEqual(page.problems, []);
   },
@@ -315,10 +339,10 @@ const CASES = {
     assert.ok(Math.abs(first - second) < 0.002, 'one height for both');
     page.type('use-elevations', true);
     await press(page, 'loadScheduleBtn');
-    // 0.4 x 1.0 / 2.5 x (1 + 2z/h): 0.16 x 1.8 = 0.288, under the least of 0.3, at 12 ft, and 0.16 x 3 = 0.48 on the roof at 30 ft.
+    // 0.4 x 2.5 / 6 x (1 + 2z/h): 0.1667 x 1.8 = 0.3, also the least, at 12 ft, and 0.1667 x 3 = 0.5 on the roof at 30 ft.
     const [low, high] = forces();
     assert.ok(Math.abs(low - 0.3) < 0.002, `${low}`);
-    assert.ok(Math.abs(high - 0.48) < 0.002, `${high}`);
+    assert.ok(Math.abs(high - 0.5) < 0.002, `${high}`);
     assert.equal(page.byId('scheduleResults').querySelectorAll('.viz-bar').length, 2, 'a bar for each tray');
     assert.deepEqual(page.problems, []);
   },

@@ -17,9 +17,11 @@
  *     Fp_min = 0.3 × SDS × Ip × Wp
  *     Fp_max = 1.6 × SDS × Ip × Wp
  *
- *   For cable trays (ASCE 7-16 Table 13.6-1, Electrical components):
- *     ap = 1.0  (component amplification factor)
- *     Rp = 2.5  (component response modification factor)
+ *   For cable trays (ASCE 7-16 Table 13.6-1, row "electrical conduit and cable trays"):
+ *     ap = 2.5  (component amplification factor)
+ *     Rp = 6    (component response modification factor)
+ *   Quoted for conduit and cable tray from that table in Eaton's bracing guideline approved by the State of
+ *   California (OPM-0052, page MRH 1-18): https://hcai.ca.gov/document/OPM-0052
  *
  *   Brace forces:
  *     Lateral (transverse):    Fp_lateral    = Fp × Wp
@@ -137,6 +139,12 @@ export function maxBraceSpacing(sdc) {
   return { lateral: 12, longitudinal: 40, required: true };
 }
 
+/** Factors of cable tray in ASCE 7-16 Table 13.6-1. */
+export const TRAY_AP = 2.5;
+export const TRAY_RP = 6;
+/** For a result with the factors that these pages used to start with, which are not those of cable tray. */
+export const OLD_FACTORS_NOTE = 'This result has ap 1.0 and Rp 2.5. ASCE 7-16 has ap 2.5 and Rp 6 for cable tray, which gives up to 4% more earthquake force.';
+
 /**
  * ASCE 7-16 §13.3.1 component seismic force.
  *
@@ -145,8 +153,8 @@ export function maxBraceSpacing(sdc) {
  * @param {number} params.wp         – Component operating weight per linear foot (lbs/ft)
  * @param {number} params.z          – Height of attachment point above grade/base (ft)
  * @param {number} params.h          – Average roof height above base (ft)
- * @param {number} [params.ap=1.0]   – Component amplification factor
- * @param {number} [params.rp=2.5]   – Component response modification factor
+ * @param {number} [params.ap=2.5]   – Component amplification factor
+ * @param {number} [params.rp=6]     – Component response modification factor
  * @param {number} [params.ip=1.0]   – Component importance factor (1.0 or 1.5)
  * @returns {{
  *   fp:         number,  // Design seismic force per unit weight (g), applied
@@ -157,8 +165,8 @@ export function maxBraceSpacing(sdc) {
  */
 export function calcComponentForceFactor(params) {
   const { sds, z, h } = params;
-  const ap = params.ap ?? 1.0;
-  const rp = params.rp ?? 2.5;
+  const ap = params.ap ?? TRAY_AP;
+  const rp = params.rp ?? TRAY_RP;
   const ip = params.ip ?? 1.0;
 
   if (!Number.isFinite(sds) || sds < 0) throw new Error('sds must be a non-negative number');
@@ -190,11 +198,13 @@ export function calcComponentForceFactor(params) {
  * @param {number} params.z            – Height of tray attachment above grade (ft)
  * @param {number} params.h            – Average roof/structure height above grade (ft)
  * @param {number} [params.traySpan]   – Support span being evaluated (ft); used for total Wp
- * @param {number} [params.ap=1.0]
- * @param {number} [params.rp=2.5]
+ * @param {number} [params.ap=2.5]
+ * @param {number} [params.rp=6]
  * @param {number} [params.ip=1.0]
  * @returns {{
  *   sdc:               string,  // Seismic Design Category
+ *   ap:                number,  // factors used
+ *   rp:                number,
  *   fpFactor:          number,  // Fp/Wp ratio (dimensionless g)
  *   wpPerFt:           number,  // lbs/ft
  *   lateralForce:      number,  // lbs per linear foot of tray
@@ -209,6 +219,8 @@ export function calcComponentForceFactor(params) {
 export function calcBraceForces(params) {
   const { sds, sd1, riskCategory, wp, z, h } = params;
   const ip = params.ip ?? 1.0;
+  const ap = params.ap ?? TRAY_AP;
+  const rp = params.rp ?? TRAY_RP;
   if (!Number.isFinite(wp) || wp <= 0) {
     throw new Error('wp must be a finite positive number (lbs/ft).');
   }
@@ -219,6 +231,8 @@ export function calcBraceForces(params) {
   if (!spacing.required) {
     return {
       sdc,
+      ap,
+      rp,
       fpFactor:          0,
       wpPerFt:           wp,
       lateralForce:      0,
@@ -233,7 +247,7 @@ export function calcBraceForces(params) {
     };
   }
 
-  const { fp } = calcComponentForceFactor({ sds, z, h, ap: params.ap, rp: params.rp, ip });
+  const { fp } = calcComponentForceFactor({ sds, z, h, ap, rp, ip });
   const lateralForce      = Math.round(fp * wp * 100) / 100;    // lbs/ft
   // ASCE 7 §13.3.1 applies the full Fp independently in each horizontal direction.
   const longitudinalForce = lateralForce;
@@ -251,6 +265,8 @@ export function calcBraceForces(params) {
 
   return {
     sdc,
+    ap,
+    rp,
     fpFactor:          fp,
     wpPerFt:           wp,
     lateralForce,
