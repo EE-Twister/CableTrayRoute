@@ -467,6 +467,34 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'bend: the example is worked out and not saved until it is changed'() {
+    const page = await open('conduitbend', { project: 'Plant' });
+    const savedRuns = () => page.store.getStudies().conduitBendSchedule?.runs?.map(run => run.label);
+    await press(page, 'example-btn');
+    assert.match(headline(page.byId('results')), /^Example run uses 180° of the 360°/);
+    assert.equal(savedRuns(), undefined, 'made up runs are no project data');
+    assert.equal(page.byId('example-note').hidden, false);
+    const height = page.document.querySelector('[data-example] .bend-dim');
+    height.value = '8';
+    change(height);
+    await page.wait(40);
+    assert.deepEqual(savedRuns(), ['Example run'], 'a changed example is the person\u2019s own run');
+    assert.equal(page.byId('example-note').hidden, true);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'bend: C1 of two ductbanks are two conduits to take'() {
+    const bank = (tag, size) => ({ tag, conduits: [{ conduit_id: 'C1', type: 'EMT', trade_size: size }] });
+    const page = await open('conduitbend', { project: 'Plant', run: store => store.setDuctbanks([bank('DB-1', '4'), bank('DB-2', '2')]) });
+    const card = page.document.querySelector('#runs-container .dynamic-card');
+    const pick = card.querySelector('.run-conduit-pick select');
+    assert.deepEqual([...pick.options].map(option => option.value), ['', 'DB-1-C1', 'DB-2-C1']);
+    pick.value = 'DB-2-C1';
+    change(pick);
+    assert.equal(card.querySelector('.run-trade-size').value, '2', 'and not the 4 in of DB-1');
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'sag: the largest sag leads, and the clearance to ground is a pass or a fail'() {
     const page = await open('sagtension');
     const run = async () => { page.byId('st-form').requestSubmit(); await page.wait(60); };
