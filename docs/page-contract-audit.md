@@ -14,14 +14,14 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - Extra contracts: 0
 - Routes without source files: 0
 - Routes with undocumented reads: 0
-- Routes with undocumented writes: 1
+- Routes with undocumented writes: 0
 - Routes with declared inputs not statically read: 31
 - Routes with explicitly indirect project inputs: 43
-- Routes with declared outputs not statically written: 1
+- Routes with declared outputs not statically written: 0
 - Direct browser storage hits: 2
 - Unclassified direct browser storage hits: 0
 - Direct browser storage classifications: session-handoff=2
-- Actionable failures: 2
+- Actionable failures: 0
 - Warnings: 41
 
 ## Findings
@@ -1168,72 +1168,6 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Writes**
 - None
-
-### Design Rule Checker (`designrulechecker.html`)
-
-- Section: Workflow
-- Group: Validation
-- Source files: `ampacity.mjs`, `analysis/answerModel.mjs`, `analysis/autoSize.mjs`, `analysis/cableGroupCount.mjs`, `analysis/cableGroups.mjs`, `analysis/cableScheduleFields.mjs`, `analysis/conductorData.mjs`, `analysis/conduitCableAssignments.mjs`, `analysis/conduitFill.mjs`, `analysis/designBasis.mjs`, `analysis/designLimits.mjs`, `analysis/designRuleChecker.mjs`, `analysis/designRuleCoverage.mjs`, `analysis/designSynthesisMotorClassification.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/egcSizing.mjs`, `analysis/feederLoad.mjs`, `analysis/fillMeasures.mjs`, `analysis/governingFault.mjs`, `analysis/iec60228.mjs`, `analysis/loadPower.mjs`, `analysis/motorCircuit.mjs`, `analysis/projectConduits.mjs`, `analysis/projectDesignRules.mjs`, `analysis/racewayAssignments.mjs`, `analysis/resultContract.mjs`, `analysis/routeResults.mjs`, `analysis/savedStudyValues.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/siteData.mjs`, `analysis/studyChanges.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/systemVoltage.mjs`, `analysis/trayFill.mjs`, `analysis/valueRecord.mjs`, `analysis/voltageDropStudy.mjs`, `conductorProperties.mjs`, `conductorPropertiesData.mjs`, `data/conductor_properties.js`, `src/components/answerStrip.mjs`, `src/components/crossHighlight.mjs`, `src/components/fieldMessage.js`, `src/components/resultViz.mjs`, `src/components/ruleCoverageView.mjs`, `src/components/scheduleSummary.mjs`, `src/components/valueSourceTag.js`, `src/crossProbe.js`, `src/design-rule-checker/insights.js`, `src/designrulechecker.js`, `src/htmlSafety.mjs`, `src/necTable9.mjs`, `src/pages/designrulechecker.js`, `src/routing/cableOdEstimate.mjs`, `src/routing/racewayGeometry.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `src/voltageDrop.js`, `units.js`, `utils/cableImpedance.js`, `utils/cableLength.mjs`, `utils/cablePhases.js`, `utils/conductorSize.mjs`
-
-**Undocumented Reads**
-- None
-
-**Undocumented Writes**
-- None
-
-**Declared Inputs Not Statically Read**
-- None
-
-**Declared Indirect Workflow Inputs**
-- None
-
-**Declared Outputs Not Statically Written**
-- `cableSchedule`
-
-**Direct Browser Storage**
-- None
-
-**Detected Reads**
-- `cableSchedule`
-  - src/pages/designrulechecker.js:163 getCables()
-- `conduitSchedule`
-  - src/pages/designrulechecker.js:162 getConduits()
-- `ductbankSchedule`
-  - src/pages/designrulechecker.js:175 getDuctbanks()
-  - src/pages/designrulechecker.js:193 getDuctbanks()
-  - src/pages/designrulechecker.js:195 getDuctbanks()
-- `equipment`
-  - src/pages/designrulechecker.js:175 getEquipment()
-- `loadList`
-  - src/pages/designrulechecker.js:175 getLoads()
-- `oneLineDiagram`
-  - src/crossProbe.js:139 getOneLine()
-  - src/crossProbe.js:152 getOneLine()
-  - src/crossProbe.js:201 getOneLine()
-- `settings.designBasis`
-  - src/pages/designrulechecker.js:176 getDesignBasis()
-  - src/pages/designrulechecker.js:40 getDesignBasis()
-- `settings.drcAcceptedFindings`
-  - src/pages/designrulechecker.js:43 getDrcAcceptedFindings()
-- `settings.latestRouteResults`
-  - src/pages/designrulechecker.js:176 getItem(latestRouteResults)
-  - src/pages/designrulechecker.js:195 getItem(latestRouteResults)
-- `settings.studyProvenance`
-  - src/pages/designrulechecker.js:176 getStudyAssessments()
-- `studyResults`
-  - src/pages/designrulechecker.js:176 getStudies()
-  - src/pages/designrulechecker.js:176 getStudyAssessments()
-- `studyResults.loadFlow`
-  - analysis/savedStudyValues.mjs:142 studies.loadFlow
-  - analysis/savedStudyValues.mjs:143 studies.loadFlow
-- `traySchedule`
-  - src/pages/designrulechecker.js:161 getTrays()
-
-**Detected Writes**
-- `settings.drcAcceptedFindings`
-  - src/pages/designrulechecker.js:148 setDrcAcceptedFindings()
-  - src/pages/designrulechecker.js:155 setDrcAcceptedFindings()
-  - src/pages/designrulechecker.js:62 setDrcAcceptedFindings()
 
 ### Spool Sheets (`spoolsheets.html`)
 
@@ -3508,7 +3442,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - None
 
 **Undocumented Writes**
-- `studyResults.provenance`
+- None
 
 **Declared Inputs Not Statically Read**
 - `equipment` - No static read/write evidence was detected for this declared input.
@@ -3566,7 +3500,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/pages/cathodicprotection.js:1657 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
-  - src/studyExtras.mjs:23 setStudies()
+  - src/studyExtras.mjs:25 setStudies()
 - `studyResults.cathodicProtection`
   - src/pages/cathodicprotection.js:1411 studies.cathodicProtection
   - src/pages/cathodicprotection.js:1443 studies.cathodicProtection
@@ -3574,8 +3508,6 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/pages/cathodicprotection.js:1628 studies.cathodicProtection
   - src/pages/cathodicprotection.js:796 studies.cathodicProtection
   - ... 4 more
-- `studyResults.provenance`
-  - src/studyExtras.mjs:23 setStudies({ provenance: ... })
 
 ### Dissimilar Metals (`dissimilarmetals.html`)
 

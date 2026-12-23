@@ -20,6 +20,8 @@ export function saveStudyExtras(studyKey, extras) {
   const record = getStudyProvenance()?.[studyKey];
   // A result that had already parted from its run keeps saying so.
   const belongs = Boolean(record?.resultHash) && record.resultHash === fingerprintStudyValue(saved);
-  setStudies({ ...studies, [studyKey]: next }, belongs ? { provenance: { [studyKey]: { ...record, resultHash: fingerprintStudyValue(next) } } } : undefined);
+  const provenance = { [studyKey]: { ...record, resultHash: fingerprintStudyValue(next) } };
+  const all = { ...studies, [studyKey]: next };
+  setStudies(all, belongs ? { provenance } : undefined);
   return true;
 }

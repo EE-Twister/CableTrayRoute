@@ -60,6 +60,6 @@ test('two battery cases keep their own inputs', async ({ page }) => {
 
   await cases.getByRole('button', { name: 'Compare' }).click();
   const table = page.getByRole('dialog').getByRole('table');
-  await expect(table.getByRole('row', { name: /runtime/i })).toContainText('8');
+  await expect(table.getByRole('row', { name: /Required runtime/i })).toContainText('8');
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });

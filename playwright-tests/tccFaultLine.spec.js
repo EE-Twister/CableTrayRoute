@@ -27,6 +27,7 @@ test.describe('TCC fault line', () => {
     await line.focus();
     await page.keyboard.press('ArrowRight');
     expect(Number(await page.inputValue('#tcc-fault-ka'))).toBeGreaterThan(1);
+    await line.evaluate(part => part.closest('svg').scrollIntoView({ block: 'center' }));
     const box = await line.locator('rect').boundingBox();
     const before = Number(await page.inputValue('#tcc-fault-ka'));
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

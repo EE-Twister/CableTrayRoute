@@ -287,7 +287,7 @@ test('backend-unavailable browser recovery preserves two scenarios, unknown fiel
       'Recommended Drop (%)': '2.600',
       Validity: 'evaluated',
       Units: '%',
-      'Input Sources': JSON.stringify({ current: 'Cable Schedule', voltage: 'Cable Schedule', phases: 'entered' }),
+      'Input Sources': JSON.stringify({ current: 'Cable Schedule', voltage: 'Cable Schedule', phases: 'entered', powerFactor: 'Cable Schedule' }),
       Assumptions: JSON.stringify({ pathTags: ['FUTURE-ONLY'], upstreamDropPct: 0 }),
       'Model Limits': JSON.stringify({ model: 'screening voltage drop', circuitLimitPct: 3, topology: 'radial only', combinedLimitPct: 3 }),
       Warnings: '[]',
