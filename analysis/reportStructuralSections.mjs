@@ -6,6 +6,7 @@
  */
 import { studySection } from './reportSupplementalSections.mjs';
 import { SITE_FIELDS } from './siteDataFields.mjs';
+import { OLD_WIND_NOTE, SIDE_HEIGHT_NOTE } from './windLoad.mjs';
 import {
   describeSeismicBracing, describeStructuralCombinations, describeSupportSpan, describeWindLoad,
 } from './structuralAnswers.mjs';
@@ -28,11 +29,12 @@ const head = (/** @type {Record<string, string>} */ labels) => Object.entries(la
 const TABLES = {
   windLoad(data) {
     const { inputs } = data;
-    const rows = data.mode === 'schedule' ? data.trays || [] : [{ ...data, tray_id: ONE_TRAY, trayWidth_in: inputs.trayWidth_in }];
+    const rows = data.mode === 'schedule' ? data.trays || [] : [{ ...data, tray_id: ONE_TRAY, trayWidth_in: inputs.trayWidth_in, sideHeight_in: inputs.sideHeight_in }];
     return {
-      headers: head({ id: 'Tray', width: 'Width (in)', pressure: 'Wind pressure (psf)', perFoot: 'Sideways load (lb/ft)', perSpan: 'On each span (lb)' }),
-      rows: rows.map((/** @type {any} */ row) => ({ id: row.tray_id, width: row.trayWidth_in, pressure: number(row.q_z_psf), perFoot: number(row.windForce_per_ft), perSpan: number(row.windForce_lbs, 0) })),
-      inputs: { 'Wind speed (mph)': inputs.V, Exposure: inputs.exposure, 'Topographic factor Kzt': inputs.K_zt, 'Tray height (ft)': inputs.z_ft, 'Span (ft)': inputs.spanLength_ft },
+      headers: head({ id: 'Tray', width: 'Width (in)', side: 'Side height (in)', pressure: 'Wind pressure (psf)', perFoot: 'Sideways load (lb/ft)', perSpan: 'On each span (lb)' }),
+      rows: rows.map((/** @type {any} */ row) => ({ id: row.tray_id, width: row.trayWidth_in, side: number(row.sideHeight_in), pressure: number(row.q_z_psf), perFoot: number(row.windForce_per_ft), perSpan: number(row.windForce_lbs, 0) })),
+      inputs: { 'Wind speed (mph)': inputs.V, Exposure: inputs.exposure, 'Topographic factor Kzt': inputs.K_zt, 'Tray height (ft)': inputs.z_ft, 'Span (ft)': inputs.spanLength_ft,
+        'Side height counts': inputs.sideHeight_in ? SIDE_HEIGHT_NOTE : OLD_WIND_NOTE },
     };
   },
   seismicBracing(data) {
@@ -65,7 +67,7 @@ const TABLES = {
     const shared = {
       Method: data.designMethod === 'ASD' ? 'Allowable stress design (ASD)' : 'Strength design (LRFD)', 'Span (ft)': inputs.spanLength_ft,
       'Capacity down (lb/ft)': inputs.verticalCapacity_lbs_ft, 'Capacity sideways (lb/ft)': inputs.lateralCapacity_lbs_ft,
-      'Wind speed (mph)': inputs.windSpeed_mph, 'SDS (g)': inputs.sds, 'Snow on the tray (lb/ft)': inputs.snow_lbs_ft || null,
+      'Wind speed (mph)': inputs.windSpeed_mph, 'Side height for the wind (in)': data.mode === 'schedule' ? 'Depth of each tray' : inputs.sideHeight_in, 'SDS (g)': inputs.sds, 'Snow on the tray (lb/ft)': inputs.snow_lbs_ft || null,
     };
     if (data.mode === 'schedule') {
       return {

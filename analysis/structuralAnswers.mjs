@@ -8,6 +8,7 @@
  *
  * @typedef {import('./answerModel.mjs').AnswerInput} StructuralAnswer
  */
+import { OLD_WIND_NOTE, SIDE_HEIGHT_NOTE } from './windLoad.mjs';
 
 /** @param {number | null | undefined} value @param {number} [digits] */
 const n = (value, digits = 1) => (Number.isFinite(value) ? Number(Number(value).toFixed(digits)).toLocaleString('en-US') : '–');
@@ -24,6 +25,14 @@ const worstFirst = (rows, rank) => [...rows].sort((a, b) => (rank(b) ?? -Infinit
 /** The span was shortened below the rated one to carry more than the class: worked out, but not what the class was tested for. */
 const ASK_THE_MAKER = 'Ask the maker';
 const LOAD_LEVEL = 'It is strength level: use all of it in strength design (LRFD) and 0.6 of it in allowable stress design (ASD).';
+
+/** What of the tray the wind was taken on. @param {any} result @param {any[]} [rows] */
+function windSide(result, rows = [result]) {
+  const heights = [...new Set(rows.map(row => row.sideHeight_in ?? row.windResult?.sideHeight_in ?? result.inputs.sideHeight_in))];
+  if (heights.some(height => !(height > 0))) return OLD_WIND_NOTE;
+  const guessed = rows.filter(row => row.sideHeightFrom && row.sideHeightFrom !== 'Raceway Schedule').map(row => row.tray_id);
+  return `The wind pushes on the side of the tray, ${heights.length === 1 ? `${n(heights[0])} in high` : `between ${n(Math.min(...heights))} in and ${n(Math.max(...heights))} in high`}.${guessed.length ? ` The Raceway Schedule has no depth for ${guessed.slice(0, 5).join(', ')}${guessed.length > 5 ? ` and ${guessed.length - 5} more` : ''}, so the side height of the page was used there.` : ''} ${SIDE_HEIGHT_NOTE}`;
+}
 
 /** @param {any} result @returns {StructuralAnswer | null} */
 export function describeWindLoad(result) {
@@ -43,7 +52,7 @@ export function describeWindLoad(result) {
       headline: `${heavy.length ? `${heavy.length === 1 ? `${heavy[0].tray_id} carries` : `${heavy.length} trays carry`} more cable than class ${result.inputs.nemaClass} allows on ${n(spanLength_ft)} ft spans. ` : ''}The most wind is ${n(worst.windForce_per_ft)} lb/ft, on ${worst.tray_id}.`,
       measures: ranked.map((/** @type {any} */ row) => ({ label: `Wind on ${row.tray_id}`, value: row.windForce_per_ft, unit: 'lb/ft', digits: 1 })),
       worst: { item: worst.tray_id, text: `${n(worst.windForce_per_ft * spanLength_ft, 0)} lb sideways on each ${n(spanLength_ft)} ft span.` },
-      coverage: { done: rows.length, total: result.trayCount ?? rows.length, unit: 'trays' }, meaning: `${where} ${LOAD_LEVEL}`, next,
+      coverage: { done: rows.length, total: result.trayCount ?? rows.length, unit: 'trays' }, meaning: `${where} ${windSide(result, rows)} ${LOAD_LEVEL}`, next,
     };
   }
   const { cableWeight_lbs_ft: cables, nemaClass } = result.inputs;
@@ -58,7 +67,7 @@ export function describeWindLoad(result) {
       { label: 'Wind, sideways', value: result.windForce_per_ft, unit: 'lb/ft', digits: 1, note: 'No limit is known here, so the wind itself isn’t checked.' },
       ...(weighed ? [{ label: 'Cables, down', value: cables, unit: 'lb/ft', digits: 1, max: capacity.verticalCapacity_lbs_ft, limitName: `class ${nemaClass}`, ...(capacity.beyondRatedSpan ? { status: /** @type {'fail'} */ ('fail'), note: 'The class is rated for a shorter span.' } : {}) }] : []),
     ],
-    meaning: `${where} ${LOAD_LEVEL} Each support and its bracing must take this load.`, next,
+    meaning: `${where} ${windSide(result)} ${LOAD_LEVEL} Each support and its bracing must take this load.`, next,
   };
 }
 
@@ -155,7 +164,8 @@ export function describeStructuralCombinations(result) {
   if (!result?.inputs) return null;
   const span = result.inputs.spanLength_ft;
   const method = result.designMethod === 'ASD' ? 'allowable stress design (ASD)' : 'strength design (LRFD)';
-  const editions = `Every ASCE 7-22 combination for ${method}, with the earthquake force of ASCE 7-16.`;
+  const windy = result.inputs.windSpeed_mph > 0;
+  const editions = `Every ASCE 7-22 combination for ${method}, with the earthquake force of ASCE 7-16.${windy ? ` ${windSide(result, result.mode === 'schedule' ? result.trays || [] : [result])}` : ''}`;
   if (result.mode === 'schedule') {
     const rows = result.trays || [];
     if (!rows.length) return null;

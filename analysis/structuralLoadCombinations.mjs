@@ -103,6 +103,7 @@ const round2 = value => Math.round(value * 100) / 100;
  * @param {string} [params.fillLevel='partial']   - 'empty', 'partial', or 'full'
  * @param {number} [params.snow_lbs_ft=0]         - Snow on the tray (lbs/ft), strength level (ASCE 7-22 ground snow)
  * @param {number} [params.seismicWeight_lbs_ft]  - Weight that the earthquake moves, if it isn't the dead load (lbs/ft)
+ * @param {number} [params.sideHeight_in=6]       - Height of the side the wind meets (in), as on Wind Load
  * @param {number} [params.windHeight_ft]         - Height for the wind pressure, if it isn't height_ft (ft)
  * @param {string} [params.trayConstruction]      - 'ladder', 'ventilated' or 'solid-bottom', as on Wind Load
  * @param {string} [params.coverCondition]        - 'none', 'ventilated' or 'solid', as on Wind Load
@@ -188,7 +189,7 @@ export function calcStructuralCombinations(params) {
       V: windSpeed_mph,
       z_ft: windHeight_ft,
       exposure: windExposure,
-      trayWidth_in,
+      sideHeight_in: params.sideHeight_in,
       spanLength_ft,
       fillLevel,
       K_zt: windK_zt,
@@ -287,9 +288,9 @@ export function calcStructuralCombinations(params) {
 
 /**
  * The same combinations for every tray of a project. The site, wind, seismic and geometry values are shared; the
- * weights and the width are each tray's own.
+ * weights, the width and the side height are each tray's own.
  *
- * @param {Array<{ tray_id: string, trayWeight_lbs_ft: number, cableWeight_lbs_ft: number, trayWidth_in?: number }>} trays
+ * @param {Array<{ tray_id: string, trayWeight_lbs_ft: number, cableWeight_lbs_ft: number, trayWidth_in?: number, sideHeight_in?: number }>} trays
  * @param {object} shared  parameters of calcStructuralCombinations
  * @returns {Array<{ tray_id: string, result: ReturnType<typeof calcStructuralCombinations> }>}
  */
@@ -303,6 +304,7 @@ export function evaluateTrayCombinations(trays, shared) {
       trayWeight_lbs_ft: tray.trayWeight_lbs_ft,
       cableWeight_lbs_ft: tray.cableWeight_lbs_ft,
       trayWidth_in: tray.trayWidth_in ?? shared.trayWidth_in,
+      sideHeight_in: tray.sideHeight_in ?? shared.sideHeight_in,
     }),
   }));
 }

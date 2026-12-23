@@ -349,7 +349,7 @@ export const PAGE_CONTRACT_READINESS = Object.freeze({
     "readiness": {
       "readyWhen": "Ready when wind inputs and tray dimensions are valid.",
       "blockers": [
-        "Missing wind speed, exposure, tray width, or span."
+        "Missing wind speed, exposure, tray width, side height, or span."
       ]
     },
     "downstream": [

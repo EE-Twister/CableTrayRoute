@@ -97,7 +97,8 @@ const cases = {
     assert.doesNotMatch(page.answer(), /pushes -/);
     page.type('k-zt', '');
     await page.press('#calc-btn');
-    assert.match(page.answer(), /pushes 498 lb/, 'blank is flat ground');
+    // 44.14 lb/ft² on a side 0.5 ft high and 12 ft long
+    assert.match(page.answer(), /pushes 265 lb/, 'blank is flat ground');
   },
   async 'Load Combinations with a blank topographic factor'() {
     const page = await open('structuralcombinations');

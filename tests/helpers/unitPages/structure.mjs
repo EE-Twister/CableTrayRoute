@@ -2,9 +2,9 @@
 export default {
   windload: {
     press: '#calc-btn',
-    type: { 'wind-speed': ['120', '53.6448'], 'tray-height': ['30', '9.144'], 'tray-width': ['24', '609.6'], 'span-length': ['10', '3.048'], 'cable-weight': ['25', '37.2040985892'] },
-    // 120 mph = 53.6 m/s; 10 ft = 3.05 m; A = 2 ft x 10 ft = 20 ft² = 1.858 m²; 25 lb/ft = 37.2 kg/m
-    shows: [/Basic Wind Speed53\.6 m\/s/, /Installation Height9\.14 m/, /Base Projected Area1\.858 m²/, /Vertical Load \(cable weight\) ?37\.2 kg\/m/, /at 3\.05 m span/, /Wind Force per Length[\d.]+ N\/m/],
+    type: { 'wind-speed': ['120', '53.6448'], 'tray-height': ['30', '9.144'], 'tray-width': ['24', '609.6'], 'side-height': ['6', '152.4'], 'span-length': ['10', '3.048'], 'cable-weight': ['25', '37.2040985892'] },
+    // 120 mph = 53.6 m/s; 10 ft = 3.05 m; A = 0.5 ft x 10 ft = 5 ft² = 0.4645 m²; 25 lb/ft = 37.2 kg/m
+    shows: [/Basic Wind Speed53\.6 m\/s/, /Installation Height9\.14 m/, /Side Height152(\.4)? mm/, /Base Projected Area0\.46\d* m²/, /Vertical Load \(cable weight\) ?37\.2 kg\/m/, /at 3\.05 m span/, /Wind Force per Length[\d.]+ N\/m/],
     neverShows: [/Installation Height[^|]*\bft\b[^|]*K z/, /psf/]
   },
   seismicBracing: {
@@ -23,10 +23,10 @@ export default {
     press: '#calc-btn',
     type: {
       'tray-weight': ['8', '11.90531154856'], 'cable-weight': ['22', '32.7396067586'], 'snow-load': ['10', '145.939029372'], 'wind-speed': ['115', '51.4096'], sds: '1', sd1: '0.6',
-      height: ['20', '6.096'], 'building-height': ['30', '9.144'], 'tray-width': ['24', '609.6'], 'span-length': ['10', '3.048'], 'vert-capacity': ['60', '875.634176232'], 'lat-capacity': ['100', '1459.39029372']
+      height: ['20', '6.096'], 'building-height': ['30', '9.144'], 'tray-width': ['24', '609.6'], 'side-height': ['6', '152.4'], 'span-length': ['10', '3.048'], 'vert-capacity': ['60', '875.634176232'], 'lat-capacity': ['100', '1459.39029372']
     },
     // Weights are masses and loads are forces: 30 lb/ft x 14.5939 = 437.8 N/m, and the supports hold 60 lb/ft = 875.6 N/m
-    shows: [/Weight \(D\) ?43[78](\.\d)? N\/m/, /Support holds 87[56](\.6)? N\/m/, /3\.05 m spans/],
+    shows: [/Weight \(D\) ?43[78](\.\d)? N\/m/, /Support holds 87[56](\.6)? N\/m/, /3\.05 m spans/, /side of the tray, 152 mm high/, /Side height 152(\.4)? mm/],
     neverShows: [/Demand \(lbs/]
   },
   cableFaultBracing: {

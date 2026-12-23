@@ -3,30 +3,45 @@
 The Wind Load page calculates cable tray wind force using the projected-area method:
 
 ```text
-F = q_z x G x C_f x A_f
+p = q_z x K_d x G x C_f, and at least 16 lb/ft2
+F = p x A_f
+A_f = side height x span x projected area factor
 ```
 
 The wind speed, exposure and topographic factor come from the project's [Site Data](site-data.md). The
 result is kept in the project, so Load Combinations and the report can read it.
 
-The page now separates the aerodynamic assumptions that previously lived inside one fill selector:
+- **Side height.** The wind blows sideways at a level tray, so it meets the side rail and not the 12 to 36 in
+  width. A tray of the Raceway Schedule brings its tray depth. If that is the inside depth, enter the outside
+  height of the rail on the page. Where the schedule has no depth, the side height typed on the page is used and
+  the result names those trays. The page starts with 6 in.
+- **Covers and cable stacks.** Only the side height is counted. Add the height of a cover, or of cables above the
+  side rail, to it. For a vertical run, enter the width as the side height.
+- **`C_f` = 2.0** for every fill, cover and tray type, because the wind meets the solid side rail whatever lies in the
+  tray. ASCE 7 has no value for cable tray; 2.0 is pipe rack practice (PIP). An engineer can enter another value.
+- **`K_d` = 0.85**, the wind directionality factor. ASCE 7-16 has it in `q_z`, ASCE 7-22 in the force. The page
+  follows 7-22, so its `q_z` is without `K_d`.
+- **16 lb/ft2** on the projected area is the least wind load for such structures (ASCE 7 section 29.7).
+- **`K_z`** uses the ASCE 7-22 constants: 2.41 (z / z_g)^(2/alpha), with alpha and z_g 7.5 and 3280 ft (B),
+  9.8 and 2460 ft (C), 11.5 and 1935 ft (D).
 
-- Tray construction: ladder/open rung, ventilated/wire basket, or solid bottom.
-- Fill condition: empty, partially filled, or fully filled.
-- Cover condition: no cover, ventilated cover, or solid cover/hood.
-- Optional engineer override for `C_f`.
-- Optional projected area factor applied to `tray width x span`.
+The page keeps the tray construction, fill and cover with the result. They no longer change the force.
 
-Default force coefficient behavior:
+One tray on its own is calculated. Shelter from other trays, the extra width that pipe rack practice adds for the
+rack, and uplift on covers are not covered.
 
-- Empty open ladder tray uses `C_f = 1.3`.
-- Partially filled tray uses `C_f = 1.6`.
-- Fully filled tray uses `C_f = 2.0`.
-- Solid-bottom trays are treated as flat-plate conditions with `C_f >= 2.0`.
-- Solid covers are treated as flat-plate conditions with `C_f >= 2.0`.
-- Ventilated covers are treated as at least the partial-fill condition with `C_f >= 1.6`.
+Results saved before the side height was added took the wind on the width of the tray. They open as they were saved,
+say so, and read as out of date.
 
-Schedule mode reads each tray's `tray_type` from the Raceway Schedule to infer construction. If the tray row includes `cover_condition`, the page uses it; otherwise it falls back to the Wind Load page default. Fill condition and any engineer override are applied from the Wind Load page defaults unless a tray row includes a specific wind fill value such as `wind_fill_level`, `fill_level`, or `current_fill`.
+Worked check: the Cooper B-Line catalog has a 6 in side rail at 25.6 lb/ft2, 25.6 x 6 / 12 = 12.8 lb/ft.
+
+Sources: [Cooper B-Line](https://galileo.phys.virginia.edu/research/groups/hep/aag/nova/cable_trays/cooper_bline_catalog.pdf),
+[ABB](https://tnb.ca.abb.com/en/pdf-catalogues/cable-tray-systems/tnb-cable-tray/Technical_information.pdf),
+[Caltrans, Appendix A example 1](https://dot.ca.gov/-/media/dot-media/programs/engineering/documents/structureconstruction/temp-str/temp-str-app-a1-a11y.pdf)
+for `K_d` and 16 lb/ft2, [ICC on the ASCE 7-22 wind changes](https://iccsafe.org/wp-content/uploads/Ever-changing-Structural-Provisions-of-our-Building-Codes-Wind.pdf)
+for `K_z` and `K_d`, and [a discussion of PIP values](https://eng-tips.com/viewthread.cfm?qid=466468) for `C_f`.
+
+Schedule mode reads each tray's `tray_type` from the Raceway Schedule to infer construction. If the tray row includes `cover_condition`, the page uses it; otherwise it falls back to the Wind Load page default. The side height is the tray depth of the row. Fill condition and any engineer override are applied from the Wind Load page defaults unless a tray row includes a specific wind fill value such as `wind_fill_level`, `fill_level`, or `current_fill`.
 
 Final design should still verify manufacturer tray data, cover attachment requirements, and any uplift or support-connection checks not covered by this simplified lateral wind-force calculation.
 
@@ -85,7 +100,7 @@ It can also use the allowable stress (ASD) list:
 | ASD-7 | D + 0.45W + 0.525S | 6a |
 | ASD-8 | D + 0.525Ev + 0.525Eh + 0.1S | 9 |
 
-A combination whose own load is zero does not apply. The page takes the tray construction, cover and
+A combination whose own load is zero does not apply. The page takes the side height and the
 C_f override from Wind Load, so that both pages give the same wind force.
 
 Sources: [American Wood Council on the change of maps and factors](https://awc.org/wp-content/uploads/2021/12/D-CodeUpdates-Line-Jan121.pdf),

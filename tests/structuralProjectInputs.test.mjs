@@ -40,7 +40,7 @@ check('nothing is made up for an empty project', () => {
 
 check('values say which page they are from, and when that result is out of date', () => {
   const studies = {
-    windLoad: { inputs: { z_ft: 40, spanLength_ft: 8, fillLevel: 'full', trayWidth_in: 24, projectedAreaFactor: 1 } },
+    windLoad: { inputs: { z_ft: 40, spanLength_ft: 8, fillLevel: 'full', trayWidth_in: 24, sideHeight_in: 5, projectedAreaFactor: 1 } },
     seismicBracing: { inputs: { z: 30, h: 60, wp: 25 } },
     supportSpan: { inputs: { plannedSpan_ft: 10 }, maxSpan: 12 },
   };
@@ -50,6 +50,7 @@ check('values say which page they are from, and when that result is out of date'
   assert.equal(found.buildingHeight_ft.value, 60);
   assert.deepEqual([found.spanLength_ft.value, found.spanLength_ft.source], [8, 'Wind Load']);
   assert.match(found.spanLength_ft.detail, /out of date/);
+  assert.deepEqual([found.sideHeight_in.value, found.sideHeight_in.source], [5, 'Wind Load']);
   // Seismic Bracing has one weight for tray and cables: it goes in the cable load, and the tray's is 0.
   assert.deepEqual([found.cableWeight_lbs_ft.value, found.trayWeight_lbs_ft.value], [25, 0]);
 });
@@ -60,6 +61,9 @@ check('a tray brings its own weight and width', () => {
   assert.match(trayCountSentence(rows), /^1 of 2 trays has no cables in the Cable Schedule: T-2\./);
   const found = structuralInputsFromProject({ trays: TRAYS, cables: CABLES, trayId: 'T-1' });
   assert.deepEqual([found.cableWeight_lbs_ft.value, found.cableWeight_lbs_ft.source, found.trayWidth_in.value], [6, 'Cable Schedule', 24]);
+  // The wind meets the side of the tray: its depth in the schedule, and nothing where it has none.
+  assert.deepEqual([found.sideHeight_in.value, found.sideHeight_in.source], [4, 'Raceway Schedule']);
+  assert.equal(projectTrayLoads([{ tray_id: 'T-3', inside_width: 24 }])[0].sideHeight_in, null);
 });
 
 const BASE = {
@@ -79,6 +83,18 @@ check('the answer names the combination that governs and the side without a capa
   const half = describeStructuralCombinations(one({ ...BASE, verticalCapacity_lbs_ft: 84 }));
   assert.equal(half.status, 'warn', 'a side without a capacity is no pass');
   assert.match(half.headline, /50% of its capacity down\. The capacity sideways was not entered/);
+});
+
+check('the wind answers say what side they took, and an older result says that it took the width', () => {
+  const inputs = { ...BASE, sideHeight_in: 6 };
+  const result = { mode: 'single', ...calcStructuralCombinations(inputs), inputs };
+  assert.match(describeStructuralCombinations(result).meaning, /pushes on the side of the tray, 6 in high\. Only the side height is counted/);
+  const { sideHeight_in: _side, ...oldWind } = result.windResult;
+  assert.match(describeStructuralCombinations({ ...result, windResult: oldWind, inputs: BASE }).meaning, /has no side height.*Calculate it again/);
+  const trays = [{ tray_id: 'T-1', sideHeight_in: 4, sideHeightFrom: 'Raceway Schedule', windForce_per_ft: 10 }, { tray_id: 'T-2', sideHeight_in: 6, sideHeightFrom: 'typed above', windForce_per_ft: 15 }];
+  const wind = { mode: 'schedule', inputs: { V: 115, exposure: 'C', z_ft: 20, spanLength_ft: 10 } };
+  assert.match(describeWindLoad({ ...wind, trays }).meaning, /between 4 in and 6 in high\. The Raceway Schedule has no depth for T-2/);
+  assert.match(describeWindLoad({ ...wind, trays: [{ tray_id: 'T-1', windForce_per_ft: 40 }] }).meaning, /has no side height/);
 });
 
 check('the other pages answer in words, and nothing without a result', () => {

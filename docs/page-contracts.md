@@ -838,7 +838,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - Workflow step: studies
 
 **Standalone Inputs**
-- Wind speed, exposure, height, tray dimensions, cover condition, and fill profile.
+- Wind speed, exposure, height, tray width, side height, cover condition, and fill profile.
 
 **Project Inputs**
 - `traySchedule` (schedule, required): Tray IDs, dimensions, fill limits, material, and route geometry.
@@ -853,7 +853,7 @@ Coverage: 80 contracts for 80 navigation routes.
 
 **Readiness**
 - Ready when: Ready when wind inputs and tray dimensions are valid.
-- Blockers: Missing wind speed, exposure, tray width, or span.
+- Blockers: Missing wind speed, exposure, tray width, side height, or span.
 
 **Downstream Pages**
 - `structuralcombinations.html`

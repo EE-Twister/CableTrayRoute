@@ -1,10 +1,16 @@
 // @ts-check
 /** The weight and width of each tray of the project, and the snow on one, for the structural pages. */
 import { estimateTraySelfWeight, trayCableLoad } from './supportSpan.mjs';
-import { cablesAssignedToTray, trayInsideWidthIn } from './trayFill.mjs';
+import { cablesAssignedToTray, trayInsideWidthIn, trayUsableDepthIn } from './trayFill.mjs';
 
 /**
- * Weight and width of each tray, from the Raceway Schedule and the cables assigned to it.
+ * The side of a tray that the wind meets: its depth in the Raceway Schedule, or null.
+ * A cover, or cables stacked above the rail, are not in it. @param {any} tray @returns {number | null}
+ */
+export const traySideHeightIn = tray => trayUsableDepthIn({ tray_depth: tray.tray_depth, height: tray.height, depth: tray.depth });
+
+/**
+ * Weight, width and side height of each tray, from the Raceway Schedule and the cables assigned to it.
  * @param {any[]} trays @param {any[]} cables
  */
 export function projectTrayLoads(trays = [], cables = []) {
@@ -17,6 +23,7 @@ export function projectTrayLoads(trays = [], cables = []) {
       trayWeight_lbs_ft: estimateTraySelfWeight(tray),
       cableWeight_lbs_ft: load.loadPerFt,
       trayWidth_in: Number.isFinite(width) && width > 0 ? width : null,
+      sideHeight_in: traySideHeightIn(tray),
       load,
     };
   });

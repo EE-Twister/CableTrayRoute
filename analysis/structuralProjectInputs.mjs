@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * What Load Combinations takes from the project besides its site data: the weight and width of a tray, and the
+ * What Load Combinations takes from the project besides its site data: the weight, width and side height of a tray, and the
  * height, roof, span and tray choices already entered on Wind Load, Seismic Bracing and Support Span.
  */
 import { projectTrayLoads } from './projectTrayLoads.mjs';
@@ -56,6 +56,7 @@ export function structuralInputsFromProject({ studies = {}, assessments = {}, tr
   found.forceCoefficientOverride = from([['windLoad', 'forceCoefficientOverride']]);
   found.projectedAreaFactor = from([['windLoad', 'projectedAreaFactor']]);
   found.trayWidth_in = from([['windLoad', 'trayWidth_in']], 'in');
+  found.sideHeight_in = from([['windLoad', 'sideHeight_in']], 'in');
   found.cableWeight_lbs_ft = from([['supportSpan', 'cableWeight_lbs_ft']], 'lb/ft');
   const maxSpan = studies?.supportSpan?.maxSpan;
   if (!found.spanLength_ft && Number.isFinite(maxSpan) && assessments?.supportSpan?.eligible) {
@@ -75,6 +76,7 @@ export function structuralInputsFromProject({ studies = {}, assessments = {}, tr
       detail: row.load.missing.length ? 'Too low: a cable weight is missing.' : `${row.load.cableCount} cable${row.load.cableCount === 1 ? '' : 's'} in ${row.tray_id}.`,
     };
     if (row.trayWidth_in) found.trayWidth_in = { ...raceway, unit: 'in', value: row.trayWidth_in, source: 'Raceway Schedule', detail: `Inside width of ${row.tray_id}.` };
+    if (row.sideHeight_in) found.sideHeight_in = { ...raceway, unit: 'in', value: row.sideHeight_in, source: 'Raceway Schedule', detail: `Depth of ${row.tray_id}. A cover, or cables above the rail, are not in it.` };
   }
   return /** @type {Record<string, SourcedValue>} */ (Object.fromEntries(Object.entries(found).filter(([, value]) => value)));
 }
