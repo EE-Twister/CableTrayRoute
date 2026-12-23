@@ -124,6 +124,18 @@ describe('the project import of Frequency Scan', () => {
     assert.deepEqual([reactor(50), reactor(60)], [7, 10.08]);
   });
 
+  it('leaves out a bank that is switched off, and names one on another voltage', () => {
+    const off = buildFrequencyScanProjectInputs(scanDrawing({ rated_kvar: 250, state: 'open' }), at30Mva);
+    assert.equal(off.inputs.capacitorBanks.length, 0);
+    assert.match(off.warnings.join(' '), /C is switched off, so it was left out/);
+    const far = buildFrequencyScanProjectInputs(scanDrawing({ rated_kvar: 250 }, [
+      { id: 'T', type: 'transformer', volts_primary: 480, volts_secondary: 4160, kva: 1000, percent_z: 5, connections: [{ target: 'B2' }] },
+      { id: 'B2', type: 'bus', subtype: 'Bus', baseKV: 4.16, volts: 4160, connections: [{ target: 'C2' }] },
+      { id: 'C2', type: 'shunt_capacitor_bank', props: { rated_kvar: 600, rated_kv: 4.16 } },
+    ], ['T']), at30Mva);
+    assert.match(far.warnings.join(' '), /C2 is on 4\.16 kV, not on the 0\.48 kV of the scanned bus/);
+  });
+
   it('takes a cleared reactor box as no reactor', () => {
     const { inputs } = buildFrequencyScanProjectInputs(scanDrawing({ rated_kvar: 250, detuned: false, reactor_pct: 7 }), at30Mva);
     assert.deepEqual([inputs.filters.length, inputs.capacitorBanks.length], [0, 1]);
@@ -147,6 +159,11 @@ describe('the resonance below a tuned filter', () => {
     const [peak, trough] = scan(13.8, 250, { kvar: 50, reactorPct: 4.53 });
     assert.deepEqual([peak.type, peak.h, peak.risk], ['parallel', 4.69, 'danger']);
     assert.deepEqual([trough.type, trough.h], ['series', 4.7]);
+  });
+
+  it('is not found twice where the tuning falls on a round order', () => {
+    // 1 / sqrt(1 / 49 + 0.00005 / 1.5) = 6.99, just below the 7th. Rounding also showed a peak at 7.35.
+    assert.deepEqual(scan(4.16, 1500, { kvar: 50, reactorPct: 100 / 49 }).map(item => [item.type, item.h]), [['parallel', 6.99], ['series', 7]]);
   });
 
   it('is found once, at the right order, for every ordinary single filter', () => {
@@ -195,7 +212,8 @@ describe('a capacitor bank on the drawing', () => {
     const network = runNetworkHarmonics({ oneLine: plant({ bank: { rated_kvar: 500, rated_kv: 0.48 } }) });
     [[5, 7.7414 / (1 - 25 / 50)], [7, 4.6449 / (1 - 49 / 50)], [11, 4.2577 / (121 / 50 - 1)], [13, 2.8754 / (169 / 50 - 1)]]
       .forEach(([order, volts]) => near(network.pcc.harmonics[order].voltageV, volts, 0.001, `order ${order}`));
-    // Published: 11.5% with the damping of that simulation, 5.6% of it from the 5th alone. The app has less damping.
+    // Published: 11.5%, by a simulation whose damping isn't stated. By hand the 5th alone is 15.48 V, 5.6%. The app leaves
+    // out the damping of the loads, so it is above that: about 540 kW beside the drive would give 11.5%.
     for (const xr of [5, 10, 50]) {
       const answer = answerFor(plant({ xr, bank: { rated_kvar: 500, rated_kv: 0.48 } }));
       assert.ok(answer.measures[0].value > 11.5);

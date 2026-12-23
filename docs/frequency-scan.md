@@ -11,7 +11,9 @@ No cable is imported. The fault level is the one at the scanned bus, so it alrea
 
 A bank rated above the voltage of its bus gives less than its rated kvar: kvar = rated kvar × (V / V_rated)². 250 kvar rated 600 V counts as 160 kvar on 480 V ([EC&M](https://www.ecmweb.com/archive/power-factor-correction-and-harmonic-resonance-volatile-mix)). A rated voltage that can't fit the bus (the bus below half of it, or above 110% of it) is reported, and the rated kvar is kept. A reactor given only as a tuning frequency is turned into a percent with the system frequency, 100 × (f / f_tune)².
 
- Project-derived saved scans are marked stale after a source-data change.
+A bank that is switched off is left out. A bank on another voltage than the scanned bus is imported and named, because it doesn't act at that bus directly. Remove it, or scan its own bus.
+
+Project-derived saved scans are marked stale after a source-data change.
 
 ## Purpose
 

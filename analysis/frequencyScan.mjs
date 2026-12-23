@@ -137,7 +137,8 @@ function searchOrders(hMin, hMax, filters) {
     orders.add(tuning);
     for (let away = 0.05; away > 1e-7; away *= 0.8) orders.add(tuning * (1 - away)).add(tuning * (1 + away));
   });
-  return [...orders].filter(order => order >= hMin && order <= hMax).sort((a, b) => a - b);
+  // Two orders that differ only by rounding would show a peak that isn't there.
+  return [...orders].filter(order => order >= hMin && order <= hMax).sort((a, b) => a - b).filter((order, i, all) => !i || order - all[i - 1] > 1e-8);
 }
 
 /** One resonance of the result. @param {{h, freqHz, zMagOhm}} point @param {boolean} isPeak @param {readonly number[]} orders that the loads make */
