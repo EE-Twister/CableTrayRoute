@@ -27,6 +27,7 @@ import { IEC60287_FIELDS, savedIec60287Inputs } from '../iec60287SavedInputs.mjs
 import { escapeHtml as escHtml } from '../htmlUtils.mjs';
 import { clearFieldMessages, showInputError } from '../components/fieldMessage.js';
 import { readSiteValue } from '../../analysis/siteDataFields.mjs';
+import { DEFAULT_SYSTEM_FREQUENCY_HZ } from '../../analysis/systemFrequency.mjs';
 import { createInputSketch } from '../components/inputSketch.mjs';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
 import { linkFieldsToProject } from '../components/valueSourceTag.js';
@@ -167,7 +168,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return {
         'ambient-temp-c': isBuried ? readSiteValue(record, 'soilTempC', { fallback: 20 }) : readSiteValue(record, 'ambientMaxC', { fallback: 30 }),
         'soil-resistivity': readSiteValue(record, 'soilThermalKmW', { fallback: 1 }),
-        'frequency-hz': readSiteValue(record, 'frequencyHz', { fallback: '50' }),
+        'frequency-hz': readSiteValue(record, 'frequencyHz', { fallback: String(DEFAULT_SYSTEM_FREQUENCY_HZ), components: projectData().components }),
       };
     };
     const link = linkFieldsToProject({ fields: fields(), keep: savedIsResult ? 'all' : [], onFill: () => sketch.refresh() });

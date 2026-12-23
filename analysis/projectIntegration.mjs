@@ -10,7 +10,7 @@ import { cableRacewayPlaces } from './racewayAssignments.mjs';
 import { isPowerCable, powerCablesTogether } from './cableGroupCount.mjs';
 import { cableFrom, cableRunCount } from './cableScheduleFields.mjs';
 import { siteValue } from './siteData.mjs';
-import { drawnFrequencyHz } from './systemFrequency.mjs';
+import { DEFAULT_SYSTEM_FREQUENCY_HZ, drawnFrequencyHz } from './systemFrequency.mjs';
 
 const PROJECT_META_DEFAULTS = Object.freeze({
   schemaVersion: 1,
@@ -825,7 +825,7 @@ function describeCableGroup(cable, group, studyBasisCount) {
 
 /**
  * Soil, ambient and frequency for a cable rating: what was saved for this cable, then its duct bank, then the site
- * data, then the reference condition of the IEC tables (20 °C soil, 30 °C air, 1 K·m/W, 50 Hz), named as a default.
+ * data, then the reference condition of the IEC tables (20 °C soil, 30 °C air, 1 K·m/W) and the app's 60 Hz, named as a default.
  */
 function thermalSiteBasis({ buried, sampleInputs, assignedDuctbank, designBasis, project }) {
   const pick = (...candidates) => {
@@ -844,7 +844,7 @@ function thermalSiteBasis({ buried, sampleInputs, assignedDuctbank, designBasis,
       [soilOf(assignedDuctbank?.soilThermalResistivity), `ductbankSchedule.${assignedDuctbank ? projectDuctbankId(assignedDuctbank) : ''}.soilThermalResistivity`, 'Ductbank'],
       site('soilThermalKmW', 'Soil thermal resistivity'), [1, 'default.soilResistivity', 'Default 1.0 K·m/W']),
     frequencyHz: pick([sampleInputs.frequencyHz ? Math.round(finite(sampleInputs.frequencyHz)) : null, 'sampleStudyInputs.iec60287.frequencyHz', 'Study basis'],
-      site('frequencyHz', 'Frequency'), [drawnFrequencyHz(project.components), 'oneLineDiagram.frequency_hz', 'One-Line'], [designBasis.system?.frequencyHz, 'designBasis.system.frequencyHz', 'Design Basis'], [50, 'default.frequencyHz', 'Default 50 Hz']),
+      site('frequencyHz', 'Frequency'), [drawnFrequencyHz(project.components), 'oneLineDiagram.frequency_hz', 'One-Line'], [designBasis.system?.frequencyHz, 'designBasis.system.frequencyHz', 'Design Basis'], [DEFAULT_SYSTEM_FREQUENCY_HZ, 'default.frequencyHz', `Default ${DEFAULT_SYSTEM_FREQUENCY_HZ} Hz`]),
   };
 }
 
