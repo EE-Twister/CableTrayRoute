@@ -130,6 +130,31 @@ describe('One-Line Auto-Build model', () => {
     assert.equal(source.kw, undefined, 'load fields only for loads');
   });
 
+  it('puts the size of the Load List row on the symbol, not the size the library gives every load', () => {
+    const library = { hp: 150, pf: 0.88, efficiency: 95, load: { kw: 117.789, kvar: 63.576 } };
+    const draw = (record, symbol = library) => {
+      const comp = { id: 'n1', subtype: 'motor_load', ...structuredClone(symbol), props: structuredClone(symbol) };
+      applyScheduleRecordFields(comp, { id: 'L-1', ...record }, 'load', { normalizeTagValue });
+      assert.deepEqual(comp.load, comp.props.load);
+      return comp;
+    };
+    // kW in the Load List is the output, so 45 kW at 90 % is 50 kW in, and at 0.8 power factor 37.5 kvar.
+    const motor = draw({ kw: '45', powerFactor: '0.8', efficiency: '90' });
+    assert.deepEqual(motor.load, { kw: 50, kvar: 37.5 });
+    assert.deepEqual([motor.hp, motor.pf, motor.efficiency], [60.322, 0.8, 90]);
+    // The property dialog works load kW out of hp and efficiency; both ways give the same.
+    assert.ok(Math.abs(motor.hp * 0.746 / (motor.efficiency / 100) - motor.load.kw) < 1e-3);
+    const plain = draw({ kw: 45, powerFactor: 1 });
+    assert.deepEqual(plain.load, { kw: 45, kvar: 0 });
+    assert.equal('efficiency' in plain || 'efficiency' in plain.props, false, 'no efficiency that nobody entered');
+    const byHp = draw({ hp: 100, efficiency: 95, powerFactor: 0.9 });
+    assert.deepEqual([byHp.hp, byHp.load.kw], [100, 78.526]);
+    const heater = draw({ kw: 12, powerFactor: 1 }, { watts: 300000, kva: 300, pf: 1, load: { kw: 300, kvar: 0 } });
+    assert.deepEqual([heater.watts, heater.kva, heater.load.kw, heater.hp], [12000, 12, 12, undefined]);
+    const blank = draw({});
+    assert.deepEqual([blank.load, blank.hp], [{ kw: '', kvar: '' }, '']);
+  });
+
   it('summarizes the plan and the result', () => {
     const plan = { equipment: [1, 2], loads: [1], missingEquipment: [1], missingLoads: [], createsSource: true, estimatedConnections: 1 };
     assert.deepEqual(autoBuildSummaryRows(plan), [
