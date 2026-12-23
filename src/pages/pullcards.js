@@ -514,8 +514,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const accessRows = accessRecords.map(record => `<tr>
       <td>${esc(record.cable)}</td>
       <td>${esc(record.label)}</td>
-      <td>${formatEngineeringValue(record.distanceFt)} ft</td>
-      <td>${esc(formatPoint(record.point))}</td>
+      <td data-base-unit="ft">${formatEngineeringValue(record.distanceFt)} ft</td>
+      <td data-base-unit="ft">${esc(formatPoint(record.point))}</td>
       <td>${esc(record.status)}</td>
       <td>${esc(record.source || 'Source missing')}</td>
       <td>${esc(record.notes || '')}</td>
@@ -528,7 +528,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <h3>3D Route</h3>
           <p class="field-hint">${visualModel.hasCoordinates ? 'Exact start/end coordinates from route data.' : 'Route steps are present, but exact segment coordinates are missing.'}</p>
         </div>
-        ${visualHtml}
+        <div data-units-text="ft lbf">${visualHtml}</div>
         <aside class="iso-inspector" data-units-text="lbf/ft lbf">${renderPullInspector(visualModel, pull)}</aside>
       </div>
       <div class="pull-card-tension"></div>
@@ -639,8 +639,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 <th scope="col">Type</th>
                 <th scope="col">Raceway ID</th>
                 <th scope="col" data-base-unit="ft">Length (ft)</th>
-                <th scope="col">Start XYZ (ft)</th>
-                <th scope="col">End XYZ (ft)</th>
+                <th scope="col" data-base-unit="ft">Start XYZ (ft)</th>
+                <th scope="col" data-base-unit="ft">End XYZ (ft)</th>
               </tr>
             </thead>
             <tbody>${routeRows}</tbody>

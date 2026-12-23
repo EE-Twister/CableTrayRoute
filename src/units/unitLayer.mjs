@@ -29,6 +29,7 @@ const DECLARED = '[data-base-unit],[data-units-text],[data-size-name]';
 const FIELDS = 'input,select,textarea';
 const NOT_TEXT = 'button,select,textarea,script,style,.helpBtn,.help-icon,.tooltip,[data-units-skip],[data-units-only]';
 const LIMITS = ['min', 'max'];
+const SPOKEN = ['aria-label', 'title'];
 
 /** @type {WeakMap<object, any>} */
 const fieldStates = new WeakMap();
@@ -114,7 +115,13 @@ function convertSentence(element, list, system) {
     const part = node.parentElement?.closest(DECLARED);
     return (!part || part === element || !element.contains(part)) && !(columns.size && columns.has(node.parentElement?.closest('td,th')));
   };
-  textNodes(element).filter(own).forEach(node => showText(node, text => convertText(text, list, system, { labels: false })));
+  const change = text => convertText(text, list, system, { labels: false });
+  textNodes(element).filter(own).forEach(node => showText(node, change));
+  // What a drawing or a bar says to a screen reader, or on a hint, changes with the words that are seen.
+  element.querySelectorAll(SPOKEN.map(name => `[${name}]`).join(',')).forEach(part => {
+    if (part.closest(DECLARED) !== element || isField(part) || part.closest('[data-units-skip],[data-units-only]')) return;
+    SPOKEN.forEach(name => showAttribute(part, name, change));
+  });
 }
 
 /** A size that is a name keeps it. In metric its other name stands beside it. */
@@ -309,6 +316,7 @@ function convertField(field, base, other, column, system) {
   nodes.forEach(node => showText(node, text => (unit === base ? text : convertLabel(text, base, unit))));
   const change = text => (unit === base ? text : convertSpokenLabel(text, base, unit));
   showAttribute(field, 'aria-label', change);
+  showAttribute(field, 'title', text => (unit === base ? text : convertText(text, spec, system)));
   showAttribute(field, 'placeholder', text => (unit === base ? text : convertLabel(text, base, unit) ?? convertText(text, spec, system, { bare: true })));
   [...(field.getAttribute('aria-describedby') || '').split(/\s+/).map(byId), ...hosts.filter(host => host.localName === 'label').flatMap(host => [...host.querySelectorAll('.field-hint')])]
     .filter(hint => hint && !hint.matches(DECLARED) && !hint.matches('[data-units-skip]'))

@@ -363,7 +363,7 @@ document.addEventListener('DOMContentLoaded', () => {
     resultsDiv.innerHTML = `
       <section class="results-panel" aria-labelledby="results-heading">
         <h2 id="results-heading" class="sr-only">Generator size</h2>
-        <div id="generator-answer"></div>
+        <div id="generator-answer" data-units-text="ft"></div>
         ${warningsHtml}
         <div id="generator-chart"></div>
         <details class="sizing-details">

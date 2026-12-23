@@ -13,6 +13,7 @@ import { escapeHtml } from '../htmlSafety.mjs';
 import { mountViewSwitch } from '../quick-network/viewSwitch.js';
 import { addTypedCables } from '../quick-table/addToSchedule.js';
 import { mountQuickTable } from '../quick-table/quickTable.js';
+import { onUnitsChange } from '../units/unitLayer.mjs';
 import { tensionChart } from './tensionChart.mjs';
 
 const FIELDS = [
@@ -135,5 +136,6 @@ export function mountTypedPull({ host, startTyped }) {
     if (message) find('tp-message').innerHTML = `${escapeHtml(message)} <a href="cableschedule.html">Open the Cable Schedule</a>`;
   });
   update();
+  onUnitsChange(() => update());
   return { update };
 }

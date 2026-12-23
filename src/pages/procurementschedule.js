@@ -16,6 +16,7 @@ import {
   setProcurementRegister,
   upsertDeliverableArtifact
 } from '../../dataStore.mjs';
+import { measureHtml } from '../units/unitLayer.mjs';
 import { normalizeDeliverableArtifact } from '../../analysis/deliverableArtifacts.mjs';
 import { readSavedRoutes, renderRouteAge } from '../savedRoutes.js';
 import { scheduleLengths, typedOrder } from '../procurement/lengths.js';
@@ -160,13 +161,14 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderRouteQuantityLedger(ledger) {
-    routeQuantityStatus.textContent = `${ledger.status === 'pass' ? 'Reconciled' : 'Evidence incomplete'} · `
-      + `signature ${ledger.signature} · ${ledger.summary.cableRunFt.toFixed(1)} cable-ft · `
-      + `${ledger.summary.uniqueTrayFt.toFixed(1)} unique tray-ft · ${ledger.summary.uniqueConduitFt.toFixed(1)} unique conduit-ft.`;
+    const length = feet => measureHtml(feet, 'ft', { digits: 1 });
+    routeQuantityStatus.innerHTML = `${ledger.status === 'pass' ? 'Reconciled' : 'Evidence incomplete'} · `
+      + `signature ${esc(ledger.signature)} · ${length(ledger.summary.cableRunFt)} of cable runs, `
+      + `${length(ledger.summary.uniqueTrayFt)} of tray and ${length(ledger.summary.uniqueConduitFt)} of conduit, each raceway counted once.`;
     routeQuantityStatus.className = ledger.status === 'pass' ? 'status-pass' : 'status-warn';
     routeQuantityTbody.innerHTML = ledger.rows.map(row => `<tr>
-      <td>${esc(row.category)}</td><td>${esc(row.id)}</td><td>${esc(Number(row.quantity || 0).toFixed(1))}</td>
-      <td>${esc(row.unit)}</td><td>${esc(row.basis)}</td>
+      <td>${esc(row.category)}</td><td>${esc(row.id)}</td><td>${/ft$/.test(row.unit) ? measureHtml(Number(row.quantity || 0), 'ft', { digits: 1, label: false }) : esc(Number(row.quantity || 0).toFixed(1))}</td>
+      <td>${esc(row.unit).replace(/ft$/, '<span data-base-unit="ft">ft</span>')}</td><td>${esc(row.basis)}</td>
     </tr>`).join('');
     routeQuantitySection.hidden = false;
   }

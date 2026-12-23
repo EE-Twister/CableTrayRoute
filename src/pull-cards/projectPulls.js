@@ -6,6 +6,7 @@ import { renderAnswer } from '../components/answerStrip.mjs';
 import { mountChart } from '../components/chartKit.mjs';
 import { barChartHtml, statusBadgeHtml } from '../components/resultViz.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
+import { onUnitsChange } from '../units/unitLayer.mjs';
 import { tensionChart } from './tensionChart.mjs';
 
 const round = value => (Number.isFinite(value) ? Math.round(value).toLocaleString('en-US') : '–');
@@ -22,7 +23,7 @@ export function pullVerdictHtml(pull) {
 /** The equipment at each end, with the coordinates under it. @param {any} pull @returns {{ from: string, to: string }} */
 export function pullEndsHtml(pull) {
   const ends = pullEnds(pull);
-  const one = (tag, point) => (tag ? `${escapeHtml(tag)}${point && point !== '—' ? `<span class="pull-point">${escapeHtml(point)}</span>` : ''}` : escapeHtml(point || '–'));
+  const one = (tag, point) => (tag ? `${escapeHtml(tag)}${point && point !== '—' ? `<span class="pull-point" data-base-unit="ft">${escapeHtml(point)}</span>` : ''}` : `<span data-base-unit="ft">${escapeHtml(point || '–')}</span>`);
   return { from: one(ends.from, pull.from), to: one(ends.to, pull.to) };
 }
 
@@ -61,7 +62,9 @@ export function showTension(host, pull) {
   const model = tensionChart(pull);
   host.replaceChildren();
   if (!model) { host.innerHTML = '<p class="field-hint">There is no tension to draw, because a cable of this pull has no weight.</p>'; return { destroy() {} }; }
-  return mountChart(host, model, { heading: 'h3' });
+  const chart = mountChart(host, model, { heading: 'h3' });
+  const stop = onUnitsChange(() => chart.update(tensionChart(pull)));
+  return { destroy() { stop(); chart.destroy(); } };
 }
 
 /** Cables without a weight get one from the published table, marked as an estimate. @param {any[]} cables */

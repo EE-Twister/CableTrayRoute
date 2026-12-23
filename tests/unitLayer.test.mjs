@@ -232,6 +232,18 @@ describe('unit layer', () => {
     assert.ok(writes < 6, `${writes} writes: the box and its table undo each other`);
   });
 
+  it('changes what a drawing says to a screen reader along with its words', async () => {
+    metric();
+    byId('out').innerHTML = '<svg><g role="link" aria-label="TR-1, tray, 100 ft"><title>Tray of 100 ft</title></g></svg><span title="Left over: 50 ft" data-units-skip>50 ft</span>';
+    await turn();
+    const part = byId('out').querySelector('g');
+    assert.equal(part.getAttribute('aria-label'), 'TR-1, tray, 30.5 m'); // 100 x 0.3048
+    assert.equal(part.textContent, 'Tray of 30.5 m');
+    assert.equal(byId('out').querySelector('span').getAttribute('title'), 'Left over: 50 ft');
+    layer.chooseUnits('imperial');
+    assert.equal(part.getAttribute('aria-label'), 'TR-1, tray, 100 ft');
+  });
+
   it('tells a page to redraw its charts', () => {
     const heard = [];
     const stop = layer.onUnitsChange(system => heard.push([system, layer.unitLabel('ft')]));
