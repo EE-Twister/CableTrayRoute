@@ -169,7 +169,7 @@ function starterFields(controller) {
 
 /** The path from the source to the motor, in ohms, from the saved Short Circuit study. */
 function supplyImpedance(record, studies, assessments) {
-  const fault = savedFaultAt(studies, [record.id, record.tag, record.ref, record.label], { assessments, allowUnassessed: !assessments });
+  const fault = savedFaultAt(studies, [record.id, record.tag, record.ref, record.label], { assessments, allowUnassessed: !assessments, name: record.tag || record.ref || record.label || '' });
   return fault.supplyR !== null && fault.supplyX !== null ? fault : { ...fault, supplyR: null, supplyX: null };
 }
 

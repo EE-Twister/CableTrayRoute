@@ -628,6 +628,7 @@ export function resolveProjectScope(scopeValue, { equipment = [], loads = [], ca
   const supply = [cable ? cableFrom(cable) : '', load?.source, cable?.sourceEquipmentId].map(value => text(value)).filter(Boolean);
   const fault = savedFaultAt(studies, supply.length ? supply : [item?.tag, item?.id, load?.tag, load?.id], {
     assessments: studyAssessments, allowUnassessed: allowUnassessedStudies,
+    name: supply.length ? text(normalized.equipment.find(record => record.id === supply[0])?.tag, supply[0]) : text(item?.tag || load?.tag),
   });
   return {
     scopeValue,

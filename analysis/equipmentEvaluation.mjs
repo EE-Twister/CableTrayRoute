@@ -406,7 +406,7 @@ const SINGLE_DEVICES = Object.freeze({
  */
 export function evaluateOneItem({ tag = '', device = 'ul489-breaker', faultKA, xr = null, ratingKA = null, withstandKA = null, withstandCycles = null, clearingTimeS = null }) {
   const component = SINGLE_DEVICES[device] ?? SINGLE_DEVICES.other;
-  const duty = faultKA === null ? null : interruptingDuty({ threePhaseKA: faultKA, asymXR: xr }, { component, ratingKA });
+  const duty = faultKA === null ? null : interruptingDuty({ threePhaseKA: faultKA, asymXR: xr }, { component, ratingKA, typed: true });
   const checks = {
     ...(ratingKA !== null || withstandKA === null ? { aic: { ...checkInterruptingRating(ratingKA, faultKA, duty), ..._note(duty?.note) } } : {}),
     ...(withstandKA !== null ? { withstand: checkWithstand(withstandKA, withstandCycles, faultKA, clearingTimeS) } : {}),
