@@ -379,8 +379,8 @@ export const PAGE_HELP = Object.freeze({
   },
   'lightningprotection.html': {
     enter: 'Flash density for the site, the size and use of the structure, and the air terminals or mast. The surge arrester is optional.',
-    get: 'Expected strikes per year against what is tolerable, the protection level and what the terminals cover.',
-    means: 'More strikes than tolerable means that protection is needed. An area outside the coverage can be hit, so move or add terminals there.'
+    get: 'How often lightning strikes against what you accept, the protection level, what the terminals cover and a list of parts.',
+    means: 'The layout can pass while the risk target is not met. Then add bonding and surge protection. An area outside the coverage can be hit, so move or add terminals there.'
   },
   'cathodicprotection.html': {
     enter: 'Soil resistivity and pH, the pipe or tank surface, the coating, the design life and the kind of anodes.',

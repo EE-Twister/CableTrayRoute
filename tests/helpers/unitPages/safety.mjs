@@ -35,4 +35,18 @@ export default {
     shows: [/Room area ?46\.\d+ m²/, /Average needed, 10\.8 lx/, /at least 10\.8 lx/, /Luminaire above the workplane ?2\.74 m/, /15\.24 m|15\.2 m/],
     neverShows: [/\d fc/, /\d ft/]
   },
+  lightningprotection: {
+    press: '#lp-form',
+    // Several roof points are equally far from a terminal, so which one is named rests on the last digit.
+    ignore: ['unitSystem', 'criticalPoint', 'nearestTerminal'],
+    type: {
+      length: ['196.850393701', '60'], width: ['131.233595801', '40'], height: ['82.0209973753', '25'], 'air-terminal-height': ['98.4251968504', '30'],
+      'protected-height': ['9.84251968504', '3'], 'ng-mode': 'direct', ng: ['7.76996433', '3'],
+    },
+    // Ad = 2400 + 75 x 200 + pi x 75² = 35 071 m². 3 x 35 071 / 10⁶ = 0.105 a year, one strike every 9.5 years.
+    regions: ['results', 'lp-answer', 'lp-guidance-list', 'lp-compliance-content', 'lp-bom-content', 'lp-protection-preview'],
+    redraws: true,
+    shows: [/2400 m² plan area · 200\.0 m perimeter/, /one strike every 9\.5 years/, /20 m rolling sphere/],
+    neverShows: [/\d+(\.\d+)? ft²/]
+  },
 };

@@ -2778,11 +2778,22 @@ Coverage: 80 contracts for 80 navigation routes.
 - Keraunic level or ground flash density, location factor, structure geometry, tolerable strike frequency, and optional system voltage/grounding.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
+- `oneLineDiagram` (model, required): One-line components, connections, sheets, layers, and linked schedule references.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 - `settings.studyApprovals` (setting, optional): Engineer review records for study outputs.
+- `equipment` (schedule, optional): Equipment tags, ratings, locations, and physical metadata.
+- `loadList` (schedule, optional): Load tags, source relationships, demand values, and operating metadata.
+- `cableSchedule` (schedule, optional): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
+- `traySchedule` (schedule, optional): Tray IDs, dimensions, fill limits, material, and route geometry.
+- `conduitSchedule` (schedule, optional): Conduit IDs, trade sizes, fill limits, material, and route geometry.
+- `ductbankSchedule` (schedule, optional): Ductbank segments, conduit groups, geometry, and underground routing metadata.
+- `studyResults` (study-result, optional): Saved study results available for reports, cross-checks, and downstream studies.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
+- `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 
 **Outputs**
+- `settings.siteData` (setting): Flash density corrected in the strip above the inputs. Consumers: `lightningprotection.html`.
 - `studyResults.lightningProtection` (study-result): Saved lightning risk, recommended LPL, rolling-sphere sizing, and arrester MCOV. Consumers: `projectreport.html`.
 - `settings.studyApprovals` (setting): Engineer approval records written by the shared study approval panel. Consumers: `projectreport.html`.
 - `export-only` (export): Lightning protection assessment CSV exports. Consumers: `projectreport.html`.

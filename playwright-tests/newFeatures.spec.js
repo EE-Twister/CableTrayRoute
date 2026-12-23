@@ -264,11 +264,11 @@ test.describe('Ground Grid Analysis', () => {
   test('shows error for invalid inputs', async ({ page }) => {
     // Clear required field
     await page.fill('#soil-rho', '-10');
-    await page.click('button[type="submit"]');
+    await page.click('#ground-grid-form button[type="submit"]');
 
-    // Should show error message
-    const results = page.locator('#results');
-    await expect(results).toContainText(/Error|error/i);
+    // The message stands beside the field, and there is no result.
+    await expect(page.locator('#ground-grid-form')).toContainText('Soil resistivity must be more than 0');
+    await expect(page.locator('#results')).toBeEmpty();
   });
 
   test('surface layer inputs exist', async ({ page }) => {

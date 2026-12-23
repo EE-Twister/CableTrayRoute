@@ -223,6 +223,46 @@ const cases = {
     assert.match(text(page.byId('irr-answer')), /Touch voltage [\d,]+ V/);
     assert.deepEqual(page.problems, []);
   },
+
+  async lightning() {
+    const page = await open('lightningprotection', {
+      project: 'Plant',
+      before: store => {
+        store.updateSiteData({ flashDensityPerKm2Yr: 5 }, { from: 'Test' });
+        store.setOneLine({ activeSheet: 0, sheets: [{ name: 'One', components: [{ id: 'line', type: 'bus', label: 'BUS-1', connections: [] }] }] });
+        store.setEquipment([{ tag: 'BUS-1', voltage: '13.8 kV' }]);
+      },
+    });
+    await inMetric();
+    const run = async () => { page.byId('lp-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await page.wait(40); };
+    // The building the page opens with gets numbers and no verdict. The flash density is the site's.
+    assert.deepEqual([page.byId('ng-mode').value, page.byId('ng').value], ['direct', '5']);
+    assert.match(answer(page), /Example building This is the building the page opens with/);
+    assert.equal(page.byId('system-kv').value, '', 'no arrester for a line nobody entered');
+    // Ad = 2400 + 3 x 30 x 200 + pi x 90² = 45 847 m²; x 5 / 10⁶ = 0.229 a year, one every 4.4 years. 99.6% must be stopped.
+    page.type('height', '30');
+    page.type('air-terminal-height', '35');
+    assert.match(answer(page), /^✕ ?Risk target not met The layout passes\. The risk target is not met: 99\.6% of the strikes must be stopped, and class I stops 98%\./);
+    assert.match(answer(page), /About one strike every 4\.36 years/);
+    assert.equal(text(page.byId('lp-kpi-strikes')), 'Every 4.36 years');
+    // Tips just above the roof leave roof points open, and the answer follows without a run.
+    page.type('air-terminal-height', '30.01');
+    assert.match(answer(page), /^✕ ?Fails The layout leaves part of the roof open to a strike\..*tips are at least 10 in above/);
+    page.type('air-terminal-height', '20');
+    assert.match(answer(page), /tip height must be at least the structure height/);
+    await run();
+    assert.match(text(page.byId('air-terminal-height').closest('.field-row')), /tip height must be at least the structure height/);
+    assert.equal(page.byId('run-btn').disabled, false);
+    page.type('air-terminal-height', '35');
+    page.type('lp-line-place', 'line');
+    assert.equal(page.byId('system-kv').value, '13.8');
+    // An accepted rate above the expected one needs no terminals.
+    page.type('nc', '0.5');
+    assert.match(answer(page), /Below the accepted rate/);
+    await run();
+    assert.match(text(page.byId('results')), /Minimum MCOV8\.4 kV/, '1.05 x 13.8 / √3');
+    assert.deepEqual(page.problems, []);
+  },
 };
 
 if (process.argv[2] in cases) {

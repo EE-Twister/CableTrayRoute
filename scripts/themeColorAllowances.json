@@ -208,7 +208,7 @@
     "reason": "A drawing to scale or a picture of parts, on a sheet with its own background."
   },
   "src/pages/groundgrid.js": {
-    "count": 9,
+    "count": 5,
     "reason": "A fixed set of colors that tells zones, strings, devices or people apart."
   },
   "src/pages/hazareaclassification.js": {
@@ -288,7 +288,7 @@
     "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
   },
   "src/styles/groundgrid.css": {
-    "count": 7,
+    "count": 5,
     "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
   },
   "src/styles/homepage.css": {

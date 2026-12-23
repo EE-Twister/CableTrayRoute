@@ -4,11 +4,13 @@ import { registerStudyAnswers } from '../studyAnswers.mjs';
 import { describeBessHazard } from './bessHazardAnswer.mjs';
 import { describeGroundGrid } from './groundGridAnswer.mjs';
 import { describeHazArea } from './hazAreaAnswer.mjs';
+import { describeLightning } from './lightningAnswer.mjs';
 import { describeLighting } from './lightingAnswer.mjs';
 
 registerStudyAnswers({
   groundGrid: { describe: describeGroundGrid, page: 'groundgrid.html' },
   hazAreaClassification: { describe: describeHazArea, page: 'hazareaclassification.html' },
+  lightningProtection: { describe: describeLightning, page: 'lightningprotection.html' },
   lighting: { describe: describeLighting, page: 'lighting.html' },
   bessHazard: { describe: describeBessHazard, page: 'bessHazard.html' },
 });

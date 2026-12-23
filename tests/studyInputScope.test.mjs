@@ -29,6 +29,7 @@ const EXCEPTIONS = {
   transientStability: { projectMeta: 'only the project\'s name, in the snapshot kept at import' },
   voltageDropStudy: { oneLine: 'only to draw the path, with the names and symbols of what it passes' },
   hazAreaClassification: { equipment: 'only the tags and names offered to pick from; what is picked is then the study\'s own row' },
+  lightningProtection: Object.fromEntries(ALL_PARTS.map(part => [part, 'only what the line picker offers; the voltage it fills is then the study\'s own input'])),
   groundGrid: Object.fromEntries(ALL_PARTS.map(part => [part, 'only what the fault picker offers; what is picked is then a typed field, and this page keeps no result'])),
   harmonicScan: { oneLine: 'the panel scans the network typed in it' },
   cableThermalDetailed: Object.fromEntries(ALL_PARTS.map(part => [part, 'the panel runs on its own typed form; the page\'s other study reads the project'])),

@@ -1,9 +1,8 @@
-import { showModal } from './src/components/modal.js';
 import {
   runLightningProtection,
   LOCATION_FACTORS,
 } from './analysis/lightningProtection.mjs';
-import { getStudies, getStudyAssessments, captureStudyRunContext, hasNamedProjectContext } from './dataStore.mjs';
+import { getSiteData, getStudies, getStudyAssessments, captureStudyRunContext, hasNamedProjectContext } from './dataStore.mjs';
 import { saveShownStudy } from './src/saveShownStudy.mjs';
 import { isQuickCalculationOn } from './src/quickCalculation.mjs';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
@@ -12,7 +11,24 @@ import { escapeHtml } from './src/htmlUtils.mjs';
 import { csvCell } from './utils/csv.mjs';
 import { downloadLightningProtectionPdf } from './src/lightningProtectionPdf.js';
 import { studyLifecycleMetadataLines } from './analysis/studyExportMetadata.mjs';
+import { describeStudyAnswer } from './analysis/studyAnswers.mjs';
+import './analysis/answers/equipment.mjs';
+import { sayStrikes } from './analysis/answers/lightningAnswer.mjs';
+import { nothingChecked, tidyNumber } from './analysis/answerModel.mjs';
+import { renderAnswer } from './src/components/answerStrip.mjs';
+import { clearFieldMessages, showInputError } from './src/components/fieldMessage.js';
+import { mountSiteDataStrip } from './src/components/siteDataStrip.js';
+import { linkFieldsToProject } from './src/components/valueSourceTag.js';
+import { missingValue } from './analysis/valueRecord.mjs';
+import { readProjectValues } from './src/projectValues.js';
+import { readSiteValue } from './analysis/siteDataFields.mjs';
+import { siteFieldsFor } from './src/siteFieldMap.mjs';
+import { chooseUnits, onUnitsChange } from './src/units/unitLayer.mjs';
+import { getUnitSystem } from './units.js';
 
+/** Which field a message of the study is about. The first that fits. */
+const LP_FIELDS = [[/tip height/i, 'air-terminal-height'], [/structure height/i, 'height'], [/protected equipment/i, 'protected-height'], [/accepted|tolerable/i, 'nc'], [/diameter/i, 'diameter'], [/length and width/i, 'length'],
+  [/farthest/i, 'farthest-point-radius'], [/perimeter/i, 'footprint-perimeter'], [/setback/i, 'terminal-edge-setback'], [/rows and columns/i, 'terminal-rows'], [/footprint/i, 'structure-shape'], [/system voltage/i, 'system-kv']];
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
   initDarkMode();
@@ -50,7 +66,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const form       = document.getElementById('lp-form');
   const resultsDiv = document.getElementById('results');
-  const errorsDiv  = document.getElementById('calc-errors');
   const exportBtn  = document.getElementById('export-csv-btn');
   const exportBomBtn = document.getElementById('export-bom-btn');
   const exportPdfBtn = document.getElementById('export-pdf-btn');
@@ -67,12 +82,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const METERS_TO_FEET = 3.280839895;
   const SQUARE_METERS_TO_SQUARE_FEET = 10.763910417;
   const SQUARE_KILOMETERS_PER_SQUARE_MILE = 2.58998811;
-  let unitSystem = 'metric';
+  // The fields hold metres whatever is on screen (src/units/unitLayer.mjs). Only words and drawings follow this.
+  let unitSystem = getUnitSystem() === 'imperial' ? 'imperial' : 'metric';
   let liveAssessment = null;
+  /** The result under "Assessment details", saved or not, so that it can be exported and shown in the other unit. */
+  let shownResult = null;
+  /** True until somebody types, restores a study or takes a project value: the building is then the page's own example. */
+  let isExample = true;
+  const answerHost = document.getElementById('lp-answer');
 
   unitButtons.forEach(button => {
     button.addEventListener('click', () => {
-      setUnitSystem(button.dataset.lpUnit);
+      chooseUnits(button.dataset.lpUnit);
     });
   });
 
@@ -81,6 +102,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const direct = ngModeSel.value === 'direct';
     document.getElementById('row-td').hidden = direct;
     document.getElementById('row-ng').hidden = !direct;
+    document.getElementById('lp-site-place').hidden = !direct;
     updateLiveAssessment();
   }
   ngModeSel.addEventListener('change', syncNgMode);
@@ -139,20 +161,45 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   const saved = getStudies().lightningProtection;
+  const site = mountSiteDataStrip({ container: document.getElementById('lp-site-place'), fields: siteFieldsFor('lightningprotection.html') });
+  showUnits();
   if (saved && saved.inputs) {
+    isExample = false;
     restoreForm(saved.inputs);
+    site.restored();
+    shownResult = saved;
     renderResults(saved);
     exportBtn.hidden = false;
     setStudyStatus('saved');
   } else {
-    setUnitSystem('metric', { convertValues: false, update: false });
+    // A flash density entered for the site beats an estimate from thunderstorm days.
+    if (hasNamedProjectContext() && readSiteValue(getSiteData(), 'flashDensityPerKm2Yr').value !== null) ngModeSel.value = 'direct';
     syncStructureShape({ update: false });
     syncDesignStandard({ update: false });
     syncNgMode();
   }
 
-  form.addEventListener('input', updateLiveAssessment);
-  form.addEventListener('change', updateLiveAssessment);
+  // The arrester stands on a line that the One-Line may have.
+  const linePlace = document.getElementById('lp-line-place');
+  const linePlaces = readProjectValues().locationOptions();
+  document.getElementById('lp-line-place-row').hidden = !linePlaces.length;
+  linePlace.insertAdjacentHTML('beforeend', linePlaces.map(place => `<option value="${escapeHtml(place.value)}">${escapeHtml(place.label)}</option>`).join(''));
+  const lineVoltage = () => (linePlace.value
+    ? { record: readProjectValues().location(linePlace.value).voltageV, toField: volts => Number((volts / 1000).toPrecision(6)), unit: 'kV', whenMissing: 'blank' }
+    : { record: missingValue('V', 'Optional. Without a voltage no arrester is worked out.') });
+  const lineLink = linkFieldsToProject({ fields: { 'system-kv': lineVoltage() }, keep: saved?.inputs ? 'all' : [] });
+  linePlace.addEventListener('change', () => lineLink.update({ 'system-kv': lineVoltage() }, { force: true }));
+
+  onUnitsChange(() => {
+    unitSystem = getUnitSystem() === 'imperial' ? 'imperial' : 'metric';
+    showUnits();
+    refreshLive();
+    if (shownResult) renderResults(shownResult);
+  });
+
+  const edited = () => { isExample = false; updateLiveAssessment(); };
+  form.addEventListener('input', edited);
+  form.addEventListener('change', edited);
 
   form.addEventListener('submit', e => {
     e.preventDefault();
@@ -165,20 +212,18 @@ document.addEventListener('DOMContentLoaded', () => {
       result = runLightningProtection(readConfig());
       result.inputs._formState = { ngMode: ngModeSel.value, unitSystem };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to run the lightning study.';
-      errorsDiv.hidden = false;
-      errorsDiv.textContent = msg;
-      showModal('Input Error', `<p>${escapeHtml(msg)}</p>`, 'error');
+      const about = LP_FIELDS.find(([words]) => words.test(err?.message))?.[1] || (/flash density/i.test(err?.message) ? (ngModeSel.value === 'direct' ? 'ng' : 'td') : null);
+      showInputError(err, { title: 'Lightning study not run', form, field: about });
       runBtn.disabled = false;
       runBtn.textContent = 'Save Assessment';
       return;
     }
 
-    errorsDiv.hidden = true;
-    errorsDiv.textContent = '';
-
+    clearFieldMessages(form);
+    isExample = false;
     runBtn.disabled = false;
     runBtn.textContent = 'Save Assessment';
+    shownResult = result;
     renderResults(result);
     updateLiveVisual(result);
     exportBtn.hidden = false;
@@ -187,8 +232,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   exportBtn.addEventListener('click', () => {
-    const s = getStudies().lightningProtection;
-    if (s) download('lightning-protection.csv', resultToCsv(s), 'text/csv');
+    if (shownResult) download('lightning-protection.csv', resultToCsv(shownResult), 'text/csv');
   });
 
   exportBomBtn.addEventListener('click', () => {
@@ -216,10 +260,7 @@ document.addEventListener('DOMContentLoaded', () => {
       exportStatus.textContent = `Downloaded ${report.filename} (${report.pageCount} pages).`;
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unable to create the PDF report.';
-      errorsDiv.hidden = false;
-      errorsDiv.textContent = message;
-      exportStatus.textContent = 'PDF export failed. Review the input message and try again.';
-      showModal('PDF Export Error', `<p>${escapeHtml(message)}</p>`, 'error');
+      exportStatus.textContent = `The PDF was not made. ${message}`;
     } finally {
       exportPdfBtn.disabled = false;
       exportPdfBtn.textContent = originalLabel;
@@ -229,7 +270,6 @@ document.addEventListener('DOMContentLoaded', () => {
   function restoreForm(inputs) {
     if (!inputs) return;
     const set = (id, v) => { const el = document.getElementById(id); if (el && v != null) el.value = v; };
-    unitSystem = 'metric';
     set('structure-shape', inputs.structureShape || 'rectangle');
     set('design-standard', inputs.designStandard || 'iec-screening');
     set('protection-method', inputs.protectionMethod || 'single');
@@ -259,7 +299,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (inputs._formState && inputs._formState.ngMode) { ngModeSel.value = inputs._formState.ngMode; }
     if (ngModeSel.value === 'direct') set('ng', inputs.groundFlashDensity);
     else set('td', inputs.thunderstormDays);
-    setUnitSystem(inputs._formState?.unitSystem || 'metric', { convertValues: true, update: false });
     syncStructureShape({ update: false });
     syncDesignStandard({ update: false });
     syncProtectionMethod({ update: false });
@@ -269,96 +308,19 @@ document.addEventListener('DOMContentLoaded', () => {
   // -------------------------------------------------------------------------
   // Live visual rendering
   // -------------------------------------------------------------------------
-  function setUnitSystem(nextUnit, options = {}) {
-    const next = nextUnit === 'imperial' ? 'imperial' : 'metric';
-    const previous = unitSystem;
-    const shouldConvert = options.convertValues !== false && next !== previous;
-
-    if (shouldConvert) {
-      [
-        'length',
-        'width',
-        'diameter',
-        'height',
-        'footprint-perimeter',
-        'farthest-point-radius',
-        'terminal-edge-setback',
-        'air-terminal-height',
-        'protected-height',
-        'bom-roof-support-spacing',
-        'bom-down-support-spacing',
-        'bom-down-route-allowance',
-      ].forEach(id => {
-        const input = document.getElementById(id);
-        const current = parseFloat(input.value);
-        if (!Number.isFinite(current)) return;
-        const meters = previous === 'imperial' ? current / METERS_TO_FEET : current;
-        input.value = formatInputNumber(next === 'imperial' ? meters * METERS_TO_FEET : meters);
-      });
-
-      const densityInput = document.getElementById('ng');
-      const currentDensity = parseFloat(densityInput.value);
-      if (Number.isFinite(currentDensity)) {
-        const perSquareKilometer = previous === 'imperial'
-          ? currentDensity / SQUARE_KILOMETERS_PER_SQUARE_MILE
-          : currentDensity;
-        densityInput.value = formatInputNumber(next === 'imperial'
-          ? perSquareKilometer * SQUARE_KILOMETERS_PER_SQUARE_MILE
-          : perSquareKilometer);
-      }
-
-      const footprintAreaInput = document.getElementById('footprint-area');
-      const currentArea = parseFloat(footprintAreaInput.value);
-      if (Number.isFinite(currentArea)) {
-        const squareMeters = previous === 'imperial'
-          ? currentArea / SQUARE_METERS_TO_SQUARE_FEET
-          : currentArea;
-        footprintAreaInput.value = formatInputNumber(next === 'imperial'
-          ? squareMeters * SQUARE_METERS_TO_SQUARE_FEET
-          : squareMeters);
-      }
-    }
-
-    unitSystem = next;
+  function showUnits() {
     unitButtons.forEach(button => {
       const active = button.dataset.lpUnit === unitSystem;
       button.classList.toggle('is-active', active);
       button.setAttribute('aria-pressed', String(active));
     });
-
-    const lengthUnit = unitSystem === 'imperial' ? 'ft' : 'm';
-    document.querySelectorAll('[data-lp-length-unit]').forEach(element => {
-      element.textContent = lengthUnit;
-    });
-    document.querySelectorAll('[data-lp-area-unit]').forEach(element => {
-      element.textContent = unitSystem === 'imperial' ? 'ft²' : 'm²';
-    });
-    document.getElementById('lp-density-input-unit').textContent = unitSystem === 'imperial' ? '/mi²/yr' : '/km²/yr';
-    document.getElementById('lp-kpi-ng-unit').textContent = unitSystem === 'imperial'
-      ? 'ground strike points / mi² / year'
-      : 'ground strike points / km² / year';
-    document.getElementById('lp-unit-note').textContent = unitSystem === 'imperial'
-      ? 'Enter dimensions in feet and direct strike-point density per mi².'
-      : 'Enter dimensions in metres and direct strike-point density per km².';
-
-    if (options.update !== false) {
-      updateLiveAssessment();
-      const savedStudy = getStudies().lightningProtection;
-      if (savedStudy) renderResults(savedStudy);
-    }
+    document.getElementById('lp-kpi-ng-unit').textContent = `ground strike points / ${unitSystem === 'imperial' ? 'mi²' : 'km²'} / year`;
+    document.getElementById('lp-unit-note').textContent = `Dimensions are in ${unitSystem === 'imperial' ? 'feet' : 'metres'}. This is the same choice as Units in Settings.`;
   }
 
   function formatInputNumber(value) {
     if (!Number.isFinite(value)) return '';
-    return String(Number(value.toFixed(3)));
-  }
-
-  function lengthFromDisplay(value) {
-    return unitSystem === 'imperial' ? value / METERS_TO_FEET : value;
-  }
-
-  function densityFromDisplay(value) {
-    return unitSystem === 'imperial' ? value / SQUARE_KILOMETERS_PER_SQUARE_MILE : value;
+    return String(Number(value.toPrecision(6)));
   }
 
   function lengthForDisplay(value) {
@@ -381,10 +343,6 @@ document.addEventListener('DOMContentLoaded', () => {
     return unitSystem === 'imperial' ? value * SQUARE_METERS_TO_SQUARE_FEET : value;
   }
 
-  function areaFromDisplay(value) {
-    return unitSystem === 'imperial' ? value / SQUARE_METERS_TO_SQUARE_FEET : value;
-  }
-
   function densityForDisplay(value) {
     return unitSystem === 'imperial' ? value * SQUARE_KILOMETERS_PER_SQUARE_MILE : value;
   }
@@ -405,41 +363,45 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function readConfig() {
     const num = id => parseFloat(document.getElementById(id).value);
+    // The study would put a number of its own in these blanks, and nobody would see it.
+    if (!(num('nc') > 0)) throw new Error('Enter the accepted strike frequency, above 0.');
+    if (!Number.isFinite(num('air-terminal-height'))) throw new Error('Enter the tip height of the mast or the air terminals.');
+    if (!(num('protected-height') >= 0)) throw new Error('Enter the height of the protected equipment. For equipment on the ground enter 0.');
     const config = {
       designStandard: designStandardSel.value,
       autoTerminalLayout: autoLayoutInput.checked,
       structureShape: shapeSel.value,
-      height: lengthFromDisplay(num('height')),
+      height: num('height'),
       location: document.getElementById('location').value,
       tolerableFrequency: num('nc'),
-      airTerminalHeight: lengthFromDisplay(num('air-terminal-height')),
-      protectedHeight: lengthFromDisplay(num('protected-height')),
+      airTerminalHeight: num('air-terminal-height'),
+      protectedHeight: num('protected-height'),
       protectionMethod: methodSel.value,
       downConductorMaterial: document.getElementById('down-material').value,
     };
     if (methodSel.value === 'roof-array') {
       config.terminalRows = num('terminal-rows');
       config.terminalColumns = num('terminal-columns');
-      config.terminalEdgeSetback = lengthFromDisplay(num('terminal-edge-setback'));
+      config.terminalEdgeSetback = num('terminal-edge-setback');
       config.bomAssumptions = {
         conductorWastePercent: num('bom-waste-percent'),
-        roofSupportSpacingM: lengthFromDisplay(num('bom-roof-support-spacing')),
-        downConductorSupportSpacingM: lengthFromDisplay(num('bom-down-support-spacing')),
-        downConductorRouteAllowanceM: lengthFromDisplay(num('bom-down-route-allowance')),
+        roofSupportSpacingM: num('bom-roof-support-spacing'),
+        downConductorSupportSpacingM: num('bom-down-support-spacing'),
+        downConductorRouteAllowanceM: num('bom-down-route-allowance'),
         includePerimeterRing: document.getElementById('bom-include-perimeter-ring').checked,
       };
     }
     if (shapeSel.value === 'circle') {
-      config.diameter = lengthFromDisplay(num('diameter'));
+      config.diameter = num('diameter');
     } else if (shapeSel.value === 'custom') {
-      config.footprintArea = areaFromDisplay(num('footprint-area'));
-      config.footprintPerimeter = lengthFromDisplay(num('footprint-perimeter'));
-      config.farthestPointRadius = lengthFromDisplay(num('farthest-point-radius'));
+      config.footprintArea = num('footprint-area');
+      config.footprintPerimeter = num('footprint-perimeter');
+      config.farthestPointRadius = num('farthest-point-radius');
     } else {
-      config.length = lengthFromDisplay(num('length'));
-      config.width = lengthFromDisplay(num('width'));
+      config.length = num('length');
+      config.width = num('width');
     }
-    if (ngModeSel.value === 'direct') config.groundFlashDensity = densityFromDisplay(num('ng'));
+    if (ngModeSel.value === 'direct') config.groundFlashDensity = num('ng');
     else config.thunderstormDays = num('td');
 
     const kv = num('system-kv');
@@ -450,17 +412,39 @@ document.addEventListener('DOMContentLoaded', () => {
     return config;
   }
 
-  function updateLiveAssessment() {
+  /** The answer for the inputs on the page now. The example building gets its numbers, but no verdict. */
+  function showAnswer(result) {
+    const answer = describeStudyAnswer('lightningProtection', result);
+    const shown = isExample
+      ? { ...answer, status: 'info', label: 'Example building', headline: 'This is the building the page opens with. Enter yours to get an answer.', measures: answer.measures.map(measure => ({ ...measure, status: 'info' })) }
+      : answer;
+    renderAnswer(answerHost, shown, { onAction: goTo });
+  }
+
+  function goTo(action) {
+    const target = document.getElementById({ checks: 'lp-compliance-heading', guidance: 'lp-guidance-heading', drawing: 'lp-visual-heading', arrester: 'system-kv' }[action]);
+    if (!target) return;
+    if (action !== 'arrester') target.tabIndex = -1;
+    target.scrollIntoView({ block: 'center' });
+    target.focus({ preventScroll: true });
+  }
+
+  function refreshLive() {
     try {
-      const result = runLightningProtection(readConfig());
-      liveAssessment = result;
-      updateLiveVisual(result);
-      setStudyStatus('editing');
+      updateLiveVisual(runLightningProtection(readConfig()));
+      return true;
     } catch (err) {
       liveAssessment = null;
       exportBomBtn.disabled = true;
-      renderPreviewPlaceholder(err instanceof Error ? err.message : 'Complete the inputs to see the protection concept.');
+      const message = err instanceof Error ? err.message : 'Complete the inputs to see the protection concept.';
+      renderAnswer(answerHost, nothingChecked(message));
+      renderPreviewPlaceholder(message);
+      return false;
     }
+  }
+
+  function updateLiveAssessment() {
+    if (refreshLive()) setStudyStatus('editing');
   }
 
   function setStudyStatus(state) {
@@ -479,7 +463,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     studyStatus.innerHTML = `
       <span class="lp-status-icon" aria-hidden="true">↗</span>
-      <div><strong>Live design preview</strong><span>Preview changed. Save when the protection concept is ready.</span></div>`;
+      <div><strong>Live design preview</strong><span>The answer and the drawing follow what you type. Save when the design is ready.</span></div>`;
   }
 
   function renderPreviewPlaceholder(message) {
@@ -508,6 +492,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function updateLiveVisual(r) {
     if (!previewSvg) return;
     liveAssessment = r;
+    showAnswer(r);
     const f = (x, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : '—');
     const compact = x => Number.isFinite(x)
       ? new Intl.NumberFormat(undefined, { maximumFractionDigits: 1, notation: x >= 100000 ? 'compact' : 'standard' }).format(x)
@@ -522,10 +507,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('lp-kpi-ng').textContent = f(densityForDisplay(r.groundFlashDensity), 2);
     document.getElementById('lp-kpi-area').textContent = `${compact(areaForDisplay(r.collectionAreaM2))} ${areaUnit()}`;
-    document.getElementById('lp-kpi-strikes').textContent = r.expectedStrikesPerYear.toExponential(2);
-    document.getElementById('lp-kpi-return').textContent = Number.isFinite(returnYears)
-      ? `about one strike every ${returnYears >= 10 ? f(returnYears, 0) : f(returnYears, 1)} years`
-      : 'annual frequency';
+    document.getElementById('lp-kpi-strikes').textContent = returnYears > 1 ? `Every ${tidyNumber(returnYears >= 10 ? Math.round(returnYears) : returnYears)} years` : `${tidyNumber(r.expectedStrikesPerYear)} a year`;
+    document.getElementById('lp-kpi-return').textContent = returnYears > 1 ? `${tidyNumber(r.expectedStrikesPerYear)} strikes a year` : sayStrikes(r.expectedStrikesPerYear);
     document.getElementById('lp-kpi-lpl').textContent = levelText;
     document.getElementById('lp-kpi-lpl-note').textContent = r.lpl.required
       ? `${f(r.lpl.efficiency * 100, 1)}% protection efficiency needed`
@@ -539,9 +522,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (r.inputs.autoTerminalLayout && r.terminalArray) {
       document.getElementById('terminal-rows').value = r.terminalArray.rows;
       document.getElementById('terminal-columns').value = r.terminalArray.columns;
-      document.getElementById('terminal-edge-setback').value = formatInputNumber(
-        lengthForDisplay(r.terminalArray.edgeSetbackM),
-      );
+      document.getElementById('terminal-edge-setback').value = formatInputNumber(r.terminalArray.edgeSetbackM);
       document.getElementById('terminal-count-preview').textContent = `${r.terminalArray.terminals.length} terminals · auto`;
     }
     drawProtectionPreview(r);

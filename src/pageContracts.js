@@ -928,8 +928,9 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'lightningprotection.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Keraunic level or ground flash density, location factor, structure geometry, tolerable strike frequency, and optional system voltage/grounding.'],
-    projectInputs: [designBasis, approvals],
+    projectInputs: [siteData, oneLine, designBasis, approvals, ...optionalUnless(sharedValueInputs, [oneLine])],
     outputs: [
+      output('settings.siteData', 'setting', 'Flash density corrected in the strip above the inputs.', ['lightningprotection.html']),
       output('studyResults.lightningProtection', 'study-result', 'Saved lightning risk, recommended LPL, rolling-sphere sizing, and arrester MCOV.', ['projectreport.html']),
       studyApprovalOutput,
       exportOnly('Lightning protection assessment CSV exports.', ['projectreport.html'])

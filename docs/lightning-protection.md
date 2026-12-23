@@ -32,7 +32,7 @@ Circular, custom, irregular, multi-level, and obstructed roofs require a project
 ## Quick Start
 
 1. Navigate to **Studies → Grounding → Lightning & Surge Protection**.
-2. Choose **Metric** or **Imperial**. Existing entries are converted when the unit system changes.
+2. Choose **Metric** or **Imperial**. It is the same choice as Units in Settings, so the page opens in the units you already use.
 3. Prefer a mapped **ground strike-point density**. Use thunderstorm days only when direct density data is unavailable; that option uses a legacy keraunic estimate.
 4. Choose a rectangular, circular/cylindrical, or custom plan footprint. Enter its dimensions, or the custom plan area, perimeter, and farthest protected point from the mast.
 5. Choose a **single centered mast** or **roof air-terminal array**. For an array, enter the number of columns, rows, and edge setback. Array coverage requires a rectangular or circular footprint with known boundaries.
@@ -65,12 +65,25 @@ The page keeps the inputs and engineering meaning together:
 
 The plan and elevation geometry is scaled within each view, but it is not an installation drawing. Single-mast mode assumes a centered mast. Roof-array mode uses a regular coordinate grid on rectangular or circular boundaries. Custom mode remains a single-mast schematic because area and perimeter alone do not uniquely define a polygon. Final terminal coordinates, roof penetrations and obstructions, shield wires, bonding, grounding, separation distance, side-flash control, and construction details require project-specific engineering.
 
+## The answer
+
+The strip above the drawing follows what you type. It keeps two questions apart:
+
+- Does the layout protect the roof, and do the NFPA 780 and UL 96A design checks pass?
+- Does the protection class stop as large a share of the strikes as the accepted rate asks for? Class I stops 98%. If more is needed, the risk target is not met, even when the layout passes. Bonding and surge protection then have to lower the risk further.
+
+The building the page opens with is an example. It gets numbers but no verdict until you enter something.
+
+## Values from the project
+
+Flash density comes from Site data. When it is entered there, the page opens with the direct density instead of the estimate from thunderstorm days. With a named project, **Where does the line come in?** takes the arrester's system voltage from a place on the One-Line. Without a voltage no arrester is worked out.
+
 ## Unit Systems
 
 - **Metric** accepts lengths in metres and direct density in ground strike points/km²/year. Length and area results are shown in metres and square metres.
 - **Imperial** accepts lengths in feet and direct density in ground strike points/mi²/year. Length and area results are shown in feet and square feet.
 
-Changing units converts values already present in the fields; it does not change the physical design. The selected unit system is saved with the study and is used by the diagram, guidance, results, CSV export, and PDF report. Calculations use canonical SI units internally. IEC conductor areas remain in mm², with an in² equivalent shown in Imperial mode.
+Changing units converts values already present in the fields; it does not change the physical design. The chosen units are used by the diagram, guidance, results, CSV export, and PDF report. Calculations use canonical SI units internally. IEC conductor areas remain in mm², with an in² equivalent shown in Imperial mode.
 
 ## Direct-Strike Screening
 
