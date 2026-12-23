@@ -99,6 +99,21 @@
         </dl>
       </details>
       <!-- /page-help -->
+      <div id="raceway-answer" data-units-text="ft" aria-live="polite"></div>
+      <section id="raceway-plan" class="card raceway-plan" aria-labelledby="raceway-plan-title" hidden>
+        <h2 id="raceway-plan-title">Plan From The Coordinates</h2>
+        <p class="field-hint">Seen from above, with X to the right and Y to the top. Pick a raceway to go to its row.</p>
+        <div id="raceway-plan-picture" class="raceway-plan__picture" data-units-text="ft"></div>
+        <ul class="raceway-plan__key" aria-label="Key">
+          <li><span class="rw-key rw-key--tray" aria-hidden="true"></span>Tray</li>
+          <li><span class="rw-key rw-key--conduit" aria-hidden="true"></span>Conduit</li>
+          <li><span class="rw-key rw-key--ductbank" aria-hidden="true"></span>Ductbank</li>
+          <li><span class="rw-key rw-key--joint" aria-hidden="true"></span>Joins another</li>
+          <li><span class="rw-key rw-key--open" aria-hidden="true"></span>Open end</li>
+          <li><span class="rw-key rw-key--gap" aria-hidden="true">1</span>Gap, in the list below</li>
+        </ul>
+        <ul id="raceway-plan-findings" class="raceway-plan__findings" data-units-text="ft"></ul>
+      </section>
       <div id="schedule-summary" data-units-text="ft" class="study-chart" aria-live="polite"></div>
       <p id="cross-link-bar" class="cross-link-bar" role="status" aria-live="polite" hidden></p>
       <div id="raceway-toolbar-primary" class="raceway-action-bar loadlist-action-bar mb-1" role="toolbar" aria-label="Raceway schedule actions" data-no-print>

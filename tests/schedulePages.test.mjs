@@ -161,4 +161,40 @@ await runPageCases(import.meta.url, {
     assert.equal(text(byId('load-source-check')), '');
     assert.deepEqual(page.problems, []);
   },
+
+  async 'raceway schedule'() {
+    const page = await openOnSample({ html: 'racewayschedule.html', scripts: ['src/racewayschedule.js'], change: store => {
+      const trays = store.getTrays();
+      Object.assign(trays.find(tray => tray.tray_id === 'TR-PWR-103'), { start_z: '12', start_x: '162' });
+      store.setTrays(trays);
+    } });
+    const { byId, document, store } = page;
+    await page.wait(60);
+    const before = JSON.stringify([store.getTrays(), store.getConduits(), store.getDuctbanks()]);
+    assert.match(text(byId('raceway-answer')), /1 raceway end stops just short/);
+    const picture = byId('raceway-plan-picture');
+    assert.ok(picture.querySelectorAll('.rw-run').length >= 5);
+    assert.match(text(byId('raceway-plan-findings')), /TR-PWR-101 is 2 ft short of TR-PWR-103/);
+    byId('raceway-plan-findings').querySelector('button').click();
+    assert.match(document.activeElement.name, /_x$/, 'the button goes to the point in the table');
+    picture.querySelector('[data-plan-row="tray:1"]').dispatchEvent(new Event('click', { bubbles: true }));
+    assert.equal(JSON.stringify([store.getTrays(), store.getConduits(), store.getDuctbanks()]), before, 'looking changes nothing');
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'raceway schedule alone'() {
+    const page = await openAlone({ html: 'racewayschedule.html', scripts: ['src/racewayschedule.js'] });
+    const { byId, document } = page;
+    await page.wait(60);
+    assert.equal(byId('raceway-plan').hidden, true);
+    byId('add-tray-btn').click();
+    await page.wait(20);
+    const form = document.querySelector('.raceway-entry-form');
+    const put = (name, value) => { const field = form.elements[name]; field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })); };
+    Object.entries({ tray_id: 'T-1', start_x: '0', start_y: '0', start_z: '10', end_x: '30', end_y: '40' }).forEach(([name, value]) => put(name, value));
+    assert.match(text(form.querySelector('.raceway-typed-length')), /1 value to go/);
+    put('end_z', '10');
+    assert.match(text(form.querySelector('.raceway-typed-length')), /This run is 50 ft long/);
+    assert.deepEqual(page.problems, []);
+  },
 });

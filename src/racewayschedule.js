@@ -49,6 +49,7 @@ import { createImportMergeOptions, describeImportPreview, showImportPreview } fr
 import { askBeforeLosingRows, openPracticeProject } from "./replaceWorkPrompt.js";
 import { projectRacewayCounts } from "./projectRacewayCounts.js";
 import { reviewRacewayDeletion } from "./components/racewayDeletionReview.js";
+import { mountRacewayPlan, showTypedLength } from "./racewayPlanPanel.js";
 import { createRacewayNameSync } from "./raceway-schedule/racewayNameSync.mjs";
 import { describeConduitListImport, planConduitListImport } from "./importers/conduitListImport.mjs";
 import { hasUnreadableSlotGroups } from "../analysis/cableGroups.mjs";
@@ -1801,8 +1802,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  const racewayPlan = mountRacewayPlan({
+    readTables: getRacewaySnapshot,
+    openRow(table, row, col){
+      // The points are not in every view of the tables.
+      if(!['geometry','bim','full'].includes(activeRacewayViewPreset)) applyRacewayViewPreset('geometry', { persist: false });
+      focusIssue({ table, row, col });
+    }
+  });
+
   updateRacewayExperience = () => {
     if(!racewayTablesRef) return;
+    racewayPlan.refresh();
     updateRacewaySummary();
     applyRacewayQuickFilter();
     applyRacewayViewPreset(activeRacewayViewPreset, { persist: false });
@@ -1851,6 +1862,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     form.className = 'raceway-entry-form load-entry-grid';
     fields.forEach(field => form.appendChild(modalField(field)));
     body.appendChild(form);
+    showTypedLength(form);
     return form;
   }
 
@@ -2457,10 +2469,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     if(!issue) return;
     let row, el;
     if(issue.table==='tray'){
-      row=document.querySelector(`#trayTable tbody tr:nth-child(${issue.row+1})`);
+      row=document.querySelectorAll('#trayTable tbody tr')[issue.row];
       el=row?row.querySelector(`[name="${issue.col}"]`):null;
     }else if(issue.table==='conduit'){
-      row=document.querySelector(`#conduitTable tbody tr:nth-child(${issue.row+1})`);
+      row=document.querySelectorAll('#conduitTable tbody tr')[issue.row];
       el=row?row.querySelector(`[name="${issue.col}"]`):null;
     }else if(issue.table==='ductbank'){
       const rows=getDuctbankRows();

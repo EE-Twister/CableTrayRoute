@@ -85,3 +85,36 @@ body.dark-mode .job-tile img { filter: invert(0.92); }
 .source-check { margin: 0.6rem 0; padding: 0.6rem 0.8rem; border-radius: var(--radius-sm); background: var(--warning-bg); color: var(--warning-text); }
 .source-check ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
 .source-check .btn { margin: 0.15rem 0.3rem; }
+
+/* ---- Raceway Schedule: the plan from the coordinates ---- */
+.raceway-plan { margin: 1rem 0; }
+.raceway-plan h2 { margin: 0 0 0.25rem; font-size: 1.05rem; }
+.raceway-plan__picture { width: 100%; }
+.rw-run { cursor: pointer; }
+.rw-run__touch { fill: none; stroke: transparent; stroke-width: 18px; pointer-events: stroke; }
+.rw-run__line { fill: none; stroke: var(--rw-color); stroke-width: 5px; stroke-linecap: butt; stroke-linejoin: round; }
+.rw-run--tray, .rw-key--tray { --rw-color: var(--chart-1); }
+.rw-run--conduit, .rw-key--conduit { --rw-color: var(--chart-2); }
+.rw-run--ductbank, .rw-key--ductbank { --rw-color: var(--chart-3); }
+.rw-run--conduit .rw-run__line { stroke-width: 3px; }
+.rw-run--ductbank .rw-run__line { stroke-width: 7px; stroke-dasharray: 12 4; }
+.rw-riser { fill: none; stroke: var(--rw-color); stroke-width: 2px; }
+.rw-run:hover .rw-run__line, .rw-run:focus-visible .rw-run__line { stroke: var(--color-accent-strong); stroke-width: 8px; }
+.rw-run:focus-visible { outline: 3px solid var(--focus-ring-color); outline-offset: 2px; }
+.rw-joint { fill: var(--color-text); }
+.rw-open { fill: var(--color-surface-strong); stroke: var(--color-text); stroke-width: 1.75px; }
+.rw-gap__line { stroke: var(--color-error); stroke-width: 2px; stroke-dasharray: 3 3; }
+.rw-gap__ring { fill: none; stroke: var(--color-error); stroke-width: 1.75px; }
+.rw-gap__disc { fill: var(--color-surface-strong); stroke: var(--color-error); stroke-width: 2.5px; }
+.raceway-plan__key { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin: 0.5rem 0 0; padding: 0; list-style: none; font-size: 0.85rem; color: var(--color-text); }
+.raceway-plan__key li { display: flex; gap: 0.35rem; align-items: center; }
+.rw-key { display: inline-block; box-sizing: border-box; width: 1.4rem; height: 0; border-top: 5px solid var(--rw-color); }
+.rw-key--conduit { border-top-width: 3px; }
+.rw-key--ductbank { border-top: 6px dashed var(--rw-color); }
+.rw-key--joint, .rw-key--open { width: 0.6rem; height: 0.6rem; border: 2px solid var(--color-text); border-radius: 50%; background: var(--color-text); }
+.rw-key--open { background: var(--color-surface-strong); }
+.rw-key--gap, .rw-finding__mark { display: inline-grid; place-items: center; flex: none; width: 1.25rem; height: 1.25rem; border: 2px solid var(--color-error); border-radius: 50%; font-size: 0.72rem; font-weight: 700; color: var(--color-text); }
+.raceway-plan__findings { display: grid; gap: 0.35rem; margin: 0.6rem 0 0; padding: 0; list-style: none; }
+.raceway-plan__findings:empty { display: none; }
+.raceway-plan__findings li { display: flex; flex-wrap: wrap; gap: 0.3rem 0.5rem; align-items: center; color: var(--color-text); }
+.raceway-typed-length { grid-column: 1 / -1; margin: 0; }
