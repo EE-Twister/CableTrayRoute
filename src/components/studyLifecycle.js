@@ -84,7 +84,8 @@ function ensureBanner() {
   banner.setAttribute('role', 'status');
   banner.setAttribute('aria-live', 'polite');
   const main = mainElement();
-  const anchor = main?.querySelector(':scope > .page-header')
+  const anchor = document.getElementById('study-cases')
+    || main?.querySelector(':scope > .page-header')
     || main?.querySelector('h1')?.closest('header')
     || main?.querySelector('h1');
   if (anchor) anchor.insertAdjacentElement('afterend', banner);
@@ -346,6 +347,27 @@ const studiesWithHiddenResult = route => new Set(outdatedInputHosts().flatMap(ho
 
 /** Whether an input was changed after a result of this page was worked out. */
 export const haveStudyInputsChanged = () => lifecycleState.dirty || outdatedInputHosts().length > 0;
+
+/** The studies of this page whose result belongs to earlier inputs. @returns {string[]} */
+export function listChangedStudies() {
+  const { route, dirtyByStudyKey } = lifecycleState;
+  if (!route) return [];
+  const hidden = studiesWithHiddenResult(route);
+  return route.resultKeys.filter(studyKey => dirtyByStudyKey[studyKey] === true || hidden.has(studyKey));
+}
+
+/** Say that these studies' inputs were changed after their result, as typing in the form does. */
+export function markStudyInputsChanged(studyKeys) {
+  const { route } = lifecycleState;
+  studyKeys.forEach(studyKey => {
+    const scope = route?.inputScopes.find(item => item.resultKeys.includes(studyKey));
+    const selectors = scope?.selectors || (route?.formIds.length ? route.formIds.map(id => `#${id}`) : ['main']);
+    const fields = selectors.flatMap(selector => [...document.querySelectorAll(selector)])
+      .flatMap(host => (host.matches('input,select,textarea') ? [host] : [...host.querySelectorAll('input,select,textarea')]));
+    fields.find(field => (route ? isPageInput(field) : !field.disabled && !field.closest('[data-study-lifecycle-ignore],.study-review-panel')))
+      ?.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
 
 // A form that is cleared changes its inputs without an input event.
 const isClearedStudyForm = event => event.type === 'reset' && mainElement()?.contains(event.target)

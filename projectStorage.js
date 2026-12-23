@@ -4,6 +4,7 @@ import { browserStorage } from './src/storage/browserStorage.mjs';
 import { repairMojibakeDeep } from './src/textEncoding.js';
 import { COMPACT_SYNTHESIS_KEYS, isCompactSynthesisKey, isDeviceEvidenceEnvelope, packProjectDeviceEvidence, unpackDeviceEvidence, unpackProjectDeviceEvidence } from './utils/designSynthesisDeviceEvidenceCodec.mjs';
 import { isProjectSettingKey, isProjectStorageKey, sanitizeProjectSettings } from './src/projectSettingKeys.js';
+import { migrateStudyCases } from './src/studyCases.mjs';
 import { normalizeStudyResultsArcFlashUnits } from './analysis/arcFlashResultUnits.mjs';
 import { withMigratedSiteData } from './analysis/siteData.mjs';
 import { normalizeCableOperatingVoltage } from './analysis/cableOperatingVoltage.mjs';
@@ -295,6 +296,7 @@ function migrateSettingsPayload(settings = {}) {
   if (legacyStudies && typeof legacyStudies === 'object' && !Array.isArray(legacyStudies)) {
     next.studies = normalizeStudyResultsArcFlashUnits(legacyStudies);
   }
+  if (next.studyCases !== undefined) next.studyCases = migrateStudyCases(next.studyCases);
   return next;
 }
 

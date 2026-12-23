@@ -5,6 +5,7 @@
  * once, and ignored when it is old or for another page or project.
  */
 import { readProjectSessionValue, removeProjectSessionValue, writeProjectSessionValue } from '../projectStorage.js';
+import { readRowCounts, writeRowCounts } from './pageInputRows.mjs';
 
 const CARRY_KEY = 'ctrCarriedPageInputs';
 export const CARRY_MAX_AGE_MS = 5 * 60 * 1000;
@@ -17,7 +18,7 @@ const CHOICE_BUTTONS = '[data-carried-choice]';
 const SKIPPED_TYPES = new Set(['file', 'password', 'hidden', 'button', 'submit', 'reset', 'image', 'search']);
 const CHECKED_TYPES = new Set(['checkbox', 'radio']);
 
-/** @typedef {{key: string, value: string|boolean}} CarriedField */
+/** @typedef {{key: string, value: string|boolean, linked?: boolean}} CarriedField `linked`: the page took it from the project, nobody typed it. */
 /** @typedef {{page: string, project: string, savedAt: number, fields: CarriedField[], studyKeys: string[]}} CarriedInputs */
 
 /** The page's fields by id, or by their place among the ones like them in rows the user added. */
@@ -27,13 +28,18 @@ function fieldsByKey(root) {
   const fields = new Map();
   [...root.querySelectorAll(FIELDS)].forEach(field => {
     if (SKIPPED_TYPES.has(field.type) || field.closest(NOT_STUDY_INPUTS)) return;
-    const kind = field.id ? `#${field.id}` : `${field.tagName}|${field.name || ''}|${field.className || ''}|${field.type === 'radio' ? field.value : ''}`;
+    // A row of a project record, such as a motor, is known by that record, not by its place in the table.
+    const record = field.dataset?.id || field.closest('[data-id]')?.dataset.id;
+    const kind = field.id ? `#${field.id}` : `${record ? `${record}|` : ''}${field.tagName}|${field.name || ''}|${field.className || ''}|${field.type === 'radio' ? field.value : ''}`;
     const place = counts.get(kind) || 0;
     counts.set(kind, place + 1);
     fields.set(`${kind}|${place}`, field);
   });
   return fields;
 }
+
+/** The page's field a carried value belongs to, or null. */
+export const findPageField = (root, key) => fieldsByKey(root).get(key) || null;
 
 const readField = field => (CHECKED_TYPES.has(field.type) ? field.checked === true : field.value);
 const canHold = (field, value) => field.tagName !== 'SELECT' || [...field.options].some(option => option.value === value);
@@ -43,13 +49,20 @@ function writeField(field, value) {
   else field.value = value;
 }
 
+// Set by src/components/projectInputBinding.js. A field the user changed reads "override".
+const isLinked = field => field.dataset?.projectInputState === 'linked';
+
 const isPressed = button => button.getAttribute('aria-pressed') === 'true';
 
 /** @returns {CarriedField[]} */
 export function readPageInputs(root) {
   const choices = [...root.querySelectorAll(CHOICE_BUTTONS)].filter(isPressed)
     .map(button => ({ key: `choice|${button.dataset.carriedChoice}`, value: true }));
-  return [...choices, ...[...fieldsByKey(root)].map(([key, field]) => ({ key, value: readField(field) }))];
+  return [
+    ...choices,
+    ...readRowCounts(root),
+    ...[...fieldsByKey(root)].map(([key, field]) => ({ key, value: readField(field), ...(isLinked(field) ? { linked: true } : {}) }))
+  ];
 }
 
 /** Leave out rows the page now has more or fewer of: their places no longer match. */
@@ -61,8 +74,9 @@ function matchingFields(root, saved) {
   const then = count(saved.map(entry => entry.key));
   return saved
     .filter(({ key }) => fields.has(key) && now.get(kindOf(key)) === then.get(kindOf(key)))
-    .map(({ key, value }) => ({ field: fields.get(key), value }))
-    .filter(({ field, value }) => canHold(field, value));
+    .map(({ key, value, linked }) => ({ field: fields.get(key), value, linked }))
+    // A value the page takes from the project shows what the project holds now.
+    .filter(({ field, value, linked }) => canHold(field, value) && !(linked && isLinked(field)));
 }
 
 /**
@@ -77,6 +91,7 @@ export function writePageInputs(root, saved) {
   [...root.querySelectorAll(CHOICE_BUTTONS)]
     .filter(button => pressed.has(`choice|${button.dataset.carriedChoice}`) && !isPressed(button))
     .forEach(button => button.click());
+  writeRowCounts(root, saved);
   matchingFields(root, saved).forEach(({ field, value }) => {
     if (readField(field) === value) return;
     writeField(field, value);

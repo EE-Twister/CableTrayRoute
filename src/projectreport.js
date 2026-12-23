@@ -34,24 +34,14 @@ import { countPullsWithoutWeightCorrection } from '../analysis/pullCards.mjs';
 import { buildRacewayAssurance } from '../analysis/racewayAssurance.mjs';
 import { buildPullConstructabilityAssurance } from '../analysis/pullConstructability.mjs';
 import { COST_ESTIMATE_CALCULATION_REVISION, assessSavedRouteCostArtifact } from '../analysis/routeCostAssurance.mjs';
-import { buildSupplementalStudySections } from '../analysis/reportSupplementalSections.mjs';
-import { buildStructuralSections } from '../analysis/reportStructuralSections.mjs';
 import { buildWorkflowCoreDiagnostics } from '../analysis/projectWorkflowCore.mjs';
 import { DRC_RULE_STATUS_TEXT } from '../analysis/designRuleCoverage.mjs';
 import { runProjectDesignRules } from '../analysis/projectDesignRules.mjs';
 import { generateProjectReport, constructionWorkbookSheets } from '../analysis/projectReport.mjs';
-import {
-  renderPackageHTML,
-  buildArcFlashSection,
-  buildShortCircuitSection,
-  buildLoadFlowSection,
-  buildHarmonicsSection,
-  buildMotorStartSection,
-  buildVoltageDropSection,
-  buildReliabilitySection,
-  buildAdvancedStudySections,
-  buildDRCSection,
-} from '../analysis/projectReport.mjs';
+import { buildDRCSection } from '../analysis/projectReport.mjs';
+import { addCasesToSections, buildStudyCasesSection, buildStudySections, otherCasesSheet, renderPackageWithCases } from '../analysis/studyCaseReport.mjs';
+import { buildStudyCaseRows } from '../analysis/studyCaseView.mjs';
+import { getStudiesForReport } from './studyCaseStore.mjs';
 import {
   SECTION_REGISTRY,
   PRESET_CONFIGS,
@@ -309,6 +299,7 @@ function escAttr(s) {
 // ---------------------------------------------------------------------------
 
 function loadProjectData() {
+  const studiesWithCases = getStudiesForReport();
   const cables = getCables();
   const trays = getTrays();
   const conduits = getEveryConduit();
@@ -334,6 +325,8 @@ function loadProjectData() {
     studies:   getStudies(),
     studyProvenance: getStudyProvenance(),
     studyAssessments: getStudyAssessments(),
+    studiesWithCases,
+    studyCaseRows: buildStudyCaseRows(studiesWithCases),
     approvals: getStudyApprovals(),
     designBasis: getDesignBasis(),
     designGateApprovals: getDesignGateApprovals(),
@@ -635,6 +628,7 @@ function availableSectionInputs(projectData) {
     drcResults: projectData.drcResults,
     drcSummary: projectData.drcRun?.summary || null,
     siteData: getSiteData(),
+    studyCaseRows: projectData.studyCaseRows,
   };
 }
 
@@ -651,20 +645,13 @@ function assemblePackage(config, projectData) {
     oneLine: projectData.oneLine || null,
   };
 
+  const sectionOptions = { ...studyOptions, siteData: getSiteData() };
   // Build per-section data for study and DRC sections
   const sectionData = {
-    arcFlash:     buildArcFlashSection(studies, approvals, studyOptions),
-    shortCircuit: buildShortCircuitSection(studies, approvals, studyOptions),
-    loadFlow:     buildLoadFlowSection(studies, approvals, studyOptions),
-    harmonics:    buildHarmonicsSection(studies, approvals, studyOptions),
-    motorStart:   buildMotorStartSection(studies, approvals, studyOptions),
-    voltageDrop:  buildVoltageDropSection(studies, approvals, studyOptions),
-    reliability:  buildReliabilitySection(studies, approvals, studyOptions),
     drc:          buildDRCSection(drcResults, projectData.drcRun),
     ...constructionSectionData(projectData),
-    ...buildAdvancedStudySections(studies, approvals, studyOptions),
-    ...buildSupplementalStudySections(studies, approvals, studyOptions),
-    ...buildStructuralSections(studies, approvals, { ...studyOptions, siteData: getSiteData() }),
+    ...addCasesToSections(buildStudySections(studies, approvals, sectionOptions), projectData.studiesWithCases || [], sectionOptions),
+    ...(projectData.studyCaseRows?.length ? { studyCases: buildStudyCasesSection(projectData.studyCaseRows) } : {}),
   };
 
   return buildReportPackage({
@@ -846,6 +833,8 @@ function exportXLSX(pkg, baseReport) {
     if (!rows.length) continue;
     const aoa = [headers, ...rows.map(r => headers.map(h => xlsxCell(r[h])))];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), sheetName);
+    const others = otherCasesSheet(sec, headers, sheetName, rowKey);
+    if (others) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(others.aoa.map(row => row.map(xlsxCell))), others.sheetName);
   }
 
   if (sections.reliability?.cutSets?.length) {
@@ -905,7 +894,7 @@ function exportXLSX(pkg, baseReport) {
 // ---------------------------------------------------------------------------
 
 function exportHTML(pkg, baseReport) {
-  const html = renderPackageHTML(pkg, baseReport);
+  const html = renderPackageWithCases(pkg, baseReport);
   if (!html) {
     setStatus('Generate the preview first.', 'warn');
     return;
@@ -1113,6 +1102,8 @@ function loadProjectDataWithPackage() {
     studies:   snap.studies   || {},
     studyProvenance: snap.studyProvenance || {},
     studyAssessments: snap.studyAssessments || {},
+    // Written down as they stood when the package was released.
+    studyCaseRows: Array.isArray(snap.studyCaseRows) ? snap.studyCaseRows : [],
     approvals: snap.approvals || {},
     designBasis: snap.designBasis || getDesignBasis(),
     designGateApprovals: snap.designGateApprovals || getDesignGateApprovals(),
@@ -1299,7 +1290,7 @@ function generatePreview() {
     lastPkg        = pkg;
     lastBaseReport = baseReport;
 
-    const html = renderPackageHTML(pkg, baseReport);
+    const html = renderPackageWithCases(pkg, baseReport);
     if (previewEl) {
       previewEl.innerHTML = html || '<p class="field-hint">No sections selected.</p>';
       previewEl.tabIndex = -1;

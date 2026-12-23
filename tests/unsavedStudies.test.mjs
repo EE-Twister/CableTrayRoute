@@ -291,7 +291,7 @@ describe('typed inputs carried over the reload', () => {
     tagName, id: '', name: '', className: '', type: 'text', value: '', checked: false, heard: [], closest: () => null,
     dispatchEvent(event) { this.heard.push(event.type); this.onevent?.(event); }, ...properties
   });
-  const form = (fields, buttons = []) => ({ querySelectorAll: selector => (selector.startsWith('input') ? fields : buttons) });
+  const form = (fields, buttons = []) => ({ querySelector: () => null, querySelectorAll: selector => (selector.startsWith('input') ? fields : buttons) });
 
   it('tell the page about each value that differs, and win over what the page then fills in', () => {
     const build = () => {

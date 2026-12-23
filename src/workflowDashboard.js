@@ -21,6 +21,9 @@ import {
   getProcurementRegister,
 } from '../dataStore.mjs';
 import { conduitsOutsideDuctbanks } from '../analysis/projectConduits.mjs';
+import { buildStudyCaseRows } from '../analysis/studyCaseView.mjs';
+import { countDashboardStudies, listDashboardStudies } from './dashboardStudies.mjs';
+import { getStudiesForReport } from './studyCaseStore.mjs';
 import { buildLifecyclePackage, summarizePackage } from '../analysis/lifecyclePackage.mjs';
 import { extractTrayFillRecs, runDesignCoach } from '../analysis/designCoach.mjs';
 import { evaluateEquipment, summariseEvaluation } from '../analysis/equipmentEvaluation.mjs';
@@ -44,36 +47,10 @@ async function ensureReferencedProtectiveDevices() {
   return protectiveDevices;
 }
 
-// Studies tracked in the dashboard with their storage keys, named as in the menu
-const STUDY_DEFINITIONS = [
+// Studies listed beside the pages that hold cases (src/dashboardStudies.mjs), named as in the menu
+const OTHER_STUDIES = [
   { key: 'demandSchedule', href: 'demandschedule.html' },
-  { key: 'arcFlash', href: 'arcFlash.html' },
-  { key: 'shortCircuit', href: 'shortCircuit.html' },
-  { key: 'loadFlow', href: 'loadFlow.html' },
-  { key: 'harmonics', href: 'harmonics.html' },
-  { key: 'voltageFlicker', href: 'voltageflicker.html' },
-  { key: 'motorStart', href: 'motorStart.html' },
-  { key: 'heatTraceSizing', href: 'heattracesizing.html' },
-  { key: 'busDuctSizing', href: 'busdust.html' },
-  { key: 'sustainabilityFootprint', href: 'sustainability.html' },
-  { key: 'dissimilarMetals', href: 'dissimilarmetals.html' },
-  { key: 'bessHazard', href: 'bessHazard.html' },
-  { key: 'reliability', href: 'reliability.html' },
-  { key: 'contingency', href: 'contingency.html' },
-  { key: 'insulationCoordination', href: 'insulationcoordination.html' },
-  { key: 'cableThermalEnvironment', href: 'cablethermalenv.html' },
-  { key: 'optimalPowerFlow', href: 'optimalpowerflow.html' },
-  { key: 'probabilisticLoadFlow', href: 'probabilisticloadflow.html' },
-  { key: 'sagTension', href: 'sagtension.html' },
-  { key: 'lightningProtection', href: 'lightningprotection.html' },
-  { key: 'substationLayout', href: 'substationlayout.html' },
-  { key: 'lighting', href: 'lighting.html' },
-  { key: 'supportSpan', href: 'supportspan.html' },
-  { key: 'windLoad', href: 'windload.html' },
-  { key: 'seismicBracing', href: 'seismicBracing.html' },
-  { key: 'structuralCombinations', href: 'structuralcombinations.html' },
   { key: 'trustCenter', href: 'trustcenter.html' },
-  { key: 'cyberCompliance', href: 'cybercompliance.html' },
 ].map(study => ({ ...study, label: pageLabel(study.href) }));
 const DASHBOARD_FOCUS_KEY = 'workflowDashboardFocus';
 
@@ -127,13 +104,6 @@ function statusBadge({ complete, label, hint, extraClass = '' }) {
   return span;
 }
 
-function studyHasResults(studyResult) {
-  if (!studyResult) return false;
-  if (Array.isArray(studyResult)) return studyResult.length > 0;
-  if (typeof studyResult === 'object') return Object.keys(studyResult).length > 0;
-  return true;
-}
-
 function getWorkflowMetrics() {
   const diagnostics = buildWorkflowCoreDiagnostics(readWorkflowProject());
   const statusByKey = new Map(diagnostics.workflowSteps.map(status => [status.key, status]));
@@ -155,9 +125,21 @@ function getTrayViolationsCount() {
   return extractTrayFillRecs(getTrays(), getCables() || []).length;
 }
 
-function getStudiesCompletedCount() {
+function readDashboardStudies() {
   const studies = getStudies();
-  return STUDY_DEFINITIONS.filter(({ key }) => studyHasResults(studies[key])).length;
+  const assessments = getStudyAssessments();
+  return listDashboardStudies(OTHER_STUDIES.map(study => ({ ...study, result: studies[study.key], assessment: assessments[study.key] })));
+}
+
+function studiesKpi() {
+  const { total, run, needAttention } = countDashboardStudies(readDashboardStudies());
+  return {
+    label: 'Studies run',
+    value: run,
+    helper: `${run} of ${total} studies have a saved result.${needAttention ? ` ${needAttention} need another look, because a result or one of its cases is not current.` : ''}`,
+    href: '#studies-summary',
+    warn: needAttention > 0,
+  };
 }
 
 /** Cards for checks that may not have run: `value` and `helper` say so, and `na` draws the card in grey. */
@@ -552,12 +534,7 @@ function renderKpiStrip(container) {
       href: '#workflow-progress-text',
     },
     trayFillKpi(diagnostics.trayFill, trayViolations),
-    {
-      label: 'Studies completed',
-      value: diagnostics.health.studies,
-      helper: `${diagnostics.health.studies} saved study result set(s).`,
-      href: 'demandschedule.html',
-    },
+    studiesKpi(),
     coachKpi(),
     designRuleKpi(diagnostics.designRules),
     equipmentKpi(),
@@ -1310,15 +1287,10 @@ function renderWorkflowCoreDiagnostics() {
 }
 
 /** A saved study is "Run" only while its result still matches the project. */
-function studyState(result, assessment) {
-  if (!studyHasResults(result)) return { text: 'Not run', icon: '•', variant: 'neutral', detail: 'No saved result.' };
-  if (assessment?.eligible) return { current: true, text: 'Run', icon: '✓', variant: 'success', detail: 'Results saved and current.' };
-  const changes = describeStudyChanges(assessment || { present: true });
-  const why = [...changes.first, changes.moreText].filter(Boolean).join(' ');
-  return { text: changes.headline, icon: '⚠', variant: 'warning', why, detail: `${why} Run it again.` };
-}
-
-function studyBadge({ current, text, icon, variant, detail }) {
+function studyBadge({ key, text: stateText, icon, detail }) {
+  const current = key === 'current';
+  const text = current ? 'Run' : stateText;
+  const variant = current ? 'success' : key === 'none' ? 'neutral' : 'warning';
   const span = document.createElement('span');
   span.className = `dash-badge dash-badge--${variant}${current ? ' dash-badge--run' : ''}`;
   span.setAttribute('role', 'status');
@@ -1331,19 +1303,14 @@ function studyBadge({ current, text, icon, variant, detail }) {
 function renderStudiesSummary(container) {
   if (!container) return;
 
-  const studies = getStudies();
-  const assessments = getStudyAssessments();
-
   container.innerHTML = '';
   const list = document.createElement('ul');
   list.className = 'dash-study-list';
   list.setAttribute('role', 'list');
 
-  STUDY_DEFINITIONS.forEach(({ key, label, href }) => {
-    const state = studyState(studies[key], assessments[key]);
-
+  readDashboardStudies().forEach(({ label, href, state, summary }) => {
     const li = document.createElement('li');
-    li.className = 'dash-study-item' + (state.current ? ' dash-study-item--run' : '');
+    li.className = 'dash-study-item' + (state.key === 'current' ? ' dash-study-item--run' : '');
 
     const linkEl = document.createElement('a');
     linkEl.href = href;
@@ -1353,6 +1320,12 @@ function renderStudiesSummary(container) {
     const statusEl = studyBadge(state);
 
     li.appendChild(linkEl);
+    if (summary) {
+      const casesEl = document.createElement('span');
+      casesEl.className = 'dash-study-status dash-study-cases';
+      casesEl.textContent = summary;
+      li.appendChild(casesEl);
+    }
     li.appendChild(statusEl);
     if (state.why) {
       const why = document.createElement('p');
@@ -1478,6 +1451,7 @@ function initReleasePackageForm() {
       ductbanks: getDuctbanks(),
       equipment: getEquipment(),
       studies:   getStudies(),
+      studyCaseRows: buildStudyCaseRows(getStudiesForReport()),
       approvals: getStudyApprovals(),
       designBasis: getDesignBasis(),
       designGateApprovals: getDesignGateApprovals(),

@@ -25,7 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Restore previous results
   const saved = getStudies().differentialProtection;
   if (saved) {
-    restoreForm(saved.inputs, saved.zoneType);
+    restoreForm({ ...saved.inputs, systemLabel: saved.systemLabel ?? saved.inputs?.systemLabel }, saved.zoneType);
     renderResults(saved);
   }
 

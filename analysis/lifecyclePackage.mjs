@@ -97,6 +97,7 @@ export function summarizePackage(projectData = {}) {
  *     ductbanks: any[],
  *     equipment: any[],
  *     studies: object,
+ *     studyCaseRows: any[],
  *     approvals: object,
  *     designBasis: object|null,
  *     designGateApprovals: object,
@@ -132,6 +133,7 @@ export function summarizePackage(projectData = {}) {
  *   ductbanks?: any[],
  *   equipment?: any[],
  *   studies?: object,
+ *   studyCaseRows?: any[],
  *   approvals?: object,
  *   designBasis?: object|null,
  *   designGateApprovals?: object,
@@ -155,6 +157,7 @@ export function buildLifecyclePackage(config = {}, projectData = {}) {
   const ductbanks = deepClone(Array.isArray(projectData.ductbanks) ? projectData.ductbanks : []);
   const equipment = deepClone(Array.isArray(projectData.equipment) ? projectData.equipment : []);
   const studies   = deepClone(projectData.studies   || {});
+  const studyCaseRows = deepClone(Array.isArray(projectData.studyCaseRows) ? projectData.studyCaseRows : []);
   const approvals = deepClone(projectData.approvals || {});
   const designBasis = deepClone(projectData.designBasis || null);
   const designGateApprovals = deepClone(projectData.designGateApprovals || {});
@@ -190,6 +193,7 @@ export function buildLifecyclePackage(config = {}, projectData = {}) {
       ductbanks,
       equipment,
       studies,
+      studyCaseRows,
       approvals,
       designBasis,
       designGateApprovals,
