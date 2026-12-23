@@ -36,5 +36,7 @@ export function inverterValues(ibr) {
   ];
 }
 
+/** The name the inverter study goes by in the tags of the fields. */
+export const INVERTER_SOURCE = 'IBR';
 /** The found ones as entries for linkFieldsToProject(). */
-export const inverterFields = found => Object.fromEntries(found.filter(item => item.value !== null).map(item => [item.id, studyValue(item.value, item.unit, 'IBR', `From its ${item.tab} tab.`, 'ibr.html')]));
+export const inverterFields = found => Object.fromEntries(found.filter(item => item.value !== null).map(item => [item.id, studyValue(item.value, item.unit, INVERTER_SOURCE, `From its ${item.tab} tab.`, 'ibr.html')]));

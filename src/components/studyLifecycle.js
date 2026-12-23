@@ -398,6 +398,8 @@ const isClearedStudyForm = event => event.type === 'reset' && mainElement()?.con
   && !event.target.closest('.study-review-panel');
 
 function handleInputChange(event) {
+  // A part of the page with a result of its own that was never run, such as a tab of Inverter-Based Resources.
+  if (event.target.closest?.('[data-study-part-not-run]')) return;
   if (inputTrackingPaused || !lifecycleState.route || !(isPageInput(event.target) || isClearedStudyForm(event))) return;
   if (lifecycleState.route.mode === 'ephemeral') {
     lifecycleState.ephemeralDirty = true;

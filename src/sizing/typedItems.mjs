@@ -90,6 +90,16 @@ export function mountTypedItems(host, { name, items = [] }) {
       if (type === 'conduit') return [{ ...base, tradeSizeIn: Number(size), material: read('.item-material') }];
       return [{ ...base, category: size }];
     }),
+    /** Rows whose amount is left out or below zero, as [field, message]. One empty row by itself is a table nobody uses. */
+    problems() {
+      const fields = [...body.querySelectorAll('tr')].map(row => row.querySelector(row.querySelector('.item-type').value === 'equipment' ? '.item-number' : '.item-length'));
+      const used = fields.some(field => field.value.trim());
+      const amounts = fields.filter(field => (field.value.trim() ? !(Number(field.value) >= 0) : used && fields.length > 1))
+        .map(field => [field, `Enter ${field.matches('.item-number') ? 'how many there are' : 'the length'}, 0 or more, or remove the row.`]);
+      const conductors = fields.filter(field => Number(field.value) > 0).map(field => field.closest('tr').querySelector('.item-conductors'))
+        .filter(field => !field.hidden && !(Number.isInteger(Number(field.value)) && Number(field.value) >= 1));
+      return [...amounts, ...conductors.map(field => [field, 'Enter the number of conductors, 1 or more.'])];
+    },
     items() { return this.rows().filter(item => item.quantity > 0); },
   };
 }

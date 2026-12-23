@@ -56,6 +56,10 @@ export const NFPA110_TYPES = {
  */
 export const DIESEL_SFC_LB_PER_HP_HR = 0.38; // Typical for 75% load, 4-stroke diesel
 
+/** The factors below don't go lower than these. A site beyond them gets a warning, because the size can then be too small. */
+export const LOWEST_ALTITUDE_FACTOR = 0.5;
+export const LOWEST_TEMPERATURE_FACTOR = 0.6;
+
 /**
  * Apply altitude derating to a generator's rated kW output.
  *
@@ -69,7 +73,7 @@ export const DIESEL_SFC_LB_PER_HP_HR = 0.38; // Typical for 75% load, 4-stroke d
  * @param {number} ratedKw       Generator nameplate kW at standard site conditions
  * @param {number} altitudeFt    Installation altitude above mean sea level (ft)
  * @param {'naturally-aspirated'|'turbocharged'} [aspiration='naturally-aspirated']
- * @returns {{ deratedKw: number, altitudeFactor: number, note: string }}
+ * @returns {{ deratedKw: number, altitudeFactor: number, stopped: boolean, note: string }} `stopped` when the rule would take off more than this page does
  */
 export function derateForAltitude(ratedKw, altitudeFt, aspiration = 'naturally-aspirated') {
   if (!(ratedKw > 0)) throw new Error('ratedKw must be greater than zero');
@@ -77,16 +81,17 @@ export function derateForAltitude(ratedKw, altitudeFt, aspiration = 'naturally-a
 
   const excessKft = Math.max(0, (altitudeFt - 500) / 1000);
   const pctPerKft = aspiration === 'turbocharged' ? 0.01 : 0.03;
-  const altitudeFactor = Math.max(0.5, 1 - pctPerKft * excessKft);
+  const altitudeFactor = Math.max(LOWEST_ALTITUDE_FACTOR, 1 - pctPerKft * excessKft);
+  const stopped = 1 - pctPerKft * excessKft < LOWEST_ALTITUDE_FACTOR;
   const deratedKw = Math.round(ratedKw * altitudeFactor * 10) / 10;
 
   const note = altitudeFt <= 500
     ? 'No altitude derating — site is at or below 500 ft MSL.'
     : `${(pctPerKft * 100).toFixed(0)}% per 1,000 ft derating applied above 500 ft ` +
       `(${aspiration}). Excess altitude: ${excessKft.toFixed(2)} kft. ` +
-      `Altitude factor: ${(altitudeFactor * 100).toFixed(1)}%.`;
+      `Altitude factor: ${(altitudeFactor * 100).toFixed(1)}%.${stopped ? ' It is not lowered further here, although the rule goes on.' : ''}`;
 
-  return { deratedKw, altitudeFactor: Math.round(altitudeFactor * 10000) / 10000, note };
+  return { deratedKw, altitudeFactor: Math.round(altitudeFactor * 10000) / 10000, stopped, note };
 }
 
 /**
@@ -100,21 +105,22 @@ export function derateForAltitude(ratedKw, altitudeFt, aspiration = 'naturally-a
  *
  * @param {number} ratedKw    Generator kW (after altitude derating if both apply)
  * @param {number} ambientC   Site ambient design temperature (°C)
- * @returns {{ deratedKw: number, tempFactor: number, note: string }}
+ * @returns {{ deratedKw: number, tempFactor: number, stopped: boolean, note: string }} `stopped` when the rule would take off more than this page does
  */
 export function derateForTemperature(ratedKw, ambientC) {
   if (!(ratedKw > 0)) throw new Error('ratedKw must be greater than zero');
 
   const excessC = Math.max(0, ambientC - 40);
-  const tempFactor = Math.max(0.6, 1 - 0.01 * excessC);
+  const tempFactor = Math.max(LOWEST_TEMPERATURE_FACTOR, 1 - 0.01 * excessC);
+  const stopped = 1 - 0.01 * excessC < LOWEST_TEMPERATURE_FACTOR;
   const deratedKw = Math.round(ratedKw * tempFactor * 10) / 10;
 
   const note = ambientC <= 40
     ? 'No temperature derating — ambient is at or below the 40 °C ISO 8528 rating point.'
     : `1% per °C derating above 40 °C. Excess: ${excessC} °C. ` +
-      `Temperature factor: ${(tempFactor * 100).toFixed(1)}%.`;
+      `Temperature factor: ${(tempFactor * 100).toFixed(1)}%.${stopped ? ' It is not lowered further here, although the rule goes on.' : ''}`;
 
-  return { deratedKw, tempFactor: Math.round(tempFactor * 10000) / 10000, note };
+  return { deratedKw, tempFactor: Math.round(tempFactor * 10000) / 10000, stopped, note };
 }
 
 /**
@@ -436,6 +442,15 @@ export function runGeneratorSizingAnalysis(inputs) {
     }
   }
 
+  const beyond = [altResult.stopped ? 'altitude' : '', tempResult.stopped ? 'temperature' : ''].filter(Boolean);
+  if (beyond.length) {
+    warnings.push(
+      `The site is beyond what the ${beyond.join(' and ')} correction covers. It stops at ` +
+      `${[altResult.stopped ? `${LOWEST_ALTITUDE_FACTOR * 100}% for altitude` : '', tempResult.stopped ? `${LOWEST_TEMPERATURE_FACTOR * 100}% for heat` : ''].filter(Boolean).join(' and ')}, ` +
+      'so the size shown can be too small for this site. Ask the manufacturer for the rating there.'
+    );
+  }
+
   if (altResult.altitudeFactor < 0.85) {
     warnings.push(
       `Significant altitude derating (${((1 - altResult.altitudeFactor) * 100).toFixed(1)}%) ` +
@@ -460,6 +475,7 @@ export function runGeneratorSizingAnalysis(inputs) {
     altitudeNote: altResult.note,
     tempFactor: tempResult.tempFactor,
     tempNote: tempResult.note,
+    ...(beyond.length ? { beyondCorrection: beyond } : {}),
     siteCapacityFactor: Math.round(siteCapacityFactor * 10000) / 10000,
     siteDeratedKw,
     motorHp,

@@ -195,6 +195,8 @@ function showTabStates() {
       try { current = isIbrTabCurrent(saved, key); } catch { /* inputs that can't be read are not those of the result */ }
       state = current ? 'Current' : 'Run again';
     }
+    // Typing in a tab that has no result can't put the results of the other tabs out of date.
+    byId(tab.form).toggleAttribute('data-study-part-not-run', state === 'Not run');
     byId(`${tab.button}-state`).textContent = state;
   });
 }

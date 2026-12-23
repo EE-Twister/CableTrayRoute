@@ -1,7 +1,7 @@
 /** harmonics.html: one drive or other nonlinear load at one bus, typed by hand. Nothing is saved and no project is needed. */
 import { buildAnswer, tidyNumber, withUnit } from '../../analysis/answerModel.mjs';
 import { voltageDistortionLimits } from '../../analysis/harmonicLimits.mjs';
-import { estimateHarmonicDistortion, parseSpectrum } from '../../analysis/harmonics.js';
+import { estimateHarmonicDistortion, parseSpectrum, unreadSpectrumParts } from '../../analysis/harmonics.js';
 import { renderAnswer } from '../components/answerStrip.mjs';
 import { mountChart } from '../components/chartKit.mjs';
 import { needNumber, readNumber, reportProblems } from '../components/numberFields.js';
@@ -72,7 +72,9 @@ function start() {
       capacitorKvar: readNumber('qh-cap') || 0,
       spectrum: parseSpectrum(spectrum.value),
     };
-    if (!Object.keys(inputs.spectrum).length) problems.push(['qh-spectrum', 'Enter each order with its percent, such as 5:20, 7:14.']);
+    const unread = unreadSpectrumParts(spectrum.value);
+    if (unread.length || !Object.keys(inputs.spectrum).length) problems.push(['qh-spectrum', `${unread.length ? `This can't be read: ${unread.join(', ')}. ` : ''}Enter each order with its percent, such as 5:20, 7:14.`]);
+    if (byId('qh-cap').value.trim() && !(readNumber('qh-cap') >= 0)) problems.push(['qh-cap', 'Enter a bank of 0 kvar or more, or leave it blank.']);
     if (reportProblems(problems, fail)) return;
     const result = checkOneSource(inputs);
     if (!byId('qh-answer')) {
