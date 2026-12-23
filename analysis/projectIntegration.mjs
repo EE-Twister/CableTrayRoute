@@ -198,6 +198,8 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
     && studies && typeof studies === 'object' ? studies.motorStart || {} : {};
   const peakFromStudy = servesMotor(motorStart.controllingMotor, choice)
     ? topLevelNumber(motorStart, ['peakLoadKw', 'startingKw', 'maximumKw', 'peakKw']) : 0;
+  // A UPS has to carry the starting current, which is many times what the motor's starting kW suggests.
+  const startingKva = peakFromStudy ? topLevelNumber(motorStart, ['startingKva']) : null;
   const sizingDefaults = designBasis?.sizingDefaults || {};
   const meta = normalizeProjectMeta(projectMeta);
   const rawMeta = projectMeta && typeof projectMeta === 'object' ? projectMeta : {};
@@ -215,6 +217,7 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
     peakLoadKw: linkedLoads.length || peakFromStudy
       ? Number(Math.max(averageLoadKw, peakFromStudy || 0).toFixed(3))
       : null,
+    peakStartingKva: startingKva,
     runtimeHours: hasRuntime ? Math.max(0.01, finite(rawMeta.batteryRuntimeHours, 2)) : null,
     ambientTempC: hasAmbient ? finite(rawAmbient, 25) : null,
     upsPowerFactor: hasPowerFactor
@@ -227,6 +230,7 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
       systemLabel: { sourcePath: meta.site ? 'projectMeta.site' : 'projectMeta.name', sourceLabel: 'Project metadata' },
       averageLoadKw: { sourcePath: 'loads', sourceLabel: choice.sourceLabel },
       peakLoadKw: { sourcePath: peakFromStudy ? 'studyResults.motorStart' : 'loads', sourceLabel: peakFromStudy ? 'Motor Starting' : choice.sourceLabel },
+      peakStartingKva: { sourcePath: startingKva ? 'studyResults.motorStart.startingKva' : 'manual.peakStartingKva', sourceLabel: startingKva ? 'Motor Starting' : 'Manual input' },
       runtimeHours: { sourcePath: 'projectMeta.batteryRuntimeHours', sourceLabel: 'Project metadata' },
       ambientTempC: { sourcePath: 'siteData.ambientMinC', sourceLabel: 'Lowest ambient, site data' },
       upsPowerFactor: { sourcePath: 'designBasis.sizingDefaults.defaultPowerFactor', sourceLabel: 'Design Basis' }
@@ -250,6 +254,7 @@ export function buildGeneratorProjectInputs({ loads = [], equipment = [], studie
     hp: finite(motorStart.controllingMotor.hp, 0),
     powerFactor: unitFactor(motorStart.controllingMotor.powerFactor, 0.85),
     efficiency: unitFactor(motorStart.controllingMotor.efficiency, 0.92),
+    startingPowerFactor: finite(motorStart.controllingMotor.startingPowerFactor, 0) || null,
     fromMotorStart: true,
   } : null;
   const motor = studiedMotor || largestProjectMotor(servedEquipment, servedRows);
@@ -262,7 +267,8 @@ export function buildGeneratorProjectInputs({ loads = [], equipment = [], studie
       ambientC: meta.maxAmbientTempC,
       motorHp: motor?.hp || 0,
       motorPf: motor?.powerFactor || 0.85,
-      motorEff: motor?.efficiency || 0.92
+      motorEff: motor?.efficiency || 0.92,
+      motorStartPf: motor?.startingPowerFactor || null
     },
     bindings: {
       projectLabel: { sourcePath: meta.site ? 'projectMeta.site' : 'projectMeta.name', sourceLabel: 'Project metadata' },
@@ -271,7 +277,8 @@ export function buildGeneratorProjectInputs({ loads = [], equipment = [], studie
       ambientC: { sourcePath: 'siteData.ambientMaxC', sourceLabel: 'Highest ambient, site data' },
       motorHp: { sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.hp' : motor ? `equipment.${motor.id}` : 'equipment', sourceLabel: motor?.fromMotorStart ? `Motor Start · ${motor.label}` : motor ? `Equipment · ${motor.label}` : 'Equipment' },
       motorPf: { state: motor ? undefined : 'default', sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.powerFactor' : motor ? `equipment.${motor.id}.powerFactor` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' },
-      motorEff: { state: motor ? undefined : 'default', sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.efficiency' : motor ? `equipment.${motor.id}.efficiency` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' }
+      motorEff: { state: motor ? undefined : 'default', sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.efficiency' : motor ? `equipment.${motor.id}.efficiency` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' },
+      motorStartPf: { sourcePath: motor?.startingPowerFactor ? 'studyResults.motorStart.controllingMotor.startingPowerFactor' : 'manual.motorStartPf', sourceLabel: motor?.startingPowerFactor ? 'Motor Starting' : 'Manual input' }
     },
     missing: linkedLoads.length ? [] : [choice.rows.length ? 'No load is ticked. Tick the loads this generator feeds.' : 'Add at least one load with a usable power value.']
   };

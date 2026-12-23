@@ -1,6 +1,6 @@
 /** The rows of the Motor Starting page: what each motor's fields hold, where each value is from, and how they are read back. */
 import { escapeHtml } from '../htmlSafety.mjs';
-import { enteredPowerFactor } from '../../analysis/loadPower.mjs';
+import { ASSUMED_STARTING_POWER_FACTOR, enteredPowerFactor } from '../../analysis/loadPower.mjs';
 import { getStarterProfile, normalizeMotorStartInput } from '../../analysis/motorStartCalc.mjs';
 import { defaultValue, missingValue, projectValue, studyValue, typedValue } from '../../analysis/valueRecord.mjs';
 import { showValueSource } from '../components/valueSourceTag.js';
@@ -25,7 +25,8 @@ const STARTER_FIELDS = {
 /** The columns: field, heading, unit note, smallest value, step. */
 const NUMBERS = [
   ['hp', 'Horsepower', 0.1, 0.1], ['volts', 'Voltage', 1, 1], ['pf', 'Power factor', 0.01, 0.01], ['eff', 'Efficiency', 0.01, 0.01],
-  ['inrush', 'Locked rotor current multiple', 0.1, 0.1], ['r', 'Source resistance', 0, 0.001], ['x', 'Source reactance', 0, 0.001], ['inertia', 'Inertia of motor and load', 0, 0.01],
+  ['inrush', 'Locked rotor current multiple', 0.1, 0.1], ['startpf', 'Starting power factor', 0.01, 0.01],
+  ['r', 'Source resistance', 0, 0.001], ['x', 'Source reactance', 0, 0.001], ['inertia', 'Inertia of motor and load', 0, 0.01],
 ];
 const known = value => (Number.isFinite(value) && value !== 0 ? value : '');
 
@@ -49,13 +50,14 @@ function motorValues(component) {
       pf: enteredPowerFactor(component) ? own(input.powerFactor) : defaultValue(0.9, ''),
       eff: hasEfficiency ? own(input.efficiency) : defaultValue(0.9, ''),
       inrush: input.inrushMultiple > 0 ? own(input.inrushMultiple) : defaultValue(6, ''),
+      startpf: input.startingPowerFactor ? own(input.startingPowerFactor) : defaultValue(ASSUMED_STARTING_POWER_FACTOR, ''),
       r: ohms(input.theveninR), x: ohms(input.theveninX),
       inertia: input.inertia > 0 ? own(input.inertia) : missingValue(''),
     },
   };
 }
 
-const numberCell = (id, field, name, min, step, value, tag) => `<td><input class="motor-${field}" type="number" min="${min}" step="any" data-step="${step}"${['pf', 'eff'].includes(field) ? ' max="1"' : ''} value="${escapeHtml(value)}" aria-label="${escapeHtml(name)} for ${escapeHtml(tag)}"></td>`;
+const numberCell = (id, field, name, min, step, value, tag) => `<td><input class="motor-${field}" type="number" min="${min}" step="any" data-step="${step}"${['pf', 'eff', 'startpf'].includes(field) ? ' max="1"' : ''} value="${escapeHtml(value)}" aria-label="${escapeHtml(name)} for ${escapeHtml(tag)}"></td>`;
 
 /** @param {any[]} components */
 export function motorRowsHtml(components) {
@@ -77,8 +79,8 @@ export function motorRowsHtml(components) {
 }
 
 export const MOTOR_TABLE_HEAD = `<thead>
-  <tr><td colspan="2"></td><th colspan="5" scope="colgroup">Motor</th><th colspan="2" scope="colgroup">Supply at the motor, per phase</th><td></td><th colspan="4" scope="colgroup">Starter</th></tr>
-  <tr><th>Use</th><th>Name</th><th>Power (hp)</th><th>Voltage (V)</th><th>Power factor</th><th>Efficiency</th><th>Locked-rotor current (× FLA)</th><th>R (Ω)</th><th>X (Ω)</th><th data-base-unit="kg-m2">Inertia, motor and load (kg·m²)</th><th>Method</th><th>Setting</th><th>Limit</th><th>Time</th></tr></thead>`;
+  <tr><td colspan="2"></td><th colspan="6" scope="colgroup">Motor</th><th colspan="2" scope="colgroup">Supply at the motor, per phase</th><td></td><th colspan="4" scope="colgroup">Starter</th></tr>
+  <tr><th>Use</th><th>Name</th><th>Power (hp)</th><th>Voltage (V)</th><th>Power factor</th><th>Efficiency</th><th>Locked-rotor current (× FLA)</th><th>Starting power factor</th><th>R (Ω)</th><th>X (Ω)</th><th data-base-unit="kg-m2">Inertia, motor and load (kg·m²)</th><th>Method</th><th>Setting</th><th>Limit</th><th>Time</th></tr></thead>`;
 
 /** Names the starter fields for the chosen method, and fills in that method's own settings when `fill` is set. */
 export function showStarterFields(row, component, { fill = false } = {}) {
@@ -135,7 +137,7 @@ export function readMotorRow(row, source) {
   return normalizeMotorStartInput(motor, {
     ...(name ? { tag: name } : {}),
     hp: number('hp'),
-    voltage: number('volts'), pf: number('pf'), efficiency: number('eff'), inrushMultiple: number('inrush'),
+    voltage: number('volts'), pf: number('pf'), efficiency: number('eff'), inrushMultiple: number('inrush'), starting_pf: number('startpf'),
     thevenin_r: ohms('r'), thevenin_x: ohms('x'), inertia: number('inertia'), starter_type: type,
     vfd_current_limit_pu: type === 'vfd' ? setting : undefined,
     current_limit_pu: type === 'soft_starter' ? row.querySelector('.motor-limit').value : undefined,

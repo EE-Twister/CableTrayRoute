@@ -231,6 +231,7 @@ export function normalizeMotorStartInput(component = {}, overrides = {}) {
     volts: Number(merged.voltage ?? merged.volts ?? props.voltage ?? props.volts) || (voltageKv ? voltageKv * 1000 : 0),
     // `pf` is what this page's own field writes, so it comes before the Load List's `powerFactor`.
     powerFactor: enteredPowerFactor(merged.pf ? { pf: merged.pf } : merged) ?? NaN,
+    startingPowerFactor: enteredStartingPowerFactor(merged),
     efficiency: effRaw > 1 ? effRaw / 100 : effRaw,
     inrushMultiple: Number(merged.inrushMultiple ?? merged.lr_current_pu ?? props.inrushMultiple ?? props.lr_current_pu),
     theveninR: Number(merged.thevenin_r ?? props.thevenin_r ?? merged.theveninR ?? props.theveninR),

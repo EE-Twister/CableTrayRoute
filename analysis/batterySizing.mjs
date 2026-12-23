@@ -254,21 +254,23 @@ export function runtimeCurve(kwhSelected, nominalLoadKw, chemistry, ambientTempC
 /**
  * Determine the required UPS kVA rating from the peak load and UPS output power factor.
  *
- * kVA_required = P_peak_kW / PF_UPS
+ * kVA_required = the larger of P_peak_kW / PF_UPS and the starting kVA of the largest motor
  *
  * Selects the smallest standard UPS kVA from STANDARD_UPS_KVA ≥ kVA_required.
  *
  * @param {number} peakKw         Peak load in kW (> 0)
  * @param {number} upsPowerFactor UPS output power factor (0 < PF ≤ 1, default 0.9)
+ * @param {number|null} [startingKva] starting kVA of the largest motor on the UPS. A motor starts at a low power
+ *   factor, so its kW alone would give a UPS that can't deliver the current.
  * @returns {{ kvaRequired: number, standardKva: number, powerFactor: number }}
  */
-export function upsKvaRequired(peakKw, upsPowerFactor = 0.9) {
+export function upsKvaRequired(peakKw, upsPowerFactor = 0.9, startingKva = 0) {
   if (!Number.isFinite(peakKw) || peakKw <= 0) throw new Error('peakKw must be greater than zero and finite.');
   if (!Number.isFinite(upsPowerFactor) || upsPowerFactor <= 0 || upsPowerFactor > 1) {
     throw new Error('upsPowerFactor must be in (0, 1].');
   }
 
-  const kvaRequired = peakKw / upsPowerFactor;
+  const kvaRequired = Math.max(peakKw / upsPowerFactor, Number(startingKva) || 0);
   const standardKva = STANDARD_UPS_KVA.find(s => s >= kvaRequired) ?? null;
   const exceedsCatalog = standardKva === null;
 
@@ -508,6 +510,7 @@ export function runManufacturerDutyCycleAnalysis(inputs) {
     systemLabel = '',
     averageLoadKw,
     peakLoadKw,
+    peakStartingKva = null,
     runtimeHours,
     chemistry,
     ambientTempC = 25,
@@ -549,7 +552,7 @@ export function runManufacturerDutyCycleAnalysis(inputs) {
     candidateCellCapacityAh,
     dcBusVoltageV,
   });
-  const ups = upsKvaRequired(peakLoadKw, upsPowerFactor);
+  const ups = upsKvaRequired(peakLoadKw, upsPowerFactor, peakStartingKva);
   const kwhNet = round(duty.periods.reduce((total, period) => (
     total + period.currentA * dcBusVoltageV / 1000 * period.durationMinutes / 60
   ), 0), 4);
@@ -581,6 +584,7 @@ export function runManufacturerDutyCycleAnalysis(inputs) {
     chemistryLabel: chem.label,
     averageLoadKw,
     peakLoadKw,
+    peakStartingKva,
     runtimeHours,
     ambientTempC,
     designMarginPct,
@@ -632,6 +636,7 @@ export function runManufacturerDutyCycleAnalysis(inputs) {
  * @param {string}  [inputs.systemLabel]          Descriptive system / bus label (optional)
  * @param {number}   inputs.averageLoadKw         Average continuous load (kW, > 0)
  * @param {number}   inputs.peakLoadKw            Peak instantaneous load for UPS sizing (kW, > 0)
+ * @param {number|null} [inputs.peakStartingKva]  Starting kVA of the largest motor on the UPS
  * @param {number}   inputs.runtimeHours          Required discharge duration (hours, > 0)
  * @param {string}   inputs.chemistry             Battery chemistry key
  * @param {number}  [inputs.ambientTempC=25]      Ambient temperature (°C, default 25)
@@ -648,6 +653,7 @@ export function runBatterySizingAnalysis(inputs) {
     systemLabel = '',
     averageLoadKw,
     peakLoadKw,
+    peakStartingKva = null,
     runtimeHours,
     chemistry,
     ambientTempC = 25,
@@ -719,7 +725,7 @@ export function runBatterySizingAnalysis(inputs) {
   const runtimeCurvePoints = runtimeCurve(bank.selectedKwh, averageLoadKw, chemistry, ambientTempC);
 
   // --- Step 8: UPS kVA ---
-  const ups = upsKvaRequired(peakLoadKw, upsPowerFactor);
+  const ups = upsKvaRequired(peakLoadKw, upsPowerFactor, peakStartingKva);
 
   // --- Warnings ---
   if (ambientTempC < 0) {
@@ -781,6 +787,7 @@ export function runBatterySizingAnalysis(inputs) {
     chemistryLabel: chemObj.label,
     averageLoadKw,
     peakLoadKw,
+    peakStartingKva,
     runtimeHours,
     ambientTempC,
     designMarginPct,

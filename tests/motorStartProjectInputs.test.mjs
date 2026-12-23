@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { runBatterySizingAnalysis } from '../analysis/batterySizing.mjs';
+import { buildBatteryProjectInputs, buildGeneratorProjectInputs } from '../analysis/projectIntegration.mjs';
 import {
   buildMotorStartProjectInputs,
   summarizeMotorStartDemand,
@@ -59,8 +61,27 @@ const demand = summarizeMotorStartDemand([
 
 assert.equal(demand.controllingMotor.id, 'M1');
 assert.equal(demand.startingKva, 623.54);
-assert.equal(demand.startingKw, 530.01);
+// The kW of a start comes from the motor's power factor at standstill, 0.3 where none is entered: 623.54 x 0.3 = 187.06. It was
+// 623.54 x the running 0.85 = 530.01.
+assert.equal(demand.startingKw, 187.06);
 assert.equal(demand.peakLoadKw, demand.startingKw);
 assert.equal(demand.motorDemandSummaries.length, 2);
+
+// https://www.ecmweb.com/basics/article/20885994/sizing-gen-sets-for-large-motor-starting : 200 hp code G, 1180 kVA at a starting
+// power factor of 0.25 is 295 kW. 1180 kVA at 480 V is 1.41933 kA.
+const published = { id: 'M', volts: 480, powerFactor: 0.91, startingPowerFactor: 0.25, hp: 200, efficiency: 0.92 };
+const ecm = summarizeMotorStartDemand([published], [{ id: 'M', inrushKA: 1.41933 }]);
+assert.ok(Math.abs(ecm.startingKva - 1180) < 0.1 && Math.abs(ecm.startingKw - 295) < 0.1, JSON.stringify(ecm));
+assert.equal(ecm.controllingMotor.startingPowerFactor, 0.25);
+// A drive starts its motor at about the running power factor.
+assert.ok(Math.abs(summarizeMotorStartDemand([published], [{ id: 'M', inrushKA: 0.26, starterType: 'vfd' }]).startingKw - Math.sqrt(3) * 480 * 0.26 * 0.91) < 0.01);
+
+// The UPS still carries the starting kVA: 295 kW / 0.9 would be a 328 kVA UPS for a 1180 kVA start.
+const battery = buildBatteryProjectInputs({ loads: [], studies: { motorStart: ecm }, allowUnassessedStudies: true });
+assert.deepEqual([battery.inputs.peakLoadKw, battery.inputs.peakStartingKva], [ecm.startingKw, ecm.startingKva]);
+const ups = runBatterySizingAnalysis({ ...battery.inputs, averageLoadKw: 100, runtimeHours: 1, chemistry: 'lead-acid-agm', ambientTempC: 25, upsPowerFactor: 0.9 });
+assert.ok(Math.abs(ups.kvaRequired - 1180) < 0.1 && ups.standardKva === null, `${ups.kvaRequired} kVA`);
+assert.equal(runBatterySizingAnalysis({ averageLoadKw: 45, peakLoadKw: 45, runtimeHours: 1, chemistry: 'lead-acid-agm', upsPowerFactor: 0.9 }).kvaRequired, 50, 'as before with no motor start');
+assert.equal(buildGeneratorProjectInputs({ studies: { motorStart: ecm }, allowUnassessedStudies: true }).inputs.motorStartPf, 0.25);
 
 console.log('motor start project input tests passed');
