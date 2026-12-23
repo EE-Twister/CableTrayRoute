@@ -566,12 +566,12 @@
       },
       "voltageDrop": {
         "status": "Run",
-        "maxDropPercent": 2.7,
+        "maxDropPercent": 1.8,
         "updatedAt": "2026-05-01T13:05:00.000Z"
       },
       "shortCircuit": {
         "status": "Draft",
-        "availableFaultKa": 18.2,
+        "availableFaultKa": 19.1,
         "updatedAt": "2026-05-01T13:10:00.000Z"
       }
     },

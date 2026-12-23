@@ -21,13 +21,14 @@ async function open(id) {
   const { projectFile } = SAMPLE_REGISTRY.find(sample => sample.id === id);
   const sample = migrateSampleProject(JSON.parse(await readFile(new URL(`../${projectFile}`, import.meta.url), 'utf8')));
   setProjectState({ ...getProjectState(), name: id });
+  const noted = sample.settings?.studies ?? {};
   store.importProject(sampleProjectToImportPayload(sample));
   store.setStudies({});
   const loadFlow = runLoadFlowStudy({ baseMVA: 100, balanced: true });
   const [cables, loads] = [store.getCables(), store.getLoads()];
   const components = store.getOneLine().sheets.flatMap(sheet => sheet.components);
   return {
-    cables, loads, components, loadFlow,
+    noted, cables, loads, components, loadFlow,
     faults: Object.values(runShortCircuit({})).filter(row => row && typeof row === 'object' && 'threePhaseKA' in row),
     drops: runVoltageDropStudy(cables, { loads, loadFlow }).results,
   };
@@ -37,7 +38,7 @@ const POWER = cable => !/control|instrument|fiber|data/i.test(cable.cable_type);
 
 for (const { id } of SAMPLE_REGISTRY) {
   test(`${id} runs the three studies and gives sound answers`, async () => {
-    const { cables, loads, components, loadFlow, faults, drops } = await open(id);
+    const { noted, cables, loads, components, loadFlow, faults, drops } = await open(id);
 
     assert.deepEqual(loadFlow.errors ?? [], [], 'Load Flow may run');
     assert.equal(loadFlow.converged, true);
@@ -57,6 +58,12 @@ for (const { id } of SAMPLE_REGISTRY) {
       assert.notEqual(row.status, 'fail', `${row.tag} drops ${row.dropPct}%`);
       if (POWER(cables[index]) && ends.has(cables[index].to_tag)) assert.ok(row.evaluated, `${row.tag} has no answer`);
     });
+
+    // The summary numbers that come with a sample are the ones its studies give.
+    const agrees = (value, found, what) => { if (value !== undefined) assert.ok(Math.abs(value - found) < 0.06, `${what}: ${value} noted, ${found} found`); };
+    agrees(noted.loadFlow?.minBusVoltagePercent, Math.min(...loadFlow.buses.map(bus => bus.Vm)) * 100, 'lowest voltage');
+    agrees(noted.voltageDrop?.maxDropPercent, Math.max(...drops.filter(row => row.evaluated).map(row => row.dropPct)), 'largest drop');
+    if (id !== 'project-workflow-core') agrees(noted.shortCircuit?.availableFaultKa, Math.max(...faults.map(row => row.threePhaseKA)), 'fault current');
   });
 }
 

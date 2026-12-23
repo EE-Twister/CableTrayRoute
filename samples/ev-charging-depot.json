@@ -915,7 +915,7 @@
       },
       "loadFlow": {
         "status": "Run",
-        "minBusVoltagePercent": 96.8,
+        "minBusVoltagePercent": 98.8,
         "updatedAt": "2026-05-01T15:05:00.000Z"
       },
       "harmonics": {
@@ -925,7 +925,7 @@
       },
       "voltageDrop": {
         "status": "Run",
-        "maxDropPercent": 2.9,
+        "maxDropPercent": 0.6,
         "updatedAt": "2026-05-01T15:15:00.000Z"
       }
     },
