@@ -77,6 +77,9 @@ const baseTextOf = node => {
   return state && state.shown === node.textContent ? state.base : node.textContent;
 };
 
+/** The words of a text node as the page wrote them, in base units, whatever is on screen. */
+export const writtenText = node => baseTextOf(node);
+
 /** An attribute that is read aloud or shown as a hint, kept in a data attribute while it is converted. */
 function showAttribute(element, name, change) {
   const now = element.getAttribute(name);

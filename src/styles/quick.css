@@ -87,3 +87,7 @@
 .cost-split__swatch { display: inline-block; width: 0.9rem; height: 0.9rem; margin-right: 0.35rem; vertical-align: -0.1rem; background: var(--part); }
 .cost-settings { display: grid; gap: 0.5rem; margin: 1rem 0; }
 .cost-settings > details { margin: 0; }
+@media (max-width: 640px) {
+  .quick-explain { grid-template-columns: minmax(0, 1fr); }
+  .quick-explain dd { margin-bottom: 0.4rem; }
+}

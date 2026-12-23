@@ -122,3 +122,9 @@ it('takes the tag and its description off a field, and leaves the hint', () => {
   ['a', 'b'].forEach(id => { showValueSource($(id), typedValue(1, '')); removeValueSource($(id)); });
   assert.deepEqual([$('a').getAttribute('aria-describedby'), $('b').getAttribute('aria-describedby')], ['hint', null]);
 });
+
+it('names a field by its label and not by the help inside it', () => {
+  const $ = page('<label>Earth (°F) <span class="help-icon">?<span class="tooltip">Usually 50 to 80 °F.</span></span> <input id="a" value="68"></label>');
+  showValueSource($('a'), typedValue(68, '°F'));
+  assert.equal($('a').getAttribute('aria-label'), 'Earth (°F)');
+});

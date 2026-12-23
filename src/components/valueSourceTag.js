@@ -6,6 +6,7 @@
  * as soon as somebody types, and offers the way back to the project's value.
  */
 import { escapeHtml } from '../htmlSafety.mjs';
+import { writtenText } from '../units/unitLayer.mjs';
 import { hasValue, isValueRecord, typedValue, valueTagText } from '../../analysis/valueRecord.mjs';
 
 const STYLE_ID = 'value-source-tag-styles';
@@ -35,8 +36,9 @@ const HOLDER = 'label,td,.field-row,.form-row,.form-field,.form-group,.field-gro
 /** The words of a label without its control and hints, so that a tag put inside the label isn't read as part of the name. */
 function labelWords(label) {
   return [...label.childNodes]
-    .filter(node => node.nodeType === 3 || !node.matches?.('input,select,textarea,button,.value-source,.field-hint,.project-input-chip,[role="status"]'))
-    .map(node => node.textContent).join(' ').replace(/\s+/g, ' ').trim();
+    .filter(node => node.nodeType === 3 || !node.matches?.('input,select,textarea,button,.help-icon,.tooltip,.value-source,.field-hint,.project-input-chip,[role="status"]'))
+    // In base units, so that the unit layer can change the name along with the label.
+    .map(node => (node.nodeType === 3 ? writtenText(node) : node.textContent)).join(' ').replace(/\s+/g, ' ').trim();
 }
 
 function keepName(field) {
