@@ -365,7 +365,7 @@ document.addEventListener('DOMContentLoaded', () => {
       Cable: result.tag,
       From: result.from,
       To: result.to,
-      Conductor: `${result.conductorSize} ${result.material}`,
+      Conductor: `${result.conductorSize} ${metalName(result.material)}`,
       'Length (ft)': result.lengthFt || '',
       'Current (A)': result.currentA || '',
       'Current Source': result.inputSource?.current || '',
