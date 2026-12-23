@@ -34,7 +34,7 @@ await runPageCases(import.meta.url, {
   },
   async pullcards() {
     const page = await inMetric({ html: 'pullcards.html', scripts: ['src/pullcards.js'] });
-    const shown = ['pull-iso-canvas', 'pull-tension-chart', 'pullTable'].map(id => text(page.byId(id))).join(' ');
+    const shown = ['pull-iso-canvas', 'pull-iso-inspector', 'pull-tension-chart', 'pullTable'].map(id => text(page.byId(id))).join(' ');
     assert.match(shown, /44\.2 m \/ 3499 N/);
     assert.match(shown, /Distance from the reel \(m\)/);
     assert.doesNotMatch(shown, US);

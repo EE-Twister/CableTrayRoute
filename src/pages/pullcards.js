@@ -25,6 +25,7 @@ import { normalizeDeliverableArtifact } from '../../analysis/deliverableArtifact
 import { renderIsometricSvg } from '../utils/isometricSvg.js';
 import { showAlertModal } from '../components/modal.js';
 import { assumptionsWithRoutingLimits, pullEndsHtml, pullToShowFirst, pullRowsHtml, pullVerdictHtml, renderPullAnswer, showTension, withEstimatedWeights } from '../pull-cards/projectPulls.js';
+import { measureHtml } from '../units/unitLayer.mjs';
 import { mountTypedPull } from '../pull-cards/typedPull.js';
 import { routeResultTag } from '../../analysis/routeResults.mjs';
 
@@ -456,7 +457,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return `
       <div class="iso-facts">
         <span><strong>${summary.exactSegments || 0}/${summary.segmentCount || 0}</strong> coordinate segments</span>
-        <span><strong>${formatEngineeringValue(pull.max_sidewall_pressure)}</strong> lbf/ft highest sidewall pressure</span>
+        <span><strong>${measureHtml(pull.max_sidewall_pressure ?? NaN, 'lbf/ft', { digits: 0 })}</strong> highest sidewall pressure</span>
       </div>
       ${warnings ? `<ul class="iso-warning-list">${warnings}</ul>` : ''}`;
   }
