@@ -3,7 +3,7 @@
 //
 // Zero-sequence current needs a return path through ground, and transformer windings decide where
 // that path exists: a grounded wye passes it (through Z_T + 3 Z_n), a delta traps it, an ungrounded
-// wye blocks it. So this network is solved per island, the pieces of the drawing that are still
+// wye blocks it on both sides of the unit. So this network is solved per island, the pieces of the drawing that are still
 // joined once the windings have done their blocking, and an island with no ground reference has no
 // zero-sequence path at all. That is a real answer (line-to-ground current is zero there), not missing
 // data, and it is reported apart from the cases where the winding or grounding data is simply absent.
@@ -162,6 +162,11 @@ function solveZeroRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges
       const onBase = (/** @type {Impedance} */ z, /** @type {number} */ off) => ({ r: z.r / (off * off), x: z.x / (off * off) });
       if (gIn && gOut) {
         if (!connect(inOf(i), outOf(i), onBase({ r: ztPu.r + nIn + nOut, x: ztPu.x }, atOut), tapOf(atOut / atIn))) return 'A transformer in this network has non-numeric impedance.';
+      } else if (win[inPort].kind === 'wye-grounded' && win[outPort].kind === 'wye-ungrounded' || win[outPort].kind === 'wye-grounded' && win[inPort].kind === 'wye-ungrounded') {
+        // Zero-sequence current in one winding needs a balancing current in the other. An ungrounded wye can carry
+        // none, so the grounded neutral on the other side is no path either. A delta can, and a zig-zag balances itself.
+        // https://archive.nptel.ac.in/content/storage2/courses/108107028/module4/lecture7/lecture7.pdf, case (b)
+        assumptions.add('A grounded wye winding gives no ground path where the other winding is an ungrounded wye. The small current a three-legged core lets through is not counted.');
       } else if (gIn) {
         shunts.push({ node: inOf(i), z: onBase({ r: ztPu.r + nIn, x: ztPu.x }, atIn) });
       } else if (gOut) {

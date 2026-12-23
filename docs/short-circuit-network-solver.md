@@ -285,7 +285,8 @@ one exists:
 | --- | --- |
 | Grounded wye on both sides | Series Z_T + 3 Z_n on each grounded side |
 | Grounded wye on one side, delta on the other | Shunt Z_T + 3 Z_n to ground on the wye side; the delta side is isolated |
-| Delta on both sides, or any ungrounded wye side with no ground behind it | No path |
+| Grounded wye on one side, ungrounded wye on the other | No path on either side. The ungrounded winding can carry no zero-sequence current, so the grounded one has nothing to balance it. The small current that a three-legged core lets through is not modelled |
+| Delta on both sides, delta with an ungrounded wye, or ungrounded wye on both sides | No path |
 | Zig-zag winding | Treated as a grounded wye (stated in the result) |
 | Three windings | Star equivalent: a grounded wye joins its terminal to the centre through Z + 3 Z_n; a delta ties the centre to ground through Z; an ungrounded wye does neither |
 
