@@ -294,9 +294,16 @@ test.describe('Tray Hardware BOM', () => {
     await expect(page.locator('#loadClass')).toBeVisible();
   });
 
-  test('clicking generate with no raceway data does not crash', async ({ page }) => {
+  test('a typed run gives a list and a plan, and exports to Excel', async ({ page }) => {
+    await page.locator('#mode-typed').check();
+    await page.fill('#run-1-length', '200');
+    await page.fill('#run-1-width', '24');
     await page.click('#generateBtn');
-    await expect(page.locator('body')).toBeVisible();
+    await expect(page.locator('#results .answer__headline')).toContainText('17 straight sections and 14 supports');
+    await expect(page.locator('#takeoff-plan svg')).toBeVisible();
+    const download = page.waitForEvent('download');
+    await page.click('#exportXlsxBtn');
+    expect((await download).suggestedFilename()).toMatch(/^tray-hardware-bom-.*\.xlsx$/);
   });
 });
 

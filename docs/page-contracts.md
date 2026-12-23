@@ -766,7 +766,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - Workflow step: fillRouting
 
 **Standalone Inputs**
-- Tray segment geometry, product catalog selections, cover options, and QR settings.
+- Typed runs with their length, width and fittings, load class, section length, cover choice, and catalog product selections.
 
 **Project Inputs**
 - `traySchedule` (schedule, required): Tray IDs, dimensions, fill limits, material, and route geometry.

@@ -1,36 +1,21 @@
 /** The trays of Clash Detection from above and from the side, with a numbered mark at each place where two are too close, and the section of a typed pair. */
 import { CLASH_SEVERITY, trayLegs, trayName } from '../../analysis/clashDetect.mjs';
 import { dimension, part, traySection } from '../components/sketchParts.mjs';
-import { drawing, fitText, h, label, line, placeLabel, polygon, rect, textBox } from '../components/svgKit.mjs';
+import { drawing, fitText, h, label, line, placeLabel, polygon, rect } from '../components/svgKit.mjs';
+import { MARK_R, markHalfWidth, nameSpots, placeMarks, scaleBar, stripBox } from '../structural/planMarks.mjs';
 import { measured, tidyText } from '../structural/sketchFields.mjs';
 import { formatMeasure } from '../units/unitLayer.mjs';
 
-const R = 9;
 /** More marks than this hide the trays. The table has them all. */
 const MOST_MARKS = 24;
 const feet = value => formatMeasure(value, 'ft', { digits: 0 });
 
 /** One mark: a filled square for a clash and a ring for a small clearance, with its number. */
 function markNode(x, y, number, hard) {
-  const wide = R + (`${number}`.length - 1) * 3;
+  const [R, wide] = [MARK_R, markHalfWidth(number)];
   return h('g', { 'data-clash': number },
     hard ? h('rect', { x: x - wide, y: y - R, width: 2 * wide, height: 2 * R, class: 'sk-clash' }) : h('rect', { x: x - wide, y: y - R, width: 2 * wide, height: 2 * R, rx: R, class: 'sk-body' }),
     label(x, y + 4, `${number}`, { anchor: 'middle', size: 12, bold: true, halo: number !== '' }));
-}
-
-/** Marks that would lie on each other step aside, with a line to their place. */
-function placeMarks(clashes, toPoint, frame) {
-  const taken = [];
-  const steps = [[0, 0], ...[1, 2, 3, 4].flatMap(ring => [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [-1, 1], [1, 1], [-1, -1]].map(([dx, dy]) => [dx * ring * 24, dy * ring * 22]))];
-  return clashes.map((clash, index) => {
-    const [px, py] = toPoint(clash.at);
-    const wide = R + (`${index + 1}`.length - 1) * 3 + 1;
-    const inside = (x, y) => x - wide >= frame.x && x + wide <= frame.x + frame.width && y - R >= frame.y && y + R <= frame.y + frame.height;
-    const free = steps.map(([dx, dy]) => [px + dx, py + dy]).find(([x, y]) => inside(x, y) && !taken.some(box => Math.abs(box.x - x) < box.wide + wide && Math.abs(box.y - y) < 2 * R + 1));
-    const [x, y] = free || [Math.min(frame.x + frame.width - wide, Math.max(frame.x + wide, px)), Math.min(frame.y + frame.height - R, Math.max(frame.y + R, py))];
-    if (free) taken.push({ x, y, wide });
-    return free ? { box: { x: x - wide, y: y - R, width: 2 * wide, height: 2 * R }, lead: Math.hypot(x - px, y - py) > 4 ? line(px, py, x, y, 'sk-dim-line') : null, node: markNode(x, y, index + 1, clash.severity === CLASH_SEVERITY.HARD) } : null;
-  }).filter(Boolean);
 }
 
 /**
@@ -67,8 +52,9 @@ export function clashViews(trays, clashes, { width }) {
     const [nx, ny] = [-(by - ay) / long * half, (bx - ax) / long * half];
     return polygon([[ax + nx, ay + ny], [bx + nx, by + ny], [bx - nx, by - ny], [ax - nx, ay - ny]], involved.has(name) ? 'sk-load sk-outline' : 'sk-metal');
   };
+  const marksFrom = (toPoint, frame) => placeMarks(marked, (clash, index) => ({ at: toPoint(clash.at), text: `${index + 1}` }), frame, (x, y, clash, index) => markNode(x, y, index + 1, clash.severity === CLASH_SEVERITY.HARD));
   const planFrame = { x: 0, y: planTop - 18, width, height: planHigh + 36 };
-  const planMarks = placeMarks(marked, above, planFrame);
+  const planMarks = marksFrom(above, planFrame);
 
   // ---- From the side, along the longer way. Heights get a scale of their own, or a small gap would not show. ----
   const along = x1 - x0 >= y1 - y0 ? 0 : 1;
@@ -87,16 +73,14 @@ export function clashViews(trays, clashes, { width }) {
     return polygon([[ax, ay], [bx, by], [bx, by - deep], [ax, ay - deep]], className);
   };
   const sideFrame = { x: 0, y: sideTop - 20, width, height: sideHigh + 34 };
-  const sideMarks = placeMarks(marked, side, sideFrame);
+  const sideMarks = marksFrom(side, sideFrame);
 
   /** Names beside their trays, those in a clash first, as far as there is room. */
-  const names = (toPoint, frame, marks) => {
-    const taken = marks.map(mark => mark.box);
+  const names = (toPoint, frame, marks, half) => {
+    const taken = [...marks.map(mark => mark.box), ...runs.flatMap(run => run.legs.flatMap(leg => stripBox(toPoint(leg.start), toPoint(leg.end), half(leg))))];
     return [...runs].sort((a, b) => Number(involved.has(b.name)) - Number(involved.has(a.name))).slice(0, 40).map(run => {
       const leg = run.legs.reduce((longest, item) => (item.length > longest.length ? item : longest));
-      const [mx, my] = toPoint([0, 1, 2].map(axis => (leg.start[axis] + leg.end[axis]) / 2));
-      const spots = [[8, -8], [8, 18], [-8, -8], [-8, 18], [8, 34], [8, -24]].map(([dx, dy]) => ({ x: mx + dx, y: my + dy, anchor: /** @type {'start' | 'end'} */ (dx > 0 ? 'start' : 'end') }));
-      return placeLabel(run.name, spots, taken, frame, { size: 12, halo: true, bold: involved.has(run.name) });
+      return placeLabel(run.name, nameSpots(toPoint, leg, half(leg)), taken, frame, { size: 12, halo: true, bold: involved.has(run.name) });
     });
   };
   const [hard, soft] = [clashes.some(clash => clash.severity === CLASH_SEVERITY.HARD), clashes.some(clash => clash.severity !== CLASH_SEVERITY.HARD)];
@@ -110,25 +94,14 @@ export function clashViews(trays, clashes, { width }) {
   },
   label(0, 14, 'From above', { bold: true }),
   runs.map(run => run.legs.map(leg => strip(leg, run.name))),
-  names(above, planFrame, planMarks), planMarks.map(mark => mark.lead), planMarks.map(mark => mark.node),
+  names(above, planFrame, planMarks, leg => Math.max(1.5, leg.width * scale / 2)), planMarks.map(mark => mark.lead), planMarks.map(mark => mark.node),
   scaleBar(width, scale, 14),
   label(0, sideTop - 42, 'From the side', { bold: true }),
   label(0, sideTop - 26, fitText(`${wayText}. Heights drawn larger.`, width, 12), { size: 12, className: 'sk-text--muted' }),
   runs.map(run => run.legs.map(leg => beam(leg, run.name))),
-  names(side, { ...sideFrame, y: sideTop - 18 }, sideMarks), sideMarks.map(mark => mark.lead), sideMarks.map(mark => mark.node),
+  names(side, { ...sideFrame, y: sideTop - 18 }, sideMarks, leg => Math.max(3, leg.depth * heightScale)), sideMarks.map(mark => mark.lead), sideMarks.map(mark => mark.node),
   keys.map((key, index) => h('g', {}, markNode(12, keyTop + 10 + index * 24, '', key.hard), label(30, keyTop + 14 + index * 24, fitText(key.text, width - 32)))),
   more ? label(0, keyTop + keys.length * 24 + 14, fitText(more, width), { className: 'sk-text--muted' }) : null);
-}
-
-/** A bar of a round length at the top right. */
-function scaleBar(width, scale, y) {
-  const length = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].filter(value => value * scale <= Math.min(140, width * 0.3)).at(-1);
-  if (!length) return null;
-  const long = length * scale;
-  const words = feet(length);
-  const right = width - 4;
-  const box = textBox(right - long - 8, y, words, 'end', 12);
-  return box.x < 90 ? null : h('g', {}, line(right - long, y - 4, right, y - 4, 'sk-line'), line(right - long, y - 8, right - long, y, 'sk-line'), line(right, y - 8, right, y, 'sk-line'), label(right - long - 8, y, words, { anchor: 'end', size: 12 }));
 }
 
 // ------------------------------------------------------------------ two typed trays

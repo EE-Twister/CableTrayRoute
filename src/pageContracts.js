@@ -482,7 +482,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   }),
   'trayhardwarebom.html': contract({
     workflowStep: 'fillRouting',
-    standaloneInputs: ['Tray segment geometry, product catalog selections, cover options, and QR settings.'],
+    standaloneInputs: ['Typed runs with their length, width and fittings, load class, section length, cover choice, and catalog product selections.'],
     projectInputs: [trays, cables, designBasis],
     outputs: [
       output('settings.trayHardwareCatalogCustomProducts', 'setting', 'Custom tray hardware catalog rows.', ['trayhardwarebom.html']),

@@ -154,6 +154,50 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'hardware: a typed run with no project, and a part chosen for it'() {
+    const page = await open('trayhardwarebom');
+    assert.equal(page.byId('mode-typed').checked, true, 'without trays the page offers a typed run');
+    await press(page, 'generateBtn');
+    assert.match(text(page.document.querySelector('.field-message')), /Enter the length of Run 1/);
+    Object.entries({ 'run-1-length': '200', 'run-1-width': '24', 'run-1-elbows': '2', 'run-1-tees': '1' }).forEach(([id, value]) => page.type(id, value));
+    await press(page, 'generateBtn');
+    // 200 / 12 = 16.7, so 17 sections. 200 / 16 = 12.5, so 13 spans and 14 supports.
+    assert.equal(headline(page.byId('results')), '17 straight sections, 3 fittings and 14 supports for 200 ft of tray.');
+    assert.match(text(page.byId('results')), /Run 1: no cable weight, so the supports are at the rated span of Class 16A/);
+    assert.equal(page.document.querySelectorAll('#takeoff-plan svg').length, 1);
+    page.byId('run-1-cover').value = 'Solid Cover';
+    change(page.byId('run-1-cover'));
+    await page.wait(30);
+    assert.match(headline(page.byId('results')), /17 straight sections, 17 covers, 3 fittings/);
+    assert.match(text(page.byId('takeoff-tables')), /Cover ?12 ft Solid Cover ?24 in/);
+    assert.doesNotMatch(page.stored(), /Run 1|sectionLength/);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'hardware: project trays bring their own weights and covers'() {
+    const row = (tray_id, start, end, more = {}) => ({ tray_id, start_x: start[0], start_y: start[1], start_z: 10, end_x: end[0], end_y: end[1], end_z: 10, inside_width: 24, tray_depth: 4, tray_type: 'Ladder', ...more });
+    const page = await open('trayhardwarebom', { project: 'Plant', run: store => {
+      store.setTrays([row('TR-1', [0, 0], [100, 0], { cover_condition: 'No Cover' }), row('TR-2', [100, 0], [100, 50], { cover_condition: 'Ventilated Cover' }), row('TR-3', [50, 0], [50, 40]), { tray_id: 'TR-4', inside_width: 24 }]);
+      store.setCables([{ tag: 'C-1', raceway_ids: ['TR-1'], weight_lb_ft: 80 }]);
+    } });
+    await press(page, 'generateBtn');
+    const results = page.byId('results');
+    // TR-1: 9 sections, 80 lb/ft on Class 16A (50 lb/ft on 16 ft) gives 16 x sqrt(50/80) = 12.65 ft, 8 spans, 9 supports.
+    // TR-2: 5 sections with covers, 4 spans and 5 supports. TR-3: 4 sections, 3 spans and 4 supports. One elbow and one tee.
+    assert.equal(headline(results), '18 straight sections, 5 covers, 2 fittings and 18 supports for 190 ft of tray.');
+    assert.equal(badge(results), 'Load above the class');
+    assert.match(text(results), /TR-4.*no start and end point/);
+    assert.match(text(results), /does not say whether TR-3 has a cover/);
+    assert.match(text(results), /TR-2, TR-3: no cable weight/);
+    assert.deepEqual([...page.document.querySelectorAll('#takeoff-plan [data-fitting]')].map(mark => mark.dataset.fitting).slice(0, 2).sort(), ['E', 'T']);
+    assert.match(text(page.byId('takeoff-tables')), /Elbow 90°/);
+    page.byId('covers').value = 'none';
+    change(page.byId('covers'));
+    await page.wait(30);
+    assert.match(headline(results), /^18 straight sections, 2 fittings/);
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'product: the chosen type is used, and an unusual one is explained'() {
     const page = await open('productconfig');
     assert.match(text(page.byId('span').closest('.form-row')), /Default/);

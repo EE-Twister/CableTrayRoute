@@ -19,6 +19,8 @@ import { trayFillSketch } from '../src/tray-fill/section.mjs';
 import { measured } from '../src/structural/sketchFields.mjs';
 import { productSketch } from '../src/product-config/drawing.mjs';
 import { detectClashes } from '../analysis/clashDetect.mjs';
+import { buildTrayHardwareBOM, buildTypedRunBOM } from '../analysis/trayHardware.mjs';
+import { takeoffPlan } from '../src/tray-hardware/drawing.mjs';
 import { clashViews, pairSketch } from '../src/clash/drawing.mjs';
 import { worstFirst } from '../src/clash/results.mjs';
 import { lineSketch, sagChart } from '../src/sag-tension/drawing.mjs';
@@ -212,4 +214,23 @@ test('the clash pictures are readable for a few trays, long parallel ones and a 
     [...WIDTHS, 960].forEach(width => assert.deepEqual(findLayoutProblems(clashViews(trays, clashes, { width })), [], `trays ${index} at ${width} px`));
   });
   assert.equal(clashViews([{ tray_id: 'no place' }], [], { width: 640 }), null);
+});
+
+test('the plan of the parts is readable for joined trays, a grid and typed runs, and marks each fitting', () => {
+  const tray = (tray_id, start, end, inside_width = 24) => ({ tray_id, start_x: start[0], start_y: start[1], start_z: start[2], end_x: end[0], end_y: end[1], end_z: end[2], inside_width, tray_depth: 4 });
+  const sites = [
+    [tray('TR-MAIN', [0, 0, 12], [120, 0, 12]), tray('TR-B', [60, -40, 12], [60, 0, 12], 12), tray('TR-C', [120, 0, 12], [120, 60, 12]), tray('TR-RISER', [120, 60, 12], [120, 60, 24]), tray('TR-D', [0, 0, 12], [-40, 0, 12], 12)],
+    [tray('A', [0, 0, 0], [5, 0, 0])],
+    Array.from({ length: 30 }, (_, i) => tray(`TRAY-LONG-NAME-${i}`, [(i % 6) * 40, Math.floor(i / 6) * 20, 10], [(i % 6) * 40 + 40, Math.floor(i / 6) * 20, 10])),
+  ].map(trays => [trays, buildTrayHardwareBOM(trays), false]);
+  const typed = [
+    [{ name: 'Run 1', width_in: 24, length_ft: 200, elbows: 2, tees: 1 }, { name: 'Run 2', width_in: 12, length_ft: 40 }],
+    [{ name: 'A name of twenty-four ch', width_in: 36, length_ft: 12345, elbows: 2, tees: 1, crosses: 30 }, { name: 'Run 2', width_in: 12, length_ft: 1 }],
+  ].map(runs => { const bom = buildTypedRunBOM(runs); return [bom.trays, bom, true]; });
+  [...sites, ...typed].forEach(([trays, bom, isTyped], index) => [...WIDTHS, 960].forEach(width => assert.deepEqual(findLayoutProblems(takeoffPlan(trays, bom, { width, typed: isTyped })), [], `parts ${index} at ${width} px`)));
+  const picture = toMarkup(takeoffPlan(sites[0][0], sites[0][1], { width: 640 }));
+  // The reducer to TR-D, the tee of TR-B, and an elbow at each end of TR-C, once in the picture and once in the key.
+  assert.deepEqual(['R', 'T', 'E'].map(letter => picture.split(`data-fitting="${letter}"`).length - 1), [2, 2, 3]);
+  assert.match(picture, />2 elbows</);
+  assert.equal(takeoffPlan([{ tray_id: 'no place' }], buildTrayHardwareBOM([{ tray_id: 'no place' }]), { width: 640 }), null);
 });

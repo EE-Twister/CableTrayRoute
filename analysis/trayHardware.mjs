@@ -198,6 +198,7 @@ export function findBranchJunctions(trays, junctionGroups = []) {
       const uniqueMaterials = [...new Set(materials)];
       const branchCount = group.length;
       fittings.push({
+        at: point,
         type: branchCount === 1 ? 'tee' : branchCount === 2 ? 'cross' : `junction_${members.length}`,
         tray_ids: members.map(idx => trays[idx].tray_id || `tray_${idx}`),
         widths,
@@ -335,11 +336,17 @@ function straightSectionCount(segLength, sectionLen = STANDARD_SECTION_LENGTH) {
 // ---------------------------------------------------------------------------
 
 /**
- * Determine cover sections needed for a tray.
- * Covers are typically the same length as straight sections.
- * Only solid-bottom and ventilated trays typically use covers; ladder trays
- * rarely do. We include a `needs_cover` flag but count for all.
+ * What the Cover column of the Raceway Schedule says about a tray: 'none', 'ventilated', 'solid', or '' when it is blank.
+ * @param {any} tray
  */
+export function trayCover(tray) {
+  const text = String(tray?.cover_condition ?? '').trim().toLowerCase();
+  if (!text) return '';
+  if (/no cover|none|open|uncovered/.test(text)) return 'none';
+  return text.includes('vent') ? 'ventilated' : 'solid';
+}
+
+/** Cover sections for a tray, in the same length as the straight sections. */
 function coverSectionCount(segLength, sectionLen = STANDARD_SECTION_LENGTH) {
   if (segLength <= 0) return 0;
   return Math.ceil(segLength / sectionLen);
@@ -360,7 +367,9 @@ function coverSectionCount(segLength, sectionLen = STANDARD_SECTION_LENGTH) {
  *   per-tray data is unavailable (0 uses rated load for max span)
  * @param {Object} [options.trayWeights] – map of tray_id → cable lbs/ft, or a
  *   trayCableLoad() result, whose missing cable weights are reported
- * @param {boolean} [options.includeCoverSections=true] – include cover sections
+ * @param {'schedule' | 'all' | 'none'} [options.covers='schedule'] – covers for the trays whose Cover
+ *   column asks for one, for every tray, or for none
+ * @param {boolean} [options.includeCoverSections] – older form of `covers`: true for every tray, false for none
  * @param {number} [options.standardSectionLength=12] – straight section length (ft)
  * @returns {{ fittings: Array, supports: Array, sections: Array, summary: Array }}
  */
@@ -369,7 +378,8 @@ export function buildTrayHardwareBOM(trays, options = {}) {
     loadClass = '16A',
     cableLoadPerFt = 0,
     trayWeights = {},
-    includeCoverSections = true,
+    includeCoverSections,
+    covers = includeCoverSections === undefined ? 'schedule' : includeCoverSections ? 'all' : 'none',
     standardSectionLength = STANDARD_SECTION_LENGTH,
   } = options;
 
@@ -388,7 +398,7 @@ export function buildTrayHardwareBOM(trays, options = {}) {
   const junctionGroups = buildJunctionMap(trayList);
   const branch = findBranchJunctions(trayList, junctionGroups);
   const fittings = [
-    ...junctionGroups.filter(group => !branch.absorbed.has(group)).map(group => classifyJunction(group, trayList)),
+    ...junctionGroups.filter(group => !branch.absorbed.has(group)).map(group => ({ ...classifyJunction(group, trayList), at: group[0].point })),
     ...branch.fittings,
   ];
 
@@ -431,13 +441,16 @@ export function buildTrayHardwareBOM(trays, options = {}) {
       width: trayWidth(tray),
       depth: parseFloat(tray.tray_depth) || 0,
       length_ft: Math.round(len * 100) / 100,
+      ...(weight > 0 ? { cable_load_lb_ft: Math.round(weight * 100) / 100 } : {}),
       max_span_ft: maxSpan,
       bracket_qty: bracketQty,
       ...(loadNotes.length ? { load_note: loadNotes.join(' ') } : {}),
     });
 
     const straightQty = straightSectionCount(len, standardSectionLength);
-    const coverQty = includeCoverSections ? coverSectionCount(len, standardSectionLength) : 0;
+    const cover = trayCover(tray);
+    const covered = covers === 'all' || (covers === 'schedule' && (cover === 'solid' || cover === 'ventilated'));
+    const coverQty = covered ? coverSectionCount(len, standardSectionLength) : 0;
 
     sections.push({
       tray_id: id,
@@ -448,6 +461,7 @@ export function buildTrayHardwareBOM(trays, options = {}) {
       length_ft: Math.round(len * 100) / 100,
       straight_sections: straightQty,
       section_length_ft: standardSectionLength,
+      cover: cover || 'not entered',
       cover_sections: coverQty,
       ...catalogAssignmentForRoute(tray),
     });
@@ -471,11 +485,13 @@ function buildHardwareSummary(fittings, supports, sections, trays) {
   fittings.forEach(f => {
     const maxWidth = Math.max(...(f.widths || [0]));
     const material = f.material || 'Steel';
-    const key = `${f.type}|${material}|${maxWidth}`;
+    // A 45° and a 90° elbow are two parts to order.
+    const angle = f.type === 'elbow' && Number.isFinite(f.angle) ? Math.round(f.angle) : null;
+    const key = `${f.type}|${material}|${maxWidth}|${angle}`;
     if (!fittingCounts.has(key)) {
-      fittingCounts.set(key, { item: f.type, material, width: maxWidth, qty: 0 });
+      fittingCounts.set(key, { item: f.type, material, width: maxWidth, angle, qty: 0 });
     }
-    fittingCounts.get(key).qty += 1;
+    fittingCounts.get(key).qty += f.qty ?? 1;
   });
   fittingCounts.forEach(v => {
     items.push({
@@ -483,6 +499,7 @@ function buildHardwareSummary(fittings, supports, sections, trays) {
       item: formatFittingName(v.item),
       material: v.material,
       width_in: v.width,
+      ...(v.angle === null ? {} : { angle_deg: v.angle }),
       qty: v.qty,
       unit: 'ea',
     });
@@ -498,7 +515,7 @@ function buildHardwareSummary(fittings, supports, sections, trays) {
         material,
         width: s.width,
         qty: 0,
-        coverQty: 0,
+        coverQty: { solid: 0, ventilated: 0, other: 0 },
         sectionLen: s.section_length_ft,
         catalog_product: s.catalog_product || '',
         catalog_identity: s.catalog_identity || '',
@@ -513,12 +530,13 @@ function buildHardwareSummary(fittings, supports, sections, trays) {
     }
     const entry = sectionCounts.get(key);
     entry.qty += s.straight_sections;
-    entry.coverQty += s.cover_sections;
+    entry.coverQty[s.cover === 'solid' || s.cover === 'ventilated' ? s.cover : 'other'] += s.cover_sections;
   });
   sectionCounts.forEach(v => {
     items.push({
       category: 'Straight Section',
       item: `${v.sectionLen} ft Straight Section`,
+      section_length_ft: v.sectionLen,
       material: v.material,
       width_in: v.width,
       qty: v.qty,
@@ -533,16 +551,15 @@ function buildHardwareSummary(fittings, supports, sections, trays) {
       catalog_datasheet_url: v.catalog_datasheet_url,
       catalog_approval_status: v.catalog_approval_status
     });
-    if (v.coverQty > 0) {
-      items.push({
-        category: 'Cover',
-        item: `${v.sectionLen} ft Cover`,
-        material: v.material,
-        width_in: v.width,
-        qty: v.coverQty,
-        unit: 'ea',
-      });
-    }
+    Object.entries(v.coverQty).filter(([, qty]) => qty > 0).forEach(([kind, qty]) => items.push({
+      category: 'Cover',
+      item: `${v.sectionLen} ft ${{ solid: 'Solid Cover', ventilated: 'Ventilated Cover' }[kind] || 'Cover'}`,
+      section_length_ft: v.sectionLen,
+      material: v.material,
+      width_in: v.width,
+      qty,
+      unit: 'ea',
+    }));
   });
 
   // Aggregate support brackets by material and width.
@@ -578,6 +595,77 @@ function formatFittingName(type) {
     splice_plate: 'Splice Plate',
   };
   return names[type] || type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' ');
+}
+
+// ---------------------------------------------------------------------------
+// Runs typed on the page
+// ---------------------------------------------------------------------------
+
+/**
+ * The list for runs that are typed and not drawn: a length, and how many of each fitting. The runs get a place side by
+ * side, so that the plan can draw them, but their ends are never matched with each other.
+ * @param {Array<{ name: string, width_in: number, length_ft: number, elbows?: number, tees?: number, crosses?: number, cover?: string, material?: string, tray_type?: string, load_lb_ft?: number | null }>} runs
+ * @param {{ loadClass?: string, standardSectionLength?: number }} [options]
+ */
+export function buildTypedRunBOM(runs, options = {}) {
+  const longest = Math.max(1, ...runs.map(run => run.length_ft));
+  const trays = runs.map((run, index) => ({
+    tray_id: run.name, inside_width: run.width_in, tray_type: run.tray_type || '', material: run.material || 'Steel', cover_condition: run.cover || 'none',
+    start_x: 0, start_y: -index * longest * 0.16, start_z: 0, end_x: run.length_ft, end_y: -index * longest * 0.16, end_z: 0,
+  }));
+  const parts = trays.map((tray, index) => {
+    const run = runs[index];
+    const list = buildTrayHardwareBOM([tray], { loadClass: options.loadClass, standardSectionLength: options.standardSectionLength, cableLoadPerFt: run.load_lb_ft || 0 });
+    const fittings = [['elbow', run.elbows, 90], ['tee', run.tees], ['cross', run.crosses]].filter(([, count]) => Number(count) > 0)
+      .map(([type, count, angle]) => ({ type, qty: Number(count), tray_ids: [run.name], widths: [run.width_in], material: tray.material, ...(angle ? { angle } : {}) }));
+    return { ...list, fittings };
+  });
+  const [fittings, supports, sections] = ['fittings', 'supports', 'sections'].map(key => parts.flatMap(part => part[key]));
+  return { trays, fittings, supports, sections, summary: buildHardwareSummary(fittings, supports, sections, trays) };
+}
+
+// ---------------------------------------------------------------------------
+// Catalog parts on the lines of the list
+// ---------------------------------------------------------------------------
+
+const PART_OF = { straight: 'Straight Section', elbow: 'Elbow', tee: 'Tee', cross: 'Cross', reducer: 'Reducer', cover: 'Cover', hanger: 'Support', trapeze: 'Support', bracket: 'Support', splice: 'Splice Plate', 'splice plate': 'Splice Plate' };
+const metalOf = text => (/alum/i.test(text) ? 'aluminum' : /stainless/i.test(text) ? 'stainless' : /fiber|frp/i.test(text) ? 'fiberglass' : 'steel');
+
+/**
+ * Whether a catalog product is the part of a line: the same kind, width, material, and for an elbow the same angle.
+ * Something the product doesn't state doesn't rule it out, except its kind and width.
+ * @param {any} line of the summary @param {any} product from the catalog
+ */
+export function productFitsLine(line, product) {
+  const kind = PART_OF[String(product?.subcategory || '').toLowerCase()];
+  if (!kind || product.category === 'conduit') return false;
+  const same = kind === line.category || kind === line.item;
+  const width = Number(product.dimensions?.widthIn ?? product.width_in);
+  const angle = Number(product.dimensions?.angleDeg ?? product.angle_deg);
+  const material = String(product.material || '');
+  // The catalog gives the length of a section only in its description.
+  const length = Number(String(product.description || '').match(/(\d+(?:\.\d+)?) ?ft\b/)?.[1]);
+  return same && !(line.section_length_ft && length > 0 && Math.abs(length - line.section_length_ft) > 0.01)
+    && Number.isFinite(width) && Math.abs(width - Number(line.width_in)) < 0.01
+    && (!material || metalOf(material) === metalOf(line.material || 'Steel'))
+    && !(line.angle_deg && angle > 0 && Math.abs(angle - line.angle_deg) > 1);
+}
+
+/**
+ * The lines with the chosen products on them. A product chosen later replaces an earlier one on the same line.
+ * @param {any[]} summary @param {any[]} products chosen from the catalog, in order
+ */
+export function applyCatalogParts(summary, products) {
+  return summary.map(line => {
+    const product = products.filter(item => productFitsLine(line, item)).at(-1);
+    if (!product) return line;
+    const price = Number(product.commercial?.listPriceUsd ?? product.list_price_usd);
+    return {
+      ...line, manufacturer: product.manufacturer || '', catalog_number: product.catalogNumber || product.id || '', approved_part: product.approved === true,
+      catalog_source: product.source || '', catalog_last_verified: product.lastVerified || '', catalog_datasheet_url: product.datasheetUrl || '',
+      list_price_usd: Number.isFinite(price) && price > 0 ? price : null, chosen_here: true,
+    };
+  });
 }
 
 // ---------------------------------------------------------------------------

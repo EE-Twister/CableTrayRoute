@@ -51,6 +51,13 @@ export default {
     // 20 in² at half of 4 in: 12 in = 305 mm wide. 30 lb/ft = 44.6 kg/m of the 74.4 kg/m of Class 12A, on 3.05 of 3.66 m.
     shows: [/305 mm wide and 102 mm deep, Class 12A/, /Load used 44\.6 kg\/m Class 12A carries 74\.4 kg\/m/, /12,?903 mm²/, /Supports every 3\.05 m/]
   },
+  trayhardwarebom: {
+    press: '#generateBtn',
+    type: { 'run-1-length': ['200', '60.96'], 'run-1-width': ['24', '609.6'], 'run-1-load': ['60', '89.2898366142'], sectionLength: ['12', '3.6576'] },
+    regions: ['results', 'takeoff-plan', 'takeoff-tables'],
+    // 200 ft in sections of 12 ft: 17. 60 lb/ft on Class 16A: 16 x sqrt(50/60) = 14.6 ft, 14 spans.
+    shows: [/^.?.?Load above the class ?17 straight sections and 15 supports for 61\.0 m of tray/, /3\.66 m Straight Section ?609\.6 mm/, /89\.3 kg\/m ?4\.45 m ?15/, /exceeds Class 16A \(74\.4 kg\/m\)/],
+  },
   clashdetect: {
     press: '#runBtn',
     type: { clearance: ['3', '76.2'], 'width-a': ['24', '609.6'], 'depth-a': ['4', '101.6'], 'bottom-a': ['0', '0'], 'width-b': ['12', '304.8'], 'depth-b': ['4', '101.6'], 'bottom-b': ['0', '0'], 'pair-apart': ['20', '508'] },
