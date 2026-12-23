@@ -194,6 +194,20 @@ describe('calcComponentForceFactor — hand-calculated reference', () => {
   });
 });
 
+// Cable tray in ASCE 7-16 Table 13.6-1 has ap 2.5 and Rp 6. Eaton's bracing guideline approved by the State of California
+// (OPM-0052, page MRH 1-18) quotes them for conduit and cable tray: https://hcai.ca.gov/document/OPM-0052
+// Worked cable tray of Eaton's seismic training: 20 lb/ft x 40 ft, SDS 0.825, z/h 2/3, Ip 1, allowable stress (x 0.7): 180 lb.
+// https://www.thedonedept.com/wp-content/uploads/2019/12/Middle-East-Seismic-Training-a1111d98c61a29e1b361c3b3f68c9e46.pdf
+describe('the factors of cable tray', () => {
+  it('gives the published 180 lb', () => {
+    // 0.4 x 2.5 x 0.825 / 6 x (1 + 2 x 2/3) = 0.32083; x 20 = 6.42 lb/ft; x 40 x 0.7 = 179.7 lb. ap 1.0 and Rp 2.5 gave 172.5.
+    const r = calcBraceForces({ sds: 0.825, sd1: 0.6, riskCategory: 'II', wp: 20, z: 20, h: 30 });
+    assert.strictEqual(r.lateralForce, 6.42);
+    assert.ok(Math.abs(r.lateralForce * 40 * 0.7 - 180) < 0.5);
+    assert.deepStrictEqual([r.ap, r.rp], [2.5, 6]);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // calcComponentForceFactor — error handling
 // ---------------------------------------------------------------------------
@@ -278,13 +292,13 @@ describe('calcBraceForces — SDC D (bracing required)', () => {
 
   it('longitudinal force is the full Fp, the same per foot as lateral', () => {
     // ASCE 7 §13.3.1 applies Fp independently in each horizontal direction.
-    // SDS = 1.0, Ip = 1.5, z/h = 1: Fp/Wp = 0.4 x 1 x 1 / (2.5 / 1.5) x (1 + 2) = 0.72
-    // (above the 0.3 x 1 x 1.5 = 0.45 minimum). 0.72 x 30 lbs/ft = 21.6 lbs/ft.
+    // SDS = 1.0, Ip = 1.5, z/h = 1: Fp/Wp = 0.4 x 2.5 x 1 / (6 / 1.5) x (1 + 2) = 0.75
+    // (above the 0.3 x 1 x 1.5 = 0.45 minimum). 0.75 x 30 lbs/ft = 22.5 lbs/ft.
     const r = calcBraceForces({ sds: 1, sd1: 0.6, riskCategory: 'IV', wp: 30, z: 30, h: 30, ip: 1.5 });
-    assert.strictEqual(r.lateralForce, 21.6);
-    assert.strictEqual(r.longitudinalForce, 21.6); // was 8.64
-    // One longitudinal brace restrains 40 ft: 21.6 x 40 = 864 lbs (was 346 lbs)
-    assert.ok(Math.abs(r.longitudinalForce * r.maxLongSpacing - 864) < 0.01);
+    assert.strictEqual(r.lateralForce, 22.5);
+    assert.strictEqual(r.longitudinalForce, 22.5);
+    // One longitudinal brace restrains 40 ft: 22.5 x 40 = 900 lbs
+    assert.ok(Math.abs(r.longitudinalForce * r.maxLongSpacing - 900) < 0.01);
   });
 
   it('maxLateralSpacing = 12 ft', () => {

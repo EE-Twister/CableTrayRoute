@@ -130,14 +130,14 @@ document.addEventListener('DOMContentLoaded', () => {
   calcBtn.addEventListener('click', () => calculate(failBeside, { save: 'now' }));
   recalculateOnInput({ regions: ['results'], run: ['calcBtn'], recalculate: calculate });
 
-  /** The equation, its limits and which of them governs. */
-  function forceWorking(params) {
+  /** The equation, its limits and which of them governs. A result saved without its factors had 1.0 and 2.5. */
+  function forceWorking(params, { ap = 1, rp = 2.5 }) {
     const { sds, ip, z, h } = params;
-    const { fpMin, fpMax, heightFactor } = calcComponentForceFactor({ sds, z, h, ip });
-    const equation = (0.4 * sds) / (2.5 / ip) * (1 + (2 * z) / h);
+    const { fpMin, fpMax, heightFactor } = calcComponentForceFactor({ sds, z, h, ip, ap, rp });
+    const equation = (0.4 * ap * sds) / (rp / ip) * (1 + (2 * z) / h);
     const governs = equation < fpMin ? 'The minimum governs.' : equation > fpMax ? 'The maximum governs.' : 'The equation governs.';
     return `Fp = (0.4 × ap × SDS × Wp) / (Rp / Ip) × (1 + 2z/h)
-   = (0.4 × 1.0 × ${sds.toFixed(3)} × Wp) / (2.5 / ${ip}) × (1 + 2×${z}/${h}), height factor ${heightFactor}
+   = (0.4 × ${ap} × ${sds.toFixed(3)} × Wp) / (${rp} / ${ip}) × (1 + 2×${z}/${h}), height factor ${heightFactor}
    = ${(equation * 100).toFixed(3)}% × Wp
 Minimum 0.3 × SDS × Ip × Wp = ${(fpMin * 100).toFixed(3)}% × Wp
 Maximum 1.6 × SDS × Ip × Wp = ${(fpMax * 100).toFixed(3)}% × Wp
@@ -185,7 +185,7 @@ ${governs}`;
           <summary>How this was calculated</summary>
           <p data-units-only="metric">Worked in US units.</p>
           <p>Per the implemented ASCE 7-16 §13.3.1 method, the design seismic force is:</p>
-          <pre>${esc(forceWorking(params))}</pre>
+          <pre>${esc(forceWorking(params, r))}</pre>
           <p>Lateral force = Fp × Wp = ${r.lateralForce.toFixed(2)} lbs/ft</p>
           <p>Longitudinal force = Fp × Wp = ${r.longitudinalForce.toFixed(2)} lbs/ft (ASCE 7 §13.3.1 applies the full Fp in each horizontal direction)</p>
           <p>These are forces per foot. Multiply by the length of tray each brace restrains to get the brace load:
@@ -233,9 +233,9 @@ ${governs}`;
     const done = rows.filter(row => row.result);
     if (!done.length) return;
     const inputs = { mode: 'schedule', sds, sd1, riskCategory: rc, ip, z, h, useElevations: useElevations.checked };
-    const { sdc, bracingRequired, maxLateralSpacing, maxLongSpacing } = done[0].result;
+    const { sdc, ap, rp, bracingRequired, maxLateralSpacing, maxLongSpacing } = done[0].result;
     const saved = {
-      mode: 'schedule', inputs, sdc, bracingRequired, maxLateralSpacing, maxLongSpacing,
+      mode: 'schedule', inputs, sdc, ap, rp, bracingRequired, maxLateralSpacing, maxLongSpacing,
       trays: done.map(({ tray, wp, load, height, result }) => ({
         tray_id: `${tray.tray_id ?? tray.id ?? '?'}`, weight_lbs_ft: Number(wp.toFixed(2)), z_ft: height, cableCount: load.cableCount, weightMissing: load.missing.length > 0,
         lateralForce: result.lateralForce, longitudinalForce: result.longitudinalForce, verticalForce: result.verticalForce,

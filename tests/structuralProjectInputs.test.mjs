@@ -6,6 +6,7 @@ import { projectTrayLoads, snowOnTray, trayCountSentence } from '../analysis/pro
 import { structuralInputsFromProject } from '../analysis/structuralProjectInputs.mjs';
 import { describeSeismicBracing, describeStructuralCombinations, describeSupportSpan, describeWindLoad } from '../analysis/structuralAnswers.mjs';
 import { calcStructuralCombinations } from '../analysis/structuralLoadCombinations.mjs';
+import { calcBraceForces } from '../analysis/seismicBracing.mjs';
 import { combinationCharts } from '../src/structural/combinationCharts.mjs';
 import { chartNode } from '../src/components/chartKit.mjs';
 import { toMarkup } from '../src/components/svgKit.mjs';
@@ -95,6 +96,16 @@ check('the wind answers say what side they took, and an older result says that i
   const wind = { mode: 'schedule', inputs: { V: 115, exposure: 'C', z_ft: 20, spanLength_ft: 10 } };
   assert.match(describeWindLoad({ ...wind, trays }).meaning, /between 4 in and 6 in high\. The Raceway Schedule has no depth for T-2/);
   assert.match(describeWindLoad({ ...wind, trays: [{ tray_id: 'T-1', windForce_per_ft: 40 }] }).meaning, /has no side height/);
+});
+
+check('a result with the old earthquake factors says so', () => {
+  const bracing = { mode: 'single', ...calcBraceForces({ sds: 1, sd1: 0.6, riskCategory: 'II', wp: 25, z: 20, h: 30 }), inputs: { sds: 1 } };
+  assert.doesNotMatch(describeSeismicBracing(bracing).meaning, /ap 1\.0/);
+  const { ap: _ap, rp: _rp, ...before } = bracing;
+  assert.match(describeSeismicBracing(before).meaning, /has ap 1\.0 and Rp 2\.5\. ASCE 7-16 has ap 2\.5 and Rp 6/);
+  const combined = extra => { const inputs = { ...BASE, ...extra }; return describeStructuralCombinations({ mode: 'single', ...calcStructuralCombinations(inputs), inputs }).meaning; };
+  assert.match(combined({ ap: 1, rp: 2.5 }), /has ap 1\.0 and Rp 2\.5/);
+  assert.doesNotMatch(combined({ ap: 2.5, rp: 6 }), /ap 1\.0/);
 });
 
 check('the other pages answer in words, and nothing without a result', () => {

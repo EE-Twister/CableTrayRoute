@@ -315,10 +315,10 @@ const CASES = {
     assert.ok(Math.abs(first - second) < 0.002, 'one height for both');
     page.type('use-elevations', true);
     await press(page, 'loadScheduleBtn');
-    // 0.4 x 1.0 / 2.5 x (1 + 2z/h): 0.16 x 1.8 = 0.288, under the least of 0.3, at 12 ft, and 0.16 x 3 = 0.48 on the roof at 30 ft.
+    // 0.4 x 2.5 / 6 x (1 + 2z/h): 0.1667 x 1.8 = 0.3, also the least, at 12 ft, and 0.1667 x 3 = 0.5 on the roof at 30 ft.
     const [low, high] = forces();
     assert.ok(Math.abs(low - 0.3) < 0.002, `${low}`);
-    assert.ok(Math.abs(high - 0.48) < 0.002, `${high}`);
+    assert.ok(Math.abs(high - 0.5) < 0.002, `${high}`);
     assert.equal(page.byId('scheduleResults').querySelectorAll('.viz-bar').length, 2, 'a bar for each tray');
     assert.deepEqual(page.problems, []);
   },

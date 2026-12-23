@@ -322,11 +322,11 @@ const rowOf = (result, id) => result.loadCombinations.find(row => row.id === id)
 describe('Snow, ASD with snow and the resultant', () => {
   // Hand calculation. D = 14 lb/ft, S = 20 lb/ft.
   // Kz = 2.41 (20/2460)^(2/9.8) = 0.9023, qz = 0.00256 x 0.9023 x 115^2 = 30.55 psf, W = 30.55 x 0.85 x 0.85 x 2.0 x 0.5 ft = 22.1 lb/ft.
-  // Fp/Wp = 0.4 x 0.5 / 2.5 x (1 + 2 x 20/30) = 0.18667, Eh = 14 x 0.18667 = 2.61 lb/ft, Ev = 0.2 x 0.5 x 14 = 1.40 lb/ft.
+  // Fp/Wp = 0.4 x 2.5 x 0.5 / 6 x (1 + 2 x 20/30) = 0.19444, Eh = 14 x 0.19444 = 2.72 lb/ft, Ev = 0.2 x 0.5 x 14 = 1.40 lb/ft.
   it('strength design', () => {
     const r = calcStructuralCombinations({ ...BASE, snow_lbs_ft: 20 });
     close(r.windLateral_lbs_ft, 22.1, 'W');
-    close(r.seismicLateral_lbs_ft, 2.61, 'Eh');
+    close(r.seismicLateral_lbs_ft, 2.72, 'Eh');
     // LC-G1 = 1.2 x 14 + 20 = 36.8 down, 0.5 x 22.1 = 11.05 sideways. Resultant 38.42
     close(rowOf(r, 'LC-G1').verticalDemand_lbs_ft, 36.8, 'LC-G1 down');
     close(rowOf(r, 'LC-G1').lateralDemand_lbs_ft, 11.05, 'LC-G1 sideways');
@@ -343,12 +343,12 @@ describe('Snow, ASD with snow and the resultant', () => {
 
   it('allowable stress design', () => {
     const r = calcStructuralCombinations({ ...BASE, snow_lbs_ft: 20, designMethod: 'ASD' });
-    // ASD-6 = 14 + 0.7 x 20 = 28. ASD-7 = 14 + 0.525 x 20 = 24.5 with 0.45 x 22.1 = 9.95. ASD-8 = 14 + 0.525 x 1.4 + 0.1 x 20 = 16.74 with 0.525 x 2.61 = 1.37.
+    // ASD-6 = 14 + 0.7 x 20 = 28. ASD-7 = 14 + 0.525 x 20 = 24.5 with 0.45 x 22.1 = 9.95. ASD-8 = 14 + 0.525 x 1.4 + 0.1 x 20 = 16.74 with 0.525 x 2.72 = 1.43.
     close(rowOf(r, 'ASD-6').verticalDemand_lbs_ft, 28, 'ASD-6 down');
     close(rowOf(r, 'ASD-7').verticalDemand_lbs_ft, 24.5, 'ASD-7 down');
     close(rowOf(r, 'ASD-7').lateralDemand_lbs_ft, 9.95, 'ASD-7 sideways', 0.011);
     close(rowOf(r, 'ASD-8').verticalDemand_lbs_ft, 16.74, 'ASD-8 down', 0.011);
-    close(rowOf(r, 'ASD-8').lateralDemand_lbs_ft, 1.37, 'ASD-8 sideways');
+    close(rowOf(r, 'ASD-8').lateralDemand_lbs_ft, 1.43, 'ASD-8 sideways');
     assert.strictEqual(r.governingVertical.id, 'ASD-6');
   });
 
@@ -376,7 +376,7 @@ describe('The choices of Wind Load, and separate heights and weights', () => {
   it('the wind height and the seismic weight can differ from the tray height and the dead load', () => {
     const r = calcStructuralCombinations({ ...BASE, height_ft: 12, windHeight_ft: 20, seismicWeight_lbs_ft: 20 });
     close(r.windLateral_lbs_ft, 22.1, 'W at 20 ft');
-    // 0.08 x (1 + 2 x 12/30) = 0.144, below the 0.15 minimum: 20 x 0.15 = 3.0 lb/ft. Ev = 0.1 x 20 = 2.0 lb/ft.
+    // 0.4 x 2.5 x 0.5 / 6 x (1 + 2 x 12/30) = 0.15, the same as the minimum: 20 x 0.15 = 3.0 lb/ft. Ev = 0.1 x 20 = 2.0 lb/ft.
     close(r.seismicLateral_lbs_ft, 3, 'Eh on 20 lb/ft');
     close(r.seismicVertical_lbs_ft, 2, 'Ev on 20 lb/ft');
     close(r.deadLoad_lbs_ft, 14, 'D');
@@ -394,6 +394,6 @@ describe('Every tray of the project', () => {
     close(second.result.governingVertical.demand_lbs_ft, 39.2, '1.4 x 28');
     close(first.result.windLateral_lbs_ft, 22.1, 'the side height of the page');
     close(second.result.windLateral_lbs_ft, 14.7, '22.07 x 4 / 6, whatever the width');
-    close(second.result.seismicLateral_lbs_ft, 5.23, '28 x 0.18667');
+    close(second.result.seismicLateral_lbs_ft, 5.44, '28 x 0.19444');
   });
 });

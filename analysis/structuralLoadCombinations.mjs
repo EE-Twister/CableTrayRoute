@@ -109,8 +109,8 @@ const round2 = value => Math.round(value * 100) / 100;
  * @param {string} [params.coverCondition]        - 'none', 'ventilated' or 'solid', as on Wind Load
  * @param {number} [params.forceCoefficientOverride] - Force coefficient C_f to use instead of the table
  * @param {number} [params.projectedAreaFactor=1] - Multiplies the area the wind sees
- * @param {number} [params.ap=1.0]                - Component amplification factor a_p
- * @param {number} [params.rp=2.5]                - Component response modification factor R_p
+ * @param {number} [params.ap=2.5]                - Component amplification factor a_p
+ * @param {number} [params.rp=6]                  - Component response modification factor R_p
  * @param {number} [params.verticalCapacity_lbs_ft] - Optional vertical support capacity
  * @param {number} [params.lateralCapacity_lbs_ft]  - Optional lateral support capacity
  * @param {string} [params.designMethod='LRFD']   - 'LRFD' or 'ASD'
