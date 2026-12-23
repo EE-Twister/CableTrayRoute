@@ -66,10 +66,11 @@ import {
   BOM_FIELD_DEFAULTS, BOM_FIELD_IDS, BOM_OPTION_DEFAULTS, bomFileName, bomSettings, bomSheets, changedBomOptions, restoredBomOptions, savedBomOptions
 } from '../ductbank-route/bomModel.mjs';
 import { appendSheets, showBom } from '../ductbank-route/bomView.mjs';
+import { cableAmpacityStatus, cableFillStatus, cableTitle } from '../ductbank-route/cableDetailsModel.mjs';
+import { createCableSelection, showCableKey } from '../ductbank-route/cableDetailsView.mjs';
 import { captureSvgPng, createCalcReportDocument } from '../ductbank-route/calcReportView.mjs';
 import {
   buildDuctbankIssueContext,
-  conduitFillLimit,
   hasIssueCode,
   normalizeDuctbankId,
   rowMatchesDuctbankFilter
@@ -84,7 +85,7 @@ import {
 import { escapeHtml } from '../htmlSafety.mjs';
 import { inUnits, onUnitsChange, shownValueOf } from '../units/unitLayer.mjs';
 import {
-  formatDuctbankDiameter, formatDuctbankRouteLength
+  formatDuctbankRouteLength
 } from '../ductbank-route/unitDisplay.mjs';
 
 function projectDuctbankId(ductbank={}){
@@ -1391,17 +1392,6 @@ function updateCableRowStyles(){
  });
 }
 
-function formatDuctbankQuickValue(value, suffix = '', empty = 'Not provided'){
- const text=String(value ?? '').trim();
- return text ? `${text}${suffix}` : empty;
-}
-
-function formatDuctbankQuickNumber(value, digits = 2, suffix = '', empty = 'Not provided'){
- const num=parseFloat(value);
- if(!Number.isFinite(num)) return empty;
- return `${num.toFixed(digits)}${suffix}`;
-}
-
 function ductbankCableByTag(tag){
  const needle=normalizeDuctbankId(tag);
  return getAllCables().find(cable=>normalizeDuctbankId(cable.tag)===needle) || null;
@@ -1415,168 +1405,10 @@ function ductbankCableRowByTag(tag){
  }) || null;
 }
 
-function ductbankCableFillStatus(cable){
- const fill=fillResults()[cable.conduit_id];
- if(!fill) return { label:'No conduit fill data', detail:'Assign this cable to an existing conduit.', tone:'warning' };
- const count=fill.cables.length || 0;
- const limit=conduitFillLimit(count);
- const fillPct=Number.isFinite(fill.fillPct) ? fill.fillPct : 0;
- const tone=fillPct > limit ? 'error' : fillPct > limit * 0.8 ? 'warning' : 'success';
- return {
-   label:`${fillPct.toFixed(1)}% fill`,
-   detail:`${cable.conduit_id} limit ${limit}% with ${count} cable${count === 1 ? '' : 's'}`,
-   tone
- };
-}
-
-function ductbankCableAmpacityStatus(cable){
- if(window.cableOverLimit && Object.prototype.hasOwnProperty.call(window.cableOverLimit,cable.tag)){
-   return window.cableOverLimit[cable.tag]
-     ? { label:'Ampacity warning', detail:'Estimated load exceeds an available ampacity estimate.', tone:'error' }
-     : { label:'Ampacity OK', detail:'Estimated load is within available ampacity estimates.', tone:'success' };
- }
- return { label:'Ampacity not calculated', detail:'Run thermal analysis or refresh ampacity estimates for more detail.', tone:'neutral' };
-}
-
-function cablePopoverMetric(label, value){
- return `<div class="ductbank-cable-popover-metric"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`;
-}
-
-function cablePopoverStatus(status){
- return `<div class="ductbank-cable-popover-status ductbank-cable-popover-status--${escapeHtml(status.tone)}"><strong>${escapeHtml(status.label)}</strong><span>${escapeHtml(status.detail)}</span></div>`;
-}
-
-function renderDuctbankCableKey(entries=[]){
- const panel=document.getElementById('ductbankCableKey');
- const body=panel?.querySelector('[data-ductbank-cable-key-body]');
- const count=panel?.querySelector('[data-ductbank-cable-key-count]');
- if(!panel || !body || !count) return;
- if(!entries.length){
-  panel.hidden=true;
-  body.innerHTML='';
-  count.textContent='No assigned cables';
-  return;
- }
-
- const groups=new Map();
- entries.forEach(entry=>{
-  const conduitId=normalizeDuctbankId(entry.conduitId) || 'Unassigned';
-  if(!groups.has(conduitId)) groups.set(conduitId,[]);
-  groups.get(conduitId).push(entry);
- });
- const orderedGroups=Array.from(groups.entries()).sort(([left],[right])=>{
-  if(left===selectedDuctbankConduitId) return -1;
-  if(right===selectedDuctbankConduitId) return 1;
-  return left.localeCompare(right,undefined,{numeric:true,sensitivity:'base'});
- });
- count.textContent=`${entries.length} cable${entries.length===1?'':'s'} across ${groups.size} conduit${groups.size===1?'':'s'}`;
- body.innerHTML=orderedGroups.map(([conduitId,cables],groupIndex)=>{
-  const isFocus=Boolean(selectedDuctbankConduitId) && conduitId===selectedDuctbankConduitId;
-  const open=isFocus || (!selectedDuctbankConduitId && groupIndex===0) || entries.length<=12;
-  const items=cables.map(entry=>`
-   <button type="button" class="ductbank-cable-key-item" data-ductbank-cable-key-tag="${escapeHtml(entry.tag)}" aria-pressed="false">
-    <span class="ductbank-cable-key-marker" aria-hidden="true">${entry.marker}</span>
-    <span class="ductbank-cable-key-name">${escapeHtml(entry.tag)}</span>
-    <span class="ductbank-cable-key-size">${formatDuctbankDiameter(entry.diameter)}</span>
-   </button>
-  `).join('');
-  return `
-   <details class="ductbank-cable-key-group${isFocus?' is-route-focus':''}" data-ductbank-cable-key-group="${escapeHtml(conduitId)}"${open?' open':''}>
-    <summary>
-     <span>${escapeHtml(conduitId)}</span>
-     <small>${cables.length} cable${cables.length===1?'':'s'}</small>
-    </summary>
-    <div class="ductbank-cable-key-items">${items}</div>
-   </details>
-  `;
- }).join('');
- panel.hidden=false;
-}
-
-function positionDuctbankCablePopover(popover, point){
- const wrapper=document.getElementById('gridWrapper');
- if(!wrapper) return;
- const rect=wrapper.getBoundingClientRect();
- const offset=14;
- const rawLeft=point.clientX-rect.left+wrapper.scrollLeft+offset;
- const rawTop=point.clientY-rect.top+wrapper.scrollTop+offset;
- const maxLeft=wrapper.scrollLeft+wrapper.clientWidth-popover.offsetWidth-12;
- const maxTop=wrapper.scrollTop+wrapper.clientHeight-popover.offsetHeight-12;
- popover.style.left=`${Math.max(wrapper.scrollLeft+8,Math.min(rawLeft,maxLeft))}px`;
- popover.style.top=`${Math.max(wrapper.scrollTop+8,Math.min(rawTop,maxTop))}px`;
-}
-
-function renderDuctbankCablePopover(cable, point){
- const popover=document.getElementById('ductbank-cable-popover');
- if(!popover) return;
- const fillStatus=ductbankCableFillStatus(cable);
- const ampacityStatus=ductbankCableAmpacityStatus(cable);
- popover.innerHTML=`
-  <div class="ductbank-cable-popover-header">
-   <div>
-    <span>Selected cable</span>
-    <strong>${escapeHtml(cable.tag || 'Cable')}</strong>
-   </div>
-   <button type="button" class="row-icon-btn ductbank-cable-popover-close" data-ductbank-cable-popover-action="close" aria-label="Close cable quick properties">x</button>
-  </div>
-  <div class="ductbank-cable-popover-grid">
-   ${cablePopoverMetric('Type',formatDuctbankQuickValue(cable.cable_type))}
-   ${cablePopoverMetric('Conduit',formatDuctbankQuickValue(cable.conduit_id,'','Unassigned'))}
-   ${cablePopoverMetric('Diameter',formatDuctbankDiameter(cable.diameter))}
-   ${cablePopoverMetric('Conductors',formatDuctbankQuickValue(cable.conductors))}
-   ${cablePopoverMetric('Size',formatDuctbankQuickValue(cable.conductor_size))}
-   ${cablePopoverMetric('Load',formatDuctbankQuickNumber(cable.est_load,0,' A'))}
-   ${cablePopoverMetric('Insulation',formatDuctbankQuickValue(cable.insulation_type))}
-   ${cablePopoverMetric('Rating',formatDuctbankQuickValue(cable.insulation_rating,' C'))}
-  </div>
-  <div class="ductbank-cable-popover-statuses">
-   ${cablePopoverStatus(fillStatus)}
-   ${cablePopoverStatus(ampacityStatus)}
-  </div>
-  <div class="ductbank-cable-popover-actions">
-   <button type="button" class="btn toolbar-btn" data-ductbank-cable-popover-action="find-row">Find row</button>
-  </div>
- `;
- popover.hidden=false;
- requestAnimationFrame(()=>positionDuctbankCablePopover(popover,point));
-}
-
-function syncDuctbankCableSelection(){
- const tag=normalizeDuctbankId(selectedDuctbankCableTag);
- let found=false;
- document.querySelectorAll('.ductbank-cable-marker').forEach(marker=>{
-   const selected=normalizeDuctbankId(marker.dataset.ductbankCableTag)===tag && tag;
-   marker.classList.toggle('is-selected',Boolean(selected));
-   marker.setAttribute('aria-pressed',String(Boolean(selected)));
-   if(selected) found=true;
- });
- document.querySelectorAll('[data-ductbank-cable-key-tag]').forEach(item=>{
-  const selected=normalizeDuctbankId(item.dataset.ductbankCableKeyTag)===tag && tag;
-  item.classList.toggle('is-selected',Boolean(selected));
-  item.setAttribute('aria-pressed',String(Boolean(selected)));
- });
- if(tag && !found) hideDuctbankCablePopover();
-}
-
-function selectDuctbankCable(tag, point){
- const normalized=normalizeDuctbankId(tag);
- const cable=ductbankCableByTag(normalized);
- if(!cable) return;
- selectedDuctbankCableTag=normalized;
- syncDuctbankCableSelection();
- renderDuctbankCablePopover(cable,point);
-}
-
-function hideDuctbankCablePopover({ clearSelection = true } = {}){
- const popover=document.getElementById('ductbank-cable-popover');
- if(popover){
-   popover.hidden=true;
-   popover.innerHTML='';
- }
- if(clearSelection){
-   selectedDuctbankCableTag='';
-   syncDuctbankCableSelection();
- }
+function ductbankCableStatuses(cable){
+ const over=window.cableOverLimit;
+ const known=over && Object.prototype.hasOwnProperty.call(over,cable.tag);
+ return [cableFillStatus(cable,fillResults()[cable.conduit_id]),cableAmpacityStatus(known ? Boolean(over[cable.tag]) : undefined)];
 }
 
 function focusDuctbankCableRow(tag){
@@ -1595,55 +1427,6 @@ function focusDuctbankCableRow(tag){
  setTimeout(()=>row.classList.remove('ductbank-row-selected'),3500);
 }
 
-function initDuctbankCablePopover(){
- const svg=document.getElementById('grid');
- const popover=document.getElementById('ductbank-cable-popover');
- const key=document.getElementById('ductbankCableKey');
- if(!svg || !popover) return;
- svg.addEventListener('click',event=>{
-   const marker=event.target.closest('[data-ductbank-cable-tag]');
-   if(!marker || !svg.contains(marker)) return;
-   event.preventDefault();
-   event.stopPropagation();
-   selectDuctbankCable(marker.dataset.ductbankCableTag,{clientX:event.clientX,clientY:event.clientY});
- });
- svg.addEventListener('keydown',event=>{
-   if(event.key!=='Enter' && event.key!==' ') return;
-   const marker=event.target.closest('[data-ductbank-cable-tag]');
-   if(!marker || !svg.contains(marker)) return;
-   event.preventDefault();
-   const rect=marker.getBoundingClientRect();
-   selectDuctbankCable(marker.dataset.ductbankCableTag,{clientX:rect.left+rect.width/2,clientY:rect.top+rect.height/2});
- });
- popover.addEventListener('click',event=>{
-   const action=event.target.closest('[data-ductbank-cable-popover-action]')?.dataset.ductbankCablePopoverAction;
-   if(!action) return;
-   event.stopPropagation();
-   if(action==='close') hideDuctbankCablePopover();
-   if(action==='find-row'){
-     focusDuctbankCableRow(selectedDuctbankCableTag);
-     hideDuctbankCablePopover({clearSelection:false});
-   }
- });
- key?.addEventListener('click',event=>{
-  const item=event.target.closest('[data-ductbank-cable-key-tag]');
-  if(!item || !key.contains(item)) return;
-  const tag=item.dataset.ductbankCableKeyTag;
-  const marker=Array.from(svg.querySelectorAll('[data-ductbank-cable-tag]')).find(candidate=>normalizeDuctbankId(candidate.dataset.ductbankCableTag)===normalizeDuctbankId(tag));
-  if(!marker) return;
-  marker.scrollIntoView({behavior:'smooth',block:'center',inline:'center'});
-  const rect=marker.getBoundingClientRect();
-  selectDuctbankCable(tag,{clientX:rect.left+rect.width/2,clientY:rect.top+rect.height/2});
- });
- document.addEventListener('click',event=>{
-   if(event.target.closest('#ductbank-cable-popover,[data-ductbank-cable-tag],[data-ductbank-cable-key-tag]')) return;
-   hideDuctbankCablePopover();
- });
- document.addEventListener('keydown',event=>{
-   if(event.key==='Escape') hideDuctbankCablePopover();
- });
-}
-
 function ductbankDrawingContext(){
  return crossSectionContext({
   depth:document.getElementById('ductbankDepth')?.value,
@@ -1659,8 +1442,8 @@ function drawGrid(){
  autoPlaceConduits();
  const conduits=getAllConduits();
  if(conduits.length===0){
-  renderDuctbankCableKey([]);
-  hideDuctbankCablePopover();
+  showCableKey([],selectedDuctbankConduitId);
+  cableSelection.clear();
   return;
  }
  const pad=id=>parseFloat(document.getElementById(id).value)||0;
@@ -1675,8 +1458,8 @@ function drawGrid(){
   encased:Boolean(document.getElementById('concreteEncasement')?.checked),
   showFill:utilHeatmap,
   isFocusConduit:id=>Boolean(selectedDuctbankConduitId) && normalizeDuctbankId(id)===selectedDuctbankConduitId,
-  isSelectedCable:tag=>normalizeDuctbankId(tag)===normalizeDuctbankId(selectedDuctbankCableTag),
-  cableTitle:ductbankCableTitle
+  isSelectedCable:cableSelection.isSelected,
+  cableTitle:(tag,conduitId)=>cableTitle(tag,conduitId,ductbankCableByTag(tag))
  });
  heatCanvases.forEach(canvas=>{
   canvas.width=width;
@@ -1691,16 +1474,9 @@ function drawGrid(){
    heatCanvases.forEach(canvas=>{canvas.style.display='none';});
   }
  }
- renderDuctbankCableKey(cableEntries);
- syncDuctbankCableSelection();
+ showCableKey(cableEntries,selectedDuctbankConduitId);
+ cableSelection.sync();
  fitDuctbankDrawing();
-}
-
-function ductbankCableTitle(tag,conduitId){
- const cable=ductbankCableByTag(tag);
- return cable
-  ? `${tag}: ${formatDuctbankQuickValue(cable.cable_type)} cable in ${formatDuctbankQuickValue(cable.conduit_id,'','unassigned conduit')}`
-  : `${tag}: cable in ${conduitId}`;
 }
 
 // Whether the last solved temperatures were for a drawing of this size and place.
@@ -2052,7 +1828,7 @@ function drawHeatMap(grid, conduitTemps, conduits, ambient){
 
 let activeDuctbankFilter = 'all';
 let ductbankExperienceRaf = 0;
-let selectedDuctbankCableTag = '';
+const cableSelection=createCableSelection({findCable:ductbankCableByTag,statuses:ductbankCableStatuses,showRow:focusDuctbankCableRow});
 let selectedDuctbankConduitId = '';
 
 function updateDuctbankRouteFocus({conduitId='',conduitCount=0,cableCount=0}={}){
@@ -3626,7 +3402,7 @@ function populateSoilReferences(data){
   }
 }
 updateHeatSourceVisibility();
-initDuctbankCablePopover();
+cableSelection.listen();
 initDuctbankCableTableDisclosure();
 initDuctbankExperience();
 onUnitsChange(()=>{ drawGrid(); renderRouteProfile(); scheduleDuctbankExperienceUpdate(); });

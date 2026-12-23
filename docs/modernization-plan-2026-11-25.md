@@ -131,12 +131,12 @@ Done in the Phase 0 pull request:
   - Making a source's voltage fields agree (volts, voltage, kV, base kV and prefault voltage, from the field just edited) is now `alignSourceVoltageFields` in `src/one-line/voltageModel.mjs`; `oneline.js` keeps the check that the component is a source.
   - The ductbank-network sample's fixed layout is now `src/one-line/ductbankSampleLayoutModel.mjs` (DOM-free and type-checked), moved to make room for the subsystem commands (`src/one-line/subsystemCommands.mjs`, see [one-line-subsystems.md](one-line-subsystems.md)), which left `oneline.js` 28 lines shorter.
 - **Next slice:** `oneline.js` is under 8,000 lines. Most of what remains is wiring that would not get shorter by moving: `render` (about 220 lines, mostly the inputs passed to the connection and node renderers), `init` (about 200 lines handing the editor's functions to the event bindings), `selectComponent` (wiring into the property editor) and the event-state adapter. The larger pieces that could still move are the datablock and badge drawing (about 150 lines), the zoom, pan and viewport functions (about 400 lines, which share the most state) and the step of Auto-Build that adds components and provisional cables (`runAutoBuildWorkflow`, about 100 lines).
-- **`ductbankroute.js`:** 5,167 to 3,691 lines in three slices, each with a lowered budget.
+- **`ductbankroute.js`:** 5,167 to 3,467 lines in four slices, each with a lowered budget.
   - The main-thread temperature solver, which runs when the thermal worker can't start, is now `src/ductbank-route/thermalSolver.mjs`, and the content of the calculation report and analysis export is `src/ductbank-route/calcReportModel.mjs` (both DOM-free and type-checked). The Word document is `src/ductbank-route/calcReportView.mjs`. A test now holds the solver to the same answers as `thermalWorker.js`.
   - Removed `buildCalcReport`, an old plain-text version of the report with no callers.
   - The cross-section drawing is now `src/ductbank-route/crossSectionView.mjs` over `src/ductbank-route/crossSectionModel.mjs` (DOM-free and type-checked), and the heat map painted over it is `src/ductbank-route/heatMapView.mjs`. `drawGrid` and `drawHeatMap` gather the inputs.
   - The bill of materials' settings, optional items and Excel sheets are now `src/ductbank-route/bomModel.mjs` (DOM-free and type-checked), and its totals, table and notes are `src/ductbank-route/bomView.mjs`. The takeoff itself was already `analysis/ductbankBom.mjs`.
-  - Next: the cable key and quick-properties popover (about 250 lines).
+  - The cable key, the selected cable and its pop-up are now `src/ductbank-route/cableDetailsView.mjs` over `src/ductbank-route/cableDetailsModel.mjs` (DOM-free and type-checked).
 - **Then the other entry files:** apply the same pattern to `app.mjs`, `analysis/tcc.js` and `cableschedule.js`.
 - **Success:** each entry file under its budget, lowered every slice; target `oneline.js` under 8,000 lines.
 
