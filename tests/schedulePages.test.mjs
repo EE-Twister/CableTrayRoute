@@ -440,6 +440,21 @@ await runPageCases(import.meta.url, {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'equipment arrangements with sizes that nobody entered'() {
+    const page = await openOnSample({ html: 'equipmentarrangements.html', scripts: ['src/equipmentarrangements.js'], change: store => {
+      store.setItem('equipmentArrangements', [{ id: 'a1', name: 'Room', room: { width: 40, depth: 30, height: 12, walls: { north: 'Gypsum', south: 'Gypsum', east: 'Gypsum', west: 'Gypsum' }, interiorWalls: [], doorways: [] },
+        equipment: [{ id: 'e1', name: 'SWBD-101', listTag: 'SWBD-101', width: 4, depth: 2, height: 7, voltage: '480V', facing: 'south', x: 10, y: 0 }] }]);
+    } });
+    const { byId } = page;
+    await page.wait(30);
+    const answer = text(byId('arrangement-answer'));
+    assert.match(answer, /Sizes are assumed ?The clear space fits as drawn, but its size is assumed and no door is drawn/);
+    assert.match(answer, /SWBD-101 at 4 x 2 ft: the Equipment List has no width or depth for it/);
+    // It stands on the north wall, so that is the elevation to show first.
+    assert.equal(byId('elevation-wall').value, 'north');
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'field view'() {
     const page = await openOnSample({ html: 'fieldview.html', scripts: ['src/fieldview.js'], change: store => {
       store.setFieldExecutionRecords([{ recordType: 'cable', sourceId: 'CBL-MCC-PMP-101', status: 'tested' }, { recordType: 'cable', sourceId: 'CTL-MCC2-FAN-101', status: 'blocked' }]);

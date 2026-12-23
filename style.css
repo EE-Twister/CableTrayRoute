@@ -172,6 +172,7 @@ body.theme-high-contrast .lighting-layout-stat {
 .equipment-block.selected { stroke:#fde047; stroke-width:2.5; }
 .equipment-block-danger { fill:rgba(218,50,50,.85); stroke:rgba(125,15,15,.95); }
 .equipment-block-label,.equipment-block-meta { fill:#fff; pointer-events:none; /* font-size set dynamically by JS */ }
+.equipment-clearance-label { fill:var(--equipment-room-text,#1f2b3a); font-weight:700; pointer-events:none; }
 .equipment-lineup-outline { fill:none; stroke:#2563eb; stroke-width:2; stroke-dasharray:8 5; pointer-events:none; }
 .equipment-lineup-label { fill:#1d4ed8; font-weight:700; pointer-events:none; }
 .equipment-dimension-line,.equipment-dimension-tick { stroke:#111827; stroke-width:1.2; fill:none; pointer-events:none; }
@@ -225,9 +226,7 @@ body.theme-high-contrast .equipment-arrangement-layout {
   display:flex;
   flex-direction:column;
   gap:.75rem;
-  max-height:78vh;
-  overflow:auto;
-  padding-right:.4rem;
+  min-width:0;
 }
 .mcc-file-protocol-warning {
   position:sticky;
@@ -456,6 +455,10 @@ body.theme-high-contrast .mcc-spec-details {
   font-weight:700;
   text-align:left;
   border-color:#334155;
+}
+/* The pinned first column has a light ground of its own, which hid these white words. */
+table.mcc-bucket-table.is-first-column-pinned > thead > tr > :first-child:not([colspan]) {
+  background-color:#1f2937;
 }
 .mcc-table-header-with-help {
   display:inline-flex;
@@ -719,9 +722,6 @@ body.theme-high-contrast .mcc-spec-details {
 @media (max-width:1100px) {
   .mcc-lineup-layout {
     grid-template-columns:1fr;
-  }
-  .mcc-lineup-sidebar {
-    max-height:none;
   }
 }
 @media (max-width:720px) {
