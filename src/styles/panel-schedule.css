@@ -1153,10 +1153,7 @@ body.dark-mode .panel-slot-add-btn {
     right: 0.35rem;
     width: 1.5rem;
     height: 1.5rem;
-    /* Smaller than the page's buttons, so that it ends above the load field. */
-    min-width: 0;
-    min-height: 1.5rem;
-    margin: 0;
+    margin: 0; min-width: 0; min-height: 1.5rem; /* ends above the load field */
     padding: 0;
     border-radius: 6px;
     border: none;
