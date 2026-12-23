@@ -116,7 +116,10 @@ export interface ArcFlashResult {
 /** A row for the bar charts in resultViz.mjs. */
 export interface BarRow {
   label: string;
-  value: number;
+  /** Null only together with `missing`. */
+  value: number | null;
+  /** The row was not checked: an empty grey bar at the end of the list. */
+  missing?: boolean;
   limit?: number | null;
   /** One of pass, warn, fail, info, na (see STATUS_META in resultViz.mjs). */
   status?: string;

@@ -1,0 +1,162 @@
+/* The answer strip, the input sketches, the charts and the source tags (docs/result-panels.md).
+   Loaded by result-viz.css, which holds the status colors --viz-bg, --viz-fg and --viz-bar. */
+
+/* Series colors, checked for color-blind readers on both surfaces. Status colors are never used for a series. */
+:root, body { --chart-1: #2563eb; --chart-2: #e8590c; --chart-3: #00a383; --chart-4: #7048e8; }
+@media (prefers-color-scheme: dark) { :root, body:not(.theme-light, .theme-high-contrast) { --chart-1: #4c94f0; --chart-2: #e7702f; --chart-3: #12a88c; --chart-4: #9b8af0; } }
+body.dark-mode { --chart-1: #4c94f0; --chart-2: #e7702f; --chart-3: #12a88c; --chart-4: #9b8af0; }
+
+/* ---- answer strip ---- */
+.answer { margin: 1rem 0; padding: 1rem 1.25rem; border: 1px solid var(--color-border); border-left: 6px solid var(--answer-edge); border-radius: var(--radius-sm); background: var(--color-surface-strong); color: var(--color-text); }
+.answer--pass { --answer-edge: var(--color-success); }
+.answer--warn { --answer-edge: var(--color-warning); }
+.answer--fail { --answer-edge: var(--color-error); }
+.answer--info { --answer-edge: var(--color-primary); }
+.answer--na { --answer-edge: var(--color-text-muted); }
+.answer--na { border-left-style: dashed; }
+.answer__verdict { display: grid; gap: 0.5rem; justify-items: start; }
+.answer__headline { margin: 0; font-size: 1.2rem; font-weight: 650; line-height: 1.35; color: var(--color-text); overflow-wrap: anywhere; }
+.answer__outdated { margin: 0; font-weight: 600; }
+.answer--outdated .answer__measures, .answer--outdated .answer__facts { opacity: 0.72; filter: grayscale(1); }
+/* An old result stays readable, without its verdict colors. */
+.is-outdated { opacity: 0.75; filter: grayscale(1); }
+.answer__measures { list-style: none; margin: 0.9rem 0 0; padding: 0; display: grid; gap: 0.9rem; }
+.answer-measure__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.6rem; }
+.answer-measure__label { font-weight: 600; }
+.answer-measure__value { font-weight: 700; font-variant-numeric: tabular-nums; }
+.answer-measure__item, .answer-measure__note { color: var(--color-text-muted); font-size: 0.875rem; overflow-wrap: anywhere; }
+.answer-measure__note { margin: 0.2rem 0 0; }
+.answer-bar { position: relative; height: 0.85rem; margin: 0.35rem 0 1.5rem; border-radius: 3px; background: var(--color-progress-track); }
+.answer-bar--none { margin-bottom: 0.25rem; background: repeating-linear-gradient(135deg, var(--color-progress-track) 0 6px, transparent 6px 12px); border: 1px dashed var(--color-text-muted); }
+.answer-bar__fill { position: absolute; inset: 0 auto 0 0; min-width: 3px; border-radius: 3px; background: var(--viz-bar); }
+.answer-bar__past { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-text-muted) 45%, transparent) 0 2px, transparent 2px 6px); }
+.answer-bar__mark { position: absolute; top: -0.25rem; bottom: -0.25rem; width: 0.7rem; margin-left: -0.35rem; border-radius: 3px; background: var(--viz-bar); border: 2px solid var(--color-text); }
+.answer-bar__limit { position: absolute; top: -0.25rem; bottom: -0.25rem; width: 0; border-left: 2px solid var(--color-text); }
+.answer-bar__limit > span { position: absolute; top: calc(100% + 0.1rem); left: -1px; font-size: 0.8rem; line-height: 1.2; white-space: nowrap; color: var(--color-text); }
+.answer-bar__limit--before > span { left: auto; right: -1px; }
+.answer__facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: 0.75rem 1.5rem; margin: 0.9rem 0 0; }
+.answer__fact--wide { grid-column: 1 / -1; }
+.answer__fact dt { font-size: 0.8rem; font-weight: 700; color: var(--color-text-muted); }
+.answer__fact dd { margin: 0.1rem 0 0; overflow-wrap: anywhere; }
+.answer-coverage { display: block; width: min(12rem, 100%); height: 0.4rem; margin: 0.25rem 0; border-radius: 3px; background: var(--color-progress-track); overflow: hidden; }
+.answer-coverage > span { display: block; height: 100%; background: var(--color-text-muted); }
+.answer__missed summary { cursor: pointer; color: var(--color-text); text-decoration: underline; }
+.answer__missed ul { margin: 0.3rem 0; padding-left: 1.2rem; }
+.answer__note { margin: 0.6rem 0 0; color: var(--color-text-muted); font-size: 0.875rem; }
+.answer__next { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.75rem; margin-top: 0.9rem; padding-top: 0.75rem; border-top: 1px solid var(--color-border); }
+.answer__next ul { display: flex; flex-wrap: wrap; gap: 0.4rem 0.75rem; list-style: none; margin: 0; padding: 0; }
+.answer__step, .answer__step:hover, .sketch__go, .sketch__go:hover { width: auto; min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--color-accent-strong); font: inherit; text-decoration: underline; cursor: pointer; }
+.answer__step { font-weight: 600; }
+.answer a:not(.answer__step) { color: var(--color-accent-strong); }
+
+/* ---- drawings: sketches and charts share their text and colors ---- */
+.sk-svg { display: block; max-width: 100%; height: auto; overflow: visible; font-family: var(--font-family-base); }
+.sk-text { fill: var(--color-text); }
+.sk-text--bold { font-weight: 650; }
+.sk-text--muted { fill: var(--color-text-muted); }
+.sk-text--halo { paint-order: stroke; stroke: var(--color-surface-strong); stroke-width: 4px; stroke-linejoin: round; }
+.sk-line, .sk-thin, .sk-rail, .sk-limb, .sk-dim-line, .sk-force-line, .sk-cable, .sk-brace, .sk-open { fill: none; stroke: var(--color-text); stroke-width: 1.75px; stroke-linecap: round; stroke-linejoin: round; }
+.sk-body { fill: var(--color-surface-strong); stroke: var(--color-text); stroke-width: 1.75px; stroke-linejoin: round; }
+.sk-hollow { fill: var(--color-surface-strong); stroke: var(--color-text); stroke-width: 1px; }
+.sk-thin { stroke: var(--color-text-muted); stroke-width: 1px; }
+.sk-ink { fill: var(--color-text); }
+.sk-metal { fill: color-mix(in srgb, var(--color-text-muted) 30%, var(--color-surface-strong)); stroke: var(--color-text); stroke-width: 1.25px; }
+.sk-no-edge { stroke: none; }
+.sk-rail { stroke-width: 3px; }
+.sk-limb { stroke-width: 3.5px; }
+.sk-brace { stroke-width: 3px; }
+.sk-jacket { fill: color-mix(in srgb, var(--color-text-muted) 70%, var(--color-surface-strong)); stroke: var(--color-text); stroke-width: 1px; }
+.sk-copper { fill: #c77b30; stroke: var(--color-text); stroke-width: 0.75px; }
+.sk-earth { fill: #2f9e44; stroke: var(--color-text); stroke-width: 0.75px; }
+.sk-cable { stroke-width: 5px; stroke: color-mix(in srgb, var(--color-text-muted) 80%, var(--color-text)); }
+.sk-soft { fill: color-mix(in srgb, var(--color-warning) 18%, var(--color-surface-strong)); stroke: var(--color-text-muted); stroke-width: 1px; }
+.sk-soil { fill: color-mix(in srgb, #8d6e4a 22%, var(--color-surface-strong)); }
+.sk-load { fill: color-mix(in srgb, var(--color-primary) 35%, var(--color-surface-strong)); }
+.sk-dim-line { stroke: var(--color-text-muted); stroke-width: 1px; }
+.sk-dim-head { fill: var(--color-text-muted); }
+.sk-force-line { stroke: var(--chart-2); stroke-width: 3px; }
+.sk-force-head { fill: var(--chart-2); }
+
+/* ---- input sketch ---- */
+.sketch { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-strong); color: var(--color-text); }
+.sketch__hint { margin: 0.5rem 0 0; }
+.sketch__problems { margin: 0.5rem 0 0; font-size: 0.875rem; }
+.sk-input .sk-part { cursor: pointer; }
+.sk-input .sk-part * { pointer-events: all; }
+.sk-part--active { --sk-lit: var(--color-primary); }
+.sk-part--active :is(.sk-line, .sk-rail, .sk-dim-line, .sk-cable, .sk-brace, .sk-open, .sk-body, .sk-metal, .sk-jacket, .sk-thin, .sk-force-line) { stroke: var(--sk-lit); stroke-width: 3px; }
+.sk-part--active :is(.sk-dim-head, .sk-ink, .sk-force-head) { fill: var(--sk-lit); }
+.sk-part--active .sk-text { fill: var(--color-accent-strong); font-weight: 700; }
+.sk-part--missing :is(.sk-line, .sk-rail, .sk-dim-line, .sk-cable, .sk-brace, .sk-body, .sk-metal, .sk-force-line) { stroke-dasharray: 5 4; }
+.sk-part--range .sk-text, .sk-part--invalid .sk-text { fill: var(--error-text); font-weight: 700; text-decoration: underline wavy; }
+.sk-part--range :is(.sk-dim-line, .sk-line, .sk-rail), .sk-part--invalid :is(.sk-dim-line, .sk-line, .sk-rail) { stroke: var(--color-error); }
+.sk-part--range .sk-dim-head, .sk-part--invalid .sk-dim-head { fill: var(--color-error); }
+.sk-link:focus-visible { outline: 3px solid var(--focus-ring-color); outline-offset: 2px; }
+
+/* ---- charts ---- */
+.viz-figure { margin: 1rem 0; }
+.viz-figure__marker { margin: 0.35rem 0; font-weight: 600; }
+.ck-series--0 { --ck: var(--chart-1); }
+.ck-series--1 { --ck: var(--chart-2); --ck-dash: 9 5; }
+.ck-series--2 { --ck: var(--chart-3); --ck-dash: 2 5; }
+.ck-series--3 { --ck: var(--chart-4); --ck-dash: 12 4 2 4; }
+.ck-line { fill: none; stroke: var(--ck, var(--chart-1)); stroke-width: 2.25px; stroke-dasharray: var(--ck-dash, none); stroke-linejoin: round; stroke-linecap: round; }
+.ck-dot { fill: var(--ck, var(--viz-bar, var(--chart-1))); stroke: var(--color-surface-strong); stroke-width: 2px; }
+.ck-grid { stroke: var(--color-border); stroke-width: 1px; }
+.ck-axis { stroke: var(--color-text-muted); stroke-width: 1px; }
+.ck-limit { stroke: var(--color-text); stroke-width: 1.75px; stroke-dasharray: 7 4; }
+.ck-band { fill: color-mix(in srgb, var(--viz-bar) 18%, transparent); }
+.ck-joint { stroke: var(--color-text-muted); stroke-width: 1px; }
+.ck-bar { fill: var(--ck, var(--chart-1)); }
+.ck-stripe { stroke: var(--color-surface-strong); stroke-width: 1.5px; }
+.ck-bar--total { fill: var(--chart-1); }
+.ck-bar--more { fill: color-mix(in srgb, var(--chart-1) 55%, var(--color-surface-strong)); stroke: var(--chart-1); stroke-width: 1px; }
+.ck-bar--less { fill: color-mix(in srgb, var(--chart-3) 30%, var(--color-surface-strong)); stroke: var(--chart-3); stroke-width: 1px; stroke-dasharray: 4 2; }
+.ck-bar--status .ck-bar { fill: var(--viz-bar); }
+.ck-governs { fill: var(--color-info-bg); stroke: var(--color-primary); stroke-width: 1px; }
+.ck-chart--marker { touch-action: pan-y; cursor: ew-resize; }
+.ck-marker-area { fill: transparent; }
+.ck-marker-line { stroke: var(--color-text-muted); stroke-width: 1.5px; }
+.ck-marker-grip { fill: var(--color-primary); stroke: var(--color-surface-strong); stroke-width: 2px; }
+.ck-marker:focus-visible { outline: 3px solid var(--focus-ring-color); outline-offset: 2px; }
+.viz-numbers { margin: 0.35rem 0; font-size: 0.875rem; }
+.viz-numbers summary { cursor: pointer; }
+.viz-numbers__box { max-height: 20rem; overflow: auto; }
+.viz-numbers table { width: auto; }
+.viz-numbers :is(th, td) { padding: 0.2rem 0.75rem 0.2rem 0; text-align: left; font-variant-numeric: tabular-nums; }
+.viz-bar__track--missing { background: repeating-linear-gradient(135deg, var(--color-progress-track) 0 6px, transparent 6px 12px); outline: 1px dashed var(--color-text-muted); }
+
+/* ---- voltage drop ---- */
+.vd-voltage { fill: none; stroke: var(--viz-bar); stroke-width: 3.5px; stroke-linejoin: round; stroke-linecap: round; }
+.vd-path .sk-part--link:hover .sk-cable { stroke: var(--color-primary); }
+.vd-path-picture { overflow-x: auto; }
+.vd-path-picture .sk-svg { max-width: none; }
+.vd-path-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.5rem; }
+.vd-path-head h2 { margin: 0; font-size: 1.1rem; }
+.vd-path-head label { display: grid; gap: 0.2rem; font-size: 0.875rem; max-width: 100%; }
+.vd-path-head select { max-width: min(24rem, 100%); }
+.vd-legs { margin: 0.5rem 0 0; padding-left: 1.5rem; display: grid; gap: 0.75rem; }
+.vd-leg__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; }
+.vd-leg__head a { font-weight: 600; color: var(--color-accent-strong); }
+.vd-inputs { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0.25rem 0 0; font-size: 0.875rem; }
+.vd-inputs dt { color: var(--color-text-muted); font-size: 0.8rem; }
+.vd-inputs dd { margin: 0; }
+
+/* ---- a narrow window, forced colors and paper ---- */
+@media (max-width: 640px) {
+  .answer { padding: 0.75rem; }
+  .answer__headline { font-size: 1.05rem; }
+}
+@media (forced-colors: active) {
+  .answer-bar, .answer-bar__limit, .answer-bar__mark { border-color: CanvasText; }
+  .answer-bar { border: 1px solid CanvasText; }
+  .answer-bar__fill, .answer-coverage > span { background: Highlight; }
+  .sk-svg { forced-color-adjust: none; background: Canvas; }
+}
+@media print {
+  :root, body, body.dark-mode { --chart-1: #2563eb; --chart-2: #e8590c; --chart-3: #00a383; --chart-4: #7048e8; }
+  .answer, .viz-figure, .sketch { break-inside: avoid; }
+  .answer, .answer *, .sk-svg, .sk-svg * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .answer__next, .sketch__hint, .viz-numbers, .ck-marker-grip { display: none; }
+  .answer__missed:not([open]) { display: none; }
+}

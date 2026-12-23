@@ -31,6 +31,7 @@ const DOC_NAV = [
       { href: "routing_assumptions.html", title: "Routing Assumptions" },
       { href: "heat-trace-sizing.md", title: "Heat Trace Sizing" },
       { href: "cathodic_protection.md", title: "Cathodic Protection" },
+      { href: "voltage-drop.md", title: "Voltage Drop" },
     ],
   },
   {

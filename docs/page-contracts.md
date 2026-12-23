@@ -1715,6 +1715,7 @@ Coverage: 82 contracts for 82 navigation routes.
 **Project Inputs**
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
 - `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
+- `oneLineDiagram` (model, optional): Symbols for the equipment along a cable path.
 - `studyResults.loadFlow` (study-result, optional): Operating current or voltage context when available.
 - `settings.studyProvenance` (setting, optional): Input hash and source provenance used to reject stale study context.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
@@ -1725,7 +1726,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - `export-only` (export): Voltage drop reports and CSV exports. Consumers: `projectreport.html`.
 
 **Readiness**
-- Ready when: Ready when every cable has valid length and conductor data plus current/voltage from the cable row, converged Load Flow, or Load List.
+- Ready when: Ready when a cable has valid length and conductor data plus current/voltage from the cable row, converged Load Flow, or Load List. The result is complete when every cable has them.
 - Blockers: Missing cable length, unresolved current/voltage, invalid conductor data, or incomplete feeder-plus-branch path.
 
 **Downstream Pages**
