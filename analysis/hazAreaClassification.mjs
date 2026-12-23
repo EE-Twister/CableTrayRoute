@@ -116,7 +116,7 @@ export const IEC_EQUIPMENT_GROUPS = Object.freeze([
   { value: 'IIA',  label: 'Group IIA — Propane / low-hazard gases' },
   { value: 'IIB',  label: 'Group IIB — Ethylene / medium-hazard gases' },
   { value: 'IIC',  label: 'Group IIC — Hydrogen / acetylene (highest hazard)' },
-  { value: 'IIIA', label: 'Group IIIA — Flyings (conductive fibres)' },
+  { value: 'IIIA', label: 'Group IIIA — Combustible flyings (fibres and lint)' },
   { value: 'IIIB', label: 'Group IIIB — Non-conductive dust' },
   { value: 'IIIC', label: 'Group IIIC — Conductive dust (highest hazard)' },
 ]);
@@ -143,10 +143,21 @@ export const T_RATINGS = Object.freeze([
  * "Ex t" and "Ex p" without a level letter do not say which zone they were made for: ta is for Zone 20 and
  * tc only for Zone 22; px and py are for Zones 1 and 21 and pz only for Zones 2 and 22. Their own zones are
  * those of the lowest level, and `bestLevel` holds those of the highest, for which the level has to be known.
+ * Ex d, e and o got levels too: da is for Zone 0, db, eb and ob for Zone 1, and dc, ec and oc for Zone 2 only.
+ *   https://backend.r-stahl.com/fileadmin/user_upload/mitarbeiter/02_EN/01_Home/04_Services_and_Seminars/02_Explosion_Protection_Knowledge/02_Technical_Principles/ex-marking-electrical-equipment-rstahl.pdf
+ *   https://download.beckhoff.com/download/Document/Catalog/Beckhoff_Explosion_protection_e.pdf
+ * An older nameplate with only the letter shows the level as its EPL (Gb) or ATEX category (2G).
  */
 export const EX_PROTECTION_TYPES = Object.freeze([
-  { value: 'd',   label: 'Ex d — Flameproof enclosure',           zones: ['1','2'],     dustZones: [] },
-  { value: 'e',   label: 'Ex e — Increased safety',               zones: ['1','2'],     dustZones: [] },
+  { value: 'd',   label: 'Ex d — Flameproof enclosure (level not stated)', zones: ['2'], dustZones: [],
+    bestLevel: { name: 'db', zones: ['1','2'], dustZones: [], older: 'EPL Gb or category 2G is db' } },
+  { value: 'da',  label: 'Ex da — Flameproof enclosure (Zone 0)',  zones: ['0','1','2'], dustZones: [] },
+  { value: 'db',  label: 'Ex db — Flameproof enclosure (Zone 1)',  zones: ['1','2'],     dustZones: [] },
+  { value: 'dc',  label: 'Ex dc — Flameproof enclosure (Zone 2 only)', zones: ['2'],     dustZones: [] },
+  { value: 'e',   label: 'Ex e — Increased safety (level not stated)', zones: ['2'],     dustZones: [],
+    bestLevel: { name: 'eb', zones: ['1','2'], dustZones: [], older: 'EPL Gb or category 2G is eb' } },
+  { value: 'eb',  label: 'Ex eb — Increased safety (Zone 1)',      zones: ['1','2'],     dustZones: [] },
+  { value: 'ec',  label: 'Ex ec — Increased safety (Zone 2 only)', zones: ['2'],         dustZones: [] },
   { value: 'ia',  label: 'Ex ia — Intrinsic safety (Cat ia)',      zones: ['0','1','2'], dustZones: ['20','21','22'] },
   { value: 'ib',  label: 'Ex ib — Intrinsic safety (Cat ib)',      zones: ['1','2'],     dustZones: ['21','22'] },
   { value: 'ic',  label: 'Ex ic — Intrinsic safety (Cat ic)',      zones: ['2'],         dustZones: ['22'] },
@@ -156,7 +167,10 @@ export const EX_PROTECTION_TYPES = Object.freeze([
   { value: 'n',   label: 'Ex n — Non-sparking (Zone 2 only)',      zones: ['2'],         dustZones: [] },
   { value: 'nA',  label: 'Ex nA — Non-sparking (Zone 2)',          zones: ['2'],         dustZones: [] },
   { value: 'nC',  label: 'Ex nC — Sparking parts (Zone 2)',        zones: ['2'],         dustZones: [] },
-  { value: 'o',   label: 'Ex o — Oil immersion',                   zones: ['1','2'],     dustZones: [] },
+  { value: 'o',   label: 'Ex o — Oil immersion (level not stated)', zones: ['2'],        dustZones: [],
+    bestLevel: { name: 'ob', zones: ['1','2'], dustZones: [], older: 'EPL Gb or category 2G is ob' } },
+  { value: 'ob',  label: 'Ex ob — Oil immersion (Zone 1)',         zones: ['1','2'],     dustZones: [] },
+  { value: 'oc',  label: 'Ex oc — Oil immersion (Zone 2 only)',    zones: ['2'],         dustZones: [] },
   { value: 'p',   label: 'Ex p — Pressurization (level not stated)', zones: ['2'],       dustZones: ['22'],
     bestLevel: { name: 'px or py', zones: ['1','2'], dustZones: ['21','22'] } },
   { value: 'px',  label: 'Ex px — Pressurized (Zone 1/21)',        zones: ['1','2'],     dustZones: ['21','22'] },
@@ -199,6 +213,14 @@ const GAS_GROUP_RANK = { IIA: 0, IIB: 1, IIC: 2 };
 const NEC_GAS_TO_IEC = Object.freeze({ A: 'IIC', B: 'IIC', C: 'IIB', D: 'IIA' });
 /** NEC dust group to IEC subgroup equivalent. IIIA is flyings only, so grain dust needs IIIB. */
 const NEC_DUST_TO_IEC_III = Object.freeze({ E: 'IIIC', F: 'IIIB', G: 'IIIB' });
+const GAS_GROUP = /^II[ABC]$/;
+const DUST_GROUP = /^III[ABC]$/;
+
+/** Whether a zone area holds gas and dust. It then has two groups, and so must a device in it. @param {object} area */
+export const hasGasAndDust = area => area?.standard === 'IEC' && Boolean(area.iecZone && area.dustZone);
+
+/** The groups of an area as text: "IIB", or "IIB and IIIC" where it holds gas and dust. */
+const areaGroupText = area => (hasGasAndDust(area) ? [area.gasGroup, area.dustGroup].filter(Boolean).join(' and ') : area.gasGroup || area.dustGroup || '');
 
 export const DEFAULT_HAZAREA_LAYOUT = Object.freeze({
   widthFt: 80,
@@ -424,7 +446,7 @@ export function buildHazAreaMapModel(inputs = {}, result = null) {
       label: area.label || 'Classified Area',
       standard: normalizedArea.standard || area.standard || 'IEC',
       designation: reportArea ? reportArea.designation : _areaDesignation(normalizedArea),
-      gasGroup: normalizedArea.gasGroup || normalizedArea.dustGroup || '',
+      gasGroup: areaGroupText(normalizedArea),
       tRating: normalizedArea.tRating || '',
       status: reportArea ? reportArea.status : 'INFO',
       equipCount: reportArea ? reportArea.equipCount : 0,
@@ -573,6 +595,9 @@ export function classifyArea(area) {
     if (area.gasGroup && !IEC_EQUIPMENT_GROUPS.map(g => g.value).includes(area.gasGroup)) {
       errors.push(`gasGroup "${area.gasGroup}" is invalid for IEC`);
     }
+    if (area.dustGroup && !DUST_GROUP.test(area.dustGroup)) {
+      errors.push(`dustGroup "${area.dustGroup}" is invalid for IEC`);
+    }
   }
 
   if (area.tRating && !T_RATINGS.map(t => t.value).includes(area.tRating)) {
@@ -598,8 +623,9 @@ export function classifyArea(area) {
  * @param {object} equip
  * @param {string} equip.id
  * @param {string} equip.label
- * @param {string} [equip.exProtection]  — e.g. 'd', 'e', 'ia'
+ * @param {string} [equip.exProtection]  — e.g. 'db', 'eb', 'ia'
  * @param {string} [equip.exGroup]       — e.g. 'IIB', 'IIIC'
+ * @param {string} [equip.exDustGroup]   — e.g. 'IIIC', where the nameplate has a gas and a dust group
  * @param {string} [equip.tRating]       — e.g. 'T3'
  * @param {string} [equip.certNumber]    — ATEX/IECEx cert reference
  * @param {object} area                  — normalised HazArea (from classifyArea)
@@ -629,7 +655,7 @@ export function checkEquipmentCompatibility(equip, area) {
   const covers = (list, zone) => {
     if (protDef[list].includes(zone)) return true;
     if (!protDef.bestLevel?.[list].includes(zone)) return false;
-    missing.push(`${equip.label}: Incomplete — Ex ${equip.exProtection} does not state its level, and Zone ${zone} needs Ex ${protDef.bestLevel.name}. Select the level on the nameplate`);
+    missing.push(`${equip.label}: Incomplete — Ex ${equip.exProtection} does not state its level, and Zone ${zone} needs Ex ${protDef.bestLevel.name}. Select the level on the nameplate${protDef.bestLevel.older ? `. On a nameplate without a level, ${protDef.bestLevel.older}` : ''}`);
     return true;
   };
   if (area.standard === 'IEC') {
@@ -686,24 +712,46 @@ export function checkEquipmentCompatibility(equip, area) {
   }
 
   // --- Equipment group check ------------------------------------------------
-  const areaGroup = area.gasGroup || area.dustGroup;
+  const areaIsDust = Boolean(area.dustZone) || area.necClass === 'II' || area.necClass === 'III';
+  const equipGroups = [equip.exGroup, equip.exDustGroup].filter(Boolean);
+  const hazardGroup = areaIsDust ? DUST_GROUP : GAS_GROUP;
+  // In a zone area a gas group says nothing about dust, so it doesn't count as the group of a dust zone, or the reverse.
+  const areaGroup = area.standard === 'IEC' ? [area.gasGroup, area.dustGroup].find(group => hazardGroup.test(group)) : area.gasGroup || area.dustGroup;
   // NEC Class III (fibers and flyings) has no group letters, so it has none to enter.
   const areaNeedsGroup = !(area.standard === 'NEC' && area.necClass === 'III');
-  if (!IEC_EQUIPMENT_GROUPS.some(g => g.value === equip.exGroup)) {
+  const oneHazard = !hasGasAndDust(area);
+  if (!oneHazard) {
+    // Group II covers gas and Group III covers dust, so each is compared on its own.
+    for (const [hazard, pattern] of [['gas', GAS_GROUP], ['dust', DUST_GROUP]]) {
+      const needs = [area.gasGroup, area.dustGroup].find(group => pattern.test(group));
+      const has = equipGroups.find(group => pattern.test(group));
+      if (!needs) missing.push(`${equip.label}: Incomplete — the area holds gas and dust, and its ${hazard} group is not specified`);
+      if (!has && equip.exGroup !== 'I') {
+        missing.push(`${equip.label}: Incomplete — the area holds gas and dust, and no ${hazard} group is entered for the equipment. Without a ${hazard} group on its nameplate it may not stand here`);
+      }
+      if (needs && has && needs > has) {
+        failures.push(`${equip.label}: Equipment group ${has} does NOT cover area ${hazard} group ${needs} (need ${needs} or higher)`);
+      }
+    }
+    if (equip.exGroup === 'I') failures.push(`${equip.label}: Equipment group I is for underground mining and is not suitable for surface hazardous areas`);
+  }
+  // A nameplate with two groups is read by the one for this hazard.
+  const exGroup = equipGroups.find(group => hazardGroup.test(group)) || equip.exGroup || equip.exDustGroup;
+  if (oneHazard && !IEC_EQUIPMENT_GROUPS.some(g => g.value === exGroup)) {
     missing.push(`${equip.label}: Incomplete — equipment gas/dust group is not specified${areaGroup ? `; the area is Group ${areaGroup}` : ''}`);
   }
-  if (areaNeedsGroup && !areaGroup) {
+  if (oneHazard && areaNeedsGroup && !areaGroup) {
     missing.push(`${equip.label}: Incomplete — the area's gas/dust group is not specified`);
   }
 
-  if (equip.exGroup && (areaGroup || !areaNeedsGroup)) {
+  if (oneHazard && exGroup && (areaGroup || !areaNeedsGroup)) {
 
     // IEC group hierarchy: IIC covers IIB and IIA; IIIC covers IIIB and IIIA
-    if (['IIA','IIB','IIC'].includes(equip.exGroup) &&
+    if (['IIA','IIB','IIC'].includes(exGroup) &&
         ['IIA','IIB','IIC'].includes(areaGroup)) {
-      if (GAS_GROUP_RANK[equip.exGroup] < GAS_GROUP_RANK[areaGroup]) {
+      if (GAS_GROUP_RANK[exGroup] < GAS_GROUP_RANK[areaGroup]) {
         failures.push(
-          `${equip.label}: Equipment group ${equip.exGroup} does NOT cover area gas group ` +
+          `${equip.label}: Equipment group ${exGroup} does NOT cover area gas group ` +
           `${areaGroup} (need ${areaGroup} or higher)`
         );
       }
@@ -712,22 +760,21 @@ export function checkEquipmentCompatibility(equip, area) {
     // Equipment group must match the hazard type: Group I is for mines, II for
     // gas, III for dust (IEC 60079-0). A Group II device is not dust-rated and
     // vice versa, whatever the sub-group.
-    const areaIsDust = Boolean(area.dustZone) || area.necClass === 'II' || area.necClass === 'III';
-    const equipIsDust = /^III/.test(equip.exGroup);
-    if (equip.exGroup === 'I') {
+    const equipIsDust = /^III/.test(exGroup);
+    if (exGroup === 'I') {
       failures.push(`${equip.label}: Equipment group I is for underground mining and is not suitable for surface hazardous areas`);
     } else if (areaIsDust && !equipIsDust) {
-      failures.push(`${equip.label}: Equipment group ${equip.exGroup} is gas-rated; a dust area requires Group III equipment`);
+      failures.push(`${equip.label}: Equipment group ${exGroup} is gas-rated; a dust area requires Group III equipment`);
     } else if (!areaIsDust && equipIsDust) {
-      failures.push(`${equip.label}: Equipment group ${equip.exGroup} is dust-rated; a gas/vapour area requires Group II equipment`);
+      failures.push(`${equip.label}: Equipment group ${exGroup} is dust-rated; a gas/vapour area requires Group II equipment`);
     }
 
     // IEC dust sub-groups: IIIC covers IIIB and IIIA
-    if (['IIIA','IIIB','IIIC'].includes(equip.exGroup) && ['IIIA','IIIB','IIIC'].includes(areaGroup)) {
+    if (['IIIA','IIIB','IIIC'].includes(exGroup) && ['IIIA','IIIB','IIIC'].includes(areaGroup)) {
       const rank = { IIIA: 0, IIIB: 1, IIIC: 2 };
-      if (rank[equip.exGroup] < rank[areaGroup]) {
+      if (rank[exGroup] < rank[areaGroup]) {
         failures.push(
-          `${equip.label}: Equipment group ${equip.exGroup} does NOT cover area dust group ` +
+          `${equip.label}: Equipment group ${exGroup} does NOT cover area dust group ` +
           `${areaGroup} (need ${areaGroup} or higher)`
         );
       }
@@ -736,23 +783,23 @@ export function checkEquipmentCompatibility(equip, area) {
     // NEC gas group: map to IEC equivalent then check
     if (['A','B','C','D'].includes(areaGroup)) {
       const iecEquiv = NEC_GAS_TO_IEC[areaGroup];
-      if (['IIA','IIB','IIC'].includes(equip.exGroup) &&
-          GAS_GROUP_RANK[equip.exGroup] < GAS_GROUP_RANK[iecEquiv]) {
+      if (['IIA','IIB','IIC'].includes(exGroup) &&
+          GAS_GROUP_RANK[exGroup] < GAS_GROUP_RANK[iecEquiv]) {
         failures.push(
-          `${equip.label}: Equipment group ${equip.exGroup} does NOT cover NEC Group ${areaGroup} ` +
+          `${equip.label}: Equipment group ${exGroup} does NOT cover NEC Group ${areaGroup} ` +
           `(requires IEC equiv. ${iecEquiv} or higher)`
         );
       }
     }
 
     // NEC dust group
-    if (['E','F','G'].includes(areaGroup) && equip.exGroup) {
+    if (['E','F','G'].includes(areaGroup) && exGroup) {
       const iecEquiv = NEC_DUST_TO_IEC_III[areaGroup] || 'IIIC';
       const dustRank = { IIIA: 0, IIIB: 1, IIIC: 2 };
-      if (dustRank[equip.exGroup] !== undefined &&
-          dustRank[equip.exGroup] < dustRank[iecEquiv]) {
+      if (dustRank[exGroup] !== undefined &&
+          dustRank[exGroup] < dustRank[iecEquiv]) {
         failures.push(
-          `${equip.label}: Equipment group ${equip.exGroup} does NOT cover NEC Group ${areaGroup} ` +
+          `${equip.label}: Equipment group ${exGroup} does NOT cover NEC Group ${areaGroup} ` +
           `(requires IEC equiv. ${iecEquiv} or higher)`
         );
       }
@@ -872,7 +919,7 @@ export function classificationReport(areas, equipment, checkResult) {
       iecZone:      area.iecZone || '',
       dustZone:     area.dustZone || '',
       designation:  _areaDesignation(area),
-      gasGroup:     area.gasGroup || area.dustGroup || '—',
+      gasGroup:     areaGroupText(area) || '—',
       tRating:      area.tRating || '—',
       geometry:     area.geometry || null,
       equipCount:   areaEquip.length,
@@ -945,6 +992,7 @@ function _areaDesignation(area) {
   if (area.standard === 'NEC') {
     return `Class ${area.necClass} Div ${area.necDivision}`;
   }
+  if (hasGasAndDust(area)) return `Zone ${area.iecZone} and Zone ${area.dustZone}`;
   if (area.iecZone)  return `Zone ${area.iecZone}`;
   if (area.dustZone) return `Zone ${area.dustZone}`;
   return '—';

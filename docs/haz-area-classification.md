@@ -115,8 +115,13 @@ Zones checked against the [protection concept table of the Health and Safety Aut
 
 | Type | Description | Permitted Gas Zones | Permitted Dust Zones |
 |------|-------------|---------------------|----------------------|
-| Ex d | Flameproof enclosure | 1, 2 | — |
-| Ex e | Increased safety | 1, 2 | — |
+| Ex da | Flameproof enclosure | 0, 1, 2 | — |
+| Ex db | Flameproof enclosure | 1, 2 | — |
+| Ex dc | Flameproof enclosure | 2 | — |
+| Ex d | Flameproof enclosure, level not stated | 2 | — |
+| Ex eb | Increased safety | 1, 2 | — |
+| Ex ec | Increased safety | 2 | — |
+| Ex e | Increased safety, level not stated | 2 | — |
 | Ex ia | Intrinsic safety Cat. ia | 0, 1, 2 | 20, 21, 22 |
 | Ex ib | Intrinsic safety Cat. ib | 1, 2 | 21, 22 |
 | Ex ic | Intrinsic safety Cat. ic | 2 | 22 |
@@ -124,7 +129,9 @@ Zones checked against the [protection concept table of the Health and Safety Aut
 | Ex mb | Encapsulation Cat. b | 1, 2 | 21, 22 |
 | Ex mc | Encapsulation Cat. c | 2 | 22 |
 | Ex n / nA / nC | Non-sparking | 2 | — |
-| Ex o | Oil immersion | 1, 2 | — |
+| Ex ob | Oil immersion | 1, 2 | — |
+| Ex oc | Oil immersion | 2 | — |
+| Ex o | Oil immersion, level not stated | 2 | — |
 | Ex q | Powder filling | 1, 2 | — |
 | Ex px / py | Pressurization | 1, 2 | 21, 22 |
 | Ex pz | Pressurization | 2 | 22 |
@@ -134,7 +141,9 @@ Zones checked against the [protection concept table of the Health and Safety Aut
 | Ex tc | Dust enclosure Cat. 3 | — | 22 |
 | Ex t | Dust enclosure, level not stated | — | 22 |
 
-Ex t and Ex p with no level letter do not say which zone they were made for. In Zone 20 or 21, or Zone 1, the check reads Incomplete and asks for the level on the nameplate.
+Ex d, e, o, p and t with no level letter do not say which zone they were made for. In Zone 1, or Zone 20 or 21 for p and t, the check reads Incomplete and asks for the level on the nameplate. Ex ec is the common marking on new Zone 2 motors, and it may not stand in Zone 1. A nameplate from before the levels shows EPL Gb or ATEX category 2G instead: choose db, eb or ob. Projects saved with `d`, `e` or `o` keep that value.
+
+Levels of d, e and o: [R. Stahl](https://backend.r-stahl.com/fileadmin/user_upload/mitarbeiter/02_EN/01_Home/04_Services_and_Seminars/02_Explosion_Protection_Knowledge/02_Technical_Principles/ex-marking-electrical-equipment-rstahl.pdf) and [Beckhoff](https://download.beckhoff.com/download/Document/Catalog/Beckhoff_Explosion_protection_e.pdf).
 
 ---
 
@@ -161,11 +170,13 @@ The tool performs three checks for each device:
 
 ### 1. Protection Type vs. Zone
 
-The Ex protection type must be rated for the area's zone (e.g., Zone 0 requires ia or ma, so Ex d and Ex e fail there; n and nA are allowed in Zone 2 only). The NEC Division is first mapped to its IEC Zone equivalent, then the same check is applied.
+The Ex protection type must be rated for the area's zone (e.g., Zone 0 requires ia, ma or da, so Ex db and Ex eb fail there; ec, n and nA are allowed in Zone 2 only). The NEC Division is first mapped to its IEC Zone equivalent, then the same check is applied.
 
 ### 2. Equipment Group vs. Gas/Dust Group
 
 The device's equipment group must cover the area's gas or dust group. For IEC groups, the check compares hazard rank: IIC > IIB > IIA. For NEC groups, the tool maps Group A→IIC, B→IIC, C→IIB, D→IIA before comparison. NEC dust groups map E→IIIC, F→IIIB and G→IIIB; IIIA equipment covers flyings only, so it is not accepted for grain dust.
+
+A zone area can hold gas and dust. Choose a gas zone and a dust zone, and enter both groups. Group II says nothing about dust and Group III nothing about gas, so a device there needs both groups on its nameplate, for example IIC and IIIC. Enter the second one under **Second Group, for dust**. With only one group the device reads **INCOMPLETE**. The one protection type of the device is compared with both zones.
 
 ### 3. T-Rating
 

@@ -382,7 +382,7 @@ export function buildHazAreaClassSection(studies = {}, approvals = {}, options =
       label: text(check.label ?? input.label),
       ...areaColumns(areaById.get(check.areaId), check.areaId),
       exProtection: text(input.exProtection),
-      exGroup: text(input.exGroup),
+      exGroup: text([input.exGroup, input.exDustGroup].filter(Boolean).join(' and ')),
       equipmentTRating: text(input.tRating),
       certNumber: text(input.certNumber),
       status: hazEquipmentStatus(check, mapped),
