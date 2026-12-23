@@ -121,7 +121,9 @@ export function projectLoadRows(loads = []) {
       return {
         id: text(load.id || load.ref || load.tag, `load-${index + 1}`),
         equipmentId: text(load.equipmentId || load.equipmentRef || load.source),
+        tag: text(load.tag || load.ref),
         label,
+        group: text(load.source || load.panelId),
         kw: Number(power.inputKw.toFixed(3)),
         outputKw: Number(power.outputKw.toFixed(3)),
         demandFactor,
@@ -174,12 +176,28 @@ function studyIsEligible(studyAssessments, studyKey, allowUnassessedStudies = fa
     && validity === 'evaluated';
 }
 
-export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAssessments = {}, designBasis = {}, projectMeta = {}, allowUnassessedStudies = false } = {}) {
-  const linkedLoads = projectLoadRows(loads);
+/** The loads a study serves: all of them, or the ones ticked on its page. */
+function servedLoads(loads, ids) {
+  const rows = projectLoadRows(loads);
+  const served = Array.isArray(ids) ? rows.filter(row => ids.includes(row.id)) : rows;
+  return { rows, served, sourceLabel: served.length === rows.length ? `Load List (${rows.length} loads)` : `Load List (${served.length} of ${rows.length} loads)` };
+}
+
+/** The motor of the Motor Start study is one of these loads, or nothing says which one it is. */
+function servesMotor(motor, { rows, served }) {
+  const keys = [motor?.id, motor?.label].map(value => text(value).toLowerCase()).filter(Boolean);
+  const isMotor = row => [row.id, row.equipmentId, row.label, row.tag].some(value => value && keys.includes(value.toLowerCase()));
+  return served.length === rows.length || !rows.some(isMotor) || served.some(isMotor);
+}
+
+export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAssessments = {}, designBasis = {}, projectMeta = {}, allowUnassessedStudies = false, servedLoadIds = null } = {}) {
+  const choice = servedLoads(loads, servedLoadIds);
+  const linkedLoads = choice.served;
   const averageLoadKw = linkedLoads.reduce((sum, load) => sum + load.kw * load.demandFactor, 0);
   const motorStart = studyIsEligible(studyAssessments, 'motorStart', allowUnassessedStudies)
     && studies && typeof studies === 'object' ? studies.motorStart || {} : {};
-  const peakFromStudy = topLevelNumber(motorStart, ['peakLoadKw', 'startingKw', 'maximumKw', 'peakKw']);
+  const peakFromStudy = servesMotor(motorStart.controllingMotor, choice)
+    ? topLevelNumber(motorStart, ['peakLoadKw', 'startingKw', 'maximumKw', 'peakKw']) : 0;
   const sizingDefaults = designBasis?.sizingDefaults || {};
   const meta = normalizeProjectMeta(projectMeta);
   const rawMeta = projectMeta && typeof projectMeta === 'object' ? projectMeta : {};
@@ -207,20 +225,26 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
     inputs,
     bindings: {
       systemLabel: { sourcePath: meta.site ? 'projectMeta.site' : 'projectMeta.name', sourceLabel: 'Project metadata' },
-      averageLoadKw: { sourcePath: 'loads', sourceLabel: `Load List (${linkedLoads.length} loads)` },
-      peakLoadKw: { sourcePath: peakFromStudy ? 'studyResults.motorStart' : 'loads', sourceLabel: peakFromStudy ? 'Motor Starting' : `Load List (${linkedLoads.length} loads)` },
+      averageLoadKw: { sourcePath: 'loads', sourceLabel: choice.sourceLabel },
+      peakLoadKw: { sourcePath: peakFromStudy ? 'studyResults.motorStart' : 'loads', sourceLabel: peakFromStudy ? 'Motor Starting' : choice.sourceLabel },
       runtimeHours: { sourcePath: 'projectMeta.batteryRuntimeHours', sourceLabel: 'Project metadata' },
       ambientTempC: { sourcePath: 'siteData.ambientMinC', sourceLabel: 'Lowest ambient, site data' },
       upsPowerFactor: { sourcePath: 'designBasis.sizingDefaults.defaultPowerFactor', sourceLabel: 'Design Basis' }
     },
-    missing: linkedLoads.length ? [] : ['Add at least one load with a kW, kVA, watts, or horsepower value.']
+    missing: linkedLoads.length ? [] : [choice.rows.length ? 'No load is ticked. Tick the loads this UPS feeds.' : 'Add at least one load with a kW, kVA, watts, or horsepower value.']
   };
 }
 
-export function buildGeneratorProjectInputs({ loads = [], equipment = [], studies = {}, studyAssessments = {}, projectMeta = {}, allowUnassessedStudies = false } = {}) {
-  const linkedLoads = projectLoadRows(loads);
+export function buildGeneratorProjectInputs({ loads = [], equipment = [], studies = {}, studyAssessments = {}, projectMeta = {}, allowUnassessedStudies = false, servedLoadIds = null } = {}) {
+  const choice = servedLoads(loads, servedLoadIds);
+  const linkedLoads = choice.served;
+  const servedIds = new Set(linkedLoads.map(load => load.id));
+  // A motor that the generator doesn't feed can't set its size.
+  const servedRows = choice.served.length === choice.rows.length ? loads : loads.filter(load => { const id = text(load?.id || load?.ref || load?.tag); return !id || servedIds.has(id); });
+  const servedEquipment = choice.served.length === choice.rows.length ? equipment
+    : (Array.isArray(equipment) ? equipment : []).filter(item => linkedLoads.some(load => [item.id, item.ref, item.tag].filter(Boolean).some(key => [load.equipmentId, load.tag, load.id].includes(String(key)))));
   const motorStart = studyIsEligible(studyAssessments, 'motorStart', allowUnassessedStudies) && studies && typeof studies === 'object' ? studies.motorStart || {} : {};
-  const studiedMotor = motorStart.controllingMotor?.hp > 0 ? {
+  const studiedMotor = motorStart.controllingMotor?.hp > 0 && servesMotor(motorStart.controllingMotor, choice) ? {
     id: text(motorStart.controllingMotor.id, 'motor-start'),
     label: text(motorStart.controllingMotor.label, 'Motor Start controlling motor'),
     hp: finite(motorStart.controllingMotor.hp, 0),
@@ -228,7 +252,7 @@ export function buildGeneratorProjectInputs({ loads = [], equipment = [], studie
     efficiency: unitFactor(motorStart.controllingMotor.efficiency, 0.92),
     fromMotorStart: true,
   } : null;
-  const motor = studiedMotor || largestProjectMotor(equipment, loads);
+  const motor = studiedMotor || largestProjectMotor(servedEquipment, servedRows);
   const meta = normalizeProjectMeta(projectMeta);
   return {
     inputs: {
@@ -242,14 +266,14 @@ export function buildGeneratorProjectInputs({ loads = [], equipment = [], studie
     },
     bindings: {
       projectLabel: { sourcePath: meta.site ? 'projectMeta.site' : 'projectMeta.name', sourceLabel: 'Project metadata' },
-      loads: { sourcePath: 'loads', sourceLabel: `Load List (${linkedLoads.length} loads)` },
+      loads: { sourcePath: 'loads', sourceLabel: choice.sourceLabel },
       altitudeFt: { sourcePath: 'siteData.elevationFt', sourceLabel: 'Elevation, site data' },
       ambientC: { sourcePath: 'siteData.ambientMaxC', sourceLabel: 'Highest ambient, site data' },
       motorHp: { sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.hp' : motor ? `equipment.${motor.id}` : 'equipment', sourceLabel: motor?.fromMotorStart ? `Motor Start · ${motor.label}` : motor ? `Equipment · ${motor.label}` : 'Equipment' },
       motorPf: { state: motor ? undefined : 'default', sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.powerFactor' : motor ? `equipment.${motor.id}.powerFactor` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' },
       motorEff: { state: motor ? undefined : 'default', sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.efficiency' : motor ? `equipment.${motor.id}.efficiency` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' }
     },
-    missing: linkedLoads.length ? [] : ['Add at least one load with a usable power value.']
+    missing: linkedLoads.length ? [] : [choice.rows.length ? 'No load is ticked. Tick the loads this generator feeds.' : 'Add at least one load with a usable power value.']
   };
 }
 

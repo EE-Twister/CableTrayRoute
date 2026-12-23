@@ -2363,7 +2363,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Equipment Sizing
-- Source files: `analysis/batteryRackLayout.mjs`, `analysis/batterySizing.mjs`, `analysis/valueRecord.mjs`, `src/battery.js`, `src/components/fieldMessage.js`, `src/components/projectInputBinding.js`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/components/valueSourceTag.js`, `src/htmlSafety.mjs`, `src/pages/battery.js`, `src/projectManagerEntry.js`, `src/quickCalculation.mjs`, `src/saveShownStudy.mjs`, `src/studyCases.mjs`
+- Source files: `analysis/answerModel.mjs`, `analysis/answers/batteryAnswer.mjs`, `analysis/answers/sizing.mjs`, `analysis/answers/voltageDropAnswer.mjs`, `analysis/batteryRackLayout.mjs`, `analysis/batterySizing.mjs`, `analysis/siteData.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `analysis/valueRecord.mjs`, `src/battery.js`, `src/components/answerStrip.mjs`, `src/components/chartKit.mjs`, `src/components/fieldMessage.js`, `src/components/projectInputBinding.js`, `src/components/projectLoadPicker.js`, `src/components/resultViz.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/components/svgKit.mjs`, `src/components/valueSourceTag.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/pages/battery.js`, `src/projectManagerEntry.js`, `src/quickCalculation.mjs`, `src/saveShownStudy.mjs`, `src/siteFieldMap.mjs`, `src/sizing/batteryCharts.mjs`, `src/sizing/siteBindings.mjs`, `src/sizing/studyAnswerView.mjs`, `src/studyCases.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `units.js`
 
 **Undocumented Reads**
 - None
@@ -2385,33 +2385,38 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `loadList`
-  - src/pages/battery.js:82 getLoads()
+  - src/pages/battery.js:106 getLoads()
+  - src/pages/battery.js:109 getLoads()
+  - src/pages/battery.js:223 getLoads()
+  - src/pages/battery.js:98 getLoads()
 - `settings.designBasis`
-  - src/pages/battery.js:85 getDesignBasis()
+  - src/pages/battery.js:112 getDesignBasis()
 - `settings.siteData`
-  - src/pages/battery.js:86 getSiteProjectMeta()
+  - src/pages/battery.js:113 getSiteProjectMeta()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - src/pages/battery.js:166 captureStudyRunContext()
-  - src/pages/battery.js:84 getStudyAssessments()
+  - src/pages/battery.js:111 getStudyAssessments()
+  - src/pages/battery.js:197 captureStudyRunContext()
+  - src/sizing/studyAnswerView.mjs:17 getStudyAssessment()
 - `studyResults`
-  - src/pages/battery.js:118 getStudies()
-  - src/pages/battery.js:83 getStudies()
-  - src/pages/battery.js:84 getStudyAssessments()
+  - src/pages/battery.js:110 getStudies()
+  - src/pages/battery.js:111 getStudyAssessments()
+  - src/pages/battery.js:95 getStudies()
+  - src/sizing/studyAnswerView.mjs:17 getStudyAssessment()
 - `studyResults.batterySizing`
-  - src/pages/battery.js:118 getStudies().batterySizing
+  - src/pages/battery.js:95 getStudies().batterySizing
 
 **Detected Writes**
 - `settings.studyApprovals`
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - src/pages/battery.js:184 saveShownStudy()
+  - src/pages/battery.js:216 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 - `studyResults`
-  - src/pages/battery.js:184 saveShownStudy()
+  - src/pages/battery.js:216 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 

@@ -76,7 +76,7 @@ points. It is never extrapolated. Every result retains the per-load-step current
 change, remaining duration, interpolated manufacturer current, and reference-unit
 contribution. The section with the greatest corrected amp-hour requirement controls.
 
-The candidate cell capacity from **Rack Layout & Connections** determines the
+The candidate cell capacity from **Rack drawing (optional)** determines the
 number of parallel strings:
 
 ```text
@@ -233,7 +233,13 @@ manufacturer current, and reference-unit contribution.
 with the candidate cell capacity and reports the required parallel-string count,
 installed amp-hour capacity, and nominal installed energy.
 
-**Energy chain** — shows each step of the calculation so you can see which
+**The answer** comes first: the bank and the UPS to use, how long the bank runs your load against the
+time you need, and what the size rests on. In a project it also says which loads of the Load List it
+was sized for. Tick only the loads the UPS feeds under **Loads on this UPS**.
+
+**Why the bank is this big** — bars that add up from the energy of the load to the bank chosen.
+
+**The working, step by step** — shows each step of the calculation so you can see which
 factor dominates the final requirement. A large gap between kWh_net and
 kWh_final in cold environments indicates that battery heating should be
 considered.

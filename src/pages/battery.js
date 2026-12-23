@@ -1,13 +1,13 @@
-import { showModal } from '../components/modal.js';
 import { runBatterySizingAnalysis, runtimeCurve } from '../../analysis/batterySizing.mjs';
 import { buildBatteryRackLayoutModel } from '../../analysis/batteryRackLayout.mjs';
-import { getStudies, getStudyAssessments, getLoads, getDesignBasis, getSiteProjectMeta, captureStudyRunContext } from '../../dataStore.mjs';
+import { getStudies, getStudyAssessments, getLoads, getDesignBasis, getSiteProjectMeta, captureStudyRunContext, hasNamedProjectContext } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import {
   buildBatteryProjectInputs,
   createStudyInputSnapshot,
   getStudyStaleness,
+  projectLoadRows,
   withStudyProvenance,
 } from '../../analysis/projectIntegration.mjs';
 import {
@@ -16,7 +16,17 @@ import {
   renderProjectInputPanel,
   renderStudyStaleBanner,
 } from '../components/projectInputBinding.js';
-import { showInputError } from '../components/fieldMessage.js';
+import { clearFieldMessages, showFieldMessage, showInputError } from '../components/fieldMessage.js';
+import { mountSiteDataStrip } from '../components/siteDataStrip.js';
+import { siteFieldsFor } from '../siteFieldMap.mjs';
+import { mountChart } from '../components/chartKit.mjs';
+import { mountLoadPicker } from '../components/projectLoadPicker.js';
+import { batteryBuildUp, batteryRuntimeChart, dutySectionChart } from '../sizing/batteryCharts.mjs';
+import { followSiteStrip } from '../sizing/siteBindings.mjs';
+import { showStudyAnswer } from '../sizing/studyAnswerView.mjs';
+import { formatMeasure, onUnitsChange } from '../units/unitLayer.mjs';
+
+const SITE_INPUTS = { ambientTempC: 'ambientMinC' };
 
 const CELL_VOLTAGE_DEFAULTS = {
   'lead-acid-agm': 2,
@@ -52,6 +62,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const projectOverrides = new Set();
   let projectInputModel = null;
   let cellVoltageEdited = false;
+  let shown = null;
+  onUnitsChange(() => { if (shown) renderResults(...shown); });
 
   initStudyApprovalPanel('batterySizing');
 
@@ -61,6 +73,8 @@ document.addEventListener('DOMContentLoaded', () => {
       manufacturerInputs.hidden = !enabled;
       manufacturerInputs.open = enabled;
     }
+    // That method sizes the strings with the bus voltage and the cell capacity entered there.
+    if (enabled) document.getElementById('rack-layout-inputs').open = true;
   }
 
   sizingMethodSelect?.addEventListener('change', syncSizingMethodVisibility);
@@ -77,8 +91,21 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const site = mountSiteDataStrip({ before: document.getElementById('site-strip-place'), fields: siteFieldsFor('battery.html') });
+  const savedStudy = getStudies().batterySizing;
+  const picker = mountLoadPicker({
+    host: document.getElementById('battery-loads'), name: 'battery', what: 'this UPS',
+    loads: projectLoadRows(getLoads()), chosen: savedStudy?.servedLoads?.ids || null,
+    onChange: () => {
+      ['averageLoadKw', 'peakLoadKw'].forEach(field => projectOverrides.delete(field));
+      applyProjectInputs();
+    },
+  });
+
   function readProjectInputModel() {
+    picker.update(projectLoadRows(getLoads()));
     return buildBatteryProjectInputs({
+      servedLoadIds: picker.chosen(),
       loads: getLoads(),
       studies: getStudies(),
       studyAssessments: getStudyAssessments(),
@@ -94,9 +121,10 @@ document.addEventListener('DOMContentLoaded', () => {
       averageLoadKw: 'avg-load-kw',
       peakLoadKw: 'peak-load-kw',
       runtimeHours: 'runtime-hours',
-      ambientTempC: 'ambient-temp-c',
       upsPowerFactor: 'ups-pf',
     };
+    if (force) site.refresh();
+    followSiteStrip(site, SITE_INPUTS, projectInputModel.bindings, projectOverrides);
     Object.entries(fieldIds).forEach(([fieldName, id]) => {
       const element = document.getElementById(id);
       const binding = projectInputModel.bindings[fieldName];
@@ -106,7 +134,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   projectInputModel = readProjectInputModel();
-  renderProjectInputPanel({
+  if (hasNamedProjectContext()) renderProjectInputPanel({
     container: form,
     title: 'Battery inputs linked to this project',
     bindings: projectInputModel.bindings,
@@ -115,7 +143,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // --- Restore previous results from project store ---
-  const saved = getStudies().batterySizing;
+  const saved = savedStudy;
   if (saved) {
     if (sizingMethodSelect && saved.sizingMethod) {
       sizingMethodSelect.value = saved.sizingMethod;
@@ -131,7 +159,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!projectOverrides.has(fieldName) || saved[fieldName] == null) return;
       const element = document.getElementById(id);
       element.value = saved[fieldName];
-      bindProjectField(element, projectInputModel.bindings[fieldName], projectOverrides, fieldName);
+      if (!(fieldName in SITE_INPUTS)) bindProjectField(element, projectInputModel.bindings[fieldName], projectOverrides, fieldName);
     });
     Object.entries(savedFieldIds).forEach(([fieldName, id]) => {
       const sourcePath = saved.projectLink?.bindings?.[fieldName]?.sourcePath;
@@ -141,7 +169,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     applyProjectInputs(false);
     restoreManualBatteryInputs(saved);
-    renderResults(saved);
+    site.restored();
+    followSiteStrip(site, SITE_INPUTS, projectInputModel.bindings, projectOverrides);
+    renderResults(saved, { saved: true });
     const currentInputs = readFormInputs();
     if (currentInputs) {
       const currentSnapshot = createStudyInputSnapshot('batterySizing', currentInputs, projectInputModel.bindings, projectOverrides);
@@ -154,6 +184,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // --- Form submission ---
   form.addEventListener('submit', e => {
     e.preventDefault();
+    clearFieldMessages(form);
     applyProjectInputs(false);
     const inputs = readFormInputs();
     if (!inputs) return;
@@ -171,6 +202,7 @@ document.addEventListener('DOMContentLoaded', () => {
       result = runBatterySizingAnalysis(inputs);
       const rackLayout = buildBatteryRackLayoutModel(result, inputs.rackLayoutInputs);
       result.sizingMethod = inputs.sizingMethod;
+      result.servedLoads = servedLoads();
       result.rackLayoutInputs = rackLayout.inputs;
       result.rackLayoutSummary = rackLayout.summary;
       const snapshot = createStudyInputSnapshot('batterySizing', inputs, projectInputModel.bindings, projectOverrides);
@@ -185,6 +217,14 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // --------------------------------------------------------------------------
+
+  /** Which loads the numbers are for, when they come from the Load List. */
+  function servedLoads() {
+    const rows = projectLoadRows(getLoads());
+    if (projectOverrides.has('averageLoadKw') || !rows.length) return undefined;
+    const ids = picker.chosen();
+    return { ids, count: ids ? ids.length : rows.length, total: rows.length };
+  }
 
   function readFormInputs() {
     const get = id => document.getElementById(id);
@@ -243,7 +283,7 @@ document.addEventListener('DOMContentLoaded', () => {
           endOfLifeCapacityPct: getFloat('end-of-life-capacity-pct'),
         };
       } catch (error) {
-        showModal('Duty-Cycle Input Error', `<p>${escHtml(error.message)}</p>`, 'error');
+        showFieldMessage(get(/^Duty/.test(error.message) ? 'duty-cycle-periods' : 'manufacturer-discharge-table'), error.message, { focus: true });
         return null;
       }
     }
@@ -353,8 +393,20 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  function renderResults(r) {
+
+  function renderResults(r, options = {}) {
+    shown = [r, options];
     r = normalizeUpsResult(r);
+    drawResults(r);
+    showStudyAnswer(document.getElementById('battery-answer'), 'batterySizing', r, options);
+    const duty = r.sizingMethod === 'manufacturer-duty-cycle';
+    (duty ? [['battery-sections', dutySectionChart(r)]] : [['battery-buildup', batteryBuildUp(r)], ['battery-runtime', batteryRuntimeChart(r)]]).forEach(([id, model]) => {
+      const host = document.getElementById(id);
+      if (host && model) mountChart(host, model);
+    });
+  }
+
+  function drawResults(r) {
     resultsDiv.innerHTML = '';
 
     let rackLayoutModel = null;
@@ -416,19 +468,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
     resultsDiv.innerHTML = `
       <section class="results-panel" aria-labelledby="results-heading">
-        <h2 id="results-heading">Preliminary Battery / UPS Screening Results</h2>
-        <div class="alert-warn" role="alert"><strong>Screening only.</strong>
-          Do not issue this result as an IEEE 485/1115 cell selection or a final UPS schedule.
-          Manufacturer discharge data and the complete duty cycle are required.</div>
-        ${r.systemLabel ? `<p class="field-hint">System: <strong>${escHtml(r.systemLabel)}</strong></p>` : ''}
-        <p class="field-hint">Chemistry: <strong>${escHtml(r.chemistryLabel)}</strong>
-          &nbsp;|&nbsp; DoD: ${r.dod * 100}%
-          &nbsp;|&nbsp; &eta;: ${r.eta * 100}%
+        <h2 id="results-heading" class="sr-only">Battery and UPS size</h2>
+        <div id="battery-answer"></div>
+        ${warningsHtml}
+        <div class="sizing-charts"><div id="battery-buildup"></div><div id="battery-runtime"></div></div>
+
+        <details class="sizing-details">
+        <summary>The working, step by step</summary>
+        ${r.systemLabel ? `<p>System: <strong>${escHtml(r.systemLabel)}</strong></p>` : ''}
+        <p>Chemistry: <strong>${escHtml(r.chemistryLabel)}</strong>
+          &nbsp;|&nbsp; Share of the charge used (DoD): ${Math.round(r.dod * 100)}%
+          &nbsp;|&nbsp; Efficiency &eta;: ${Math.round(r.eta * 100)}%
           &nbsp;|&nbsp; Aging factor: ${r.agingFactor}&times;</p>
 
         <!-- Energy chain -->
         <div class="result-group">
-          <h3>Generic Energy Requirement</h3>
+          <h3>Energy needed</h3>
           <div class="result-row">
             <span class="result-label">Net energy required</span>
             <span class="result-value">${r.kwhNet.toFixed(1)} kWh</span>
@@ -471,7 +526,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         <!-- Bank selection -->
         <div class="result-group">
-          <h3>Preliminary Battery Bank Range</h3>
+          <h3>Standard bank sizes</h3>
           <div class="result-row">
             <span class="result-label">Screening bank size</span>
             <span class="result-value"><strong>${r.selectedBankKwh} kWh</strong></span>
@@ -493,7 +548,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         <!-- Runtime curve -->
         <div class="result-group">
-          <h3>Runtime Curve (${r.selectedBankKwh} kWh bank, end of life, ${r.ambientTempC} &deg;C)</h3>
+          <h3>Runtime at other loads (${r.selectedBankKwh} kWh bank, end of life, ${r.ambientTempC} &deg;C)</h3>
           <table class="results-table" aria-label="Runtime at various load levels">
             <thead>
               <tr>
@@ -529,12 +584,11 @@ document.addEventListener('DOMContentLoaded', () => {
             <span class="result-value"><strong>${formatUpsSelection(r)}</strong></span>
           </div>
         </div>
+        </details>
 
         ${rackLayoutModel
           ? renderRackLayoutSection(rackLayoutModel)
           : `<div class="alert-warn" role="note"><strong>Rack layout unavailable.</strong> ${escHtml(rackLayoutError)}</div>`}
-
-        ${warningsHtml}
 
         <p class="field-hint result-timestamp">Analysis run: ${new Date(r.timestamp).toLocaleString()}</p>
       </section>`;
@@ -564,15 +618,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     resultsDiv.innerHTML = `
       <section class="results-panel" aria-labelledby="results-heading">
-        <h2 id="results-heading">Manufacturer-Data Duty-Cycle Results</h2>
-        <div class="result-badge result-badge--pass" role="status">
-          <strong>Manufacturer discharge data applied.</strong>
-          Every duty-cycle section was evaluated without extrapolating beyond the entered table.
-        </div>
-        <div class="alert-warn" role="note">
-          <strong>Selection review aid.</strong> This result does not certify IEEE compliance or
-          replace manufacturer sizing software, product qualification, or project acceptance checks.
-        </div>
+        <h2 id="results-heading" class="sr-only">Battery and UPS size from the duty cycle</h2>
+        <div id="battery-answer"></div>
+        ${warningsHtml}
+        <div id="battery-sections"></div>
         ${r.systemLabel ? `<p class="field-hint">System: <strong>${escHtml(r.systemLabel)}</strong></p>` : ''}
         <p class="field-hint">
           Basis: <strong>${escHtml(r.standardBasis)}</strong><br>
@@ -655,7 +704,6 @@ document.addEventListener('DOMContentLoaded', () => {
           ? renderRackLayoutSection(rackLayoutModel)
           : `<div class="alert-warn" role="note"><strong>Rack layout unavailable.</strong> ${escHtml(rackLayoutError)}</div>`}
 
-        ${warningsHtml}
         <p class="field-hint result-timestamp">Analysis run: ${new Date(r.timestamp).toLocaleString()}</p>
       </section>`;
   }
@@ -789,7 +837,7 @@ document.addEventListener('DOMContentLoaded', () => {
               width="${(topView.widthFt * scale).toFixed(1)}" height="${(inputs.frontAisleFt * scale).toFixed(1)}"
               class="battery-layout-aisle"></rect>
         <text x="${px(topView.widthFt / 2).toFixed(1)}" y="${py(Math.max(0.35, inputs.frontAisleFt / 2)).toFixed(1)}"
-              text-anchor="middle" class="battery-rack-small-label">Front aisle ${inputs.frontAisleFt} ft</text>
+              text-anchor="middle" class="battery-rack-small-label">Front aisle ${escHtml(formatMeasure(inputs.frontAisleFt, 'ft'))}</text>
         ${rackRects}
         <line class="battery-bus-line battery-bus-line--positive"
               x1="${px(topView.positiveBus.x1Ft).toFixed(1)}" y1="${py(topView.positiveBus.yFt).toFixed(1)}"

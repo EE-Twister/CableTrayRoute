@@ -589,6 +589,7 @@ test.describe('Battery / UPS Sizing', () => {
   });
 
   test('reloads saved rack layout result without persisted SVG markup', async ({ page }) => {
+    await page.locator('#rack-layout-inputs > summary').click();
     await page.fill('#rack-cell-capacity-ah', '500');
     await page.locator('#battery-form').evaluate(form => form.requestSubmit());
     await expect(page.locator('#battery-rack-top-svg')).toBeVisible();

@@ -1,0 +1,19 @@
+/* The sizing pages: inputs beside their answer, charts side by side, and the list of loads a study serves. */
+.sizing-columns { display: grid; gap: 1rem 1.5rem; align-items: start; }
+.sizing-columns > * { min-width: 0; }
+@media (min-width: 75rem) { .sizing-columns { grid-template-columns: minmax(20rem, 2fr) minmax(26rem, 3fr); } }
+.sizing-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 1rem 1.5rem; margin: 1rem 0; }
+.sizing-charts > * { min-width: 0; }
+.sizing-details { margin: 1rem 0; }
+.sizing-details > summary { cursor: pointer; font-weight: 600; }
+.sizing-details .result-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.15rem 1rem; margin-top: 0.5rem; }
+/* The hint text of a field is pulled up to it. After a result line that would print over the line. */
+.sizing-details .field-hint { margin-top: 0; }
+.optional-inputs { margin: 1rem 0; padding: 0.75rem 1rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.optional-inputs > summary, .load-picker > summary { cursor: pointer; }
+.load-picker { margin: 0 0 1rem; padding: 0.6rem 0.8rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-strong); }
+.load-picker__sum { font-weight: 600; }
+.load-picker__groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 0.5rem 1rem; max-height: 22rem; overflow-y: auto; }
+.load-picker__groups > fieldset { min-width: 0; margin: 0; }
+.load-picker__load, .load-picker__group { display: flex; align-items: baseline; gap: 0.4rem; padding: 0.15rem 0; }
+.load-picker__kw { margin-left: auto; color: var(--color-text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }

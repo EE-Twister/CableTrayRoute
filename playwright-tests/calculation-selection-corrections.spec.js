@@ -163,7 +163,7 @@ test.describe('calculation selection and validation corrections', () => {
     await page.locator('#runtime-hours').fill('6');
     await page.locator('#design-margin-pct').fill('17');
     await page.locator('#battery-form button[type="submit"]').click();
-    await expect(page.locator('#results')).toContainText('Preliminary Battery / UPS Screening Results');
+    await expect(page.locator('#results')).toContainText(/battery bank and/);
     await expect(page.locator('.study-global-freshness')).toHaveAttribute('data-study-lifecycle-state', 'current');
 
     await page.reload();
@@ -228,7 +228,7 @@ test.describe('calculation selection and validation corrections', () => {
     await expect(old).toBeVisible();
     await expect(old).toHaveAttribute('data-result-stale', /^Old result, run /);
     await expect(old).toHaveCSS('filter', 'grayscale(1)');
-    await expect(old).toContainText('Preliminary Battery / UPS Screening Results');
+    await expect(old).toContainText(/battery bank and/);
 
     await notice.getByRole('button', { name: 'Run again' }).click();
     await expect(notice).toHaveAttribute('data-study-lifecycle-state', 'current');
