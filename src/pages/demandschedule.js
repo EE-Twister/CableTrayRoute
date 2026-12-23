@@ -115,8 +115,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   watchedProjectKeys.forEach(key => onDataStoreChange(key, () => { clearEphemeralResult(); if (key === STORAGE_KEYS.loads) showSource(); }));
   useTypedEl.addEventListener('change', () => { clearEphemeralResult(); showSource(); });
-  // The service only turns kVA into a current, so a shown result follows at once.
-  [voltageEl, phasesEl].forEach(element => element?.addEventListener('change', () => { if (lastResult) runStudy(); }));
+  [voltageEl, phasesEl].forEach(element => element?.addEventListener('change', clearEphemeralResult));
   onDataStoreChange('scenario', clearEphemeralResult);
   modeSelect?.addEventListener('change', clearEphemeralResult);
   profileSelect?.addEventListener('change', clearEphemeralResult);

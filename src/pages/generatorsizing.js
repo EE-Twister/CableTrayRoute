@@ -271,7 +271,10 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     set('project-label', r.projectLabel);
     // Values that came from the site data follow it. Only what was typed on this page comes from the saved result.
-    const typedHere = field => projectOverrides.has(field) || !String(r.projectLink?.bindings?.[field]?.sourcePath || '').startsWith('siteData.');
+    const typedHere = field => {
+      const source = String(r.projectLink?.bindings?.[field]?.sourcePath || '');
+      return projectOverrides.has(field) || !source || source.startsWith('manual.');
+    };
     if (typedHere('altitudeFt')) set('altitude-ft', r.altitudeFt);
     if (typedHere('ambientC')) set('ambient-c', r.ambientC);
     set('aspiration', r.aspiration);

@@ -70,6 +70,8 @@ export function showSiteTag(element, record) {
     element.setAttribute('aria-describedby', `${element.getAttribute('aria-describedby') || ''} ${tag.id}`.trim());
   }
   tag.dataset.state = record.state;
+  // A value from the project follows it when saved inputs come back (src/pageInputCarryOver.mjs).
+  element.dataset.siteState = record.state;
   tag.textContent = siteTagText(record);
   if (record.detail) tag.title = record.detail;
   else tag.removeAttribute('title');

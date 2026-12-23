@@ -36,6 +36,7 @@ const NETWORK_PAGES = {
     press: '#run-btn', key: 'voltageDropStudy', sample: 'ductbank-network',
     project: store => store.setCables(store.getCables().map(cable => ({ ...cable, length: 900 })))
   },
+  demandschedule: { press: '#run-btn', key: 'demandSchedule', prepare: (page, number) => fill(page, '#service-voltage', number === 1 ? 480 : 208) },
   quasidynamic: { press: '#qd-form', key: 'quasiDynamic' },
   probabilisticloadflow: { press: '#mc-form', key: 'probabilisticLoadFlow' },
   iec60909: { press: '#iec60909-form', key: 'iec60909' }

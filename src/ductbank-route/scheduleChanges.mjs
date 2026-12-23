@@ -28,6 +28,7 @@ function differing(here, there, name, fields) {
  */
 export function scheduleDifferences(page, route) {
   if (!route) return [];
+  /** @type {Array<[string, { changed: string[], added: string[], gone: string[] }]>} */
   const parts = [['cable', differing(page.cables, route.cables, 'tag', CABLE_FIELDS)], ['conduit', differing(page.conduits, route.conduits, 'conduit_id', CONDUIT_FIELDS)]];
   return parts.flatMap(([word, { changed, added, gone }]) => {
     /** @param {string[]} names @param {string} one @param {string} many */

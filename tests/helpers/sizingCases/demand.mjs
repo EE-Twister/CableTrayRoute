@@ -29,7 +29,7 @@ export default {
       assert.match(text(page.byId('demand-chart')), /Receptacles: 100\.0 kVA counts as 55\.0 kVA/);
       assert.equal(page.byId('typed-note').hidden, true);
       page.type('service-voltage', '208');
-      await page.wait(30);
+      await page.run('#run-btn');
       // 95 000 / (208 x 1.732) = 263.7 A, so 300 A.
       assert.match(page.headline(), /264 A at 208 V\. The next standard main is 300 A/);
       page.type('mode-select', 'iec');
