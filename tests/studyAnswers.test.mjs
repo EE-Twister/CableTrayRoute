@@ -35,6 +35,16 @@ it('says what passed, what was left out and what a cable still allows', () => {
   assert.equal(answer.measures[1].item, 'CBL-SWBD-MCC-102 and CTL-MCC2-FAN-101', 'the worst path names its cables');
 });
 
+it('gives no voltage at the end of a way that was not checked in full', () => {
+  const feeder = { tag: 'FDR-1', from_tag: 'SWBD-1', to_tag: 'MCC-1', conductor_size: '500 kcmil', length: 300, est_load: '', operating_voltage: 480, phases: 3 };
+  const branch = { tag: 'BR-1', from_tag: 'MCC-1', to_tag: 'PUMP-1', conductor_size: '#8 AWG', length: 250, est_load: 34, operating_voltage: 480, phases: 3 };
+  const { meaning } = describeStudyAnswer('voltageDropStudy', runVoltageDropStudy([feeder, branch]));
+  // It said that the pump gets 470 V, as if the feeder before it took nothing.
+  assert.match(meaning, /^BR-1 alone takes about \d+\.\d V\. The voltage at PUMP-1 isn’t known/);
+  assert.doesNotMatch(meaning, /could be about/);
+  assert.match(describeStudyAnswer('voltageDropStudy', runVoltageDropStudy([{ ...feeder, est_load: 320 }, branch])).meaning, /^PUMP-1 gets about 46\d V of 480 V/);
+});
+
 it('works out the longest run from what the path has left', () => {
   const cable = { lengthFt: 300, dropPct: 0.36, limitPct: 3, pathEvaluated: false };
   assert.ok(Math.abs(longestLengthFt(cable) - 2500) < 1e-6); // 300 x 3 / 0.36
