@@ -55,7 +55,7 @@ describe('unit layer', () => {
   it('shows metric while scripts still read the base value, limits included', () => {
     metric();
     const span = byId('span');
-    assert.equal(native(span), '3.6576'); // 12 x 0.3048
+    assert.equal(native(span), '3.66'); // 12 x 0.3048 = 3.6576, shown as a person would write it
     assert.equal(span.value, '12');
     assert.equal(span.valueAsNumber, 12);
     assert.equal(document.querySelector('label[for="span"]').textContent, 'Span (m)');
@@ -107,9 +107,21 @@ describe('unit layer', () => {
     assert.equal(native(byId('plain')), '7');
   });
 
+  it('rounds what a box shows, never past its limit and never what is stored', () => {
+    metric();
+    const span = byId('span');
+    span.value = '29.87'; // 9.104376 m
+    assert.equal(native(span), '9.104');
+    assert.equal(span.value, '29.87');
+    span.value = '30'; // the largest allowed: 9.144 m
+    assert.equal(native(span), '9.144');
+    span.value = '1.0003'; // 0.30489 m, just above the smallest allowed, 0.3048 m
+    assert.ok(Number(native(span)) >= 0.3048);
+  });
+
   it('converts a list, and a choice list by what it shows only', () => {
     metric();
-    assert.equal(native(byId('spans')), '152.4, 182.88, 167.64');
+    assert.equal(native(byId('spans')), '152.4, 182.9, 167.6');
     assert.equal(byId('spans').value, '500, 600, 550');
     typeOnScreen(byId('spans'), '100, 200');
     assert.equal(byId('spans').value, '328.083989501, 656.167979003');
@@ -131,7 +143,7 @@ describe('unit layer', () => {
     const [row] = byId('rows').children;
     assert.equal(row.children[0].textContent, '12');
     assert.equal(row.children[1].textContent, '18.6');
-    assert.equal(native(row.querySelector('.len')), '28.956');
+    assert.equal(native(row.querySelector('.len')), '28.96');
     assert.equal(row.querySelector('.len').value, '95');
     assert.equal(byId('rows').children[1].textContent, 'No cables 5');
     byId('rows').innerHTML = '<tr><td>1</td><td>100.0</td><td><input type="number" class="len" value="1000"></td></tr>';
@@ -172,7 +184,7 @@ describe('unit layer', () => {
     assert.equal(byId('span').value, '12');
     await turn();
     assert.equal(byId('span').value, '12');
-    assert.equal(native(byId('span')), '3.6576');
+    assert.equal(native(byId('span')), '3.66');
   });
 
   it('is not fooled when the starting value looks like the converted one', async () => {
@@ -182,12 +194,12 @@ describe('unit layer', () => {
     byId('f').reset();
     assert.equal(byId('span').value, '12');
     await turn();
-    assert.equal(native(byId('span')), '3.6576');
+    assert.equal(native(byId('span')), '3.66');
   });
 
   it('gives FormData the base value', () => {
     metric();
-    const formData = new Map([['span', '3.6576']]);
+    const formData = new Map([['span', '3.66']]);
     document.hear(Object.assign(new MiniEvent('formdata', { bubbles: true, formData }), { target: byId('f') }), 'capture');
     assert.equal(formData.get('span'), '12');
   });
@@ -230,6 +242,34 @@ describe('unit layer', () => {
     assert.equal(byId('cell').textContent, '9.14 m');
     assert.equal(byId('one').textContent, '3.66 m');
     assert.ok(writes < 6, `${writes} writes: the box and its table undo each other`);
+  });
+
+  it('looks only at the rows that changed in a long table', async () => {
+    metric();
+    const rows = byId('rows');
+    rows.insertAdjacentHTML('beforeend', Array.from({ length: 50 }, (_, index) => `<tr><td>T${index}</td><td>10</td><td>100 ft</td></tr>`).join(''));
+    await turn();
+    const cells = rows.querySelectorAll('tr').slice(2).map(row => row.children[2]);
+    assert.ok(cells.every(cell => cell.textContent === '30.5 m'));
+    let looked = 0;
+    const text = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(cells[0].firstChild), 'textContent');
+    cells.slice(1).forEach(cell => Object.defineProperty(cell.firstChild, 'textContent', { configurable: true, get() { looked += 1; return text.get.call(this); }, set(value) { text.set.call(this, value); } }));
+    cells[0].textContent = '200 ft';
+    await turn();
+    assert.equal(cells[0].textContent, '61.0 m');
+    assert.equal(looked, 0, 'the other 49 rows are left alone');
+  });
+
+  it('changes what a drawing says to a screen reader along with its words', async () => {
+    metric();
+    byId('out').innerHTML = '<svg><g role="link" aria-label="TR-1, tray, 100 ft"><title>Tray of 100 ft</title></g></svg><span title="Left over: 50 ft" data-units-skip>50 ft</span>';
+    await turn();
+    const part = byId('out').querySelector('g');
+    assert.equal(part.getAttribute('aria-label'), 'TR-1, tray, 30.5 m'); // 100 x 0.3048
+    assert.equal(part.textContent, 'Tray of 30.5 m');
+    assert.equal(byId('out').querySelector('span').getAttribute('title'), 'Left over: 50 ft');
+    layer.chooseUnits('imperial');
+    assert.equal(part.getAttribute('aria-label'), 'TR-1, tray, 100 ft');
   });
 
   it('tells a page to redraw its charts', () => {

@@ -56,7 +56,7 @@ export function describeCapacitorBank(result) {
   }
   const near = orders?.length ? [...orders].sort((a, b) => Math.abs(Number(order) - a) - Math.abs(Number(order) - b))[0] : facts.nearest;
   const distance = order !== null && near !== null && risk ? Math.abs(order - near) : null;
-  const bankText = withUnit(bank, 'kvar', 0);
+  const bankText = withUnit(bank, 'kvar', Number.isInteger(bank) ? 0 : 1);
   const resonance = order === null ? 'Its resonance was not checked, because the short-circuit MVA is missing.'
     : risk === null ? `It resonates at harmonic order ${tidyNumber(order, 1)}, but no harmonic order was ticked to compare it with.`
       : risk === 'safe' ? `It resonates at harmonic order ${tidyNumber(order, 1)}, away from the orders that are present.`
@@ -77,7 +77,7 @@ export function describeCapacitorBank(result) {
       },
     ],
     meaning: [
-      `The load needs ${withUnit(required, 'kvar', 0)} to go from ${pf(pfExisting)} to ${pf(pfTarget)}. ${bankText} is the next standard size.`,
+      `The load needs ${withUnit(required, 'kvar', required < 100 ? 1 : 0)} to go from ${pf(pfExisting)} to ${pf(pfTarget)}. ${bankText} is the next standard size.`,
       risk === 'danger' ? 'Harmonic currents of that order would be amplified between the bank and the supply. Don’t energize it without a detuned reactor.'
         : risk === 'caution' ? 'Harmonic currents of that order may be amplified. Measure the harmonics before the bank is energized.' : '',
       result.detuning?.needed && Number(result.detuning.detuningPct) > 0 ? `A ${tidyNumber(Number(result.detuning.detuningPct))}% detuned reactor keeps the resonance below order ${tidyNumber(Number(result.detuning.tunedToOrder), 1)}.` : '',

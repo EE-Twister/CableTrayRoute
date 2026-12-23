@@ -72,8 +72,8 @@ const PLOT = 120;
 /** The narrowest a path can be drawn and still be read. A longer one scrolls. @param {VoltagePath} shown */
 export const narrowestPath = shown => Math.max(280, 88 + shown.legs.length * 58);
 
-/** @param {VoltagePath} shown @param {{ width: number }} size at least narrowestPath() */
-export function pathNode(shown, { width }) {
+/** @param {VoltagePath} shown @param {{ width: number, linked?: boolean }} size at least narrowestPath(). `linked`: the cables are in the Cable Schedule */
+export function pathNode(shown, { width, linked = true }) {
   const { points, legs, limitPct } = shown;
   const edge = Math.min(64, Math.max(44, width / (points.length * 2)));
   const pitch = (width - 2 * edge) / (points.length - 1);
@@ -126,11 +126,11 @@ export function pathNode(shown, { width }) {
   });
 
   const wide = legs.every(leg => textBox(0, 0, leg.tag, 'start', SMALL).width <= pitch - 8);
-  return drawing({ width, height, title: `Voltage along the path of ${shown.tag}`, description: describePath(shown), links: true, className: 'vd-path' },
+  return drawing({ width, height, title: `Voltage along the path of ${shown.tag}`, description: describePath(shown), links: linked, className: 'vd-path' },
     legs.map((leg, index) => {
       const middle = (xOf(index) + xOf(index + 1)) / 2;
-      return h('a', { href: cableScheduleLink([leg.tag]), class: 'sk-link', 'aria-label': `${leg.tag}, open in the Cable Schedule` },
-        h('g', { class: `sk-part sk-part--link${leg.dropPct === null ? ' sk-part--missing' : ''}` },
+      return h(linked ? 'a' : 'g', linked ? { href: cableScheduleLink([leg.tag]), class: 'sk-link', 'aria-label': `${leg.tag}, open in the Cable Schedule` } : {},
+        h('g', { class: `sk-part${linked ? ' sk-part--link' : ''}${leg.dropPct === null ? ' sk-part--missing' : ''}` },
           h('title', {}, leg.tag),
           line(xOf(index) + size / 2, SYMBOL_Y, middle - 10, SYMBOL_Y, 'sk-cable'),
           line(middle + 10, SYMBOL_Y, xOf(index + 1) - size / 2, SYMBOL_Y, 'sk-cable'),

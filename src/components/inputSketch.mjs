@@ -74,7 +74,9 @@ export function readSketchField(key, field, element = null) {
   const base = { key, label: field.label, unit, raw, href: field.href || '', problem: '' };
   if (isTick) return { ...base, value: typed === true, number: null, state: 'ok', text: typed ? 'Yes' : 'No', num: fallback => fallback };
   const withUnit = text => `${text}${unit ? ` ${unit}` : ''}`;
-  const show = value => (field.text ? field.text(value, unit) : withUnit(raw || String(value)));
+  // As it was typed, but a number with a long tail, such as one that was typed in another unit, gets five digits.
+  const said = value => (raw && !/\d*\.?\d{7,}|\.\d{5,}/.test(raw) ? raw : typeof value === 'number' ? String(Number(value.toPrecision(5))) : raw || String(value));
+  const show = value => (field.text ? field.text(value, unit) : withUnit(said(value)));
   if (raw === '' && (given === '' || given === null || given === undefined)) {
     return { ...base, value: null, number: null, state: field.optional ? 'ok' : 'missing', text: field.optional ? '' : withUnit('?'), num: fallback => fallback };
   }

@@ -564,7 +564,7 @@ document.addEventListener('DOMContentLoaded', () => {
           : 'The BOM and report remain preliminary until every calculable item passes.'}</p>
       </div>
       <ul class="lp-compliance-checks">${criteria}</ul>
-      <details class="lp-bom-notes" open>
+      <details class="lp-bom-notes">
         <summary>Required project assumptions (${compliance.assumptions.length})</summary>
         <ul>${compliance.assumptions.map(item => `<li>${escapeHtml(measurementTextForDisplay(item))}</li>`).join('')}</ul>
       </details>
@@ -614,7 +614,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const warningHtml = bom.warnings.length
       ? `<div class="lp-bom-notes lp-bom-notes--warning"><strong>Design checks</strong><ul>${bom.warnings.map(item => `<li>${escapeHtml(measurementTextForDisplay(item))}</li>`).join('')}</ul></div>`
       : '';
-    const installationNotes = Array.isArray(bom.installationNotes) ? bom.installationNotes : [];
+    // The project assumptions stand once, under the design checks. Here a line points to them; the export has them in full.
+    const allNotes = Array.isArray(bom.installationNotes) ? bom.installationNotes : [];
+    const installationNotes = allNotes.filter(item => !item.startsWith('Assumption: '));
+    if (installationNotes.length < allNotes.length) installationNotes.push(`These quantities rest on the ${allNotes.length - installationNotes.length} project assumptions listed under the design checks.`);
     const downPathCount = summary.downConductorCount ?? r.downConductorCount;
     content.innerHTML = `
       <div class="lp-bom-basis">
@@ -1283,9 +1286,8 @@ document.addEventListener('DOMContentLoaded', () => {
       [],
       ['Scope exclusions'],
       ...bom.exclusions.map(item => [measurementTextForDisplay(item)]),
-      ...studyLifecycleMetadataLines(r, { assessment: getStudyAssessments().lightningProtection }),
     ];
-    return lines.map(row => row.map(csvCell).join(',')).join('\r\n');
+    return [...lines.map(row => row.map(csvCell).join(',')), ...studyLifecycleMetadataLines(r, { assessment: getStudyAssessments().lightningProtection })].join('\r\n');
   }
 
   function resultToCsv(r) {

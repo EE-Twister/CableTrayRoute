@@ -30,7 +30,10 @@
 .study-picture { margin: 1rem 0; }
 .study-more { margin: 1rem 0; }
 .study-more > summary { cursor: pointer; font-weight: 650; }
+@media print { .study-more::details-content { content-visibility: visible; block-size: auto; } }
 .study-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 1.25rem; align-items: start; }
+/* A table of rows needs more room than the picture beside it. */
+.study-split--table { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); }
 @media (max-width: 900px) {
   .study-split, .network-typed__columns { grid-template-columns: minmax(0, 1fr); }
   .network-typed__columns > .sketch { position: static; }
@@ -42,13 +45,38 @@
 .motor-start-input-table td { vertical-align: top; }
 .motor-start-input-table .value-source { display: flex; max-width: 8rem; }
 .motor-starter-label { display: block; font-size: 0.8rem; color: var(--color-text-muted); }
+/* Every motor and every item stays in view: a short box hid the rows below without a word. */
+.table-scroll:has(> .motor-start-input-table) { max-height: min(75vh, 46rem); }
+.table-scroll:has(> .study-table) { max-height: none; }
+.e-type { min-width: 11rem; }
 .motor-name { min-width: 9rem; text-align: left; }
+
+/* ---- choices and words of the study forms ---- */
+.checkbox-group { display: grid; gap: 0.35rem; margin: 0.25rem 0 0.75rem; }
+.checkbox-label { display: flex; align-items: baseline; gap: 0.5rem; font-weight: 400; }
+.checkbox-label > input { flex: none; width: auto; margin: 0; }
+/* A remark in the title of a group stays on its line, or the title runs into the frame. */
+legend > .field-hint { display: inline; margin: 0; font-weight: 400; }
+/* The only file button that is shown looks like the page's other quiet buttons. */
+#profile-file::file-selector-button { margin-right: 0.75rem; padding: var(--button-padding); border: 1px solid var(--color-border); border-radius: var(--control-radius); background: var(--color-surface); color: var(--color-text); font: inherit; cursor: pointer; }
+/* ---- voltage flicker ---- */
+.load-steps-table { width: 100%; }
+.load-steps-table :is(td, th) { padding-inline: 0.25rem; }
+.load-steps-table :is(input, select) { width: 100%; min-width: 0; margin: 0; }
+.load-steps-table .load-label { min-width: 8rem; }
+.load-steps-table .load-kw { min-width: 5rem; }
+.load-steps-table :is(.load-step-pf, .load-rph) { min-width: 4.5rem; }
+.load-steps-table .load-type-select { min-width: 8rem; }
 
 /* ---- time-current curves ---- */
 .device-selection-models { display: flex; flex: 1 1 20rem; flex-direction: column; gap: 0.6rem; min-width: 0; min-height: 0; max-height: min(65vh, 40rem); padding: 1rem 0; }
 .device-search { display: grid; gap: 0.2rem; margin: 0; font-size: 0.85rem; }
 .device-search input { width: 100%; margin: 0; }
 .device-model-nocurve { color: var(--color-text-muted); font-size: 0.75rem; white-space: nowrap; }
+.tcc-action-menu > summary { box-sizing: border-box; width: 100%; }
+.tcc-no-curve { grid-column: 1 / -1; margin: 0; font-size: 0.85rem; }
+#tcc-trip-times > .field-hint { margin: 0; }
+.tcc-curve-end { paint-order: stroke; stroke: var(--color-surface-strong); stroke-width: 3px; }
 .tcc-fault-fields { display: flex; flex-wrap: wrap; align-items: start; gap: 0.5rem 1.25rem; margin: 0.75rem 0; }
 .tcc-fault-fields .field-group { flex: 0 1 13rem; margin: 0; }
 .tcc-fault-fields > .field-hint { flex: 1 1 18rem; margin: 0; }
@@ -109,6 +137,7 @@
 /* ---- rows of buses, branches, generators and the like ---- */
 .study-table { width: 100%; margin: 0.25rem 0 0.5rem; }
 .study-table :is(input, select) { width: 100%; min-width: 5.5rem; margin: 0; }
+.study-table select { min-width: 10rem; }
 .study-table input[type="text"] { min-width: 8rem; }
 .study-table td { vertical-align: top; }
 .study-table .remove-row-btn { width: auto; margin: 0; }

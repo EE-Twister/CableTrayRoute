@@ -48,8 +48,8 @@ export function measureBarHtml(measure) {
   // A lower limit's text ends at its line and an upper one's starts there, so that the two never meet. Past the middle an only one turns round.
   const name = measure.limitName || 'limit';
   const words = limit => (min && max
-    ? (limit.kind === 'min' ? `${name} ${withUnit(limit.value)}` : withUnit(limit.value, measure.unit))
-    : `${name} ${withUnit(limit.value, measure.unit)}`);
+    ? (limit.kind === 'min' ? `${name} ${withUnit(limit.value)}` : measure.maxText)
+    : `${name} ${limit.kind === 'min' ? measure.minText : measure.maxText}`);
   const turned = limit => (min && max ? limit.kind === 'min' : limit.at > 50);
   const limits = bar.limits.map(limit => `<span class="answer-bar__limit${turned(limit) ? ' answer-bar__limit--before' : ''}" style="left:${limit.at.toFixed(2)}%"><span>${escapeText(words(limit))}</span></span>`).join('');
   const value = bar.filled
@@ -69,7 +69,7 @@ function coverageHtml({ coverage }) {
   const list = missed.length ? `<details class="answer__missed"><summary>What was left out</summary><ul>${missed.slice(0, ITEMS_SHOWN)
     .map(entry => `<li>${linked(entry)}${entry.reason ? `: ${escapeText(entry.reason)}` : ''}</li>`).join('')}${missed.length > ITEMS_SHOWN ? `<li>and ${countOf(missed.length - ITEMS_SHOWN, 'more', 'more')}</li>` : ''}</ul></details>` : '';
   const share = coverage.total ? Math.min(100, (coverage.done / coverage.total) * 100) : 0;
-  return `<div class="answer__fact"><dt>Checked</dt><dd><span class="answer-coverage" aria-hidden="true"><span style="width:${share.toFixed(1)}%"></span></span>${escapeText(coverage.text)}${list}</dd></div>`;
+  return `<div class="answer__fact"><dt>Checked</dt><dd>${coverage.complete ? '' : `<span class="answer-coverage" aria-hidden="true"><span style="width:${share.toFixed(1)}%"></span></span>`}${escapeText(coverage.text)}${list}</dd></div>`;
 }
 
 /**
@@ -90,7 +90,7 @@ export function answerStripHtml(answer, { heading = 'h2' } = {}) {
     ${answer.measures.length ? `<ul class="answer__measures" role="list">${answer.measures.map(measureBarHtml).join('')}</ul>` : ''}
     ${answer.worst || answer.coverage || answer.meaning ? `<dl class="answer__facts">
       ${answer.meaning ? `<div class="answer__fact answer__fact--wide"><dt>What it means</dt><dd>${escapeText(answer.meaning)}</dd></div>` : ''}
-      ${answer.worst ? `<div class="answer__fact"><dt>Worst item</dt><dd>${linked(answer.worst)}${answer.worst.text ? `, ${escapeText(answer.worst.text)}` : ''}</dd></div>` : ''}
+      ${answer.worst ? `<div class="answer__fact"><dt>${escapeText(answer.worst.label || 'Worst item')}</dt><dd>${linked({ item: answer.worst.item, href: answer.worst.href })}${answer.worst.text ? `, ${escapeText(answer.worst.text)}` : ''}</dd></div>` : ''}
       ${coverageHtml(answer)}
     </dl>` : ''}
     ${answer.notes.map(note => `<p class="answer__note">${escapeText(note)}</p>`).join('')}
@@ -106,8 +106,15 @@ export function answerStripHtml(answer, { heading = 'h2' } = {}) {
  */
 export function renderAnswer(host, answer, { heading, onAction } = {}) {
   if (!host) return;
+  // A next step often draws the answer again. The one who pressed it by keyboard stays here, and not at the top of the page.
+  const focused = /** @type {any} */ (globalThis.document?.activeElement);
+  const pressed = focused && focused !== host && host.contains?.(focused) ? focused.dataset?.answerAction || ' ' : '';
   host.innerHTML = answer ? answerStripHtml(answer, { heading }) : '';
   if (onAction) {
     host.querySelectorAll('[data-answer-action]').forEach(button => button.addEventListener('click', () => onAction(button.dataset.answerAction)));
   }
+  if (!pressed || !answer) return;
+  const again = [...host.querySelectorAll('[data-answer-action]')].find(button => button.dataset.answerAction === pressed) || host.querySelector('.answer__headline');
+  if (again?.matches('.answer__headline')) again.setAttribute('tabindex', '-1');
+  again?.focus({ preventScroll: true });
 }

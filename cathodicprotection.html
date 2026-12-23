@@ -242,11 +242,11 @@
           </div>
           <div class="field-row">
             <label for="soil-resistivity">Soil resistivity (Ω·m)</label>
-            <input type="number" id="soil-resistivity" min="0.1" step="0.1" value="100" required>
+            <input type="number" id="soil-resistivity" min="0.1" step="any" value="100" required>
           </div>
           <div class="field-row">
             <label for="soil-ph">Soil pH</label>
-            <input type="number" id="soil-ph" min="0" max="14" step="0.1" value="7.0" required>
+            <input type="number" id="soil-ph" min="0" max="14" step="any" value="7.0" required>
           </div>
           <div class="field-row">
             <label for="moisture-category">Moisture / corrosivity category</label>
@@ -281,20 +281,20 @@
           </div>
           <div class="field-row" id="coating-fixed-row">
             <label for="coating-breakdown">Fixed coating breakdown factor (0–1)</label>
-            <input type="number" id="coating-breakdown" min="0" max="1" step="0.01" value="0.20" required aria-describedby="coating-breakdown-hint">
+            <input type="number" id="coating-breakdown" min="0" max="1" step="any" value="0.20" required aria-describedby="coating-breakdown-hint">
             <p class="field-hint" id="coating-breakdown-hint">Preliminary 0.20 starting value. Replace it with the project coating specification, survey, or condition assessment.</p>
           </div>
           <div class="field-row" data-coating-curve-row hidden>
             <label for="coating-initial-breakdown">Initial coating breakdown factor (0–1)</label>
-            <input type="number" id="coating-initial-breakdown" min="0" max="1" step="0.01" value="0.12">
+            <input type="number" id="coating-initial-breakdown" min="0" max="1" step="any" value="0.12">
           </div>
           <div class="field-row" data-coating-curve-row hidden>
             <label for="coating-eol-breakdown">End-of-life coating breakdown factor (0–1)</label>
-            <input type="number" id="coating-eol-breakdown" min="0" max="1" step="0.01" value="0.35">
+            <input type="number" id="coating-eol-breakdown" min="0" max="1" step="any" value="0.35">
           </div>
           <div class="field-row" data-coating-curve-row hidden>
             <label for="coating-degradation-exponent">Degradation curve exponent (&gt;0)</label>
-            <input type="number" id="coating-degradation-exponent" min="0.1" step="0.1" value="1.2">
+            <input type="number" id="coating-degradation-exponent" min="0.1" step="any" value="1.2">
           </div>
           <div class="field-row" id="coating-segment-row" hidden>
             <label for="segment-condition-factors">Segment condition factors (0–1, comma separated)</label>
@@ -317,7 +317,7 @@
           </div>
           <div class="field-row" id="calculated-surface-area-row" hidden>
             <label for="calculated-surface-area">Calculated total metallic surface area (ft²)</label>
-            <input type="number" id="calculated-surface-area" data-base-unit="ft2" value="0" readonly>
+            <input type="number" step="any" id="calculated-surface-area" data-base-unit="ft2" value="0" readonly>
           </div>
           <div class="field-row">
             <label for="surface-area">Total metallic surface area (ft²)</label>
@@ -332,16 +332,16 @@
           </div>
           <div class="field-row" id="manual-density-row" hidden>
             <label for="manual-density">Manual design current density i<sub>d</sub> (mA/m²)</label>
-            <input type="number" id="manual-density" min="0.001" step="0.001" value="10">
+            <input type="number" id="manual-density" min="0.001" step="any" value="10">
           </div>
           <div class="field-row">
             <label for="table-density">Table-based design current density i<sub>d</sub> (mA/m²)</label>
-            <input type="number" id="table-density" value="10" readonly aria-describedby="table-density-hint">
+            <input type="number" step="any" id="table-density" value="10" readonly aria-describedby="table-density-hint">
             <p class="field-hint" id="table-density-hint">Derived from the selected asset, environment, soil, pH, and material factors.</p>
           </div>
           <div class="field-row">
             <label for="modeled-reference-potential">Modeled reference potential (mV vs CSE)</label>
-            <input type="number" id="modeled-reference-potential" step="1" value="" placeholder="Not entered" aria-describedby="modeled-reference-potential-hint">
+            <input type="number" id="modeled-reference-potential" step="any" value="" placeholder="Not entered" aria-describedby="modeled-reference-potential-hint">
             <p class="field-hint" id="modeled-reference-potential-hint">From a survey or a design model, for example −900. Leave it blank and the potential along the pipe is not evaluated. It is not field evidence.</p>
           </div>
         </fieldset>
@@ -378,27 +378,27 @@
           </div>
           <div class="field-row cp-system-dependent cp-system-dependent--galvanic">
             <label for="anode-capacity">Anode capacity Q<sub>anode</sub> (Ah/kg)</label>
-            <input type="number" id="anode-capacity" min="1" step="1" value="780" required aria-describedby="anode-capacity-hint">
+            <input type="number" id="anode-capacity" min="1" step="any" value="780" required aria-describedby="anode-capacity-hint">
             <p class="field-hint" id="anode-capacity-hint">Preliminary 780 Ah/kg value. Verify the selected alloy and manufacturer or project design data.</p>
           </div>
           <div class="field-row cp-system-dependent cp-system-dependent--galvanic">
             <label for="anode-utilization">Anode utilization factor U (0–1)</label>
-            <input type="number" id="anode-utilization" min="0.01" max="1" step="0.01" value="0.85" required aria-describedby="anode-utilization-hint">
+            <input type="number" id="anode-utilization" min="0.01" max="1" step="any" value="0.85" required aria-describedby="anode-utilization-hint">
             <p class="field-hint" id="anode-utilization-hint">Preliminary 0.85 value. Confirm the allowable utilization for the selected anode system and adopted design basis.</p>
           </div>
           <div class="field-row cp-system-dependent cp-system-dependent--galvanic">
             <label for="design-factor">Design factor F<sub>design</sub> (&gt;0)</label>
-            <input type="number" id="design-factor" min="0.01" step="0.01" value="1.10" required aria-describedby="design-factor-hint">
+            <input type="number" id="design-factor" min="0.01" step="any" value="1.10" required aria-describedby="design-factor-hint">
             <p class="field-hint" id="design-factor-hint">Preliminary 1.10 reliability allowance (multiplies required anode mass and divides predicted life; use 1.0 for no allowance). Replace it with the project-approved contingency basis.</p>
           </div>
           <div class="field-row">
             <label for="availability-factor">Availability factor (0–1)</label>
-            <input type="number" id="availability-factor" min="0.01" max="1" step="0.01" value="0.95" required aria-describedby="availability-factor-hint">
+            <input type="number" id="availability-factor" min="0.01" max="1" step="any" value="0.95" required aria-describedby="availability-factor-hint">
             <p class="field-hint" id="availability-factor-hint">Preliminary 0.95 uptime allowance. Confirm expected system availability and maintenance strategy.</p>
           </div>
           <div class="field-row">
             <label for="design-life-years">Target design life (years)</label>
-            <input type="number" id="design-life-years" min="0.1" step="0.1" value="20" required>
+            <input type="number" id="design-life-years" min="0.1" step="any" value="20" required>
           </div>
           <div class="field-row cp-system-dependent cp-system-dependent--galvanic">
             <label for="installed-mass">Installed anode mass (lb)</label>
@@ -406,23 +406,23 @@
           </div>
           <div class="field-row cp-system-dependent cp-system-dependent--iccp" hidden>
             <label for="iccp-rated-current">Rectifier rated DC output current (A)</label>
-            <input type="number" id="iccp-rated-current" min="0.01" step="0.01" value="10">
+            <input type="number" id="iccp-rated-current" min="0.01" step="any" value="10">
           </div>
           <div class="field-row cp-system-dependent cp-system-dependent--iccp" hidden>
             <label for="iccp-rated-voltage">Rectifier rated DC output voltage (V)</label>
-            <input type="number" id="iccp-rated-voltage" min="0.1" step="0.1" value="50">
+            <input type="number" id="iccp-rated-voltage" min="0.1" step="any" value="50">
           </div>
           <div class="field-row cp-system-dependent cp-system-dependent--iccp" hidden>
             <label for="iccp-groundbed-resistance">Groundbed circuit resistance (Ω)</label>
-            <input type="number" id="iccp-groundbed-resistance" min="0.01" step="0.01" value="1.5">
+            <input type="number" id="iccp-groundbed-resistance" min="0.01" step="any" value="1.5">
           </div>
           <div class="field-row cp-system-dependent cp-system-dependent--iccp" hidden>
             <label for="iccp-voltage-allowance">Cable and polarization voltage allowance (V)</label>
-            <input type="number" id="iccp-voltage-allowance" min="0" step="0.1" value="5">
+            <input type="number" id="iccp-voltage-allowance" min="0" step="any" value="5">
           </div>
           <div class="field-row cp-system-dependent cp-system-dependent--iccp" hidden>
             <label for="iccp-reserve-factor">ICCP design reserve factor (&gt;1)</label>
-            <input type="number" id="iccp-reserve-factor" min="1" step="0.05" value="1.25" aria-describedby="iccp-reserve-factor-hint">
+            <input type="number" id="iccp-reserve-factor" min="1" step="any" value="1.25" aria-describedby="iccp-reserve-factor-hint">
             <p class="field-hint" id="iccp-reserve-factor-hint">Applied to required structure current before checking rectifier current and voltage headroom.</p>
           </div>
         </fieldset>
@@ -478,19 +478,19 @@
           </div>
           <div class="field-row">
             <label for="measured-ir-drop">Measured/estimated IR-drop magnitude (mV)</label>
-            <input type="number" id="measured-ir-drop" min="0" step="1" value="" placeholder="Enter >0 for on-potential studies">
+            <input type="number" id="measured-ir-drop" min="0" step="any" value="" placeholder="Enter >0 for on-potential studies">
           </div>
           <div class="field-row">
             <label for="coupon-depolarization">Coupon depolarization shift (mV)</label>
-            <input type="number" id="coupon-depolarization" min="0" step="1" value="" placeholder="Enter >0 for coupon studies">
+            <input type="number" id="coupon-depolarization" min="0" step="any" value="" placeholder="Enter >0 for coupon studies">
           </div>
           <div class="field-row">
             <label for="measured-off-potential">Measured structure potential (mV vs CSE)</label>
-            <input type="number" id="measured-off-potential" step="1" value="" placeholder="Enter measured value">
+            <input type="number" id="measured-off-potential" step="any" value="" placeholder="Enter measured value">
           </div>
           <div class="field-row">
             <label for="simulated-polarization-shift">Measured polarization shift (mV)</label>
-            <input type="number" id="simulated-polarization-shift" min="0" step="1" value="" placeholder="Enter measured shift">
+            <input type="number" id="simulated-polarization-shift" min="0" step="any" value="" placeholder="Enter measured shift">
           </div>
           <div class="field-row">
             <label for="test-point-count">Total test points reviewed</label>
@@ -540,11 +540,11 @@
           </div>
           <div class="field-row" id="crossing-angle-row" hidden>
             <label for="crossing-angle">Crossing angle (degrees)</label>
-            <input type="number" id="crossing-angle" min="0" max="90" step="1" value="90">
+            <input type="number" id="crossing-angle" min="0" max="90" step="any" value="90">
           </div>
           <div class="field-row" id="measured-potential-gradient-row" hidden>
             <label for="measured-potential-gradient">Measured/assumed potential gradient (mV/m)</label>
-            <input type="number" id="measured-potential-gradient" min="0" step="0.1" value="0">
+            <input type="number" id="measured-potential-gradient" min="0" step="any" value="0">
           </div>
           <div class="field-row" id="bonding-strategy-row" hidden>
             <label for="bonding-strategy">Design-stage bonding strategy</label>

@@ -11,11 +11,11 @@ This guide documents user expectations for the EMF workflow (`emf.html`) after i
 - **Load current** must be greater than zero.
 - **Frequency** is selected from supported mains options (`50 Hz` or `60 Hz`).
 - Geometry inputs are valid numbers:
-  - cable sets,
+  - cable sets (a whole number from 1 to 200),
   - tray width (in),
   - cable outer diameter (in),
   - measurement distance (in).
-- **Layout model**: each cable set is a flat group of three phases with conductor centres one cable outer diameter apart (reduced if the sets would not fit), and the sets are spread evenly across the tray width on the tray floor. Closer phases cancel better, so a bigger cable outer diameter gives a higher field; the model assumes balanced currents and no neutral, ground or return current, and ignores the tray's height above the floor and any shielding by the tray or conduit. Results are screening values, not a measurement.
+- **Layout model**: each cable set is a flat group of three phases with conductor centres one cable outer diameter apart (reduced if the sets would not fit), and the sets are spread evenly across the tray width on the tray floor. Closer phases cancel better, so a bigger cable outer diameter gives a higher field; the model assumes balanced currents and no neutral, ground or return current, and ignores the tray's height above the floor and any shielding by the tray or conduit. Results are screening values, not a measurement. The page also works out the field with the sets against the tray wall nearest the measured place, and says so when it is higher. A pass that fails there reads "Near the limit".
 - For deterministic comparisons, use fixed fixtures (same geometry/current/frequency each run).
 
 ---

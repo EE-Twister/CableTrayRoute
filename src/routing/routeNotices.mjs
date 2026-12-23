@@ -69,8 +69,11 @@ export function containedText(total, field) {
     return `${percent.toFixed(0)}% contained`;
 }
 
+/** Whether a piece of a route lies in a raceway. Saved routes may name the kind of raceway where the router says "tray". */
+export const inRaceway = segment => ['tray', 'conduit', 'ductbank', 'raceway'].includes(segment?.type);
+
 /** Times the routes leave the raceways: a run in the field counts once, not once per leg. */
 export function countFieldJumps(routes = []) {
     return routes.reduce((count, route) => count + (route.segments || [])
-        .filter((segment, i, all) => segment.type !== 'tray' && (i === 0 || all[i - 1].type === 'tray')).length, 0);
+        .filter((segment, i, all) => !inRaceway(segment) && (i === 0 || inRaceway(all[i - 1]))).length, 0);
 }

@@ -31,7 +31,8 @@ import {
   getDesignBasis,
   getItem,
   removeItem,
-  applyRemoteSnapshot
+  applyRemoteSnapshot,
+  hasNamedProjectContext
 } from "./dataStore.mjs";
 import { getPageStudyOutputKey } from "./src/pageContractReadiness.js";
 import { initStudyLifecycle } from "./src/components/studyLifecycle.js";
@@ -39,6 +40,7 @@ import { pageFileName } from "./src/utils/pageName.js";
 import { initUnsavedResultLine } from "./src/components/unsavedResultLine.js";
 import { initWorkspaceLine } from "./src/components/workspaceLine.js";
 import { initStudyCasePicker } from "./src/components/studyCasePicker.js";
+import { initAnswerInView } from "./src/components/answerInView.js";
 import { confirmProjectImport } from "./src/projectImport.js";
 import { captureProjectTransactionSnapshot, restoreProjectTransactionSnapshot, whenProjectStorageSettled } from "./projectStorage.js";
 import { normalizeProjectMeta } from "./analysis/projectIntegration.mjs";
@@ -58,7 +60,9 @@ import {
   PROJECT_SCHEMA_VERSION,
   listSavedProjects,
   initializeProjectStorage,
+  getProjectName,
   getProjectState,
+  getProjectUnits,
   getProjectNameFromOtherTab,
   getProjectSchemaLoadError,
   setProjectKey,
@@ -510,7 +514,7 @@ function enhanceSettingsMenu(settingsMenu){
   );
   const preferences=createSettingsSection(
     'Preferences',
-    'Adjust how the workspace looks and reports units.',
+    'Adjust how the workspace looks.',
     'preferences'
   );
   const tools=createSettingsSection(
@@ -545,7 +549,10 @@ function enhanceSettingsMenu(settingsMenu){
     document.getElementById('generate-report-btn'),
     document.getElementById('generate-report-docx-btn'),
     document.getElementById('open-report-builder-btn'),
-    document.getElementById('print-labels-btn')
+    document.getElementById('print-labels-btn'),
+    document.getElementById('export-reports-btn'),
+    document.getElementById('prefix-settings-btn'),
+    document.getElementById('update-defaults-btn')
   ];
   const statusHost=document.getElementById('settings-operation-status');
   const lastSaved=document.getElementById('last-saved-indicator');
@@ -555,7 +562,9 @@ function enhanceSettingsMenu(settingsMenu){
   moveSettingsNode(project.body,statusHost);
   moveSettingsNode(project.body,lastSaved);
 
-  [themeLabel,compactLabel,unitLabel].forEach(label=>moveSettingsNode(preferences.body,label));
+  // A page's own choices (the One-Line's symbols and title block) follow the ones that every page has.
+  const pageLabels=Array.from(settingsMenu.children).filter(node=>node.matches('label')&&![projectNameLabel,themeLabel,compactLabel,unitLabel].includes(node));
+  [themeLabel,compactLabel,unitLabel,...pageLabels].forEach(label=>moveSettingsNode(preferences.body,label));
   toolButtons.forEach(button=>moveSettingsNode(tools.body,button));
 
   [project.section,preferences.section,tools.section,account.section].forEach(section=>{
@@ -565,7 +574,7 @@ function enhanceSettingsMenu(settingsMenu){
   settingsMenu.querySelectorAll('label').forEach(label=>{
     label.classList.add('settings-menu__field');
   });
-  compactLabel?.classList.add('settings-menu__toggle-row');
+  [compactLabel,...pageLabels].filter(label=>label?.querySelector('input[type="checkbox"]')).forEach(label=>label.classList.add('settings-menu__toggle-row'));
   settingsMenu.querySelectorAll('button,.btn').forEach(button=>{
     button.classList.add('settings-menu__action');
   });
@@ -617,7 +626,7 @@ function displayProjectName(rawName){
 }
 
 if(typeof window!=='undefined'){
-  window.currentProjectId=recoverActiveProjectName({hashName:projectNameFromHash(),currentProjectId:window.currentProjectId,readStoredProjectName:()=>getProjectState()?.name,onReadError:err=>console.warn('Failed to recover active project name',err)})||'default';
+  window.currentProjectId=recoverActiveProjectName({hashName:projectNameFromHash(),currentProjectId:window.currentProjectId,readStoredProjectName:()=>getProjectName(),onReadError:err=>console.warn('Failed to recover active project name',err)})||'default';
 }
 
 function getDirtyTracker(){
@@ -910,7 +919,7 @@ async function loadProjectFromHash(){
       const name=projectNameFromHash();
       if(!name||openProject(name)) return;
       // Not saved here: the address names the project that is open instead.
-      const heldName=getProjectState()?.name;
+      const heldName=getProjectName();
       if(getProjectNameFromOtherTab()) return;
       if(heldName&&heldName!==name) setProjectInAddress(heldName);
       // Work typed with no project open is not taken for the project of an old address.
@@ -1085,7 +1094,7 @@ function renderHomepageCommandCenter(){
   if(typeof document==='undefined'||!document.body?.classList?.contains('home-page')) return;
   const summary=collectHomepageSummary();
   let projectName='Untitled';
-  try{projectName=displayProjectName(getProjectState().name);}
+  try{projectName=displayProjectName(getProjectName());}
   catch{}
 
   setHomeText('home-project-card-title',projectName==='Untitled'?'Untitled Project':projectName);
@@ -1281,7 +1290,7 @@ function initSettings(){
     nameInput.type='text';
     nameInput.id='project-name-input';
     let initialProjectName='';
-    try{initialProjectName=getProjectState().name||'';}catch(e){ console.warn('Could not read initial project name:', e); }
+    try{initialProjectName=getProjectName()||'';}catch(e){ console.warn('Could not read initial project name:', e); }
     nameInput.value=initialProjectName;
     nameInput.dataset.originalName=(initialProjectName||'').trim();
     nameLabel.appendChild(nameInput);
@@ -1294,7 +1303,7 @@ function initSettings(){
       }
     }
     nameInput.addEventListener('focus',()=>{
-      try{nameInput.dataset.originalName=(getProjectState().name||'').trim();}
+      try{nameInput.dataset.originalName=(getProjectName()||'').trim();}
       catch{nameInput.dataset.originalName=nameInput.value.trim();}
     });
     const commitProjectNameChange=async()=>{
@@ -1438,7 +1447,7 @@ function initSettings(){
   }
   const unitSelect=document.getElementById('unit-select');
   if(unitSelect){
-    try{ unitSelect.value=getProjectState().settings?.units||'imperial'; }catch(e){ console.warn('Could not read unit setting:', e); }
+    try{ unitSelect.value=getProjectUnits()||'imperial'; }catch(e){ console.warn('Could not read unit setting:', e); }
     unitSelect.addEventListener('change',e=>{
       try{
         const proj=getProjectState();
@@ -1890,11 +1899,13 @@ function initWorkflowStepNav(){
   function syncStatus(){
     const context=getWorkflowPageModeContext(page);
     if(!context) return;
-    const tone=context.project.tone||'neutral';
-    status.className=`workflow-step-nav-status is-${tone}`;
-    statusText.textContent=context.project.status;
-    status.setAttribute('aria-label',`Project status: ${context.project.status}`);
-    status.title=context.project.detail;
+    // With no project nothing is missing: the page is used as a one-off.
+    const shown=hasNamedProjectContext()||context.project.tone==='ready'?context.project
+      :{tone:'neutral',status:'No project open',detail:'This page works on its own. Open a project to follow the workflow.'};
+    status.className=`workflow-step-nav-status is-${shown.tone||'neutral'}`;
+    statusText.textContent=shown.status;
+    status.setAttribute('aria-label',`Project status: ${shown.status}`);
+    status.title=shown.detail;
   }
 
   const links=document.createElement('div');
@@ -2040,6 +2051,7 @@ globalThis.document?.addEventListener('DOMContentLoaded', initStudyLifecycle);
 globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimSharedShellFeature('unsaved-result-line')) initUnsavedResultLine(); });
 globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimSharedShellFeature('workspace-line')) initWorkspaceLine(); });
 globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimSharedShellFeature('study-cases')) initStudyCasePicker(); });
+globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimSharedShellFeature('answer-in-view')) initAnswerInView(); });
 
 function initCommonProjectFieldBindings(){
   if(typeof document==='undefined') return;

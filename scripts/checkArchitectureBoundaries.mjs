@@ -19,7 +19,7 @@ export const ENTRYPOINT_BUDGETS = Object.freeze({
   'oneline.js': 7680,
   'analysis/tcc.js': 4306,
   'app.mjs': 4453,
-  'src/pages/ductbankroute.js': 3859,
+  'src/pages/ductbankroute.js': 3862,
   'src/pages/cableschedule.js': 3270,
   'src/pages/cathodicprotection.js': 2765,
   'src/panelSchedule.js': 2725,

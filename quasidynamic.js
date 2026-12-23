@@ -183,7 +183,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function exportCsv(result) {
     const rows = ['hour,loadScale,genScale,converged,totalLoadKw,totalLossKw,minVm_pu,maxVm_pu'];
-    studyLifecycleMetadataRows(result, { assessment: getStudyAssessments().quasiDynamic }).forEach(([key, value]) => rows.push(`${encodeCsvCell(key)},${encodeCsvCell(value)}`));
     for (const t of result.timeSeries) {
       const volts = stepVoltages(t);
       rows.push(`${t.hour},${t.loadScale},${t.genScale},${t.converged},${(t.totalLoadKw ?? 0).toFixed(3)},${(t.totalLossKw ?? 0).toFixed(4)},${volts ? volts.min.toFixed(4) : ''},${volts ? volts.max.toFixed(4) : ''}`);
@@ -194,6 +193,8 @@ document.addEventListener('DOMContentLoaded', () => {
     for (const b of result.busEnvelope) {
       rows.push(`${encodeCsvCell(b.id)},${encodeCsvCell(b.label)},${b.maxVm.toFixed(4)},${b.minVm.toFixed(4)},${b.maxRisk},${b.minRisk}`);
     }
+    rows.push('');
+    studyLifecycleMetadataRows(result, { assessment: getStudyAssessments().quasiDynamic }).forEach(([key, value]) => rows.push(`${encodeCsvCell(key)},${encodeCsvCell(value)}`));
     const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

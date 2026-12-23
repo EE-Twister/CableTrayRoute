@@ -27,6 +27,8 @@ const NUMBERS = [
   ['hp', 'Horsepower', 0.1, 0.1], ['volts', 'Voltage', 1, 1], ['pf', 'Power factor', 0.01, 0.01], ['eff', 'Efficiency', 0.01, 0.01],
   ['inrush', 'Locked rotor current multiple', 0.1, 0.1], ['r', 'Source resistance', 0, 0.001], ['x', 'Source reactance', 0, 0.001], ['inertia', 'Inertia of motor and load', 0, 0.01],
 ];
+/** Power and voltage come first, then the starter: it is what one changes after a deep dip. */
+const RATING_COLUMNS = 2;
 const known = value => (Number.isFinite(value) && value !== 0 ? value : '');
 
 /** A motor typed on the page. @param {number} index */
@@ -63,22 +65,24 @@ export function motorRowsHtml(components) {
     const { input, records } = motorValues(component);
     const starters = STARTERS.map(([value, label]) => `<option value="${value}"${input.type === value ? ' selected' : ''}>${label}</option>`).join('');
     const tag = component.typed ? component.tag : input.label;
+    const cells = columns => columns.map(([field, label, min, step]) => numberCell(component.id, field, label, min, step, known(records[field].value), tag)).join('');
     const name = component.typed
       ? `<input class="motor-tag" type="text" value="${escapeHtml(tag)}" aria-label="Name of the motor"> <button type="button" class="btn motor-remove-btn" aria-label="Remove this motor">Remove</button>`
       : `<strong>${escapeHtml(tag)}</strong>${component.startedBy ? `<br><small>Fed by ${escapeHtml(component.startedBy)}</small>` : ''}<br>${(component.projectSources || []).map(source => `<span class="project-input-chip">${escapeHtml(source.label)}</span>`).join(' ')}`;
     return `<tr data-id="${escapeHtml(component.id)}">
       <td><input class="motor-selected" type="checkbox" checked aria-label="Include ${escapeHtml(tag)}"></td>
       <th scope="row" class="motor-name">${name}</th>
-      ${NUMBERS.map(([field, label, min, step]) => numberCell(component.id, field, label, min, step, known(records[field].value), tag)).join('')}
+      ${cells(NUMBERS.slice(0, RATING_COLUMNS))}
       <td><select class="motor-starter" aria-label="Starting method for ${escapeHtml(tag)}">${starters}</select></td>
       ${['setting', 'limit', 'time'].map(field => `<td><span class="motor-starter-label" data-for="${field}"></span><input class="motor-${field}" type="number" min="0.01" step="any"></td>`).join('')}
+      ${cells(NUMBERS.slice(RATING_COLUMNS))}
     </tr>`;
   }).join('');
 }
 
 export const MOTOR_TABLE_HEAD = `<thead>
-  <tr><td colspan="2"></td><th colspan="5" scope="colgroup">Motor</th><th colspan="2" scope="colgroup">Supply at the motor, per phase</th><td></td><th colspan="4" scope="colgroup">Starter</th></tr>
-  <tr><th>Use</th><th>Name</th><th>Power (hp)</th><th>Voltage (V)</th><th>Power factor</th><th>Efficiency</th><th>Locked-rotor current (× FLA)</th><th>R (Ω)</th><th>X (Ω)</th><th data-base-unit="kg-m2">Inertia, motor and load (kg·m²)</th><th>Method</th><th>Setting</th><th>Limit</th><th>Time</th></tr></thead>`;
+  <tr><td colspan="2"></td><th colspan="2" scope="colgroup">Rating</th><th colspan="4" scope="colgroup">Starter</th><th colspan="3" scope="colgroup">Motor data</th><th colspan="2" scope="colgroup">Supply at the motor, per phase</th><td></td></tr>
+  <tr><th>Use</th><th>Name</th><th>Power (hp)</th><th>Voltage (V)</th><th>Method</th><th>Setting</th><th>Limit</th><th>Time</th><th>Power factor</th><th>Efficiency</th><th>Locked-rotor current (× FLA)</th><th>R (Ω)</th><th>X (Ω)</th><th data-base-unit="kg-m2">Inertia, motor and load (kg·m²)</th></tr></thead>`;
 
 /** Names the starter fields for the chosen method, and fills in that method's own settings when `fill` is set. */
 export function showStarterFields(row, component, { fill = false } = {}) {
@@ -122,6 +126,8 @@ export function tagMotorRow(row, component, overrides) {
 /** The motor of a row as the study takes it. */
 export function readMotorRow(row, source) {
   const number = field => Number(row.querySelector(`.motor-${field}`)?.value);
+  // A blank resistance or reactance is missing, and 0 has to be typed: with the reactance taken as 0 the dip looks far smaller.
+  const ohms = field => (row.querySelector(`.motor-${field}`)?.value.trim() ? number(field) : NaN);
   const setting = number('setting');
   const time = number('time');
   const name = row.querySelector('.motor-tag')?.value.trim();
@@ -134,7 +140,7 @@ export function readMotorRow(row, source) {
     ...(name ? { tag: name } : {}),
     hp: number('hp'),
     voltage: number('volts'), pf: number('pf'), efficiency: number('eff'), inrushMultiple: number('inrush'),
-    thevenin_r: number('r'), thevenin_x: number('x'), inertia: number('inertia'), starter_type: type,
+    thevenin_r: ohms('r'), thevenin_x: ohms('x'), inertia: number('inertia'), starter_type: type,
     vfd_current_limit_pu: type === 'vfd' ? setting : undefined,
     current_limit_pu: type === 'soft_starter' ? row.querySelector('.motor-limit').value : undefined,
     initial_voltage_pu: type === 'soft_starter' ? setting : undefined,
@@ -149,7 +155,8 @@ export function missingInRow(row, input) {
   const say = [
     ['hp', input.hp > 0, 'Enter the horsepower.'], ['volts', input.volts > 0, 'Enter the voltage.'],
     ['pf', input.powerFactor > 0 && input.powerFactor <= 1, 'Enter a power factor above 0 and up to 1.'], ['eff', input.efficiency > 0 && input.efficiency <= 1, 'Enter an efficiency above 0 and up to 1.'],
-    ['inrush', input.inrushMultiple > 0, 'Enter the locked-rotor current.'], ['r', Math.hypot(input.theveninR, input.theveninX) > 0, 'Enter R and X, or use a fault current below.'],
+    ['inrush', input.inrushMultiple > 0, 'Enter the locked-rotor current.'], ['r', Number.isFinite(input.theveninR) && (Math.hypot(input.theveninR, input.theveninX) > 0 || !Number.isFinite(input.theveninX)), 'Enter R and X, or use a fault current below.'],
+    ['x', Number.isFinite(input.theveninX) || !Number.isFinite(input.theveninR), 'Enter X as well, or use a fault current below.'],
     ['inertia', input.type === 'vfd' || input.inertia > 0, 'Enter the inertia.'],
   ];
   return say.filter(([, fine]) => !fine).map(([field, , words]) => [row.querySelector(`.motor-${field}`), words]);

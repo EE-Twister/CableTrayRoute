@@ -16,7 +16,7 @@
  * `min` and `max` are the limits, one or both. `warnAt` is the share of a limit from which it reads "near the
  * limit", 0.8 unless given, 1 for never. `from` and `to` fix the ends of the bar. `item` names what the value belongs to.
  */
-/** @typedef {MeasureInput & { status: AnswerStatus, valueText: string, limitText: string }} Measure */
+/** @typedef {MeasureInput & { status: AnswerStatus, valueText: string, minText: string, maxText: string, limitText: string }} Measure */
 /** @typedef {{ label: string, reason?: string, href?: string }} MissedItem */
 /**
  * @typedef {{
@@ -27,14 +27,14 @@
 /**
  * @typedef {{
  *   headline: string, status?: AnswerStatus, label?: string, measures?: MeasureInput[],
- *   worst?: { item: string, text?: string, href?: string } | null, coverage?: Coverage | null,
+ *   worst?: { item: string, text?: string, href?: string, label?: string } | null, coverage?: Coverage | null,
  *   meaning?: string, next?: NextStep[], notes?: string[]
  * }} AnswerInput
  */
 /**
  * @typedef {{
  *   status: AnswerStatus, label: string, headline: string, measures: Measure[],
- *   worst: { item: string, text: string, href: string } | null, coverage: (Coverage & { text: string, complete: boolean }) | null,
+ *   worst: { item: string, text: string, href: string, label: string } | null, coverage: (Coverage & { text: string, complete: boolean }) | null,
  *   meaning: string, next: NextStep[], notes: string[],
  *   outdated: { savedAt: string, reason: string } | null
  * }} Answer
@@ -92,14 +92,45 @@ export function measureStatus({ value, min = null, max = null, warnAt = NEAR_THE
   return isNumber(min) && min > 0 && value * warnAt < min ? 'warn' : 'pass';
 }
 
+/** @param {string} text */
+const shownNumber = text => Number(text.replace(/,/g, ''));
+
+/**
+ * A value and its limit in words that never contradict the verdict. 249.5 A against 250 A must not read "250 A, it can
+ * carry 250 A". Decimals are added to both until a value past its limit also reads as past it.
+ * @param {number | null} value @param {number | null} limit
+ * @param {{ digits?: number, limitDigits?: number, lower?: boolean }} [options] `lower` for a limit that the value has to reach
+ * @returns {{ value: string, limit: string }}
+ */
+export function tellApart(value, limit, { digits, limitDigits, lower = false } = {}) {
+  const plain = { value: tidyNumber(value, digits), limit: tidyNumber(limit, limitDigits) };
+  if (!isNumber(value) || !isNumber(limit)) return plain;
+  const past = (/** @type {number} */ a, /** @type {number} */ b) => (lower ? a < b : a > b);
+  // The last bits of a calculation are no difference.
+  const truth = past(value, limit) && Math.abs(value - limit) > 1e-9 * Math.max(Math.abs(value), Math.abs(limit));
+  const reads = (/** @type {{ value: string, limit: string }} */ pair) => past(shownNumber(pair.value), shownNumber(pair.limit)) === truth;
+  for (let places = 0; places <= 6 && !reads(plain); places += 1) {
+    const pair = { value: value.toLocaleString('en-US', { minimumFractionDigits: Math.min(digits ?? 0, places), maximumFractionDigits: places }), limit: limit.toLocaleString('en-US', { maximumFractionDigits: places }) };
+    if (reads(pair)) return pair;
+  }
+  return plain;
+}
+
+/** @param {string} text a number @param {string} unit */
+const joinUnit = (text, unit) => (text === '–' || !unit ? text : /^[%°]$/.test(unit) ? `${text}${unit}` : `${text} ${unit}`);
+
 /** @param {MeasureInput} input @returns {Measure} */
 export function buildMeasure(input) {
   const { value, unit = '', digits, min = null, max = null, limitName = 'limit' } = input;
-  const limits = isNumber(min) && isNumber(max) ? `${withUnit(min)} to ${withUnit(max, unit)}`
-    : isNumber(max) ? withUnit(max, unit) : isNumber(min) ? `at least ${withUnit(min, unit)}` : '';
+  // Only the limit that the value is nearest to can read as the same number.
+  const nearMax = isNumber(max) && (!isNumber(min) || !isNumber(value) || Math.abs(value - max) <= Math.abs(value - min));
+  const apart = tellApart(isNumber(value) ? value : null, nearMax ? max : min, { digits, lower: !nearMax });
+  const maxText = isNumber(max) ? joinUnit(nearMax ? apart.limit : tidyNumber(max), unit) : '';
+  const minText = isNumber(min) ? joinUnit(nearMax ? tidyNumber(min) : apart.limit, unit) : '';
+  const limits = minText && maxText ? `${minText.replace(unit, '').trim()} to ${maxText}` : maxText || (minText ? `at least ${minText}` : '');
   return {
     ...input, value: isNumber(value) ? value : null, min, max, status: input.status || measureStatus(input),
-    valueText: isNumber(value) ? withUnit(value, unit, digits) : 'Not checked', limitText: limits ? `${limitName} ${limits}` : '',
+    valueText: isNumber(value) ? joinUnit(apart.value, unit) : 'Not checked', minText, maxText, limitText: limits ? `${limitName} ${limits}` : '',
   };
 }
 
@@ -108,9 +139,11 @@ const SEVERITY = { fail: 4, warn: 3, pass: 2, info: 1, na: 0 };
 export const worstStatus = statuses => statuses.reduce((worst, status) => (SEVERITY[status] > SEVERITY[worst] ? status : worst), /** @type {AnswerStatus} */ ('na'));
 
 /** @param {Coverage} coverage */
-function describeCoverage({ done, total, unit = 'items', text }) {
+function describeCoverage({ done, total, unit = 'items', text, missed = [] }) {
   if (text) return text;
   if (!total) return `There are no ${unit} to check.`;
+  if (done >= total && missed.length) return `${countOf(missed.length, 'entries')} ${missed.length === 1 ? 'was' : 'were'} left out.`;
+  if (done >= total && total === 2) return `Both ${unit} were checked.`;
   if (done >= total) return total === 1 ? `The only ${countOf(1, unit).slice(2)} was checked.` : `All ${tidyNumber(total, 0)} ${unit} were checked.`;
   return `${tidyNumber(done, 0)} of ${countOf(total, unit)} ${done === 1 ? 'was' : 'were'} checked. ${tidyNumber(total - done, 0)} ${total - done === 1 ? 'was' : 'were'} not.`;
 }
@@ -122,7 +155,7 @@ function describeCoverage({ done, total, unit = 'items', text }) {
  */
 export function buildAnswer(input) {
   const measures = (input.measures || []).map(buildMeasure);
-  const coverage = input.coverage ? { ...input.coverage, text: describeCoverage(input.coverage), complete: input.coverage.done >= input.coverage.total && input.coverage.total > 0 } : null;
+  const coverage = input.coverage ? { ...input.coverage, text: describeCoverage(input.coverage), complete: input.coverage.done >= input.coverage.total && input.coverage.total > 0 && !input.coverage.missed?.length } : null;
   const status = input.status || worstStatus(measures.map(measure => measure.status));
   const partly = status === 'pass' && ((coverage && !coverage.complete) || measures.some(measure => measure.status === 'na'));
   return {
@@ -130,7 +163,7 @@ export function buildAnswer(input) {
     label: partly ? PARTLY_CHECKED : input.label || STATUS_LABELS[status],
     headline: input.headline,
     measures,
-    worst: input.worst ? { text: '', href: '', ...input.worst } : null,
+    worst: input.worst ? { text: '', href: '', label: 'Worst item', ...input.worst } : null,
     coverage,
     meaning: input.meaning || '',
     next: (input.next || []).filter(step => step?.label && (step.href || step.action)),
@@ -209,7 +242,7 @@ export function answerText(answer) {
     sentence(answer.label),
     answer.outdated ? sentence(answer.outdated.reason) : '',
     answer.outdated ? `The last run said: ${sentence(answer.headline)}` : sentence(answer.headline),
-    answer.worst ? `Worst item: ${sentence([answer.worst.item, answer.worst.text].filter(Boolean).join(', '))}` : '',
+    answer.worst ? `${answer.worst.label || 'Worst item'}: ${sentence([answer.worst.item, answer.worst.text].filter(Boolean).join(', '))}` : '',
     sentence(answer.coverage?.text || ''),
     sentence(answer.meaning),
   ].filter(Boolean).join(' ');
@@ -222,7 +255,7 @@ export function answerRows(answer) {
     ['In words', answer.headline],
     ...(answer.outdated ? [['Out of date', answer.outdated.reason]] : []),
     ...answer.measures.map(measure => [`${measure.label}${measure.item ? ` at ${measure.item}` : ''}`, [measure.valueText, measure.limitText].filter(Boolean).join(', ')]),
-    ...(answer.worst ? [['Worst item', [answer.worst.item, answer.worst.text].filter(Boolean).join(', ')]] : []),
+    ...(answer.worst ? [[answer.worst.label || 'Worst item', [answer.worst.item, answer.worst.text].filter(Boolean).join(', ')]] : []),
     ...(answer.coverage ? [['Checked', answer.coverage.text]] : []),
     ...(answer.meaning ? [['Meaning', answer.meaning]] : []),
     ...answer.notes.map(note => ['Note', note]),

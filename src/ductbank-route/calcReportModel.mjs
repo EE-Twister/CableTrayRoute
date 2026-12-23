@@ -117,12 +117,12 @@ export function buildCalcReport(input) {
     resultRows: cables.map((cable, index) => {
       const d = details[index];
       const finite = Number.parseFloat(finiteAmpacity?.[cable.tag]);
-      const load = Number.parseFloat(cable.est_load) || 0;
+      const load = Number.parseFloat(cable.est_load);
       // A limit that isn't known (NaN) can't be exceeded.
       const overloaded = load > d.ampacity || load > finite;
       return [
         cable.tag || '',
-        load.toFixed(1),
+        reportNumber(load, 1),
         reportNumber(d.rating, 0),
         reportNumber(d.conductorFactor, 0),
         reportNumber(d.Rdc, 6),
@@ -135,7 +135,7 @@ export function buildCalcReport(input) {
         reportNumber(d.Rca, 3),
         reportNumber(d.ampacity, 1),
         reportNumber(finite, 1),
-        d.problem ? 'Not checked' : (overloaded ? 'Yes' : 'No')
+        d.problem || !Number.isFinite(load) ? 'Not checked' : (overloaded ? 'Yes' : 'No')
       ];
     }),
     unratedMessage,

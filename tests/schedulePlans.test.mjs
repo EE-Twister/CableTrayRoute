@@ -44,6 +44,9 @@ test('trays that touch, cross or stop short are told apart', () => {
 test('two ends that face each other are one gap, and a conduit in its bank is not drawn twice', () => {
   const plan = buildRacewayPlan({ trays: [tray('A', [0, 0, 0], [10, 0, 0]), tray('B', [13, 0, 0], [30, 0, 0])] });
   assert.equal(plan.gaps.length, 1);
+  // The Core sample: one tray ends 4 ft below the start of the next, with 15 ft where they pass. That was counted as 2 gaps.
+  const passing = buildRacewayPlan({ trays: [tray('TR-PWR-101', [0, 0, 12], [160, 0, 12]), tray('TR-PWR-103', [145, 0, 16], [285, 0, 16])] });
+  assert.deepEqual(passing.gaps.map(gapText), ['The end of TR-PWR-101 is 4 ft below TR-PWR-103']);
   const bank = run('tag', 'DB-1', [0, 0, -4], [100, 0, -4]);
   const inside = run('conduit_id', 'C-1', [0, 0, -4], [100, 0, -4], { __ductbankIndex: 0 });
   const away = run('conduit_id', 'C-2', [0, 0, -4], [50, 30, 10], { __ductbankIndex: 0 });

@@ -9,6 +9,9 @@ const PAGES = { 'Load List': 'loadlist.html', 'Load Flow': 'loadFlow.html' };
 /** @param {any} value */
 const isGiven = value => (typeof value === 'number' ? value > 0 : Boolean(String(value ?? '').trim()));
 
+/** One word for the metal, whatever the row says. @param {any} material */
+export const metalName = material => (!String(material ?? '').trim() ? '' : /^al/i.test(String(material).trim()) ? 'aluminum' : 'copper');
+
 /** @param {string} source as the study names it @param {string} schedule link to the cable's row @returns {Pick<InputRecord, 'state' | 'source' | 'detail' | 'href'>} */
 function origin(source, schedule) {
   if (source === 'Load Flow') return { state: 'study', source, detail: 'From the saved Load Flow study', href: PAGES['Load Flow'] };
@@ -21,6 +24,7 @@ const PHASE_ORIGINS = {
   load: { state: 'project', source: 'Load List', detail: 'From the load this cable feeds', href: PAGES['Load List'] },
   conductors: { state: 'default', source: '', detail: 'Two conductors can only be a single-phase circuit' },
   voltage: { state: 'default', source: '', detail: 'Read from the voltage, which is a line-to-neutral one' },
+  control: { state: 'default', source: '', detail: 'A control circuit is a single-phase one' },
   assumed: { state: 'default', source: '', detail: 'No phases are entered, so three were taken' },
 };
 
@@ -35,9 +39,10 @@ export function cableInputRecords(result) {
   });
   const phases = PHASE_ORIGINS[sources.phases] || own;
   return [
-    record('size', 'Conductor', result.conductorSize ? `${result.conductorSize}${result.material ? ` ${/^al/i.test(result.material) ? 'aluminum' : 'copper'}` : ''}` : '', own),
+    record('size', 'Conductor', result.conductorSize, own),
+    record('material', 'Metal', metalName(result.material), result.materialAssumed ? { state: 'default', source: '', detail: 'No conductor material is entered, so copper was taken. Aluminum would drop more.', href: schedule } : own),
     record('length', 'Length', result.lengthFt, own, 'ft'),
-    record('current', 'Current', result.currentA, origin(sources.current, schedule), 'A', 1),
+    record('current', 'Current', result.currentA, { ...origin(sources.current, schedule), ...(sources.feeds ? { detail: `${sources.feeds === 1 ? 'The load' : `The ${sources.feeds} loads`} fed through this cable, at full load and spread evenly over the phases` } : {}) }, 'A', 1),
     record('voltage', 'Voltage', result.voltageV, origin(sources.voltage, schedule), 'V'),
     record('phases', 'Phases', result.phases, { ...phases, href: phases.href || schedule }),
     // Results saved before this was recorded have no power factor to show.

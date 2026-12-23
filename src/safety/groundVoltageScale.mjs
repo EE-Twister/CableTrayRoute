@@ -29,18 +29,18 @@ export function shownCheck(result, chosen = 'governing') {
   return step.share > touch.share ? step : touch;
 }
 
-/** The scale, with (x, y) its top left corner. @param {ReturnType<typeof shownCheck>} check @param {{ x: number, y: number, width?: number }} place */
-export function voltageScaleNode(check, { x, y, width = 194 }) {
-  const [left, barWidth, barY] = [x + 16, width - 32, y + 34];
+/** The scale, with (x, y) its top left corner. 82 high. @param {ReturnType<typeof shownCheck>} check @param {{ x: number, y: number, width: number }} place */
+export function voltageScaleNode(check, { x, y, width }) {
+  const [left, barWidth, barY] = [x + 14, width - 28, y + 38];
   const most = Math.max(check.limit, check.value) * 1.15;
   const at = volts => left + Math.min(1, volts / most) * barWidth;
-  const steps = 24;
+  const steps = 48;
   return h('g', { class: 'grid-step-scale' },
-    rect(x, y, width, 104, 'grid-step-scale-box', { rx: 8 }),
-    label(left, y + 22, `${check.name}, share of its limit`, { size: 11, className: 'grid-step-scale-title' }),
+    rect(x, y, width, 82, 'grid-step-scale-box', { rx: 8 }),
+    label(left, y + 20, `${check.name}, share of its limit`, { size: 13, bold: true, className: 'grid-step-scale-title' }),
     Array.from({ length: steps }, (_, index) => rect(left + (index * barWidth) / steps, barY, barWidth / steps + 0.5, 12, '', { fill: `hsl(${shareHue(((index + 0.5) / steps) * (most / check.limit))}, 72%, 48%)` })),
-    line(at(check.limit), barY - 6, at(check.limit), barY + 18, 'grid-step-scale-limit-line'),
+    line(at(check.limit), barY - 5, at(check.limit), barY + 17, 'grid-step-scale-limit-line'),
     h('polygon', { points: `${at(check.value)},${barY - 1} ${at(check.value) - 5},${barY - 9} ${at(check.value) + 5},${barY - 9}`, class: 'grid-step-scale-marker' }),
-    label(left, barY + 38, `▾ Here: ${check.value.toFixed(0)} V, ${Math.round(check.share * 100)}%`, { size: 12, className: 'grid-step-scale-limit' }),
-    label(left, barY + 56, `| Limit: ${check.limit.toFixed(0)} V`, { size: 12, className: 'grid-step-scale-limit grid-step-scale-limit--muted' }));
+    label(left, barY + 34, `▾ Here: ${check.value.toFixed(0)} V, ${Math.round(check.share * 100)}%`, { size: 13, className: 'grid-step-scale-limit' }),
+    label(left + barWidth, barY + 34, `| Limit: ${check.limit.toFixed(0)} V`, { size: 13, anchor: 'end', className: 'grid-step-scale-limit' }));
 }

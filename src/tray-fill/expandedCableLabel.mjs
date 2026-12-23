@@ -15,7 +15,7 @@ export function expandedCableLabel(cable, { x, y, r }) {
   const lines = [
     `${cable.tag}`,
     `${cable.cableType}`,
-    `${cable.count}C ${cable.size}`,
+    [cable.count ? `${cable.count}C` : '', cable.size || ''].join(' ').trim() || 'No size',
     `OD:${cable.OD.toFixed(2)}″`,
     ...(Number(cable.weight) > 0 ? [`${Number(cable.weight).toFixed(2)}lb/ft`] : [])
   ];

@@ -79,7 +79,8 @@ export const STUDY_INPUTS = /** @type {Record<string, InputPart[]>} */ (Object.f
   busDuctSizing: [...SCHEDULED_LOAD, 'designBasis', 'projectMeta'],
   insulationCoordination: ['equipment', 'oneLine'],
   capacitorBank: ['equipment', 'loads', 'oneLine'],
-  dcShortCircuit: ['cables'],
+  // The Design Basis gives the conductor material of a cable that names none
+  dcShortCircuit: ['cables', 'designBasis'],
   derInterconnect: ['equipment', 'oneLine'],
   ibr: ['oneLine'],
   differentialProtection: ['oneLine'],
@@ -119,6 +120,10 @@ const UNREAD_VALUES = /** @type {Record<string, string[]>} */ ({
   // Only the voltage drop limit of the Design Basis
   voltageDropStudy: [
     'codeBasis.', 'routingDefaults.', 'sizingDefaults.conductorMaterial', 'sizingDefaults.insulationType', 'sizingDefaults.temperatureRatingC',
+    'sizingDefaults.installationType', 'sizingDefaults.defaultPowerFactor', 'sizingDefaults.continuousLoadPolicy',
+  ],
+  dcShortCircuit: [
+    'codeBasis.', 'routingDefaults.', 'sizingDefaults.voltageDropLimitPct', 'sizingDefaults.insulationType', 'sizingDefaults.temperatureRatingC',
     'sizingDefaults.installationType', 'sizingDefaults.defaultPowerFactor', 'sizingDefaults.continuousLoadPolicy',
   ],
   batterySizing: ['codeBasis.', 'routingDefaults.'],
@@ -170,19 +175,27 @@ export const DRAWN_WIRE_FIELDS = Object.freeze([
   'faultKA', 'loading_kW', 'loading_kw', 'loading_amps', 'loading_A', 'loading_percent', 'voltage_drop_pct',
   'voltage_from_kv', 'voltage_to_kv', 'voltage_from_v', 'voltage_to_v', 'projectCircuit',
 ]);
+/**
+ * Columns the Cable Schedule works out again by itself, for every row, at the first edit of any of them. They follow
+ * from fields that count themselves (size, insulation, ambient, breaker, length, current), so they are no news.
+ */
+const WORKED_OUT = Object.freeze(['calc_ampacity', 'voltage_drop_pct', 'sizing_warning', 'code_reference']);
+
+/** Which breaker of a panel feeds what. The Panel Schedule reads it, and no study does: a study goes by the panel a load is fed from. */
+export const PANEL_CIRCUITS = Object.freeze(['breakers', 'breakerLayout', 'breakerDetails']);
 
 /** Fields left out, for each part. A dot reaches into a nested record. */
 export const IGNORED = /** @type {Record<InputPart, ReadonlySet<string>>} */ (Object.freeze({
   equipment: new Set([...REMARKS, ...CYBER_FIELDS, 'x', 'y', 'z']),
   equipmentCyber: new Set(REMARKS),
-  loads: new Set(REMARKS),
-  panels: new Set(REMARKS),
+  loads: new Set([...REMARKS, 'breaker', 'breakerPoles', 'circuit']),
+  panels: new Set([...REMARKS, ...PANEL_CIRCUITS]),
   // load_flow_current is a result copied from Load Flow for reading.
-  cables: new Set([...REMARKS, 'load_flow_current', 'start_x', 'start_y', 'start_z', 'end_x', 'end_y', 'end_z']),
+  cables: new Set([...REMARKS, ...WORKED_OUT, 'load_flow_current', 'start_x', 'start_y', 'start_z', 'end_x', 'end_y', 'end_z']),
   trays: new Set(REMARKS),
   conduits: new Set(REMARKS),
   ductbanks: new Set(REMARKS),
-  oneLine: new Set([...REMARKS, ...CYBER_FIELDS, ...DRAWN_PLACE, 'cable.load_flow_current']),
+  oneLine: new Set([...REMARKS, ...CYBER_FIELDS, ...DRAWN_PLACE, ...PANEL_CIRCUITS, 'cable.load_flow_current']),
   // The cover sheet, and the name of the project
   projectMeta: new Set([
     ...REMARKS, 'schemaVersion', 'id', 'projectId', 'name', 'projectName', 'number', 'projectNumber', 'client', 'owner', 'site', 'location',
@@ -208,8 +221,8 @@ const FIELD_NAMES = /** @type {Record<string, FieldName>} */ ({
   tag: ['tag'], ref: ['tag'], label: ['label'], name: ['name'], description: ['description'], service_description: ['description'],
   from_tag: ['from tag'], to_tag: ['to tag'], from: ['from end'], to: ['to end'], source: ['source'], target: ['to end'],
   length: ['length', 'ft'], length_ft: ['length', 'ft'], length_m: ['length', 'm'],
-  raceway_ids: ['raceway'], route_preference: ['raceway'], manual_path: ['typed route'], zone: ['cable zone'],
-  panel_id: ['panel'], circuit_number: ['circuit number'], circuit: ['circuit'], circuit_group: ['circuit group'],
+  raceway_ids: ['raceway'], conduit_id: ['conduit'], tray_id: ['tray'], ductbank_id: ['ductbank'], route_preference: ['raceway'], manual_path: ['typed route'], zone: ['cable zone'],
+  panel_id: ['panel'], panelId: ['panel'], circuit_number: ['circuit number'], circuit: ['circuit'], circuit_group: ['circuit group'],
   allowed_cable_group: ['allowed group'],
   cable_type: ['cable type'], cable_rating: ['cable rating', 'V'], cable_od: ['outside diameter', 'in'], outside_diameter: ['outside diameter', 'in'],
   diameter: ['outside diameter', 'in'], cable_area: ['cross-section', 'in²'], weight: ['weight', 'lb/ft'],
@@ -221,8 +234,7 @@ const FIELD_NAMES = /** @type {Record<string, FieldName>} */ ({
   operating_voltage: ['operating voltage', 'V'], voltage: ['voltage', 'V'], phases: ['phases'], load_type: ['load type'], loadType: ['load type'],
   est_load: ['estimated load', 'A'], power_factor: ['power factor'], powerFactor: ['power factor'], pf: ['power factor'],
   ocpd_rating: ['breaker or fuse rating', 'A'], duty_cycle: ['duty cycle', '%'], duty: ['duty'],
-  calc_ampacity: ['calculated ampacity', 'A'], voltage_drop_pct: ['estimated voltage drop', '%'], sizing_warning: ['sizing warning'],
-  code_reference: ['code reference'], impedance: ['resistance override'], 'impedance.r': ['resistance', 'Ω'], 'impedance.x': ['reactance', 'Ω'],
+  routed_raceways: ['raceway from Optimal Route'], impedance: ['resistance override'], 'impedance.r': ['resistance', 'Ω'], 'impedance.x': ['reactance', 'Ω'],
   resistance_per_km: ['resistance', 'Ω/km'], reactance_per_km: ['reactance', 'Ω/km'],
   kw: ['power', 'kW'], power: ['power', 'kW'], watts: ['power', 'W'], kva: ['rating', 'kVA'], kVA: ['rating', 'kVA'], mva: ['rating', 'MVA'],
   kvar: ['reactive power', 'kvar'], hp: ['horsepower', 'hp'], quantity: ['quantity'], loadFactor: ['load factor', '%'], demandFactor: ['demand factor', '%'],
@@ -248,6 +260,9 @@ const FIELD_NAMES = /** @type {Record<string, FieldName>} */ ({
   'sizingDefaults.defaultPowerFactor': ['default power factor'], 'sizingDefaults.voltageDropLimitPct': ['voltage drop limit', '%'],
   'sizingDefaults.temperatureRatingC': ['default insulation temperature', '°C'], 'sizingDefaults.insulationType': ['default insulation type'],
   'sizingDefaults.conductorMaterial': ['default conductor material'], 'sizingDefaults.installationType': ['default installation'],
+  'sizingDefaults.continuousLoadPolicy': ['rule for continuous loads'], 'routingDefaults.fieldRoutePolicy': ['rule for field routes'],
+  'routingDefaults.defaultTrayId': ['default tray'], 'routingDefaults.defaultTrayWidthIn': ['default tray width', 'in'],
+  'routingDefaults.defaultTrayDepthIn': ['default tray depth', 'in'], 'routingDefaults.defaultTrayElevationFt': ['default tray elevation', 'ft'],
   'routingDefaults.fillLimitPct': ['fill limit', '%'], 'routingDefaults.defaultLengthFt': ['default cable length', 'ft'],
   'loadFlow.baseMVA': ['Load Flow base', 'MVA'], 'loadFlow.maxIterations': ['Load Flow iteration limit'], 'loadFlow.balanced': ['Load Flow balanced network'],
   'shortCircuit.method': ['Short Circuit method'], 'arcFlash.maxArcDurationS': ['longest arc duration', 's'],
@@ -270,11 +285,6 @@ const LINK_FIELDS = new Set([
 /** @param {string} field */
 export const isLinkField = field => LINK_FIELDS.has(field.replace(/^(?:cable|props)\./, ''));
 
-/** Results the schedule works out again by itself. They are told only when nothing else changed on the row. */
-const WORKED_OUT = new Set(['calc_ampacity', 'voltage_drop_pct', 'sizing_warning', 'code_reference']);
-/** @param {string} field */
-export const isWorkedOutField = field => WORKED_OUT.has(field.replace(/^cable\./, ''));
-
 /** @param {string} word */
 const spokenWord = word => KEPT_CAPITALS[word.toLowerCase()] || (/^[A-Z]{2,}$/.test(word) ? word : word.toLowerCase());
 
@@ -294,11 +304,18 @@ export function describeInputField(field) {
     const owner = path.slice(0, -last.length - 1).split('.').map(part => part.replace(/s$/, '')).join(' ');
     return { label: `${spokenOwner(owner)} ${label}`, unit, known: true };
   }
+  // A field of one conduit of a ductbank, such as conduits.CND-101.type.
+  const [, conduit, own] = path.match(/^conduits\.(.+)\.([^.]+)$/) || [];
+  if (own) {
+    const { label, unit } = describeInputField(own);
+    return { label: `conduit ${conduit} ${label}`, unit, known: false };
+  }
   const words = path.replace(/([a-z\d])([A-Z])/g, '$1 $2').split(/[\s._]+/).filter(Boolean);
   const unit = words.length > 1 ? UNIT_WORDS[words[words.length - 1].toLowerCase()] || '' : '';
   const spoken = (unit ? words.slice(0, -1) : words).map(spokenWord);
-  return { label: spoken.join(' ') || field, unit, known: false };
+  // `rated_hp` is the rating, in hp.
+  return { label: spoken.join(' ').replace(/^rated$/, 'rating') || field, unit, known: false };
 }
 
 /** `conduit CND-101`: the kind of record in small letters, its own tag as it is written. @param {string} owner */
-const spokenOwner = owner => owner.split(' ').map((word, index) => (index === 0 ? word.toLowerCase() : word)).join(' ');
+const spokenOwner = owner => owner.split(' ').map((word, index) => (index === 0 ? word.replace(/([a-z\d])([A-Z])/g, '$1 $2').toLowerCase() : word)).join(' ');

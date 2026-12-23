@@ -16,7 +16,11 @@ export default {
       assert.match(page.tag('soilResistivity'), /^Default/);
       await page.run('#loadDuctbankExample');
       await page.wait(300);
-      assert.match(page.answer(), /This is the quick estimate\. Press Thermal/);
+      // The quick estimate leaves out the heat of the bank and passes the cable that is over, so it gives no verdict.
+      assert.equal(page.verdict(), 'First estimate');
+      assert.match(page.headline(), /^By the quick estimate, which leaves out the heat between the conduits, the tightest cable is CBL29, with 86% of what it may carry\.$/);
+      assert.match(page.answer(), /A cable that passes here can still be over its limit then/);
+      assert.doesNotMatch(text(page.document.querySelector('.ductbank-bars')), /Pass/);
       await page.thermal();
       assert.equal(page.verdict(), 'Fails');
       assert.equal(page.headline(), 'CBL29 is over its limit.');
@@ -51,7 +55,7 @@ export default {
       await page.wait(100);
       assert.equal(notice.hidden, true);
       assert.deepEqual(page.all('#cableTable [name="est_load"]').map(field => field.value), ['100', '100']);
-      assert.match(page.headline(), /All 2 cables are within their limits, tightest is F-\d at \d+%/);
+      assert.match(page.headline(), /the tightest cable is F-\d, with \d+% of what it may carry/);
       page.byId('resetBtn').click();
       await page.wait(50);
       assert.equal(page.all('#cableTable tbody tr').length, 2, 'nothing is gone before the answer');
@@ -59,6 +63,25 @@ export default {
       keep.click();
       await page.wait(50);
       assert.equal(page.all('#cableTable tbody tr').length, 2);
+      page.clean();
+    },
+  },
+  ductbankLoads: {
+    title: 'Ductbank takes the load of a cable from what it feeds, and never a blank for 0 A',
+    async run() {
+      const page = await openDuctbank(store => {
+        store.setDuctbanks([{ ductbank_id: 'DB-1', tag: 'DB-1', conduits: [{ conduit_id: 'C1', type: 'RMC', trade_size: '4' }, { conduit_id: 'C2', type: 'RMC', trade_size: '4', column: 2 }] }]);
+        const cable = { cable_type: 'Power', conductors: 3, conductor_size: '#4 AWG', conductor_material: 'Copper', insulation_type: 'THHN', insulation_rating: 90, cable_od: 0.75, operating_voltage: 480, phases: 3 };
+        store.setLoads([{ id: 'P-1', tag: 'P-1', source: 'MCC', kw: '18.6', efficiency: '92', powerFactor: '0.85', voltage: '480', phases: '3', loadType: 'Motor' }]);
+        store.setCables([{ ...cable, id: 'A', tag: 'A', from_tag: 'MCC', to_tag: 'P-1', raceway_ids: ['C1'] }, { ...cable, id: 'B', tag: 'B', from_tag: 'MCC', to_tag: 'NOWHERE', raceway_ids: ['C2'] }]);
+      });
+      // 18.6 kW / 0.92 / 0.85 = 23.79 kVA, / (1.732 x 0.48) = 28.6 A
+      assert.deepEqual(page.all('#cableTable [name="est_load"]').map(field => field.value), ['28.6', '']);
+      assert.match(page.answer(), /1 of 2 cables was checked/);
+      assert.match(page.answer(), /Load of A, the tightest ?29 A/);
+      assert.match(page.answer(), /A has no load of its own in the Cable Schedule, so the full-load current of what it feeds in the Load List was taken/);
+      assert.match(page.answer(), /B: It has no load, so its heat is missing from the bank too/);
+      assert.doesNotMatch(page.answer(), /\b0%/);
       page.clean();
     },
   },

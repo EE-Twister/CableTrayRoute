@@ -34,5 +34,6 @@ test('generated motor projection cannot be marked reviewed or issued through the
   await page.goto(server.url('projectreport.html'));
   await expect(page.locator('#rpt-deliverable-readiness')).toContainText('Issue readiness: blocked');
   await expect(page.locator('#rpt-json-btn')).toBeDisabled();
-  await expect(page.locator('#rpt-json-btn')).toHaveAttribute('title', /Resolve generated motor protection/);
+  await expect(page.locator('#rpt-json-btn')).toHaveAttribute('title', /^Blocked: /);
+  await expect(page.locator('#rpt-deliverable-readiness')).toContainText('Resolve generated motor protection');
 });

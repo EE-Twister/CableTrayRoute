@@ -63,6 +63,18 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'typing in a field reads its notice aloud once, not on every key'() {
+    const page = await open('windload', { project: 'Plant', before: data => data.updateSiteData({ windSpeedMph: 115, windExposure: 'C', windKzt: 1 }, { from: 'Entered' }) });
+    page.type('wind-speed', '1');
+    const notice = strip(page).querySelector('.site-strip__notice');
+    assert.match(text(notice), /other values than the site data \(.*115 mph\)/);
+    page.type('wind-speed', '12');
+    page.type('wind-speed', '120');
+    assert.equal(strip(page).querySelector('.site-strip__notice'), notice, 'the same line stays');
+    page.type('wind-speed', '115');
+    assert.equal(strip(page).querySelector('.site-strip__notice'), null);
+  },
+
   async 'wind load is kept in the project and in the report'() {
     const page = await open('windload', { project: 'Plant', before: data => data.updateSiteData({ windSpeedMph: 115, windExposure: 'C', windKzt: 1 }, { from: 'Entered' }) });
     await press(page, 'calc-btn');
@@ -161,7 +173,7 @@ const CASES = {
     assert.equal(getStudyAssessment('structuralCombinations').freshness, 'current');
     const results = page.byId('results');
     assert.ok(results.querySelector('svg'), 'the chart shows');
-    assert.match(text(results), /Governing Vertical: LC-/);
+    assert.match(text(results), /LC-\w+ .*Governs down/);
     assert.match(results.innerHTML, /Support holds 40\.0 lb\/ft/);
     const section = await reportSection('structuralCombinations');
     filled(section);
@@ -254,6 +266,29 @@ const CASES = {
     assert.ok(Math.abs(high - 0.48) < 0.002, `${high}`);
     assert.equal(page.byId('scheduleResults').querySelectorAll('.viz-bar').length, 2, 'a bar for each tray');
     assert.deepEqual(page.problems, []);
+  },
+
+  async 'a field in another unit is listed in the unit of the site data'() {
+    // The field is in metres, the site data in feet: 1524 m / 0.3048 = 5000 ft.
+    const page = await open('insulationcoordination', { project: 'Plant', before: data => data.updateSiteData({ elevationFt: 5000 }, { from: 'Entered' }) });
+    assert.equal(page.byId('altitude-m').value, '1524');
+    assert.match(text(strip(page)), /Elevation 5,?000 ft \(1524 m\)/);
+    page.type('altitude-m', '1000');
+    // 1000 / 0.3048 = 3281 ft
+    assert.match(text(strip(page)), /Elevation 3,?281 ft \(1000 m\)/);
+    assert.match(text(strip(page)), /other values than the site data \(Elevation 5,?000 ft/);
+  },
+
+  async 'the earth of a ductbank is said in °C with the °F of the field, never as 68 °C'() {
+    const { siteFieldsFor } = await import('../src/siteFieldMap.mjs');
+    const page = await open('windload');
+    const { mountSiteDataStrip } = await import('../src/components/siteDataStrip.js');
+    const host = page.document.createElement('div');
+    host.innerHTML = '<input id="earthTemp" type="number" value="68"><input id="airTemp" type="number" value="86"><input id="soilResistivity" type="number" value="90">';
+    page.document.body.append(host);
+    const { element } = mountSiteDataStrip({ container: host, fields: siteFieldsFor('ductbankroute.html') });
+    // (68 - 32) / 1.8 = 20 °C, (86 - 32) / 1.8 = 30 °C, 90 °C·cm/W = 0.9 K·m/W
+    assert.match(text(element), /Soil temperature 20 °C \(68 °F\).*Highest ambient 30 °C \(86 °F\).*Soil thermal resistivity 0\.9 K·m\/W \(90 °C·cm\/W\)/);
   },
 
   async 'the report page stores only the site value that was edited'() {

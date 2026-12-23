@@ -49,7 +49,7 @@ export function profileChart(profiles) {
   if (profiles.length > MANY) {
     const load = byDay(profiles, step => step.hour, step => step.loadScale * 100);
     const output = generation ? byDay(profiles, step => step.hour, step => step.genScale * 100) : null;
-    return { type: 'line', title: 'The profile you entered, day by day', x: { label: 'Day', digits: 0 }, y, height: 170, series: [{ name: 'Highest load of the day', points: load.highest }, { name: 'Lowest load of the day', points: load.lowest }, ...(output ? [{ name: 'Highest generation of the day', points: output.highest }] : [])] };
+    return { type: 'line', title: 'The profile you entered, day by day', x: { label: 'Day', digits: 0, min: 1, max: load.highest.at(-1)?.[0] }, y, height: 170, series: [{ name: 'Highest load of the day', points: load.highest }, { name: 'Lowest load of the day', points: load.lowest }, ...(output ? [{ name: 'Highest generation of the day', points: output.highest }] : [])] };
   }
   const facts = /** @type {NonNullable<ReturnType<typeof profileFacts>>} */ (profileFacts(profiles));
   return {
@@ -78,7 +78,7 @@ export function seriesCharts(result) {
   if (steps.length > MANY) {
     const load = byDay(steps, step => step.hour, step => step.kW);
     const voltage = byDay(withVolts, step => step.hour, step => step.volts.max, step => step.volts.min);
-    const x = { label: 'Day', digits: 0 };
+    const x = { label: 'Day', digits: 0, min: 1, max: load.highest.at(-1)?.[0] };
     return {
       load: { type: 'line', title: 'Load, day by day', x, y: { label: 'Load', unit: 'kW', min: 0 }, series: [{ name: 'Highest of the day', points: load.highest }, { name: 'Lowest of the day', points: load.lowest }], marker: { x: 1, label: 'Day' } },
       voltage: { type: 'line', title: 'Voltage, day by day', x, y: volts, limits, series: [{ name: 'Lowest at any bus', points: voltage.lowest }, { name: 'Highest at any bus', points: voltage.highest }], marker: { x: 1, label: 'Day' } },

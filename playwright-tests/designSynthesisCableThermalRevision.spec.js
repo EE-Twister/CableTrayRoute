@@ -60,7 +60,7 @@ test('automatic thermal conductor trials survive named Apply, saved review, repo
 
   await page.locator('#synthesis-apply').click();
   await expect(page.getByRole('heading', { name: 'Create New Project' })).toBeVisible();
-  await page.locator('input[id^="project-name-"]').fill('Cable Thermal Revision Journey');
+  await page.locator('input[name="projectName"]').fill('Cable Thermal Revision Journey');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Choose a Project Template' })).toBeVisible();
   await page.locator('[data-template-id="blank"]').click();

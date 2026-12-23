@@ -12,7 +12,7 @@ const STATE_TEXT = { done: 'Done', partly: 'Needs work', empty: 'Not started' };
 
 /**
  * @param {any} diagnostics from buildWorkflowCoreDiagnostics
- * @param {{ studyRuns?: { run: number, needAttention: number } | null }} [more] how many studies have a result, and how many of those aren't current
+ * @param {{ studyRuns?: { run: number, needAttention: number, names?: string[] } | null }} [more] how many studies have a result, and how many of those aren't current, with their names
  * @returns {FlowStep[]}
  */
 export function buildWorkflowFlow(diagnostics, { studyRuns = null } = {}) {
@@ -37,6 +37,8 @@ export function buildWorkflowFlow(diagnostics, { studyRuns = null } = {}) {
     const started = key === 'fillRouting' ? done > 0 || cables?.routingReady > 0 : total > 0;
     const state = /** @type {FlowState} */ (complete ? 'done' : started ? 'partly' : 'empty');
     const counted = !total ? 'None yet' : done < total ? `${done} of ${total} ${unit}` : unit === 'saved' || / /.test(unit) ? `${total} ${unit}` : countOf(total, unit);
-    return { key, label, href, done, total, count: counted, state, stateText: STATE_TEXT[state], detail: state === 'done' ? '' : hint || '', next: key === nextId };
+    // The names belong to the count beside them: both are of the same pages.
+    const detail = key === 'studies' && studyRuns?.names?.length ? `Out of date, not complete or not confirmed: ${studyRuns.names.join(', ')}.` : hint || '';
+    return { key, label, href, done, total, count: counted, state, stateText: STATE_TEXT[state], detail: state === 'done' ? '' : detail, next: key === nextId };
   });
 }

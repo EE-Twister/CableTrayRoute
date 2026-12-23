@@ -40,6 +40,7 @@ import { EGC_SIZE_FIELDS, conductorCircularMils, proportionalEgcSize, requiredEg
 import { cableLengthFt, cableRunCount } from './cableScheduleFields.mjs';
 import { isAluminumName } from './conductorData.mjs';
 import { getCableAssignedRacewayIds } from './scheduleWorkflow.mjs';
+import { addToGroup } from '../utils/addToGroup.mjs';
 import { awgSizeProblem, conductorMaterialOf, conductorSizeLabel, parseConductorSize } from '../utils/conductorSize.mjs';
 import { collectMotorTags, isMotorCircuitCable } from './motorCircuit.mjs';
 import { cableGroupKey } from './cableGroups.mjs';
@@ -74,6 +75,8 @@ const AMPACITY_REFERENCE = 'NEC 392.80(A)(1)(a); Table 310.15(C)(1)';
 // Load-current fields read in priority order. `est_load` is the Cable Schedule
 // "Est Load (A)" column; `load_amps` is written by workflow automation.
 const DESIGN_CURRENT_FIELDS = ['design_current', 'load_amps', 'est_load'];
+
+/** @typedef {{ amps: number, highestAmps: number, source: string, feeds: number }} CurrentOnFile `feeds`: how many loads were added up, `highestAmps`: with all single-phase ones on one phase */
 
 // DRC-03 baseline: the shared NEC Table 310.16 75 °C column (tableAmpacity in
 // autoSize.mjs) for the cable's conductor material, used when the cable
@@ -609,14 +612,15 @@ function checkSegregation(trays, trayCableMap, track) {
  * conductors in the cable itself, not the total in the tray. The adjusted
  * ampacity (rated or baseline Table 310.16 value × parallel sets × factor) is
  * compared against the cable's design current (design_current, load_amps, or
- * the schedule's est_load).
+ * the schedule's est_load), or, where its row has none, with the one the project holds (`currents`).
  *
  * @param {object[]}                cables        Cable schedule rows.
  * @param {Map<string, object[]>}   trayCableMap  Map of tray_id → cable objects.
  * @param {import('./designRuleCoverage.mjs').CoverageRecorder} track
+ * @param {Map<any, CurrentOnFile>}  currents      Currents of cables without one of their own.
  * @returns {DrcFinding[]}
  */
-function checkAmpacity(cables, trayCableMap, track) {
+function checkAmpacity(cables, trayCableMap, track, currents) {
   /** @type {DrcFinding[]} */
   const findings = [];
 
@@ -686,29 +690,49 @@ function checkAmpacity(cables, trayCableMap, track) {
     const cccCount = cableCurrentCarryingConductors(cable);
     const factor = cableTrayAdjustmentFactor(cccCount);
     const adjustedAmpacity = aggregateAmpacity * factor;
-    const designCurrent = cableDesignCurrent(cable);
+    const entered = cableDesignCurrent(cable);
+    const onFile = entered === null ? currents.get(cable) : undefined;
+    const designCurrent = entered ?? onFile?.amps ?? null;
     const parallelLabel = parallelCount > 1 ? ` (${parallelCount} × ${ratedAmpacity} A)` : '';
     const adjusted = factor < 1.0;
+    // The Cable Schedule caps the same cable at its terminals, so the two figures differ. Each says what it rests on.
+    const basis = parseFloat(cable.ampacity)
+      ? `${ratedAmpacity} A is the ampacity entered for the cable.`
+      : `${ratedAmpacity} A is from the ${BASELINE_AMPACITY_TEMP_C} °C column of NEC Table 310.16. The Cable Schedule can show less, because it also applies the limit of the terminals (NEC 110.14(C)).`;
 
     const trayIds = cableTrayMap.get(name) ?? [];
     for (const trayId of trayIds) {
       if (designCurrent === null) track.miss('DRC-03', `${name} @ ${trayId}`, 'no load current is entered');
       else if (isHot) track.miss('DRC-03', `${name} @ ${trayId}`, `ambient above ${TABLE_AMBIENT_C} °C, which this check does not correct for`);
+      // A sum of loads has no demand factors in it and doesn't know the phase of each load. It passes a cable that
+      // carries it with every single-phase load on one phase, and it never fails one.
+      else if (onFile && onFile.highestAmps > adjustedAmpacity && !(onFile.feeds <= 1 && designCurrent > adjustedAmpacity)) track.miss('DRC-03', `${name} @ ${trayId}`, 'the loads it feeds may be more than it carries, depending on demand factors and phases');
       else track.check('DRC-03', `${name} @ ${trayId}`);
-      if (designCurrent !== null && designCurrent > adjustedAmpacity) {
+      if (onFile && onFile.feeds > 1 && designCurrent !== null && designCurrent > adjustedAmpacity) {
+        findings.push({
+          notEvaluated: true,
+          ruleId: 'DRC-03',
+          severity: DRC_SEVERITY.WARNING,
+          location: `${name} @ ${trayId}`,
+          message: `The ${onFile.feeds} loads fed through cable "${name}" add up to ${designCurrent} A at full load, more than its ampacity of ${adjustedAmpacity.toFixed(1)} A.`,
+          detail: 'The sum has no demand factors in it, because the Cable Schedule has no load current for this cable.',
+          reference: AMPACITY_REFERENCE,
+          remediation: `Work out the feeder load and enter it as the Est Load of "${name}", or use a larger conductor.`,
+        });
+      } else if (designCurrent !== null && designCurrent > adjustedAmpacity) {
         findings.push({
           ruleId: 'DRC-03',
           severity: DRC_SEVERITY.ERROR,
           location: `${name} @ ${trayId}`,
           message:
-            `Cable "${name}" design current ${designCurrent} A exceeds ${adjusted ? 'adjusted ' : ''}ampacity ` +
+            `Cable "${name}" design current ${designCurrent} A${onFile ? ` from the ${onFile.source}` : ''} exceeds ${adjusted ? 'adjusted ' : ''}ampacity ` +
             `${adjustedAmpacity.toFixed(1)} A (${aggregateAmpacity} A aggregate${parallelLabel}` +
             `${adjusted ? ` × ${factor} adjustment` : ''}).`,
           detail: adjusted
             ? `${cccCount} current-carrying conductors in cable → Table 310.15(C)(1) factor ${factor} ` +
-              `(NEC 392.80(A)(1)(a)); cable routed in tray "${trayId}".`
+              `(NEC 392.80(A)(1)(a)); cable routed in tray "${trayId}". ${basis}`
             : `${cccCount} current-carrying conductors in cable; NEC 392.80(A)(1)(a) applies no ` +
-              `Table 310.15(C)(1) adjustment to cables with three or fewer. Cable routed in tray "${trayId}".`,
+              `Table 310.15(C)(1) adjustment to cables with three or fewer. Cable routed in tray "${trayId}". ${basis}`,
           reference: AMPACITY_REFERENCE,
           remediation:
             `Upgrade the conductor to the next larger standard size, increase the number of parallel sets (NEC 310.10(H)), ` +
@@ -727,7 +751,7 @@ function checkAmpacity(cables, trayCableMap, track) {
             `${aggregateAmpacity} A aggregate${parallelLabel} → ${adjustedAmpacity.toFixed(1)} A.`,
           detail:
             'The Conductors field is counted as current-carrying; a neutral that carries only the unbalanced ' +
-            'current (NEC 310.15(E)) need not be counted, and equipment grounding conductors are recorded separately.',
+            'current (NEC 310.15(E)) need not be counted, and equipment grounding conductors are recorded separately. ' + basis,
           reference: AMPACITY_REFERENCE,
           remediation:
             'No action required if the adjusted ampacity remains above the design current. Cables with three or ' +
@@ -1485,12 +1509,15 @@ function addScheduleAssignments(trayMap, trays, conduitNames, cables, routedCabl
   const isRaceway = id => trayIds.has(String(id).toLowerCase()) || conduitNames.has(String(id).toLowerCase());
   for (const [id, assigned] of trayMap) if (!isRaceway(id)) assigned.forEach(cable => placed.delete(nameOf(cable)));
   for (const [id, assigned] of trayMap) if (isRaceway(id)) assigned.forEach(cable => placed.add(nameOf(cable)));
+  /** @type {Map<string, object[]>} */
+  const added = new Map();
   cables.forEach(cable => {
     if (!cable || placed.has(nameOf(cable))) return;
     new Set(getCableAssignedRacewayIds(cable).map(id => trayIds.get(id.toLowerCase())).filter(Boolean)).forEach(id => {
-      trayMap.set(id, [...(trayMap.get(id) ?? []), cable]);
+      addToGroup(added, id, cable);
     });
   });
+  for (const [id, assigned] of added) trayMap.set(id, [...(trayMap.get(id) ?? []), ...assigned]);
 }
 
 /** Whether a fill area was typed for the tray itself, without its cables. */
@@ -1531,6 +1558,7 @@ export function runDRC(input, options = {}) {
     conduitCableMap: rawConduitMap = {},
     routedCableNames,
     equipment = [],
+    currents = new Map(),
   } = input;
   const motorTags = collectMotorTags(equipment);
 
@@ -1564,7 +1592,7 @@ export function runDRC(input, options = {}) {
     ...uncheckedTrayFinding(uncheckedTrays, trays.length),
     ...checkTrayFill(trays, trayMap, options, track),
     ...checkSegregation(trays, trayMap, track),
-    ...unless(options.skipAmpacity, 'DRC-03', checkAmpacity(cables, trayMap, track)),
+    ...unless(options.skipAmpacity, 'DRC-03', checkAmpacity(cables, trayMap, track, currents)),
     ...unless(options.skipGrounding, 'DRC-04', checkGrounding(cables, motorTags, track)),
     ...unless(options.skipOcpdProtection, 'DRC-09', checkOcpdProtection(cables, motorTags, track)),
     ...unless(options.skipConduitFill, 'DRC-10', checkConduitFill(conduitUse.conduits, conduitMap, track, conduitUse.unclear.size > 0)),

@@ -1046,8 +1046,8 @@ body.compact-mode .palette-section .section-buttons {
   gap: 0.35rem;
   min-height: 2.15rem;
   white-space: nowrap;
-  color: #111827 !important;
-  background: #ffffff !important;
+  color: var(--color-text) !important;
+  background: var(--ol-card-bg) !important;
 }
 
 .command-menu-trigger::after {
@@ -1061,8 +1061,8 @@ body.compact-mode .palette-section .section-buttons {
 }
 
 .command-menu[open] > .command-menu-trigger {
-  background-color: #eef2ff !important;
-  color: #1e40af !important;
+  background-color: var(--color-surface-strong) !important;
+  color: var(--color-heading-accent, var(--color-text)) !important;
 }
 
 .command-menu-panel {
@@ -3595,8 +3595,9 @@ body.oneline-page.engineering-print-mode .component.de-energized {
 /* ============================================================
    Gap #37 – IEC / ANSI symbol standard toggle
    ============================================================ */
+/* A full line, as the other lists of the settings menu have. */
 #symbol-standard-select {
-  margin-left: 4px;
+  margin-left: 0;
 }
 
 /* ============================================================

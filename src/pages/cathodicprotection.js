@@ -10,6 +10,7 @@ import {
   setStudies
 } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
+import { saveStudyExtras } from '../studyExtras.mjs';
 import { studyExportMetadata } from '../../analysis/studyExportMetadata.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import {
@@ -52,7 +53,7 @@ import { describeStudyAnswer } from '../../analysis/studyAnswers.mjs';
 import '../../analysis/answers/equipment.mjs';
 import { renderAnswer } from '../components/answerStrip.mjs';
 import { mountChart } from '../components/chartKit.mjs';
-import { clearFieldMessages, explainInputError, showFieldMessage } from '../components/fieldMessage.js';
+import { clearFieldMessages, explainInputError, showFieldMessage, showFieldMessages } from '../components/fieldMessage.js';
 import { createInputSketch } from '../components/inputSketch.mjs';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
 import { siteFieldsFor } from '../siteFieldMap.mjs';
@@ -304,6 +305,12 @@ function focusMeasurementVisualization(checkKey = '') {
   cpLayoutCanvasController?.setMeasurementSetup?.(setupKey);
   const layoutPanel = document.getElementById('cp-layout-canvas-panel');
   layoutPanel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/** The layout, the review and the comparison stand beside the result. They don't change what was calculated. */
+function keepCompanions(study) {
+  const { cpLayout, timelineState, reportExport, compliance, complianceHistory, comparisonBaseline } = study;
+  saveStudyExtras('cathodicProtection', { cpLayout, timelineState, reportExport, compliance, complianceHistory, comparisonBaseline });
 }
 
 function normalizeSavedStudy(saved) {
@@ -792,7 +799,7 @@ bootstrapPage({
         compliance: complianceRecord.compliance,
         complianceHistory: complianceRecord.complianceHistory
       };
-      setStudies(studies);
+      keepCompanions(studies.cathodicProtection);
       renderResults(studies.cathodicProtection, resultsDiv);
       renderTimelinePanel(timelinePanelEl, studies.cathodicProtection, cpTimelineState);
       cpLayoutCanvasController?.setAssessmentData(buildLayoutAssessmentPayload(studies.cathodicProtection));
@@ -814,7 +821,7 @@ bootstrapPage({
         compliance: complianceRecord.compliance,
         complianceHistory: complianceRecord.complianceHistory
       };
-      setStudies(studies);
+      keepCompanions(studies.cathodicProtection);
       renderResults(studies.cathodicProtection, resultsDiv);
       renderTimelinePanel(timelinePanelEl, studies.cathodicProtection, cpTimelineState);
       cpLayoutCanvasController?.setAssessmentData(buildLayoutAssessmentPayload(studies.cathodicProtection));
@@ -871,7 +878,7 @@ bootstrapPage({
   applyCpFormValues(form, savedDraft);
   if (saved || savedDraft?.values) site.restored();
   const field = (id, label, unit, options) => measured(`#${id}`, label, unit, { min: 0.01, ...options });
-  createInputSketch({
+  const cpSketch = createInputSketch({
     host: document.getElementById('cp-sketch'),
     title: 'The structure and its anodes',
     fields: {
@@ -894,7 +901,7 @@ bootstrapPage({
         ...saved,
         reportExport: buildReportExportData(saved, savedApproval)
       };
-      setStudies(studies);
+      keepCompanions(studies.cathodicProtection);
     }
     renderResults(saved, resultsDiv);
     renderTimelinePanel(timelinePanelEl, saved, cpTimelineState);
@@ -918,7 +925,7 @@ bootstrapPage({
         ...existingStudy,
         cpLayout: nextLayout
       };
-      setStudies(studies);
+      keepCompanions(studies.cathodicProtection);
     },
     onSegmentHover: (segmentIndex) => {
       cpProfilesController?.setExternalHoverSegment(segmentIndex);
@@ -935,7 +942,7 @@ bootstrapPage({
       ...existingStudy,
       timelineState: cpTimelineState
     };
-    setStudies(studies);
+    keepCompanions(studies.cathodicProtection);
   }
 
   function refreshTableDensity() {
@@ -1274,6 +1281,7 @@ bootstrapPage({
   setResultsStaleState(Boolean(lastCalculatedFingerprint && currentInputFingerprint() !== lastCalculatedFingerprint));
 
   onUnitsChange(() => {
+    cpSketch.refresh();
     cpLayoutCanvasController?.syncFromInputs();
     const shown = resultsDiv.querySelector('.results-panel') && normalizeSavedStudy(getStudies().cathodicProtection);
     if (!shown) return;
@@ -1406,7 +1414,7 @@ bootstrapPage({
           timelineState: cpTimelineState
         };
         cpComparisonState.baselineStudy = baselineStudy;
-        setStudies(studies);
+        keepCompanions(studies.cathodicProtection);
         renderResults(studies.cathodicProtection, resultsDiv);
         const comparePanel = resultsDiv.querySelector('#cp-compare-panel');
         if (comparePanel) {
@@ -1493,7 +1501,7 @@ bootstrapPage({
         timelineState: cpTimelineState
       };
       cpComparisonState.baselineStudy = baselineStudy;
-      setStudies(studies);
+      keepCompanions(studies.cathodicProtection);
       renderResults(studies.cathodicProtection, resultsDiv);
       renderTimelinePanel(timelinePanelEl, studies.cathodicProtection, cpTimelineState);
       cpLayoutCanvasController?.setAssessmentData(buildLayoutAssessmentPayload(studies.cathodicProtection));
@@ -1594,7 +1602,10 @@ bootstrapPage({
       if (resultsAreStale) completionMessage = 'Calculation complete, but the inputs changed while it ran. Calculate again for the new inputs.';
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Invalid cathodic protection inputs.';
-      showInputValidationError(message, fieldForValidationMessage(message));
+      const pipeFields = ['pipe-od', 'pipe-length'].map(id => document.getElementById(id)).filter(field => !(Number(field.value) > 0));
+      // The area field is hidden while the pipe gives the area, so the message goes to the dimension that is missing.
+      if (/surfaceAreaM2/.test(message) && !pipeOdRow.hidden && pipeFields.length) showFieldMessages(pipeFields.map(field => [field, `Enter the ${field.id === 'pipe-od' ? 'outside diameter' : 'length'} of the pipe, above 0.`]));
+      else showInputValidationError(message, fieldForValidationMessage(message));
       completionMessage = 'Calculation failed. Review the highlighted input and try again.';
     } finally {
       setCalculationBusy(false, completionMessage);
@@ -1655,7 +1666,8 @@ function readFormInputs() {
   const assetType = getValue('asset-type');
   const surfaceAreaMode = getValue('surface-area-mode');
   const calculatedAreaM2 = calculatePipeSurfaceAreaFromInputs(getNumber('pipe-od'), getNumber('pipe-length'));
-  const useCalculatedArea = assetType === 'pipe' && surfaceAreaMode === 'pipe-dimensions' && Number.isFinite(calculatedAreaM2);
+  // The typed area is hidden then, so a missing dimension must not fall back on it.
+  const useCalculatedArea = assetType === 'pipe' && surfaceAreaMode === 'pipe-dimensions';
   const surfaceAreaInput = useCalculatedArea
     ? calculatedAreaM2 * SQM_TO_SQFT
     : getNumber('surface-area');

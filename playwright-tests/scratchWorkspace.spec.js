@@ -36,7 +36,8 @@ async function openPage(page, file) {
 }
 
 async function addEquipment(page, tag) {
-  await page.locator('#add-row-btn').click();
+  // An empty list offers its own button.
+  await page.locator('#empty-add-equipment-btn:visible, #add-row-btn:visible').first().click();
   const dialog = page.getByRole('dialog', { name: 'Add Equipment' });
   await dialog.locator('[name="tag"]').fill(tag);
   await dialog.locator('[name="voltage"]').fill('480');
@@ -46,6 +47,7 @@ async function addEquipment(page, tag) {
 const equipmentTags = page => page.evaluate(() => window.dataStore.getEquipment().map(row => row.tag));
 
 test('entries are kept without a project, set aside for one, and saved as one', async ({ page }) => {
+  test.setTimeout(90_000); // nine page loads
   await openPage(page, 'equipmentlist.html');
   await expect(lines(page)).toContainText('Not in a project. What you enter is kept in this browser.');
   await addEquipment(page, 'SWBD-1');

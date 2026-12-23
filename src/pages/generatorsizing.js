@@ -13,11 +13,12 @@ import {
   applyLinkedValue,
   bindProjectField,
   renderProjectInputPanel,
-  renderStudyStaleBanner,
+  staleFieldSentences,
 } from '../components/projectInputBinding.js';
-import { clearFieldMessages, showInputError } from '../components/fieldMessage.js';
+import { clearFieldMessages, showFieldMessages, showInputError } from '../components/fieldMessage.js';
 import { mountChart } from '../components/chartKit.mjs';
 import { mountLoadPicker } from '../components/projectLoadPicker.js';
+import { reportFieldChanges } from '../components/studyLifecycle.js';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
 import { siteFieldsFor } from '../siteFieldMap.mjs';
 import { generatorSizeChart } from '../sizing/generatorChart.mjs';
@@ -115,7 +116,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const currentInputs = readFormInputs();
     if (currentInputs) {
       const currentSnapshot = createStudyInputSnapshot('generatorSizing', currentInputs, projectInputModel.bindings, projectOverrides);
-      renderStudyStaleBanner(resultsDiv, getStudyStaleness(saved, currentSnapshot), () => applyProjectInputs(true));
+      reportFieldChanges('generatorSizing', staleFieldSentences(getStudyStaleness(saved, currentSnapshot)));
     }
   } else {
     applyProjectInputs(false);
@@ -192,9 +193,9 @@ document.addEventListener('DOMContentLoaded', () => {
     tr.innerHTML = `
       <td><input type="text" class="load-label" value="${escHtml(String(label))}"
           placeholder="Load description" aria-label="Load label"></td>
-      <td><input type="number" class="load-kw" min="0" step="0.1"
+      <td><input type="number" class="load-kw" min="0" step="any"
           value="${escHtml(String(kw))}" required aria-label="Load kW"></td>
-      <td><input type="number" class="load-df" min="0" max="1" step="0.01"
+      <td><input type="number" class="load-df" min="0" max="1" step="any"
           value="${escHtml(String(demandFactor))}" aria-label="Demand factor"></td>
       <td><button type="button" class="remove-load-btn btn-icon"
           aria-label="Remove row" title="Remove row">×</button></td>`;
@@ -208,9 +209,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Collect load rows
     const loads = [];
+    const open = [];
     loadTableBody.querySelectorAll('tr').forEach(row => {
       const label = row.querySelector('.load-label').value.trim();
-      const kw = parseFloat(row.querySelector('.load-kw').value) || 0;
+      const typed = parseFloat(row.querySelector('.load-kw').value);
+      // A named load without its kW must not drop out of the size unseen.
+      if ((label && !Number.isFinite(typed)) || typed < 0) open.push([row.querySelector('.load-kw'), 'Enter the kW of this load, or remove the row.']);
+      const kw = typed || 0;
       const df = parseFloat(row.querySelector('.load-df').value);
       const demandFactor = Number.isFinite(df) ? df : 1.0;
       if (kw > 0) {
@@ -218,6 +223,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
 
+    if (showFieldMessages(open)) return null;
     if (loads.length === 0) {
       showInputError('At least one load with kW > 0 must be entered.');
       return null;
@@ -363,7 +369,7 @@ document.addEventListener('DOMContentLoaded', () => {
     resultsDiv.innerHTML = `
       <section class="results-panel" aria-labelledby="results-heading">
         <h2 id="results-heading" class="sr-only">Generator size</h2>
-        <div id="generator-answer"></div>
+        <div id="generator-answer" data-units-text="ft"></div>
         ${warningsHtml}
         <div id="generator-chart"></div>
         <details class="sizing-details">

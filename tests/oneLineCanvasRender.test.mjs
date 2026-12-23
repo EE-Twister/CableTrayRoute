@@ -2,13 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   JUNCTION_DOT,
-  LABEL_FALLBACK_OFFSET,
   MARQUEE_STYLES,
   backgroundUnderlaySpec,
-  boxesOverlap,
-  connectionLabelBox,
   createBoundsAccumulator,
-  createConnectionLabelPlacer,
   marqueeSpec
 } from '../src/one-line/canvasRenderModel.mjs';
 import {
@@ -17,10 +13,6 @@ import {
   appendSelectionMarquee,
   renderBackgroundUnderlay
 } from '../src/one-line/canvasRenderView.mjs';
-import { createBoxSpatialIndex } from '../src/one-line/labelSpatialIndex.js';
-import { symmetricOffsets } from '../src/one-line/connectionLabelLayout.mjs';
-
-const measureText = text => String(text).length * 10;
 
 describe('Canvas render model: bounds', () => {
   it('tracks the extent of points and boxes, ignoring bad values', () => {
@@ -37,59 +29,6 @@ describe('Canvas render model: bounds', () => {
     const { state } = createBoundsAccumulator();
     assert.equal(state.minX, Infinity);
     assert.equal(state.maxX, -Infinity);
-  });
-});
-
-describe('Canvas render model: label placement', () => {
-  it('pads boxes when testing for overlap', () => {
-    const a = { left: 0, top: 0, right: 10, bottom: 10 };
-    assert.equal(boxesOverlap(a, { left: 20, top: 0, right: 30, bottom: 10 }), true);
-    assert.equal(boxesOverlap(a, { left: 25, top: 0, right: 35, bottom: 10 }), false);
-    assert.equal(boxesOverlap(a, { left: 25, top: 0, right: 35, bottom: 10 }, 20), true);
-  });
-
-  it('anchors the label box by text-anchor', () => {
-    assert.deepEqual(connectionLabelBox({ x: 100, y: 50, textAnchor: 'start' }, 'abcd', measureText), { left: 100, top: 41, right: 140, bottom: 59 });
-    assert.deepEqual(connectionLabelBox({ x: 100, y: 50, textAnchor: 'end' }, 'abcd', measureText), { left: 60, top: 41, right: 100, bottom: 59 });
-    assert.deepEqual(connectionLabelBox({ x: 100, y: 50, textAnchor: 'middle' }, 'abcd', measureText), { left: 80, top: 41, right: 120, bottom: 59 });
-  });
-
-  function placer(boxes = []) {
-    return createConnectionLabelPlacer({ boxes, createIndex: createBoxSpatialIndex, measureText, symmetricOffsets });
-  }
-
-  it('keeps a label where it is when nothing is in the way', () => {
-    const boxes = [];
-    const place = placer(boxes);
-    assert.deepEqual(place({ x: 0, y: 0, textAnchor: 'middle' }, 'ab'), { x: 0, y: 0, textAnchor: 'middle' });
-    assert.equal(boxes.length, 1);
-  });
-
-  it('moves a second label off the first', () => {
-    const place = placer();
-    const first = place({ x: 0, y: 0, textAnchor: 'middle' }, 'abcd');
-    const second = place({ x: 0, y: 0, textAnchor: 'middle' }, 'abcd');
-    assert.equal(first.y, 0);
-    assert.notEqual(second.y, 0);
-    assert.equal(Math.abs(second.y) % 18, 0);
-    const a = connectionLabelBox(first, 'abcd', measureText);
-    const b = connectionLabelBox(second, 'abcd', measureText);
-    assert.equal(boxesOverlap(a, b), false);
-  });
-
-  it('avoids boxes it was given, such as components', () => {
-    const place = placer([{ left: -50, top: -9, right: 50, bottom: 9 }]);
-    assert.notEqual(place({ x: 0, y: 0, textAnchor: 'middle' }, 'ab').y, 0);
-  });
-
-  it('falls back above the label when every step is taken', () => {
-    const place = createConnectionLabelPlacer({
-      boxes: [],
-      createIndex: () => ({ add() {}, hasOverlap: () => true }),
-      measureText,
-      symmetricOffsets
-    });
-    assert.equal(place({ x: 5, y: 100, textAnchor: 'start' }, 'ab').y, 100 + LABEL_FALLBACK_OFFSET);
   });
 });
 

@@ -235,8 +235,8 @@ export function buildRouteMetrics(route = {}, raceways = []) {
     racewayCount: 0,
     maxUtilizationPct: 0
   };
-  metrics.utilizationKnown = false;
   const usedRaceways = new Set();
+  const knownRaceways = new Set();
   let previousDirection = null;
   rawSegments.forEach(segment => {
     const length = segmentLength(segment);
@@ -255,16 +255,21 @@ export function buildRouteMetrics(route = {}, raceways = []) {
       );
       const source = racewayMap.get(racewayId)?.source || {};
       if (source.maxFill != null || source.max_fill != null || source.utilizationPct != null || source.utilization_pct != null) {
-        metrics.utilizationKnown = true;
+        knownRaceways.add(racewayId);
       }
     }
   });
   metrics.racewayCount = usedRaceways.size;
+  // The highest of some is not the highest of all, and saved routes may hold no fill at all.
+  metrics.utilizationKnown = usedRaceways.size > 0 && knownRaceways.size === usedRaceways.size;
   metrics.inRacewayPct = metrics.total > 0
     ? ((metrics.total - metrics.field) / metrics.total) * 100
     : 0;
   return metrics;
 }
+
+/** The fill of the fullest raceway of a route, in words where it isn't known. @param {{ maxUtilizationPct: number, utilizationKnown?: boolean, racewayCount: number }} metrics */
+export const maxFillText = metrics => (metrics.utilizationKnown ? `${metrics.maxUtilizationPct.toFixed(0)}%` : metrics.racewayCount ? 'Not known' : 'None');
 
 export function buildRouteDecisionScore(route = {}, raceways = []) {
   const metrics = buildRouteMetrics(route, raceways);

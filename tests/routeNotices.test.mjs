@@ -25,6 +25,8 @@ test('a run in the field counts once, however many legs it has', () => {
   // Out of the start in x, y and z, into the tray, then out again to the end: 2 jumps, not 5.
   assert.equal(countFieldJumps([route(['field', 'field', 'field', 'tray', 'tray', 'field', 'field'])]), 2);
   assert.equal(countFieldJumps([route(['field']), route(['tray']), route([])]), 1);
+  // Saved routes name the conduit or ductbank a piece lies in: that is no jump into the field (N21).
+  assert.equal(countFieldJumps([route(['conduit']), route(['tray', 'ductbank'])]), 0);
 });
 
 test('the reasons cables failed and slots with mixed groups are spelled out', () => {

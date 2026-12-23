@@ -1977,7 +1977,7 @@
       "assumptions": [
         "Sudden, rectangular voltage changes (shape factor 1)",
         "Voltage change of a step from the source R and X and the load power factor: d = (ΔP·R + ΔQ·X) / V²",
-        "Pst by the analytical method of the D-A-CH-CZ Technical Rules, Part A, clause 4.2.1.1: Pst = (Σ 2.4·d^3.2 / 600)^(1/3.2)"
+        "Pst by the analytical method of IEC 61000-3-3 and the D-A-CH-CZ Technical Rules, Part A, clause 4.2.1.1: Pst = (Σ 2.4·d^3.2 / 600)^(1/3.2), never below the published Pst = 1 curve"
       ],
       "limitations": [
         "Time-domain flickermeter waveform simulation not implemented (IEC 61000-4-15 §4)",

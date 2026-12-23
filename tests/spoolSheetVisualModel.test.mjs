@@ -88,6 +88,16 @@ describe('buildSpoolSheetVisualModel', () => {
     assert.ok(model.warnings.some(w => w.includes('missing complete coordinates')));
   });
 
+  it('knows a cable in conduit from one with a wrong raceway', () => {
+    const trays = [tray('T1', 0, 0, 10, 10, 0, 10)];
+    const raceways = { trays, conduits: [{ conduit_id: 'CND-1' }], ductbanks: [] };
+    const model = buildSpoolSheetVisualModel(trays, [
+      { tag: 'C-1', route_preference: 'CND-1' }, { tag: 'C-2', route_preference: 'T1' }, { tag: 'C-3', route_preference: 'T9' }
+    ], { raceways });
+    assert.deepStrictEqual(model.warnings, ["1 cable names a raceway that isn't in the Raceway Schedule: C-3."]);
+    assert.deepStrictEqual(model.notes, ['1 cable runs in conduit or ductbank only, so it is on no spool: C-1.']);
+  });
+
   it('reports shipping and handling constraint warnings', () => {
     const model = buildSpoolSheetVisualModel([
       tray('LONG', 0, 0, 10, 50, 0, 10, 24),

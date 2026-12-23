@@ -53,10 +53,29 @@ const battery = buildBatteryProjectInputs({
 });
 assert.equal(battery.inputs.systemLabel, 'Project Alpha');
 assert.equal(battery.inputs.averageLoadKw, 121.445);
-assert.equal(battery.inputs.peakLoadKw, 180);
+// The study names no motor, so all of the running load counts beside its start: 180 + 121.445 kW.
+assert.equal(battery.inputs.peakLoadKw, 301.445);
 assert.equal(battery.inputs.runtimeHours, 1.5);
 assert.equal(battery.inputs.upsPowerFactor, 0.92);
 assert.equal(battery.missing.length, 0);
+
+// 100 kW and 50 kW run, and the start of the 50 kW motor takes 121.55 kW: 121.55 + 100 = 221.55 kW, not 121.55.
+const startAndRest = buildBatteryProjectInputs({
+  loads: [{ id: 'A', tag: 'HTR-1', kw: 100, powerFactor: 1 }, { id: 'B', tag: 'CMP-101', kw: 50, powerFactor: 1 }],
+  studies: { motorStart: { peakLoadKw: 121.55, controllingMotor: { id: 'comp-cmp-101', label: 'CMP-101', startingKva: 143, startingKw: 121.55 } } },
+  allowUnassessedStudies: true,
+});
+assert.equal(startAndRest.inputs.averageLoadKw, 150);
+assert.equal(startAndRest.inputs.peakLoadKw, 221.55);
+assert.deepEqual(startAndRest.startingPeak, { motor: 'CMP-101', startKw: 121.55, startKva: 143, restKw: 100, peakKw: 221.55 });
+assert.equal(startAndRest.bindings.peakLoadKw.detail, '121.55 kW while CMP-101 starts + 100 kW for everything else that runs = 221.55 kW.');
+// The largest motor isn't on this UPS, the second one is: 60 + 100 kW.
+const second = buildBatteryProjectInputs({
+  loads: [{ id: 'A', tag: 'HTR-1', kw: 100, powerFactor: 1 }, { id: 'B', tag: 'CMP-101', kw: 50, powerFactor: 1 }, { id: 'C', tag: 'FAN-1', kw: 20, powerFactor: 1 }],
+  servedLoadIds: ['A', 'C'], allowUnassessedStudies: true,
+  studies: { motorStart: { peakLoadKw: 121.55, controllingMotor: { id: 'B', label: 'CMP-101' }, motorDemandSummaries: [{ id: 'B', label: 'CMP-101', startingKw: 121.55 }, { id: 'C', label: 'FAN-1', startingKw: 60 }] } },
+});
+assert.equal(second.inputs.peakLoadKw, 160);
 
 const withheldMotorStart = buildBatteryProjectInputs({
   loads,

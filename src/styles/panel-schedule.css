@@ -150,7 +150,8 @@
 
 #panel-sticky-summary {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    /* Four figures. The phase bars below span the row, which keeps auto-fit from closing its empty columns. */
+    grid-template-columns: repeat(4, auto);
     position: sticky;
     top: 0.5rem;
     z-index: 7;
@@ -195,8 +196,8 @@
 .panel-validation-hints {
     min-height: 0;
     margin: 0;
-    padding: 0 1rem 0.75rem;
-    font-size: 0.76rem;
+    padding: 0.4rem 1rem 0.6rem;
+    font-size: 0.8rem;
 }
 
 .panel-validation-hints .panel-hint {
@@ -542,7 +543,8 @@ body.dark-mode .panel-breaker-toolbox-item {
     max-width: 12ch;
 }
 
-.panel-column--load {
+.panel-column--load,
+.panel-schedule-table col[data-column-key="load"] {
     width: 20%;
 }
 
@@ -1149,8 +1151,9 @@ body.dark-mode .panel-slot-add-btn {
     position: absolute;
     top: 0.35rem;
     right: 0.35rem;
-    width: 1.25rem;
-    height: 1.25rem;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0; min-width: 0; min-height: 1.5rem; /* ends above the load field */
     padding: 0;
     border-radius: 6px;
     border: none;
@@ -1171,6 +1174,7 @@ body.dark-mode .panel-slot-add-btn {
 
 .panel-slot-header {
     display: flex;
+    min-height: 1.4rem;
     justify-content: space-between;
     align-items: baseline;
     gap: 0.5rem;
@@ -1612,8 +1616,8 @@ body.dark-mode #tcc-controls button:disabled:focus {
 }
 
 .tcc-action-menu summary {
-    min-height: 2.5rem;
-    padding: 0.5rem 0.85rem;
+    min-height: 2.3rem;
+    padding: 0.4rem 0.85rem;
     border: 1px solid var(--border-color, #d1d5db);
     border-radius: 8px;
     background: var(--color-surface, #ffffff);
@@ -2736,10 +2740,6 @@ body.dark-mode .tcc-oneline-preview {
     .tcc-action-menu {
         flex: 1 1 calc(50% - 0.25rem);
         min-width: 0;
-    }
-
-    .tcc-action-menu summary {
-        width: 100%;
     }
 
     .tcc-action-menu .tcc-print-controls,

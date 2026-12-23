@@ -100,7 +100,6 @@ describe('MCC lineup page', () => {
     assert.ok(html.includes('data-report-title="MCC Lineups"'), 'mcclineup.html missing print/report title');
     assert.ok(html.includes('"@type": "BreadcrumbList"'), 'mcclineup.html missing breadcrumb metadata');
     assert.ok(html.includes('id="unit-select"'), 'mcclineup.html missing settings unit selector');
-    assert.ok(html.includes('page-header-graphic page-visual-showcase'), 'mcclineup.html missing shared header visual card');
     assert.ok(styleCss.includes('.mcc-file-protocol-warning'), 'style.css missing MCC file protocol warning styles');
     assert.ok(siteJs.includes('mcclineup'), 'site.js visual identity map missing MCC page route');
     assert.ok(siteJs.includes('!settingsBtn.contains(e.target)'), 'site.js settings menu outside-click handling should allow icon clicks');

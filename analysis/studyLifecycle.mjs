@@ -118,6 +118,7 @@ const CORRECTED_CALCULATION_REVISIONS = {
   bessHazard: 'bess-hazard-calculation-v2',
   capacitorBank: 'capacitor-bank-calculation-v2',
   harmonicScan: 'harmonic-scan-calculation-v2',
+  dissimilarMetals: 'dissimilar-metals-calculation-v2',
 };
 
 /**
@@ -175,6 +176,24 @@ function fnv1a(text) {
 export function fingerprintStudyValue(value) {
   return fnv1a(JSON.stringify(stableValue(value)));
 }
+
+/** What a saved result says about its run and not about the answer: another run on the same inputs differs only here. */
+const RUN_NOTES = new Set([
+  '_meta', '_runMetadata', 'runAt', 'calculatedAt', 'generatedAt', 'capturedAt', 'updatedAt', 'timestamp', 'studyDate',
+]);
+
+/**
+ * How one study notes the result of another that it uses. `valueHash` leaves the date and the run history out, so that
+ * running that study again with the same answer does not put this one out of date.
+ * @param {any} result undefined when there is none
+ * @param {any} provenance
+ */
+export const dependencySnapshot = (result, provenance) => ({
+  resultHash: result === undefined ? null : fingerprintStudyValue(result),
+  provenanceHash: provenance ? fingerprintStudyValue(provenance) : null,
+  valueHash: result === undefined ? null
+    : fnv1a(JSON.stringify(stableValue(result), (key, value) => (RUN_NOTES.has(key) ? undefined : value))),
+});
 
 export function normalizeStudySourceSnapshot(value) {
   if (Array.isArray(value)) return value.map(normalizeStudySourceSnapshot);
@@ -239,6 +258,7 @@ function normalizeDependencies(dependencies = {}) {
       studyKey: entry?.studyKey,
       resultHash: entry?.resultHash || null,
       provenanceHash: entry?.provenanceHash || null,
+      ...(entry?.valueHash ? { valueHash: entry.valueHash } : {}),
       status: entry?.status || null,
     })).filter(entry => entry.studyKey);
   }
@@ -246,9 +266,14 @@ function normalizeDependencies(dependencies = {}) {
     studyKey,
     resultHash: dependencies[studyKey]?.resultHash || null,
     provenanceHash: dependencies[studyKey]?.provenanceHash || null,
+    ...(dependencies[studyKey]?.valueHash ? { valueHash: dependencies[studyKey].valueHash } : {}),
     status: dependencies[studyKey]?.status || null,
   }));
 }
+
+/** Leaves valueHash out, which records saved earlier don't have. @param {any[]} dependencies */
+export const fingerprintDependencies = dependencies => fingerprintStudyValue(dependencies
+  .map(({ studyKey, resultHash, provenanceHash, status }) => ({ studyKey, resultHash, provenanceHash, status })));
 
 export function captureStudyRunContext(studyKey, options = {}) {
   const definition = getStudyDefinition(studyKey);
@@ -286,7 +311,7 @@ export function captureStudyRunContext(studyKey, options = {}) {
     inputSourcesSnapshot: options.inputSources === undefined ? null : cloneJsonValue(options.inputSources),
     settingsSnapshot: options.settings === undefined ? null : cloneJsonValue(options.settings),
     settingsFingerprint: options.settings === undefined ? null : fingerprintStudyValue(options.settings),
-    dependencyFingerprint: fingerprintStudyValue(dependencies),
+    dependencyFingerprint: fingerprintDependencies(dependencies),
     dependencies,
     calculationRevision,
     modelRevision,
@@ -531,11 +556,12 @@ function unknownReason(provenance) {
  * @param {string} studyKey
  * @param {any} provenance of the run
  * @param {any} currentContext
+ * @param {any} [recordStore] the project's `studyInputRecords`
  * @returns {{ reasons: string[], missing: string[], compared: boolean }} `missing`: fields of the run that have nothing
  *   to compare with; `compared`: the data the study reads was compared part by part
  */
-export function listRunDifferences(studyKey, provenance, currentContext) {
-  const parts = changedInputParts(studyKey, provenance.inputRecord, currentContext.inputRecord);
+export function listRunDifferences(studyKey, provenance, currentContext, recordStore = null) {
+  const parts = changedInputParts(studyKey, provenance.inputRecord, currentContext.inputRecord, recordStore);
   /** @type {Record<string, boolean | undefined>} fields for which there is a closer look than the fingerprint */
   const differs = {
     ...(parts ? { projectSnapshotHash: parts.length > 0 } : {}),
@@ -573,8 +599,9 @@ const withAnswer = changes => (changes ? changes.length > 0 : undefined);
  * @param {any} [provenance] saved provenance record; its shape varies by project revision
  * @param {any} [currentContext]
  * @param {Object<string, any>} [dependencyAssessments]
+ * @param {any} [recordStore] the project's `studyInputRecords`
  */
-export function assessStudyResult(studyKey, result, provenance = null, currentContext = null, dependencyAssessments = {}) {
+export function assessStudyResult(studyKey, result, provenance = null, currentContext = null, dependencyAssessments = {}, recordStore = null) {
   const validity = assessStudyValidity(result, provenance);
   const evaluation = provenance?.evaluation?.state || collectEvaluation(result);
   let freshness = 'unknown';
@@ -588,7 +615,7 @@ export function assessStudyResult(studyKey, result, provenance = null, currentCo
   } else if (!currentContext?.projectSnapshotHash || !currentContext.modelRevision) {
     reasons.push('current_context_unavailable');
   } else {
-    const { reasons: differences, missing, compared } = listRunDifferences(studyKey, provenance, currentContext);
+    const { reasons: differences, missing, compared } = listRunDifferences(studyKey, provenance, currentContext, recordStore);
     const savedIdentity = provenance.projectIdentity;
     const currentIdentity = currentContext.projectIdentity;
     const identityMissing = !currentIdentity
@@ -651,6 +678,24 @@ export function assessStudyResult(studyKey, result, provenance = null, currentCo
 }
 
 /**
+ * Assess the studies that a run used, each with the studies it used in turn. Two pages can take values from each other,
+ * such as Wind Load the height of Seismic Bracing and that one its span: a study that is already being assessed says
+ * nothing new about itself further down, so it is not asked again.
+ * @param {string} studyKey
+ * @param {any} provenance of the run
+ * @param {ReadonlySet<string>} chain the studies being assessed, this one included
+ * @param {(studyKey: string, chain: ReadonlySet<string>) => any} assess
+ * @returns {Record<string, any>}
+ */
+export function assessUsedStudies(studyKey, provenance, chain, assess) {
+  const recorded = provenance?.dependencies;
+  const keys = Array.isArray(recorded) ? recorded.map(entry => entry?.studyKey).filter(Boolean) : getStudyDependencies(studyKey);
+  return Object.fromEntries([...new Set(keys)].map(key => [key, chain.has(key)
+    ? { freshness: 'current', validity: { state: 'evaluated' }, eligible: true }
+    : assess(key, new Set([...chain, key]))]));
+}
+
+/**
  * assessStudyResult(), with what changed put in words when the result is out of date. Any run can be assessed,
  * also one that is not the study's active result: only its result and provenance count.
  * @param {string} studyKey
@@ -661,7 +706,7 @@ export function assessStudyResult(studyKey, result, provenance = null, currentCo
  * @param {any} [recordStore] the project's `studyInputRecords`
  */
 export function assessStudyRun(studyKey, result, provenance, currentContext, dependencyAssessments = {}, recordStore = null) {
-  const assessment = assessStudyResult(studyKey, result, provenance, currentContext, dependencyAssessments);
+  const assessment = assessStudyResult(studyKey, result, provenance, currentContext, dependencyAssessments, recordStore);
   if (assessment.freshness !== 'stale') return assessment;
   return { ...assessment, changes: nameStudyChanges(assessment, currentContext, { store: recordStore, dependencies: dependencyAssessments }) };
 }

@@ -41,7 +41,7 @@ export function describeEquipmentEvaluation(evaluations, { outdatedStudies = [],
   return {
     status: failed.length ? 'fail' : done ? undefined : 'na', label: failed.length ? 'Rating too low' : undefined, headline,
     measures: checks.filter(check => check.share !== null && check.status !== EVAL_STATUS.INCOMPLETE).slice(0, single ? 2 : 3).map(check => ({
-      label: check.check === 'thermal' ? 'Conductor area needed' : check.check === 'aic' ? 'Current to interrupt' : 'Fault current to withstand', item: single ? '' : check.entry.label, value: check.duty, unit: check.unit, digits: 1, max: check.rating, limitName: check.check === 'thermal' ? 'has' : 'rated',
+      label: check.check === 'thermal' ? 'Conductor area needed' : { aic: 'Current to interrupt', peak: 'Fault peak to close on', momentary: 'First-cycle current to withstand' }[check.check] ?? 'Fault current to withstand', item: single ? '' : check.entry.label, value: check.duty, unit: check.unit, digits: 1, max: check.rating, limitName: check.check === 'thermal' ? 'has' : 'rated',
       ...(check.status === EVAL_STATUS.FAIL ? { status: /** @type {'fail'} */ ('fail') } : {}),
     })),
     coverage: {

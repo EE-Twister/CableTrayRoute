@@ -30,7 +30,7 @@ export function renderComparison(comparison, pairs) {
   if (!host) return;
   const rows = pairedRows(pairs, comparison.beforeScenario, comparison.afterScenario);
   host.hidden = !rows.length;
-  host.innerHTML = rows.length ? `<h2>Results Side By Side</h2>
+  host.innerHTML = rows.length ? `<h2>Results side by side</h2>
     <p class="field-hint">Each pair has its own scale. The upright line is the limit, where the study has one. Better means further from the limit.</p>
     <ul class="pair-list">${rows.map(row => `<li class="pair">
       <p class="pair__name"><strong>${escapeText(row.study)}</strong> ${escapeText(row.name)} ${statusBadgeHtml(row.badge, row.badgeText)}</p>

@@ -17,6 +17,11 @@ The page now separates the aerodynamic assumptions that previously lived inside 
 - Optional engineer override for `C_f`.
 - Optional projected area factor applied to `tray width x span`.
 
+The full tray width is taken as the face the wind hits, for every tray. That is the true face of a tray on edge. A tray
+that lies flat shows the wind only its side rail and the cables above it, so a wide tray gets a higher force than it
+sees. For a tray whose rail is deeper than the tray is wide, the force comes out low. To use the real face, enter its
+height divided by the tray width as the projected area factor. The answer on the page says this too.
+
 Default force coefficient behavior:
 
 - Empty open ladder tray uses `C_f = 1.3`.

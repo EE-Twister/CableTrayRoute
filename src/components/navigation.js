@@ -1,8 +1,9 @@
-import { getAuthRole, getProjectState } from '../../projectStorage.js';
+import { getAuthRole, getProjectName } from '../../projectStorage.js';
 import { mountProfileControl } from '../authProfileControl.js';
 import { observeMojibake, repairMojibakeDocument } from '../textEncoding.js';
 import { mountSiteHelp } from './siteHelp.js';
 import './tableBox.js';
+import './tabKeys.js';
 import './resultAutoSummary.js';
 import './commandPalette.js';
 import { buildLink, buildMenu, wireMenus } from './navMenu.js';
@@ -180,7 +181,7 @@ function buildProjectActionsControl(existingProjectDisplay) {
   let projectName = display.textContent.replace(/^Project:\s*/i, '').trim();
   if (!projectName) {
     try {
-      projectName = String(getProjectState()?.name || '').trim();
+      projectName = String(getProjectName() || '').trim();
     } catch {
       projectName = '';
     }
@@ -289,6 +290,8 @@ function buildProjectActionsControl(existingProjectDisplay) {
 export function renderProjectDisplayName(display, name) {
   if (!display) return;
   const label = String(name || '').trim() || 'Untitled';
+  // Until the save state is known, a page with no project flashed "Untitled" as if one were open.
+  if (!lastLocalSaveState) display.hidden = label === 'Untitled';
   if (typeof display.replaceChildren === 'function' && typeof document !== 'undefined' && typeof document.createElement === 'function') {
     const prefix = document.createElement('span');
     prefix.className = 'sr-only';

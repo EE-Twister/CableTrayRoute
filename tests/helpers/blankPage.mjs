@@ -20,6 +20,10 @@ registerHooks({
 });
 /** Stands in for a chart library: every call answers with itself. */
 const chart = new Proxy(quiet, { get: (_target, name) => (name === Symbol.toPrimitive ? () => 0 : name === 'then' ? undefined : chart), apply: () => chart });
+/** The one class for every element can't say which ones are drawings, so this does. */
+class MiniSvgElement extends MiniElement {
+  static [Symbol.hasInstance](node) { return node instanceof MiniElement && Boolean(node.closest?.('svg')); }
+}
 export const wait = ms => new Promise(resolve => { setTimeout(resolve, ms); });
 
 function memoryStorage(saved = []) {
@@ -62,7 +66,7 @@ export async function openBlankPage({ html, scripts, project = '', before = quie
     getComputedStyle: () => ({ getPropertyValue: () => '', display: 'block', visibility: 'visible' }),
     alert: text => { throw new Error(`alert: ${text}`); }, confirm: () => true,
     Event: MiniEvent, CustomEvent: MiniEvent, KeyboardEvent: MiniEvent, MouseEvent: MiniEvent, InputEvent: MiniEvent,
-    HTMLElement: MiniElement, Element: MiniElement, SVGElement: MiniElement, Node: MiniElement,
+    HTMLElement: MiniElement, Element: MiniElement, SVGElement: MiniSvgElement, Node: MiniElement,
     HTMLCanvasElement: MiniElement,
     MutationObserver: MiniMutationObserver,
     ResizeObserver: class { observe() {} disconnect() {} unobserve() {} },

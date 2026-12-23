@@ -2,6 +2,7 @@
 /** What a solved load flow shows as pictures: the loading of each cable and transformer, and the network with its voltages. */
 import { tidyNumber, withUnit } from '../../analysis/answerModel.mjs';
 import { tableAmpacity } from '../../analysis/autoSize.mjs';
+import { isPowerCable } from '../../analysis/cableGroupCount.mjs';
 import { createCableRowFinder } from '../../analysis/drawnCableSchedule.mjs';
 import { busStatusLabel, isUnsolvedBus } from '../../analysis/loadFlowBusStatus.mjs';
 import { conductorMaterialOf } from '../../utils/conductorSize.mjs';
@@ -15,6 +16,20 @@ const positive = value => { const result = Number(value); return String(value ??
 const LIMIT = 0.05;
 const REVIEW = 0.03;
 export const TABLE_BASIS = 'NEC Table 310.16 at 75 °C, no derating';
+
+/** @param {any} value */
+const placeOf = value => String(value ?? '').trim().toLowerCase();
+
+/**
+ * The cable of a feeder that is drawn as a breaker or fuse only: the one power cable of the Cable Schedule between the same two places.
+ * @param {any[]} cables @param {any} line
+ */
+function cableBetween(cables, line) {
+  const ends = [line.fromLabel, line.toLabel].map(placeOf);
+  if (ends.includes('')) return null;
+  const rows = cables.filter(row => isPowerCable(row) && [[row.from_tag ?? row.from_location, row.to_tag ?? row.to_location], [row.to_tag ?? row.to_location, row.from_tag ?? row.from_location]].some(pair => pair.every((place, index) => placeOf(place) === ends[index])));
+  return rows.length === 1 ? rows[0] : null;
+}
 
 /** @param {any} line @param {Map<string, any>} connections */
 function branchName(line, connections) {
@@ -38,8 +53,10 @@ export function branchLoadings(result, { cables = [], typed = false } = {}) {
     const name = branchName(line, connections);
     const isTransformer = kind.includes('transformer');
     const amps = number(line.amps) ?? (number(line.currentKA) !== null ? line.currentKA * 1000 : null);
-    const row = isTransformer ? null : find({}, name) || find({}, id);
-    const isCable = kind.includes('cable') || Boolean(row);
+    const own = isTransformer ? null : find({}, name) || find({}, id);
+    const isCable = kind.includes('cable') || Boolean(own);
+    const row = own || (isTransformer || isCable ? null : cableBetween(cables, line));
+    const ofCable = row && !own ? `, for ${row.tag}` : '';
     const solved = number(line.loadingPct ?? line.loading_pct);
     const base = { id, name, phase: ['A', 'B', 'C'].includes(line.phase) ? line.phase : '', isCable, amps, line };
     if (solved !== null) {
@@ -52,7 +69,7 @@ export function branchLoadings(result, { cables = [], typed = false } = {}) {
     const each = entered || table;
     if (each && amps !== null) {
       const ratingA = entered || each * sets;
-      return { ...base, loadingPct: (amps / ratingA) * 100, ratingA, basis: entered ? 'ampacity in the Cable Schedule' : TABLE_BASIS, checked: false, gap: '' };
+      return { ...base, loadingPct: (amps / ratingA) * 100, ratingA, basis: `${entered ? 'ampacity in the Cable Schedule' : TABLE_BASIS}${ofCable}`, checked: false, gap: '' };
     }
     return { ...base, loadingPct: null, ratingA: null, basis: '', checked: false, gap: isTransformer ? 'no kVA rating' : isCable ? 'no size or ampacity' : 'no ampere rating that this study can use' };
   }).sort((a, b) => (b.loadingPct ?? -1) - (a.loadingPct ?? -1));

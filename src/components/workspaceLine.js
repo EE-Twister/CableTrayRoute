@@ -6,7 +6,7 @@
  */
 import { hasNamedProjectContext, saveQuickCalculation, scratch } from '../../dataStore.mjs';
 import {
-  clearWorkingCopy, getOutOfDateTabMessage, getProjectState, getProjectStorageDiagnostics, isWorkingCopyOutOfDate,
+  clearWorkingCopy, getOutOfDateTabMessage, getProjectName, getProjectStorageDiagnostics, isWorkingCopyOutOfDate,
   readProjectSessionValue, writeProjectSessionValue
 } from '../../projectStorage.js';
 import { PROJECT_SAVE_STATE_EVENT } from '../projectSaveState.js';
@@ -73,7 +73,7 @@ let notice = '';
 function readNow() {
   const page = describePage(pageFileName());
   const isNamed = hasNamedProjectContext();
-  const projectName = normalizeActiveProjectName(getProjectState()?.name);
+  const projectName = normalizeActiveProjectName(getProjectName());
   const hidden = new Set(readProjectSessionValue(HIDDEN_KEY, []) || []);
   return {
     page,
@@ -141,9 +141,9 @@ async function leaveQuickCalculation(projectName) {
 }
 
 async function saveQuick(projectName) {
-  const { saved, conflicts } = saveQuickCalculation();
+  const { saved, conflicts, reason } = saveQuickCalculation();
   if (!saved) {
-    await showAlertModal('Not Saved', getOutOfDateTabMessage() || `This browser has no room to store it in "${projectName}". It is still on this page.`);
+    await showAlertModal('Not Saved', getOutOfDateTabMessage() || (reason && `${reason} Show the case this result belongs to, then calculate again.`) || `This browser has no room to store it in "${projectName}". It is still on this page.`);
     return;
   }
   notice = conflicts.length
@@ -204,7 +204,8 @@ function actionButton(action, on) {
 function drawLine(line, now) {
   const row = document.createElement('div');
   row.dataset.workspaceLine = line.kind;
-  row.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;margin:.5rem 0';
+  // Work of another day stands in a quiet box of its own, apart from the page of the project that is open.
+  row.style.cssText = `${line.kind === 'kept' ? 'padding:.5rem .75rem;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);font-size:.875rem;' : ''}display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;margin:.5rem 0`;
   const text = document.createElement('span');
   text.setAttribute('role', 'status');
   text.setAttribute('aria-live', 'polite');

@@ -12,7 +12,7 @@ export const EVAL_STATUS = {
 };
 
 /** What each check compares, for people. */
-export const CHECK_NAMES = Object.freeze({ aic: 'Interrupting', withstand: 'Withstand', sccr: 'SCCR', thermal: 'Cable heating' });
+export const CHECK_NAMES = Object.freeze({ aic: 'Interrupting', withstand: 'Withstand', peak: 'Peak (close and latch)', momentary: 'Momentary (asymmetrical)', sccr: 'SCCR', thermal: 'Cable heating' });
 
 /**
  * One row per check with the duty, the rating it is held against and the share of the rating that is used, the failed
@@ -24,6 +24,7 @@ export function evaluationChecks(evaluations) {
   const order = [EVAL_STATUS.FAIL, EVAL_STATUS.PASS, EVAL_STATUS.INCOMPLETE];
   const pair = {
     aic: result => [result.dutyKA ?? result.faultKA, result.ratingKA], withstand: result => [result.faultKA, result.adjustedRatingKA],
+    peak: result => [result.faultKA, result.ratingKA], momentary: result => [result.faultKA, result.ratingKA],
     sccr: result => [result.faultKA, result.sccrKA], thermal: result => [result.minMm2, result.actualMm2],
   };
   return (evaluations ?? []).flatMap(entry => Object.entries(entry.checks).filter(([, result]) => result).map(([check, result]) => {
@@ -44,6 +45,8 @@ function _checkReason(checkName, result) {
     if (result.voltageGap)                                   return '';
     // The note says why: the X/R or the voltage is outside what the rating covers.
     if (checkName === 'aic')                                 return '';
+    if (checkName === 'peak' && result.ratingKA == null)     return 'Peak rating not entered.';
+    if (checkName === 'peak' || checkName === 'momentary')   return result.xrUnknown ? '' : 'Short-circuit study not run.';
     if (result.durationMissing)                              return 'Withstand duration (cycles) not entered.';
     if (checkName === 'withstand' && result.ratingKA == null) return 'Withstand rating not entered.';
     if (checkName === 'sccr' && result.sccrKA == null)       return 'SCCR not specified.';
@@ -59,6 +62,10 @@ function _checkReason(checkName, result) {
         : `Fault ${result.faultKA} kA exceeds device rating ${result.ratingKA} kA.`;
     if (checkName === 'withstand')
       return `Fault ${result.faultKA} kA exceeds adjusted withstand ${result.adjustedRatingKA} kA.`;
+    if (checkName === 'peak')
+      return `Fault peak ${result.faultKA} kA exceeds peak rating ${result.ratingKA} kA.`;
+    if (checkName === 'momentary')
+      return `Fault ${result.faultKA} kA rms asymmetrical exceeds momentary rating ${result.ratingKA} kA.`;
     if (checkName === 'sccr')
       return `Fault ${result.faultKA} kA exceeds SCCR ${result.sccrKA} kA.`;
     if (checkName === 'thermal')

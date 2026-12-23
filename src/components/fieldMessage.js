@@ -53,6 +53,8 @@ export function showFieldMessage(control, text, { focus = false } = {}) {
   message.className = 'field-message';
   message.setAttribute('role', 'alert');
   message.textContent = text;
+  // A calculation writes its limits in base units, and the page shows the box in the chosen ones.
+  if (control.dataset.baseUnit) message.dataset.unitsText = control.dataset.baseUnit;
   const label = control.closest('label');
   (label?.contains(control) ? label : control).insertAdjacentElement('afterend', message);
   control.dataset.fieldMessage = message.id;

@@ -18,7 +18,7 @@ import {
 import { showAlertModal } from '../components/modal.js';
 import { showFieldMessage } from '../components/fieldMessage.js';
 import { renderAnswer } from '../components/answerStrip.mjs';
-import { renderRouteAge } from '../savedRoutes.js';
+import { getLatestRouteResults, renderRouteAge } from '../savedRoutes.js';
 import { EXAMPLE_TRAYS, describeSpools, keepSettings, reelLengths, settingsText, showSavedSettings, typedRun } from '../spool-sheets/parts.js';
 
 const SVG_WIDTH = 860;
@@ -283,7 +283,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   generateBtn.addEventListener('click', () => {
-    // A setting changed just now may still be waiting for its preview refresh, which would also clear these sheets.
+    // A value typed just before the press counts, and its delayed preview must not clear the sheets again.
     clearTimeout(previewTimer);
     const model = buildCurrentPreviewModel();
     if (!model.hasTrayData) {
@@ -385,7 +385,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function buildCurrentPreviewModel() {
     const options = readOptions();
-    return buildSpoolSheetVisualModel(shownTrays(), showsTriedTrays() ? [] : getCables(), options);
+    const raceways = { trays: getTrays(), conduits: getConduits(), ductbanks: getDuctbanks() };
+    return buildSpoolSheetVisualModel(shownTrays(), showsTriedTrays() ? [] : getCables(), { ...options, raceways });
   }
 
   function schedulePreviewUpdate({ markOutputPending = false } = {}) {
@@ -440,7 +441,7 @@ document.addEventListener('DOMContentLoaded', () => {
       conduits: getConduits(),
       ductbanks: getDuctbanks(),
       studies: getStudies(),
-      routeResults: getItem('latestRouteResults', null),
+      routeResults: getLatestRouteResults(),
       reportSnapshots: getReportSnapshots(),
       lifecyclePackages: getLifecyclePackages(),
     });
@@ -802,7 +803,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const change = delta ? delta[metric.key] : 0;
       const deltaHtml = committedSummary && change
         ? `<span class="spool-kpi-delta ${change > 0 ? 'is-positive' : 'is-negative'}">${change > 0 ? '+' : ''}${formatNumber(change)}${metric.suffix || ''}</span>`
-        : `<span class="spool-kpi-delta is-muted">${committedSummary ? 'no change' : 'preview'}</span>`;
+        : committedSummary ? '<span class="spool-kpi-delta is-muted">no change</span>' : '';
       return `
         <article class="spool-kpi">
           <span class="spool-kpi-label">${esc(metric.label)}</span>
@@ -821,9 +822,9 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>`;
     }
 
-    const warnings = model.warnings.length
+    const warnings = `${model.warnings.length
       ? `<ul class="spool-warning-list">${model.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul>`
-      : '';
+      : ''}${(model.notes || []).map(note => `<p class="field-hint">${esc(note)}</p>`).join('')}`;
 
     if (!committedSummary) {
       const changed = previewDelta && Object.values(previewDelta).some(value => Math.abs(Number(value) || 0) > 0.001);
@@ -887,11 +888,7 @@ document.addEventListener('DOMContentLoaded', () => {
       </li>`).join('');
     return `
       <section class="spool-constraint-card ${statusClass}" aria-label="Spool fabrication constraints">
-        <div>
-          <strong>${esc(statusText)}</strong>
-          <span>${esc(formatNumber(model.options.maxShippingLengthFt))} ft shipping target / ${esc(formatNumber(model.options.maxHandlingWeightLb))} lb handling target</span>
-        </div>
-        ${items ? `<ul>${items}</ul>` : ''}
+        ${items ? `<details><summary><strong>${esc(statusText)}</strong> <span>Show each one</span></summary><ul>${items}</ul></details>` : `<strong>${esc(statusText)}</strong>`}
       </section>`;
   }
 
@@ -1675,15 +1672,21 @@ function renderSpoolSvg(model, selectedSpoolId) {
   }
 
   const bounds = expandBounds(model.bounds);
-  const projector = createProjector(bounds, SVG_WIDTH, SVG_HEIGHT);
-  const cells = model.gridCells.slice(0, 80).map(cell => renderGridCell(cell, projector, bounds.minZ, selectedSpoolId)).join('');
+  const shownCells = model.gridCells.slice(0, 80);
+  // Fitted to what is drawn, not to a box around it, which left the trays small in one corner.
+  const projector = createProjector([
+    ...model.segments.flatMap(segment => [segment.start, segment.end]),
+    ...shownCells.flatMap(cell => [cell.x0, cell.x1].flatMap(xFt => [cell.y0, cell.y1].map(yFt => ({ xFt, yFt, zFt: bounds.minZ })))),
+  ], SVG_WIDTH, SVG_HEIGHT);
+  const cells = shownCells.map(cell => renderGridCell(cell, projector, bounds.minZ, selectedSpoolId)).join('');
   const sortedSegments = [...model.segments].sort((a, b) => {
     if (a.spoolId === selectedSpoolId && b.spoolId !== selectedSpoolId) return 1;
     if (b.spoolId === selectedSpoolId && a.spoolId !== selectedSpoolId) return -1;
     return a.colorIndex - b.colorIndex || a.trayId.localeCompare(b.trayId);
   });
   const segments = sortedSegments.map(segment => renderSpoolSegment(segment, projector, selectedSpoolId)).join('');
-  const markers = model.markers.map(marker => renderSpoolMarker(marker, projector, selectedSpoolId)).join('');
+  const labels = [];
+  const markers = model.markers.map(marker => renderSpoolMarker(marker, projector, selectedSpoolId, labels)).join('');
   const legend = renderElevationLegend(model, selectedSpoolId);
 
   return `
@@ -1732,13 +1735,19 @@ function renderSpoolSegment(segment, projector, selectedSpoolId) {
     </g>`;
 }
 
-function renderSpoolMarker(marker, projector, selectedSpoolId) {
+function renderSpoolMarker(marker, projector, selectedSpoolId, labels = []) {
   const point = projector.project(marker.point);
+  const width = String(marker.label).length * 7;
+  const x = point.x + 10;
+  // One name never lies on another: it moves down a line until its place is free.
+  let y = point.y - 8;
+  while (labels.some(other => Math.abs(other.y - y) < 14 && x < other.x + other.width && other.x < x + width)) y += 14;
+  labels.push({ x, y, width });
   const isSelected = marker.spoolId === selectedSpoolId;
   return `
     <g class="spool-visual-marker ${isSelected ? 'is-selected' : ''}" data-spool-id="${attr(marker.spoolId)}" tabindex="0" role="button" aria-label="${attr(marker.label)}">
       <circle class="spool-fill-${marker.colorIndex}" cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="${isSelected ? 7 : 5}"></circle>
-      <text x="${(point.x + 10).toFixed(1)}" y="${(point.y - 8).toFixed(1)}">${esc(marker.label)}</text>
+      <text x="${x.toFixed(1)}" y="${y.toFixed(1)}">${esc(marker.label)}</text>
     </g>`;
 }
 
@@ -1800,17 +1809,8 @@ function rawProject(point) {
   };
 }
 
-function createProjector(bounds, width, height) {
-  const corners = [
-    { xFt: bounds.minX, yFt: bounds.minY, zFt: bounds.minZ },
-    { xFt: bounds.maxX, yFt: bounds.minY, zFt: bounds.minZ },
-    { xFt: bounds.maxX, yFt: bounds.maxY, zFt: bounds.minZ },
-    { xFt: bounds.minX, yFt: bounds.maxY, zFt: bounds.minZ },
-    { xFt: bounds.minX, yFt: bounds.minY, zFt: bounds.maxZ },
-    { xFt: bounds.maxX, yFt: bounds.minY, zFt: bounds.maxZ },
-    { xFt: bounds.maxX, yFt: bounds.maxY, zFt: bounds.maxZ },
-    { xFt: bounds.minX, yFt: bounds.maxY, zFt: bounds.maxZ },
-  ].map(rawProject);
+function createProjector(points, width, height) {
+  const corners = points.map(rawProject);
   const projectedBounds = corners.reduce((acc, point) => ({
     minX: Math.min(acc.minX, point.x),
     maxX: Math.max(acc.maxX, point.x),

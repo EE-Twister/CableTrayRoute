@@ -276,7 +276,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     resultsDiv.innerHTML = `
       <div id="inscoord-answer"></div>
-      <section class="results-panel" aria-labelledby="results-heading">
+      <section class="results-panel" aria-labelledby="results-heading" data-no-auto-summary>
         <h2 id="results-heading">The numbers</h2>
         <div class="table-scroll-x">
           <table class="data-table" aria-label="Insulation checks">

@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 const text = element => element.textContent.replace(/\s+/g, ' ').trim();
 const open = async options => (await import('./helpers/blankPage.mjs')).openBlankPage(options);
 const isShown = element => { for (let at = element; at; at = at.parentElement) if (at.hidden || at.classList?.contains('quick-view-hidden')) return false; return true; };
+const byId = (page, id) => page.byId(id);
 const press = async (page, host, action) => { page.byId(host).querySelector(`[data-quick-do="${action}"]`).click(); await page.wait(30); };
 
 const cases = {
@@ -36,6 +37,12 @@ const cases = {
     await page.wait(200);
     assert.equal(byId('vd-length-2').getAttribute('aria-invalid'), 'true');
     assert.match(text(byId('vd-messages')), /^Row 2: No length, so it isn’t checked\.$/i);
+    const line = byId('vd-messages').firstElementChild;
+    page.type('vd-est_load-1', '321');
+    await page.wait(200);
+    page.type('vd-est_load-1', '320');
+    await page.wait(200);
+    assert.equal(byId('vd-messages').firstElementChild, line, 'the same message isn’t written, and read aloud, again');
     page.type('vd-length-2', '250');
     await page.wait(200);
     assert.equal(text(byId('vd-messages')), '');
@@ -61,6 +68,14 @@ const cases = {
     assert.deepEqual(store.getCables().map(cable => [cable.tag, cable.length, cable.conductor_size]), [['FDR-1', 300, '500 kcmil'], ['BR-1', 400, '#6 AWG']]);
     assert.match(text(byId('typed-cables-message')), /2 cables added to the Cable Schedule/);
     assert.deepEqual(page.problems, []);
+  },
+
+  async rowNames() {
+    const page = await open({ html: 'voltagedropstudy.html', scripts: ['src/voltagedropstudy.js'] });
+    byId(page, 'typed-cables').querySelectorAll('[data-quick-do="remove"]')[0].click();
+    const names = byId(page, 'typed-cables').querySelectorAll('[data-quick-do="remove"]').map(button => button.getAttribute('aria-label'));
+    assert.deepEqual(names, ['Remove row 1', 'Remove row 2'], 'the rows below a removed one move up, as in the messages');
+    assert.equal(byId(page, 'vd-length-2').getAttribute('aria-label'), 'Length, row 1');
   },
 
   async typedPull() {
@@ -211,6 +226,7 @@ const inOwnProcess = name => new Promise((resolve, reject) => {
   child.on('exit', code => (code === 0 ? resolve() : reject(new Error(output || `exit ${code}`))));
 });
 it('voltage drop of typed cables', () => inOwnProcess('voltageDrop'));
+it('names of the typed rows', () => inOwnProcess('rowNames'));
 it('tension of one typed pull', () => inOwnProcess('typedPull'));
 it('pulls of a project against their limits', () => inOwnProcess('projectPulls'));
 it('price of typed quantities', () => inOwnProcess('typedCost'));

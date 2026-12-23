@@ -5,6 +5,8 @@ import { describe, it } from 'node:test';
 import { evaluateOperatingTime } from '../analysis/tccAutoCoord.mjs';
 import { scaleCurve } from '../analysis/tccUtils.js';
 import { deviceHasCurveData } from '../analysis/tcc/deviceCurveData.mjs';
+import { drawnPoints, ratedEnd } from '../analysis/tcc/curveEnd.mjs';
+import { devicesWithoutCurve, withoutCurveText } from '../analysis/tcc/projectDevices.mjs';
 import { deviceQuickFilters, searchDevices, startingDevices } from '../analysis/tcc/deviceFilters.mjs';
 import { describeFaultLine, faultLineReading, loadToSource } from '../analysis/tcc/faultLineModel.mjs';
 import { currentAfterKey, drawFaultLine } from '../analysis/tcc/faultLineChart.mjs';
@@ -252,4 +254,28 @@ describe('the device picker', () => {
 describe('the TCC page', () => {
   it('works for library devices and a typed fault current with no project', () => inOwnProcess('alone'));
   it('starts from the project and leaves the One-Line alone until settings are applied', () => inOwnProcess('project'));
+});
+
+describe('the end of a curve and the devices without one', () => {
+  it('stops the 160 A breaker at its interrupting rating, and says so', () => {
+    const device = JSON.parse(fs.readFileSync(fromRoot('data/protectiveDevices.json'), 'utf8')).find(item => item.id === 'abb_tmax_160');
+    const scaled = scaleCurve(device, {});
+    assert.ok(scaled.curve.at(-1).time < 0.001, 'the calculation keeps its closing point');
+    const drawn = drawnPoints(scaled.curve);
+    assert.equal(drawn.length, scaled.curve.length - 1);
+    assert.equal(drawn.at(-1).current, 65000);
+    assert.deepEqual([ratedEnd(scaled, 65).current, ratedEnd(scaled, 65).text], [65000, '65 kA interrupting rating']);
+    assert.equal(ratedEnd(scaled, 100), null);
+    // The step into the instantaneous part is no closing fall.
+    const step = [{ current: 160, time: 100 }, { current: 800, time: 0.2 }, { current: 800, time: 0.05 }];
+    assert.equal(drawnPoints(step), step);
+  });
+
+  it('names the project devices that can’t be plotted yet', () => {
+    const records = [{ component: { id: 'a', type: 'fuse', label: 'FDR-MCC-101' } }, { component: { id: 'b', type: 'bus', label: 'MCC-101' } }, { component: { id: 'c', type: 'breaker', label: 'CB-1', tccId: 'x' } }];
+    const names = devicesWithoutCurve(records, item => ['fuse', 'breaker'].includes(item.type), item => Boolean(item.tccId), item => item.label);
+    assert.deepEqual(names, ['FDR-MCC-101']);
+    assert.match(withoutCurveText(names), /^1 device on the One-Line has no curve yet: FDR-MCC-101\./);
+    assert.equal(withoutCurveText([]), '');
+  });
 });

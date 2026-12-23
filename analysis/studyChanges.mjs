@@ -9,7 +9,8 @@
  * Only describeStudyChanges() is meant for pages: describeStudyChanges(getStudyAssessment('shortCircuit')).
  */
 
-import { PART_NAMES, describeInputField, isLinkField, isWorkedOutField } from './studyInputFields.mjs';
+import { addToGroup } from '../utils/addToGroup.mjs';
+import { PART_NAMES, describeInputField, isLinkField } from './studyInputFields.mjs';
 import { listInputChanges } from './studyInputRecord.mjs';
 import { studyName } from './studyNames.mjs';
 
@@ -29,11 +30,16 @@ function listNames(names, limit = 3) {
   return shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}` : shown.join('');
 }
 
+const shownNumber = (/** @type {number} */ value) => String(Number(value.toPrecision(7)));
+
+/** The fields that hold a record's own name. On another record, such as a cable, a conduit's name says where it lies. @type {Record<string, string[]>} */
+const OWN_NAME = { trays: ['tray_id'], conduits: ['conduit_id'] };
+
 /** @param {FieldValue} value */
 function shownValue(value) {
   if (typeof value === 'boolean') return value ? 'yes' : 'no';
-  if (typeof value === 'number') return String(Number(value.toPrecision(7)));
-  const words = (Array.isArray(value) ? value.map(item => (typeof item === 'object' ? '…' : String(item))).join(', ') : String(value)).trim();
+  if (typeof value === 'number') return shownNumber(value);
+  const words = (Array.isArray(value) ? value.filter(item => item !== null && item !== '').map(item => (item !== null && typeof item === 'object' ? '…' : typeof item === 'number' ? shownNumber(item) : String(item))).join(', ') : String(value)).trim();
   return words.length > 60 ? `${words.slice(0, 57)}...` : words;
 }
 
@@ -52,7 +58,7 @@ function valueSentence(subject, before, after, unit) {
 }
 
 /** Fields that follow from another one: told only when nothing else changed on the same row. @param {string} field */
-const isFollower = field => isWorkedOutField(field) || isLinkField(field) || /(^|\.)(impedance\.|manual_length$|impedance_entered_for$|line_on_drawing$)/.test(field);
+const isFollower = field => isLinkField(field) || /(^|\.)(impedance\.|manual_length$|impedance_entered_for$|line_on_drawing$)/.test(field);
 
 /** @param {string} name */
 const capital = name => (name.startsWith('the ') ? `T${name.slice(1)}` : name);
@@ -84,11 +90,30 @@ function nameChange(change) {
   if (isLinkField(field)) return named(`${capital(name)} is linked to another schedule row.`, 'link');
   if (field.endsWith('manual_length')) return named(`${capital(name)} length is ${after ? 'typed now, not taken from the drawing' : 'taken from the drawing now, not typed'}.`, 'length');
   if (field === 'line_on_drawing') return named(`${capital(name)} ${after ? 'has a drawn line now' : 'has no drawn line now'}, which decides how its length is read.`, 'drawn line');
-  if (['tag', 'ref', 'name', 'cable.tag', 'tray_id', 'conduit_id'].includes(field) && before !== null && after !== null) {
+  if (['tag', 'ref', 'name', 'cable.tag', ...(OWN_NAME[change.part] || [])].includes(field) && before !== null && after !== null) {
     return named(`${shownValue(before)} is now called ${shownValue(after)}.`, 'name');
   }
   return named(valueSentence(`${capital(name)} ${label}`, before, after, unit), label, unit);
 }
+
+/** What a cable is and carries decides most results, so a change to it is told first. */
+const CABLE_FIRST = /^(?:cable\.)?(conductor_size|size|length|length_ft|length_m|manual_length|est_load|current|voltage|operating_voltage|cable_rating|conductor_material|conductors|parallel_count|phases|power_factor)$/;
+/** The same for a load, a source or a piece of equipment. */
+const RATING = /(^|[._])(kw|kva|mva|hp|watts|power|voltage|volts\w*|amps|current|busrating|percent_z|z_percent|xr_ratio|efficiency|demandfactor|loadfactor|powerfactor|quantity)$/i;
+/** Where something is listed or what it is called. */
+const LISTING = /(^|[._])(panelId|panel_id|circuit|circuit_number|label|description|service_description|name|manufacturer|model)$/;
+
+/** The place of a change in the list: the lower, the earlier. @param {NamedChange} named */
+function rank({ change }) {
+  if (change.kind !== 'field') return change.kind === 'order' ? 3 : 1;
+  if (isFollower(change.field) && !change.field.endsWith('manual_length')) return 3;
+  if ((change.part === 'cables' || change.field.startsWith('cable.')) && CABLE_FIRST.test(change.field)) return 0;
+  if (RATING.test(change.field)) return 1;
+  return LISTING.test(change.field) ? 3 : 2;
+}
+
+/** The panel that a load was put on, or null for another change. @param {NamedChange} named */
+const placedOn = ({ change }) => (change.kind === 'field' && change.part === 'loads' && change.field === 'panelId' && change.before === null ? shownValue(/** @type {FieldValue} */ (change.after)) : null);
 
 /** `conduits.C1.` belongs to the list `conduits`. @param {string} item */
 const listOf = item => item.replace(/[^.]*\.$/, '');
@@ -126,12 +151,15 @@ function tellOnce(changes) {
 function groupSentences(named) {
   /** @type {Map<string, NamedChange[]>} */
   const groups = new Map();
-  named.forEach(item => {
-    const key = item.name ? `${item.where}\u0001${item.change.kind}\u0001${item.label}` : `\u0001${item.text}`;
-    groups.set(key, [...(groups.get(key) || []), item]);
+  [...named].sort((a, b) => rank(a) - rank(b)).forEach(item => {
+    const panel = placedOn(item);
+    const key = panel !== null ? `\u0001on ${panel}` : item.name ? `${item.where}\u0001${item.change.kind}\u0001${item.label}` : `\u0001${item.text}`;
+    addToGroup(groups, key, item);
   });
   return [...groups.values()].flatMap(items => {
     const names = [...new Set(items.map(item => item.name))];
+    const panel = placedOn(items[0]);
+    if (panel !== null) return [names.length > 1 ? `${names.length} loads were placed on ${panel}: ${listNames(names)}.` : `${names[0]} was placed on ${panel}.`];
     if (names.length < GROUP_FROM) return items.map(item => item.text);
     const { change, where, label } = items[0];
     const many = `${names.length} ${PART_NAMES[change.part].many}`;
@@ -202,8 +230,11 @@ export function namedSettingChanges(studyKey, saved, current) {
  */
 export function changedDependencies(saved, current) {
   if (!Array.isArray(saved) || !Array.isArray(current) || saved.some(entry => !entry?.studyKey || !entry.resultHash)) return null;
-  const now = new Map(current.map(entry => [entry?.studyKey, entry?.resultHash]));
-  return saved.filter(entry => now.get(entry.studyKey) !== entry.resultHash).map(entry => ({ studyKey: entry.studyKey, gone: !now.get(entry.studyKey) }));
+  const now = new Map(current.map(entry => [entry?.studyKey, entry]));
+  return saved.filter(entry => {
+    const other = now.get(entry.studyKey);
+    return entry.valueHash && other?.valueHash ? entry.valueHash !== other.valueHash : entry.resultHash !== other?.resultHash;
+  }).map(entry => ({ studyKey: entry.studyKey, gone: !now.get(entry.studyKey)?.resultHash }));
 }
 
 /**

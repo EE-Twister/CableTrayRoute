@@ -7,6 +7,7 @@
  * A value a result does not hold is left out, never guessed. A pass or fail is
  * repeated only when the study itself worked it out.
  */
+import { sdcName } from './seismicBracing.mjs';
 
 /** @typedef {{label: string, value: number|string, unit?: string, warn?: boolean}} KeyResult */
 
@@ -82,7 +83,7 @@ const READERS = {
   sustainabilityFootprint: r => [number('Total footprint', r._result?.totalTonnes, 't CO₂e'), number('Materials', r._result?.embodied?.totalKg, 'kg CO₂e'), number('Project life', r._result?.projectLifeYears, 'years')],
   transientStability: r => [verdict('Rotor', r.simulation?.stable, 'Stable', 'Unstable'), number('Largest rotor angle', r.simulation?.deltaMax_deg, '°'), number('Clearing time', r.inputs?.t_clear, 's'), number('Critical clearing time', r.cct?.cct_s, 's')],
   windLoad: r => [number('Sideways wind load', highest(r, 'windForce_per_ft'), 'lb/ft')],
-  seismicBracing: r => [number('Sideways earthquake load', highest(r, 'lateralForce'), 'lb/ft'), words('Seismic design category', r.sdc)],
+  seismicBracing: r => [number('Sideways earthquake load', highest(r, 'lateralForce'), 'lb/ft'), words('Seismic design category', r.sdc && sdcName(r.sdc))],
   supportSpan: r => [number('Longest span', lowest(r, 'maxSpan'), 'ft'), number('Share of the rating', percentOf(highest(r, 'utilizationRatio')), '%')],
   structuralCombinations: r => [number('Largest load', r.governingResultant?.demand_lbs_ft ?? highest(r, 'resultant_lbs_ft'), 'lb/ft'), number('Share of the capacity', percentOf(r.capacityCheck ? Math.max(...[r.capacityCheck.verticalUtilization, r.capacityCheck.lateralUtilization].filter(isNumber)) : highest(r, 'utilization')), '%')],
   voltageFlicker: r => [number('Worst short-term flicker (Pst)', r.worstPst), number('Long-term flicker (Plt)', r.plt), number('Load steps', r.loadStepResults?.length)],

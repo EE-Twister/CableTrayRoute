@@ -43,7 +43,10 @@ describe('a typed pull', () => {
 
   it('says what is missing by its field and row', () => {
     const wrong = typedPullProblems({ ...input, weight: null, count: 1.5, diameter: 5 }, [{ row: 2, length: 10, rise: 20 }, { row: 3, length: null, bendDeg: 200 }]);
-    assert.deepEqual(wrong.map(item => [item.field, item.row]), [['weight', undefined], ['count', undefined], ['conduitId', undefined], ['rise', 2], ['bendDeg', 3]]);
+    assert.deepEqual(wrong.map(item => [item.field, item.row]), [['weight', undefined], ['count', undefined], ['conduitId', undefined], ['rise', 2], ['length', 3], ['bendDeg', 3]]);
+    // A blank run before a bend was taken as 0 ft: 41 lbf instead of 136 lbf, and a pass.
+    assert.deepEqual(typedPullProblems(input, [{ row: 1, length: null, bendDeg: 90 }, { row: 2, length: 50 }]).map(item => [item.field, item.row]), [['length', 1]]);
+    assert.deepEqual(typedPullProblems(input, [{ row: 1, length: 0, bendDeg: 90 }, { row: 2, length: 50 }]), []);
     assert.deepEqual(typedPullProblems(input, runs), []);
   });
 
@@ -93,6 +96,13 @@ describe('the pulls of a project', () => {
     const rows = pullBarRows(pulls);
     assert.match(rows.find(row => row.status === 'fail').label, /MCC-1 to P-1/);
     assert.equal(rows.filter(row => row.missing).length, 2);
+  });
+  it('is near the limit from 80%, as on the other pages', () => {
+    // 400 ft x 1 lb/ft x 0.35 = 140 lbf: 88% of 160 lbf, 70% of 200 lbf.
+    const at = allowableTension => buildPullTable([route('B', 400, { allowableTension, allowableSidewallPressure: 500 })], cables.map(cable => ({ ...cable, max_tension: undefined }))).pulls
+      .map(pull => ({ ...pull, allowable_tension_lbs: allowableTension, allowable_sidewall_pressure: 500, max_tension_lbs: 140, tension_status: 'pass', sidewall_status: 'pass' }));
+    assert.deepEqual([describePulls(at(160)).status, pullBarRows(at(160))[0].status], ['warn', 'warn']);
+    assert.deepEqual([describePulls(at(200)).status, pullBarRows(at(200))[0].status], ['pass', 'pass']);
   });
   it('keeps a weight that was estimated apart', () => {
     const { pulls } = buildPullTable([route('C', 50)], [{ tag: 'C', weight_lb_ft: 1.2, weight_basis: 'estimate' }]);

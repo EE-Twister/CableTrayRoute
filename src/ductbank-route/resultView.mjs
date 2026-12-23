@@ -4,6 +4,7 @@ import { checkDuctCables, describeDuctbank, overReason, usedText } from '../../a
 import { renderAnswer } from '../components/answerStrip.mjs';
 import { barChartHtml } from '../components/resultViz.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
+import { loadSourceNote } from './cableLoads.mjs';
 import { scheduleDifferences } from './scheduleChanges.mjs';
 import { drawingTemperature } from './unitDisplay.mjs';
 
@@ -11,16 +12,19 @@ const BARS = 10;
 const inDrawing = celsius => drawingTemperature(celsius * 9 / 5 + 32, 0);
 const amps = value => (value === null ? 'Not checked' : `${Math.round(value)} A`);
 
-const barsHtml = cables => barChartHtml(cables.map(cable => ({
+/** A cable under its limit in the quick estimate has not passed yet: the heat of the others can still take it over. */
+const resultWords = (cable, withHeat) => (cable.share === null ? 'Not checked' : cable.over ? 'Over' : withHeat ? 'Pass' : 'Estimate');
+
+const barsHtml = (cables, withHeat) => barChartHtml(cables.map(cable => ({
   label: cable.conduit ? `${cable.tag} in ${cable.conduit}` : cable.tag, value: cable.share === null ? null : Math.min(cable.share, 2) * 100, missing: cable.share === null, limit: 100,
-  status: cable.over ? 'fail' : 'pass', badgeLabel: cable.share === null ? 'Not checked' : cable.over ? 'Over' : 'Pass',
+  status: cable.over ? 'fail' : withHeat ? 'pass' : 'info', badgeLabel: resultWords(cable, withHeat),
   valueLabel: cable.share === null ? '' : `${amps(cable.load)} of ${amps(cable.allowed)}, ${usedText(cable)}`,
 })), { max: 120, sort: 'none', ariaLabel: 'Load of each cable against what it may carry, tightest first' });
 
 /** @param {any[]} cables checked cables, tightest first @param {any[]} details one entry of ampacityDetails() for each tag */
-function tableHtml(cables, details, number) {
+function tableHtml(cables, details, number, withHeat) {
   const rows = cables.map(cable => `<tr class="${cable.over ? 'over-limit-row' : ''}"><td>${escapeHtml(cable.tag)}</td><td>${escapeHtml(cable.conduit || '')}</td><td>${amps(cable.load)}</td><td>${amps(cable.allowed)}</td>`
-    + `<td>${cable.allowed === null ? '' : amps(cable.allowed - cable.load)}</td><td>${cable.allowed === null ? 'Not checked' : cable.over ? 'Over' : 'Pass'}</td><td>${amps(cable.screening ?? null)}</td><td>${cable.finite === null ? 'Press Thermal' : amps(cable.finite)}</td></tr>`).join('');
+    + `<td>${cable.allowed === null ? '' : amps(cable.allowed - cable.load)}</td><td>${cable.allowed === null ? 'Not checked' : resultWords(cable, withHeat)}</td><td>${amps(cable.screening ?? null)}</td><td>${cable.finite === null ? 'Press Thermal' : amps(cable.finite)}</td></tr>`).join('');
   const terms = cables.map(cable => { const d = details.get(cable) || {}; return `<tr><td>${escapeHtml(cable.tag)}</td><td>${number(d.Rdc, 6)}</td><td>${number(d.Yc, 3)}</td><td>${number(d.deltaTd, 2)}</td><td>${number(d.Rcond, 3)}</td><td>${number(d.Rins, 3)}</td><td>${number(d.Rduct, 3)}</td><td>${number(d.Rsoil, 3)}</td><td>${number(d.Rca, 3)}</td><td>${number(d.rating, 0)}</td><td>${number(d.conductorFactor, 0)}</td></tr>`; }).join('');
   return `<div class="ampacity-container"><table class="db-table ampacity-table"><thead><tr><th>Cable</th><th>Conduit</th><th>Load</th><th>Allowed</th><th>Margin</th><th>Result</th><th>Quick estimate</th><th>With heat of the bank</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="field-hint">Allowed is the lower of the two estimates.</p>
@@ -42,15 +46,15 @@ export function showDuctbankResult(cables, terms, number, warning = '') {
   const checked = checkDuctCables(cables);
   const details = new Map(checked.map(cable => [cable, terms.get(cable.tag)]));
   const withHeat = cables.some(cable => cable.finite !== null);
-  const described = describeDuctbank(checked, { withHeat, assumed: assumed(), temperature: inDrawing });
+  const described = describeDuctbank(checked, { withHeat, assumed: assumed(), loadNote: loadSourceNote(checked), temperature: inDrawing });
   if (answer) {
     answer.innerHTML = described ? '<div></div><div class="ductbank-bars"></div>' : '';
     if (described) {
       renderAnswer(answer.firstElementChild, buildAnswer(described));
-      answer.lastElementChild.innerHTML = `<h3 class="study-chart__title">Load against what each cable may carry</h3>${barsHtml(checked.slice(0, BARS))}${checked.length > BARS ? `<details><summary>Show the other ${checked.length - BARS} cables</summary>${barsHtml(checked.slice(BARS))}</details>` : ''}`;
+      answer.lastElementChild.innerHTML = `<h3 class="study-chart__title">Load against what each cable may carry</h3>${barsHtml(checked.slice(0, BARS), withHeat)}${checked.length > BARS ? `<details><summary>Show the other ${checked.length - BARS} cables</summary>${barsHtml(checked.slice(BARS), withHeat)}</details>` : ''}`;
     }
   }
-  report.innerHTML = (warning ? `<div class="message warning">${escapeHtml(warning)}</div>` : '') + (checked.length ? tableHtml(checked, details, number) : '<div class="message warning">No cables found.</div>');
+  report.innerHTML = (warning ? `<div class="message warning">${escapeHtml(warning)}</div>` : '') + (checked.length ? tableHtml(checked, details, number, withHeat) : '<div class="message warning">No cables found.</div>');
   return new Map(checked.map(cable => [cable.tag, cable]));
 }
 

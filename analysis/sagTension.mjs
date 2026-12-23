@@ -259,7 +259,7 @@ function rangeTemps(min, max, step) {
   const out = [];
   if (!Number.isFinite(min) || !Number.isFinite(max)) throw new Error('Stringing temperature range must be numeric.');
   const s = step > 0 ? step : 10;
-  if ((max - min) / s > 500) throw new Error('Stringing temperature range has too many rows; increase the step.');
+  if ((max - min) / s > 500) throw new Error('The stringing table would have more than 500 rows. Enter a larger step.');
   for (let t = min; t <= max + 1e-9; t += s) out.push(Math.round(t * 100) / 100);
   if (out.length === 0) out.push(min);
   return out;

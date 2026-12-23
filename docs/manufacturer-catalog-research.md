@@ -15,6 +15,10 @@ approves it.
 | `KRA-SDO-12` | Aluminum side-rail drop-out for 12 in KwikRail tray; 9.459 in wide, 1 in high, 12 in long, 0.927 lb. The manufacturer page lists certifications as not applicable. | [Eaton product page](https://www.eaton.com/us/en-us/skuPage.KRA-SDO-12.html) |
 | `KR4A-END-12` | Aluminum blind end for 12 in KRA4A/KRB4A tray; 14.194 in wide, 4 in high, 12 in long, 1.391 lb. The manufacturer page lists certifications as not applicable. | [Eaton product page](https://www.eaton.com/us/en-us/skuPage.KR4A-END-12.html) |
 
+The maker's pages list the length of a part as its depth. In the catalog `dimensions.widthIn` and `dimensions.depthIn` are the
+nominal size of the tray the part belongs to, so that a part is found for its tray. The part's own size is in
+`productWidthIn`, `productHeightIn` and `productLengthIn`.
+
 No list price, owner approval, BIM family download, or EPD claim is inferred
 from these pages. Those remain project-specific evidence requirements.
 
