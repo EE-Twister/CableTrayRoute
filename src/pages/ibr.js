@@ -1,15 +1,97 @@
-import { showModal } from '../components/modal.js';
-import {
-  pvArrayOutput,
-  ibrPQCapability,
-  ibrFaultContribution,
-  bessDispatch,
-  BESS_MODES,
-} from '../../analysis/ibrModeling.mjs';
-import { captureStudyRunContext, getStudies, getStudyProvenance } from '../../dataStore.mjs';
-import { saveShownStudy } from '../saveShownStudy.mjs';
+import { bessDispatch, ibrFaultContribution, ibrPQCapability, pvArrayOutput } from '../../analysis/ibrModeling.mjs';
 import { fingerprintStudyValue } from '../../analysis/studyLifecycle.mjs';
+import { captureStudyRunContext, getStudies, getStudyProvenance } from '../../dataStore.mjs';
+import { mountChart } from '../components/chartKit.mjs';
+import { showInputError } from '../components/fieldMessage.js';
+import { needNumber, reportProblems } from '../components/numberFields.js';
+import { mountProjectPicker } from '../components/projectPicker.js';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
+import { linkFieldsToProject } from '../components/valueSourceTag.js';
+import { escapeHtml } from '../htmlUtils.mjs';
+import { arrayModel, batteryModel, voltVarModel } from '../quality/ibrCharts.mjs';
+import { inverterFields, inverterOptions, RATING_FIELDS } from '../quality/ibrProject.mjs';
+import { goToField, showStudyAnswer } from '../quality/studyAnswer.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
+
+const byId = id => document.getElementById(id);
+const fmt = (value, digits = 2) => (Number.isFinite(value) ? value.toFixed(digits) : '–');
+// 0.9675 back to the 96.75 that was typed. Rounded to 96.8, the saved result would read as run on other inputs.
+const asPercent = fraction => Number((fraction * 100).toPrecision(12));
+const above = (id, problems, text) => needNumber(id, problems, text, value => value > 0);
+const percent = (id, problems, low, high) => needNumber(id, problems, `Enter ${low} to ${high}%.`, value => value >= low && value <= high);
+const perUnit = (id, problems) => needNumber(id, problems, 'Enter the voltage per unit, about 0.8 to 1.2.', value => value > 0 && value < 2);
+
+/**
+ * The four calculations. Each has a tab, a form, its own fields of the saved study, and a region for its answer, chart and numbers.
+ * `rows` are the numbers: name, value.
+ */
+const TABS = {
+  pv: {
+    name: 'PV Array', button: 'btn-pv', form: 'pv-form', region: 'pv-results', cards: 'pv-result-cards', reset: 'pv-reset-btn', inputs: 'pvInputs', result: 'pvResult', run: pvArrayOutput, model: arrayModel,
+    read: problems => ({
+      irradiance_W_m2: needNumber('pv-irradiance', problems, 'Enter the irradiance, 0 W/m² or more.', value => value >= 0),
+      temp_C: needNumber('pv-temp', problems, 'Enter the temperature of the cells in °C.'),
+      Pstc_kW: above('pv-pstc', problems, 'Enter the rating of the panels, above 0 kW.'),
+      tempCoeff_pct: needNumber('pv-tempcoeff', problems, 'Enter the coefficient, such as -0.35.'),
+      inverterEff: percent('pv-inveff', problems, 50, 100) / 100,
+      sRated_kVA: above('pv-srated', problems, 'Enter the rating of the inverter, above 0 kVA.'),
+    }),
+    restore: inputs => ({ 'pv-irradiance': inputs.irradiance_W_m2, 'pv-temp': inputs.temp_C, 'pv-pstc': inputs.Pstc_kW, 'pv-tempcoeff': inputs.tempCoeff_pct, 'pv-inveff': asPercent(inputs.inverterEff), 'pv-srated': inputs.sRated_kVA }),
+    rows: result => [
+      ['DC output', `${fmt(result.pDC_kW)} kW`], ['AC output', `${fmt(result.pAC_kW)} kW`], ['Reactive power', `${fmt(result.qAC_kvar)} kvar`], ['Apparent power', `${fmt(result.sAC_kVA)} kVA`],
+      ['Power factor', fmt(result.pf, 3)], ['Sunlight, of 1000 W/m²', `${fmt(result.irradFactor * 100, 1)}%`], ['Output at this cell temperature, of that at 25 °C', `${fmt(result.tempFactor * 100)}%`],
+      ['Limited by the inverter', result.curtailed ? 'Yes' : 'No'],
+    ],
+  },
+  bess: {
+    name: 'BESS', button: 'btn-bess', form: 'bess-form', region: 'bess-results', cards: 'bess-result-cards', reset: 'bess-reset-btn', inputs: 'bessInputs', result: 'bessResult', run: bessDispatch, model: batteryModel,
+    read: problems => ({
+      sRated_kW: above('bess-kw', problems, 'Enter the rated power, above 0 kW.'),
+      sRated_kVA: above('bess-kva', problems, 'Enter the rating of the inverter, above 0 kVA.'),
+      soc_pct: percent('bess-soc', problems, 0, 100),
+      mode: byId('bess-mode').value,
+      roundTripEff: percent('bess-eff', problems, 50, 100) / 100,
+      vBus_pu: perUnit('bess-vbus', problems),
+    }),
+    restore: inputs => ({ 'bess-kw': inputs.sRated_kW, 'bess-kva': inputs.sRated_kVA, 'bess-soc': inputs.soc_pct, 'bess-mode': inputs.mode, 'bess-eff': asPercent(inputs.roundTripEff), 'bess-vbus': inputs.vBus_pu }),
+    rows: result => [
+      ['Mode', { discharge: 'Discharge', charge: 'Charge', standby: 'Standby', volt_var: 'Volt-VAR' }[result.mode] || result.mode], [result.pAC_kW < 0 ? 'Drawn from the grid' : 'Given to the grid', `${fmt(Math.abs(result.pAC_kW))} kW`],
+      ['Reactive power', `${fmt(result.qAC_kvar)} kvar`], ['Held back by the state of charge', result.socLimited ? 'Yes' : 'No'],
+    ],
+  },
+  fault: {
+    name: 'Fault Contribution', button: 'btn-fault', form: 'fault-form', region: 'fault-results', cards: 'fault-result-cards', reset: 'fault-reset-btn', inputs: 'faultInputs', result: 'faultResult', run: ibrFaultContribution,
+    read: problems => ({
+      sRated_kVA: above('fault-srated', problems, 'Enter the rating of the inverter, above 0 kVA.'),
+      vLL_kV: above('fault-vll', problems, 'Enter the voltage, above 0 kV.'),
+      vBus_pu: perUnit('fault-vbus', problems),
+      limitFactor: needNumber('fault-limit', problems, 'Enter a factor of 1 or more.', value => value >= 1),
+      rideThrough: byId('fault-ridethrough').checked,
+    }),
+    restore: inputs => ({ 'fault-srated': inputs.sRated_kVA, 'fault-vll': inputs.vLL_kV, 'fault-vbus': inputs.vBus_pu, 'fault-limit': inputs.limitFactor, 'fault-ridethrough': inputs.rideThrough !== false }),
+    rows: result => [
+      ['Rated current', `${fmt(result.Irated_A, 1)} A`], ['Fault current', `${fmt(result.Ifault_A, 1)} A`], ['Fault current over rated current', fmt(result.Ifault_pu, 3)],
+      ['Inverter during the fault', result.tripped ? 'Trips' : 'Stays on'],
+    ],
+  },
+  voltVar: {
+    name: 'Volt-VAR', button: 'btn-voltvar', form: 'voltvar-form', region: 'voltvar-results', cards: 'vv-result-cards', reset: 'vv-reset-btn', inputs: 'voltVarInputs', result: 'voltVarResult', run: ibrPQCapability, model: voltVarModel,
+    read: problems => ({
+      sRated_kVA: above('vv-srated', problems, 'Enter the rating of the inverter, above 0 kVA.'),
+      pOutput_kW: needNumber('vv-pout', problems, 'Enter the active power, 0 kW or more.', value => value >= 0),
+      vBus_pu: perUnit('vv-vbus', problems),
+      voltVarEnabled: true,
+      voltVarCategory: byId('vv-category').value,
+    }),
+    restore: inputs => ({ 'vv-srated': inputs.sRated_kVA, 'vv-pout': inputs.pOutput_kW, 'vv-vbus': inputs.vBus_pu, 'vv-category': inputs.voltVarCategory }),
+    rows: result => [
+      ['Most it can supply beside the active power', `${fmt(result.qMax_kvar)} kvar`], ['Most it can absorb', `${fmt(result.qMin_kvar)} kvar`],
+      ['Asked by the Volt-VAR curve', `${fmt(result.qDroop_kvar)} kvar${result.qDroop_kvar > 0 ? ', supplied' : result.qDroop_kvar < 0 ? ', absorbed' : ''}`],
+      ['Apparent power', `${fmt(result.operatingPoint.sApparent_kVA)} kVA`], ['Power factor', fmt(result.operatingPoint.pf, 3)],
+    ],
+  },
+};
+const charts = {};
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -19,73 +101,146 @@ document.addEventListener('DOMContentLoaded', () => {
   initNavToggle();
 
   initStudyApprovalPanel('ibr');
-
   initTabs();
-  initPVForm();
-  initBESSForm();
-  initFaultForm();
-  initVoltVarForm();
-  initExportButtons();
 
-  // --- Restore saved state ---
   const saved = getStudies().ibr;
+  Object.values(TABS).forEach(tab => {
+    if (saved?.[tab.inputs]) Object.entries(tab.restore(saved[tab.inputs])).forEach(([id, value]) => { if (typeof value === 'boolean') byId(id).checked = value; else if (value !== undefined && value !== null) byId(id).value = value; });
+  });
+  if (saved?.label) byId('pv-label').value = saved.label;
+  // A tab that was never run is about the same inverter as the ones that were.
+  const ranLast = TABS[getStudyProvenance().ibr?.optionsSnapshot?.activeTab] || Object.values(TABS).find(tab => saved?.[tab.inputs]);
+  const rating = saved?.[ranLast?.inputs]?.sRated_kVA;
+  if (rating) Object.values(TABS).forEach((tab, index) => { if (!saved[tab.inputs]) byId(RATING_FIELDS[index]).value = rating; });
+
+  // --- An inverter of the One-Line, and one rating for all four tabs ---
+  const places = inverterOptions();
+  const savedPlace = places.some(place => place.value === saved?.inverterItem) ? saved.inverterItem : '';
+  const link = linkFieldsToProject({ fields: inverterFields(savedPlace), keep: saved ? 'all' : [] });
+  const picker = mountProjectPicker({
+    host: byId('ibr-project'), id: 'ibr-project-item', label: 'Inverter on the One-Line', options: places, value: savedPlace,
+    hint: 'Fills its rating, voltage and fault factor on all four tabs.',
+    onPick: (place, label) => { byId('pv-label').value = label; link.update(inverterFields(place), { force: true }); },
+  });
+  let spreading = false;
+  RATING_FIELDS.forEach(id => byId(id).addEventListener('input', () => {
+    if (spreading) return;
+    spreading = true;
+    RATING_FIELDS.filter(other => other !== id && byId(other).value !== byId(id).value).forEach(other => {
+      byId(other).value = byId(id).value;
+      ['input', 'change'].forEach(type => byId(other).dispatchEvent(new Event(type, { bubbles: true })));
+    });
+    spreading = false;
+  }));
+
+  Object.entries(TABS).forEach(([key, tab]) => {
+    const form = byId(tab.form);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      runTab(key, picker.value);
+    });
+    form.addEventListener('input', () => showTabStates());
+    byId(tab.reset).addEventListener('click', () => {
+      form.reset();
+      byId(tab.region).classList.add('hidden');
+      showTabStates();
+    });
+  });
+  byId('export-csv-btn').addEventListener('click', exportCSV);
+  byId('export-pdf-btn').addEventListener('click', () => window.print());
+
   if (saved) {
-    if (saved.pvInputs) restorePVForm(saved.pvInputs);
-    if (saved.pvResult) renderPVResults(saved.pvResult);
-    if (saved.bessInputs) restoreBESSForm(saved.bessInputs);
-    if (saved.bessResult) renderBESSResults(saved.bessResult);
-    if (saved.faultInputs) restoreFaultForm(saved.faultInputs);
-    if (saved.faultResult) renderFaultResults(saved.faultResult);
-    if (saved.voltVarInputs) restoreVoltVarForm(saved.voltVarInputs);
-    if (saved.voltVarResult) renderVoltVarResults(saved.voltVarResult);
+    Object.keys(TABS).forEach(key => { if (saved[TABS[key].result]) renderTab(key, saved, { restored: true }); });
     renderIbrTabLifecycle(saved);
-    const lastTab = getStudyProvenance().ibr?.optionsSnapshot?.activeTab;
-    [...document.querySelectorAll('.tab-btn')].find(button => button.dataset.tab === lastTab?.toLowerCase())?.click();
+    if (ranLast) byId(ranLast.button).click();
   }
+  showTabStates();
 });
 
 // ---------------------------------------------------------------------------
-// Tab management
+// Tabs
 // ---------------------------------------------------------------------------
 
 function initTabs() {
-  const btns = document.querySelectorAll('.tab-btn');
-  const panels = document.querySelectorAll('[role="tabpanel"]');
-
-  btns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      btns.forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
-      panels.forEach(p => { p.hidden = true; });
-      btn.classList.add('active');
-      btn.setAttribute('aria-selected', 'true');
-      const tab = btn.dataset.tab;
-      document.getElementById(`tab-${tab}`).hidden = false;
+  const buttons = Object.values(TABS).map(tab => byId(tab.button));
+  const open = button => {
+    buttons.forEach(item => {
+      const chosen = item === button;
+      item.classList.toggle('active', chosen);
+      item.setAttribute('aria-selected', String(chosen));
+      item.tabIndex = chosen ? 0 : -1;
+      byId(item.getAttribute('aria-controls')).hidden = !chosen;
+    });
+  };
+  buttons.forEach((button, index) => {
+    button.addEventListener('click', () => open(button));
+    button.addEventListener('keydown', event => {
+      const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: buttons.length - 1 }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      const target = buttons[(next + buttons.length) % buttons.length];
+      open(target);
+      target.focus();
     });
   });
 }
 
+/** Under the name of each tab: whether it was run, and whether its result still fits its inputs. */
+function showTabStates() {
+  const saved = getStudies().ibr;
+  Object.entries(TABS).forEach(([key, tab]) => {
+    let state = 'Not run';
+    if (saved?.[tab.result]) {
+      let current = false;
+      try { current = isIbrTabCurrent(saved, key); } catch { /* inputs that can't be read are not those of the result */ }
+      state = current ? 'Current' : 'Run again';
+    }
+    byId(`${tab.button}-state`).textContent = state;
+  });
+}
+
 // ---------------------------------------------------------------------------
-// PV Array Tab
+// Running, saving and showing one tab
 // ---------------------------------------------------------------------------
 
-const IBR_TAB_FIELDS = Object.freeze({
-  pv: ['pvInputs', 'pvResult'],
-  bess: ['bessInputs', 'bessResult'],
-  fault: ['faultInputs', 'faultResult'],
-  voltVar: ['voltVarInputs', 'voltVarResult'],
-});
+function runTab(key, inverterItem) {
+  const tab = TABS[key];
+  const problems = [];
+  const inputs = tab.read(problems);
+  if (reportProblems(problems)) return;
+  const runContext = captureStudyRunContext('ibr', { inputs, options: { activeTab: key } });
+  let result;
+  try {
+    result = tab.run(inputs);
+  } catch (error) {
+    showInputError(error, { title: 'Study not run', form: byId(tab.form) });
+    return;
+  }
+  const label = byId('pv-label').value.trim();
+  renderTab(key, { ...getStudies().ibr, label, [tab.inputs]: inputs, [tab.result]: result });
+  saveIbrTabResult(key, inputs, result, runContext, { label, inverterItem });
+  showTabStates();
+}
 
-const IBR_TAB_PANELS = Object.freeze({
-  pv: ['pv-results', 'pv-result-cards'],
-  bess: ['bess-results', 'bess-result-cards'],
-  fault: ['fault-results', 'fault-result-cards'],
-  voltVar: ['voltvar-results', 'vv-result-cards'],
-});
+/** @param {{ restored?: boolean }} [options] `restored` for the result that was saved earlier */
+function renderTab(key, saved, { restored = false } = {}) {
+  const tab = TABS[key];
+  const [inputs, result] = [saved[tab.inputs], saved[tab.result]];
+  byId(tab.region).classList.remove('hidden');
+  byId(tab.cards).innerHTML = `<table class="results-table" aria-label="${tab.name} numbers"><tbody>${tab.rows(result).map(([name, value]) => `<tr><th scope="row">${escapeHtml(name)}</th><td>${escapeHtml(String(value))}</td></tr>`).join('')}</tbody></table>`;
+  showStudyAnswer(byId(`${tab.region}-answer`), 'ibr', saved, { restored, tab: key, onAction: goToField });
+  const host = byId(`${tab.region}-chart`);
+  const model = inputs && tab.model ? tab.model(inputs, result) : null;
+  if (!host) return;
+  host.hidden = !model;
+  if (!model) return;
+  if (charts[key]) charts[key].update(model); else charts[key] = mountChart(host, model);
+}
 
+// The project's data is not among them: a picked inverter fills fields, and the fields are the inputs.
 const IBR_CONTEXT_FIELDS = Object.freeze([
   'inputFingerprint',
   'optionsFingerprint',
-  'projectSnapshotHash',
   'settingsFingerprint',
   'dependencyFingerprint',
   'calculationRevision',
@@ -96,73 +251,57 @@ const IBR_CONTEXT_FIELDS = Object.freeze([
 function isIbrTabCurrent(saved, tab) {
   const state = saved?._tabLifecycle?.[tab];
   if (state?.calculationStatus !== 'evaluated' || !state.context) return false;
-  const inputs = readIbrTabInputs(tab);
-  if (!inputs) return false;
   const currentContext = captureStudyRunContext('ibr', {
-    inputs,
+    inputs: readIbrTabInputs(tab),
     options: { activeTab: tab },
   });
   return IBR_CONTEXT_FIELDS.every(field => state.context[field] === currentContext[field]);
 }
 
+/** Takes the numbers of a tab away when they don't belong to its inputs any more. */
 function renderIbrTabLifecycle(saved) {
-  Object.entries(IBR_TAB_FIELDS).forEach(([tab, [, resultField]]) => {
-    if (!saved?.[resultField]) return;
-    const [panelId, cardsId] = IBR_TAB_PANELS[tab];
-    const panel = document.getElementById(panelId);
-    const cards = document.getElementById(cardsId);
-    if (!panel || !cards) return;
-    const state = saved._tabLifecycle?.[tab];
+  Object.entries(TABS).forEach(([key, tab]) => {
+    if (!saved?.[tab.result]) return;
     let current = false;
     try {
-      current = isIbrTabCurrent(saved, tab);
+      current = isIbrTabCurrent(saved, key);
     } catch {
       current = false;
     }
     if (current) return;
-    const reason = state?.requiredInputs?.[0]
-      || `Run the ${tab} IBR tab to establish current results.`;
-    cards.innerHTML = `
-      <div class="result-card result-card--warn">
-        <span class="result-label">Not evaluated</span>
-        <span class="result-value">${escHtml(reason)}</span>
-      </div>
-    `;
-    panel.classList.remove('hidden');
+    const reason = saved._tabLifecycle?.[key]?.requiredInputs?.[0] || `Run ${tab.name} for a current result.`;
+    byId(tab.cards).innerHTML = `<p><strong>Not evaluated.</strong> ${escapeHtml(reason)}</p>`;
+    byId(`${tab.region}-answer`).replaceChildren();
+    const chart = byId(`${tab.region}-chart`);
+    if (chart) chart.hidden = true;
+    byId(tab.region).classList.remove('hidden');
   });
 }
 
-function saveIbrTabResult(tab, inputs, result, runContext) {
-  const [inputField, resultField] = IBR_TAB_FIELDS[tab] || [];
-  if (!inputField || !resultField) throw new Error(`Unknown IBR tab: ${tab}`);
+function saveIbrTabResult(tab, inputs, result, runContext, more) {
   const studies = getStudies();
   const previous = studies.ibr && typeof studies.ibr === 'object' ? studies.ibr : {};
   const current = {
     ...previous,
-    [inputField]: inputs,
-    [resultField]: result,
+    ...more,
+    [TABS[tab].inputs]: inputs,
+    [TABS[tab].result]: result,
   };
   const tabStates = { ...(previous._tabLifecycle || {}) };
-  Object.entries(IBR_TAB_FIELDS).forEach(([otherTab, [otherInputField, otherResultField]]) => {
-    if (otherTab === tab || !previous[otherResultField]) return;
-    const previousInputs = previous[otherInputField];
+  Object.entries(TABS).forEach(([otherTab, other]) => {
+    if (otherTab === tab || !previous[other.result]) return;
+    const previousInputs = previous[other.inputs];
     const currentInputs = readIbrTabInputs(otherTab);
     const previousState = previous._tabLifecycle?.[otherTab];
-    const currentContext = currentInputs
-      ? captureStudyRunContext('ibr', { inputs: currentInputs, options: { activeTab: otherTab } })
-      : null;
-    const contextChanged = !previousState?.context || !currentContext
+    const currentContext = captureStudyRunContext('ibr', { inputs: currentInputs, options: { activeTab: otherTab } });
+    const contextChanged = !previousState?.context
       || IBR_CONTEXT_FIELDS.some(field => previousState.context[field] !== currentContext[field]);
-    const inputsChanged = !previousInputs || !currentInputs
+    const inputsChanged = !previousInputs
       || fingerprintStudyValue(previousInputs) !== fingerprintStudyValue(currentInputs);
     tabStates[otherTab] = inputsChanged || contextChanged || previousState?.calculationStatus !== 'evaluated'
       ? {
         calculationStatus: 'unevaluated',
-        requiredInputs: [
-          contextChanged && !inputsChanged
-            ? `Re-run the ${otherTab} IBR tab after its project or source inputs change.`
-            : `Re-run the ${otherTab} IBR tab after changing its inputs.`,
-        ],
+        requiredInputs: [inputsChanged ? `The inputs of ${other.name} changed. Run it again.` : `Run ${other.name} again.`],
         context: previousState?.context || null,
       }
       : { calculationStatus: 'evaluated', context: previousState.context };
@@ -173,408 +312,18 @@ function saveIbrTabResult(tab, inputs, result, runContext) {
   saveShownStudy('ibr', current, runContext);
 }
 
-function readIbrTabInputs(tab) {
-  if (tab === 'pv') return readPVInputs();
-  if (tab === 'bess') return readBESSInputs();
-  if (tab === 'fault') return readFaultInputs();
-  if (tab === 'voltVar') return readVoltVarInputs();
-  return null;
-}
-
-function initPVForm() {
-  const form = document.getElementById('pv-form');
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    const inputs = readPVInputs();
-    if (!inputs) return;
-    const runContext = captureStudyRunContext('ibr', {
-      inputs,
-      options: { activeTab: 'pv' },
-    });
-    let result;
-    try {
-      result = pvArrayOutput(inputs);
-    } catch (err) {
-      showModal('Calculation Error', `<p>${escHtml(err.message)}</p>`, 'error');
-      return;
-    }
-    renderPVResults(result);
-    saveIbrTabResult('pv', inputs, result, runContext);
-  });
-
-  document.getElementById('pv-reset-btn').addEventListener('click', () => {
-    form.reset();
-    document.getElementById('pv-results').classList.add('hidden');
-  });
-}
-
-// 0.9675 back to the 96.75 that was typed. Rounded to 96.8, the saved result would read as run on other inputs.
-const asPercent = fraction => Number((fraction * 100).toPrecision(12));
-
-function readPVInputs() {
-  return {
-    irradiance_W_m2: parseFloat(document.getElementById('pv-irradiance').value),
-    temp_C: parseFloat(document.getElementById('pv-temp').value),
-    Pstc_kW: parseFloat(document.getElementById('pv-pstc').value),
-    tempCoeff_pct: parseFloat(document.getElementById('pv-tempcoeff').value),
-    inverterEff: parseFloat(document.getElementById('pv-inveff').value) / 100,
-    sRated_kVA: parseFloat(document.getElementById('pv-srated').value),
-  };
-}
-
-function restorePVForm(inputs) {
-  setValue('pv-irradiance', inputs.irradiance_W_m2);
-  setValue('pv-temp', inputs.temp_C);
-  setValue('pv-pstc', inputs.Pstc_kW);
-  setValue('pv-tempcoeff', inputs.tempCoeff_pct);
-  setValue('pv-inveff', asPercent(inputs.inverterEff));
-  setValue('pv-srated', inputs.sRated_kVA);
-}
-
-function renderPVResults(r) {
-  const panel = document.getElementById('pv-results');
-  const cards = document.getElementById('pv-result-cards');
-  cards.innerHTML = `
-    <div class="result-card">
-      <span class="result-label">DC Output (P<sub>DC</sub>)</span>
-      <span class="result-value">${fmt(r.pDC_kW, 2)} kW</span>
-    </div>
-    <div class="result-card">
-      <span class="result-label">AC Output (P<sub>AC</sub>)</span>
-      <span class="result-value">${fmt(r.pAC_kW, 2)} kW</span>
-    </div>
-    <div class="result-card">
-      <span class="result-label">Reactive Power (Q)</span>
-      <span class="result-value">${fmt(r.qAC_kvar, 2)} kvar</span>
-    </div>
-    <div class="result-card">
-      <span class="result-label">Apparent Power (S)</span>
-      <span class="result-value">${fmt(r.sAC_kVA, 2)} kVA</span>
-    </div>
-    <div class="result-card">
-      <span class="result-label">Power Factor</span>
-      <span class="result-value">${fmt(r.pf, 3)}</span>
-    </div>
-    <div class="result-card">
-      <span class="result-label">Irradiance Factor</span>
-      <span class="result-value">${fmt(r.irradFactor * 100, 1)} %</span>
-    </div>
-    <div class="result-card">
-      <span class="result-label">Temperature Factor</span>
-      <span class="result-value">${fmt(r.tempFactor * 100, 2)} %</span>
-    </div>
-    <div class="result-card ${r.curtailed ? 'result-card--warn' : ''}">
-      <span class="result-label">Inverter Clipping</span>
-      <span class="result-value">${r.curtailed ? 'YES — output curtailed to S_rated' : 'No clipping'}</span>
-    </div>
-  `;
-  panel.classList.remove('hidden');
-}
+/** The inputs as they stand now, without saying what is wrong with them. */
+const readIbrTabInputs = tab => TABS[tab].read([]);
 
 // ---------------------------------------------------------------------------
-// BESS Tab
+// Export
 // ---------------------------------------------------------------------------
-
-function initBESSForm() {
-  const form = document.getElementById('bess-form');
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    const inputs = readBESSInputs();
-    if (!inputs) return;
-    const runContext = captureStudyRunContext('ibr', {
-      inputs,
-      options: { activeTab: 'bess' },
-    });
-    let result;
-    try {
-      result = bessDispatch(inputs);
-    } catch (err) {
-      showModal('Calculation Error', `<p>${escHtml(err.message)}</p>`, 'error');
-      return;
-    }
-    renderBESSResults(result);
-    saveIbrTabResult('bess', inputs, result, runContext);
-  });
-
-  document.getElementById('bess-reset-btn').addEventListener('click', () => {
-    form.reset();
-    document.getElementById('bess-results').classList.add('hidden');
-  });
-}
-
-function readBESSInputs() {
-  return {
-    sRated_kW: parseFloat(document.getElementById('bess-kw').value),
-    sRated_kVA: parseFloat(document.getElementById('bess-kva').value),
-    soc_pct: parseFloat(document.getElementById('bess-soc').value),
-    mode: document.getElementById('bess-mode').value,
-    roundTripEff: parseFloat(document.getElementById('bess-eff').value) / 100,
-    vBus_pu: parseFloat(document.getElementById('bess-vbus').value),
-  };
-}
-
-function restoreBESSForm(inputs) {
-  setValue('bess-kw', inputs.sRated_kW);
-  setValue('bess-kva', inputs.sRated_kVA);
-  setValue('bess-soc', inputs.soc_pct);
-  setSelect('bess-mode', inputs.mode);
-  setValue('bess-eff', asPercent(inputs.roundTripEff));
-  setValue('bess-vbus', inputs.vBus_pu);
-}
-
-function renderBESSResults(r) {
-  const panel = document.getElementById('bess-results');
-  const cards = document.getElementById('bess-result-cards');
-  const pLabel = r.pAC_kW >= 0 ? 'AC Injection (+) to Grid' : 'AC Draw (−) from Grid';
-  cards.innerHTML = `
-    <div class="result-card">
-      <span class="result-label">Mode</span>
-      <span class="result-value">${escHtml(r.mode)}</span>
-    </div>
-    <div class="result-card ${r.socLimited ? 'result-card--warn' : ''}">
-      <span class="result-label">SOC Limited</span>
-      <span class="result-value">${r.socLimited ? 'YES — dispatch blocked by SOC limit' : 'No'}</span>
-    </div>
-    <div class="result-card">
-      <span class="result-label">${pLabel}</span>
-      <span class="result-value">${fmt(Math.abs(r.pAC_kW), 2)} kW</span>
-    </div>
-    <div class="result-card">
-      <span class="result-label">Reactive Power (Q)</span>
-      <span class="result-value">${fmt(r.qAC_kvar, 2)} kvar</span>
-    </div>
-  `;
-  panel.classList.remove('hidden');
-}
-
-// ---------------------------------------------------------------------------
-// Fault Contribution Tab
-// ---------------------------------------------------------------------------
-
-function initFaultForm() {
-  const form = document.getElementById('fault-form');
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    const inputs = readFaultInputs();
-    if (!inputs) return;
-    const runContext = captureStudyRunContext('ibr', {
-      inputs,
-      options: { activeTab: 'fault' },
-    });
-    let result;
-    try {
-      result = ibrFaultContribution(inputs);
-    } catch (err) {
-      showModal('Calculation Error', `<p>${escHtml(err.message)}</p>`, 'error');
-      return;
-    }
-    renderFaultResults(result);
-    saveIbrTabResult('fault', inputs, result, runContext);
-  });
-
-  document.getElementById('fault-reset-btn').addEventListener('click', () => {
-    form.reset();
-    document.getElementById('fault-results').classList.add('hidden');
-  });
-}
-
-function readFaultInputs() {
-  return {
-    sRated_kVA: parseFloat(document.getElementById('fault-srated').value),
-    vLL_kV: parseFloat(document.getElementById('fault-vll').value),
-    vBus_pu: parseFloat(document.getElementById('fault-vbus').value),
-    limitFactor: parseFloat(document.getElementById('fault-limit').value),
-    rideThrough: document.getElementById('fault-ridethrough').checked,
-  };
-}
-
-function restoreFaultForm(inputs) {
-  setValue('fault-srated', inputs.sRated_kVA);
-  setValue('fault-vll', inputs.vLL_kV);
-  setValue('fault-vbus', inputs.vBus_pu);
-  setValue('fault-limit', inputs.limitFactor);
-  document.getElementById('fault-ridethrough').checked = inputs.rideThrough !== false;
-}
-
-function renderFaultResults(r) {
-  const panel = document.getElementById('fault-results');
-  const cards = document.getElementById('fault-result-cards');
-  cards.innerHTML = `
-    <div class="result-card">
-      <span class="result-label">Rated Current (I<sub>rated</sub>)</span>
-      <span class="result-value">${fmt(r.Irated_A, 1)} A</span>
-    </div>
-    <div class="result-card ${r.tripped ? 'result-card--warn' : 'result-card--ok'}">
-      <span class="result-label">Inverter Status</span>
-      <span class="result-value">${r.tripped ? 'TRIPPED — zero fault contribution' : 'Riding through'}</span>
-    </div>
-    <div class="result-card">
-      <span class="result-label">Fault Current (I<sub>fault</sub>)</span>
-      <span class="result-value">${fmt(r.Ifault_A, 1)} A</span>
-    </div>
-    <div class="result-card">
-      <span class="result-label">Fault Current (pu)</span>
-      <span class="result-value">${fmt(r.Ifault_pu, 3)} pu</span>
-    </div>
-  `;
-  panel.classList.remove('hidden');
-}
-
-// ---------------------------------------------------------------------------
-// Volt-VAR Tab
-// ---------------------------------------------------------------------------
-
-function initVoltVarForm() {
-  const form = document.getElementById('voltvar-form');
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    const inputs = readVoltVarInputs();
-    if (!inputs) return;
-    const runContext = captureStudyRunContext('ibr', {
-      inputs,
-      options: { activeTab: 'voltVar' },
-    });
-    let result;
-    try {
-      result = ibrPQCapability(inputs);
-    } catch (err) {
-      showModal('Calculation Error', `<p>${escHtml(err.message)}</p>`, 'error');
-      return;
-    }
-    renderVoltVarResults(result);
-    drawPQDiagram(inputs, result);
-    saveIbrTabResult('voltVar', inputs, result, runContext);
-  });
-
-  document.getElementById('vv-reset-btn').addEventListener('click', () => {
-    form.reset();
-    document.getElementById('voltvar-results').classList.add('hidden');
-  });
-}
-
-function readVoltVarInputs() {
-  return {
-    sRated_kVA: parseFloat(document.getElementById('vv-srated').value),
-    pOutput_kW: parseFloat(document.getElementById('vv-pout').value),
-    vBus_pu: parseFloat(document.getElementById('vv-vbus').value),
-    voltVarEnabled: true,
-    voltVarCategory: document.getElementById('vv-category').value,
-  };
-}
-
-function restoreVoltVarForm(inputs) {
-  setValue('vv-srated', inputs.sRated_kVA);
-  setValue('vv-pout', inputs.pOutput_kW);
-  setValue('vv-vbus', inputs.vBus_pu);
-  setSelect('vv-category', inputs.voltVarCategory);
-}
-
-function renderVoltVarResults(r) {
-  const panel = document.getElementById('voltvar-results');
-  const cards = document.getElementById('vv-result-cards');
-  const op = r.operatingPoint;
-  cards.innerHTML = `
-    <div class="result-card">
-      <span class="result-label">Q<sub>max</sub> (capacitive)</span>
-      <span class="result-value">${fmt(r.qMax_kvar, 2)} kvar</span>
-    </div>
-    <div class="result-card">
-      <span class="result-label">Q<sub>min</sub> (inductive)</span>
-      <span class="result-value">${fmt(r.qMin_kvar, 2)} kvar</span>
-    </div>
-    <div class="result-card">
-      <span class="result-label">Volt-VAR Dispatch (Q<sub>droop</sub>)</span>
-      <span class="result-value">${fmt(r.qDroop_kvar, 2)} kvar ${r.qDroop_kvar > 0 ? '(capacitive)' : r.qDroop_kvar < 0 ? '(inductive)' : '(deadband)'}</span>
-    </div>
-    <div class="result-card">
-      <span class="result-label">Operating Apparent Power</span>
-      <span class="result-value">${fmt(op.sApparent_kVA, 2)} kVA</span>
-    </div>
-    <div class="result-card">
-      <span class="result-label">Operating Power Factor</span>
-      <span class="result-value">${fmt(op.pf, 3)}</span>
-    </div>
-  `;
-  panel.classList.remove('hidden');
-}
-
-function drawPQDiagram(inputs, result) {
-  const canvas = document.getElementById('vv-chart');
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  const S = inputs.sRated_kVA;
-  const P = inputs.pOutput_kW;
-  const Q_droop = result.qDroop_kvar;
-
-  canvas.style.display = 'block';
-  const W = canvas.width;
-  const H = canvas.height;
-  ctx.clearRect(0, 0, W, H);
-
-  const margin = 50;
-  const plotW = W - 2 * margin;
-  const plotH = H - 2 * margin;
-  const cx = margin + plotW / 2;
-  const cy = margin + plotH / 2;
-  const scale = Math.min(plotW, plotH) / 2 / S;
-
-  const isDark = document.documentElement.getAttribute('data-theme') === 'dark'
-    || window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const textColor = isDark ? '#e0e0e0' : '#333';
-  const gridColor = isDark ? '#444' : '#ddd';
-  const circleColor = isDark ? '#5588cc' : '#2266aa';
-  const pointColor = '#ff6600';
-
-  // Axes
-  ctx.strokeStyle = gridColor;
-  ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(margin, cy); ctx.lineTo(W - margin, cy); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx, margin); ctx.lineTo(cx, H - margin); ctx.stroke();
-
-  // Labels
-  ctx.fillStyle = textColor;
-  ctx.font = '12px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(`P (kW) →`, W - margin, cy + 15);
-  ctx.save();
-  ctx.translate(margin - 15, cy);
-  ctx.rotate(-Math.PI / 2);
-  ctx.fillText(`← Q (kvar) →`, 0, 0);
-  ctx.restore();
-
-  // Capability circle
-  ctx.beginPath();
-  ctx.arc(cx, cy, S * scale, 0, 2 * Math.PI);
-  ctx.strokeStyle = circleColor;
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  // Operating point
-  const px = cx + P * scale;
-  const py = cy - Q_droop * scale;
-  ctx.beginPath();
-  ctx.arc(px, py, 6, 0, 2 * Math.PI);
-  ctx.fillStyle = pointColor;
-  ctx.fill();
-  ctx.fillStyle = textColor;
-  ctx.fillText(`(${fmt(P, 0)}, ${fmt(Q_droop, 0)})`, px + 8, py - 8);
-  ctx.font = 'bold 12px sans-serif';
-  ctx.fillText(`S = ${S} kVA`, cx, margin - 5);
-}
-
-// ---------------------------------------------------------------------------
-// Export buttons
-// ---------------------------------------------------------------------------
-
-function initExportButtons() {
-  document.getElementById('export-csv-btn').addEventListener('click', exportCSV);
-  document.getElementById('export-pdf-btn').addEventListener('click', exportPDF);
-}
 
 function exportCSV() {
   const studies = getStudies().ibr || {};
   const rows = [['Section', 'Parameter', 'Value', 'Unit']];
+  const { label } = studies;
+  if (label) rows.push(['Study', 'Label', label, '']);
 
   if (studies.pvResult) {
     const r = studies.pvResult;
@@ -608,41 +357,10 @@ function exportCSV() {
   }
 
   const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-  downloadText(csv, 'ibr-study.csv', 'text/csv');
-}
-
-function exportPDF() {
-  window.print();
-}
-
-// ---------------------------------------------------------------------------
-// Utilities
-// ---------------------------------------------------------------------------
-
-function fmt(v, dec = 2) {
-  return Number.isFinite(v) ? v.toFixed(dec) : '—';
-}
-
-function escHtml(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function setValue(id, val) {
-  const el = document.getElementById(id);
-  if (el && val !== undefined && val !== null) el.value = val;
-}
-
-function setSelect(id, val) {
-  const el = document.getElementById(id);
-  if (el && val !== undefined) el.value = val;
-}
-
-function downloadText(content, filename, mime) {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'ibr-study.csv';
+  link.click();
   URL.revokeObjectURL(url);
 }

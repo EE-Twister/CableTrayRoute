@@ -49,7 +49,22 @@ const reliability = { mtbf: 10000, mttr: 8 };
     { id: 'LOAD-BUS', type: 'bus', ...reliability, connections: [{ target: 'BRK' }] },
   ]);
   assert.strictEqual(result.governedCount, 0);
-  assert.ok(result.warnings.some(warning => warning.includes('source and source date')));
+  assert.ok(result.warnings.some(warning => warning.includes('no source and date')));
 }
 
 console.log('reliability service metric tests passed');
+
+// A load at the end of a line needs no failure data, and without any kW each load counts the same.
+{
+  const chain = [
+    { id: 'UTIL', type: 'utility_source', mtbf: 8760, mttr: 5, connections: [{ target: 'BUS' }] },
+    { id: 'BUS', type: 'bus', mtbf: 1e9, mttr: 1, connections: [{ target: 'M1' }] },
+    { id: 'M1', type: 'motor_load', connections: [] },
+  ];
+  const result = runReliability(chain, { loads: [{ id: 'M1', tag: 'M1' }] });
+  assert.equal(result.ready, true);
+  assert.equal(result.eligibleCount, 2);
+  // 5 hours out in every 8,765.
+  assert.ok(Math.abs(result.serviceInterruptionHours - 8760 * 5 / 8765) < 0.001, 'not 0 hours for want of a kW');
+  assert.equal(runReliability([...chain.slice(0, 2), { ...chain[2], connections: [{ target: 'BUS-2' }] }, { id: 'BUS-2', type: 'bus', mtbf: 1e6, mttr: 1, connections: [] }]).ready, false, 'one that feeds something does');
+}

@@ -15,8 +15,8 @@ const text = html => html.replace(/<[^>]+>/g, ' ').replace(/&#\d+;|&[lr]arr;|[â†
 const htmlPages = readdirSync(root).filter(file => file.endsWith('.html')).sort();
 const byHref = new Map(NAV_ROUTES.map(route => [route.href, route]));
 
-/** Pages a user reaches only through sign-in, an error or no connection. */
-const NOT_IN_MENU = ['404.html', '500.html', 'forgot-password.html', 'login.html', 'offline.html', 'oidc-relay.html', 'reset-password.html'];
+/** Pages a user reaches only through sign-in, an error, no connection or the old address of a page that moved. */
+const NOT_IN_MENU = ['404.html', '500.html', 'forgot-password.html', 'loadcombinations.html', 'login.html', 'offline.html', 'oidc-relay.html', 'reset-password.html', 'seismicwindcombined.html'];
 
 describe('page names', () => {
   it('has every page in the menu', () => {

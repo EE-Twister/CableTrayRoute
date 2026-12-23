@@ -22,7 +22,7 @@
 </head>
 <body class="substationlayout-page" data-report-title="Substation Layout">
   <a href="#main-content" class="skip-link">Skip to main content</a>
-  <!-- page-shell {"units":false} -->
+  <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
     <button id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation" aria-controls="nav-links" aria-expanded="false" title="Toggle navigation">
       <img src="icons/toolbar/grid.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
@@ -31,7 +31,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -45,8 +45,14 @@
       </select>
     </label>
     <label><input type="checkbox" id="compact-toggle" aria-label="Enable compact table mode"> Compact Mode</label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <label for="unit-select">Units
+      <select id="unit-select">
+        <option value="imperial">Imperial</option>
+        <option value="metric">Metric</option>
+      </select>
+    </label>
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -79,34 +85,46 @@
         <h1>Substation Layout</h1>
         <p class="page-subtitle">Generate a first equipment arrangement from the One-Line, with clearances and a fence.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>The equipment, its type and its voltage, typed in or from the One-Line.</dd></div>
+          <div><dt>What you get</dt><dd>How much land the yard needs, and a plan to scale with every item, its clearance, the fence and the outline of the ground grid.</dd></div>
+          <div><dt>What it means</dt><dd>Use it for a first idea of the land, and type the outline into the Ground Grid study. It has no phase spacing, road access or oil containment, so it is not a general arrangement.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
         <p>This study auto-generates a screening-level 2D physical arrangement from the one-line topology. Equipment is grouped into lanes by voltage level (highest at the top), each item is placed left-to-right with an electrical working-clearance envelope, and a security fence and ground-grid perimeter are computed around the whole yard.</p>
         <p><strong>Clearance envelope:</strong></p>
         <pre>Envelope = footprint + 2 × clearance(voltage)</pre>
-        <p>Working clearances follow IEEE 1119 / NESC §124 by maximum system voltage (e.g. 13.8 kV → 3 ft, 138 kV → 9 ft, 230 kV → 13 ft). The fence is offset from the equipment bounding box by the highest-voltage clearance plus 10 ft, and the ground-grid perimeter extends 3 ft beyond the fence — these dimensions seed the <a href="groundgrid.html">Ground Grid</a> study.</p>
-        <p><strong>Inputs:</strong> build the equipment list manually, load the sample yard, or import the placeable apparatus directly from the project one-line diagram.</p>
+        <p>Working clearances follow IEEE 1119 / NESC §124 by maximum system voltage (e.g. 13.8 kV → 3 ft, 138 kV → 9 ft, 230 kV → 13 ft). The fence is offset from the equipment bounding box by the highest-voltage clearance plus 10 ft, and the ground-grid perimeter extends 3 ft beyond the fence . Type its size into the <a href="groundgrid.html">Ground Grid</a> study.</p>
+        <p><strong>Inputs:</strong> type the equipment, load the example yard, or take it from the One-Line of the project. Buses, cables, relays and meters are not placed. A component without a type in this list becomes Other and is named.</p>
         <p><strong>References:</strong> IEEE Std 1119; NESC (IEEE C2) §124; IEEE Std 605.</p>
       </details>
 
-      <form id="sl-form" novalidate>
-
+      <div class="tool-columns">
+      <form id="sl-form" class="tool-columns__inputs" novalidate>
         <fieldset>
           <legend><strong>Equipment</strong></legend>
-          <p class="field-hint">Each item needs a tag, an equipment type, and a voltage (kV). Voltage groups equipment into lanes and sets the working clearance.</p>
-          <div class="table-scroll">
+          <p class="field-hint">Each item needs a tag, a type and a voltage. The voltage puts it in a row and sets the clearance around it.</p>
+          <div class="table-scroll-x" tabindex="0" role="region" aria-label="Equipment to place">
             <table class="data-table" id="equipment-table" aria-label="Substation equipment">
               <thead>
-                <tr><th>Tag</th><th>Type</th><th>Voltage (kV)</th><th><span class="visually-hidden">Remove</span></th></tr>
+                <tr><th scope="col">Tag</th><th scope="col">Type</th><th scope="col">Voltage (kV)</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr>
               </thead>
               <tbody id="equipment-rows"></tbody>
             </table>
           </div>
+          <p id="table-note" class="field-hint" role="status" hidden></p>
           <div class="form-actions">
             <button type="button" id="add-row-btn" class="btn btn-small">+ Add Equipment</button>
-            <button type="button" id="load-sample-btn" class="btn btn-small">Load Sample Yard</button>
             <button type="button" id="load-oneline-btn" class="btn btn-small">Import from One-Line</button>
+            <button type="button" id="load-sample-btn" class="btn btn-small">Load the example yard</button>
+            <button type="button" id="clear-btn" class="btn btn-small">Clear</button>
           </div>
         </fieldset>
 
@@ -115,17 +133,15 @@
           <button type="button" id="export-csv-btn" class="btn" hidden>Export Results (CSV)</button>
         </div>
       </form>
-
-      <div id="calc-errors" class="result-fail" hidden aria-live="polite"></div>
-
-      <div id="results" aria-live="polite"></div>
+      <div class="tool-columns__answer"><div id="results" role="region" aria-live="polite" aria-label="Substation layout"></div></div>
+      </div>
 
       <section class="card">
         <div id="study-basis-panel"></div>
       </section>
 
       <section class="card">
-        <div id="study-approval-panel"></div>
+        <div id="study-review-panel"></div>
       </section>
 
       <nav class="step-nav" aria-label="Workflow navigation">
@@ -145,18 +161,18 @@
       <ul>
         <li>Concept-stage substation and switchyard sizing.</li>
         <li>Estimating fenced area and land take for a given equipment list.</li>
-        <li>Seeding the ground-grid perimeter from the physical extent.</li>
+        <li>The outline of the ground grid, to type into Ground Grid.</li>
       </ul>
       <h3>Building the equipment list</h3>
       <ul>
-        <li><strong>Import from One-Line</strong> — pulls transformers, breakers, switchgear, and other apparatus from the project diagram (buses and cables are excluded).</li>
-        <li><strong>Load Sample Yard</strong> — a 138/13.8 kV demonstration substation.</li>
+        <li><strong>Import from One-Line</strong> takes the equipment and its voltage from the project. Buses, cables, relays and meters are left out, and a component without a type here becomes Other.</li>
+        <li><strong>Load the example yard</strong> shows a made-up 138/13.8 kV yard. It isn't saved until you change it.</li>
         <li>Or add rows manually with a tag, type, and voltage.</li>
       </ul>
       <h3>Interpreting results</h3>
       <ul>
-        <li><strong>Plan view</strong> — footprints (coloured by voltage) inside dashed working-clearance envelopes, the security fence (orange), and the ground-grid perimeter (green).</li>
-        <li><strong>Fenced area</strong> — overall yard size and approximate land take in acres.</li>
+        <li><strong>Plan</strong>: each item to scale with its tag, its clearance (dotted), the fence (solid) and the outline of the ground grid (dashed). Each row has its voltage.</li>
+        <li><strong>Sizes</strong>: the fence, the land needed and the outline of the ground grid.</li>
         <li><strong>Ground grid</strong> — the perimeter dimensions to carry into the Ground Grid study.</li>
       </ul>
       <h3>Limitations</h3>

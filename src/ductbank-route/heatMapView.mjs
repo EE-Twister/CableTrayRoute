@@ -2,8 +2,10 @@
 // and conduit temperatures on another above it.
 import { DRAWING_SCALE, conduitInnerRadius } from './crossSectionModel.mjs';
 import { finiteNumber } from './thermalPrimitives.js';
+import { drawingTemperature } from './unitDisplay.mjs';
 
-const VIRIDIS = [
+/** The colours from cold to hot. */
+export const HEAT_COLORS = [
   [68, 1, 84], [71, 44, 122], [59, 81, 139], [44, 113, 142], [33, 144, 141],
   [39, 173, 129], [92, 200, 99], [170, 220, 50], [253, 231, 37]
 ];
@@ -15,10 +17,10 @@ const HEAT_ALPHA = 160;
  * @param {number} fraction
  */
 export function heatColor(fraction) {
-  const position = Math.min(Math.max(fraction, 0), 1) * (VIRIDIS.length - 1);
+  const position = Math.min(Math.max(fraction, 0), 1) * (HEAT_COLORS.length - 1);
   const index = Math.floor(position);
-  const low = VIRIDIS[index];
-  const high = VIRIDIS[Math.min(index + 1, VIRIDIS.length - 1)];
+  const low = HEAT_COLORS[index];
+  const high = HEAT_COLORS[Math.min(index + 1, HEAT_COLORS.length - 1)];
   return low.map((channel, i) => Math.round(channel + (high[i] - channel) * (position - index)));
 }
 
@@ -62,7 +64,7 @@ export function heatRange(grid, { ambient, width, height, startY }) {
  * @param {HTMLCanvasElement} overlay
  * @param {{ grid: number[][], ambient: number, width: number, height: number, startY: number }} options
  *   `startY` is the grade line, above which nothing is painted
- * @returns the painted pixels and the hottest temperature, or null when there is no grid
+ * @returns the painted pixels and the coldest and hottest temperatures, or null when there is no grid
  */
 export function paintHeatMap(canvas, overlay, { grid, ambient, width, height, startY }) {
   const rows = Array.isArray(grid) ? grid.length : 0;
@@ -94,7 +96,7 @@ export function paintHeatMap(canvas, overlay, { grid, ambient, width, height, st
   ctx.clearRect(0, 0, width, height);
   ctx.putImageData(image, 0, 0);
   paintScaleAndHottestPoint(overlay.getContext('2d'), range, width, height);
-  return { image, maxT };
+  return { image, minT, maxT };
 }
 
 function paintScaleAndHottestPoint(ctx, { minT, maxT, maxX, maxY }, width, height) {
@@ -109,10 +111,10 @@ function paintScaleAndHottestPoint(ctx, { minT, maxT, maxX, maxY }, width, heigh
   }
   ctx.fillStyle = 'black';
   ctx.font = '10px sans-serif';
-  ctx.fillText(`${fahrenheit(maxT).toFixed(0)}°F`, barX - 4, barY + 8);
-  ctx.fillText(`${fahrenheit(minT).toFixed(0)}°F`, barX - 4, barY + barHeight - 2);
+  ctx.fillText(drawingTemperature(fahrenheit(maxT), 0), barX - 4, barY + 8);
+  ctx.fillText(drawingTemperature(fahrenheit(minT), 0), barX - 4, barY + barHeight - 2);
   paintDot(ctx, maxX, maxY, 5, 'yellow', 'red');
-  paintLabel(ctx, `${fahrenheit(maxT).toFixed(1)}°F`, maxX + 8, maxY - 8);
+  paintLabel(ctx, drawingTemperature(fahrenheit(maxT)), maxX + 8, maxY - 8);
 }
 
 /**
@@ -127,7 +129,7 @@ export function markConduitTemperature(overlay, conduit, { context, temp, over }
   const x = (conduit.x + radius) * DRAWING_SCALE + context.originX;
   const y = (conduit.y + radius) * DRAWING_SCALE + context.ductTopY;
   paintDot(ctx, x, y, 4, over ? 'red' : 'yellow', 'black');
-  paintLabel(ctx, `${fahrenheit(temp).toFixed(1)}°F${over ? ' ⚠' : ''}`, x + 6, y + 4);
+  paintLabel(ctx, `${drawingTemperature(fahrenheit(temp))}${over ? ' ⚠' : ''}`, x + 6, y + 4);
 }
 
 function paintDot(ctx, x, y, radius, fill, stroke) {

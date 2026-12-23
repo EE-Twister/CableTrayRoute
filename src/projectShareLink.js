@@ -37,6 +37,22 @@ export function buildSharedProject() {
   };
 }
 
+/**
+ * The same project without the rows its studies ran on. They only serve to name a later change, and a link is short:
+ * whether each result still matches the project is on the result's own record, which stays.
+ */
+export function withoutStudyInputRows(project) {
+  const strip = part => {
+    if (!part?.settings) return part;
+    const { studyInputRecords: _rows, ...settings } = part.settings;
+    return { ...part, settings };
+  };
+  return {
+    ...strip(project),
+    ...(project.scenarioData ? { scenarioData: Object.fromEntries(Object.entries(project.scenarioData).map(([name, part]) => [name, strip(part)])) } : {})
+  };
+}
+
 async function showShareLinkModal(url, copied) {
   const inputId = `share-link-${Math.random().toString(36).slice(2)}`;
   await openModal({
@@ -86,8 +102,9 @@ export async function copyShareLink() {
   let shareUrl = '';
   try {
     const project = buildSharedProject();
-    const encoded = await encodeProjectForUrl(project);
-    shareUrl = `${location.origin}${location.pathname}${SHARE_LINK_PREFIX}${encoded}`;
+    const linkTo = async shared => `${location.origin}${location.pathname}${SHARE_LINK_PREFIX}${await encodeProjectForUrl(shared)}`;
+    shareUrl = await linkTo(project);
+    if (shareUrl.length >= MAX_SHARE_LINK_LENGTH) shareUrl = await linkTo(withoutStudyInputRows(project));
     if (shareUrl.length < MAX_SHARE_LINK_LENGTH) {
       let copied = false;
       try {

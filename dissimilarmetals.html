@@ -30,7 +30,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -50,8 +50,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -91,6 +91,16 @@
           <li><span>3</span>Review mitigation</li>
         </ol>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>The two metals, the environment, how often the joint is wet, both exposed areas and how well they are isolated.</dd></div>
+          <div><dt>What you get</dt><dd>Which metal corrodes first, how long the allowance lasts by estimate, and how much each kind of isolation adds.</dd></div>
+          <div><dt>What it means</dt><dd>A small anode beside a large cathode is the worst case. The risk ranks one joint against another and does not predict a corrosion rate.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <section class="corrosion-workspace" aria-labelledby="corrosion-study-heading">
         <div class="corrosion-input-card">
@@ -124,6 +134,8 @@
               <option value="stainless304Passive" selected>Stainless steel 304 (passive)</option>
             </select>
           </div>
+          <div id="metal-scale" class="metal-scale"></div>
+          <p class="field-hint">The shaded part shows how far from the first metal the other one may stand.</p>
           <details class="corrosion-inline-note">
             <summary>Metal role note</summary>
             <p>The tool identifies the anodic member automatically from galvanic potential. The metal lists include tray metals, base metals, lug platings, terminal platings, and hardware alloys.</p>
@@ -155,23 +167,23 @@
           </div>
           <div class="field-row">
             <label for="anode-area" id="anode-area-label">Estimated anodic exposed area (cm²)</label>
-            <input type="number" id="anode-area" min="1" step="1" value="120" required>
+            <input type="number" id="anode-area" data-base-unit="cm2" min="1" step="1" value="120" required>
           </div>
           <div class="field-row">
             <label for="cathode-area" id="cathode-area-label">Estimated cathodic exposed area (cm²)</label>
-            <input type="number" id="cathode-area" min="1" step="1" value="300" required>
+            <input type="number" id="cathode-area" data-base-unit="cm2" min="1" step="1" value="300" required>
           </div>
-          <p class="field-hint" id="area-role-hint">Role is auto-detected from the selected pair.</p>
+          <p class="field-hint" id="area-role-hint">Which metal corrodes first follows from the pair.</p>
           <div class="field-row">
             <label for="temperature-c">Operating temperature (°C)</label>
-            <input type="number" id="temperature-c" min="-40" max="120" step="1" value="30" required>
+            <input type="number" id="temperature-c" data-base-unit="degC" min="-40" max="120" step="1" value="30" required>
           </div>
         </fieldset>
 
         <fieldset class="corrosion-input-section">
           <legend><span>3</span><strong>Protection Inputs</strong></legend>
           <div class="field-row">
-            <label for="isolation-quality">Electrical isolation quality</label>
+            <label for="isolation-quality">Electrical isolation</label>
             <select id="isolation-quality" required>
               <option value="none">None</option>
               <option value="basic" selected>Basic washers/sleeves</option>
@@ -180,15 +192,15 @@
           </div>
           <div class="field-row">
             <label for="corrosion-allowance">Available corrosion allowance (mm)</label>
-            <input type="number" id="corrosion-allowance" min="0.1" step="0.1" value="1.5" required>
+            <input type="number" id="corrosion-allowance" data-base-unit="mm" min="0.1" step="0.1" value="1.5" required>
           </div>
           <div class="field-row">
             <label for="initial-thickness">Initial component thickness (mm, optional)</label>
-            <input type="number" id="initial-thickness" min="0.1" step="0.1" placeholder="Optional">
+            <input type="number" id="initial-thickness" data-base-unit="mm" min="0.1" step="0.1" placeholder="Optional">
           </div>
           <div class="field-row">
             <label for="minimum-thickness">Minimum acceptable thickness (mm, optional)</label>
-            <input type="number" id="minimum-thickness" min="0" step="0.1" placeholder="Optional">
+            <input type="number" id="minimum-thickness" data-base-unit="mm" min="0" step="0.1" placeholder="Optional">
           </div>
           <p class="field-hint">Optional: adds remaining-thickness projection.</p>
         </fieldset>
@@ -208,7 +220,7 @@
 Compatibility screen = compare driving potential with 0.25 V
 Heuristic rate = relative planning model for comparing exposure and mitigation choices</pre>
             <p class="field-hint">Potential groups follow NASA-STD-6012A Table 1. The heuristic rate is not a measured corrosion rate or a qualified replacement interval.</p>
-            <p class="field-hint"><a href="docs/dissimilar-metals.md">Engineering basis</a> · <a href="https://standards.nasa.gov/sites/default/files/standards/NASA/A/2022-01-11-NASA-STD-6012A-Approved.pdf" target="_blank" rel="noopener noreferrer">NASA-STD-6012A</a> · <a href="https://quicksearch.dla.mil/qsDocDetails.aspx?ident_number=36032" target="_blank" rel="noopener noreferrer">MIL-STD-889D record</a></p>
+            <p class="field-hint"><a href="docs/guide.html?doc=dissimilar-metals">Engineering basis</a> · <a href="https://standards.nasa.gov/sites/default/files/standards/NASA/A/2022-01-11-NASA-STD-6012A-Approved.pdf" target="_blank" rel="noopener noreferrer">NASA-STD-6012A</a> · <a href="https://quicksearch.dla.mil/qsDocDetails.aspx?ident_number=36032" target="_blank" rel="noopener noreferrer">MIL-STD-889D record</a></p>
           </details>
 
           <section class="corrosion-reference-card" aria-labelledby="reference-heading">
@@ -216,19 +228,19 @@ Heuristic rate = relative planning model for comparing exposure and mitigation c
               <p class="corrosion-timeline-kicker">Reference</p>
               <h2 id="reference-heading">Interpretation Guide</h2>
             </div>
+            <p class="field-hint" data-units-skip>Estimated corrosion rate, mm per year</p>
             <ol class="corrosion-severity-scale" aria-label="Corrosion severity guide">
-              <li><span>&lt; 0.01</span><strong>Negligible</strong></li>
-              <li><span>0.01 ≤ r &lt; 0.05</span><strong>Low</strong></li>
-              <li><span>0.05 ≤ r &lt; 0.20</span><strong>Moderate</strong></li>
-              <li><span>0.20 ≤ r &lt; 0.50</span><strong>High</strong></li>
-              <li><span>≥ 0.50</span><strong>Severe</strong></li>
+              <li><span>below 0.01</span><strong>Negligible</strong></li>
+              <li><span>0.01 to 0.05</span><strong>Low</strong></li>
+              <li><span>0.05 to 0.20</span><strong>Moderate</strong></li>
+              <li><span>0.20 to 0.50</span><strong>High</strong></li>
+              <li><span>0.50 and more</span><strong>Severe</strong></li>
             </ol>
           </section>
         </aside>
       </section>
 
-      <div id="calc-errors" class="alert-error" hidden role="alert"></div>
-      <div id="results" role="region" aria-live="polite" aria-label="Dissimilar metals assessment results"></div>
+      <div id="results" data-units-text="mm" role="region" aria-live="polite" aria-label="Dissimilar metals assessment results"></div>
     </main>
   </div>
 

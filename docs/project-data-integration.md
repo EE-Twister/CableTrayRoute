@@ -9,13 +9,14 @@ Shared identity and site values are stored in `settings.projectMeta` and edited 
 - project name and number;
 - client, site, and location;
 - responsible engineer and license;
-- issue date, revision, and cover notes;
-- site altitude plus minimum and maximum design ambient temperatures; and
+- issue date, revision, and cover notes; and
 - default battery runtime.
+
+Site altitude, design ambient temperatures, wind, snow, seismic, soil and frequency values are a record of their own, `settings.siteData`: see [Site Data](site-data.md). A value nobody entered stays blank.
 
 Battery Sizing, Generator Sizing, and Project Report bind directly to this record. Project import/export includes it through the standard settings persistence flow.
 
-Other study pages automatically reuse common project identity, system label, altitude, ambient, jurisdiction, and AHJ fields when no saved study result exists. A source badge identifies each populated value. Heat Trace uses the minimum design ambient; equipment-rating and thermal pages use the maximum design ambient.
+Other study pages automatically reuse common project identity, system label, altitude, ambient, jurisdiction, and AHJ fields when no saved study result exists. A source badge identifies each populated value. Heat Trace and Battery Sizing use the minimum design ambient; equipment-rating and thermal pages use the maximum design ambient.
 
 ## Project file compatibility
 
@@ -25,7 +26,7 @@ Unversioned projects are treated as legacy version 0 and upgraded through the or
 
 Import validation checks required collections, row object types, One-Line sheet structure, scenario metadata, and unexpected root fields. A malformed import is rejected atomically: CableTrayRoute reports the failing JSON path and leaves the current project unchanged. The former repair path that silently replaced invalid collections with empty arrays is intentionally no longer used.
 
-**Import Project** loads a `.ctr.json` file into the open project. When no project is open (for example, in a fresh browser), the import first creates one named after the file — `Plant A.ctr.json` becomes **Plant A**, or **Plant A (2)** if that name is taken — so the imported schedules, one-line, and settings are actually written. A successful import is saved as the project's saved version, so the reload that follows keeps it. Project data can only be imported into a named project; any other attempt reports "Open or create a project before importing project data." instead of claiming success.
+**Import Project** loads a `.ctr.json` file into the open project. When no project is open (for example, in a fresh browser), the import first creates one named after the file — `Plant A.ctr.json` becomes **Plant A**, or **Plant A (2)** if that name is taken — so the imported schedules, one-line, and settings are actually written. What was typed with no project open is not mixed in: it is [kept aside](project-workflow.md#working-with-no-project-open). A successful import is saved as the project's saved version, so the reload that follows keeps it. Project data can only be imported into a named project; any other attempt reports "Open or create a project before importing project data." instead of claiming success.
 
 Specialized project-scope selectors are available where a study must target a particular record:
 
@@ -34,13 +35,43 @@ Specialized project-scope selectors are available where a study must target a pa
 - **IEC 60287** selects a cable and derives conductor size/material, insulation basis, core count, installation method, operating voltage, and maximum ambient.
 - **BESS Hazard** reuses the selected Battery Sizing bank energy, chemistry, rack layout, equipment context, and maximum ambient.
 - **Insulation Coordination** selects equipment or a circuit and derives the study label, nominal voltage, IEC highest-voltage class, site altitude, and arrester MCOV where available.
-- **Voltage Drop** takes the current of a cable from the Cable Schedule, then from Load Flow, then from the Load List, and says how many cables used Load Flow.
+- **Voltage Drop** takes the current of a cable from the Cable Schedule, then from Load Flow, then from the Load List, and says how many cables used Load Flow. Its limit for one cable is the voltage drop limit of the design basis. See [Voltage Drop](voltage-drop.md).
 
 A value from another study is used only while that study matches the project. When it is missing, out of date or incomplete, the field stays blank and the page says which study to run.
 
 Changing the selected scope refreshes linked fields. An engineer can edit any linked field to create a study-specific override.
 
 MCC Lineups use the same linked-input pattern for procurement requirements. A lineup matched by Equipment Tag or Tag can reuse ratings from Equipment List or One-Line, available fault current from Short Circuit, conductor interfaces from Cable Schedule, environmental and report data from Project Metadata, and code-basis data from Design Basis. Blank, already linked, and untouched generic starting values update automatically; manual edits and deliberately applied MCC profiles are preserved as overrides until the user explicitly selects **Refresh from project**. All fields also accept standalone manual entry when upstream workflow records do not exist.
+
+## Where each value comes from
+
+A field that is linked to the project has a tag beside it:
+
+- **From Cable Schedule** (or another page) means that the value was entered there, or comes from a saved study that still matches the project. The tag links to that page.
+- **Typed here** means that somebody changed the value on this page. **Use project value** in the tag puts the project's value back.
+- **Default** means that nobody entered a value and the page uses a built-in one. It is never shown as a project value.
+- **Missing** means that the page needs a value that is not entered anywhere. The field stays blank and the tag says where to enter it.
+
+Every page reads a shared value the same way, whatever name an imported file or a sample gives it:
+
+- **Load kW.** The kW of a Load List row is what the load delivers. What it draws from the supply is that kW divided by its efficiency. An 18.6 kW motor at 92% draws 20.2 kW, which is 28.6 A at 480 V and a power factor of 0.85. The Equipment List column **Electrical Input (kW)** is already the input. Load Flow, Voltage Drop, Motor Starting, Battery Sizing, Generator Sizing, harmonics and automatic cable sizing use the input. The load factor is not applied to the current.
+- **Tray and conduit contents.** Cables assigned in the Cable Schedule and cables that Optimal Route put there both count. Where a route uses none of the assigned raceways, the assignment counts.
+- **Tray size, cable diameter and weight.** The columns that the schedules show come first. Older names count only where those are blank.
+- **Voltage.** 480/277 is 480 V line to line and 277 V to ground. The cable's own voltage comes first for a cable, then the Load List, then the Equipment List.
+- **Fault current.** A cable or bus duct is checked for the fault at the end it is fed from.
+- **Clearing time.** It comes from Arc Flash. A time that Arc Flash only assumed is not used.
+
+## Limits from the design basis
+
+The **Design Basis** on the Dashboard holds the limits of the project. The voltage-drop limit is used by Voltage Drop, the Cable Schedule, the One-Line and the Design Coach. The tray fill limit is used by Optimal Route, the Design Rule Checker, the project report and the submittal. Auto-Size starts from the conductor material, temperature rating, installation and power factor. With no design basis saved, the limits are 3% for a feeder or a branch, 5% for both together, and 40% tray fill. The limit for both together stays at 5% unless the project allows more in one circuit.
+
+## Sending results back to the Cable Schedule
+
+Optimal Route can send routed lengths and Auto-Size can send the size, breaker and ground conductor to the Cable Schedule. A list shows each value as it is now and as it would become. Only the ticked rows are written. For routed lengths, only cables with no length are ticked at the start. A cell that was changed since the list was made is left alone and named. When a conductor size changes, the outside diameter and weight of the earlier cable are removed, because they describe another cable.
+
+## Renaming equipment
+
+A new tag in the Equipment List goes to cable ends, One-Line symbols, load sources, and the Load List row that is linked to the equipment and had the same tag. A load with a tag of its own keeps it.
 
 ## Linked study inputs
 

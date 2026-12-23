@@ -6,6 +6,7 @@ import { reviewRacewayDeletion } from './src/components/racewayDeletionReview.js
 import { applyRecordImport, previewRecordImport } from './analysis/scheduleWorkflow.mjs';
 import { normalizeTradeSize } from './analysis/conduitFill.mjs';
 import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
+import { shownValueOf } from './src/units/unitLayer.mjs';
 
 (function(){
   let ductbanks=[];
@@ -190,7 +191,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
             const inp=cell.querySelector('input');
             if(inp){
               if(inp.type==='checkbox') val=inp.checked?'true':'false';
-              else val=inp.value;
+              else val=`${inp.value} ${shownValueOf(inp)}`;
             }else{val=cell.textContent;}
           }
           if(!String(val).toLowerCase().includes(f.toLowerCase())){visible=false;break;}
@@ -1191,7 +1192,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
     }
     if(cableSummary){
       cableSummary.textContent=`Total Cable Area: ${cableArea.toFixed(2)} in², Fill: ${fill.toFixed(1)}%`;
-      cableSummary.style.color=fill>40?'red':'';
+      cableSummary.style.color=fill>40?'var(--color-error)':'';
     }
   }
 

@@ -29,11 +29,16 @@ th {
 
 /* Utility classes */
 .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
     background: var(--button-bg);
     color: var(--button-text);
     padding: var(--button-padding);
     margin: var(--button-margin);
     border: none;
+    text-decoration: none;
     border-radius: var(--radius-sm, 6px);
     cursor: pointer;
     font-weight: 500;
@@ -88,28 +93,10 @@ body.dark-mode .table-viewport {
     background-color: #2c3034;
 }
 
-/* Horizontal scroll wrapper for wide tables on mobile */
+/* A wrapper a page gives a wide table; src/components/tableBox.js does the rest (table-box.css). */
 .table-scroll-x {
     overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
     position: relative;
-}
-
-/* Fade hint on the right edge when the table overflows horizontally */
-.table-scroll-x::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: 2.5rem;
-    background: linear-gradient(to right, transparent, color-mix(in srgb, var(--secondary-color) 80%, transparent));
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.2s;
-}
-.table-scroll-x.has-overflow::after {
-    opacity: 1;
 }
 .w-60 {
     width: 60px;
@@ -729,7 +716,7 @@ hr {
 
 .breadcrumb-trail li + li::before {
     content: '/';
-    color: var(--color-border, #e2e8f0);
+    color: var(--color-text-muted);
     font-size: 0.85em;
 }
 
@@ -791,3 +778,22 @@ hr {
     color: var(--color-text) !important;
 }
 
+
+/* ---- Drawings ---- */
+/* A drawing is never wider than its box, and shapes and text that name no color take the text color. */
+main svg[viewBox]:not([width$="%"]),
+main canvas {
+    max-width: 100%;
+}
+main svg[viewBox][width]:not([width$="%"], .control-icon) {
+    height: auto;
+}
+main svg:not([fill]) {
+    fill: currentColor;
+}
+/* The one-line sheet stays white in every theme. */
+#diagram {
+    color: var(--color-text);
+}
+/* An example in an empty box can be read, and is quieter than a value. */
+::placeholder { color: var(--color-text-muted); opacity: 1; }

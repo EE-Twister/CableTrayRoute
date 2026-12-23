@@ -71,7 +71,7 @@ const emptyGuided = buildGuidedWorkflowRunner({
   deliverables: []
 });
 
-assert.equal(emptyGuided.currentStep.id, 'designBasis');
+assert.equal(emptyGuided.currentStep.id, 'equipmentList', 'the guided list leads with the same step as Home and the Dashboard');
 assert.equal(emptyGuided.readyForAutoBuild, false);
 assert(emptyGuided.prompts.some(item => item.label.includes('Design Basis')));
 assert(emptyGuided.compliance.summary.fail > 0);
@@ -124,7 +124,8 @@ const autoBuildGuided = buildGuidedWorkflowRunner({
 });
 assert.equal(autoBuildGuided.readyForAutoBuild, true);
 assert.equal(autoBuildGuided.autoBuildRecommended, true);
-assert.equal(autoBuildGuided.currentStep.id, 'autoBuild');
+assert.equal(autoBuildGuided.currentStep.id, 'oneLineDiagram', 'the first step with something missing');
+assert.equal(autoBuildGuided.currentStep.autoBuild, true, 'and Auto-Build is offered for it');
 
 const autoBuildMatrix = buildComplianceMatrix({
   equipment: [{ tag: 'SWBD-101', voltage: '480', manufacturer: 'Square D' }],
@@ -419,7 +420,7 @@ console.log('✓ project workflow core');
   assert.equal(saved({ eligible: false, freshness: 'current' }).status, 'warn');
   assert.equal(saved(null).status, 'warn', 'without an assessment the app cannot say it is current');
   const runItem = item({ ...base, studies, studyAssessments: { arcFlash: { eligible: false, freshness: 'stale' } } }, 'studies-run');
-  assert.deepEqual([runItem.status, /out of date.*arcFlash/.test(runItem.detail)], ['warn', true]);
+  assert.deepEqual([runItem.status, /out of date.*Arc Flash/.test(runItem.detail)], ['warn', true]);
   assert.equal(item({ ...base, tccSettings: { devices: ['d1'] } }, 'protective-settings').status, 'pass');
 
   // The review gates decide as before: open is blocking, cleared is not, and neither turns into a result.
@@ -439,7 +440,7 @@ console.log('✓ project workflow core');
 
   const diagnostics = buildWorkflowCoreDiagnostics({});
   assert.deepEqual([diagnostics.designRules.status, diagnostics.designRules.passed], ['not-checked', false]);
-  assert.deepEqual(diagnostics.trayFill, { checked: 0, notChecked: 0, over: 0, averagePercent: null });
+  assert.deepEqual(diagnostics.trayFill, { checked: 0, notChecked: 0, over: 0, near: 0, highest: null, averagePercent: null });
 }
 console.log('✓ nothing to check is not ready');
 
@@ -451,6 +452,6 @@ console.log('✓ nothing to check is not ready');
   }).steps.find(entry => entry.id === 'studies');
   assert.equal(step('current').status, 'pass');
   assert.equal(step('stale').status, 'warn');
-  assert.match(step('stale').detail, /1 out of date, not complete or not confirmed: loadFlow/);
+  assert.match(step('stale').detail, /1 out of date, not complete or not confirmed: Load Flow/);
 }
 console.log('✓ out-of-date studies in the guided workflow');

@@ -1,0 +1,65 @@
+/* The structural and raceway calculators: the inputs beside their sketch and answer, the bars of every tray, and the list that takes the
+   values of a tray (src/structural/). */
+
+/* Under each other in a narrow place, the sketch first. From 62rem on the inputs stand left, the sketch and the answer right. */
+.tool-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 1.5rem; }
+.tool-columns > * { min-width: 0; }
+.tool-columns__sketch > .sketch { margin-top: 0; }
+@container main-content (min-width: 62rem) {
+  .tool-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); grid-template-rows: auto 1fr; grid-template-areas: "inputs sketch" "inputs answer"; }
+  .tool-columns__sketch { grid-area: sketch; }
+  .tool-columns__inputs { grid-area: inputs; }
+  .tool-columns__answer { grid-area: answer; }
+}
+/* Where the inputs are a wide table, they take the whole width, with the answer and the drawing beside each other below. */
+@container main-content (min-width: 48rem) {
+  .tool-columns--table { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "inputs inputs" "answer sketch"; }
+  .tool-columns--table > .tool-columns__sketch { grid-area: sketch; }
+  .tool-columns--table > .tool-columns__inputs { grid-area: inputs; }
+  .tool-columns--table > .tool-columns__answer { grid-area: answer; }
+}
+@media print { .tool-columns { display: block; } }
+
+.tray-pick { margin: 0 0 1rem; }
+.tray-pick[hidden] { display: none; }
+.tray-pick > select { width: 100%; max-width: 32rem; }
+.tray-bars { margin: 1rem 0; }
+.tray-bars > h3 { margin: 0 0 0.5rem; }
+
+/* Load Combinations: one chart for each direction, beside each other where there is room. */
+.combo-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 1rem; margin: 0.75rem 0; }
+.lc-governing > td:first-child { font-weight: 700; }
+.lc-governing-cell { font-weight: 700; text-decoration: underline; }
+.lc-na { color: var(--color-text-muted); }
+.structural-more { margin: 0.5rem 0; }
+.structural-pull { margin: 0 0 1rem; }
+.structural-pull > .btn { margin-top: 0.5rem; }
+
+/* Conduit Bend Schedule: a bend on one line where there is room. */
+.bend-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr)); gap: 0.5rem 0.75rem; align-items: end; }
+.bend-fields > label, .run-conduit-pick { display: block; margin: 0; }
+.bend-fields > label[hidden], .run-conduit-pick[hidden] { display: none; }
+.bend-fields :is(input, select), .run-conduit-pick > select { width: 100%; margin: 0.15rem 0 0; }
+.bends-list > .bend-fields { padding: 0.6rem 0; border-top: 1px solid var(--color-border); }
+.bend-place { grid-column: 1 / -1; }
+.bend-table { margin-bottom: 1.5rem; }
+.bend-actions { margin: 1rem 0; }
+.sk-conduit { fill: none; stroke: var(--color-text); stroke-width: 12px; stroke-linejoin: round; }
+.sk-conduit-inside { fill: none; stroke: color-mix(in srgb, var(--color-text-muted) 30%, var(--color-surface-strong)); stroke-width: 9px; stroke-linejoin: round; }
+.sk-part--active .sk-conduit { stroke: var(--color-primary); }
+
+/* Conduit Fill and Tray Fill: the cables in the section. */
+.sk-outline { stroke: var(--color-text); stroke-width: 1px; }
+.conduitfill-page #cableTable :is(input, select) { width: 100%; min-width: 4.5rem; max-width: 12rem; margin: 0; }
+.conduitfill-page #cableTable [name="tag"], .conduitfill-page #cableTable [name="conductor_size"] { min-width: 7rem; }
+
+/* Clash Detection. A clash is a filled mark, too little room a ring. */
+.sk-clash { fill: color-mix(in srgb, var(--color-error) 30%, var(--color-surface-strong)); stroke: var(--color-error); stroke-width: 2.5px; }
+.pair-trays { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: 0 1rem; }
+.pair-trays h3 { margin: 0.5rem 0 0.25rem; }
+.clash-picture { margin: 1rem 0; }
+
+/* Substation Layout. Each outline has a dash of its own, so that color is not the only sign. */
+.yard-fence, .yard-grid, .yard-clearance { fill: none; stroke: var(--color-text); stroke-width: 2px; }
+.yard-grid { stroke: var(--color-text-muted); stroke-width: 1.5px; stroke-dasharray: 8 4; }
+.yard-clearance { stroke: var(--color-text-muted); stroke-width: 1px; stroke-dasharray: 2 3; }

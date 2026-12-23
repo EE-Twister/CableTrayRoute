@@ -1,3 +1,4 @@
+import { FILL_MEASURES } from '../../analysis/fillMeasures.mjs';
 import { evaluateTrayFillWithCompartments, cablesAssignedToTray, summarizeTrayFillResult } from '../../analysis/trayFill.mjs';
 import { buildTrayCableMapFromRouteResults } from '../../analysis/routeResults.mjs';
 import { barChartHtml, escapeText, kpiStripHtml, statusLegendHtml } from './resultViz.mjs';
@@ -115,8 +116,9 @@ export function trayUtilizationHtml(trays, cables, routeSource) {
   const incompleteNote = incomplete.length
     ? `<p class="field-hint"><strong>${incomplete.length} tray(s) could not be evaluated:</strong> ${incomplete.map(entry => `${escapeText(entry.id)} — ${escapeText(entry.reason)}`).join('; ')}</p>`
     : '';
-  return `<h3 class="study-chart__title">Tray utilization (NEC 392.22 allowance)</h3>
-    ${rows.length ? barChartHtml(rows, { unit: '%', max: 100, ariaLabel: 'Tray utilization against the NEC 392.22 allowance' }) : ''}
+  return `<h3 class="study-chart__title">${FILL_MEASURES.allowance.name}, by tray</h3>
+    <p class="field-hint">${FILL_MEASURES.allowance.meaning}</p>
+    ${rows.length ? barChartHtml(rows, { unit: '%', max: 100, ariaLabel: `${FILL_MEASURES.allowance.name}, by tray` }) : ''}
     ${rows.length ? statusLegendHtml() : ''}
     ${incompleteNote}
     <p class="field-hint">The tick marks 100% of the allowance. Compartmented trays show their governing compartment. ${unassigned ? `${unassigned} tray(s) have no cables assigned and are not shown.` : ''}</p>`;

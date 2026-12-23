@@ -239,9 +239,11 @@ test('dashboard shows the real project workflow order', async ({ page }) => {
     '7. Studies',
     '8. Deliverables'
   ]);
-  await expect(page.locator('#dashboard-next-action-strip')).toContainText('Add cable schedule rows');
-  await page.locator('#dashboard-focus-select').selectOption('full');
+  // One rule for the next step, whichever view is chosen.
   await expect(page.locator('#dashboard-next-action-strip')).toContainText('Add equipment records');
+  await page.locator('#dashboard-focus-select').selectOption('routing');
+  await expect(page.locator('#dashboard-next-action-strip')).toContainText('Add equipment records');
+  await expect(page.locator('.flow-step')).toHaveCount(8);
 });
 
 test('equipment list supports add modal, starter records, and workflow navigation', async ({ page }) => {
@@ -395,9 +397,9 @@ test('fill pages show project handoff context', async ({ page }) => {
 test('pull cards load saved project route results', async ({ page }) => {
   await page.addInitScript(seedDeliverableWorkflow);
   await page.goto(server.url('pullcards.html?e2e=1'), { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#pull-deliverable-handoff')).toContainText('Pull-card inputs are available');
-  await expect(page.locator('#pull-deliverable-handoff')).toContainText('2 routed cable');
-  await page.locator('#pull-deliverable-handoff [data-action="load-project-routes"]').click();
+  await expect(page.locator('#pull-deliverable-handoff')).toContainText('Routes: 2 routed cables');
+  // The routes load on opening. The button loads them again.
+  await page.locator('#loadFromProjectBtn').click();
   await expect(page.locator('#pullTableSection')).toBeVisible();
   await expect(page.locator('#pullTable tbody tr')).toHaveCount(1);
 });
@@ -430,13 +432,13 @@ test('ductbank route exposes a next action for empty underground workflow', asyn
 test('workflow dashboard exposes next action, blockers, and health metrics', async ({ page }) => {
   await page.goto(server.url('workflowdashboard.html?e2e=1&e2e_reset=1'), { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#dashboard-next-action-strip')).toContainText('Next action');
-  await expect(page.locator('#dashboard-focus-select')).toHaveValue('routing');
-  await expect(page.locator('#dashboard-next-action-strip')).toContainText('Add cable schedule rows');
-  await expect(page.locator('#dashboard-health')).toContainText('Schedule Ready');
-  await expect(page.locator('[data-dashboard-full-only]').first()).toBeHidden();
-  await page.locator('#dashboard-focus-select').selectOption('full');
+  await expect(page.locator('#dashboard-focus-select')).toHaveValue('full');
   await expect(page.locator('#dashboard-next-action-strip')).toContainText('Add equipment records');
   await expect(page.locator('[data-dashboard-full-only]').first()).toBeVisible();
+  await page.locator('#dashboard-focus-select').selectOption('routing');
+  await expect(page.locator('#dashboard-next-action-strip')).toContainText('Add equipment records');
+  await expect(page.locator('#dashboard-health')).toContainText('Schedule Ready');
+  await expect(page.locator('[data-dashboard-full-only]').first()).toBeHidden();
   await expect(page.locator('[data-workflow-mode-panel]')).toHaveCount(0);
 });
 
@@ -567,16 +569,13 @@ test('one-line saves shared records automatically and opens the data-link review
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('base:loadList') || '[]').map(item => item.tag))).toContain('MTR-1');
 });
 
-test('core data entry requires a named project outside the test workspace', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.clear();
-    sessionStorage.clear();
-  });
+test('core data entry with no project open is kept in the browser and asks for nothing', async ({ page }) => {
   await page.goto(server.url('equipmentlist.html'), { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => Boolean(window.dataStore));
   await page.evaluate(() => window.dataStore.setEquipment([{ tag: 'ONE-OFF-1' }]));
-  await expect(page.getByRole('dialog', { name: 'Create New Project' })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('base:equipment') || '[]'))).toEqual([]);
+  await expect(page.locator('#workspace-lines')).toContainText('Not in a project. Kept in this browser.');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('base:equipment') || '[]').map(row => row.tag))).toEqual(['ONE-OFF-1']);
 });
 
 test('one-line drag recovers a named project when navigation omitted the URL hash', async ({ page }) => {

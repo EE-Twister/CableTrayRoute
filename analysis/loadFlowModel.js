@@ -7,6 +7,7 @@ import { table9Impedance } from '../src/necTable9.mjs';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
 import { isSwitchOpen } from './switchState.mjs';
 import { createCableScheduleResolver, hasImpedance, isConductorSegment, toImpedance } from './drawnCableImpedance.mjs';
+import { loadPower } from './loadPower.mjs';
 import { joinSeriesPaths } from './loadFlowSeriesPaths.mjs';
 
 const DEFAULT_COMPONENT_DEFINITIONS = [
@@ -605,8 +606,7 @@ function extractPQ(source) {
     }
 
     let kw = toNumber(current.kw ?? current.kW ?? current.P ?? current.p);
-    kw += toNumber(current.watts, 0.001);
-    kw += toNumber(current.hp, 0.746);
+    if (!kw) kw = toNumber(current.watts, 0.001) || toNumber(current.hp, 0.746);
     const directKvar = current.kvar ?? current.kVAr ?? current.Q ?? current.q;
     const kvarProvided = directKvar !== undefined;
     const kvarAuthoritative = isReactiveAuthoritative(current, kvarProvided);
@@ -805,11 +805,10 @@ function extractLoadPQ(comp) {
     if (pq) total = addPQ(total, pq);
   });
   if (!total && isLoadDevice(comp)) {
-    let kw = 0;
+    // Its kW is what the load delivers, so the network carries that divided by the efficiency. A row that holds
+    // both kW and hp names one motor twice.
+    const kw = loadPower({ ...comp, props: undefined, kva: undefined, kVA: undefined }).inputKw;
     let kvar = 0;
-    kw += toNumber(comp?.kw ?? comp?.kW);
-    kw += toNumber(comp?.watts, 0.001);
-    kw += toNumber(comp?.hp, 0.746);
     const directKvar = comp?.kvar ?? comp?.kVAr;
     const kvarProvided = directKvar !== undefined;
     const kvarAuthoritative = isReactiveAuthoritative(comp, kvarProvided);

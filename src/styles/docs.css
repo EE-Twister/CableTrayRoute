@@ -136,3 +136,23 @@
     color: var(--error-text);
 }
 
+
+.workflow-icon {
+    width: 2.5rem;
+    height: 2.5rem;
+}
+.doc-main :is(pre, table) {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+}
+.doc-main :is(th, td) {
+    padding: .35rem .6rem;
+    border: 1px solid var(--color-border);
+    text-align: start;
+    vertical-align: top;
+}
+.doc-main dt { margin-top: .75rem; font-weight: 700; }
+.doc-main dd { margin: 0; }
+.doc-main img { max-width: 100%; height: auto; }
+#doc-search-none:empty { display: none; }

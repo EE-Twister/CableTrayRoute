@@ -90,13 +90,14 @@ it('carries the pump cable of the gallery sample from #4 at 95 ft to 1/0 at 300 
   // The fault path to MCC-101 is 480 V / (sqrt(3) x 16.9 kA) = 16.4 mohm, nearly all reactance. In series:
   // between |36 + j(13.2 + 16.4)| = 46.6 and 38.3 + 16.4 = 54.7 mohm, so 5.1 to 5.9 kA. The old length gave 11.02 kA.
   near(after.kA, 5.84, 0.02, 'fault at the pump, 1/0 at 300 ft');
-  // sqrt(3) x 26.47 A x (36 x 0.85 + 13.2 x 0.53) mohm = 1.72 V, 0.36% of 480 V, the same as Voltage Drop gives.
-  near(after.drop, 0.36, 0.02, 'load flow drop on the pump cable');
+  // The pump draws 18.6 kW / 0.92 = 20.2 kW, 28.8 A at 477 V and 0.85 power factor.
+  // sqrt(3) x 28.8 A x (36 x 0.85 + 13.2 x 0.53) mohm = 1.87 V, 0.39% of 480 V, the same as Voltage Drop gives.
+  near(after.drop, 0.39, 0.02, 'load flow drop on the pump cable');
   assert.ok(after.cal < before.cal, `a lower fault at the same time gives less energy: ${before.cal} to ${after.cal}`);
   assert.equal(store.getStudyAssessment('shortCircuit').freshness, 'current');
 
   edit({ length: '150' });
   assert.equal(store.getStudyAssessment('shortCircuit').freshness, 'stale', 'a new length alone makes the studies out of date');
   assert.equal(store.getStudyAssessment('loadFlow').freshness, 'stale');
-  near((await run()).drop, 0.18, 0.01, 'half the length, half the drop');
+  near((await run()).drop, 0.195, 0.01, 'half the length, half the drop');
 });

@@ -2,7 +2,7 @@
 // and page-contract modules. Those modules pull in the full application shell
 // and must not inflate every study entry bundle.
 export const STUDY_ROUTE_METADATA = Object.freeze([
-  ['demandschedule.html', 'Demand Schedule', []],
+  ['demandschedule.html', 'Demand Schedule', ['demandSchedule']],
   ['intlCableSize.html', 'International Cable Sizing', []],
   ['iec60287.html', 'IEC 60287 Ampacity', ['iec60287', 'cableThermalDetailed']],
   ['cablethermalenv.html', 'Cable Thermal Environment', ['cableThermalEnvironment']],
@@ -47,6 +47,10 @@ export const STUDY_ROUTE_METADATA = Object.freeze([
   ['transientstability.html', 'Transient Stability', ['transientStability']],
   ['contingency.html', 'N-1 Contingency', ['contingency']],
   ['voltagedropstudy.html', 'Voltage Drop', ['voltageDropStudy']],
+  ['windload.html', 'Wind Load', ['windLoad']],
+  ['seismicBracing.html', 'Seismic Bracing', ['seismicBracing']],
+  ['supportspan.html', 'Support Span', ['supportSpan']],
+  ['structuralcombinations.html', 'Load Combinations', ['structuralCombinations']],
   ['cybercompliance.html', 'Cyber Compliance', ['cyberCompliance']],
 ].map(([href, label, resultKeys]) => Object.freeze({
   href,

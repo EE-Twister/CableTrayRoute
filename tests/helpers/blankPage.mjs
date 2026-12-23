@@ -40,6 +40,7 @@ function memoryStorage(saved = []) {
 export async function openBlankPage({ html, scripts, project = '', before = quiet, storage = null }) {
   const document = new MiniDocument(fs.readFileSync(new URL(html, root), 'utf8'));
   const windowTarget = new MiniElement('window', document);
+  document.windowTarget = windowTarget;
   const events = [];
   document.addEventListener('ctr:study-unsaved', event => events.push(event), true);
   document.addEventListener('ctr:project-required', event => events.push(event), true);
@@ -66,7 +67,11 @@ export async function openBlankPage({ html, scripts, project = '', before = quie
     MutationObserver: MiniMutationObserver,
     ResizeObserver: class { observe() {} disconnect() {} unobserve() {} },
     IntersectionObserver: class { observe() {} disconnect() {} unobserve() {} },
-    FormData: class { constructor(form) { this.form = form; } get(name) { return this.form.elements.namedItem(name)?.value ?? null; } },
+    FormData: class {
+      constructor(form) { this.form = form; }
+      get(name) { return this.form.elements.namedItem(name)?.value ?? null; }
+      entries() { return this.form.querySelectorAll('input,select,textarea').filter(field => field.name).map(field => [field.name, field.value])[Symbol.iterator](); }
+    },
     fetch: async () => ({ ok: false, status: 404, text: async () => '', json: async () => ({}) }),
     d3: chart, Plotly: { newPlot: quiet, react: quiet, purge: quiet },
     currentProjectId: project || 'default'
@@ -88,6 +93,8 @@ export async function openBlankPage({ html, scripts, project = '', before = quie
   process.on('uncaughtException', error => problems.push(error?.stack || String(error)));
   document.readyState = 'interactive';
   document.dispatchEvent(new MiniEvent('DOMContentLoaded'));
+  // It bubbles to the window. As in a browser, a page script that fails there is only reported.
+  try { dispatchEvent(new MiniEvent('DOMContentLoaded')); } catch (error) { problems.push(error.stack); }
   document.readyState = 'complete';
   dispatchEvent(new MiniEvent('load'));
   await wait(60);

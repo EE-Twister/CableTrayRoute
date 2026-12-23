@@ -11,7 +11,7 @@
  */
 
 import { pathMatchingEnds } from '../src/routing/racewayGeometry.mjs';
-import { boxEnvelope, boxGap, legBox, meetsLeg, sharedJointLength, trayLeg } from './clashGeometry.mjs';
+import { boxEnvelope, boxGap, closestPlace, legBox, meetsLeg, sharedJointLength, trayLeg } from './clashGeometry.mjs';
 
 /**
  * Minimum clearance (ft) between tray outer surfaces for a soft-clash warning.
@@ -37,10 +37,14 @@ const TOUCHING_FT = 0.001;
 // Trays as boxes
 // ---------------------------------------------------------------------------
 
-/** First positive number among the values, or the fallback. */
-function size(values, fallback) {
-  return values.map(Number.parseFloat).find(value => value > 0) ?? fallback;
-}
+/** Taken for a tray without a width or a depth in the schedule (in). */
+export const ASSUMED_WIDTH_IN = 12;
+export const ASSUMED_DEPTH_IN = 4;
+
+/** First positive number among the values, or null. */
+const size = values => values.map(Number.parseFloat).find(value => value > 0) ?? null;
+/** Inside width and depth of a row in inches, null where the schedule has none. @param {any} tray */
+export const trayBoxSize = tray => ({ widthIn: size([tray.inside_width, tray.width]), depthIn: size([tray.tray_depth, tray.height, tray.depth]) });
 
 /**
  * The straight legs of a tray: each a box, ½ × width either side of the run and
@@ -48,12 +52,13 @@ function size(values, fallback) {
  *
  * @param {object} tray  Raceway schedule row with start/end coordinates and dimensions.
  */
-function trayLegs(tray) {
+export function trayLegs(tray) {
   const point = end => ['x', 'y', 'z'].map(axis => Number.parseFloat(tray[`${end}_${axis}`]));
   const [start, end] = [point('start'), point('end')];
   if (![...start, ...end].every(Number.isFinite)) return [];
-  const width = size([tray.inside_width, tray.width], 12) / 12;
-  const depth = size([tray.tray_depth, tray.height, tray.depth], 4) / 12;
+  const { widthIn, depthIn } = trayBoxSize(tray);
+  const width = (widthIn ?? ASSUMED_WIDTH_IN) / 12;
+  const depth = (depthIn ?? ASSUMED_DEPTH_IN) / 12;
   const points = pathMatchingEnds(tray.path, start, end) || [start, end];
   return points.slice(1).map((next, i) => trayLeg(points[i], next, width, depth)).filter(Boolean);
 }
@@ -115,7 +120,8 @@ function sameTray(a, b) {
 }
 
 const UNNAMED = '(no ID)';
-function trayName(tray) {
+/** @param {any} tray */
+export function trayName(tray) {
   return String(tray.tray_id ?? '').trim() || String(tray.id ?? '').trim() || UNNAMED;
 }
 
@@ -143,6 +149,7 @@ function trayName(tray) {
  *   overlapY:    number,
  *   overlapZ:    number,
  *   minGapFt:    number,
+ *   at:          number[],
  *   description: string,
  * }} ClashResult
  *
@@ -153,7 +160,10 @@ function trayName(tray) {
  *   softClashes:  number,
  *   joints:       number,
  *   notChecked:   string[],
+ *   assumedSize:  Array<{ tray: string, missing: string }>,
  * }} ClashStats
+ *
+ * `at` is the place of a clash as X, Y and Z in feet. `assumedSize` names the trays whose width or depth the schedule doesn't give.
  */
 export function detectClashes(trays, options = {}) {
   const clearanceFt = options.clearanceFt ?? DEFAULT_CLEARANCE_FT;
@@ -161,7 +171,7 @@ export function detectClashes(trays, options = {}) {
   if (!Array.isArray(trays) || trays.length === 0) {
     return {
       clashes: [],
-      stats: { totalTrays: 0, pairs: 0, hardClashes: 0, softClashes: 0, joints: 0, notChecked: [] },
+      stats: { totalTrays: 0, pairs: 0, hardClashes: 0, softClashes: 0, joints: 0, notChecked: [], assumedSize: [] },
     };
   }
 
@@ -192,6 +202,7 @@ export function detectClashes(trays, options = {}) {
         ? closest(legsPastJoints(a, b, extra), legsPastJoints(b, a, extra))
         : closest(a.boxes, b.boxes));
       const ids = [trayName(a.tray), trayName(b.tray)];
+      const placeOf = found => closestPlace(found.a, found.b).map(value => +value.toFixed(2));
 
       const deepest = compare(0);
       if (deepest && deepest.gap < -TOUCHING_FT) {
@@ -205,6 +216,7 @@ export function detectClashes(trays, options = {}) {
           overlapY: +overlapY.toFixed(3),
           overlapZ: +overlapZ.toFixed(3),
           minGapFt: +deepest.gap.toFixed(3),
+          at: placeOf(deepest),
           description:
             `Hard clash: Trays physically overlap by ${minOverlap} ft minimum${joined ? ' beyond the joint they share' : ''}. ` +
             `Resolve by rerouting ${ids[0]} or ${ids[1]}.`,
@@ -224,6 +236,7 @@ export function detectClashes(trays, options = {}) {
           overlapY: 0,
           overlapZ: 0,
           minGapFt: +gap.toFixed(3),
+          at: placeOf(nearest),
           description:
             `Clearance violation: ${gap.toFixed(3)} ft gap is less than the ` +
             `${clearanceFt} ft minimum clearance between ` +
@@ -242,6 +255,10 @@ export function detectClashes(trays, options = {}) {
       softClashes: clashes.filter(c => c.severity === CLASH_SEVERITY.SOFT).length,
       joints,
       notChecked: measured.filter(({ legs }) => !legs.length).map(({ tray }) => trayName(tray)),
+      assumedSize: located.map(({ tray }) => {
+        const { widthIn, depthIn } = trayBoxSize(tray);
+        return { tray: trayName(tray), missing: [widthIn === null ? 'width' : '', depthIn === null ? 'depth' : ''].filter(Boolean).join(' and ') };
+      }).filter(({ missing }) => missing),
     },
   };
 }

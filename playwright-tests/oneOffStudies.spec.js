@@ -52,12 +52,26 @@ const RUN_BUTTONS = {
   lightningprotection: '#run-btn',
   optimalpowerflow: '#run-btn',
   sagtension: '#run-btn',
+  seismicBracing: '#calcBtn',
+  structuralcombinations: '#calc-btn',
   substationlayout: '#run-btn',
   sustainability: '#calculate-btn',
   transientstability: '#calc-btn',
   voltageflicker: submit('#flicker-form'),
   voltagestability: '#run-btn',
+  windload: '#calc-btn',
 };
+
+/** Values a page asks for before it gives a result, because it has no safe default. */
+const TYPE_FIRST = {
+  conduitbend: { '.bend-dim': '6' },
+  seismicBracing: { '#sds': '1', '#sd1': '0.6', '#wpPerFt': '30' },
+  structuralcombinations: { '#tray-weight': '8', '#cable-weight': '22', '#wind-speed': '115', '#sds': '1', '#sd1': '0.6', '#span-length': '10' },
+  substationlayout: { '.e-tag': 'TX-1', '.e-kv': '138' },
+  windload: { '#wind-speed': '115' },
+};
+/** Pages that start empty and offer an example. */
+const EXAMPLE_BUTTONS = { hazareaclassification: '#haz-example-btn' };
 
 async function openBlank(page, name) {
   await page.goto(`${base}/${name}.html`);
@@ -70,6 +84,8 @@ const result = page => page.locator('#unsaved-result-line + *');
 for (const [name, button] of Object.entries(RUN_BUTTONS)) {
   test(`${name} shows its result with no project open`, async ({ page }) => {
     await openBlank(page, name);
+    for (const [field, value] of Object.entries(TYPE_FIRST[name] || {})) await page.locator(field).first().fill(value);
+    if (EXAMPLE_BUTTONS[name]) await page.locator(EXAMPLE_BUTTONS[name]).click();
     await page.locator(button).first().click();
     await expect(line(page)).toContainText('Not saved. This result is lost when you leave this page.');
     await expect(result(page)).toBeVisible();
@@ -91,7 +107,8 @@ test('generator sizing and cyber compliance run on what was typed', async ({ pag
   await page.locator('#add-cyber-asset-btn').click();
   await page.locator('#cyber-assets tbody input').first().fill('RELAY-1');
   await page.locator('#run-cyber-study-btn').click();
-  await expect(line(page)).toContainText('Not saved.');
+  // The assets are records, so they are kept in this browser, and the result with them.
+  await expect(line(page)).toContainText('Not in a project. Kept in this browser with what you typed.');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 

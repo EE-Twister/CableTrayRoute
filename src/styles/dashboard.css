@@ -358,28 +358,28 @@ body.dark-mode .dash-kpi-card--na .dash-kpi-value {
 }
 
 .dash-badge--success {
-  background: #dcfce7;
-  color: #14532d;
-  border-color: #86efac;
+  background: var(--success-bg);
+  color: var(--success-text);
+  border-color: color-mix(in srgb, var(--success-text) 45%, var(--color-border));
 }
 
 .dash-badge--warning {
-  background: #fef3c7;
-  color: #7c2d12;
-  border-color: #fbbf24;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border-color: color-mix(in srgb, var(--warning-text) 45%, var(--color-border));
 }
 
 .dash-badge--neutral,
 .dash-badge--pending {
-  background: #e5e7eb;
-  color: #111827;
+  background: var(--status-na-bg);
+  color: var(--status-na-text);
   border-color: #9ca3af;
 }
 
 .dash-badge--run {
-  background: #dcfce7;
-  color: #14532d;
-  border-color: #86efac;
+  background: var(--success-bg);
+  color: var(--success-text);
+  border-color: color-mix(in srgb, var(--success-text) 45%, var(--color-border));
 }
 
 /* ---- Workflow steps list ---- */
@@ -438,7 +438,7 @@ body.dark-mode .dash-kpi-card--na .dash-kpi-value {
   height: 1.1rem;
   border-radius: 999px;
   font-size: 0.72rem;
-  color: var(--color-accent, #2563eb);
+  color: var(--link-color);
   border: 1px solid currentColor;
 }
 
@@ -509,7 +509,7 @@ body.dark-mode .dash-kpi-card--na .dash-kpi-value {
   font-size: 1.75rem;
   font-weight: 700;
   line-height: 1;
-  color: var(--color-accent, #2563eb);
+  color: var(--link-color);
   text-decoration: none;
   min-height: 2.75rem;
   min-width: 2.75rem;
@@ -659,22 +659,4 @@ body.dark-mode .dash-badge--pending {
 
 body.dark-mode .dash-step-hint-icon {
   color: #93c5fd;
-}
-
-body.theme-high-contrast .dash-kpi-card {
-  background: #000;
-  border-color: #fff;
-}
-
-body.theme-high-contrast .dash-kpi-label,
-body.theme-high-contrast .dash-kpi-helper {
-  color: #fff;
-}
-
-body.theme-high-contrast .dash-kpi-value {
-  color: #0ff;
-}
-
-body.theme-high-contrast .dash-kpi-card--warn .dash-kpi-value {
-  color: #ff0;
 }

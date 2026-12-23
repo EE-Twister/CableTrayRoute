@@ -1,15 +1,20 @@
-import { showAlertModal } from '../components/modal.js';
+/** Product Configurator (productconfig.html): a first cable tray for a load, a span and a place, with the text for a specification. */
+import { buildAnswer } from '../../analysis/answerModel.mjs';
+import { configure, STANDARD_DEPTHS_IN } from '../../analysis/productConfig.mjs';
+import { defaultValue, missingValue } from '../../analysis/valueRecord.mjs';
+import { renderAnswer } from '../components/answerStrip.mjs';
+import { showInputError } from '../components/fieldMessage.js';
+import { createInputSketch } from '../components/inputSketch.mjs';
 import { recalculateOnInput } from '../components/resultFreshness.js';
-import {
-  configure,
-  NEMA_LOAD_CLASSES,
-  MATERIALS,
-  TRAY_TYPES,
-  STANDARD_WIDTHS_IN,
-  STANDARD_DEPTHS_IN,
-  selectMinWidth,
-  requiredRatedLoad,
-} from '../../analysis/productConfig.mjs';
+import { escapeHtml as esc } from '../htmlSafety.mjs';
+import { describeProduct } from '../product-config/answer.mjs';
+import { productSketch } from '../product-config/drawing.mjs';
+import { otherPageInputs } from '../structural/otherPageInputs.mjs';
+import { failBeside, firstProblem } from '../structural/pageMessages.mjs';
+import { followUnits } from '../structural/sketchFields.mjs';
+import { copyText } from '../structural/textOut.mjs';
+import { mountTrayPicker } from '../structural/trayPicker.mjs';
+import { measureHtml, onUnitsChange } from '../units/unitLayer.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -17,116 +22,75 @@ document.addEventListener('DOMContentLoaded', () => {
   initCompactMode();
   initHelpModal('help-btn', 'help-modal', 'close-help-btn');
   initNavToggle();
+  const byId = id => document.getElementById(id);
+  const typeSelect = byId('tray-type');
+  const depthSelect = byId('depth');
+  const section = byId('results-section');
+  let shown = null;
 
-  // Populate depth select based on tray type selection
-  const trayTypeSelect = document.getElementById('tray-type');
-  const depthSelect    = document.getElementById('depth');
-
-  function updateDepthOptions() {
-    const type = trayTypeSelect.value || 'ladder';
-    const depths = STANDARD_DEPTHS_IN[type] || [3, 4, 6];
-    const prev = depthSelect.value;
-    depthSelect.innerHTML = depths.map(d =>
-      `<option value="${d}"${String(d) === prev ? ' selected' : ''}>${d} in</option>`
-    ).join('');
-    if (!depths.includes(Number(prev))) depthSelect.value = depths[1] || depths[0];
+  /** Each type comes in its own depths. */
+  function listDepths() {
+    const depths = STANDARD_DEPTHS_IN[typeSelect.value || 'ladder'];
+    const before = Number(depthSelect.value);
+    depthSelect.innerHTML = depths.map(depth => `<option value="${depth}">${depth}</option>`).join('');
+    depthSelect.value = String(depths.includes(before) ? before : depths[1]);
   }
+  typeSelect.addEventListener('change', listDepths);
+  listDepths();
 
-  trayTypeSelect.addEventListener('change', updateDepthOptions);
-  updateDepthOptions();
+  const sketch = followUnits(createInputSketch({ host: byId('product-sketch'), ...productSketch }));
+  const own = otherPageInputs('');
+  mountTrayPicker({
+    host: byId('tray-pick'),
+    fieldsFor: tray => ({
+      'cable-weight': { record: tray.cableLoadLbPerFt, whenMissing: 'blank' },
+      'cable-csa': { record: tray.cableAreaIn2, whenMissing: 'blank' },
+      span: { record: own.spanLength_ft || missingValue('ft', 'A usual span to start from. Type the distance between your supports.') },
+      'fill-pct': { record: defaultValue(50, '%', 'A usual planning share. NEC 392.22 has its own rules.') },
+    }),
+    onFill: () => { sketch.refresh(); if (!section.hidden) runConfigure(); },
+  });
 
-  document.getElementById('configure-btn').addEventListener('click', () => runConfigure());
-  recalculateOnInput({ regions: ['results-section'], run: ['configure-btn'], recalculate: runConfigure });
-  document.getElementById('copy-spec-btn').addEventListener('click', copySpec);
-  document.getElementById('print-btn').addEventListener('click', () => window.print());
-
-  function getInputs() {
-    return {
-      cableWeightLbFt:  parseFloat(document.getElementById('cable-weight').value)  || 0,
-      spanFt:           parseFloat(document.getElementById('span').value),
-      totalCableCsaIn2: parseFloat(document.getElementById('cable-csa').value)      || 0,
-      environment:      document.getElementById('environment').value,
-      application:      document.getElementById('application').value,
-      depthIn:          parseFloat(document.getElementById('depth').value)           || 4,
-      fillFraction:     parseFloat(document.getElementById('fill-pct').value) / 100,
-      trayTypeHint:     trayTypeSelect.value || '',
+  /** @param {(title: string, text: string, fieldId: string) => void} [fail] */
+  function runConfigure(fail = failBeside) {
+    const number = id => parseFloat(byId(id).value);
+    const inputs = {
+      cableWeightLbFt: number('cable-weight'), spanFt: number('span'), totalCableCsaIn2: number('cable-csa'), fillFraction: number('fill-pct') / 100,
+      environment: byId('environment').value, application: byId('application').value, depthIn: number('depth') || 4, trayType: typeSelect.value,
     };
-  }
-
-  function runConfigure(fail = showAlertModal) {
-    const inp = getInputs();
-
-    if (inp.cableWeightLbFt <= 0) {
-      fail('Input Error', 'Cable weight per linear foot must be greater than zero.');
-      return;
-    }
-    if (!(inp.spanFt > 0)) {
-      fail('Input Error', 'Support span must be greater than zero.');
-      return;
-    }
-    if (inp.totalCableCsaIn2 <= 0) {
-      fail('Input Error', 'Total cable cross-sectional area must be greater than zero.');
-      return;
-    }
-
-    if (!(inp.fillFraction > 0)) {
-      fail('Input Error', 'Fill must be greater than zero.');
-      return;
-    }
-
-    let result;
+    if (firstProblem(fail, [
+      ['cable-weight', !(inputs.cableWeightLbFt > 0), 'Enter the weight of the cables, more than 0.'],
+      ['span', !(inputs.spanFt > 0), 'Enter the distance between the supports, more than 0.'],
+      ['cable-csa', !(inputs.totalCableCsaIn2 > 0), 'Enter the area of the cables, more than 0.'],
+      ['fill-pct', !(inputs.fillFraction > 0 && inputs.fillFraction <= 1), 'Enter a share from 1 to 100%.'],
+    ])) return;
     try {
-      // If user selected a specific tray type, honour it; otherwise let the engine pick.
-      const configInputs = {
-        cableWeightLbFt:  inp.cableWeightLbFt,
-        spanFt:           inp.spanFt,
-        totalCableCsaIn2: inp.totalCableCsaIn2,
-        environment:      inp.environment,
-        application:      inp.application,
-        depthIn:          inp.depthIn,
-        fillFraction:     inp.fillFraction,
-      };
-      result = configure(configInputs);
-    } catch (err) {
-      fail('Calculation Error', esc(err.message));
-      return;
+      renderResults(configure(inputs));
+    } catch (error) {
+      showInputError(error, { title: 'Tray not configured' });
     }
-
-    renderResults(result);
-    document.getElementById('results-section').hidden = false;
   }
 
-  // -------------------------------------------------------------------------
-  // Render
-  // -------------------------------------------------------------------------
   function renderResults(r) {
-    const lc = r.loadClass;
-    const geo = r.geometry;
+    shown = r;
+    const { loadClass: lc, geometry: geo } = r;
     const tray = r.trayType.primary;
     const mat = r.material.primary;
-
     const loadStatus = lc.exceeded
-      ? `<span class="result-fail">EXCEEDS all standard NEMA classes — custom fabrication required</span>`
-      : `<span class="result-ok">${esc(lc.id)} — ${esc(lc.def.label)}</span>`;
-
+      ? '<span class="result-fail">Above all standard NEMA classes. It needs a custom tray.</span>'
+      : `<span class="result-ok">${esc(lc.id)}: ${measureHtml(lc.def.ratedLoad, 'lb/ft')} at ${measureHtml(lc.def.ratedSpan, 'ft')}</span>`;
     const widthStatus = geo.widthInsufficient
-      ? `<span class="result-fail">No standard width sufficient — consider splitting into multiple trays</span>`
-      : `<span class="result-ok">${geo.widthIn} in</span>`;
-
-    document.getElementById('results').innerHTML = `
-      <div class="result-card" role="status">
-        <h2>Preliminary Tray Configuration</h2>
-        <div class="alert warning" role="alert"><strong>Screening only.</strong>
-          The width below uses a user-entered geometric area fraction. It is not an NEC 392.22
-          compliance result. Complete the cable-size/type-specific check in the Tray Fill calculator
-          and verify the selected product against manufacturer tables before issue.</div>
-
+      ? '<span class="result-fail">No standard width is enough. Split the cables over several trays.</span>'
+      : `<span class="result-ok">${measureHtml(geo.widthIn, 'in')}</span>`;
+    byId('results').innerHTML = `
+      <div id="product-answer"></div>
+      <div class="result-card">
         <h3>Structural / Load Class</h3>
         <table class="result-table" aria-label="Load class results">
           <tbody>
             <tr>
               <th scope="row">Required Effective Load</th>
-              <td>${lc.requiredRatedLoad.toFixed(2)} lbs/ft (at ${r.inputs.spanFt} ft span)</td>
+              <td>${measureHtml(lc.requiredRatedLoad, 'lb/ft', { digits: 2 })} (at ${measureHtml(r.inputs.spanFt, 'ft', { digits: 1 })} span)</td>
             </tr>
             <tr>
               <th scope="row">Minimum NEMA Load Class</th>
@@ -144,15 +108,15 @@ document.addEventListener('DOMContentLoaded', () => {
             </tr>
             <tr>
               <th scope="row">Tray Depth</th>
-              <td>${geo.depthIn} in</td>
+              <td>${measureHtml(geo.depthIn, 'in')}</td>
             </tr>
             <tr>
               <th scope="row">Screening Cable Fill Area</th>
-              <td>${geo.allowedFillIn2} in² (${(geo.fillFraction * 100).toFixed(0)}% of ${geo.widthIn > 0 ? geo.widthIn : '–'} × ${geo.depthIn} in)</td>
+              <td>${geo.widthIn > 0 ? `${measureHtml(geo.allowedFillIn2, 'in2', { digits: 1 })} (${(geo.fillFraction * 100).toFixed(0)}% of the section)` : '–'}</td>
             </tr>
             <tr>
               <th scope="row">Total Cable CSA</th>
-              <td>${r.inputs.totalCableCsaIn2.toFixed(2)} in²</td>
+              <td>${measureHtml(r.inputs.totalCableCsaIn2, 'in2', { digits: 2 })}</td>
             </tr>
           </tbody>
         </table>
@@ -161,8 +125,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <table class="result-table" aria-label="Tray type">
           <tbody>
             <tr>
-              <th scope="row">Recommended</th>
-              <td><strong>${esc(tray.label)}</strong></td>
+              <th scope="row">${r.inputs.trayType ? 'Your choice' : 'Recommended'}</th>
+              <td><strong>${esc(tray.label)}</strong>${r.trayType.concern ? `<br>${esc(r.trayType.concern)}` : ''}</td>
             </tr>
             <tr>
               <th scope="row">Description</th>
@@ -200,39 +164,25 @@ document.addEventListener('DOMContentLoaded', () => {
         ${r.material.alternates.length ? `<p class="field-hint">Alternates: ${r.material.alternates.map(m => esc(m.label)).join(', ')}</p>` : ''}
 
         <h3>Specification Text</h3>
-        <div class="spec-box" id="spec-text" aria-label="Generated specification text">${esc(r.specificationText)}</div>
+        <div class="spec-box" id="spec-text" data-units-skip aria-label="Generated specification text">${esc(r.specificationText)}</div>
       </div>`;
+    renderAnswer(byId('product-answer'), buildAnswer(describeProduct(r)), { onAction: act });
+    section.hidden = false;
   }
 
-  function copySpec() {
-    const el = document.getElementById('spec-text');
-    if (!el) return;
-    const text = el.textContent || '';
-    if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(text).then(() => {
-        showAlertModal('Copied', 'Specification text copied to clipboard.');
-      }).catch(() => fallbackCopy(text));
-    } else {
-      fallbackCopy(text);
-    }
+  async function act(action) {
+    if (action === 'copy') { copySpec(); return; }
+    typeSelect.value = shown.trayType.suggested.key;
+    typeSelect.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
-  function fallbackCopy(text) {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand('copy'); } catch (_) { /* ignore */ }
-    document.body.removeChild(ta);
+  async function copySpec() {
+    if (shown && await copyText(shown.specificationText)) byId('copy-status').textContent = 'The specification is on the clipboard.';
   }
 
-  function esc(s) {
-    return String(s)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
+  byId('configure-btn').addEventListener('click', () => runConfigure());
+  byId('copy-spec-btn').addEventListener('click', copySpec);
+  byId('print-btn').addEventListener('click', () => window.print());
+  recalculateOnInput({ regions: ['results-section'], run: ['configure-btn'], recalculate: runConfigure });
+  onUnitsChange(() => { if (shown && !section.hidden) renderResults(shown); });
 });

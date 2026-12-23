@@ -92,7 +92,7 @@ The following features were implemented after the 2026-03-24 competitor refresh 
 | TCC Auto-Coordination Algorithm (#29) | `analysis/tccAutoCoord.mjs` — `greedyCoordinate()` | `tcc.html` | `tests/tccAutoCoord.test.mjs` |
 | Post-Contingency Transient Stability (#32) | `analysis/contingency.mjs` + `analysis/transientStability.mjs` | `contingency.html` | `tests/contingency.test.mjs` |
 | IntlCableSize Warning on Skipped Sizes (#33) | `analysis/intlCableSize.mjs` — `skippedSizes[]` array | `intlCableSize.html` | `tests/intlCableSize.test.mjs` |
-| Combined Seismic + Wind Load (#31) | `analysis/structuralLoadCombinations.mjs` | `seismicwindcombined.html` | `tests/structuralLoadCombinations.test.mjs` |
+| Combined Seismic + Wind Load (#31) | `analysis/structuralLoadCombinations.mjs` | `structuralcombinations.html` | `tests/structuralLoadCombinations.test.mjs` |
 | Engineer Approval Workflow (#19) | `src/components/studyApproval.js`, cable `engineer_note`/`review_status`, DRC accept-risk | All study pages, `cableschedule.html`, `designrulechecker.html` | `tests/studyApproval.test.mjs` |
 | Mobile Field Access (#21) | `fieldview.html` | `fieldview.html` | — |
 

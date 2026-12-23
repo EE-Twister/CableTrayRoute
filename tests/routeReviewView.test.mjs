@@ -36,31 +36,12 @@ describe('route review view', () => {
     assert.ok(!markup.includes('javascript:'));
   });
 
-  it('renders route KPIs and binds the overload interaction', () => {
-    let clickHandler = null;
-    const button = { addEventListener: (_event, handler) => { clickHandler = handler; } };
-    const panel = {
-      innerHTML: '',
-      querySelector: selector => selector === '#route-overload-kpi' ? button : null
-    };
-    let opened = false;
-    renderRouteSummaryPanel(panel, {
-      routedCount: 2,
-      failedCount: 1,
-      primaryLength: 125,
-      primaryFieldLength: 25,
-      containedLength: 200,
-      overloadCount: 1
-    }, {
-      formatDistance: value => `${value} ft`,
-      onOverload: () => { opened = true; }
-    });
-
-    assert.ok(panel.innerHTML.includes('2 routed · 1 need review'));
-    assert.ok(panel.innerHTML.includes('<strong>1 overload</strong>'));
+  it('shows the figures of the selected route below the answer', () => {
+    const panel = { innerHTML: '', querySelector: () => null };
+    renderRouteSummaryPanel(panel, { routedCount: 2, failedCount: 1, primaryLength: 125, primaryFieldLength: 25, containedLength: 200, overloadCount: 1 }, { formatDistance: value => `${value} ft` });
     assert.ok(panel.innerHTML.includes('80% contained'));
-    assert.equal(typeof clickHandler, 'function');
-    clickHandler();
-    assert.equal(opened, true);
+    assert.ok(panel.innerHTML.includes('<strong id="selected-route-kpi-length">125 ft</strong>'));
+    assert.ok(panel.innerHTML.indexOf('data-route-answer') < panel.innerHTML.indexOf('route-review-kpis'));
+    assert.ok(!/Recommended/.test(panel.innerHTML));
   });
 });

@@ -73,10 +73,11 @@ test.describe('advanced study desktop workflows', () => {
       ['probabilisticloadflow.html', '#mc-form', /at least two buses/i],
     ]) {
       await page.goto(href);
+      await page.locator('#network-from-project').check();
       await page.locator(form).evaluate(element => {
         element.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
       });
-      await expect(page.locator('#calc-errors')).toContainText(expected);
+      await expect(page.locator('#results')).toContainText(expected);
       await expect(page.locator('#export-csv-btn')).toBeDisabled();
     }
 

@@ -31,7 +31,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -51,8 +51,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -91,8 +91,18 @@
 
       <header class="page-header">
         <h1>Reliability</h1>
-        <p class="page-subtitle">Evaluate load service continuity with traceable MTBF/MTTR inputs, minimal N-1/N-2 cut sets, and load-weighted outage metrics.</p>
+        <p class="page-subtitle">How many hours a year each load is without power, and which equipment causes most of them.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>The hours between failures and the hours to repair of each item on the One-Line, one by one or by type. Or type a short supply here. No values are filled in for you.</dd></div>
+          <div><dt>What you get</dt><dd>How many hours a year each load is without power, and which failures cause most of them.</dd></div>
+          <div><dt>What it means</dt><dd>The longest bar is where a second path or a quicker repair helps most. The figures are only as good as the failure data, so record where it is from.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
@@ -109,50 +119,65 @@
         equipment, including the bus or panel that serves each load. The result also shows the outage from
         in-plant equipment alone. If no utility or generator is drawn, the result says that utility outages are left out.</p>
         <p>Connector elements (cables, feeders, links) define topology but are excluded from
-        the reliability component count and are not assigned standalone failure probabilities.</p>
+        the reliability component count and are not assigned standalone failure probabilities. A load at the
+        end of a line needs no failure data, because its own breakdown is not an interruption of its supply.</p>
         <p>References: IEEE Std 493-2007, IEEE Std 1366-2012, IEC 60300-3-2.</p>
       </details>
 
-      <!-- Component MTBF/MTTR override table -->
-      <fieldset>
-        <legend><strong>Component Override Values</strong></legend>
-        <p class="field-hint">Leave MTBF/MTTR blank to use values stored on the One-Line component.
-        Overrides and their source evidence are saved as governed project inputs.</p>
-        <div class="form-grid">
-          <label for="reliability-source">Default input source
-            <input id="reliability-source" type="text" placeholder="Owner data, vendor report, or approved reliability basis">
-          </label>
-          <label for="reliability-source-date">Source date
-            <input id="reliability-source-date" type="date">
-          </label>
-          <label for="reliability-notes">Basis notes
-            <input id="reliability-notes" type="text" placeholder="Operating environment, exclusions, or data-quality notes">
-          </label>
-        </div>
-        <button id="apply-source-btn" type="button" class="btn btn-secondary">Apply Basis to Blank Rows</button>
-        <div id="component-override-area">
-          <p class="field-hint">Click <strong>Load from One-Line</strong> to populate component list.</p>
-        </div>
-      </fieldset>
+      <form id="reliability-form" novalidate>
+        <fieldset>
+          <legend>Equipment</legend>
+          <div class="network-source__choice" data-study-lifecycle-ignore role="radiogroup" aria-label="Where the equipment comes from">
+            <label><input type="radio" name="reliability-from" id="reliability-from-project" value="project" checked> The One-Line</label>
+            <label><input type="radio" name="reliability-from" id="reliability-from-typed" value="typed"> A supply typed here</label>
+          </div>
+          <p class="field-hint">Enter two times for each item, in hours: the average time from one failure to the next, and the time to repair it. If your source gives failures a year, divide 8,760 by them. This page has no typical values, so take them from your own records, a maker or IEEE Std 493.</p>
+          <div id="reliability-project">
+            <details id="fill-by-type" class="study-more" hidden>
+              <summary>Fill the empty boxes by type of equipment</summary>
+              <div id="fill-by-type-rows"></div>
+              <button type="button" id="fill-by-type-btn" class="btn">Fill the empty boxes</button>
+            </details>
+            <div id="component-override-area"></div>
+          </div>
+          <div id="reliability-typed" class="study-split" data-study-lifecycle-ignore hidden>
+            <div>
+              <div class="table-scroll">
+                <table class="study-table">
+                  <thead><tr><th scope="col">Item, from the supply to the load</th><th scope="col">How it connects</th><th scope="col">Time between failures (h)</th><th scope="col">Time to repair (h)</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
+                  <tbody id="chain-rows"></tbody>
+                </table>
+              </div>
+              <button type="button" id="add-item-btn" class="btn btn-sm">Add item</button>
+              <div class="study-fields">
+                <div class="field-group"><label for="typed-load-name">Load</label><input type="text" id="typed-load-name" value="The load" maxlength="60"></div>
+                <div class="field-group"><label for="typed-load-kw">Its power (kW) <span class="optional">(optional)</span></label><input type="number" id="typed-load-kw" min="0" step="any"></div>
+              </div>
+            </div>
+            <div id="chain-picture" class="study-picture"></div>
+          </div>
+        </fieldset>
 
-      <div id="controls" class="controls-row">
-        <button id="run-btn" type="button">Load from One-Line &amp; Analyse</button>
-        <button id="reliability-export-btn" type="button" disabled>Export Valid Result</button>
-      </div>
+        <details class="study-more" id="reliability-basis">
+          <summary>Where the failure data is from</summary>
+          <p class="field-hint">A result is saved in the project once every item has a source and a date. Before that it is a screening on this page.</p>
+          <div class="study-fields">
+            <div class="field-group"><label for="reliability-source">Source</label><input id="reliability-source" type="text" placeholder="Your records, a maker’s report or a standard"></div>
+            <div class="field-group"><label for="reliability-source-date">Date of the source</label><input id="reliability-source-date" type="date"></div>
+            <div class="field-group"><label for="reliability-notes">Notes <span class="optional">(optional)</span></label><input id="reliability-notes" type="text" placeholder="Such as what is left out"></div>
+          </div>
+          <button id="apply-source-btn" type="button" class="btn">Use this source for items without one</button>
+        </details>
+
+        <div class="form-actions">
+          <button class="btn primary-btn" id="run-btn" type="submit">Run Reliability Study</button>
+          <button id="reliability-export-btn" type="button" class="btn" disabled>Export Valid Result</button>
+        </div>
+      </form>
 
       <div id="reliability-readiness" class="study-readiness" aria-live="polite"></div>
 
-      <!-- Results -->
-      <div id="results" role="region" aria-live="polite" aria-label="Reliability analysis results"></div>
-
-      <!-- Chart -->
-      <div id="chart-container" hidden aria-label="Component availability chart">
-        <h2>Component Availability</h2>
-        <svg id="reliability-chart" width="700" height="350"
-             role="img" aria-label="Bar chart of component availability">
-          <title>Component Availability</title>
-        </svg>
-      </div>
+      <div id="results" role="region" data-study-result aria-live="polite" aria-label="Reliability analysis results"></div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="oneline.html" class="step-nav-prev">&#8592; One-Line</a>
@@ -166,17 +191,12 @@
     <div class="modal-content">
       <button id="close-help-btn" class="close-btn" aria-label="Close Help">&times;</button>
       <h2 id="help-title">Reliability Help</h2>
-      <p>This tool computes system reliability metrics from your One-Line component data.</p>
-      <p><strong>Requirements:</strong> Components in the One-Line must have MTBF and MTTR
-      values set (in hours). Edit component properties in the One-Line editor.</p>
-      <p><strong>Override values:</strong> After loading, adjust MTBF/MTTR and record the supporting
-      source and date. These governed inputs persist with the project but do not modify the One-Line component.</p>
-      <p><strong>N-1 analysis:</strong> Shows which single component failure causes the greatest
-      system unavailability impact.</p>
-      <p><strong>N-2 analysis:</strong> Identifies minimal two-component cut sets where neither
-      component alone interrupts the affected service point.</p>
-      <p><strong>Load-weighted metrics:</strong> Matching Load List records provide service kW,
-      critical-load classification, EENS, interruption frequency, and average interruption duration.</p>
+      <p>This page estimates how many hours a year each load is without power, from how often the equipment that feeds it fails and how long a repair takes.</p>
+      <p><strong>One-Line:</strong> the equipment and its connections come from the drawing. What you type here is kept with the project and doesn’t change the drawing.</p>
+      <p><strong>A supply typed here:</strong> list the items from the supply to the load. Items in line all have to work. Items beside each other back each other up. This answer isn’t saved.</p>
+      <p><strong>Single failures (N-1):</strong> one item that cuts off a load by itself.</p>
+      <p><strong>Double failures (N-2):</strong> two items that cut off a load only when both are out. Three at once is not looked at.</p>
+      <p><strong>Loads:</strong> the Load List gives the kW and which loads are critical, so that a large load counts for more in the average.</p>
     </div>
   </div>
 

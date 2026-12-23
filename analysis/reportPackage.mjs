@@ -23,6 +23,7 @@ export const SECTION_REGISTRY = [
   { key: 'toc',         label: 'Table of Contents',   group: 'Meta' },
   { key: 'revisions',   label: 'Revision History',    group: 'Meta' },
   { key: 'assumptions', label: 'Assumptions / Basis', group: 'Meta' },
+  { key: 'siteData',    label: 'Site Data',           group: 'Meta' },
   // ── Construction ──────────────────────────────────────────────────────────
   { key: 'cables',      label: 'Cable Schedule',      group: 'Construction' },
   { key: 'equipment',   label: 'Equipment Schedule',  group: 'Construction' },
@@ -60,7 +61,13 @@ export const SECTION_REGISTRY = [
   { key: 'hazAreaClass',    label: 'Hazardous Area Classification', group: 'Studies', studyKey: 'hazAreaClassification' },
   { key: 'insulationCoord', label: 'Insulation Coordination (BIL/SIL)', group: 'Studies', studyKey: 'insulationCoordination' },
   { key: 'lighting',        label: 'Egress Lighting (NFPA 101)',       group: 'Studies', studyKey: 'lighting' },
+  { key: 'windLoad',        label: 'Wind Load',             group: 'Studies', studyKey: 'windLoad' },
+  { key: 'seismicBracing',  label: 'Seismic Bracing',       group: 'Studies', studyKey: 'seismicBracing' },
+  { key: 'supportSpan',     label: 'Support Span',          group: 'Studies', studyKey: 'supportSpan' },
+  { key: 'structuralCombinations', label: 'Load Combinations', group: 'Studies', studyKey: 'structuralCombinations' },
   { key: 'cyberCompliance', label: 'Cyber Compliance Evidence Matrix', group: 'Studies', studyKey: 'cyberCompliance' },
+  // Every case of every study, also of those without a section of their own (analysis/studyCaseReport.mjs).
+  { key: 'studyCases', label: 'Study Results by Case', group: 'Studies', studyKey: 'studyCases' },
 ];
 
 /** Lookup a section definition by key. */
@@ -85,7 +92,7 @@ export const PRESET_CONFIGS = {
       'cover', 'toc', 'revisions', 'arcFlash', 'shortCircuit', 'loadFlow', 'harmonics', 'motorStart',
       'voltageDrop', 'reliability',
       'quasiDynamic', 'probabilisticLoadFlow', 'contingency', 'voltageStability',
-      'frequencyScan', 'transientStability', 'optimalPowerFlow', 'tccSettings',
+      'frequencyScan', 'transientStability', 'optimalPowerFlow', 'tccSettings', 'studyCases',
     ],
   },
   construction: {
@@ -106,6 +113,11 @@ export const PRESET_CONFIGS = {
     label: 'Grounding Report',
     description: 'Ground grid design basis and assumptions.',
     sections: ['cover', 'toc', 'revisions', 'assumptions'],
+  },
+  structural: {
+    label: 'Structural Supports Report',
+    description: 'Site wind, seismic and snow values, wind load, seismic bracing, support span and load combinations.',
+    sections: ['cover', 'toc', 'revisions', 'assumptions', 'siteData', 'windLoad', 'seismicBracing', 'supportSpan', 'structuralCombinations'],
   },
   ownerTurnover: {
     label: 'Owner Turnover',
@@ -146,7 +158,7 @@ export const PRESET_CONFIGS = {
  * Study sections are available when the study results object is non-null.
  *
  * @param {Record<string, any>} [projectData] studies, cables, trays, conduits, ductbanks, equipment, loads,
- *   routeResults, pullPlans, procurement, costEstimate, fieldExecution, fieldObservations, deliverables, drcResults
+ *   routeResults, pullPlans, procurement, costEstimate, fieldExecution, fieldObservations, deliverables, drcResults, siteData, studyCaseRows
  * @returns {Set<string>}
  */
 export function getAvailableSections({
@@ -166,6 +178,8 @@ export function getAvailableSections({
   deliverables = [],
   drcResults = [],
   drcSummary = null,
+  siteData = null,
+  studyCaseRows = [],
 } = {}) {
   const available = new Set();
 
@@ -174,6 +188,7 @@ export function getAvailableSections({
   available.add('toc');
   available.add('revisions');
   available.add('assumptions');
+  if (Object.keys(siteData?.values || {}).length) available.add('siteData');
 
   // Construction
   if (cables.length > 0) available.add('cables');
@@ -189,6 +204,8 @@ export function getAvailableSections({
   if (Array.isArray(deliverables) && deliverables.length > 0) available.add('deliverables');
   if (trays.length > 0)  { available.add('fill'); available.add('clashes'); available.add('spools'); }
   if (drcResults.length > 0 || (drcSummary && drcSummary.status !== 'not-checked')) available.add('drc');
+
+  if (studyCaseRows.length > 0) available.add('studyCases');
 
   // Studies — available when the study key exists and is non-null
   for (const def of SECTION_REGISTRY) {

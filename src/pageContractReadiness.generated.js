@@ -252,9 +252,10 @@ export const PAGE_CONTRACT_READINESS = Object.freeze({
     },
     "downstream": [
       "trayhardwarebom.html",
+      "structuralcombinations.html",
       "projectreport.html"
     ],
-    "studyOutput": null
+    "studyOutput": "supportSpan"
   },
   "seismicBracing.html": {
     "readiness": {
@@ -267,7 +268,7 @@ export const PAGE_CONTRACT_READINESS = Object.freeze({
       "structuralcombinations.html",
       "projectreport.html"
     ],
-    "studyOutput": null
+    "studyOutput": "seismicBracing"
   },
   "cableFaultBracing.html": {
     "readiness": {
@@ -355,43 +356,19 @@ export const PAGE_CONTRACT_READINESS = Object.freeze({
       "structuralcombinations.html",
       "projectreport.html"
     ],
-    "studyOutput": null
+    "studyOutput": "windLoad"
   },
   "structuralcombinations.html": {
     "readiness": {
-      "readyWhen": "Ready when at least one load case and one combination are defined.",
+      "readyWhen": "Ready when a weight, the wind and seismic values, and the geometry are valid.",
       "blockers": [
-        "Missing load cases, invalid factors, or no selected combinations."
+        "Missing weight, wind speed, seismic values, or span."
       ]
     },
     "downstream": [
       "projectreport.html"
     ],
-    "studyOutput": null
-  },
-  "seismicwindcombined.html": {
-    "readiness": {
-      "readyWhen": "Ready when both seismic and wind inputs are valid for the selected element.",
-      "blockers": [
-        "Missing seismic force, wind force, or tributary element data."
-      ]
-    },
-    "downstream": [
-      "projectreport.html"
-    ],
-    "studyOutput": null
-  },
-  "loadcombinations.html": {
-    "readiness": {
-      "readyWhen": "Ready when load cases and factors are defined.",
-      "blockers": [
-        "Missing load case values or invalid factor sets."
-      ]
-    },
-    "downstream": [
-      "projectreport.html"
-    ],
-    "studyOutput": null
+    "studyOutput": "structuralCombinations"
   },
   "optimalRoute.html": {
     "readiness": {
@@ -493,7 +470,7 @@ export const PAGE_CONTRACT_READINESS = Object.freeze({
       "generatorsizing.html",
       "projectreport.html"
     ],
-    "studyOutput": null
+    "studyOutput": "demandSchedule"
   },
   "intlCableSize.html": {
     "readiness": {
@@ -782,7 +759,6 @@ export const PAGE_CONTRACT_READINESS = Object.freeze({
       ]
     },
     "downstream": [
-      "groundgrid.html",
       "projectreport.html"
     ],
     "studyOutput": "substationLayout"
@@ -1051,7 +1027,7 @@ export const PAGE_CONTRACT_READINESS = Object.freeze({
   },
   "voltagedropstudy.html": {
     "readiness": {
-      "readyWhen": "Ready when every cable has valid length and conductor data plus current/voltage from the cable row, converged Load Flow, or Load List.",
+      "readyWhen": "Ready when a cable has valid length and conductor data plus current/voltage from the cable row, converged Load Flow, or Load List. The result is complete when every cable has them.",
       "blockers": [
         "Missing cable length, unresolved current/voltage, invalid conductor data, or incomplete feeder-plus-branch path."
       ]

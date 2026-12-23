@@ -220,7 +220,7 @@
 }
 
 .iso-warning-list li {
-  color: #92400e;
+  color: var(--warning-text);
   margin-bottom: .35rem;
 }
 
@@ -263,18 +263,18 @@
 }
 
 .pullcards-page .status-ok {
-  background: #dcfce7;
-  color: #166534;
+  background: var(--success-bg);
+  color: var(--success-text);
 }
 
 .pullcards-page .status-warning {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--warning-bg);
+  color: var(--warning-text);
 }
 
 .pullcards-page .status-error {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--error-bg);
+  color: var(--error-text);
 }
 
 .pull-engineering-panel {
@@ -339,8 +339,8 @@
 .pull-coverage-warning {
   margin-top: .75rem;
   border: 1px solid #f59e0b;
-  background: #fffbeb;
-  color: #92400e;
+  background: var(--warning-bg);
+  color: var(--warning-text);
 }
 
 .pull-coverage-warning ul {
@@ -349,8 +349,8 @@
 
 .pull-coverage-complete {
   margin-top: .75rem;
-  background: #dcfce7;
-  color: #166534;
+  background: var(--success-bg);
+  color: var(--success-text);
 }
 
 body.dark-mode .conduit-iso-panel,
@@ -415,8 +415,8 @@ body.theme-high-contrast .pull-iso-panel,
 body.theme-high-contrast .iso-detail-panel,
 body.theme-high-contrast .conduit-layout-details {
   border-color: currentColor;
-  background: #000;
-  color: #fff;
+  background: #fff;
+  color: #000;
 }
 
 body.theme-high-contrast .iso-segment,
@@ -430,8 +430,8 @@ body.theme-high-contrast .iso-axes line {
 body.theme-high-contrast .iso-callout,
 body.theme-high-contrast .iso-marker text,
 body.theme-high-contrast .iso-axes text {
-  fill: #fff;
-  stroke: #000;
+  fill: #000;
+  stroke: #fff;
 }
 
 @media (max-width: 760px) {

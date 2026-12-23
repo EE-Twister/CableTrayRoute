@@ -40,6 +40,7 @@ import { buildCablePullPlan } from './analysis/cablePullPlan.mjs';
 import { buildPullGroupSuggestions } from './analysis/cablePullGroups.mjs';
 import { summarizeRouteScreening } from './analysis/routeScreeningSummary.mjs';
 import { buildLargeFacilityRoutingSample } from './analysis/largeFacilityRoutingSample.mjs';
+import { describeRoutes, editScopeText, useBarHtml } from './src/routing/routeAnswer.mjs';
 import { getRacewayReviewTarget, isRacewayOverloaded } from './analysis/racewayReviewTarget.mjs';
 import {
     compactCableReference,
@@ -82,7 +83,10 @@ function whenPresent(selector, cb, timeoutMs = 5000) {
   };
   poll();
 }
-import { getItem, setItem, setSessionItem, removeItem, getProjectInputFingerprint, getTrays, getCables, getDuctbanks, getConduits, exportProject, importProject, keys, setCables, hasNamedProjectContext } from './dataStore.mjs';
+import { designLimits } from './analysis/designLimits.mjs';
+import { typedValue } from './analysis/valueRecord.mjs';
+import { showValueSource } from './src/components/valueSourceTag.js';
+import { getDesignBasis, getItem, setItem, setSessionItem, removeItem, getProjectInputFingerprint, getTrays, getCables, getDuctbanks, getConduits, exportProject, importProject, keys, setCables, hasNamedProjectContext, scratch } from './dataStore.mjs';
 import { buildSegmentRows, buildSummaryRows, buildBOM, buildTrayHardwareBOM } from './resultsExport.mjs';
 import { trayCableLoad } from './analysis/supportSpan.mjs';
 import './site.js';
@@ -108,6 +112,7 @@ import {
 } from './src/routing/routeReviewView.mjs';
 import { createRoutingState } from './src/routing/routingState.mjs';
 import { ROUTE_CACHE_PREFIX, routingCacheKey, routingInputsHash, routingResultHash } from './src/routing/projectHash.mjs';
+import { sendRoutedLengths } from './src/routing/sendRoutedLengths.mjs';
 import { applyResultToCable, buildTrayCableMap, cableForRow, rowIndexForCable, sizeSharedRoutes } from './src/routing/routeResultRows.mjs';
 import { runRebalance, startBatchRun } from './src/routing/routingRunner.mjs';
 import { containedText, countFieldJumps, describeRouteNotices, enteredPointText, localizeBreakdown, localizeDistances, pointText, routingOutcomeText } from './src/routing/routeNotices.mjs';
@@ -708,6 +713,8 @@ async function initializeApp() {
             elements.cableListSummary.textContent =
                 `Cables to Route Table (${state.cableList.length})`;
         }
+        const scopeLine = document.getElementById('route-edit-scope');
+        if (scopeLine) scopeLine.textContent = editScopeText({ sample: state.sampleDataMode, inProject: hasNamedProjectContext(), keepsTyping: scratch.describe() !== null });
         if (typeof updateRoutingReadiness === 'function') {
             updateRoutingReadiness();
         }
@@ -1157,9 +1164,14 @@ async function initializeApp() {
 
     let applyingRoutePreset = false;
 
+    const projectFillLimit = designLimits(getDesignBasis()).fillLimitPct;
+    if (projectFillLimit.state === 'project') elements.fillLimitIn.value = projectFillLimit.value;
     const updateFillLimitDisplay = () => {
         elements.fillLimitOut.textContent = `${elements.fillLimitIn.value}%`;
+        const own = Number(elements.fillLimitIn.value) === Number(projectFillLimit.value);
+        showValueSource(elements.fillLimitIn, own ? projectFillLimit : typedValue(elements.fillLimitIn.value, '%', `The project's limit is ${projectFillLimit.value}%.`));
     };
+    updateFillLimitDisplay();
 
     const setNumberInputValue = (id, value) => {
         const input = document.getElementById(id);
@@ -1535,21 +1547,10 @@ const openUtilizationReview = row => {
          state.utilizationOverloadFilter = false;
          return;
      }
-     const renderUtilBar = (val) => {
-         const pct = Math.max(0, Math.min(Number(val) || 0, 100));
-         const color = pct > 80 ? 'var(--error-bg)' : pct > 60 ? 'var(--warning-bg)' : 'var(--success-bg)';
-         return `
-             <div class="util-bar">
-                 <div class="util-bar-fill" style="width:${pct.toFixed(1)}%; background-color:${color};"></div>
-                 <div class="util-bar-marker" style="left:100%;"></div>
-             </div>
-             <span class="util-label">${pct.toFixed(1)}%</span>
-         `;
-     };
      const formatters = {
          review: value => value,
-         before_pct: renderUtilBar,
-         full_pct: renderUtilBar,
+         before_pct: value => useBarHtml(value, { verdict: false }),
+         full_pct: value => useBarHtml(value),
          delta_pct: (val) => {
              const delta = Number(val) || 0;
              const sign = delta > 0 ? '+' : '';
@@ -1574,7 +1575,7 @@ const openUtilizationReview = row => {
              { label: 'Review', key: 'review' }
          ],
          visibleRows,
-         (row) => utilizationStyle(row),
+         row => (isRacewayOverloaded(row) ? 'util-high' : ''),
          formatters
      );
      if (state.utilizationOverloadFilter) {
@@ -1582,8 +1583,8 @@ const openUtilizationReview = row => {
          elements.updatedUtilizationContainer.insertAdjacentHTML('afterbegin', `
              <div class="route-overload-focus" role="status" tabindex="-1">
                  <div>
-                     <strong>Showing ${overloadedRows.length} overloaded ${noun}</strong>
-                     <span>Each item is above the 80% review threshold. Use Review to open the correct capacity workflow.</span>
+                     <strong>Showing ${overloadedRows.length} ${noun} above 80% of the fill limit</strong>
+                     <span>Use Review to open the page that checks its fill.</span>
                  </div>
                  <button type="button" class="route-overload-filter-clear">Show all raceways</button>
              </div>
@@ -1843,7 +1844,8 @@ const renderRouteSummaryPanel = (results = []) => {
     renderRouteSummaryPanelView(elements.routeSummaryPanel, summary, {
         formatDistance: formatRouteDistance,
         escapeHtml,
-        onOverload: focusOverloadedRaceways
+        answer: describeRoutes(results, state.updatedUtilData, { formatDistance: formatRouteDistance, inPageUnits }),
+        onAction: focusOverloadedRaceways
     });
 };
 const renderPullChecks = results => {
@@ -2254,8 +2256,9 @@ const renderBatchResults = async (results) => {
             conductor_size: '#12 AWG',
             diameter: 1.0,
             weight: 0,
-            start: [0, 0, 0],
-            end: [0, 0, 0],
+            // Blank, so that readiness asks for the ends: 0,0,0 to 0,0,0 gave a route of 0 ft.
+            start: [null, null, null],
+            end: [null, null, null],
             start_tag: '',
             end_tag: '',
             allowed_cable_group: '',
@@ -2801,14 +2804,15 @@ const renderBatchResults = async (results) => {
             : null
     });
     const identitiesOf = cables => cables.map(({ id, tag, name, cable_tag }) => ({ id, tag, name, cable_tag }));
+    const schedulesHaveAHome = () => hasNamedProjectContext() || scratch.describe() !== null;
     const saveRoutesToSchedule = originalCables => {
-        if (state.sampleDataMode || !hasNamedProjectContext()) return;
+        if (state.sampleDataMode || !schedulesHaveAHome()) return;
         setCables(mergeCanonicalCableRoutes(getCables(), state.cableList, { allowAdd: true, originalCables }), { captureUndo: false });
     };
 
     // What the user should know about the routes on screen, whether just run, cached or saved.
     const showRouteNotices = () => {
-        if (!state.sampleDataMode && !hasNamedProjectContext()) {
+        if (!state.sampleDataMode && !schedulesHaveAHome()) {
             showMessage('info', 'These routes are not saved in the Cable Schedule. To keep them, open or create a project first.');
         }
         describeRouteNotices(state.latestRouteData, state.finalTrays).forEach(notice => showMessage('warning', inPageUnits(notice)));
@@ -3266,7 +3270,7 @@ const renderBatchResults = async (results) => {
             endpoints.textContent = [cable.start_tag, cable.end_tag].filter(Boolean).join(' → ') || 'Route endpoints';
             const status = document.createElement('em');
             status.textContent = isRoutedResult(route) ? 'ROUTED' : 'CHECK';
-            if (!isRoutedResult(route)) status.style.color = '#dc2626';
+            if (!isRoutedResult(route)) status.style.color = 'var(--color-error)';
             button.append(name, endpoints, status);
             button.addEventListener('click', () => highlightCableRoute(index));
             elements.routeViewerRouteList.appendChild(button);
@@ -4073,6 +4077,13 @@ Plotly.newPlot(document.getElementById('plot'), data, layout, ${safeJson(plotCon
     elements.importCablesBtn.addEventListener('click', () => elements.importCablesFile.click());
     elements.importCablesFile.addEventListener('change', importCableOptions);
     elements.exportCsvBtn.addEventListener('click', exportRouteXLSX);
+    document.getElementById('send-routed-lengths-btn')?.addEventListener('click', async () => {
+        const wasStale = routeResultsAreStale();
+        // A length is no routing input, so the routes stay current.
+        if (!await sendRoutedLengths({ rows: state.latestRouteData, cables: state.cableList, sample: state.sampleDataMode, notify: showToast })) return;
+        if (state.resultsRun && !wasStale) state.resultsRun = describeRun();
+        storeLatestRouteResults(state.latestRouteData, { trayCableMap: state.trayCableMap, finalTrays: state.finalTrays, updatedUtilData: state.updatedUtilData });
+    });
     if (elements.exportRoutesBtn) {
         elements.exportRoutesBtn.addEventListener('click', exportRoutesJSON);
     }

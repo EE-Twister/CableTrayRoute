@@ -171,7 +171,7 @@ export async function runHeatTraceAnalysis(page) {
     const studies = JSON.parse(localStorage.getItem(`${scenario}:studyResults`) || '{}');
     return JSON.stringify(studies.heatTraceSizing || null) !== previous;
   }, previousResult);
-  await expect(page.locator('#results .heattrace-status-banner')).toBeVisible();
+  await expect(page.locator('#heattrace-answer .answer__headline')).toBeVisible();
 }
 
 export async function readStoredStudies(page) {

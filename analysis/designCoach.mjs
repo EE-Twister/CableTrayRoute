@@ -10,16 +10,19 @@
 
 import { NEC_AMPACITY_TABLE } from './autoSize.mjs';
 import { conductorSizeLabel } from '../utils/conductorSize.mjs';
+import { designLimits, voltageDropLimits } from './designLimits.mjs';
 import { runVoltageDropStudy, NEC_LIMITS } from './voltageDropStudy.mjs';
 import { DRC_SEVERITY, trayFillPercent } from './designRuleChecker.mjs';
 import { runProjectDesignRules } from './projectDesignRules.mjs';
 import { evaluateProjectTrayFill } from './trayFill.mjs';
 import { evaluateEquipment, EVAL_STATUS, uncheckedBuses } from './equipmentEvaluation.mjs';
 import { extractThermalEnvRecs } from './cableThermalEnvironment.mjs';
+import { describeStudyChanges } from './studyChanges.mjs';
 
 /**
  * @typedef {{
  *   id: string,
+ *   level?: number, a larger one is worse, so that a decision on it can be looked at again
  *   sourceStudy: string,
  *   severity: 'safety'|'compliance'|'efficiency'|'missing_data',
  *   title: string,
@@ -56,6 +59,9 @@ export function nextLargerConductor(currentSize) {
 // Rule extractors
 // ---------------------------------------------------------------------------
 
+/** Whose limit a drop is held against. */
+const limitName = r => (r.limit === NEC_LIMITS[r.circuitType] ? `the NEC ${r.circuitType} recommendation` : `the project's ${r.circuitType} limit`);
+
 /**
  * Voltage-drop recommendations from cable schedule.
  * Calls runVoltageDropStudy internally — caller passes raw cables array.
@@ -71,6 +77,7 @@ export function extractVoltageDropRecs(cables, results = Array.isArray(cables) &
       const tag = r.tag || r.id || 'unknown';
       recs.push({
         id: `vd-path:${tag}`,
+        level: r.combinedDropPct,
         sourceStudy: 'voltageDropStudy',
         severity: 'compliance',
         title: `Reduce the voltage drop on the path to cable ${tag} (${r.combinedDropPct.toFixed(1)}%)`,
@@ -85,10 +92,11 @@ export function extractVoltageDropRecs(cables, results = Array.isArray(cables) &
       const tag = r.tag || r.cable_id || 'unknown';
       recs.push({
         id: `vd:${tag}`,
+        level: r.dropPct,
         sourceStudy: 'voltageDropStudy',
         severity: 'compliance',
         title: `Increase cable ${tag} conductor${next ? ` to ${next}` : ''}`,
-        detail: `Voltage drop ${r.dropPct.toFixed(1)}% exceeds the NEC ${r.circuitType} recommendation of ${r.limit}%. ` +
+        detail: `Voltage drop ${r.dropPct.toFixed(1)}% exceeds ${limitName(r)} of ${r.limit}%. ` +
           (next
             ? `Upsizing from ${r.conductorSize} to ${next} will reduce resistance and drop.`
             : `Consider shortening the route or splitting the load.`),
@@ -102,10 +110,11 @@ export function extractVoltageDropRecs(cables, results = Array.isArray(cables) &
       const tag = r.tag || r.cable_id || 'unknown';
       recs.push({
         id: `vd-warn:${tag}`,
+        level: r.dropPct,
         sourceStudy: 'voltageDropStudy',
         severity: 'efficiency',
         title: `Cable ${tag} approaching voltage drop recommendation (${r.dropPct.toFixed(1)}%)`,
-        detail: `Voltage drop ${r.dropPct.toFixed(1)}% is within 20% of the NEC ${r.circuitType} recommendation of ${r.limit}%. ` +
+        detail: `Voltage drop ${r.dropPct.toFixed(1)}% is within 20% of ${limitName(r)} of ${r.limit}%. ` +
           `Monitor during final load calculations.`,
         location: tag,
         studyPage: 'voltagedropstudy.html',
@@ -137,6 +146,7 @@ export function extractArcFlashRecs(arcFlashResults) {
     if (Number.isFinite(ie) && ie > 40) {
       recs.push({
         id: `af:${id}`,
+        level: ie,
         sourceStudy: 'arcFlash',
         severity: 'safety',
         title: `Reduce arc flash exposure at ${busId} (${ie.toFixed(1)} cal/cm²)`,
@@ -203,7 +213,7 @@ export function extractShortCircuitRecs(scResults) {
  * @param {object[]} trays
  * @returns {Recommendation[]}
  */
-export function extractTrayFillRecs(trays, cables = []) {
+export function extractTrayFillRecs(trays, cables = [], fillLimitPct = 40) {
   if (!Array.isArray(trays) || !trays.length) return [];
   const recs = [];
 
@@ -220,13 +230,14 @@ export function extractTrayFillRecs(trays, cables = []) {
         `Reroute cables to adjacent trays or increase tray width.`;
     } else {
       const legacy = trayFillPercent(tray);
-      if (legacy === null || legacy <= 40) continue;
+      if (legacy === null || legacy <= fillLimitPct) continue;
       pct = legacy;
-      detail = `Tray ${id} is ${legacy.toFixed(1)}% full, exceeding the NEC 392.22(A) 40% fill limit. ` +
+      detail = `Tray ${id} is ${legacy.toFixed(1)}% full by the area typed for it, over the ${fillLimitPct}% fill limit of the design basis. ` +
         `Reroute cables to adjacent trays or increase tray width.`;
     }
     recs.push({
       id: `fill:${id}`,
+      level: pct,
       sourceStudy: 'trayFill',
       severity: 'compliance',
       title: `Reduce fill on tray ${id} (${pct.toFixed(0)}%)`,
@@ -259,6 +270,7 @@ export function extractHarmonicsRecs(harmonicsResults) {
     if (warn && Number.isFinite(vthd)) {
       recs.push({
         id: `harm:${busId}`,
+        level: vthd,
         sourceStudy: 'harmonics',
         severity: 'missing_data',
         title: `Complete PCC harmonic study for ${busId} (${vthd.toFixed(1)}% screened VTHD)`,
@@ -287,6 +299,7 @@ export function extractGroundGridRecs(groundGridResult) {
   if (groundGridResult.touchSafe === false) {
     recs.push({
       id: 'gg:touch',
+      level: groundGridResult.Em / groundGridResult.Etouch,
       sourceStudy: 'groundGrid',
       severity: 'safety',
       title: 'Ground grid touch voltage exceeds tolerable limit',
@@ -303,6 +316,7 @@ export function extractGroundGridRecs(groundGridResult) {
   if (groundGridResult.stepSafe === false) {
     recs.push({
       id: 'gg:step',
+      level: groundGridResult.Es / groundGridResult.Estep,
       sourceStudy: 'groundGrid',
       severity: 'safety',
       title: 'Ground grid step voltage exceeds tolerable limit',
@@ -318,6 +332,7 @@ export function extractGroundGridRecs(groundGridResult) {
   if (groundGridResult.gprExceedsTouch) {
     recs.push({
       id: 'gg:gpr',
+      level: groundGridResult.GPR,
       sourceStudy: 'groundGrid',
       severity: 'compliance',
       title: 'Ground Potential Rise (GPR) exceeds tolerable touch voltage',
@@ -352,6 +367,7 @@ export function extractLoadFlowRecs(loadFlowResult) {
         const direction = Vm < 0.95 ? 'low' : 'high';
         recs.push({
           id: `lf:${bus.id ?? busLabel}`,
+          level: Math.abs(Vm - 1),
           sourceStudy: 'loadFlow',
           severity: 'compliance',
           title: `Bus ${busLabel} voltage ${direction} (${Vm.toFixed(3)} pu)`,
@@ -453,6 +469,7 @@ function equipmentEvalRecs(evals) {
       if (result.status === EVAL_STATUS.FAIL) {
         recs.push({
           id: `equip:${entry.id}:${checkName}`,
+          level: dutyShare(checkName, result),
           sourceStudy: 'equipmentEvaluation',
           severity: 'compliance',
           title: `${checkLabel(checkName)} failure — ${entry.label}`,
@@ -465,6 +482,12 @@ function equipmentEvalRecs(evals) {
     }
   }
   return recs;
+}
+
+/** Duty over rating, so that a worse result reads as a larger number. */
+function dutyShare(checkName, result) {
+  const rating = { aic: result.ratingKA, withstand: result.adjustedRatingKA, sccr: result.sccrKA }[checkName];
+  return checkName === 'thermal' ? result.minMm2 / result.actualMm2 : result.faultKA / rating;
 }
 
 function checkLabel(name) {
@@ -524,10 +547,7 @@ const firstFew = (labels, limit = 5) => `${labels.slice(0, limit).join(', ')}${l
 
 function studyGapReason(studies, assessments, key) {
   if (studies[key] == null) return 'No saved result.';
-  const assessment = assessments[key];
-  if (assessment?.freshness === 'stale') return 'The saved result is out of date. Run the study again.';
-  if (assessment?.freshness === 'current') return 'The saved result is not complete.';
-  return 'The app cannot tell whether the saved result still matches the project. Run the study again.';
+  return `${describeStudyChanges(assessments[key] || { present: true }).text} Run the study again.`;
 }
 
 /** @returns {{ area: string, reason: string, href: string }[]} what the recommendations below do not cover */
@@ -596,14 +616,14 @@ function coachGaps({ studies, studyAssessments, usableStudies, cables, component
  *   deviceCatalog?: object[],
  *   studyAssessments?: object,
  *   loads?: object[], equipment?: object[], conduits?: object[], routeResults?: any,
- *   acceptedFindings?: object[],
+ *   acceptedFindings?: object[], designBasis?: any,
  * }} projectData
- * @returns {{ recommendations: Recommendation[], summary: object, notChecked: { area: string, reason: string, href: string }[] }}
+ * @returns {{ recommendations: Recommendation[], summary: object, notChecked: { area: string, reason: string, href: string }[], basedOn: { key: string, label: string, href: string, state: 'current' | 'old' | 'none', text: string, reason: string }[] }}
  */
 export function runDesignCoach(projectData = {}) {
   const {
     cables = [], trays = [], components = [], studies = {}, studyAssessments = {}, deviceCatalog = [], loads = [],
-    acceptedFindings = [],
+    acceptedFindings = [], designBasis = null,
   } = projectData;
   const usableStudies = { ...studies };
   Object.entries(studyAssessments || {}).forEach(([studyKey, assessment]) => {
@@ -614,11 +634,11 @@ export function runDesignCoach(projectData = {}) {
   });
 
   const voltageDrops = cables.length
-    ? runVoltageDropStudy(cables, { loads, loadFlow: usableStudies.loadFlow ?? null }).results
+    ? runVoltageDropStudy(cables, { loads, loadFlow: usableStudies.loadFlow ?? null, limits: voltageDropLimits(designBasis) }).results
     : [];
   const evaluations = safeEvaluations(components, cables, usableStudies, deviceCatalog);
   const designRules = runProjectDesignRules(projectData, { acceptedFindings });
-  const trayFillRecs = extractTrayFillRecs(trays, cables);
+  const trayFillRecs = extractTrayFillRecs(trays, cables, Number(designLimits(designBasis).fillLimitPct.value));
 
   const all = [
     ...extractVoltageDropRecs(cables, voltageDrops),
@@ -647,5 +667,12 @@ export function runDesignCoach(projectData = {}) {
     not_checked: notChecked.length,
   };
 
-  return { recommendations, summary, notChecked };
+  const basedOn = COACH_STUDIES.map(([key, label, href]) => ({
+    key, label, href,
+    state: usableStudies[key] != null ? 'current' : studies[key] == null ? 'none' : 'old',
+    text: usableStudies[key] != null ? 'Current' : studies[key] == null ? 'Not run' : 'Left out',
+    reason: usableStudies[key] != null ? '' : studyGapReason(studies, studyAssessments || {}, key),
+  }));
+
+  return { recommendations, summary, notChecked, basedOn };
 }

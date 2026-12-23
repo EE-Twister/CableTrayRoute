@@ -29,23 +29,17 @@
       margin-left: 8px;
       vertical-align: middle;
     }
-    .sync-status.synced   { background: #d4edda; color: #155724; }
-    .sync-status.pending  { background: #fff3cd; color: #856404; }
-    .sync-status.offline  { background: #f8d7da; color: #721c24; }
-    .sync-status.local    { background: #e2e3e5; color: #383d41; }
-    @media (prefers-color-scheme: dark) {
-      .sync-status.synced  { background: #1a3a24; color: #6fe08d; }
-      .sync-status.pending { background: #3a3000; color: #ffc947; }
-      .sync-status.offline { background: #3a1020; color: #f07080; }
-      .sync-status.local   { background: #2a2a2a; color: #aaa; }
-    }
+    .sync-status.synced   { background: var(--success-bg); color: var(--success-text); }
+    .sync-status.pending  { background: var(--warning-bg); color: var(--warning-text); }
+    .sync-status.offline  { background: var(--error-bg); color: var(--error-text); }
+    .sync-status.local    { background: var(--status-na-bg); color: var(--status-na-text); }
     .cloud-actions { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
     .library-editor {
-      border: 1px solid #d0d7de;
+      border: 1px solid var(--color-border);
       border-radius: 8px;
       padding: 12px;
       margin: 10px 0 14px;
-      background: #fdfdfd;
+      background: var(--color-surface-strong);
     }
     .library-editor h3 { margin: 8px 0; }
     .editor-actions { margin: 8px 0; }
@@ -57,7 +51,7 @@
     }
     .editor-grid th,
     .editor-grid td {
-      border: 1px solid #d0d7de;
+      border: 1px solid var(--color-border);
       padding: 6px;
       vertical-align: top;
     }
@@ -73,7 +67,7 @@
       display: block;
       font-size: 0.78rem;
       min-height: 1.1em;
-      color: #b42318;
+      color: var(--error-text);
       margin-top: 2px;
     }
     .advanced-json summary {
@@ -101,19 +95,19 @@
     }
     .protective-library-summary {
       margin: 10px 0;
-      color: #4b5563;
+      color: var(--color-text-muted);
       font-size: 0.92rem;
     }
     .protective-library-table-wrap { overflow-x: auto; }
     .protective-library-table { width: 100%; border-collapse: collapse; }
     .protective-library-table th,
     .protective-library-table td {
-      border: 1px solid #d0d7de;
+      border: 1px solid var(--color-border);
       padding: 7px;
       text-align: left;
       vertical-align: top;
     }
-    .protective-library-table th { background: #f6f8fa; }
+    .protective-library-table th { background: var(--color-surface); }
     .protective-library-device-button {
       appearance: none;
       border: 0;
@@ -134,24 +128,11 @@
       font-weight: 700;
       white-space: nowrap;
     }
-    .protective-library-status-calculation_ready { background: #d4edda; color: #155724; }
-    .protective-library-status-source_verified { background: #fff3cd; color: #856404; }
-    .protective-library-status-standards_reference { background: #dbeafe; color: #1e40af; }
-    .protective-library-status-screening { background: #f8d7da; color: #721c24; }
-    .protective-library-empty { color: #6b7280; font-style: italic; }
-    @media (prefers-color-scheme: dark) {
-      .library-editor { background: #1f2328; border-color: #3d444d; }
-      .editor-grid th,
-      .editor-grid td { border-color: #3d444d; }
-      .protective-library-summary { color: #b9c0c9; }
-      .protective-library-table th,
-      .protective-library-table td { border-color: #3d444d; }
-      .protective-library-table th { background: #2a3038; }
-      .protective-library-status-calculation_ready { background: #1a3a24; color: #6fe08d; }
-      .protective-library-status-source_verified { background: #3a3000; color: #ffc947; }
-      .protective-library-status-standards_reference { background: #172554; color: #93c5fd; }
-      .protective-library-status-screening { background: #3a1020; color: #f07080; }
-    }
+    .protective-library-status-calculation_ready { background: var(--success-bg); color: var(--success-text); }
+    .protective-library-status-source_verified { background: var(--warning-bg); color: var(--warning-text); }
+    .protective-library-status-standards_reference { background: var(--info-bg); color: var(--link-color); }
+    .protective-library-status-screening { background: var(--error-bg); color: var(--error-text); }
+    .protective-library-empty { color: var(--color-text-muted); font-style: italic; }
   </style>
 </head>
 <body>
@@ -168,6 +149,16 @@
   <!-- /page-shell -->
   <main id="main-content">
   <h1>Library Manager</h1>
+  <!-- page-help -->
+  <details id="page-help" class="page-help">
+    <summary>How to use this page</summary>
+    <dl class="page-help__lines">
+      <div><dt>What to enter</dt><dd>The components, categories and icons of the One-Line palette. Search the protective devices by maker or type.</dd></div>
+      <div><dt>What you get</dt><dd>Defaults for new components, and a list of the curves on file with how well each is supported.</dd></div>
+      <div><dt>What it means</dt><dd>Source verified means that a curve was compared with published data. An engineer still confirms it before settings are issued.</dd></div>
+    </dl>
+  </details>
+  <!-- /page-help -->
   <section>
     <h2>Component Library
       <span id="sync-badge" class="sync-status local" aria-live="polite">Local</span>
@@ -231,7 +222,7 @@
       <option value="merge">Merge into existing</option>
     </select><br>
     <input type="file" id="library-upload" aria-label="Component library file" accept=".xlsx,.xls,.csv,.json,application/json,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><br>
-    <button id="component-save">Save</button>
+    <button class="btn primary-btn" id="component-save">Save</button>
     <button id="component-download">Download</button>
     <button id="library-download-template">Download Template</button>
     <div class="cloud-actions">
@@ -248,7 +239,7 @@
     <h2>Manufacturer Library</h2>
     <p>Legacy defaults for component properties. Use the governed project catalog in the schedules and BOM workflows for approved product selections, source evidence, and commercial data.</p>
     <textarea id="manufacturer-text" aria-label="Manufacturer library (JSON)" rows="20" cols="80"></textarea><br>
-    <button id="manufacturer-save">Save</button>
+    <button class="btn primary-btn" id="manufacturer-save">Save</button>
     <button id="manufacturer-download">Download</button>
   </section>
   <section aria-labelledby="protective-library-heading">

@@ -1,0 +1,54 @@
+// @ts-check
+/** What Heat Trace Sizing draws and says beside its numbers. */
+import { withUnit } from '../../analysis/answerModel.mjs';
+import { heatBalance } from '../../analysis/answers/heatTraceAnswer.mjs';
+
+/** Heat lost, needed with the margin, and installed, in watts. @param {any} result @returns {import('../components/chartKit.mjs').BuildUpModel | null} */
+export function heatChart(result) {
+  const balance = heatBalance(result);
+  if (!balance) return null;
+  const { lost, needed, margin, installed, marginPct } = balance;
+  return {
+    type: 'buildup', title: 'Heat lost and heat installed', unit: 'W', digits: 0,
+    description: `${withUnit(needed, 'W', 0)} is needed and ${withUnit(installed, 'W', 0)} is installed.`,
+    steps: [
+      { label: 'Heat lost at the lowest temperature', value: lost, total: true },
+      { label: `Your ${marginPct}% margin`, value: margin },
+      { label: 'Heat needed', value: needed, total: true },
+      { label: 'Heat installed', value: installed, total: true, status: installed >= needed ? 'pass' : 'fail' },
+    ],
+    limits: [],
+  };
+}
+
+/** What the temperature lines show in this case. @param {any} result @param {(celsius: number) => string} temperature */
+export function temperatureCaption(result, temperature) {
+  if (!result) return '';
+  const reached = Number(result.achievableTempC);
+  if (!Number.isFinite(reached)) return '';
+  return reached >= Number(result.maintainTempC)
+    ? `With ${temperature(Number(result.ambientTempC))} outside, the cable could bring the pipe to ${temperature(reached)}. The controller holds it at ${temperature(Number(result.maintainTempC))}.`
+    : `With ${temperature(Number(result.ambientTempC))} outside, the cable brings the pipe only to ${temperature(reached)}, not to the ${temperature(Number(result.maintainTempC))} you want.`;
+}
+
+/** Which part of the loss is the largest. @param {any} result */
+export function lossCaption(result) {
+  const share = Number(result?.heatLossComponents?.conductionSharePct);
+  if (!Number.isFinite(share)) return '';
+  const outside = result.environment === 'buried' ? 'the soil' : 'the air around the jacket';
+  return share >= 50
+    ? `The insulation holds back most of the heat, ${Math.round(share)}% of the resistance. Thicker or better insulation helps most.`
+    : `The insulation gives only ${Math.round(share)}% of the resistance, and ${outside} the rest. Even a little more insulation makes a clear difference.`;
+}
+
+/**
+ * The Load List row of a branch. Heat trace is a resistance, so its power factor is 1.
+ * @param {any} branch @param {any} [existing] the row that has this tag now
+ */
+export function loadRowOf(branch, existing = null) {
+  const watts = heatBalance(branch.result)?.installed || 0;
+  return {
+    ...(existing || { tag: branch.name, description: `Heat trace, ${branch.name}`, loadType: 'Heat trace', duty: 'Continuous', efficiency: '100', loadFactor: '100', demandFactor: '100' }),
+    kw: String(Number((watts / 1000).toFixed(3))), powerFactor: '1', phases: '1', voltage: String(branch.result?.voltageV || ''),
+  };
+}

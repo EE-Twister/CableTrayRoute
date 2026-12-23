@@ -1,0 +1,94 @@
+/* States that must look the same on every page, whatever a page's own rules say. */
+
+/* A control that is off looks off: no fill, a dashed edge and quiet text. */
+:is(button, .btn, .primary-btn, .btn-primary, summary.btn, label.btn):is(:disabled, [aria-disabled="true"], .is-disabled) {
+    border: 1px dashed var(--color-control-border);
+    background: transparent;
+    color: var(--color-text-muted);
+    box-shadow: none;
+    cursor: not-allowed;
+    opacity: 1;
+    transform: none;
+}
+:is(button, .btn):is(:disabled, [aria-disabled="true"]) :is(img, svg) {
+    opacity: 0.45;
+}
+:is(input, select, textarea):disabled {
+    border-style: dashed;
+    cursor: not-allowed;
+}
+
+/* Small question-mark buttons beside a label. */
+button.helpBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    min-width: 1.5rem;
+    min-height: 1.5rem;
+    margin: 0 0.25rem;
+    padding: 0;
+    border: 1px solid var(--color-control-border);
+    border-radius: 50%;
+    background: var(--button-quiet-bg);
+    color: var(--link-color);
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1;
+    vertical-align: middle;
+    position: relative;
+}
+/* The part that takes a tap is larger than the mark. */
+button.helpBtn::after {
+    content: "";
+    position: absolute;
+    inset: -0.6rem;
+}
+
+/* Settings and other header buttons are quiet: the header holds no main action. */
+.top-nav .settings-btn {
+    margin: 0;
+    padding: 0.5rem;
+    border: 1px solid var(--color-border);
+    background: transparent;
+    color: var(--color-text);
+}
+.top-nav .settings-btn:hover,
+.top-nav .settings-btn[aria-expanded="true"] {
+    background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+}
+
+@media screen {
+    /* The app's icons are black line drawings: white on a dark surface, and on a filled button in every theme. */
+    body.dark-mode img[src*="icons/"][src$=".svg"]:not(.keep-color, #palette img, .submittal-logo) {
+        filter: invert(1);
+    }
+    .btn-accent .control-icon,
+    :is(.primary-btn, .btn-primary):not(:disabled) .control-icon,
+    :is(.sidebar-toggle-btn, .nav-toggle) .control-icon,
+    body.dark-mode :is(.primary-btn, .btn-primary, .btn-accent, .sidebar-toggle-btn) img[src*="icons/"] {
+        filter: brightness(0) invert(1);
+    }
+    body:not(.dark-mode) :is(.primary-btn, .btn-primary):disabled .control-icon {
+        filter: none;
+    }
+}
+
+/* ---- A message beside the field it is about (src/components/fieldMessage.js) ---- */
+.field-message {
+    margin: .25rem 0 .5rem;
+    padding: .35rem .6rem;
+    border-inline-start: 4px solid var(--color-error);
+    border-radius: 4px;
+    background: var(--error-bg);
+    color: var(--error-text);
+    font-size: .875rem;
+    font-weight: 600;
+    line-height: 1.4;
+}
+.field-message::before { content: "\26A0\FE0E\2002"; }
+:is(input, select, textarea)[aria-invalid="true"] {
+    border-color: var(--color-error);
+    box-shadow: 0 0 0 1px var(--color-error);
+}

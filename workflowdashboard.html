@@ -33,7 +33,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -53,8 +53,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -103,6 +103,21 @@
           </select>
         </label>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help">
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Nothing is needed for the figures: they come from the open project. To release a package, enter the revision, the author and the status.</dd></div>
+          <div><dt>What you get</dt><dd>How much of each step is done, the next step, what every study answered, a code compliance matrix and the history of released packages.</dd></div>
+          <div><dt>What it means</dt><dd>Work on the first blocker first, because later steps use its result. A gate that is closed says that data is missing or out of date, not that the design is wrong.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
+
+      <section class="dash-flow" aria-labelledby="dashboard-flow-heading">
+        <h2 id="dashboard-flow-heading">Where the project stands</h2>
+        <div id="dashboard-flow"><p class="text-muted">Loading the steps…</p></div>
+      </section>
 
       <section class="dash-kpi-strip" aria-label="Dashboard key metrics">
         <div id="dashboard-kpi-strip" aria-live="polite">
@@ -188,7 +203,7 @@
       <details class="card dash-full-width dashboard-detail-group" aria-label="Electrical studies status" data-dashboard-full-only>
         <summary><span>Electrical Studies</span><small>Saved results and study shortcuts</small></summary>
         <div class="dashboard-detail-group__body">
-          <p class="text-muted" style="margin-bottom:0.75rem">Studies with saved results are shown as complete. Open any study to run or refresh it.</p>
+          <p class="text-muted" style="margin-bottom:0.75rem">Each study shows whether its saved result is current. A study with several cases shows the state of its active case, then how its other cases stand. Open any study to run it.</p>
           <div id="studies-summary" aria-live="polite">
             <p class="text-muted">Loading…</p>
           </div>

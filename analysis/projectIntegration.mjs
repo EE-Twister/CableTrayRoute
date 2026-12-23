@@ -3,9 +3,14 @@ import { refreshCalculatedImpedance } from '../utils/cableImpedance.js';
 import { cableLengthFt } from '../utils/cableLength.mjs';
 import { applyCableScheduleToSheets, sheetConnectionWithRow } from './drawnCableSchedule.mjs';
 import { createEntityOwnership } from './scheduleRowOwners.mjs';
+import { KW_PER_HP, enteredCableCurrent, enteredPowerFactor, loadCurrent, loadPower } from './loadPower.mjs';
+import { firstVoltage, readSystemVoltage } from './systemVoltage.mjs';
 import { savedFaultAt } from './savedStudyValues.mjs';
+import { cableRacewayPlaces } from './racewayAssignments.mjs';
 import { powerCablesTogether } from './cableGroupCount.mjs';
 import { cableFrom, cableRunCount } from './cableScheduleFields.mjs';
+import { siteValue } from './siteData.mjs';
+import { drawnFrequencyHz } from './systemFrequency.mjs';
 
 const PROJECT_META_DEFAULTS = Object.freeze({
   schemaVersion: 1,
@@ -20,10 +25,10 @@ const PROJECT_META_DEFAULTS = Object.freeze({
   revision: '0',
   issueDate: '',
   coverNotes: '',
-  altitudeFt: 0,
-  ambientTempC: 40,
-  minAmbientTempC: 20,
-  maxAmbientTempC: 40,
+  altitudeFt: null,
+  ambientTempC: null,
+  minAmbientTempC: null,
+  maxAmbientTempC: null,
   batteryRuntimeHours: 2,
   updatedAt: ''
 });
@@ -72,9 +77,16 @@ export function hashProjectInputs(value) {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
+/** A number someone entered, or null. No page may show a built-in value as the project's. */
+const entered = value => (value === null || value === undefined ? null : finite(value, null));
+
+/**
+ * The project details in one shape. Site values that were not entered are null; pages get them from the site data
+ * (dataStore.getSiteProjectMeta). The oldest projects hold one ambient, the hot one, so it never becomes the lowest.
+ */
 export function normalizeProjectMeta(input = {}, fallbackName = '') {
   const source = input && typeof input === 'object' ? input : {};
-  const legacyAmbient = finite(source.ambientTempC, 40);
+  const altitude = entered(source.altitudeFt);
   return {
     ...PROJECT_META_DEFAULTS,
     name: text(source.name, fallbackName),
@@ -88,10 +100,10 @@ export function normalizeProjectMeta(input = {}, fallbackName = '') {
     revision: text(source.revision || source.revisionNumber, '0'),
     issueDate: text(source.issueDate || source.date),
     coverNotes: text(source.coverNotes || source.notes),
-    altitudeFt: Math.max(0, finite(source.altitudeFt, 0)),
-    ambientTempC: legacyAmbient,
-    minAmbientTempC: finite(source.minAmbientTempC, legacyAmbient),
-    maxAmbientTempC: finite(source.maxAmbientTempC, legacyAmbient),
+    altitudeFt: altitude === null ? null : Math.max(0, altitude),
+    ambientTempC: entered(source.ambientTempC),
+    minAmbientTempC: entered(source.minAmbientTempC),
+    maxAmbientTempC: entered(source.maxAmbientTempC) ?? entered(source.ambientTempC),
     batteryRuntimeHours: Math.max(0.01, finite(source.batteryRuntimeHours, 2)),
     updatedAt: text(source.updatedAt)
   };
@@ -101,26 +113,19 @@ export function projectLoadRows(loads = []) {
   return (Array.isArray(loads) ? loads : [])
     .filter(hasRecordValue)
     .map((load, index) => {
-      let kw = finite(load.kw, Number.NaN);
-      if (!Number.isFinite(kw)) kw = finite(load.power, Number.NaN);
-      if (!Number.isFinite(kw)) kw = finite(load.watts, 0) / 1000;
-      if (!(kw > 0)) {
-        const kva = finite(load.kva || load.kVA, 0);
-        kw = kva * Math.max(0.1, Math.min(1, finite(load.powerFactor || load.pf, 1)));
-      }
-      if (!(kw > 0)) {
-        const hp = finite(load.hp || load.horsepower || load.motorHp, 0);
-        const efficiency = unitFactor(load.efficiency, 0.9);
-        kw = hp > 0 ? hp * 0.746 / efficiency : 0;
-      }
-      const rawDemandFactor = finite(load.demandFactor, 1);
-      const demandFactor = Math.max(0, Math.min(1, rawDemandFactor > 1 ? rawDemandFactor / 100 : rawDemandFactor));
+      // What the supply delivers at full load. A kVA with no power factor beside it is taken as all kW.
+      const power = loadPower(load, { defaultPowerFactor: 1 });
+      // The 125% of a motor sizes conductors and devices. It is not power, so a battery or generator doesn't get it.
+      const demandFactor = Math.max(0, Math.min(1, power.demandFactor));
       const label = text(load.description || load.label || load.tag || load.ref || load.id, `Load ${index + 1}`);
       return {
         id: text(load.id || load.ref || load.tag, `load-${index + 1}`),
         equipmentId: text(load.equipmentId || load.equipmentRef || load.source),
+        tag: text(load.tag || load.ref),
         label,
-        kw: Number(kw.toFixed(3)),
+        group: text(load.source || load.panelId),
+        kw: Number(power.inputKw.toFixed(3)),
+        outputKw: Number(power.outputKw.toFixed(3)),
         demandFactor,
         sourcePath: `loads.${text(load.id || load.ref || load.tag, index)}`
       };
@@ -129,15 +134,19 @@ export function projectLoadRows(loads = []) {
 }
 
 export function largestProjectMotor(equipment = [], loads = []) {
-  const candidates = [...(Array.isArray(equipment) ? equipment : []), ...(Array.isArray(loads) ? loads : [])]
-    .filter(hasRecordValue)
-    .map((item, index) => {
+  // The Equipment List column is electrical input; the Load List kW is what the motor delivers.
+  const candidates = [
+    ...(Array.isArray(equipment) ? equipment : []).map(item => ({ item, basis: 'input' })),
+    ...(Array.isArray(loads) ? loads : []).map(item => ({ item, basis: undefined })),
+  ]
+    .filter(({ item }) => hasRecordValue(item))
+    .map(({ item, basis }, index) => {
       const efficiency = unitFactor(item.efficiency, 0.92);
       const motorLike = /motor|pump|fan|compressor/i.test([
         item.loadType, item.category, item.subCategory, item.description, item.label
       ].filter(Boolean).join(' '));
-      const explicitHp = finite(item.hp || item.horsepower || item.motorHp || item.ratingHp || item.ratedHp, 0);
-      const inferredHp = motorLike ? finite(item.kw || item.power, 0) * efficiency / 0.746 : 0;
+      const explicitHp = finite(item.hp || item.horsepower || item.motorHp || item.ratingHp || item.ratedHp || item.motorNameplateHorsepower, 0);
+      const inferredHp = motorLike ? loadPower({ ...item, efficiency }, { basis }).outputKw / KW_PER_HP : 0;
       return {
         id: text(item.id || item.ref || item.tag, `motor-${index + 1}`),
         label: text(item.description || item.label || item.tag || item.ref, `Motor ${index + 1}`),
@@ -167,16 +176,32 @@ function studyIsEligible(studyAssessments, studyKey, allowUnassessedStudies = fa
     && validity === 'evaluated';
 }
 
-export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAssessments = {}, designBasis = {}, projectMeta = {}, allowUnassessedStudies = false } = {}) {
-  const linkedLoads = projectLoadRows(loads);
+/** The loads a study serves: all of them, or the ones ticked on its page. */
+function servedLoads(loads, ids) {
+  const rows = projectLoadRows(loads);
+  const served = Array.isArray(ids) ? rows.filter(row => ids.includes(row.id)) : rows;
+  return { rows, served, sourceLabel: served.length === rows.length ? `Load List (${rows.length} loads)` : `Load List (${served.length} of ${rows.length} loads)` };
+}
+
+/** The motor of the Motor Start study is one of these loads, or nothing says which one it is. */
+function servesMotor(motor, { rows, served }) {
+  const keys = [motor?.id, motor?.label].map(value => text(value).toLowerCase()).filter(Boolean);
+  const isMotor = row => [row.id, row.equipmentId, row.label, row.tag].some(value => value && keys.includes(value.toLowerCase()));
+  return served.length === rows.length || !rows.some(isMotor) || served.some(isMotor);
+}
+
+export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAssessments = {}, designBasis = {}, projectMeta = {}, allowUnassessedStudies = false, servedLoadIds = null } = {}) {
+  const choice = servedLoads(loads, servedLoadIds);
+  const linkedLoads = choice.served;
   const averageLoadKw = linkedLoads.reduce((sum, load) => sum + load.kw * load.demandFactor, 0);
   const motorStart = studyIsEligible(studyAssessments, 'motorStart', allowUnassessedStudies)
     && studies && typeof studies === 'object' ? studies.motorStart || {} : {};
-  const peakFromStudy = topLevelNumber(motorStart, ['peakLoadKw', 'startingKw', 'maximumKw', 'peakKw']);
+  const peakFromStudy = servesMotor(motorStart.controllingMotor, choice)
+    ? topLevelNumber(motorStart, ['peakLoadKw', 'startingKw', 'maximumKw', 'peakKw']) : 0;
   const sizingDefaults = designBasis?.sizingDefaults || {};
   const meta = normalizeProjectMeta(projectMeta);
   const rawMeta = projectMeta && typeof projectMeta === 'object' ? projectMeta : {};
-  const rawAmbient = rawMeta.batteryAmbientTempC ?? rawMeta.minAmbientTempC ?? rawMeta.ambientTempC;
+  const rawAmbient = rawMeta.batteryAmbientTempC ?? rawMeta.minAmbientTempC;
   const hasAmbient = rawAmbient !== undefined && rawAmbient !== null && String(rawAmbient).trim() !== '';
   const hasRuntime = rawMeta.batteryRuntimeHours !== undefined
     && rawMeta.batteryRuntimeHours !== null
@@ -200,20 +225,26 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
     inputs,
     bindings: {
       systemLabel: { sourcePath: meta.site ? 'projectMeta.site' : 'projectMeta.name', sourceLabel: 'Project metadata' },
-      averageLoadKw: { sourcePath: 'loads', sourceLabel: `Load List (${linkedLoads.length} loads)` },
-      peakLoadKw: { sourcePath: peakFromStudy ? 'studyResults.motorStart' : 'loads', sourceLabel: peakFromStudy ? 'Motor Starting' : `Load List (${linkedLoads.length} loads)` },
+      averageLoadKw: { sourcePath: 'loads', sourceLabel: choice.sourceLabel },
+      peakLoadKw: { sourcePath: peakFromStudy ? 'studyResults.motorStart' : 'loads', sourceLabel: peakFromStudy ? 'Motor Starting' : choice.sourceLabel },
       runtimeHours: { sourcePath: 'projectMeta.batteryRuntimeHours', sourceLabel: 'Project metadata' },
-      ambientTempC: { sourcePath: 'projectMeta.minAmbientTempC', sourceLabel: 'Project metadata' },
+      ambientTempC: { sourcePath: 'siteData.ambientMinC', sourceLabel: 'Lowest ambient, site data' },
       upsPowerFactor: { sourcePath: 'designBasis.sizingDefaults.defaultPowerFactor', sourceLabel: 'Design Basis' }
     },
-    missing: linkedLoads.length ? [] : ['Add at least one load with a kW, kVA, watts, or horsepower value.']
+    missing: linkedLoads.length ? [] : [choice.rows.length ? 'No load is ticked. Tick the loads this UPS feeds.' : 'Add at least one load with a kW, kVA, watts, or horsepower value.']
   };
 }
 
-export function buildGeneratorProjectInputs({ loads = [], equipment = [], studies = {}, studyAssessments = {}, projectMeta = {}, allowUnassessedStudies = false } = {}) {
-  const linkedLoads = projectLoadRows(loads);
+export function buildGeneratorProjectInputs({ loads = [], equipment = [], studies = {}, studyAssessments = {}, projectMeta = {}, allowUnassessedStudies = false, servedLoadIds = null } = {}) {
+  const choice = servedLoads(loads, servedLoadIds);
+  const linkedLoads = choice.served;
+  const servedIds = new Set(linkedLoads.map(load => load.id));
+  // A motor that the generator doesn't feed can't set its size.
+  const servedRows = choice.served.length === choice.rows.length ? loads : loads.filter(load => { const id = text(load?.id || load?.ref || load?.tag); return !id || servedIds.has(id); });
+  const servedEquipment = choice.served.length === choice.rows.length ? equipment
+    : (Array.isArray(equipment) ? equipment : []).filter(item => linkedLoads.some(load => [item.id, item.ref, item.tag].filter(Boolean).some(key => [load.equipmentId, load.tag, load.id].includes(String(key)))));
   const motorStart = studyIsEligible(studyAssessments, 'motorStart', allowUnassessedStudies) && studies && typeof studies === 'object' ? studies.motorStart || {} : {};
-  const studiedMotor = motorStart.controllingMotor?.hp > 0 ? {
+  const studiedMotor = motorStart.controllingMotor?.hp > 0 && servesMotor(motorStart.controllingMotor, choice) ? {
     id: text(motorStart.controllingMotor.id, 'motor-start'),
     label: text(motorStart.controllingMotor.label, 'Motor Start controlling motor'),
     hp: finite(motorStart.controllingMotor.hp, 0),
@@ -221,7 +252,7 @@ export function buildGeneratorProjectInputs({ loads = [], equipment = [], studie
     efficiency: unitFactor(motorStart.controllingMotor.efficiency, 0.92),
     fromMotorStart: true,
   } : null;
-  const motor = studiedMotor || largestProjectMotor(equipment, loads);
+  const motor = studiedMotor || largestProjectMotor(servedEquipment, servedRows);
   const meta = normalizeProjectMeta(projectMeta);
   return {
     inputs: {
@@ -235,14 +266,14 @@ export function buildGeneratorProjectInputs({ loads = [], equipment = [], studie
     },
     bindings: {
       projectLabel: { sourcePath: meta.site ? 'projectMeta.site' : 'projectMeta.name', sourceLabel: 'Project metadata' },
-      loads: { sourcePath: 'loads', sourceLabel: `Load List (${linkedLoads.length} loads)` },
-      altitudeFt: { sourcePath: 'projectMeta.altitudeFt', sourceLabel: 'Project metadata' },
-      ambientC: { sourcePath: 'projectMeta.ambientTempC', sourceLabel: 'Project metadata' },
+      loads: { sourcePath: 'loads', sourceLabel: choice.sourceLabel },
+      altitudeFt: { sourcePath: 'siteData.elevationFt', sourceLabel: 'Elevation, site data' },
+      ambientC: { sourcePath: 'siteData.ambientMaxC', sourceLabel: 'Highest ambient, site data' },
       motorHp: { sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.hp' : motor ? `equipment.${motor.id}` : 'equipment', sourceLabel: motor?.fromMotorStart ? `Motor Start · ${motor.label}` : motor ? `Equipment · ${motor.label}` : 'Equipment' },
-      motorPf: { sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.powerFactor' : motor ? `equipment.${motor.id}.powerFactor` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' },
-      motorEff: { sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.efficiency' : motor ? `equipment.${motor.id}.efficiency` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' }
+      motorPf: { state: motor ? undefined : 'default', sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.powerFactor' : motor ? `equipment.${motor.id}.powerFactor` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' },
+      motorEff: { state: motor ? undefined : 'default', sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.efficiency' : motor ? `equipment.${motor.id}.efficiency` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' }
     },
-    missing: linkedLoads.length ? [] : ['Add at least one load with a usable power value.']
+    missing: linkedLoads.length ? [] : [choice.rows.length ? 'No load is ticked. Tick the loads this generator feeds.' : 'Add at least one load with a usable power value.']
   };
 }
 
@@ -516,15 +547,7 @@ export function buildOneLineProjectView(oneLine = {}, project = {}) {
   };
 }
 
-function voltageV(value) {
-  if (value === null || value === undefined) return 0;
-  const source = String(value).trim().toLowerCase();
-  const match = source.match(/[\d.]+/);
-  if (!match) return 0;
-  const parsed = Number.parseFloat(match[0]);
-  if (!Number.isFinite(parsed)) return 0;
-  return source.includes('kv') ? parsed * 1000 : parsed;
-}
+const voltageV = value => readSystemVoltage(value).volts || 0;
 
 export function buildProjectScopeOptions({ equipment = [], loads = [], cables = [] } = {}, kinds = ['load', 'circuit', 'equipment']) {
   const normalized = normalizeProjectEntities({ equipment, loads, cables });
@@ -579,12 +602,20 @@ export function resolveProjectScope(scopeValue, { equipment = [], loads = [], ca
   if (item && !load) load = normalized.loads.find(record => record.equipmentId === item.id) || null;
   if (item && !cable) cable = normalized.cables.find(record => record.targetEquipmentId === item.id) || null;
   const loadRow = load ? projectLoadRows([load])[0] : null;
-  const voltage = voltageV(load?.voltage || item?.voltage || cable?.voltage || cable?.operating_voltage);
-  const phases = Math.max(1, Math.round(finite(load?.phases || item?.phases || cable?.phases, 3)));
-  const pf = unitFactor(load?.powerFactor || load?.pf || item?.powerFactor || item?.pf, 0.9);
-  const kw = loadRow?.kw || finite(item?.kw || item?.powerKw || cable?.load_kw, 0);
-  const current = finite(cable?.current || cable?.current_a || cable?.load_current, 0)
-    || (voltage > 0 && kw > 0 ? kw * 1000 / ((phases === 3 ? Math.sqrt(3) : 1) * voltage * pf) : 0);
+  // The record that was picked decides its own voltage; the others only fill in.
+  const own = { circuit: 'Cable Schedule', load: 'Load List', equipment: 'Equipment List' }[kind];
+  const circuit = firstVoltage([['Load List', load], ['Equipment List', item], ['Cable Schedule', cable]]
+    .sort((a, b) => Number(b[0] === own) - Number(a[0] === own)));
+  const voltage = circuit.volts || 0;
+  const phases = Math.max(1, Math.round(finite(load?.phases || item?.phases || cable?.phases, 0)) || (circuit.source ? circuit.phases : 3));
+  const enteredPf = enteredPowerFactor(load) ?? enteredPowerFactor(item);
+  const pf = enteredPf ?? 0.9;
+  const equipmentPower = loadRow ? null : loadPower(item || {}, { basis: 'input' });
+  const kw = loadRow?.kw || equipmentPower?.inputKw || finite(cable?.load_kw, 0);
+  const cableCurrent = enteredCableCurrent(cable);
+  const current = cableCurrent
+    || (load ? loadCurrent(load, { volts: voltage, phases }).amps : 0)
+    || loadCurrent({ kw, powerFactor: pf, phases }, { volts: voltage, phases, basis: 'input' }).amps || 0;
   // A run is braced for the fault where it is fed from, which is higher than at its far end. That bus is also
   // where a load's starts are felt by the others.
   const supply = [cable ? cableFrom(cable) : '', load?.source, cable?.sourceEquipmentId].map(value => text(value)).filter(Boolean);
@@ -599,6 +630,15 @@ export function resolveProjectScope(scopeValue, { equipment = [], loads = [], ca
     equipment: item,
     cable,
     voltageV: voltage,
+    lineToLineV: circuit.lineToLineV,
+    lineToGroundV: circuit.lineToGroundV,
+    /** The schedule each value came from, '' where nothing is entered. */
+    sources: {
+      voltage: circuit.source,
+      current: cableCurrent ? 'Cable Schedule' : !current ? '' : loadRow ? 'Load List' : 'Equipment List',
+      powerFactor: enteredPowerFactor(load) ? 'Load List' : enteredPf ? 'Equipment List' : '',
+      length: cable ? 'Cable Schedule' : '',
+    },
     phases,
     powerFactor: pf,
     loadKw: kw,
@@ -616,19 +656,22 @@ export function buildBusDuctProjectInputs(scope, projectMeta = {}) {
     inputs: {
       label: scope.label,
       phases: scope.phases,
-      systemVoltageV: scope.voltageV,
-      currentA: scope.currentA,
-      lengthFt: scope.lengthFt,
+      // 0 here means that nothing is entered. It must not go into the page as a number.
+      systemVoltageV: scope.voltageV || null,
+      currentA: scope.currentA || null,
+      lengthFt: scope.lengthFt || null,
+      powerFactor: scope.sources?.powerFactor ? scope.powerFactor : null,
       ambientC: meta.maxAmbientTempC,
       faultCurrentKA: scope.faultCurrentKA,
     },
     bindings: {
       label: { sourcePath: scope.scopeValue, sourceLabel: 'Selected project scope' },
       phases: { sourcePath: `${scope.scopeValue}.phases`, sourceLabel: 'Selected project scope' },
-      systemVoltageV: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: 'Selected project scope' },
-      currentA: { sourcePath: `${scope.scopeValue}.load`, sourceLabel: 'Load List / circuit' },
-      lengthFt: { sourcePath: `${scope.scopeValue}.length`, sourceLabel: 'Cable Schedule' },
-      ambientC: { sourcePath: 'projectMeta.maxAmbientTempC', sourceLabel: 'Maximum ambient' },
+      systemVoltageV: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: scope.sources?.voltage || 'Selected project scope', detail: scope.voltageV ? '' : `${scope.label} has no voltage. Enter it there or type it here.` },
+      currentA: { sourcePath: `${scope.scopeValue}.load`, sourceLabel: scope.sources?.current || 'Load List', detail: scope.currentA ? '' : `${scope.label} has no current, or no power and voltage to work it out from.` },
+      lengthFt: { sourcePath: `${scope.scopeValue}.length`, sourceLabel: 'Cable Schedule', detail: scope.lengthFt ? '' : `${scope.label} has no cable with a length. Type the length of the busway.` },
+      powerFactor: { sourcePath: `${scope.scopeValue}.powerFactor`, sourceLabel: scope.sources?.powerFactor || 'Load List', detail: scope.sources?.powerFactor ? '' : `${scope.label} has no power factor.` },
+      ambientC: { sourcePath: 'siteData.ambientMaxC', sourceLabel: 'Maximum ambient' },
       faultCurrentKA: {
         sourcePath: faultCurrentLinked ? `studyResults.${scope.fault?.studyKey || 'shortCircuit'}` : 'manual.faultCurrentKA',
         sourceLabel: faultCurrentLinked ? scope.fault?.studyName || 'Short Circuit' : 'Manual fault current',
@@ -728,7 +771,7 @@ function cableRacewayAssignments(cable = {}) {
   const values = [cable.conduit_id, cable.conduit, cable.raceway_id, cable.route_preference];
   if (Array.isArray(cable.raceway_ids)) values.push(...cable.raceway_ids);
   else if (cable.raceway_ids) values.push(...text(cable.raceway_ids).split(','));
-  return values.map(text).filter(Boolean);
+  return cableRacewayPlaces(cable, values.map(value => text(value)).filter(Boolean)).ids;
 }
 
 function projectDuctbankId(ductbank = {}) {
@@ -773,6 +816,31 @@ function describeCableGroup(cable, group, studyBasisCount) {
   ].filter(Boolean).join(' ');
 }
 
+/**
+ * Soil, ambient and frequency for a cable rating: what was saved for this cable, then its duct bank, then the site
+ * data, then the reference condition of the IEC tables (20 °C soil, 30 °C air, 1 K·m/W, 50 Hz), named as a default.
+ */
+function thermalSiteBasis({ buried, sampleInputs, assignedDuctbank, designBasis, project }) {
+  const pick = (...candidates) => {
+    const [value, sourcePath, sourceLabel] = candidates.find(([candidate]) => finite(candidate, null) !== null);
+    return { value: finite(value), binding: { ...(sourcePath.startsWith('default.') ? { state: 'default' } : {}), sourcePath, sourceLabel } };
+  };
+  const site = (key, label) => [siteValue(project.siteData, key), `siteData.${key}`, `${label}, site data`];
+  const soilOf = value => normalizedSoilResistivity(value, null);
+  const meta = normalizeProjectMeta(project.projectMeta);
+  return {
+    ambientTempC: buried
+      ? pick([sampleInputs.ambientSoilTemp ?? sampleInputs.ambientTempC, 'sampleStudyInputs.iec60287.ambientSoilTemp', 'Underground study basis'],
+        site('soilTempC', 'Soil temperature'), [20, 'default.ambientTempC', 'Default 20 °C soil'])
+      : pick([meta.maxAmbientTempC, 'siteData.ambientMaxC', 'Maximum ambient'], site('ambientMaxC', 'Highest ambient'), [30, 'default.ambientTempC', 'Default 30 °C air']),
+    soilResistivity: pick([soilOf(sampleInputs.soilThermalResistivity ?? sampleInputs.soilResistivity), 'sampleStudyInputs.iec60287.soilThermalResistivity', 'Study basis'],
+      [soilOf(assignedDuctbank?.soilThermalResistivity), `ductbankSchedule.${assignedDuctbank ? projectDuctbankId(assignedDuctbank) : ''}.soilThermalResistivity`, 'Ductbank'],
+      site('soilThermalKmW', 'Soil thermal resistivity'), [1, 'default.soilResistivity', 'Default 1.0 K·m/W']),
+    frequencyHz: pick([sampleInputs.frequencyHz ? Math.round(finite(sampleInputs.frequencyHz)) : null, 'sampleStudyInputs.iec60287.frequencyHz', 'Study basis'],
+      site('frequencyHz', 'Frequency'), [drawnFrequencyHz(project.components), 'oneLineDiagram.frequency_hz', 'One-Line'], [designBasis.system?.frequencyHz, 'designBasis.system.frequencyHz', 'Design Basis'], [50, 'default.frequencyHz', 'Default 50 Hz']),
+  };
+}
+
 export function buildCableThermalProjectInputs(scope, project = {}) {
   const cable = scope.cable || {};
   const designBasis = project.designBasis || {};
@@ -809,11 +877,12 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
     ids: [projectDuctbankId(assignedDuctbank), ...(assignedDuctbank.conduits || []).map(projectConduitId)],
   }] : []);
   const tradeSize = finite(assignedConduit?.trade_size || assignedConduit?.size || assignedDuctbank?.trade_size, 0);
-  const installMethod = inTray ? 'tray' : inConduit ? 'conduit' : text(designBasis.sizingDefaults?.installationType, 'air');
+  // Somebody can rate the cable for another installation. Its surroundings are then those of that one.
+  const installMethod = text(project.chosenInstallMethod) || (inTray ? 'tray' : inConduit ? 'conduit' : text(designBasis.sizingDefaults?.installationType, 'air'));
   const buried = installMethod === 'conduit' || installMethod === 'direct-burial';
-  const ambientTempC = buried
-    ? finite(sampleInputs.ambientSoilTemp ?? sampleInputs.ambientTempC, 20)
-    : normalizeProjectMeta(project.projectMeta).maxAmbientTempC;
+  // Each parallel set carries its share, and it is one cable that is rated.
+  const sets = cableRunCount(cable);
+  const basis = thermalSiteBasis({ buried, sampleInputs, assignedDuctbank, designBasis, project });
   return {
     inputs: {
       sizeMm2,
@@ -823,31 +892,37 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
       voltageClass: text(sampleInputs.voltageClass) || cableVoltageClass(cable, voltage),
       installMethod,
       burialDepthMm: normalizedBurialDepthMm(sampleInputs.installationDepth ?? sampleInputs.burialDepthMm, finite(assignedDuctbank?.coverDepth, 0) * 25.4 || 800),
-      soilResistivity: normalizedSoilResistivity(sampleInputs.soilThermalResistivity ?? sampleInputs.soilResistivity, normalizedSoilResistivity(assignedDuctbank?.soilThermalResistivity, 1)),
+      soilResistivity: basis.soilResistivity.value,
       conduitOD_mm: finite(sampleInputs.conduitOD_mm, tradeSize ? tradeSize * 25.4 : 80),
-      ambientTempC,
-      frequencyHz: Math.round(finite(sampleInputs.frequencyHz || designBasis.system?.frequencyHz, 50)),
-      U0_kV: voltage > 0 ? Number((voltage / Math.sqrt(3) / 1000).toFixed(3)) : 0,
+      ambientTempC: basis.ambientTempC.value,
+      frequencyHz: basis.frequencyHz.value,
+      U0_kV: scope.lineToGroundV > 0 ? Number((scope.lineToGroundV / 1000).toFixed(3)) : 0,
       nCables: Math.max(1, Math.round(finite(sampleInputs.nCables, group.count))),
       groupArrangement: text(sampleInputs.groupArrangement, 'flat'),
+      loadCurrentA: scope.currentA ? Number((scope.currentA / sets).toFixed(2)) : null,
     },
     bindings: {
       sizeMm2: { sourcePath: `${scope.scopeValue}.conductor_size`, sourceLabel: 'Cable Schedule' },
       material: { sourcePath: `${scope.scopeValue}.conductor_material`, sourceLabel: 'Cable Schedule' },
-      insulation: { sourcePath: `${scope.scopeValue}.insulation`, sourceLabel: 'Cable / Design Basis' },
-      nCores: { sourcePath: `${scope.scopeValue}.conductors`, sourceLabel: 'Cable Schedule' },
+      insulation: {
+        state: cable.insulation || cable.insulation_type || designBasis.sizingDefaults?.insulationType ? undefined : 'default',
+        sourcePath: `${scope.scopeValue}.insulation`,
+        sourceLabel: !(cable.insulation || cable.insulation_type) && designBasis.sizingDefaults?.insulationType ? 'Design basis' : 'Cable Schedule',
+      },
+      nCores: { state: finite(cable.conductors || cable.conductors_count, 0) > 0 ? undefined : 'default', sourcePath: `${scope.scopeValue}.conductors`, sourceLabel: 'Cable Schedule' },
       voltageClass: { sourcePath: `${scope.scopeValue}.voltage_rating`, sourceLabel: 'Cable Schedule' },
-      installMethod: { sourcePath: `${scope.scopeValue}.raceway_ids`, sourceLabel: 'Raceway assignment' },
-      burialDepthMm: { sourcePath: assignedDuctbank ? `ductbankSchedule.${projectDuctbankId(assignedDuctbank)}.coverDepth` : 'sampleStudyInputs.iec60287.installationDepth', sourceLabel: 'Ductbank / study basis' },
-      soilResistivity: { sourcePath: assignedDuctbank ? `ductbankSchedule.${projectDuctbankId(assignedDuctbank)}.soilThermalResistivity` : 'sampleStudyInputs.iec60287.soilThermalResistivity', sourceLabel: 'Ductbank / study basis' },
-      conduitOD_mm: { sourcePath: `${scope.scopeValue}.conduit`, sourceLabel: 'Raceway Schedule' },
-      ambientTempC: { sourcePath: buried ? 'sampleStudyInputs.iec60287.ambientSoilTemp' : 'projectMeta.maxAmbientTempC', sourceLabel: buried ? 'Underground study basis' : 'Maximum ambient' },
-      frequencyHz: { sourcePath: 'sampleStudyInputs.iec60287.frequencyHz', sourceLabel: 'Study basis' },
-      U0_kV: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: 'Cable Schedule' },
+      installMethod: { state: inTray || inConduit ? undefined : 'default', sourcePath: `${scope.scopeValue}.raceway_ids`, sourceLabel: 'Raceway assignment' },
+      burialDepthMm: { state: assignedDuctbank?.coverDepth || sampleInputs.installationDepth || sampleInputs.burialDepthMm ? undefined : 'default', sourcePath: assignedDuctbank ? `ductbankSchedule.${projectDuctbankId(assignedDuctbank)}.coverDepth` : 'sampleStudyInputs.iec60287.installationDepth', sourceLabel: 'Ductbank / study basis' },
+      soilResistivity: basis.soilResistivity.binding,
+      conduitOD_mm: { state: tradeSize || finite(sampleInputs.conduitOD_mm, 0) ? undefined : 'default', sourcePath: `${scope.scopeValue}.conduit`, sourceLabel: 'Raceway Schedule' },
+      ambientTempC: basis.ambientTempC.binding,
+      frequencyHz: basis.frequencyHz.binding,
+      U0_kV: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: scope.sources?.voltage || 'Cable Schedule' },
       nCables: finite(sampleInputs.nCables, 0) > 0
         ? { sourcePath: 'sampleStudyInputs.iec60287.nCables', sourceLabel: 'Study basis' }
-        : { sourcePath: `cableSchedule.raceway_ids.${group.raceway}`, sourceLabel: group.raceway ? `Cables in ${group.raceway}` : 'Rated alone' },
-      groupArrangement: { sourcePath: 'sampleStudyInputs.iec60287.groupArrangement', sourceLabel: 'Study basis' },
+        : { state: group.raceway ? undefined : 'default', sourcePath: `cableSchedule.raceway_ids.${group.raceway}`, sourceLabel: group.raceway ? `Cables in ${group.raceway}` : 'Rated alone' },
+      groupArrangement: { state: text(sampleInputs.groupArrangement) ? undefined : 'default', sourcePath: 'sampleStudyInputs.iec60287.groupArrangement', sourceLabel: 'Study basis' },
+      loadCurrentA: { sourcePath: `${scope.scopeValue}.load`, sourceLabel: scope.sources?.current || 'Cable Schedule', detail: !scope.currentA ? 'No current is entered for this cable or its load.' : sets > 1 ? `${Number(scope.currentA.toFixed(1))} A shared by ${sets} parallel sets.` : '' },
     },
     sizeNote: rawSizeMm2 > 0 ? '' : `${text(cable.tag || cable.name || cable.id, 'This cable')} has no conductor size in the Cable Schedule that can be read. Enter it there or choose one here.`,
     groupNote: describeCableGroup(cable, group, finite(sampleInputs.nCables, 0)),
@@ -869,17 +944,24 @@ export function buildBessHazardProjectInputs(project = {}) {
     : rawChemistry.includes('lead') ? 'lead-acid'
       : rawChemistry.includes('nca') ? 'NCA'
         : rawChemistry.includes('nmc') ? 'NMC'
-          : 'LFP';
+          : /lfp|lifepo|iron phosphate/.test(rawChemistry) ? 'LFP'
+            // "lithium-ion" alone doesn't say which, and the slowest one must not be assumed.
+            : null;
+  const chemistryUnclear = rawChemistry && !chemistry
+    ? `The project only says "${rawChemistry}". Choose the type from the battery's data sheet.` : '';
   const rack = battery.rackLayoutInputs || {};
   const cellsPerModule = finite(equipment.cellsPerModule, rack.cellsPerModule, Number.NaN);
   const modulesPerRack = finite(equipment.modulesPerRack, rack.modulesPerRack, Number.NaN);
   const hasBatterySource = Object.keys(battery).length > 0 || Boolean(equipment.id);
+  // The racks that Battery Sizing drew hold what will stand in the room, which is often more than the size it chose.
+  const installedKwh = finite(battery.rackLayoutSummary?.installedKwh, 0);
   const ratedKwh = finite(
     equipment.ratedKwh || equipment.capacityKwh || equipment.energyKwh
-      || battery.selectedBankKwh || battery.selectedKwh || battery.kwhSelected,
+      || installedKwh || battery.selectedBankKwh || battery.selectedKwh || battery.kwhSelected,
     0
   );
   return {
+    chemistryUnclear,
     inputs: {
       // Null with no battery in the project, so the page keeps the typed value.
       ratedKwh: ratedKwh || null,
@@ -889,44 +971,13 @@ export function buildBessHazardProjectInputs(project = {}) {
       ambientC: normalizeProjectMeta(project.projectMeta).maxAmbientTempC,
     },
     bindings: {
-      ratedKwh: { sourcePath: ratedKwh && equipment.id ? `equipment.${equipment.id}.ratedKwh` : 'studyResults.batterySizing.selectedBankKwh', sourceLabel: equipment.id ? 'Equipment' : 'Battery Sizing' },
-      chemistry: { sourcePath: equipment.id ? `equipment.${equipment.id}.chemistry` : 'studyResults.batterySizing.chemistry', sourceLabel: equipment.id ? 'Equipment' : 'Battery Sizing' },
+      ratedKwh: { sourcePath: ratedKwh && equipment.id ? `equipment.${equipment.id}.ratedKwh` : `studyResults.batterySizing.${installedKwh ? 'rackLayoutSummary.installedKwh' : 'selectedBankKwh'}`, sourceLabel: equipment.id ? 'Equipment' : 'Battery Sizing', detail: !equipment.id && installedKwh ? `Installed in the racks drawn there. The size chosen is ${battery.selectedBankKwh ?? 'not saved'} kWh.` : '' },
+      chemistry: { state: chemistry ? undefined : rawChemistry ? 'missing' : 'default', detail: chemistryUnclear, sourcePath: equipment.id ? `equipment.${equipment.id}.chemistry` : 'studyResults.batterySizing.chemistry', sourceLabel: equipment.id ? 'Equipment' : 'Battery Sizing' },
       cellsPerModule: { sourcePath: 'studyResults.batterySizing.rackLayoutInputs.cellsPerModule', sourceLabel: 'Battery rack layout' },
       modulesPerRack: { sourcePath: 'studyResults.batterySizing.rackLayoutInputs.modulesPerRack', sourceLabel: 'Battery rack layout' },
-      ambientC: { sourcePath: 'projectMeta.maxAmbientTempC', sourceLabel: 'Maximum ambient' },
+      ambientC: { sourcePath: 'siteData.ambientMaxC', sourceLabel: 'Maximum ambient' },
     },
     missing: ratedKwh ? [] : ['Run Battery Sizing or add BESS equipment capacity.'],
   };
 }
 
-export function buildInsulationCoordinationProjectInputs(scope, projectMeta = {}) {
-  const nominalKv = scope.voltageV / 1000;
-  const standardUm = [3.6, 7.2, 12, 17.5, 24, 36, 52, 72.5, 100, 123, 145, 170, 245, 300, 362, 420, 525, 765, 800, 1100];
-  const umKv = standardUm.find(value => value >= nominalKv) || standardUm.at(-1);
-  const equipment = scope.equipment || {};
-  const mcov = finite(
-    equipment.arresterMcovKv || equipment.mcovKv || equipment.surgeArresterMcovKv
-      || equipment.props?.arrester_mcov_kv || equipment.props?.mcov_kv,
-    0
-  );
-  return {
-    inputs: {
-      studyLabel: scope.label,
-      nominalVoltageKv: Number(nominalKv.toFixed(3)),
-      umKv,
-      altitudeM: Number((normalizeProjectMeta(projectMeta).altitudeFt * 0.3048).toFixed(1)),
-      surgeArresterMcovKv: mcov,
-    },
-    bindings: {
-      studyLabel: { sourcePath: scope.scopeValue, sourceLabel: 'Selected project scope' },
-      nominalVoltageKv: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: 'Selected project scope' },
-      umKv: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: 'IEC voltage class' },
-      altitudeM: { sourcePath: 'projectMeta.altitudeFt', sourceLabel: 'Site altitude' },
-      surgeArresterMcovKv: { sourcePath: `${scope.scopeValue}.arresterMcovKv`, sourceLabel: 'Equipment / One-Line' },
-    },
-    missing: [
-      ...(!nominalKv ? ['Selected equipment voltage is missing.'] : []),
-      ...(!mcov ? ['Surge arrester MCOV is not available; enter the selected arrester value.'] : []),
-    ],
-  };
-}

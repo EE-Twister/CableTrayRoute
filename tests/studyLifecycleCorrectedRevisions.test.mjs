@@ -35,6 +35,40 @@ const closeout = {
     'substationLayout', 'heatTraceSizing', 'heatTraceSizingCircuits', 'sagTension', 'batterySizing', 'cathodicProtection',
   ].map(key => [key, 'calculation-v1'])),
 };
+// Corrected again by the second half of the UI and UX review, or given better inputs from the project.
+const secondHalf = {
+  shortCircuit: 'short-circuit-calculation-v4',
+  duty: 'duty-calculation-v4',
+  arcFlash: 'arc-flash-calculation-v4',
+  reliability: 'reliability-calculation-v3',
+  hazAreaClassification: 'hazardous-area-calculation-v3',
+  harmonicNetwork: 'harmonic-network-calculation-v4',
+  harmonics: 'harmonics-calculation-v2',
+  motorStart: 'motor-start-calculation-v2',
+  voltageStability: 'voltage-stability-calculation-v3',
+  busDuctSizing: 'bus-duct-calculation-v3',
+  voltageDropStudy: 'voltage-drop-calculation-v3',
+  voltageFlicker: 'voltage-flicker-calculation-v2',
+  frequencyScan: 'frequency-scan-calculation-v2',
+  derInterconnect: 'der-interconnection-calculation-v2',
+  demandSchedule: 'demand-schedule-calculation-v2',
+  insulationCoordination: 'insulation-coordination-calculation-v2',
+  substationLayout: 'substation-layout-calculation-v2',
+  batterySizing: 'battery-calculation-v2',
+  cathodicProtection: 'cathodic-protection-calculation-v2',
+  generatorSizing: 'calculation-v1',
+  optimalPowerFlow: 'calculation-v1',
+  bessHazard: 'calculation-v1',
+  capacitorBank: 'calculation-v1',
+  harmonicScan: 'calculation-v1',
+  loadFlow: 'load-flow-calculation-v8',
+  contingency: 'contingency-calculation-v8',
+  probabilisticLoadFlow: 'probabilisticLoadFlow-calculation-v8',
+  quasiDynamic: 'quasiDynamic-calculation-v8',
+  transformerTapOptimization: 'transformer-tap-calculation-v7',
+  iec60287: 'iec60287-calculation-v3',
+  cableThermalEnvironment: 'cable-thermal-environment-calculation-v2',
+};
 const base = {
   projectSnapshot: { projectMeta: { projectId: 'p1' }, oneLine: { sheets: [] } },
   projectIdentity: { projectId: 'p1', projectName: 'P1' },
@@ -59,6 +93,15 @@ for (const studyKey of corrected) {
 
 for (const [studyKey, calculationRevision] of Object.entries(closeout)) {
   test(`${studyKey} results from before the close-out corrections read as out of date`, () => {
+    const current = captureStudyRunContext(studyKey, base);
+    const before = captureStudyRunContext(studyKey, { ...base, calculationRevision });
+    const old = assessStudyResult(studyKey, result, buildStudyProvenance(studyKey, result, before), current);
+    assert.ok(old.reasons.includes('calculation_revision_changed'));
+  });
+}
+
+for (const [studyKey, calculationRevision] of Object.entries(secondHalf)) {
+  test(`${studyKey} results from before the second half of the UI and UX review read as out of date`, () => {
     const current = captureStudyRunContext(studyKey, base);
     const before = captureStudyRunContext(studyKey, { ...base, calculationRevision });
     const old = assessStudyResult(studyKey, result, buildStudyProvenance(studyKey, result, before), current);

@@ -1,9 +1,21 @@
-import { showAlertModal } from '../components/modal.js';
 import { recalculateOnInput } from '../components/resultFreshness.js';
-import { calcBraceForces, calcSeismicDesignCategory, maxBraceSpacing } from '../../analysis/seismicBracing.mjs';
-import { getTrays, getCables } from '../../dataStore.mjs';
-import { estimateTraySelfWeight, missingWeightMessage, trayCableLoad } from '../../analysis/supportSpan.mjs';
-import { cablesAssignedToTray } from '../../analysis/trayFill.mjs';
+import { calcBraceForces, calcComponentForceFactor, calcSeismicDesignCategory, maxBraceSpacing } from '../../analysis/seismicBracing.mjs';
+import { getTrays, getCables, getStudies } from '../../dataStore.mjs';
+import { missingWeightMessage } from '../../analysis/supportSpan.mjs';
+import { projectTrayLoads, trayCountSentence } from '../../analysis/projectTrayLoads.mjs';
+import { mountSiteDataStrip } from '../components/siteDataStrip.js';
+import { createInputSketch } from '../components/inputSketch.mjs';
+import { missingValue } from '../../analysis/valueRecord.mjs';
+import { scheduleHeightFt } from '../../analysis/trayElevation.mjs';
+import { studyAnswerHtml, trayBarsHtml } from '../structural/answerHtml.mjs';
+import { failBeside, firstProblem } from '../structural/pageMessages.mjs';
+import { otherPageInputs } from '../structural/otherPageInputs.mjs';
+import { followUnits } from '../structural/sketchFields.mjs';
+import { seismicSketch } from '../structural/structuralSketches.mjs';
+import { mountTrayPicker } from '../structural/trayPicker.mjs';
+import { createStructuralSaver } from '../structuralSave.mjs';
+import { siteFieldsFor } from '../siteFieldMap.mjs';
+import { inUnits } from '../units/unitLayer.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -27,10 +39,21 @@ document.addEventListener('DOMContentLoaded', () => {
   const scheduleSection    = document.getElementById('scheduleSection');
   const scheduleResultsDiv = document.getElementById('scheduleResults');
 
-  // Mode toggle
+  const site = mountSiteDataStrip({
+    before: document.getElementById('site-strip-place'),
+    fields: siteFieldsFor('seismicBracing.html'),
+    extra: ['siteClass'],
+  });
+  const saver = createStructuralSaver('seismicBracing');
+  const useElevations = document.getElementById('use-elevations');
+  let picker = null;
+
+  // Mode toggle. Each mode has its own button, and the typed weight is for a single tray only.
   function updateMode() {
     const isSingle = singleModeRadio.checked;
     scheduleSection.hidden = isSingle;
+    calcBtn.hidden = !isSingle;
+    wpPerFtInput.closest('.field-row').hidden = !isSingle;
     resultsDiv.innerHTML = '';
     scheduleResultsDiv.innerHTML = '';
   }
@@ -43,7 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const sds = parseFloat(sdsInput.value);
     const sd1 = parseFloat(sd1Input.value);
     const rc  = riskCatSel.value;
-    if (!Number.isFinite(sds) || !Number.isFinite(sd1)) return;
+    if (!Number.isFinite(sds) || !Number.isFinite(sd1)) { document.getElementById('sdc-preview')?.remove(); return; }
     const sdc = calcSeismicDesignCategory(sds, sd1, rc);
     const spacing = maxBraceSpacing(sdc);
     let preview = document.getElementById('sdc-preview');
@@ -51,6 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
       preview = document.createElement('p');
       preview.id = 'sdc-preview';
       preview.className = 'field-hint sdc-preview';
+      preview.dataset.unitsText = 'ft';
       riskCatSel.closest('fieldset').appendChild(preview);
     }
     if (spacing.required) {
@@ -66,9 +90,17 @@ document.addEventListener('DOMContentLoaded', () => {
   [sdsInput, sd1Input, riskCatSel].forEach(el => el.addEventListener('input', updateSdcPreview));
   updateSdcPreview();
 
+  const siteProblems = ({ sds, sd1, z, h }) => [
+    ['sds', !(sds >= 0), 'Enter SDS for your site, 0 g or more. A hazard tool gives it for an address and a site class.'],
+    ['sd1', !(sd1 >= 0), 'Enter SD1 for your site, 0 g or more. The same hazard tool gives it.'],
+    ['trayHeight', !(z >= 0), inUnits('Enter the height of the tray, 0 ft or more.', 'ft')],
+    ['buildingHeight', !(h > 0), inUnits('Enter the height of the roof. It must be more than 0 ft.', 'ft')],
+    ['trayHeight', z > h, 'The tray can’t be higher than the roof.'],
+  ];
+
   // ---- Single-tray mode ----
 
-  function calculate(fail = showAlertModal) {
+  function calculate(fail = failBeside, { save = 'later' } = {}) {
     const sds = parseFloat(sdsInput.value);
     const sd1 = parseFloat(sd1Input.value);
     const rc  = riskCatSel.value;
@@ -77,46 +109,44 @@ document.addEventListener('DOMContentLoaded', () => {
     const h   = parseFloat(buildingHeightInput.value);
     const wp  = parseFloat(wpPerFtInput.value);
 
-    if (!Number.isFinite(sds) || sds < 0) {
-      fail('Enter a valid S\u1D05\u209B value (≥ 0 g).');
-      return;
-    }
-    if (!Number.isFinite(sd1) || sd1 < 0) {
-      fail('Enter a valid S\u1D05\u2081 value (≥ 0 g).');
-      return;
-    }
-    if (!Number.isFinite(z) || z < 0) {
-      fail('Tray attachment height must be ≥ 0 ft.');
-      return;
-    }
-    if (!Number.isFinite(h) || h <= 0) {
-      fail('Building height must be a positive number.');
-      return;
-    }
-    if (z > h) {
-      fail('Tray attachment height z cannot exceed building height h.');
-      return;
-    }
-    if (!Number.isFinite(wp) || wp <= 0) {
-      fail('Enter a positive tray + cable weight per foot (lbs/ft).');
-      return;
-    }
+    if (firstProblem(fail, [
+      ...siteProblems({ sds, sd1, z, h }),
+      ['wpPerFt', !(wp > 0), inUnits('Enter the weight of tray and cables. It must be more than 0 lb/ft.', 'lb/ft')],
+    ])) return;
 
     let result;
     try {
       result = calcBraceForces({ sds, sd1, riskCategory: rc, wp, z, h, ip });
     } catch (err) {
-      fail(`Calculation error: ${err.message}`);
+      fail('Brace forces not calculated', err.message);
       return;
     }
 
-    renderSingleResult(result, { sds, sd1, rc, z, h, wp });
+    const inputs = { mode: 'single', sds, sd1, riskCategory: rc, ip, z, h, wp, trayId: picker?.trayId() || '' };
+    const saved = { mode: 'single', inputs, ...result };
+    renderSingleResult(saved, inputs);
+    saver[save](saved, inputs, { dependencies: usedStudies() });
   }
-  calcBtn.addEventListener('click', () => calculate());
+  calcBtn.addEventListener('click', () => calculate(failBeside, { save: 'now' }));
   recalculateOnInput({ regions: ['results'], run: ['calcBtn'], recalculate: calculate });
 
+  /** The equation, its limits and which of them governs. */
+  function forceWorking(params) {
+    const { sds, ip, z, h } = params;
+    const { fpMin, fpMax, heightFactor } = calcComponentForceFactor({ sds, z, h, ip });
+    const equation = (0.4 * sds) / (2.5 / ip) * (1 + (2 * z) / h);
+    const governs = equation < fpMin ? 'The minimum governs.' : equation > fpMax ? 'The maximum governs.' : 'The equation governs.';
+    return `Fp = (0.4 × ap × SDS × Wp) / (Rp / Ip) × (1 + 2z/h)
+   = (0.4 × 1.0 × ${sds.toFixed(3)} × Wp) / (2.5 / ${ip}) × (1 + 2×${z}/${h}), height factor ${heightFactor}
+   = ${(equation * 100).toFixed(3)}% × Wp
+Minimum 0.3 × SDS × Ip × Wp = ${(fpMin * 100).toFixed(3)}% × Wp
+Maximum 1.6 × SDS × Ip × Wp = ${(fpMax * 100).toFixed(3)}% × Wp
+${governs}`;
+  }
+
   function renderSingleResult(r, params) {
-    const sdcBadgeClass = r.bracingRequired ? 'result-fail' : 'result-ok';
+    // Bracing is work to do, not a check that failed.
+    const sdcBadgeClass = r.bracingRequired ? 'result-na' : 'result-ok';
     const bracingLabel  = r.bracingRequired ? 'Required' : 'Not Required';
 
     const lateralRow = r.bracingRequired
@@ -131,7 +161,8 @@ document.addEventListener('DOMContentLoaded', () => {
       : '';
 
     resultsDiv.innerHTML = `
-      <div class="result-card ${sdcBadgeClass}" role="status" aria-live="polite">
+      ${studyAnswerHtml('seismicBracing', r)}
+      <div class="result-card ${sdcBadgeClass}">
         <h2>Result — SDC ${esc(r.sdc)}</h2>
         <table class="result-table" aria-label="Seismic bracing results">
           <tbody>
@@ -145,18 +176,16 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr><th scope="row">Vertical Force</th>
                 <td>±${r.verticalForce.toFixed(2)} lbs/ft</td></tr>
             <tr><th scope="row">Component Weight (W<sub>p</sub>)</th>
-                <td>${params.wp.toFixed(2)} lbs/ft</td></tr>
+                <td data-base-unit="lb/ft">${params.wp.toFixed(2)} lbs/ft</td></tr>
           </tbody>
         </table>
         <div class="result-recommendation">${esc(r.recommendation)}</div>
         ${r.bracingRequired ? `
-        <details class="method-note">
+        <details class="method-note" data-units-skip>
           <summary>How this was calculated</summary>
+          <p data-units-only="metric">Worked in US units.</p>
           <p>Per the implemented ASCE 7-16 §13.3.1 method, the design seismic force is:</p>
-          <pre>Fp = (0.4 × ap × SDS × Wp) / (Rp / Ip) × (1 + 2z/h)
-   = (0.4 × 1.0 × ${params.sds.toFixed(3)} × Wp) / (2.5 / ${params.ip ?? 1.0}) × (1 + 2×${params.z}/${params.h})
-   = ${(r.fpFactor * 100).toFixed(3)}% × Wp lbs</pre>
-          <p>Subject to: Fp_min = 0.3 × SDS × Ip × Wp, Fp_max = 1.6 × SDS × Ip × Wp</p>
+          <pre>${esc(forceWorking(params))}</pre>
           <p>Lateral force = Fp × Wp = ${r.lateralForce.toFixed(2)} lbs/ft</p>
           <p>Longitudinal force = Fp × Wp = ${r.longitudinalForce.toFixed(2)} lbs/ft (ASCE 7 §13.3.1 applies the full Fp in each horizontal direction)</p>
           <p>These are forces per foot. Multiply by the length of tray each brace restrains to get the brace load:
@@ -169,12 +198,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---- Schedule mode ----
 
-  function evaluateSchedule(fail = showAlertModal) {
-    const trays  = getTrays();
-    const cables = getCables();
+  function evaluateSchedule(fail = failBeside, { save = 'later' } = {}) {
+    const trays = projectTrayLoads(getTrays(), getCables());
 
     if (!trays.length) {
-      fail('No trays found in the Raceway Schedule. Please add trays first.');
+      fail('No trays', 'There are no trays in the Raceway Schedule. Add trays there first.');
       return;
     }
 
@@ -185,31 +213,47 @@ document.addEventListener('DOMContentLoaded', () => {
     const z   = parseFloat(trayHeightInput.value);
     const h   = parseFloat(buildingHeightInput.value);
 
-    if (!Number.isFinite(sds) || !Number.isFinite(sd1) || !Number.isFinite(z) || !Number.isFinite(h) || h <= 0) {
-      fail('Please fill in all site parameters before evaluating the schedule.');
-      return;
-    }
-    if (z > h) {
-      fail('Tray attachment height z cannot exceed building height h.');
-      return;
-    }
+    if (firstProblem(fail, siteProblems({ sds, sd1, z, h }))) return;
 
-    const rows = trays.map(tray => {
-      const load = trayCableLoad(cablesAssignedToTray(tray, cables));
-      const wp = load.loadPerFt + estimateTraySelfWeight(tray);
+    const rows = trays.map(({ tray, load, trayWeight_lbs_ft, cableWeight_lbs_ft }) => {
+      const wp = cableWeight_lbs_ft + trayWeight_lbs_ft;
+      const elevation = useElevations.checked ? scheduleHeightFt(tray) : null;
+      const height = elevation !== null && elevation >= 0 ? elevation : z;
       let result;
       try {
-        result = calcBraceForces({ sds, sd1, riskCategory: rc, wp, z, h, ip });
+        // A tray above the roof height that was typed is braced as one on the roof, where the force is highest.
+        result = calcBraceForces({ sds, sd1, riskCategory: rc, wp, z: Math.min(height, h), h, ip });
       } catch {
         result = null;
       }
-      return { tray, wp, load, result };
+      return { tray, wp, load, height, aboveRoof: height > h, result };
     });
 
     renderScheduleResults(rows);
+    const done = rows.filter(row => row.result);
+    if (!done.length) return;
+    const inputs = { mode: 'schedule', sds, sd1, riskCategory: rc, ip, z, h, useElevations: useElevations.checked };
+    const { sdc, bracingRequired, maxLateralSpacing, maxLongSpacing } = done[0].result;
+    const saved = {
+      mode: 'schedule', inputs, sdc, bracingRequired, maxLateralSpacing, maxLongSpacing,
+      trays: done.map(({ tray, wp, load, height, result }) => ({
+        tray_id: `${tray.tray_id ?? tray.id ?? '?'}`, weight_lbs_ft: Number(wp.toFixed(2)), z_ft: height, cableCount: load.cableCount, weightMissing: load.missing.length > 0,
+        lateralForce: result.lateralForce, longitudinalForce: result.longitudinalForce, verticalForce: result.verticalForce,
+      })),
+    };
+    scheduleResultsDiv.insertAdjacentHTML('afterbegin', `${studyAnswerHtml('seismicBracing', saved)}${braceBars(saved)}`);
+    const empty = trayCountSentence(trays);
+    if (empty) scheduleResultsDiv.insertAdjacentHTML('beforeend', `<p class="alert warning">${esc(empty)}</p>`);
+    saver[save](saved, inputs, { dependencies: usedStudies() });
   }
-  loadScheduleBtn.addEventListener('click', () => evaluateSchedule());
+  loadScheduleBtn.addEventListener('click', () => evaluateSchedule(failBeside, { save: 'now' }));
   recalculateOnInput({ regions: ['scheduleResults'], run: ['loadScheduleBtn'], recalculate: evaluateSchedule });
+
+  /** What each lateral brace must hold on every tray. */
+  const braceBars = saved => (!saved.bracingRequired ? '' : trayBarsHtml('Load on each lateral brace', saved.trays.map(row => {
+    const pounds = row.lateralForce * saved.maxLateralSpacing;
+    return { label: row.tray_id, value: pounds, status: row.weightMissing ? 'na' : 'info', noBadge: !row.weightMissing, badgeLabel: 'Weight missing', valueLabel: `${row.weightMissing ? 'over ' : ''}${pounds.toFixed(0)} lb` };
+  }), { ariaLabel: 'Load on each lateral brace, highest first' }));
 
   function renderScheduleResults(rows) {
     if (!rows.length) {
@@ -218,21 +262,22 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const { sdc } = rows[0].result || {};
-    const tableRows = rows.map(({ tray, wp, load, result }) => {
+    const tableRows = rows.map(({ tray, wp, load, height, aboveRoof, result }) => {
       if (!result) {
         return `<tr>
           <td>${esc(tray.tray_id)}</td>
           <td>${esc(tray.tray_type || '—')}</td>
-          <td>—</td><td>—</td><td>—</td><td>—</td>
+          <td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>
         </tr>`;
       }
-      const rowClass = result.bracingRequired ? 'result-fail' : 'result-ok';
+      const rowClass = result.bracingRequired ? 'result-na' : 'result-ok';
       // Forces are proportional to weight, so a missing cable weight makes them too low.
       const incomplete = load.missing.length > 0;
       const force = value => (!result.bracingRequired ? '—' : `${incomplete ? 'over ' : ''}${value.toFixed(2)}`);
       return `<tr class="${rowClass}">
         <td>${esc(tray.tray_id)}</td>
         <td>${esc(tray.tray_type || '—')}</td>
+        <td>${height}${aboveRoof ? ' (above the roof typed here)' : ''}</td>
         <td>${incomplete ? 'over ' : ''}${wp.toFixed(2)}</td>
         <td>${force(result.lateralForce)}</td>
         <td>${force(result.longitudinalForce)}</td>
@@ -250,9 +295,10 @@ document.addEventListener('DOMContentLoaded', () => {
           <tr>
             <th scope="col">Tray ID</th>
             <th scope="col">Type</th>
-            <th scope="col">W<sub>p</sub> (lbs/ft)</th>
-            <th scope="col">Lateral Force (lbs/ft)</th>
-            <th scope="col">Long. Force (lbs/ft)</th>
+            <th scope="col" data-base-unit="ft">Height (ft)</th>
+            <th scope="col" data-base-unit="lb/ft">W<sub>p</sub> (lbs/ft)</th>
+            <th scope="col" data-base-unit="lbf/ft">Lateral Force (lbs/ft)</th>
+            <th scope="col" data-base-unit="lbf/ft">Long. Force (lbs/ft)</th>
             <th scope="col">Bracing</th>
           </tr>
         </thead>
@@ -262,6 +308,47 @@ document.addEventListener('DOMContentLoaded', () => {
       an estimated ladder tray self-weight (add solid bottoms and covers yourself). Cable weights are the entered weights,
       or published 600 V copper cable weights by conductor count and size.</p>
       ${missingWeights.length ? `<h3>Cable weights to enter</h3><ul>${missingWeights.join('')}</ul>` : ''}`;
+  }
+
+  // ---- The saved result ----
+  const stored = getStudies().seismicBracing;
+  if (stored?.inputs?.sds !== undefined) {
+    const { sds, sd1, riskCategory, ip, z, h, wp } = stored.inputs;
+    sdsInput.value = sds;
+    sd1Input.value = sd1;
+    riskCatSel.value = riskCategory;
+    ipSel.value = Number(ip).toFixed(1);
+    trayHeightInput.value = z;
+    buildingHeightInput.value = h;
+    if (wp !== undefined) wpPerFtInput.value = wp;
+    site.restored();
+    scheduleModeRadio.checked = stored.mode === 'schedule';
+    singleModeRadio.checked = stored.mode !== 'schedule';
+    updateMode();
+    updateSdcPreview();
+    useElevations.checked = stored.inputs.useElevations === true;
+    if (stored.mode !== 'schedule') renderSingleResult(stored, stored.inputs);
+    else scheduleResultsDiv.innerHTML = `${studyAnswerHtml('seismicBracing', stored)}${braceBars(stored)}<p class="field-hint">This is the saved answer. Press Evaluate Trays from Schedule for the full table.</p>`;
+  }
+
+  // ---- What the project knows, and the drawing ----
+  const other = otherPageInputs('seismicBracing');
+  const sketch = followUnits(createInputSketch({ host: document.getElementById('seismic-sketch'), ...seismicSketch }));
+  picker = mountTrayPicker({
+    host: document.getElementById('tray-pick'),
+    saved: stored?.inputs,
+    onFill: () => { sketch.refresh(); if (resultsDiv.childElementCount) calculate(() => {}); },
+    fieldsFor: tray => ({
+      wpPerFt: tray.weightLbPerFt,
+      trayHeight: tray.found ? tray.heightFt : other.height_ft || missingValue('ft', 'Pick a tray, or type the height.', 'Raceway Schedule'),
+      buildingHeight: other.buildingHeight_ft || missingValue('ft', 'The project has no roof height yet.', 'Load Combinations'),
+    }),
+  });
+  sketch.refresh();
+
+  /** Studies whose values still stand in the fields, so that a new run of one marks this result out of date. */
+  function usedStudies() {
+    return [...new Set(Object.values(picker.link.records()).filter(record => record.state === 'study').map(record => record.studyKey).filter(Boolean))];
   }
 
   function esc(s) {

@@ -7,6 +7,9 @@
  * store records when, from which inputs, and with which model it was produced.
  */
 
+import { captureInputRecord, changedInputParts } from './studyInputRecord.mjs';
+import { changedDependencies, nameStudyChanges, namedSettingChanges } from './studyChanges.mjs';
+
 export const STUDY_LIFECYCLE_SCHEMA_VERSION = 2;
 export const STUDY_LIFECYCLE_MODEL_REVISION = 'study-model-v1';
 
@@ -38,7 +41,7 @@ const STUDY_KEYS = [
   'tcc', 'transientStability', 'voltageDropStudy', 'voltageFlicker',
   'cableThermalDetailed',
   'voltageStability', 'groundGrid', 'cableThermalEnvironment', 'duty',
-  'demandSchedule', 'windLoad',
+  'demandSchedule', 'windLoad', 'seismicBracing', 'supportSpan', 'structuralCombinations',
 ];
 
 const DEPENDENCIES = {
@@ -50,7 +53,7 @@ const DEPENDENCIES = {
   busDuctSizing: ['shortCircuit'],
   frequencyScan: ['shortCircuit'],
   voltageFlicker: ['shortCircuit'],
-  transientStability: ['shortCircuit'],
+  transientStability: ['shortCircuit', 'arcFlash'],
   arcFlash: ['shortCircuit'],
   contingency: ['loadFlow'],
   reliability: ['loadFlow'],
@@ -76,37 +79,45 @@ const STUDY_SETTINGS = {
  * Raising the revision makes those saved results read as out of date.
  */
 const CORRECTED_CALCULATION_REVISIONS = {
-  shortCircuit: 'short-circuit-calculation-v4',
+  shortCircuit: 'short-circuit-calculation-v5',
   iec60909: 'iec60909-calculation-v4',
-  duty: 'duty-calculation-v4',
+  duty: 'duty-calculation-v5',
   tcc: 'tcc-calculation-v2',
-  arcFlash: 'arc-flash-calculation-v4',
-  reliability: 'reliability-calculation-v3',
+  arcFlash: 'arc-flash-calculation-v5',
+  reliability: 'reliability-calculation-v4',
   groundGrid: 'ground-grid-calculation-v3',
-  hazAreaClassification: 'hazardous-area-calculation-v3',
+  hazAreaClassification: 'hazardous-area-calculation-v4',
   lightningProtection: 'lightning-protection-calculation-v3',
   windLoad: 'wind-load-calculation-v2',
-  harmonicNetwork: 'harmonic-network-calculation-v4',
-  harmonics: 'harmonics-calculation-v2',
-  motorStart: 'motor-start-calculation-v2',
-  voltageStability: 'voltage-stability-calculation-v3',
-  busDuctSizing: 'bus-duct-calculation-v3',
-  voltageDropStudy: 'voltage-drop-calculation-v3',
-  voltageFlicker: 'voltage-flicker-calculation-v2',
-  frequencyScan: 'frequency-scan-calculation-v2',
+  seismicBracing: 'seismic-bracing-calculation-v1',
+  supportSpan: 'support-span-calculation-v1',
+  structuralCombinations: 'structural-combinations-calculation-v1',
+  harmonicNetwork: 'harmonic-network-calculation-v5',
+  harmonics: 'harmonics-calculation-v3',
+  motorStart: 'motor-start-calculation-v3',
+  voltageStability: 'voltage-stability-calculation-v4',
+  busDuctSizing: 'bus-duct-calculation-v4',
+  voltageDropStudy: 'voltage-drop-calculation-v4',
+  voltageFlicker: 'voltage-flicker-calculation-v3',
+  frequencyScan: 'frequency-scan-calculation-v3',
   dcShortCircuit: 'dc-short-circuit-calculation-v2',
-  derInterconnect: 'der-interconnection-calculation-v2',
+  derInterconnect: 'der-interconnection-calculation-v3',
   sustainabilityFootprint: 'sustainability-calculation-v3',
   conduitBendSchedule: 'conduit-bend-calculation-v2',
-  demandSchedule: 'demand-schedule-calculation-v2',
-  insulationCoordination: 'insulation-coordination-calculation-v2',
+  demandSchedule: 'demand-schedule-calculation-v3',
+  insulationCoordination: 'insulation-coordination-calculation-v3',
   lighting: 'lighting-calculation-v2',
-  substationLayout: 'substation-layout-calculation-v2',
+  substationLayout: 'substation-layout-calculation-v3',
   heatTraceSizing: 'heat-trace-calculation-v2',
   heatTraceSizingCircuits: 'heat-trace-circuits-calculation-v2',
   sagTension: 'sag-tension-calculation-v2',
-  batterySizing: 'battery-calculation-v2',
-  cathodicProtection: 'cathodic-protection-calculation-v2',
+  batterySizing: 'battery-calculation-v3',
+  cathodicProtection: 'cathodic-protection-calculation-v3',
+  generatorSizing: 'generator-calculation-v2',
+  optimalPowerFlow: 'optimal-power-flow-calculation-v2',
+  bessHazard: 'bess-hazard-calculation-v2',
+  capacitorBank: 'capacitor-bank-calculation-v2',
+  harmonicScan: 'harmonic-scan-calculation-v2',
 };
 
 /**
@@ -117,7 +128,7 @@ export const STUDY_LIFECYCLE_REGISTRY = Object.freeze(Object.fromEntries(
   STUDY_KEYS.map(studyKey => [studyKey, Object.freeze({
     studyKey,
     dependencies: Object.freeze([...(DEPENDENCIES[studyKey] || [])]),
-    calculationRevision: studyKey === 'loadFlow' ? 'load-flow-calculation-v8' : studyKey === 'transformerTapOptimization' ? 'transformer-tap-calculation-v7' : ['contingency', 'probabilisticLoadFlow', 'quasiDynamic'].includes(studyKey) ? `${studyKey}-calculation-v8` : studyKey === 'iec60287' ? 'iec60287-calculation-v3' : studyKey === 'cableThermalEnvironment' ? 'cable-thermal-environment-calculation-v2' : studyKey === 'cableThermalDetailed' ? 'cable-thermal-detailed-calculation-v1' : 'calculation-v1',
+    calculationRevision: studyKey === 'loadFlow' ? 'load-flow-calculation-v9' : studyKey === 'transformerTapOptimization' ? 'transformer-tap-calculation-v8' : ['contingency', 'probabilisticLoadFlow', 'quasiDynamic'].includes(studyKey) ? `${studyKey}-calculation-v9` : studyKey === 'iec60287' ? 'iec60287-calculation-v4' : studyKey === 'cableThermalEnvironment' ? 'cable-thermal-environment-calculation-v3' : studyKey === 'cableThermalDetailed' ? 'cable-thermal-detailed-calculation-v1' : 'calculation-v1',
     modelRevision: studyKey === 'iec60287' ? 'iec60287-model-v2' : studyKey === 'cableThermalEnvironment' ? 'cable-thermal-environment-model-v2' : studyKey === 'cableThermalDetailed' ? 'cable-thermal-detailed-model-v1' : STUDY_LIFECYCLE_MODEL_REVISION,
     settings: Object.freeze([...(STUDY_SETTINGS[studyKey] || [])]),
     ...(CORRECTED_CALCULATION_REVISIONS[studyKey]
@@ -263,7 +274,8 @@ export function captureStudyRunContext(studyKey, options = {}) {
     capturedAt: options.capturedAt || new Date().toISOString(),
     scenario,
     projectIdentity,
-    projectSnapshotHash: projectSnapshot === null ? null : fingerprintStudyValue(projectSnapshot),
+    projectSnapshotHash: projectSnapshot === null ? options.projectSnapshotHash || null : fingerprintStudyValue(projectSnapshot),
+    inputRecord: projectSnapshot === null ? options.inputRecord || null : captureInputRecord(projectSnapshot),
     inputFingerprint: inputs === null ? null : fingerprintStudyValue(inputs),
     optionsFingerprint: studyOptions === null ? null : fingerprintStudyValue(studyOptions),
     manualInputFingerprint: inputs === null && studyOptions === null
@@ -479,6 +491,7 @@ export function buildStudyProvenance(studyKey, result, context, options = {}) {
     projectIdentity: runContext.projectIdentity || null,
     resultHash: fingerprintStudyValue(result),
     projectSnapshotHash: runContext.projectSnapshotHash || null,
+    inputRecord: runContext.inputRecord || null,
     inputFingerprint: runContext.inputFingerprint || null,
     optionsFingerprint: runContext.optionsFingerprint || null,
     manualInputFingerprint: runContext.manualInputFingerprint || null,
@@ -512,6 +525,49 @@ function unknownReason(provenance) {
 }
 
 /**
+ * What differs between a run and the project as it is now, as reasons. Only the data the study reads counts, and a
+ * study it used counts only when its result is another one. A run saved without an input record is compared with
+ * the whole project, as before: that can call it out of date too early, never too late.
+ * @param {string} studyKey
+ * @param {any} provenance of the run
+ * @param {any} currentContext
+ * @returns {{ reasons: string[], missing: string[], compared: boolean }} `missing`: fields of the run that have nothing
+ *   to compare with; `compared`: the data the study reads was compared part by part
+ */
+export function listRunDifferences(studyKey, provenance, currentContext) {
+  const parts = changedInputParts(studyKey, provenance.inputRecord, currentContext.inputRecord);
+  /** @type {Record<string, boolean | undefined>} fields for which there is a closer look than the fingerprint */
+  const differs = {
+    ...(parts ? { projectSnapshotHash: parts.length > 0 } : {}),
+    settingsFingerprint: withAnswer(namedSettingChanges(studyKey, provenance.settingsSnapshot, currentContext.settingsSnapshot)),
+    dependencyFingerprint: withAnswer(changedDependencies(provenance.dependencies, currentContext.dependencies)),
+  };
+  /** @type {string[]} */
+  const reasons = [];
+  /** @type {string[]} */
+  const missing = [];
+  [
+    ['projectSnapshotHash', 'project_inputs_changed'],
+    ['inputFingerprint', 'manual_inputs_changed'],
+    ['optionsFingerprint', 'study_options_changed'],
+    ['manualInputFingerprint', 'manual_inputs_changed'],
+    ['settingsFingerprint', 'study_settings_changed'],
+    ['dependencyFingerprint', 'dependencies_changed'],
+    ['calculationRevision', 'calculation_revision_changed'],
+    ['modelRevision', 'model_revision_changed'],
+  ].forEach(([field, reason]) => {
+    if (!provenance[field]) return;
+    if (!currentContext[field]) missing.push(field);
+    else if (provenance[field] !== currentContext[field] && differs[field] !== false) reasons.push(reason);
+    else if (field === 'projectSnapshotHash' && differs[field]) reasons.push(reason);
+  });
+  return { reasons: [...new Set(reasons)], missing, compared: parts !== null };
+}
+
+/** @param {any[] | null} changes @returns {boolean | undefined} undefined when the two could not be compared */
+const withAnswer = changes => (changes ? changes.length > 0 : undefined);
+
+/**
  * @param {string} studyKey
  * @param {any} result
  * @param {any} [provenance] saved provenance record; its shape varies by project revision
@@ -532,18 +588,7 @@ export function assessStudyResult(studyKey, result, provenance = null, currentCo
   } else if (!currentContext?.projectSnapshotHash || !currentContext.modelRevision) {
     reasons.push('current_context_unavailable');
   } else {
-    const fields = [
-      ['projectSnapshotHash', 'project_inputs_changed'],
-      ['inputFingerprint', 'manual_inputs_changed'],
-      ['optionsFingerprint', 'study_options_changed'],
-      ['manualInputFingerprint', 'manual_inputs_changed'],
-      ['settingsFingerprint', 'study_settings_changed'],
-      ['dependencyFingerprint', 'dependencies_changed'],
-      ['calculationRevision', 'calculation_revision_changed'],
-      ['modelRevision', 'model_revision_changed'],
-    ];
-    const missingCurrent = fields.filter(([field]) => provenance[field] && !currentContext[field]);
-    const mismatches = fields.filter(([field]) => provenance[field] && currentContext[field] && provenance[field] !== currentContext[field]);
+    const { reasons: differences, missing, compared } = listRunDifferences(studyKey, provenance, currentContext);
     const savedIdentity = provenance.projectIdentity;
     const currentIdentity = currentContext.projectIdentity;
     const identityMissing = !currentIdentity
@@ -559,17 +604,18 @@ export function assessStudyResult(studyKey, result, provenance = null, currentCo
     } else if (provenance.scenario !== currentContext.scenario) {
       freshness = 'stale';
       reasons.push('scenario_changed');
-    } else if (identityMismatch) {
+    } else if (identityMismatch && !compared) {
+      // With an input record the data itself is compared, so a project that was renamed keeps its results.
       freshness = 'stale';
       reasons.push('project_changed');
-    } else if (missingCurrent.length) {
-      missingCurrent.forEach(([field]) => reasons.push(`current_${field}_unavailable`));
+    } else if (missing.length) {
+      missing.forEach(field => reasons.push(`current_${field}_unavailable`));
     } else if (provenance.resultHash && provenance.resultHash !== fingerprintStudyValue(result)) {
       freshness = 'stale';
       reasons.push('result_changed');
-    } else if (mismatches.length) {
+    } else if (differences.length) {
       freshness = 'stale';
-      mismatches.forEach(([, message]) => reasons.push(message));
+      reasons.push(...differences);
     } else {
       const dependencies = provenance.dependencies || [];
       const dependencyStates = dependencies.map(entry => dependencyAssessments[entry.studyKey]?.freshness || 'unknown');
@@ -602,6 +648,22 @@ export function assessStudyResult(studyKey, result, provenance = null, currentCo
     reasons: [...new Set(reasons)],
     provenance,
   };
+}
+
+/**
+ * assessStudyResult(), with what changed put in words when the result is out of date. Any run can be assessed,
+ * also one that is not the study's active result: only its result and provenance count.
+ * @param {string} studyKey
+ * @param {any} result
+ * @param {any} provenance
+ * @param {any} currentContext
+ * @param {Object<string, any>} [dependencyAssessments]
+ * @param {any} [recordStore] the project's `studyInputRecords`
+ */
+export function assessStudyRun(studyKey, result, provenance, currentContext, dependencyAssessments = {}, recordStore = null) {
+  const assessment = assessStudyResult(studyKey, result, provenance, currentContext, dependencyAssessments);
+  if (assessment.freshness !== 'stale') return assessment;
+  return { ...assessment, changes: nameStudyChanges(assessment, currentContext, { store: recordStore, dependencies: dependencyAssessments }) };
 }
 
 export function getStudyDependencies(studyKey) {

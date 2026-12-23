@@ -13,8 +13,23 @@ import {
 } from '../analysis/directBurial.mjs';
 import { escapeHtml } from './htmlSafety.mjs';
 import { recalculateOnInput } from './components/resultFreshness.js';
+import { buildAnswer } from '../analysis/answerModel.mjs';
+import { describeDirectBurial, inches as inchesFromMm } from '../analysis/answers/directBurialAnswer.mjs';
+import { missingValue } from '../analysis/valueRecord.mjs';
+import { hasNamedProjectContext } from '../dataStore.mjs';
+import { renderAnswer } from './components/answerStrip.mjs';
+import { clearFieldMessages, showInputError } from './components/fieldMessage.js';
+import { createInputSketch } from './components/inputSketch.mjs';
+import { offerCableChanges, proposalOutcomeText } from './components/scheduleProposalDialog.js';
+import { mountSiteDataStrip } from './components/siteDataStrip.js';
+import { linkFieldsToProject } from './components/valueSourceTag.js';
+import { siteFieldsFor } from './siteFieldMap.mjs';
+import { fillCablePicker, readCableRecords } from './sizing/cableRecords.mjs';
+import { cheapestHtml, optionGridHtml, rememberTrench, trenchSketch } from './sizing/trenchView.mjs';
+import { measureHtml, onUnitsChange } from './units/unitLayer.mjs';
 
 const MM_PER_IN = 25.4;
+const EXAMPLE = missingValue('', 'An example. Type the value of your job.');
 
 document.addEventListener('DOMContentLoaded', () => {
   if (typeof globalThis.initSettings === 'function') globalThis.initSettings();
@@ -27,28 +42,86 @@ document.addEventListener('DOMContentLoaded', () => {
   const form = document.getElementById('db-form');
   let lastResult = null;
 
+  const site = mountSiteDataStrip({ before: document.getElementById('site-strip-place'), fields: siteFieldsFor('directburial.html') });
+  const picker = document.getElementById('db-cable');
+  fillCablePicker(document.getElementById('db-cable-row'), picker);
+  const fieldsFor = scope => {
+    const { material, insulation, currentA } = readCableRecords(scope);
+    return {
+      'db-current': scope ? currentA : EXAMPLE, 'db-circuits': EXAMPLE, 'db-cover': EXAMPLE, 'db-material': material,
+      // This page has no LSZH.
+      'db-insulation': insulation.toField ? { ...insulation, toField: value => (name => (['XLPE', 'EPR', 'PVC'].includes(name) ? name : null))(insulation.toField(value)) } : insulation,
+    };
+  };
+  const link = linkFieldsToProject({ fields: fieldsFor('') });
+  const sketch = createInputSketch({ host: document.getElementById('db-sketch'), ...trenchSketch });
+  picker.addEventListener('change', () => { link.update(fieldsFor(picker.value), { force: true }); sketch.refresh(); });
+  onUnitsChange(() => { sketch.refresh(); if (lastResult) renderAll(lastResult); });
+
+  /** The size goes back to the cable that was picked. One set per phase is what is sized here. */
+  async function sendSize() {
+    const { tag } = readCableRecords(picker.value);
+    const { size } = lastResult.best;
+    const outcome = await offerCableChanges({
+      title: `Send this size to ${tag}`,
+      description: 'Only what you tick is written to the Cable Schedule.',
+      results: [{
+        cable: tag, note: `Sized for ${lastResult.inputs.requiredCurrentA} A, buried.`,
+        values: { conductor_size: /^\d+ AWG$/.test(size) ? `#${size}` : size, conductor_material: lastResult.inputs.cable.material === 'Al' ? 'Aluminum' : 'Copper' },
+      }],
+      tick: 'all',
+    });
+    if (outcome) document.getElementById('db-sent').textContent = proposalOutcomeText(outcome);
+  }
+
   function calculate() {
+    clearFieldMessages(form);
     try {
       lastResult = runDirectBurial(readForm());
       renderAll(lastResult);
     } catch (err) {
       lastResult = null;
-      showError(err.message);
+      showError(err, form);
     }
+    sketch.refresh();
+  }
+
+  function renderAll(result) {
+    rememberTrench(result);
+    const { tag } = result.best && hasNamedProjectContext() ? readCableRecords(picker.value) : { tag: '' };
+    const host = document.getElementById('db-result');
+    host.innerHTML = `<div id="db-answer" data-units-text="in"></div>
+      ${tag ? `<p><button type="button" class="btn" id="db-send">Send this size to ${escapeHtml(tag)}</button> <span id="db-sent" role="status"></span></p>` : ''}
+      <ul class="db-notes" id="db-notes">${result.notes.map(note => `<li>${escapeHtml(note)}</li>`).join('')}</ul>
+      ${optionGridHtml(result)}
+      ${cheapestHtml(result)}`;
+    renderAnswer(document.getElementById('db-answer'), buildAnswer(describeDirectBurial(result)));
+    document.getElementById('db-send')?.addEventListener('click', sendSize);
+    document.getElementById('db-all').hidden = false;
+    renderTable(result);
   }
   form.addEventListener('submit', event => {
     event.preventDefault();
     calculate();
   });
-  recalculateOnInput({ inputs: '#db-form', regions: ['db-results-body'], recalculate: calculate });
+  recalculateOnInput({ inputs: '#db-form', regions: ['db-result'], companions: ['db-all'], recalculate: calculate });
 
   document.getElementById('db-export-btn').addEventListener('click', () => {
+    // With a wrong input this marks the field instead of doing nothing.
+    if (!lastResult) calculate();
     if (lastResult) downloadCsv(lastResult);
   });
 
   document.getElementById('db-reset-btn').addEventListener('click', () => {
     form.reset();
     renderCandidateControls();
+    lastResult = null;
+    rememberTrench(null);
+    document.getElementById('db-result').innerHTML = '<p data-no-result>Press Calculate to see which size and distance to use.</p>';
+    document.getElementById('db-all').hidden = true;
+    link.update(fieldsFor(''), { force: true });
+    site.refresh();
+    sketch.refresh();
   });
 });
 
@@ -62,8 +135,7 @@ function renderCandidateControls() {
     `<label><input type="checkbox" name="db-size" value="${escapeHtml(size.label)}" checked> ${escapeHtml(size.label)}</label>`
   )).join(''));
   spacings.insertAdjacentHTML('beforeend', DEFAULT_SPACINGS_MM.map(mm => {
-    const inches = round1(mm / MM_PER_IN);
-    return `<label><input type="checkbox" name="db-spacing" value="${mm}" checked> ${inches}</label>`;
+    return `<label><input type="checkbox" name="db-spacing" value="${mm}" checked> ${mm ? measureHtml(inchesFromMm(mm), 'in') : 'touching'}</label>`;
   }).join(''));
 }
 
@@ -96,52 +168,29 @@ function readForm() {
   };
 }
 
-function showError(message) {
-  const body = document.getElementById('db-results-body');
-  body.innerHTML = `<tr><td colspan="10" class="db-empty" role="alert">${escapeHtml(message)}</td></tr>`;
-  document.getElementById('db-notes').innerHTML = '';
-  // The tiles above the table would still recommend a cable for the earlier inputs.
-  ['kpi-target', 'kpi-size', 'kpi-spacing', 'kpi-max', 'kpi-cost'].forEach(id => {
-    document.getElementById(id).textContent = '—';
-  });
-}
-
-function renderAll(result) {
-  renderKpis(result);
-  renderTable(result);
-}
-
-function renderKpis({ inputs, targetAmpacityA, best, notes }) {
-  const set = (id, text) => { document.getElementById(id).textContent = text; };
-  set('kpi-target', `${targetAmpacityA} A`);
-  if (best) {
-    set('kpi-size', best.size);
-    set('kpi-spacing', `${inchesFromMm(best.clearanceMm)} in / ${best.cost.trenchWidthIn} in`);
-    set('kpi-max', String(best.maxCircuits));
-    const cost = inputs.requiredCircuits == null ? best.cost.costPerCircuitFt : best.cost.totalCostPerFt;
-    set('kpi-cost', `$${cost.toFixed(2)}${inputs.requiredCircuits == null ? ' /circuit' : ''}`);
-  } else {
-    ['kpi-size', 'kpi-spacing', 'kpi-max', 'kpi-cost'].forEach(id => set(id, '—'));
-  }
-  document.getElementById('db-notes').innerHTML = notes.map(n => `<li>${escapeHtml(n)}</li>`).join('');
+function showError(error, form) {
+  rememberTrench(null);
+  // The words stay in the region, so that a corrected input is worked out at once again.
+  document.getElementById('db-result').innerHTML = '<p>No result until the marked input is right.</p>';
+  document.getElementById('db-all').hidden = true;
+  showInputError(error, { title: 'Nothing was calculated', form });
 }
 
 function renderTable({ inputs, rows, best }) {
   const summary = inputs.requiredCircuits == null
     ? 'Costs are shown at the maximum circuit count each option can carry.'
-    : `Costs are shown for ${inputs.requiredCircuits} circuits; options that cannot carry them are marked "no".`;
+    : `Costs are shown for ${inputs.requiredCircuits} circuits; a row that can't carry them has no cost.`;
   document.getElementById('db-summary').textContent = summary;
 
   const body = document.getElementById('db-results-body');
   body.innerHTML = rows.map(row => {
     const cost = row.cost;
     const maxCell = row.maxCircuits >= 1 ? String(row.maxCircuits) : '0';
-    const cls = row.feasible ? 'db-ok' : 'db-fail';
-    return `<tr class="${row === best ? 'db-best' : ''}">
+    return `<tr class="${row === best ? 'db-best' : row.feasible ? '' : 'db-no'}">
       <td>${escapeHtml(row.size)}</td>
       <td>${inchesFromMm(row.clearanceMm)}</td>
       <td>${row.singleCircuitAmpacityA}</td>
-      <td class="${cls}">${maxCell}${row.maxCircuits >= inputs.maxCircuits ? '+' : ''}</td>
+      <td>${maxCell}${row.maxCircuits >= inputs.maxCircuits ? '+' : ''}</td>
       <td>${row.feasible ? row.ampacityAtEvaluatedA : 'no'}</td>
       <td>${cost ? cost.trenchWidthIn : '—'}</td>
       <td>${cost ? cost.cableCostPerFt.toFixed(2) : '—'}</td>
@@ -179,10 +228,3 @@ function downloadCsv({ inputs, rows }) {
   URL.revokeObjectURL(url);
 }
 
-function round1(v) {
-  return Math.round(v * 10) / 10;
-}
-
-function inchesFromMm(mm) {
-  return round1(mm / MM_PER_IN);
-}

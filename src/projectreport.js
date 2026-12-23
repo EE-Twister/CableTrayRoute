@@ -15,15 +15,18 @@ import {
   getReportSnapshots, setReportSnapshot, deleteReportSnapshot,
   getLifecyclePackages,
   getDeliverableArtifacts, getFieldExecutionRecords, getFieldObservationQueue, getFieldObservations, getProcurementRegister, upsertDeliverableArtifact,
-  getDesignBasis, getDesignGateApprovals, getItem, getProjectInputFingerprint, getProjectMeta, setProjectMeta,
+  getDesignBasis, getDesignGateApprovals, getItem, getProjectInputFingerprint, getProjectMeta, setProjectMeta, getSiteData, updateSiteData,
   captureStudyRunContext,
 } from '../dataStore.mjs';
 import { assessHeatTraceCase } from './components/heatTraceLifecycle.mjs';
 import { fingerprintStudyValue } from '../analysis/studyLifecycle.mjs';
 import { getProjectState } from '../projectStorage.js';
 import { normalizeProjectMeta } from '../analysis/projectIntegration.mjs';
+import { siteValue } from '../analysis/siteData.mjs';
+import { siteValueProblem } from '../analysis/siteDataFields.mjs';
 import { buildArtifactRegisterRows, normalizeDeliverableArtifact } from '../analysis/deliverableArtifacts.mjs';
 import { renderProjectInputPanel } from './components/projectInputBinding.js';
+import { conduitFacts, trayFacts } from '../analysis/scheduleFacts.mjs';
 import { buildDesignBasisReview } from '../analysis/designBasis.mjs';
 import { buildDeliverableReadinessDiagnostics } from '../analysis/deliverableWorkflow.mjs';
 import { normalizeRouteResultState } from '../analysis/routeResults.mjs';
@@ -31,23 +34,15 @@ import { countPullsWithoutWeightCorrection } from '../analysis/pullCards.mjs';
 import { buildRacewayAssurance } from '../analysis/racewayAssurance.mjs';
 import { buildPullConstructabilityAssurance } from '../analysis/pullConstructability.mjs';
 import { COST_ESTIMATE_CALCULATION_REVISION, assessSavedRouteCostArtifact } from '../analysis/routeCostAssurance.mjs';
-import { buildSupplementalStudySections } from '../analysis/reportSupplementalSections.mjs';
 import { buildWorkflowCoreDiagnostics } from '../analysis/projectWorkflowCore.mjs';
 import { DRC_RULE_STATUS_TEXT } from '../analysis/designRuleCoverage.mjs';
 import { runProjectDesignRules } from '../analysis/projectDesignRules.mjs';
 import { generateProjectReport, constructionWorkbookSheets } from '../analysis/projectReport.mjs';
-import {
-  renderPackageHTML,
-  buildArcFlashSection,
-  buildShortCircuitSection,
-  buildLoadFlowSection,
-  buildHarmonicsSection,
-  buildMotorStartSection,
-  buildVoltageDropSection,
-  buildReliabilitySection,
-  buildAdvancedStudySections,
-  buildDRCSection,
-} from '../analysis/projectReport.mjs';
+import { buildDRCSection } from '../analysis/projectReport.mjs';
+import { addAnswersToSections, addCasesToSections, buildStudyCasesSection, buildStudySections, otherCasesSheet, renderPackageWithCases } from '../analysis/studyCaseReport.mjs';
+import { buildAnsweredCaseRows, symbolsOf } from '../analysis/answeredCases.mjs';
+import { packageGaps, packageStudyAssessments } from '../analysis/lifecyclePackage.mjs';
+import { getStudiesForReport } from './studyCaseStore.mjs';
 import {
   SECTION_REGISTRY,
   PRESET_CONFIGS,
@@ -172,12 +167,11 @@ function readCoverFields() {
     date:           document.getElementById('rpt-date')?.value                || meta.issueDate || new Date().toISOString().slice(0, 10),
     revisionNumber: document.getElementById('rpt-rev-number')?.value?.trim()  || meta.revision || '0',
     notes:          document.getElementById('rpt-notes')?.value?.trim()       || meta.coverNotes,
-    altitudeFt:     Number.parseFloat(document.getElementById('rpt-altitude-ft')?.value) || meta.altitudeFt,
-    minAmbientTempC: Number.parseFloat(document.getElementById('rpt-min-ambient-temp-c')?.value) || meta.minAmbientTempC,
-    maxAmbientTempC: Number.parseFloat(document.getElementById('rpt-max-ambient-temp-c')?.value) || meta.maxAmbientTempC,
     batteryRuntimeHours: Number.parseFloat(document.getElementById('rpt-battery-runtime-hours')?.value) || meta.batteryRuntimeHours,
   };
 }
+
+const SITE_FIELD_KEYS = { 'rpt-altitude-ft': 'elevationFt', 'rpt-min-ambient-temp-c': 'ambientMinC', 'rpt-max-ambient-temp-c': 'ambientMaxC' };
 
 function hydrateProjectMetadata() {
   const state = getProjectState();
@@ -193,10 +187,8 @@ function hydrateProjectMetadata() {
     'rpt-date': meta.issueDate || new Date().toISOString().slice(0, 10),
     'rpt-rev-number': meta.revision,
     'rpt-notes': meta.coverNotes,
-    'rpt-altitude-ft': meta.altitudeFt,
-    'rpt-min-ambient-temp-c': meta.minAmbientTempC,
-    'rpt-max-ambient-temp-c': meta.maxAmbientTempC,
-    'rpt-battery-runtime-hours': meta.batteryRuntimeHours,
+    ...Object.fromEntries(Object.entries(SITE_FIELD_KEYS).map(([id, key]) => [id, siteValue(getSiteData(), key) ?? ''])),
+    'rpt-battery-runtime-hours': getProjectMeta().batteryRuntimeHours ?? '',
   };
   Object.entries(values).forEach(([id, value]) => {
     const element = document.getElementById(id);
@@ -210,9 +202,10 @@ function hydrateProjectMetadata() {
 
 function persistProjectMetadata() {
   const state = getProjectState();
-  const current = normalizeProjectMeta(getProjectMeta(), state?.name || '');
+  const stored = getProjectMeta();
+  const current = normalizeProjectMeta(stored, state?.name || '');
   const cover = readCoverFields();
-  setProjectMeta(normalizeProjectMeta({
+  const meta = normalizeProjectMeta({
     ...current,
     name: cover.projectName,
     number: cover.projectNumber,
@@ -224,13 +217,29 @@ function persistProjectMetadata() {
     issueDate: cover.date,
     revision: cover.revisionNumber,
     coverNotes: cover.notes,
-    altitudeFt: cover.altitudeFt,
-    minAmbientTempC: cover.minAmbientTempC,
-    maxAmbientTempC: cover.maxAmbientTempC,
-    ambientTempC: cover.maxAmbientTempC,
-    batteryRuntimeHours: cover.batteryRuntimeHours,
     updatedAt: new Date().toISOString(),
-  }, state?.name || ''));
+  }, state?.name || '');
+  // Site values belong to the site data, and a battery runtime nobody typed is not the project's.
+  ['altitudeFt', 'ambientTempC', 'minAmbientTempC', 'maxAmbientTempC', 'batteryRuntimeHours'].forEach(key => {
+    if (stored[key] === undefined) delete meta[key];
+    else meta[key] = stored[key];
+  });
+  const runtime = document.getElementById('rpt-battery-runtime-hours')?.value ?? '';
+  if (runtime !== '') meta.batteryRuntimeHours = Number(runtime);
+  setProjectMeta(meta);
+}
+
+/** Store the one site value that was edited here. A blank clears it. */
+function persistSiteField(event) {
+  const element = event.currentTarget;
+  const key = SITE_FIELD_KEYS[element.id];
+  const problem = siteValueProblem(key, element.value);
+  element.setCustomValidity?.(problem);
+  if (problem) {
+    element.reportValidity?.();
+    return;
+  }
+  updateSiteData({ [key]: element.value }, { from: 'Entered' });
 }
 
 // ---------------------------------------------------------------------------
@@ -291,6 +300,7 @@ function escAttr(s) {
 // ---------------------------------------------------------------------------
 
 function loadProjectData() {
+  const studiesWithCases = getStudiesForReport();
   const cables = getCables();
   const trays = getTrays();
   const conduits = getEveryConduit();
@@ -302,6 +312,7 @@ function loadProjectData() {
     loads: getLoads(),
     equipment: getEquipment(),
     routeResults: getItem('latestRouteResults', null),
+    designBasis: getDesignBasis(),
   }, { acceptedFindings: getDrcAcceptedFindings() });
 
   return {
@@ -315,6 +326,8 @@ function loadProjectData() {
     studies:   getStudies(),
     studyProvenance: getStudyProvenance(),
     studyAssessments: getStudyAssessments(),
+    studiesWithCases,
+    studyCaseRows: buildAnsweredCaseRows(studiesWithCases, { components: symbolsOf(getOneLine()) }),
     approvals: getStudyApprovals(),
     designBasis: getDesignBasis(),
     designGateApprovals: getDesignGateApprovals(),
@@ -329,6 +342,7 @@ function loadProjectData() {
     fieldObservations: getFieldObservations(),
     fieldObservationQueue: getFieldObservationQueue(),
     deliverables: getDeliverableArtifacts(),
+    siteData: getSiteData(),
     drcResults: drcRun.findings,
     drcRun: { summary: drcRun.summary, coverage: drcRun.coverage },
   };
@@ -386,26 +400,8 @@ function sectionRows(value) {
 
 function constructionSectionData(projectData) {
   const racewayRows = [
-    ...projectData.trays.map(row => ({
-      kind: 'Tray',
-      id: firstValue(row, ['tray_id', 'id', 'tag']),
-      type: firstValue(row, ['type', 'tray_type']),
-      size: [firstValue(row, ['inside_width', 'width']), firstValue(row, ['tray_depth', 'depth'])].filter(Boolean).join(' × '),
-      material: firstValue(row, ['material']),
-      from: firstValue(row, ['from', 'start']),
-      to: firstValue(row, ['to', 'end']),
-      lengthFt: firstValue(row, ['length', 'length_ft']),
-    })),
-    ...projectData.conduits.map(row => ({
-      kind: 'Conduit',
-      id: firstValue(row, ['conduit_id', 'id', 'tag']),
-      type: firstValue(row, ['type', 'material']),
-      size: firstValue(row, ['trade_size', 'tradeSize', 'size']),
-      material: firstValue(row, ['material']),
-      from: firstValue(row, ['from', 'start']),
-      to: firstValue(row, ['to', 'end']),
-      lengthFt: firstValue(row, ['length', 'length_ft']),
-    })),
+    ...projectData.trays.map(row => ({ kind: 'Tray', ...trayFacts(row) })),
+    ...projectData.conduits.map(row => ({ kind: 'Conduit', ...conduitFacts(row) })),
     ...projectData.ductbanks.map(row => ({
       kind: 'Ductbank',
       id: firstValue(row, ['ductbank_id', 'id', 'tag']),
@@ -580,14 +576,14 @@ function constructionSectionData(projectData) {
 function costEstimateFreshness(estimate, currentInputFingerprint) {
   if (!estimate || typeof estimate !== 'object') return 'Not generated';
   if (estimate.routeCostAssurance?.calculationRevision !== COST_ESTIMATE_CALCULATION_REVISION) {
-    return 'Stale — made before parallel runs were counted; regenerate before issue';
+    return 'Out of date. It was made before parallel runs were counted. Run the estimate again before you issue it.';
   }
   const saved = String(estimate.inputFingerprint || estimate.routeCostAssurance?.inputFingerprint || '').trim();
   const current = String(currentInputFingerprint || '').trim();
-  if (!saved || !current) return 'Not recorded — regenerate the estimate to confirm it matches current inputs';
+  if (!saved || !current) return 'Not confirmed. Run the estimate again, so that it is known to match the project.';
   return saved === current
-    ? 'Current'
-    : 'Stale — totals reflect earlier cable/raceway inputs; regenerate before issue';
+    ? 'Up to date'
+    : 'Out of date. The project changed after the estimate was made. Run the estimate again before you issue it.';
 }
 
 const ROUTING_PRINT_HEADERS = [
@@ -633,6 +629,8 @@ function availableSectionInputs(projectData) {
     deliverables: projectData.deliverables,
     drcResults: projectData.drcResults,
     drcSummary: projectData.drcRun?.summary || null,
+    siteData: projectData.siteData,
+    studyCaseRows: projectData.studyCaseRows,
   };
 }
 
@@ -649,19 +647,13 @@ function assemblePackage(config, projectData) {
     oneLine: projectData.oneLine || null,
   };
 
+  const sectionOptions = { ...studyOptions, siteData: projectData.siteData };
   // Build per-section data for study and DRC sections
   const sectionData = {
-    arcFlash:     buildArcFlashSection(studies, approvals, studyOptions),
-    shortCircuit: buildShortCircuitSection(studies, approvals, studyOptions),
-    loadFlow:     buildLoadFlowSection(studies, approvals, studyOptions),
-    harmonics:    buildHarmonicsSection(studies, approvals, studyOptions),
-    motorStart:   buildMotorStartSection(studies, approvals, studyOptions),
-    voltageDrop:  buildVoltageDropSection(studies, approvals, studyOptions),
-    reliability:  buildReliabilitySection(studies, approvals, studyOptions),
     drc:          buildDRCSection(drcResults, projectData.drcRun),
     ...constructionSectionData(projectData),
-    ...buildAdvancedStudySections(studies, approvals, studyOptions),
-    ...buildSupplementalStudySections(studies, approvals, studyOptions),
+    ...addAnswersToSections(addCasesToSections(buildStudySections(studies, approvals, sectionOptions), projectData.studiesWithCases || [], sectionOptions), projectData.studyCaseRows || []),
+    ...(projectData.studyCaseRows?.length ? { studyCases: buildStudyCasesSection(projectData.studyCaseRows) } : {}),
   };
 
   return buildReportPackage({
@@ -790,14 +782,14 @@ function exportXLSX(pkg, baseReport) {
   const studyIndex = Object.values(pkg.studyContextIndex || {});
   if (studyIndex.length) {
     const headers = [
-      'studyKey', 'present', 'validity', 'freshness', 'eligible', 'resultStatus',
+      'studyKey', 'present', 'validity', 'freshness', 'eligible', 'resultStatus', 'resultStatusReason',
       'calculationVersion', 'calculationVersionStatus', 'sourceFingerprint',
       'currentInputFingerprint', 'calculatedAt', 'inputSources', 'source', 'inputSource',
       'assumptions', 'modelLimits', 'limitations', 'units', 'evidenceClass',
       'independentDerivation', 'warnings', 'studyOptions', 'provenance',
     ];
     const aoa = [headers, ...studyIndex.map(row => headers.map(header => xlsxCell(
-      header === 'eligible' ? (row.eligible ? 'eligible' : 'withheld') : row[header],
+      ({ eligible: row.eligible ? 'eligible' : 'withheld', resultStatus: row.label, resultStatusReason: row.statusReason, calculatedAt: row.runAt })[header] ?? row[header],
     )))];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'StudyIndex');
   }
@@ -826,6 +818,10 @@ function exportXLSX(pkg, baseReport) {
       { key: 'hazAreaClass', sheetName: 'HazArea' },
       { key: 'insulationCoord', sheetName: 'InsulationCoord' },
       { key: 'lighting', sheetName: 'Lighting' },
+      { key: 'windLoad', sheetName: 'WindLoad' },
+      { key: 'seismicBracing', sheetName: 'SeismicBracing' },
+      { key: 'supportSpan', sheetName: 'SupportSpan' },
+      { key: 'structuralCombinations', sheetName: 'LoadCombinations' },
     ].map(entry => ({ ...entry, headers: (sections[entry.key]?.headers || []).map(header => header.key) })),
   ].map(section => ({
     ...section,
@@ -839,6 +835,8 @@ function exportXLSX(pkg, baseReport) {
     if (!rows.length) continue;
     const aoa = [headers, ...rows.map(r => headers.map(h => xlsxCell(r[h])))];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), sheetName);
+    const others = otherCasesSheet(sec, headers, sheetName, rowKey);
+    if (others) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(others.aoa.map(row => row.map(xlsxCell))), others.sheetName);
   }
 
   if (sections.reliability?.cutSets?.length) {
@@ -898,7 +896,7 @@ function exportXLSX(pkg, baseReport) {
 // ---------------------------------------------------------------------------
 
 function exportHTML(pkg, baseReport) {
-  const html = renderPackageHTML(pkg, baseReport);
+  const html = renderPackageWithCases(pkg, baseReport);
   if (!html) {
     setStatus('Generate the preview first.', 'warn');
     return;
@@ -930,6 +928,16 @@ function exportHTML(pkg, baseReport) {
   .report-scroll { overflow-x: auto; }
   pre { white-space: pre-wrap; background: #f8f8f8; padding: .5rem; border-radius: 4px; }
   .report-approval { font-size: .85rem; margin: .5rem 0; }
+  .report-answer { font-weight: 600; }
+  .viz-badge { display: inline-block; padding: .1rem .4rem; border: 1px solid #ccc; border-radius: 3px; font-size: .75rem; }
+  .viz-bars { list-style: none; padding: 0; }
+  .viz-bar { display: grid; grid-template-columns: 14rem 1fr 16rem; gap: .2rem .75rem; align-items: center; margin: .5rem 0; font-size: .85rem; }
+  .viz-bar__track { position: relative; height: .9rem; background: #e9edf2; }
+  .viz-bar__track--missing { background: none; border: 1px dashed #888; }
+  .viz-bar__fill { position: absolute; inset: 0 auto 0 0; background: #15803d; }
+  .viz-bar--warn .viz-bar__fill { background: #c2690a; } .viz-bar--fail .viz-bar__fill { background: #dc2626; } .viz-bar--info .viz-bar__fill { background: #257de0; }
+  .viz-bar__limit { position: absolute; top: -3px; bottom: -3px; border-left: 2px solid #111; }
+  .viz-bar__note { grid-column: 2 / -1; color: #475569; }
   @media print { .report-cover { page-break-after: always; } .report-section { page-break-inside: avoid; } }
 </style>
 </head>
@@ -1083,7 +1091,7 @@ function updateLifecycleBanner() {
   if (!banner) return;
   if (activeLifecyclePkg) {
     const date = activeLifecyclePkg.createdAt ? activeLifecyclePkg.createdAt.slice(0, 10) : '';
-    banner.textContent = `Data source: Package "${activeLifecyclePkg.revisionLabel}" — ${activeLifecyclePkg.status} — ${date}`;
+    banner.textContent = [`This report shows package "${activeLifecyclePkg.revisionLabel}" (${activeLifecyclePkg.status}) as released on ${date}.`, ...packageGaps(activeLifecyclePkg)].join(' ');
     banner.hidden = false;
   } else {
     banner.textContent = '';
@@ -1105,7 +1113,9 @@ function loadProjectDataWithPackage() {
     oneLine: snap.oneLine || getOneLine(),
     studies:   snap.studies   || {},
     studyProvenance: snap.studyProvenance || {},
-    studyAssessments: snap.studyAssessments || {},
+    studyAssessments: packageStudyAssessments(snap),
+    // Written down as they stood when the package was released.
+    studyCaseRows: Array.isArray(snap.studyCaseRows) ? snap.studyCaseRows : [],
     approvals: snap.approvals || {},
     designBasis: snap.designBasis || getDesignBasis(),
     designGateApprovals: snap.designGateApprovals || getDesignGateApprovals(),
@@ -1120,8 +1130,9 @@ function loadProjectDataWithPackage() {
     fieldObservations: Array.isArray(snap.fieldObservations) ? snap.fieldObservations : [],
     fieldObservationQueue: Array.isArray(snap.fieldObservationQueue) ? snap.fieldObservationQueue : [],
     deliverables: Array.isArray(snap.deliverableArtifacts) ? snap.deliverableArtifacts : [],
-    drcResults: [],
-    drcRun: null,
+    drcResults: snap.drcRun?.findings || [],
+    drcRun: snap.drcRun ? { summary: snap.drcRun.summary, coverage: snap.drcRun.coverage } : null,
+    siteData: snap.siteData || getSiteData(),
   };
 }
 
@@ -1232,12 +1243,14 @@ function renderReportReadiness() {
   const reportContentLabel = reportInputCount > 0
     ? `${reportInputCount} report section(s) have current project content.`
     : 'No report sections have current project content yet.';
-  const actionLabel = action.severity === 'warning' || action.severity === 'critical'
-    ? `${READINESS_VOCABULARY.missingInputs}: ${action.label}`
-    : `${READINESS_VOCABULARY.downstreamHandoff}: ${action.label}`;
-  const blocker = workflow.issueBlockers[0] || workflow.designReview.deliverableBlockers[0];
+  // The words and the button name the same thing: the step that comes next by the rule of Home and the Dashboard.
+  const next = workflow.nextAction;
+  const blocker = workflow.issueBlockers.find(item => item.label === next?.label) || workflow.issueBlockers[0] || workflow.designReview.deliverableBlockers[0];
   const issueActionsBlocked = !workflow.readyForDeliverables;
   const blockerLabel = blocker?.label || action.label || 'Complete workflow readiness';
+  const actionLabel = issueActionsBlocked || action.severity === 'warning' || action.severity === 'critical'
+    ? `${READINESS_VOCABULARY.missingInputs}: ${issueActionsBlocked ? blockerLabel : action.label}`
+    : `${READINESS_VOCABULARY.downstreamHandoff}: ${action.label}`;
   const blockerHref = globalThis.projectScopedHref?.(blocker?.href || action.href || 'workflowdashboard.html')
     || blocker?.href
     || action.href
@@ -1258,6 +1271,7 @@ function renderReportReadiness() {
     </div>
     <span class="workflow-next-action__meta">
       ${escAttr(actionLabel)}
+      ${issueActionsBlocked && blocker?.detail ? `<small>${escAttr(blocker.detail)} ${workflow.issueBlockers.length > 1 ? `${workflow.issueBlockers.length - 1} more after it.` : ''} Printing and saving open when nothing is left.</small>` : ''}
       ${issueActionsBlocked ? `<a class="btn" href="${escAttr(blockerHref)}">Review blocker</a>` : ''}
     </span>`;
   const gatedButtonIds = [
@@ -1292,7 +1306,7 @@ function generatePreview() {
     lastPkg        = pkg;
     lastBaseReport = baseReport;
 
-    const html = renderPackageHTML(pkg, baseReport);
+    const html = renderPackageWithCases(pkg, baseReport);
     if (previewEl) {
       previewEl.innerHTML = html || '<p class="field-hint">No sections selected.</p>';
       previewEl.tabIndex = -1;
@@ -1331,8 +1345,9 @@ document.addEventListener('DOMContentLoaded', () => {
     summary: 'Edit these values once here; Battery, Generator Sizing, and report deliverables reuse them automatically.',
     bindings: { metadata: { sourceLabel: 'Canonical project record', sourcePath: 'projectMeta' } },
   });
-  ['rpt-project-name', 'rpt-project-number', 'rpt-client', 'rpt-site', 'rpt-location', 'rpt-engineer', 'rpt-license', 'rpt-date', 'rpt-rev-number', 'rpt-notes', 'rpt-altitude-ft', 'rpt-min-ambient-temp-c', 'rpt-max-ambient-temp-c', 'rpt-battery-runtime-hours']
+  ['rpt-project-name', 'rpt-project-number', 'rpt-client', 'rpt-site', 'rpt-location', 'rpt-engineer', 'rpt-license', 'rpt-date', 'rpt-rev-number', 'rpt-notes', 'rpt-battery-runtime-hours']
     .forEach(id => document.getElementById(id)?.addEventListener('change', persistProjectMetadata));
+  Object.keys(SITE_FIELD_KEYS).forEach(id => document.getElementById(id)?.addEventListener('change', persistSiteField));
 
   // Set default date
   const dateEl = document.getElementById('rpt-date');

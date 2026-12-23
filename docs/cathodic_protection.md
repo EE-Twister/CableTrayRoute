@@ -23,7 +23,7 @@ The form is also retained as a working draft. If inputs change after a run, the 
 
 ## Inputs and Units
 
-Changing the project unit preference converts every CP field that carries a physical Imperial/Metric value, including area, pipe dimensions, anode geometry, installed mass, and interference geometry. Result mass, area, distance tables, and chart distance axes use the selected display system. Switching back preserves the underlying physical values, so a unit preference change does not alter the calculated engineering result.
+The Units setting changes how area, pipe dimensions, anode geometry, installed mass, and interference geometry are shown and typed, and the result tables, layout, and chart distances follow it. The form keeps the value you entered, so switching back and forth never rounds it and never changes the calculated result. A draft or study saved in metric by an earlier version opens with the same case.
 
 The core form shows only inputs used by the selected coating, surface-area, current-density, and CP-source methods. Optional interference geometry fields appear only when the selected relationship or source makes them relevant. When validation fails, the affected input is highlighted, associated with the inline error message, brought into view, and focused for correction.
 
@@ -40,7 +40,7 @@ The core form shows only inputs used by the selected coating, surface-area, curr
 | Surface area | A<sub>surf</sub> | m² | Total structure surface area used for CP demand calculation. |
 | Current density mode | — | categorical | `table` (auto-selected) or `manual`. |
 | Manual current density | i<sub>manual</sub> | mA/m² | Used only when mode=`manual`. |
-| Modeled reference potential | V<sub>model</sub> | mV vs CSE | Design assumption used only to generate route profiles; it is not field acceptance evidence. |
+| Modeled reference potential | V<sub>model</sub> | mV vs CSE | From a survey or a design model, used only for the route profiles. Leave it blank and the potential along the pipe is not evaluated. It is not field acceptance evidence. |
 | Anode capacity | C<sub>a</sub> | Ah/kg | Net ampere-hour capacity basis for selected anode alloy/system. |
 | Anode utilization | u | fraction | Fraction of theoretical anode capacity considered usable. |
 | Design factor | F<sub>d</sub> | ratio (≥ 1) | Reliability allowance. Multiplies the required anode mass and divides the credited life, so 1.10 adds 10% mass. |
@@ -171,6 +171,7 @@ The total is bounded at zero. Scores below `6` are low, `6–12` are medium, and
 ## Desktop Results, Baselines, and Design History
 
 - **Primary outcomes:** Galvanic cases show required current, minimum mass, and predicted life. ICCP cases show required current, required rectifier output, and available source headroom.
+- **The answer:** The strip on top of the result keeps two questions apart: is there enough anode (or rectifier) for the life that is wanted, and does the protection reach every stretch. A stretch falls short when its modeled potential is above −850 mV or when less than 75% of an anode's output reaches it. The chart below shows where. The current-demand points compare each stretch with the average, so they stay in the detail and don't decide the answer.
 - **Modeled route coverage:** A prominent base-profile check reports how many modeled potential, current-demand, and distribution points fall outside the chart thresholds. This is intentionally reported separately from entered field-measurement criteria evidence.
 - **Supporting results:** Interference is visible as a scored design check; sensitivity, complete factor breakdowns, distribution profiles, input factors, and segment distribution are collapsed by default.
 - **Sensitivity status:** Galvanic scenarios report **Preliminary margin met** or **Review required**. These screening labels do not constitute design approval.

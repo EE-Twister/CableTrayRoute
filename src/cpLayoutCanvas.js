@@ -1,4 +1,5 @@
 import { escapeHtml } from './htmlSafety.mjs';
+import { getUnitSystem } from '../units.js';
 import { MAX_ATTENUATION_FACTOR, MIN_SEGMENT_EFFECTIVENESS } from './studies/cp/distributionModel.js';
 
 const DEFAULT_VIEW = {
@@ -32,6 +33,8 @@ const HEATMAP_PALETTE = [
 const GRID_MINOR_SPACING = 55;
 const GRID_MAJOR_SPACING = 110;
 const PX_PER_METER = 11;
+// The distance fields hold feet. The Units setting only changes what is on screen.
+const METERS_PER_FOOT = 0.3048;
 
 const MEASUREMENT_SETUPS = [
   {
@@ -260,7 +263,6 @@ export function initCpLayoutCanvas({
 
   function getInputValues() {
     return {
-      isMetric: getInput('unit-select')?.value === 'metric',
       numberOfAnodes: Math.max(1, Math.round(toNumber(getInput('number-of-anodes')?.value, 1))),
       anodeSpacing: Math.max(0.1, toNumber(getInput('anode-spacing')?.value, 100)),
       anodeDistance: Math.max(0.1, toNumber(getInput('anode-distance-to-structure')?.value, 10)),
@@ -269,14 +271,10 @@ export function initCpLayoutCanvas({
     };
   }
 
-  function metersPerInputUnit(isMetric) {
-    return isMetric ? 1 : 0.3048;
-  }
-
   function buildGeometryFromInputs() {
     const values = getInputValues();
     const pxPerMeter = PX_PER_METER;
-    const unitFactor = metersPerInputUnit(values.isMetric);
+    const unitFactor = METERS_PER_FOOT;
     const structureLengthM = Math.max(60, (values.numberOfAnodes - 1) * values.anodeSpacing * unitFactor + 80);
     const structureStartX = 110;
     const structureStartY = 310;
@@ -408,16 +406,14 @@ export function initCpLayoutCanvas({
         distances.push(Math.abs(state.geometry.anodes[i].x - state.geometry.anodes[i - 1].x));
       }
       const averageSpacingPx = distances.reduce((sum, value) => sum + value, 0) / distances.length;
-      const unitFactor = metersPerInputUnit(getInputValues().isMetric);
-      const spacingValue = (averageSpacingPx / 11) / unitFactor;
+      const spacingValue = (averageSpacingPx / 11) / METERS_PER_FOOT;
       updateFormValue('anode-spacing', spacingValue.toFixed(2));
     }
 
     if (state.geometry.anodes.length) {
       const structureY = state.geometry.structureSegments[0]?.y1 ?? 310;
       const avgAnodeY = state.geometry.anodes.reduce((sum, point) => sum + point.y, 0) / state.geometry.anodes.length;
-      const unitFactor = metersPerInputUnit(getInputValues().isMetric);
-      const offsetValue = Math.abs(structureY - avgAnodeY) / 11 / unitFactor;
+      const offsetValue = Math.abs(structureY - avgAnodeY) / 11 / METERS_PER_FOOT;
       updateFormValue('anode-distance-to-structure', offsetValue.toFixed(2));
     }
 
@@ -503,6 +499,7 @@ export function initCpLayoutCanvas({
 
     const attenuationValue = toNumber(attenuationRows[index]?.value ?? distributionSegments[index]?.attenuationFactor, 1);
     const demandRatio = toNumber(conservativeDemand[index]?.passMetricValue, 1);
+    const potentialKnown = conservativePotential.length > 0 || Number.isFinite(assessment.measuredInstantOffPotentialMv);
     const potentialMv = toNumber(conservativePotential[index]?.value, toNumber(assessment.measuredInstantOffPotentialMv, -850));
 
     const demandLimit = toNumber(thresholdBands?.currentDemandRatio?.passWhenLessThanOrEqual, 1);
@@ -554,7 +551,7 @@ export function initCpLayoutCanvas({
       lowSafetyMargin,
       demandRatio: roundTo(demandRatio, 3),
       attenuationValue: roundTo(attenuationValue, 3),
-      potentialMv: roundTo(potentialMv, 1),
+      potentialMv: potentialKnown ? roundTo(potentialMv, 1) : null,
       interferenceScore: roundTo(interferenceScore, 2),
       assumptions: {
         thresholdDemandRatio: demandLimit,
@@ -594,7 +591,7 @@ export function initCpLayoutCanvas({
       <ul>
         <li>Demand ratio: ${segmentAssessment.demandRatio} (limit ≤ ${segmentAssessment.assumptions.thresholdDemandRatio}).</li>
         <li>Attenuation factor: ${segmentAssessment.attenuationValue} (limit ≤ ${segmentAssessment.assumptions.thresholdAttenuation}).</li>
-        <li>Estimated instant-off potential: ${segmentAssessment.potentialMv} mV (limit ≤ ${segmentAssessment.assumptions.thresholdPotentialMv} mV).</li>
+        <li>Estimated instant-off potential: ${segmentAssessment.potentialMv === null ? 'not entered' : `${segmentAssessment.potentialMv} mV`} (limit ≤ ${segmentAssessment.assumptions.thresholdPotentialMv} mV).</li>
         <li>Interference score contribution: ${segmentAssessment.interferenceScore} / 20.</li>
         <li>Safety margin status: ${segmentAssessment.lowSafetyMargin ? 'Low safety margin flagged.' : 'Safety margin within preferred range.'}</li>
       </ul>
@@ -691,9 +688,9 @@ export function initCpLayoutCanvas({
     const selectedSegmentAssessment = Number.isInteger(state.selectedHotspotIndex)
       ? buildSegmentAssessment(state.selectedHotspotIndex)
       : null;
-    const values = getInputValues();
-    const displayDistanceUnit = values.isMetric ? 'm' : 'ft';
-    const distanceScale = values.isMetric ? 1 : (1 / 0.3048);
+    const isMetric = getUnitSystem() === 'metric';
+    const displayDistanceUnit = isMetric ? 'm' : 'ft';
+    const distanceScale = isMetric ? 1 : (1 / METERS_PER_FOOT);
     const gridMinorLines = [];
     const gridMajorLines = [];
     for (let xPos = 0; xPos <= bounds.width; xPos += GRID_MINOR_SPACING) {

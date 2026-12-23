@@ -1,26 +1,75 @@
-import { runReliability } from './analysis/reliability.js';
+import { endLoads, runReliability } from './analysis/reliability.js';
 import {
   getItem,
   getLoads,
   getOneLine,
   getStudies,
   getStudyAssessments,
+  hasNamedProjectContext,
   setItem,
   captureStudyRunContext,
-  saveStudyResult,
 } from './dataStore.mjs';
 import {
   createStudyRunMetadata,
   fingerprintStudySource,
   isStudyResultStale,
+  staleResultWords,
 } from './analysis/studyResultReadiness.mjs';
 import { downloadCSV } from './reports/reporting.mjs';
 import { studyLifecycleMetadataRows } from './analysis/studyExportMetadata.mjs';
-import { showAlertModal } from './src/components/modal.js';
+import { countOf, outdatedAnswer } from './analysis/answerModel.mjs';
+import { describeStudyAnswer } from './analysis/studyAnswers.mjs';
+import './analysis/answers/power.mjs';
+import { outageCauses } from './analysis/answers/reliabilityAnswer.mjs';
+import { projectValue, typedValue } from './analysis/valueRecord.mjs';
+import { renderAnswer } from './src/components/answerStrip.mjs';
+import { clearFieldMessages, showFieldMessage } from './src/components/fieldMessage.js';
+import { drawAtWidth, toMarkup } from './src/components/svgKit.mjs';
+import { removeValueSource, showValueSource } from './src/components/valueSourceTag.js';
+import { escapeHtml as esc } from './src/htmlSafety.mjs';
+import { causeBars, chainNetwork, drawChain, hoursText, loadBars } from './src/network-studies/reliabilityView.mjs';
+import { describeWhereSaved, saveShownStudy } from './src/saveShownStudy.mjs';
 
 const INPUT_KEY = 'reliabilityInputs';
 const VISUAL_TYPES = new Set(['dimension', 'annotation']);
 const CONNECTOR_KEYWORDS = ['link', 'cable', 'feeder', 'conductor', 'tap', 'splice'];
+const TYPED_NOTE = 'This answer is for the supply you typed. It isn’t saved in a project. To keep it, draw the equipment on the One-Line.';
+/** The parts of a value typed here, by the class of its box, and where the One-Line keeps the same one. */
+const PARTS = {
+  'ov-mtbf': { key: 'mtbf', read: component => valueOn(component, 'mtbf') },
+  'ov-mttr': { key: 'mttr', read: component => valueOn(component, 'mttr') },
+  'ov-source': { key: 'source', read: component => valueOn(component, 'reliabilitySource') ?? valueOn(component, 'reliability_source') },
+  'ov-source-date': { key: 'sourceDate', read: component => valueOn(component, 'reliabilitySourceDate') ?? valueOn(component, 'reliability_source_date') },
+};
+
+const partOf = input => Object.keys(PARTS).find(name => input.classList?.contains(name));
+const valueOn = (component, key) => component?.[key] ?? component?.props?.[key];
+const nameOn = component => String(component?.tag || component?.name || component?.label || component?.id || '');
+const typeText = type => { const text = String(type || 'equipment').replace(/_/g, ' '); return text.charAt(0).toUpperCase() + text.slice(1); };
+const numberFrom = (text, usable) => { const value = Number(text); return String(text ?? '').trim() !== '' && Number.isFinite(value) && usable(value) ? value : undefined; };
+const mtbfFrom = text => numberFrom(text, value => value > 0);
+const mttrFrom = text => numberFrom(text, value => value >= 0);
+
+function normalizeInputs(value) {
+  return {
+    overrides: value?.overrides && typeof value.overrides === 'object' ? value.overrides : {},
+    defaultSource: String(value?.defaultSource || ''),
+    defaultSourceDate: String(value?.defaultSourceDate || ''),
+    notes: String(value?.notes || ''),
+  };
+}
+
+function getDiagramComponents() {
+  const oneLine = getOneLine();
+  const sheets = Array.isArray(oneLine?.sheets) ? oneLine.sheets : (Array.isArray(oneLine) ? oneLine : []);
+  return sheets.flatMap(sheet => sheet?.components || []);
+}
+
+function formatNumber(value, digits = 2) {
+  if (value === null || value === undefined || value === '') return '—';
+  return Number.isFinite(Number(value)) ? Number(value).toFixed(digits) : '—';
+}
+const formatPercent = (value, digits = 4) => (value === null || value === undefined || value === '' ? '—' : `${formatNumber(Number(value) * 100, digits)}%`);
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -29,21 +78,21 @@ document.addEventListener('DOMContentLoaded', () => {
   initHelpModal('help-btn', 'help-modal', 'close-help-btn');
   initNavToggle();
 
-  const runBtn = document.getElementById('run-btn');
-  const exportBtn = document.getElementById('reliability-export-btn');
-  const resultsDiv = document.getElementById('results');
-  const chartContainer = document.getElementById('chart-container');
-  const overrideArea = document.getElementById('component-override-area');
-  const readinessDiv = document.getElementById('reliability-readiness');
-  const sourceInput = document.getElementById('reliability-source');
-  const sourceDateInput = document.getElementById('reliability-source-date');
-  const notesInput = document.getElementById('reliability-notes');
-  const applySourceBtn = document.getElementById('apply-source-btn');
+  const field = id => document.getElementById(id);
+  const form = field('reliability-form');
+  const exportBtn = field('reliability-export-btn');
+  const resultsDiv = field('results');
+  const overrideArea = field('component-override-area');
+  const readinessDiv = field('reliability-readiness');
+  const sourceInput = field('reliability-source');
+  const sourceDateInput = field('reliability-source-date');
+  const notesInput = field('reliability-notes');
+  const isTyped = () => field('reliability-from-typed').checked;
 
   const saved = getStudies().reliability;
   const storedInputs = getItem(INPUT_KEY, null);
   let inputState = normalizeInputs(storedInputs || saved?.inputs || {});
-  let loadedComponents = [];
+  let components = getDiagramComponents();
   let lastResult = null;
   let lastResultStale = false;
 
@@ -52,43 +101,8 @@ document.addEventListener('DOMContentLoaded', () => {
   sourceDateInput.value = inputState.defaultSourceDate;
   notesInput.value = inputState.notes;
 
-  function normalizeInputs(value) {
-    return {
-      overrides: value?.overrides && typeof value.overrides === 'object' ? value.overrides : {},
-      defaultSource: String(value?.defaultSource || ''),
-      defaultSourceDate: String(value?.defaultSourceDate || ''),
-      notes: String(value?.notes || ''),
-    };
-  }
-
-  function esc(value) {
-    return String(value ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
-  function componentValue(component, key) {
-    if (component?.[key] != null) return component[key];
-    return component?.props?.[key];
-  }
-
-  function eligibleComponents(components) {
-    return components.filter(component => {
-      if (!component || VISUAL_TYPES.has(component.type)) return false;
-      const type = `${component.type || ''}`.toLowerCase();
-      return !CONNECTOR_KEYWORDS.some(keyword => type.includes(keyword));
-    });
-  }
-
-  function getDiagramComponents() {
-    const oneLine = getOneLine();
-    const sheets = Array.isArray(oneLine?.sheets)
-      ? oneLine.sheets
-      : (Array.isArray(oneLine) ? oneLine : []);
-    return sheets.flatMap(sheet => sheet?.components || []);
-  }
+  /** The tag of a component, for a result that was saved with ids alone. */
+  const nameOf = id => nameOn(components.find(component => component.id === id)) || id;
 
   function persistInputs() {
     inputState = {
@@ -97,291 +111,250 @@ document.addEventListener('DOMContentLoaded', () => {
       defaultSourceDate: sourceDateInput.value,
       notes: notesInput.value.trim(),
     };
-    setItem(INPUT_KEY, inputState);
+    if (!isTyped()) setItem(INPUT_KEY, inputState);
   }
 
-  function currentSourceFingerprint() {
-    return fingerprintStudySource({
-      oneLine: getOneLine(),
-      loads: getLoads(),
-      inputs: inputState,
-    });
-  }
+  const currentSourceFingerprint = () => fingerprintStudySource({ oneLine: getOneLine(), loads: getLoads(), inputs: inputState });
 
   function setReadiness(kind, title, message, detail = '') {
-    readinessDiv.innerHTML = `
+    readinessDiv.innerHTML = title ? `
       <div class="result-card result-${kind}">
         <strong>${esc(title)}</strong>
         <p>${esc(message)}</p>
         ${detail ? `<p class="field-hint">${esc(detail)}</p>` : ''}
-      </div>`;
+      </div>` : '';
   }
 
-  function buildOverrideTable(components) {
-    const eligible = eligibleComponents(components);
+  // ---------------------------------------------------------------------------
+  // The equipment of the One-Line
+  // ---------------------------------------------------------------------------
+
+  /** What this page asks failure data for. A load at the end of a line needs none, unless it already has some. */
+  function eligibleComponents() {
+    const loads = endLoads(components);
+    return components.filter(component => {
+      if (!component || VISUAL_TYPES.has(component.type)) return false;
+      const type = `${component.type || ''}`.toLowerCase();
+      if (CONNECTOR_KEYWORDS.some(keyword => type.includes(keyword))) return false;
+      return !loads.has(component.id) || (mtbfFrom(current(component, 'mtbf')) !== undefined && mttrFrom(current(component, 'mttr')) !== undefined);
+    });
+  }
+  const current = (component, key) => inputState.overrides[component.id]?.[key] ?? Object.values(PARTS).find(part => part.key === key).read(component) ?? '';
+
+  /** Typed here, or from the drawing. An empty box says nothing, because its message comes with the run. */
+  function tagField(input) {
+    const component = components.find(item => item.id === input.dataset.id);
+    const { key, read } = PARTS[partOf(input)];
+    const typed = inputState.overrides[component.id]?.[key];
+    const drawn = read(component);
+    if (input.value === '') removeValueSource(input);
+    else if (typed !== undefined && typed !== '') showValueSource(input, typedValue(input.value, 'h'));
+    else showValueSource(input, projectValue(drawn, 'h', 'One-Line', nameOn(component)));
+  }
+
+  function buildOverrideTable() {
+    const eligible = eligibleComponents();
+    const left = components.length - eligible.length;
     if (!eligible.length) {
-      overrideArea.innerHTML = '<p class="field-hint">No eligible components found for override.</p>';
+      overrideArea.innerHTML = `<div class="result-card result-warn"><strong>There is no equipment on the One-Line yet.</strong><p><a href="oneline.html">Open the One-Line</a> to draw it, or choose “A supply typed here” above.</p></div>`;
+      field('fill-by-type').hidden = true;
       return;
     }
-    const rows = eligible.map(component => {
-      const override = inputState.overrides[component.id] || {};
-      const mtbf = override.mtbf ?? componentValue(component, 'mtbf') ?? '';
-      const mttr = override.mttr ?? componentValue(component, 'mttr') ?? '';
-      const source = override.source
-        ?? componentValue(component, 'reliabilitySource')
-        ?? componentValue(component, 'reliability_source')
-        ?? '';
-      const sourceDate = override.sourceDate
-        ?? componentValue(component, 'reliabilitySourceDate')
-        ?? componentValue(component, 'reliability_source_date')
-        ?? '';
-      return `
-        <tr>
-          <td>${esc(component.tag || component.name || component.label || component.id || '—')}</td>
-          <td>${esc(component.type || '—')}</td>
-          <td><input type="number" class="ov-mtbf" data-id="${esc(component.id)}" min="1" step="1" value="${esc(mtbf)}" aria-label="MTBF hours for ${esc(component.id)}"></td>
-          <td><input type="number" class="ov-mttr" data-id="${esc(component.id)}" min="0" step="0.1" value="${esc(mttr)}" aria-label="MTTR hours for ${esc(component.id)}"></td>
-          <td><input type="text" class="ov-source" data-id="${esc(component.id)}" value="${esc(source)}" aria-label="Reliability source for ${esc(component.id)}"></td>
-          <td><input type="date" class="ov-source-date" data-id="${esc(component.id)}" value="${esc(sourceDate)}" aria-label="Reliability source date for ${esc(component.id)}"></td>
-        </tr>`;
-    }).join('');
+    const box = (component, name, type, label, more = '') => {
+      const { key } = PARTS[name];
+      return `<td><input type="${type}" class="${name}" data-id="${esc(component.id)}" ${more} value="${esc(current(component, key))}" aria-label="${label} of ${esc(nameOn(component))}"></td>`;
+    };
     overrideArea.innerHTML = `
       <div class="table-scroll">
-        <table class="result-table" aria-label="Component reliability inputs">
-          <thead><tr>
-            <th scope="col">Component</th>
-            <th scope="col">Type</th>
-            <th scope="col">MTBF (hr)</th>
-            <th scope="col">MTTR (hr)</th>
-            <th scope="col">Source</th>
-            <th scope="col">Source Date</th>
-          </tr></thead>
-          <tbody>${rows}</tbody>
+        <table class="study-table" aria-label="Component reliability inputs">
+          <thead><tr><th scope="col">Item</th><th scope="col">Type</th><th scope="col">Time between failures (h)</th><th scope="col">Time to repair (h)</th><th scope="col">Source</th><th scope="col">Date of the source</th></tr></thead>
+          <tbody>${eligible.map(component => `<tr>
+            <th scope="row">${esc(nameOn(component))}</th><td>${esc(typeText(component.type))}</td>
+            ${box(component, 'ov-mtbf', 'number', 'Time between failures', 'min="1" step="1"')}${box(component, 'ov-mttr', 'number', 'Time to repair', 'min="0" step="0.1"')}
+            ${box(component, 'ov-source', 'text', 'Source')}${box(component, 'ov-source-date', 'date', 'Date of the source')}</tr>`).join('')}</tbody>
         </table>
-      </div>`;
-    overrideArea.querySelectorAll('input[data-id]').forEach(input => {
-      input.addEventListener('change', () => {
-        const id = input.dataset.id;
-        const next = { ...(inputState.overrides[id] || {}) };
-        if (input.classList.contains('ov-mtbf')) {
-          const value = Number(input.value);
-          next.mtbf = Number.isFinite(value) && value > 0 ? value : undefined;
-        } else if (input.classList.contains('ov-mttr')) {
-          const value = Number(input.value);
-          next.mttr = Number.isFinite(value) && value >= 0 ? value : undefined;
-        } else if (input.classList.contains('ov-source')) {
-          next.source = input.value.trim();
-        } else if (input.classList.contains('ov-source-date')) {
-          next.sourceDate = input.value;
-        }
-        inputState.overrides[id] = next;
-        persistInputs();
-      });
-    });
+      </div>${left ? '<p class="field-hint">Cables, notes and loads at the end of a line are not listed. They need no failure data here.</p>' : ''}`;
+    overrideArea.querySelectorAll('.ov-mtbf, .ov-mttr').forEach(tagField);
+    drawFillByType(eligible);
   }
 
-  function applyInputsToComponents(components) {
-    return components.map(component => {
-      const override = inputState.overrides[component.id] || {};
-      return {
-        ...component,
-        mtbf: override.mtbf ?? componentValue(component, 'mtbf'),
-        mttr: override.mttr ?? componentValue(component, 'mttr'),
-        reliabilitySource: override.source
-          || componentValue(component, 'reliabilitySource')
-          || componentValue(component, 'reliability_source')
-          || inputState.defaultSource,
-        reliabilitySourceDate: override.sourceDate
-          || componentValue(component, 'reliabilitySourceDate')
-          || componentValue(component, 'reliability_source_date')
-          || inputState.defaultSourceDate,
-      };
-    });
-  }
-
-  function formatNumber(value, digits = 2) {
-    if (value === null || value === undefined || value === '') return '—';
-    return Number.isFinite(Number(value)) ? Number(value).toFixed(digits) : '—';
-  }
-
-  function formatPercent(value, digits = 4) {
-    if (value === null || value === undefined || value === '') return '—';
-    return `${formatNumber(Number(value) * 100, digits)}%`;
-  }
-
-  function renderResults(result) {
-    if (!result.ready) {
-      const missingRows = (result.missingData || []).map(item => `
-        <li><strong>${esc(item.label)}</strong>: ${item.missing.map(esc).join(' and ')}</li>`).join('');
-      resultsDiv.innerHTML = missingRows
-        ? `<div class="result-card result-warn"><h2>Missing Reliability Inputs</h2><ul>${missingRows}</ul></div>`
-        : '';
-      chartContainer.hidden = true;
-      return;
-    }
-
-    const n1Impacts = Array.isArray(result.n1Impacts) ? result.n1Impacts : [];
-    const n2Impacts = Array.isArray(result.n2Impacts) ? result.n2Impacts : [];
-    const summary = `
-      <div class="result-grid">
-        <div class="result-card"><span class="result-label">System Availability</span><span class="result-value">${formatPercent(result.systemAvailability)}</span></div>
-        <div class="result-card"><span class="result-label">Service Availability</span><span class="result-value">${formatPercent(result.serviceAvailability)}</span></div>
-        <div class="result-card"><span class="result-label">Load-Weighted Outage</span><span class="result-value">${formatNumber(result.serviceInterruptionHours, 2)} hr/yr</span></div>
-        ${result.supplyIncluded ? `<div class="result-card"><span class="result-label">Outage From In-Plant Equipment Alone</span><span class="result-value">${formatNumber(result.inPlantInterruptionHours, 2)} hr/yr</span></div>` : ''}
-        <div class="result-card"><span class="result-label">EENS</span><span class="result-value">${formatNumber(result.eensKwh, 1)} kWh/yr</span></div>
-        <div class="result-card"><span class="result-label">Critical-Load EENS</span><span class="result-value">${formatNumber(result.criticalLoadEensKwh, 1)} kWh/yr</span></div>
-        <div class="result-card"><span class="result-label">Interruptions</span><span class="result-value">${formatNumber(result.expectedInterruptionsPerYear, 3)} /yr</span></div>
-        <div class="result-card"><span class="result-label">Average Duration</span><span class="result-value">${formatNumber(result.averageInterruptionDurationHours, 2)} hr</span></div>
-        <div class="result-card"><span class="result-label">Minimal Cut Sets</span><span class="result-value">N-1 ${n1Impacts.length} · N-2 ${n2Impacts.length}</span></div>
-        <div class="result-card"><span class="result-label">Source Coverage</span><span class="result-value">${formatNumber(result.sourceCoveragePct, 0)}%</span></div>
-      </div>`;
-
-    const componentRows = Object.entries(result.componentStats).map(([id, stat]) => `
-      <tr>
-        <td>${esc(id)}</td>
-        <td class="num">${formatNumber(stat.mtbf, 0)}</td>
-        <td class="num">${formatNumber(stat.mttr, 1)}</td>
-        <td class="num">${formatPercent(stat.availability)}</td>
-        <td class="num">${formatNumber(stat.downtime, 2)}</td>
-        <td>${esc(stat.source || 'unrecorded')}</td>
-        <td>${esc(stat.sourceDate || '—')}</td>
-      </tr>`).join('');
-
-    const serviceRows = (result.servicePoints || []).map(point => `
-      <tr>
-        <td>${esc(point.label)}</td>
-        <td>${esc(point.nodeId)}</td>
-        <td class="num">${formatNumber(point.kw, 1)}</td>
-        <td>${point.critical ? 'Critical' : 'Normal'}</td>
-        <td class="num">${formatPercent(point.availability)}</td>
-        <td class="num">${formatNumber(point.expectedOutageHours, 2)}</td>
-        <td class="num">${formatNumber(point.eensKwh, 1)}</td>
-      </tr>`).join('');
-
-    const impactRows = [...n1Impacts, ...n2Impacts]
-      .sort((a, b) => b.impactedKw - a.impactedKw)
-      .map(impact => `
-        <tr>
-          <td>N-${impact.failed.length}</td>
-          <td>${esc(impact.failed.join(' + '))}</td>
-          <td>${impact.impacted.map(esc).join(', ')}</td>
-          <td class="num">${formatNumber(impact.impactedKw, 1)}</td>
-          <td class="num">${formatNumber(impact.probability * 100, 6)}%</td>
-        </tr>`).join('');
-
-    const warningHtml = result.warnings?.length
-      ? `<div class="result-card result-warn"><h2>Input Governance Warnings</h2><ul>${result.warnings.map(warning => `<li>${esc(warning)}</li>`).join('')}</ul></div>`
-      : '';
-
-    const scopeHtml = result.method?.outageScope ? `<p class="field-hint">${esc(result.method.outageScope)}</p>` : '';
-
-    resultsDiv.innerHTML = `
-      ${summary}
-      ${scopeHtml}
-      ${warningHtml}
-      <h2>Service Points</h2>
-      <div class="table-scroll"><table class="result-table" aria-label="Reliability service points">
-        <thead><tr><th>Load</th><th>One-Line Node</th><th>kW</th><th>Priority</th><th>Availability</th><th>Outage hr/yr</th><th>EENS kWh/yr</th></tr></thead>
-        <tbody>${serviceRows || '<tr><td colspan="7">No matched Load List service points; One-Line bus fallback used.</td></tr>'}</tbody>
-      </table></div>
-      <h2>Minimal Cut-Set Impacts</h2>
-      <div class="table-scroll"><table class="result-table" aria-label="Reliability cut-set impacts">
-        <thead><tr><th>Order</th><th>Failed Components</th><th>Affected Loads</th><th>Interrupted kW</th><th>State Probability</th></tr></thead>
-        <tbody>${impactRows || '<tr><td colspan="5">No N-1 or minimal N-2 interruption cut sets identified.</td></tr>'}</tbody>
-      </table></div>
-      <h2>Component Input Basis</h2>
-      <div class="table-scroll"><table class="result-table" aria-label="Component reliability metrics">
-        <thead><tr><th>Component</th><th>MTBF (hr)</th><th>MTTR (hr)</th><th>Availability</th><th>Downtime hr/yr</th><th>Source</th><th>Source Date</th></tr></thead>
-        <tbody>${componentRows}</tbody>
-      </table></div>`;
-  }
-
-  function renderChart(result) {
-    const data = Object.entries(result.componentStats || {});
-    const svg = document.getElementById('reliability-chart');
-    [...svg.children].forEach(child => {
-      if (child.nodeName.toLowerCase() !== 'title') child.remove();
-    });
-    if (!data.length) {
-      chartContainer.hidden = true;
-      return;
-    }
-    chartContainer.hidden = false;
-    const width = Number(svg.getAttribute('width')) || 700;
-    const height = Number(svg.getAttribute('height')) || 350;
-    const margin = { top: 20, right: 20, bottom: 70, left: 60 };
-    const innerWidth = width - margin.left - margin.right;
-    const innerHeight = height - margin.top - margin.bottom;
-    const barWidth = Math.max(4, innerWidth / data.length - 4);
-    const namespace = 'http://www.w3.org/2000/svg';
-    const group = document.createElementNS(namespace, 'g');
-    group.setAttribute('transform', `translate(${margin.left},${margin.top})`);
-    data.forEach(([id, stat], index) => {
-      const barHeight = stat.availability * innerHeight;
-      const rect = document.createElementNS(namespace, 'rect');
-      rect.setAttribute('x', String(index * (barWidth + 4)));
-      rect.setAttribute('y', String(innerHeight - barHeight));
-      rect.setAttribute('width', String(barWidth));
-      rect.setAttribute('height', String(barHeight));
-      rect.setAttribute('fill', stat.availability >= 0.999 ? '#4caf50' : '#ff9800');
-      rect.setAttribute('aria-label', `${id}: ${(stat.availability * 100).toFixed(4)}%`);
-      group.appendChild(rect);
-      const label = document.createElementNS(namespace, 'text');
-      label.setAttribute('x', String(index * (barWidth + 4) + barWidth / 2));
-      label.setAttribute('y', String(innerHeight + 14));
-      label.setAttribute('text-anchor', 'end');
-      label.setAttribute('transform', `rotate(-45 ${index * (barWidth + 4) + barWidth / 2} ${innerHeight + 14})`);
-      label.setAttribute('font-size', '10');
-      label.textContent = id;
-      group.appendChild(label);
-    });
-    svg.appendChild(group);
-  }
-
-  function resultUsable() {
-    return lastResult?.runMetadata?.valid === true && !lastResultStale;
-  }
-
-  function updateExportState() {
-    exportBtn.disabled = !resultUsable();
-  }
-
-  function renderSavedOrRunResult(result, stale = false) {
-    lastResult = result;
-    lastResultStale = stale;
-    renderResults(result);
-    renderChart(result);
-    if (stale) {
-      setReadiness('warn', 'Saved reliability result is stale', 'One-Line, Load List, or governed reliability inputs changed after the saved run.', 'Rerun before export or report use.');
-    } else if (result.runMetadata?.valid === true) {
-      setReadiness('ok', 'Complete governed result', `${result.analyzedCount} components and ${result.servicePoints?.length || 0} service points were evaluated.`, 'Result saved to this project.');
-    } else if (!result.ready) {
-      setReadiness('warn', 'Reliability inputs incomplete', `${result.analyzedCount} of ${result.eligibleCount} eligible components have MTBF/MTTR data.`, 'No reliability result was saved.');
-    } else {
-      setReadiness('warn', 'Source evidence incomplete', `${result.governedCount} of ${result.analyzedCount} component inputs have a source and source date.`, 'Complete the input basis before the result can be saved.');
-    }
-    updateExportState();
-  }
-
-  function runAnalysis() {
+  overrideArea.addEventListener('change', event => {
+    const input = event.target;
+    const name = partOf(input);
+    if (!name) return;
+    const { key } = PARTS[name];
+    const value = key === 'mtbf' ? mtbfFrom(input.value) : key === 'mttr' ? mttrFrom(input.value) : input.value.trim();
+    inputState.overrides[input.dataset.id] = { ...(inputState.overrides[input.dataset.id] || {}), [key]: value };
     persistInputs();
-    loadedComponents = getDiagramComponents();
-    if (!loadedComponents.length) {
-      showAlertModal('No Components', 'No components found in the One-Line. Create a one-line diagram first.');
-      return;
-    }
-    buildOverrideTable(loadedComponents);
-    const components = applyInputsToComponents(loadedComponents);
-    const result = runReliability(components, {
+    if (key === 'mtbf' || key === 'mttr') tagField(input);
+  });
+
+  /** One pair of numbers for each type, so that twenty breakers are typed once. */
+  function drawFillByType(eligible) {
+    const types = new Map();
+    eligible.forEach(component => {
+      const type = String(component.type || 'equipment');
+      const empty = mtbfFrom(current(component, 'mtbf')) === undefined || mttrFrom(current(component, 'mttr')) === undefined;
+      types.set(type, (types.get(type) || 0) + (empty ? 1 : 0));
+    });
+    const open = [...types].filter(([, empty]) => empty > 0);
+    field('fill-by-type').hidden = open.length === 0;
+    field('fill-by-type-rows').innerHTML = `<div class="table-scroll"><table class="study-table"><thead><tr><th scope="col">Type</th><th scope="col">Without data</th><th scope="col">Time between failures (h)</th><th scope="col">Time to repair (h)</th></tr></thead>
+      <tbody>${open.map(([type, empty]) => `<tr data-fill-type="${esc(type)}"><th scope="row">${esc(typeText(type))}</th><td>${countOf(empty, 'items')}</td>
+        <td><input type="number" class="fill-mtbf" min="1" step="1" aria-label="Time between failures of each ${esc(typeText(type))}"></td>
+        <td><input type="number" class="fill-mttr" min="0" step="0.1" aria-label="Time to repair of each ${esc(typeText(type))}"></td></tr>`).join('')}</tbody></table></div>`;
+  }
+
+  field('fill-by-type-btn').addEventListener('click', () => {
+    const rows = [...document.querySelectorAll('[data-fill-type]')];
+    const typedFor = new Map(rows.map(row => [row.dataset.fillType, { mtbf: mtbfFrom(row.querySelector('.fill-mtbf').value), mttr: mttrFrom(row.querySelector('.fill-mttr').value) }]));
+    eligibleComponents().forEach(component => {
+      const values = typedFor.get(String(component.type || 'equipment'));
+      if (!values) return;
+      const next = { ...(inputState.overrides[component.id] || {}) };
+      if (mtbfFrom(current(component, 'mtbf')) === undefined && values.mtbf !== undefined) next.mtbf = values.mtbf;
+      if (mttrFrom(current(component, 'mttr')) === undefined && values.mttr !== undefined) next.mttr = values.mttr;
+      inputState.overrides[component.id] = next;
+    });
+    persistInputs();
+    buildOverrideTable();
+  });
+
+  function applyInputsToComponents() {
+    return components.map(component => ({
+      ...component,
+      mtbf: inputState.overrides[component.id]?.mtbf ?? valueOn(component, 'mtbf'),
+      mttr: inputState.overrides[component.id]?.mttr ?? valueOn(component, 'mttr'),
+      reliabilitySource: inputState.overrides[component.id]?.source || PARTS['ov-source'].read(component) || inputState.defaultSource,
+      reliabilitySourceDate: inputState.overrides[component.id]?.sourceDate || PARTS['ov-source-date'].read(component) || inputState.defaultSourceDate,
+    }));
+  }
+
+  field('apply-source-btn').addEventListener('click', () => {
+    persistInputs();
+    eligibleComponents().forEach(component => {
+      const override = { ...(inputState.overrides[component.id] || {}) };
+      if (!override.source && !PARTS['ov-source'].read(component)) override.source = inputState.defaultSource;
+      if (!override.sourceDate && !PARTS['ov-source-date'].read(component)) override.sourceDate = inputState.defaultSourceDate;
+      inputState.overrides[component.id] = override;
+    });
+    persistInputs();
+    buildOverrideTable();
+  });
+  [sourceInput, sourceDateInput, notesInput].forEach(input => input.addEventListener('change', persistInputs));
+
+  // ---------------------------------------------------------------------------
+  // A supply typed on the page
+  // ---------------------------------------------------------------------------
+  let chain = [
+    { name: 'Utility', beside: false, mtbf: '', mttr: '' }, { name: 'Transformer', beside: false, mtbf: '', mttr: '' },
+    { name: 'Main breaker', beside: false, mtbf: '', mttr: '' }, { name: 'Switchboard', beside: false, mtbf: '', mttr: '' },
+  ];
+  let picture = null;
+  let typedShown = false;
+  const chainRows = () => [...document.querySelectorAll('#chain-rows tr')];
+  const typedLoad = () => ({ name: field('typed-load-name').value.trim() || 'The load', kw: numberFrom(field('typed-load-kw').value, value => value >= 0) ?? 0 });
+
+  function readChain() {
+    chain = chainRows().map((row, index) => ({
+      name: row.querySelector('.item-name').value.trim(), beside: index > 0 && row.querySelector('.item-beside').value === 'beside',
+      mtbf: row.querySelector('.item-mtbf').value, mttr: row.querySelector('.item-mttr').value,
+    }));
+    return chain;
+  }
+
+  function drawPicture() {
+    if (picture) { picture.redraw(); return; }
+    const host = field('chain-picture');
+    picture = drawAtWidth(host, width => { host.innerHTML = toMarkup(drawChain(chain, typedLoad(), { width })); }, { max: 520, usual: 420 });
+  }
+
+  function drawChainRows() {
+    field('chain-rows').innerHTML = chain.map((row, index) => `<tr>
+      <td><input type="text" class="item-name" value="${esc(row.name)}" maxlength="60" aria-label="Name of item ${index + 1}"></td>
+      <td>${index ? `<select class="item-beside" aria-label="How item ${index + 1} connects"><option value="line"${row.beside ? '' : ' selected'}>In line, after the one above</option><option value="beside"${row.beside ? ' selected' : ''}>Beside the one above, as its backup</option></select>` : 'The supply'}</td>
+      <td><input type="number" class="item-mtbf" min="0" step="any" value="${esc(row.mtbf)}" aria-label="Time between failures of item ${index + 1}, in hours"></td>
+      <td><input type="number" class="item-mttr" min="0" step="any" value="${esc(row.mttr)}" aria-label="Time to repair item ${index + 1}, in hours"></td>
+      <td>${chain.length > 1 ? `<button type="button" class="btn btn-sm remove-row-btn" data-remove-item="${index}" aria-label="Remove item ${index + 1}">Remove</button>` : ''}</td></tr>`).join('');
+    drawPicture();
+  }
+
+  field('reliability-typed').addEventListener('input', () => { readChain(); drawPicture(); followTyping(); });
+  field('reliability-typed').addEventListener('click', event => {
+    const remove = event.target.closest?.('[data-remove-item]');
+    if (!remove && !event.target.closest?.('#add-item-btn')) return;
+    readChain();
+    if (remove) chain.splice(Number(remove.dataset.removeItem), 1); else chain.push({ name: '', beside: false, mtbf: '', mttr: '' });
+    if (chain.length) chain[0].beside = false;
+    drawChainRows();
+    followTyping();
+    if (remove) field('add-item-btn').focus(); else chainRows().at(-1).querySelector('.item-name').focus();
+  });
+
+  // ---------------------------------------------------------------------------
+  // The run
+  // ---------------------------------------------------------------------------
+
+  /** Writes beside each box what is missing. @returns {number} how many */
+  function markMissing(rows) {
+    let missing = 0;
+    rows.forEach(([mtbf, mttr]) => {
+      if (mtbf && mtbfFrom(mtbf.value) === undefined) { showFieldMessage(mtbf, 'Enter hours above 0.'); missing += 1; }
+      if (mttr && mttrFrom(mttr.value) === undefined) { showFieldMessage(mttr, 'Enter hours, 0 or more.'); missing += 1; }
+    });
+    return missing;
+  }
+
+  function block(title, message) {
+    lastResult = null;
+    resultsDiv.innerHTML = '';
+    setReadiness('warn', title, message, saved ? 'The last saved result was kept. Reload the page to see it.' : '');
+    exportBtn.disabled = true;
+    form.querySelector('[aria-invalid="true"]')?.focus();
+  }
+
+  function runTyped() {
+    readChain();
+    const missing = markMissing(chainRows().map(row => [row.querySelector('.item-mtbf'), row.querySelector('.item-mttr')]));
+    if (!chain.length || missing) { block('Not run yet', chain.length ? `${countOf(missing, 'numbers')} ${missing === 1 ? 'is' : 'are'} missing. See the marked boxes.` : 'Add at least one item.'); return; }
+    showTyped();
+  }
+
+  function showTyped() {
+    const network = chainNetwork(chain.map((row, index) => ({ ...row, name: row.name || `Item ${index + 1}` })), typedLoad());
+    const result = runReliability(network.components, { loads: network.loads, inputSource: 'typed', inputDate: 'typed' });
+    showResult(result, { typed: true });
+    typedShown = true;
+  }
+
+  /** A typed answer follows what is typed, and goes away while a number is missing. */
+  function followTyping() {
+    if (!typedShown) return;
+    if (chain.every(row => mtbfFrom(row.mtbf) !== undefined && mttrFrom(row.mttr) !== undefined)) { showTyped(); return; }
+    resultsDiv.innerHTML = '';
+  }
+
+  function runProject() {
+    persistInputs();
+    components = getDiagramComponents();
+    buildOverrideTable();
+    if (!eligibleComponents().length) { block('No equipment on the One-Line', 'Draw it on the One-Line, or choose “A supply typed here”.'); return; }
+    const missing = markMissing([...overrideArea.querySelectorAll('tbody tr')].map(row => [row.querySelector('.ov-mtbf'), row.querySelector('.ov-mttr')]));
+    const result = runReliability(applyInputsToComponents(), {
       loads: getLoads(),
       inputSource: inputState.defaultSource,
       inputDate: inputState.defaultSourceDate,
       notes: inputState.notes,
     });
-    const governed = result.ready && result.sourceCoveragePct === 100;
+    if (missing || !result.ready) {
+      block('Not run yet', `${result.analyzedCount} of ${result.eligibleCount} items have both times. Enter the marked ones, or fill them by type. A missing item can’t be taken as one that never fails.`);
+      if (!field('fill-by-type').hidden) field('fill-by-type').open = true;
+      return;
+    }
+    const governed = result.sourceCoveragePct === 100;
     const coverage = {
       valid: governed,
-      status: governed ? 'valid' : (result.ready ? 'source-incomplete' : 'input-incomplete'),
+      status: governed ? 'valid' : 'source-incomplete',
       convergedCount: result.analyzedCount,
       totalCount: result.eligibleCount,
       coveragePct: result.coveragePct,
@@ -396,41 +369,78 @@ document.addEventListener('DOMContentLoaded', () => {
         {
           ready: governed,
           sourceFingerprint: currentSourceFingerprint(),
-          counts: {
-            components: result.eligibleCount,
-            servicePoints: result.servicePoints.length,
-            loads: getLoads().length,
-          },
+          counts: { components: result.eligibleCount, servicePoints: result.servicePoints.length, loads: getLoads().length },
         },
         coverage,
-        {
-          source: 'One-Line + Load List + governed MTBF/MTTR inputs',
-          method: result.method,
-        },
+        { source: 'One-Line + Load List + governed MTBF/MTTR inputs', method: result.method },
       ),
     };
+    const context = governed ? captureStudyRunContext('reliability', { inputs: completedResult.inputs, options: {} }) : null;
+    showResult(completedResult);
     if (governed) {
-      saveStudyResult('reliability', completedResult, captureStudyRunContext('reliability', { inputs: completedResult.inputs || {}, options: {} }));
+      const stored = saveShownStudy('reliability', completedResult, context);
+      setReadiness('ok', 'Complete', `${countOf(result.analyzedCount, 'items')} and ${countOf(result.servicePoints.length, 'loads')}, each item with a source and a date.`, stored ? describeWhereSaved() : '');
+    } else {
+      setReadiness('warn', 'Screening only, not saved', `${result.governedCount} of ${result.analyzedCount} items have a source and a date for their failure data.`, 'Give the rest one under “Where the failure data is from”, and run it again to save the result.');
+      field('reliability-basis').open = true;
     }
-    renderSavedOrRunResult(completedResult);
-    runBtn.textContent = 'Recheck & Analyse';
   }
 
-  function applyDefaultSource() {
-    persistInputs();
-    if (!loadedComponents.length) loadedComponents = getDiagramComponents();
-    eligibleComponents(loadedComponents).forEach(component => {
-      const override = { ...(inputState.overrides[component.id] || {}) };
-      if (!override.source) override.source = inputState.defaultSource;
-      if (!override.sourceDate) override.sourceDate = inputState.defaultSourceDate;
-      inputState.overrides[component.id] = override;
-    });
-    persistInputs();
-    buildOverrideTable(loadedComponents);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    clearFieldMessages(form);
+    if (isTyped()) runTyped(); else runProject();
+  });
+
+  const resultUsable = () => lastResult?.runMetadata?.valid === true && !lastResultStale;
+
+  // ---------------------------------------------------------------------------
+  // The result
+  // ---------------------------------------------------------------------------
+
+  /** @param {any} result a new one, or a saved one of any age @param {{ typed?: boolean, stale?: { headline: string, why: string } | null }} [how] */
+  function showResult(result, { typed = false, stale = null } = {}) {
+    lastResult = result;
+    lastResultStale = Boolean(stale);
+    let answer = describeStudyAnswer('reliability', result, { nameOf });
+    if (stale) answer = outdatedAnswer(answer, { savedAt: result.generatedAt || '', reason: stale.why });
+    const causes = causeBars(result, nameOf);
+    const loads = loadBars(result);
+    const impacts = [...(result.n1Impacts || []), ...(result.n2Impacts || [])];
+    const all = outageCauses(result, nameOf);
+    resultsDiv.innerHTML = `<h2>Results</h2><div id="reliability-answer"></div>
+      ${typed ? `<p class="field-hint">${TYPED_NOTE}</p>` : ''}
+      ${result.warnings?.length ? `<div class="result-card result-warn"><strong>Notes from the run</strong><ul>${result.warnings.map(warning => `<li>${esc(warning)}</li>`).join('')}</ul></div>` : ''}
+      ${causes ? `<h3>Which failure costs the most hours</h3><p class="field-hint">Each bar is the part of the average outage that this failure causes in a year. Two names mean that both have to be out at once.</p>${causes}` : ''}
+      ${loads ? `<h3>Which load is without power the longest</h3>${loads}` : ''}
+      <details class="study-more"><summary>All numbers</summary>
+        <h3>Loads</h3>
+        <div class="table-scroll"><table class="data-table" aria-label="Reliability service points">
+          <thead><tr><th scope="col">Load</th><th scope="col">Fed at</th><th scope="col">kW</th><th scope="col">Priority</th><th scope="col">Availability</th><th scope="col">Hours out a year</th><th scope="col">kWh a year not supplied</th></tr></thead>
+          <tbody>${(result.servicePoints || []).map(point => `<tr><th scope="row">${esc(point.label)}</th><td>${esc(typed ? 'End of the supply' : nameOf(point.nodeId))}</td><td>${formatNumber(point.kw, 1)}</td><td>${point.critical ? 'Critical' : 'Normal'}</td>
+            <td>${formatPercent(point.availability)}</td><td>${formatNumber(point.expectedOutageHours, 2)}</td><td>${formatNumber(point.eensKwh, 1)}</td></tr>`).join('') || '<tr><td colspan="7">No load is connected to a supply.</td></tr>'}</tbody>
+        </table></div>
+        <h3>Failures that cut off a load</h3>
+        <div class="table-scroll"><table class="data-table" aria-label="Reliability cut-set impacts">
+          <thead><tr><th scope="col">What fails</th><th scope="col">Loads cut off</th><th scope="col">Part of the average outage</th><th scope="col">Share of the time</th></tr></thead>
+          <tbody>${all.map(cause => `<tr><th scope="row">${esc(cause.name)}</th><td>${cause.loads.map(esc).join(', ')}</td><td>${hoursText(cause.hours)}</td>
+            <td>${formatNumber((impacts.find(impact => impact.failed === cause.ids)?.probability ?? 0) * 100, 6)}%</td></tr>`).join('') || '<tr><td colspan="4">No failure of one or two items cuts off a load.</td></tr>'}</tbody>
+        </table></div>
+        <h3>Equipment</h3>
+        <div class="table-scroll"><table class="data-table" aria-label="Component reliability metrics">
+          <thead><tr><th scope="col">Item</th><th scope="col">Between failures (h)</th><th scope="col">To repair (h)</th><th scope="col">Availability</th><th scope="col">Hours down a year</th>${typed ? '' : '<th scope="col">Source</th><th scope="col">Date</th>'}</tr></thead>
+          <tbody>${Object.entries(result.componentStats || {}).map(([id, stat]) => `<tr><th scope="row">${esc(stat.label || nameOf(id))}</th><td>${formatNumber(stat.mtbf, 0)}</td><td>${formatNumber(stat.mttr, 1)}</td><td>${formatPercent(stat.availability)}</td><td>${formatNumber(stat.downtime, 2)}</td>
+            ${typed ? '' : `<td>${esc(stat.source || 'Not given')}</td><td>${esc(stat.sourceDate || 'Not given')}</td>`}</tr>`).join('')}</tbody>
+        </table></div>
+      </details>`;
+    renderAnswer(field('reliability-answer'), answer);
+    if (typed) setReadiness('', '', '');
+    exportBtn.disabled = typed || !resultUsable();
   }
 
-  function exportResult() {
+  exportBtn.addEventListener('click', () => {
     if (!resultUsable()) return;
+    const names = ids => ids.map(id => lastResult.componentStats?.[id]?.label || nameOf(id)).join(' + ');
     const rows = [
       ['summary', 'System availability (%)', (lastResult.systemAvailability * 100).toFixed(6), '', '', ''],
       ['summary', 'Service availability (%)', (lastResult.serviceAvailability * 100).toFixed(6), '', '', ''],
@@ -442,7 +452,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'service-point', point.label, point.kw, point.availability, point.expectedOutageHours, point.eensKwh,
       ]),
       ...[...lastResult.n1Impacts, ...lastResult.n2Impacts].map(impact => [
-        `N-${impact.failed.length}`, impact.failed.join(' + '), impact.impactedKw, impact.probability, impact.impacted.join('; '), '',
+        `N-${impact.failed.length}`, names(impact.failed), impact.impactedKw, impact.probability, impact.impacted.join('; '), '',
       ]),
       ...studyLifecycleMetadataRows(lastResult, { assessment: getStudyAssessments().reliability })
         .map(([key, value]) => ['Lifecycle', key, value, '', '', '']),
@@ -452,18 +462,40 @@ document.addEventListener('DOMContentLoaded', () => {
       rows,
       'reliability-analysis.csv',
     );
+  });
+
+  // ---------------------------------------------------------------------------
+  // The first view
+  // ---------------------------------------------------------------------------
+  function showSource() {
+    field('reliability-project').hidden = isTyped();
+    field('reliability-basis').hidden = isTyped();
+    field('reliability-typed').hidden = !isTyped();
+    if (isTyped()) drawChainRows();
+  }
+  function showSaved() {
+    if (!saved?.componentStats) { setReadiness('', '', ''); return; }
+    // The values typed here are kept apart from the project, so they are compared too.
+    const typedAgain = saved.inputs && fingerprintStudySource(normalizeInputs(saved.inputs)) !== fingerprintStudySource(inputState);
+    const assessment = getStudyAssessments().reliability;
+    const stale = isStudyResultStale(saved, currentSourceFingerprint(), assessment);
+    showResult(saved, { stale: stale ? staleResultWords(assessment)
+      : typedAgain ? { headline: 'Out of date', why: 'A failure rate, repair time or source on this page changed after the run.' } : null });
   }
 
-  [sourceInput, sourceDateInput, notesInput].forEach(input => input.addEventListener('change', persistInputs));
-  applySourceBtn.addEventListener('click', applyDefaultSource);
-  runBtn.addEventListener('click', runAnalysis);
-  exportBtn.addEventListener('click', exportResult);
+  form.addEventListener('change', event => {
+    if (event.target.name !== 'reliability-from') return;
+    showSource();
+    typedShown = false;
+    resultsDiv.innerHTML = '';
+    setReadiness('', '', '');
+    exportBtn.disabled = true;
+    if (!isTyped()) showSaved();
+  });
 
-  loadedComponents = getDiagramComponents();
-  if (loadedComponents.length) buildOverrideTable(loadedComponents);
-  if (saved?.componentStats) {
-    renderSavedOrRunResult(saved, isStudyResultStale(saved, currentSourceFingerprint()));
-  } else {
-    setReadiness('info', 'Ready to load project data', 'Complete MTBF/MTTR values and source evidence, then run the reliability study.');
-  }
+  // With nothing drawn and no project open, a typed supply is what this page can do.
+  if (!components.length && !hasNamedProjectContext()) field('reliability-from-typed').checked = true;
+  buildOverrideTable();
+  showSource();
+  if (!isTyped()) showSaved();
 });

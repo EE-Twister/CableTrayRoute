@@ -9,6 +9,7 @@ import { initReviewDraftBanner } from "./src/design-synthesis/reviewDraftBanner.
 import { renderProjectDisplayName } from "./src/components/navigation.js";
 import "./src/components/commandPalette.js";
 import "./units.js";
+import { announceUnits, initUnitLayer } from "./src/units/unitLayer.mjs";
 import {
   createProjectFromSnapshot,
   exportProject,
@@ -25,6 +26,8 @@ import {
   getLifecyclePackages,
   getReportSnapshots,
   getProjectMeta,
+  scratch,
+  getSiteData,
   getDesignBasis,
   getItem,
   removeItem,
@@ -34,14 +37,18 @@ import { getPageStudyOutputKey } from "./src/pageContractReadiness.js";
 import { initStudyLifecycle } from "./src/components/studyLifecycle.js";
 import { pageFileName } from "./src/utils/pageName.js";
 import { initUnsavedResultLine } from "./src/components/unsavedResultLine.js";
+import { initWorkspaceLine } from "./src/components/workspaceLine.js";
+import { initStudyCasePicker } from "./src/components/studyCasePicker.js";
 import { confirmProjectImport } from "./src/projectImport.js";
 import { captureProjectTransactionSnapshot, restoreProjectTransactionSnapshot, whenProjectStorageSettled } from "./projectStorage.js";
 import { normalizeProjectMeta } from "./analysis/projectIntegration.mjs";
+import { pageSiteBindings } from "./src/siteFieldMap.mjs";
 import { applyLinkedValue, attachProjectSourceBadge } from "./src/components/projectInputBinding.js";
 import {
   workflowOrder as PROJECT_WORKFLOW_STEPS,
   getWorkflowStepForPage,
   getStepStatus,
+  renderWorkflowCards,
   getCableReadiness,
   countOneLineComponents,
   getWorkflowPageModeContext
@@ -68,6 +75,7 @@ import {
   writeAppSetting
 } from "./projectStorage.js";
 import { openModal, showAlertModal } from "./src/components/modal.js";
+import { initHelpModal } from "./src/components/siteHelp.js";
 import { createDomWriteBatcher, createElementCache, createHandlerProfiler } from "./src/utils/domLifecycle.js";
 import { initCollaboration, stopCollaboration } from "./src/collabManager.js";
 import {
@@ -82,6 +90,7 @@ import {
   homeCableSize,
   homeCableTag,
   homeCableTo,
+  homeDesignRuleState,
   homeDesignRuleText,
   pluralHome,
   stripWorkflowNumber
@@ -534,6 +543,7 @@ function enhanceSettingsMenu(settingsMenu){
     document.getElementById('run-self-check-btn'),
     document.getElementById('refresh-library-btn'),
     document.getElementById('generate-report-btn'),
+    document.getElementById('generate-report-docx-btn'),
     document.getElementById('open-report-builder-btn'),
     document.getElementById('print-labels-btn')
   ];
@@ -901,7 +911,10 @@ async function loadProjectFromHash(){
       if(!name||openProject(name)) return;
       // Not saved here: the address names the project that is open instead.
       const heldName=getProjectState()?.name;
-      if(heldName&&heldName!==name&&!getProjectNameFromOtherTab()) setProjectInAddress(heldName);
+      if(getProjectNameFromOtherTab()) return;
+      if(heldName&&heldName!==name) setProjectInAddress(heldName);
+      // Work typed with no project open is not taken for the project of an old address.
+      else if(!heldName&&scratch.describe()){ window.currentProjectId='default'; setProjectInAddress(''); }
     }catch(e){console.error('hash load failed',e);}
   }
 }
@@ -1042,18 +1055,23 @@ function renderHomeCablePreview(cables){
 function renderHomeReadiness(summary){
   const list=document.getElementById('home-readiness-list');
   if(!list) return;
+  const {total:cableTotal,scheduleReady}=summary.cableReadiness;
+  const rules=summary.workflowDiagnostics.designRules;
+  // Each row's mark: done (tick), review (exclamation mark) or open (empty ring).
+  const has=count=>count?'done':'open';
   const items=[
-    ['Equipment basis',summary.equipment.length?pluralHome(summary.equipment.length,'item'):'Not started'],
-    ['Load relationships',summary.loads.length?pluralHome(summary.loads.length,'load'):'Not started'],
-    ['Schedule reconcile',summary.reconcilePending?'Pending':'Manual'],
-    ['Cable schedule',summary.cableReadiness.total?`${summary.cableReadiness.scheduleReady}/${summary.cableReadiness.total} ready`:'Not started'],
-    ['Raceway model',summary.raceways?pluralHome(summary.raceways,'raceway','raceways'):'Not started'],
-    ['Design rule check',homeDesignRuleText(summary.workflowDiagnostics.designRules)],
-    ['Reports',summary.reportCount?pluralHome(summary.reportCount,'deliverable'):'Pending']
+    ['Equipment basis',summary.equipment.length?pluralHome(summary.equipment.length,'item'):'Not started',has(summary.equipment.length)],
+    ['Load relationships',summary.loads.length?pluralHome(summary.loads.length,'load'):'Not started',has(summary.loads.length)],
+    ['One-Line changes to review',summary.reconcilePending?'Waiting for you':'None',summary.reconcilePending?'review':'open'],
+    ['Cable schedule',cableTotal?`${scheduleReady}/${cableTotal} ready`:'Not started',cableTotal&&scheduleReady<cableTotal?'review':has(cableTotal)],
+    ['Raceway model',summary.raceways?pluralHome(summary.raceways,'raceway','raceways'):'Not started',has(summary.raceways)],
+    ['Design rule check',homeDesignRuleText(rules),homeDesignRuleState(rules)],
+    ['Reports',summary.reportCount?pluralHome(summary.reportCount,'deliverable'):'None yet',has(summary.reportCount)]
   ];
   list.replaceChildren();
-  items.forEach(([label,value])=>{
+  items.forEach(([label,value,state])=>{
     const item=document.createElement('li');
+    item.className=`is-${state}`;
     const labelEl=document.createElement('span');
     labelEl.textContent=label;
     const valueEl=document.createElement('strong');
@@ -1123,6 +1141,8 @@ function renderHomepageCommandCenter(){
   if(deliverableMeter) deliverableMeter.style.width=`${deliverablePct}%`;
 
   renderHomeReadiness(summary);
+  const statusByKey=new Map(summary.stepStatuses.map(step=>[step.key,step.status]));
+  renderWorkflowCards(key=>statusByKey.get(key));
 }
 
 function initHomepageCommandCenter(){
@@ -1297,7 +1317,8 @@ function initSettings(){
         return;
       }
       try{
-        const updated=manager.renameProject(next);
+        // The project tools may still be loading (src/components/navigation.js).
+        const updated=await manager.renameProject(next);
         const resolved=(updated||next).trim();
         if(resolved!==nameInput.value) nameInput.value=resolved;
         nameInput.dataset.originalName=resolved;
@@ -1317,10 +1338,8 @@ function initSettings(){
     };
     nameInput.addEventListener('input',e=>{
       try{
-        const proj=getProjectState();
-        proj.name=e.target.value;
-        setProjectState(proj);
-        save(proj,{flush:true,reason:'name-input'});
+        // Shown as it is typed. Stored when it is done: a half-typed name can be another project's.
+        save({...getProjectState(),name:e.target.value},{flush:true,reason:'name-input'});
       }catch(e){ console.warn('Could not save project name during input:', e); }
     });
     nameInput.addEventListener('change',()=>{commitProjectNameChange().catch(console.error);});
@@ -1385,18 +1404,17 @@ function initSettings(){
       });
     });
 
-    const reportBtn=document.createElement('button');
-    reportBtn.id='generate-report-btn';
-    reportBtn.innerHTML='<img src="icons/toolbar/dimension.svg" alt="" aria-hidden="true" class="control-icon"><span>Generate Technical Report</span>';
-    settingsMenu.appendChild(reportBtn);
-    reportBtn.addEventListener('click',async()=>{
-      const useDocx=confirm('Generate DOCX? Cancel for PDF');
-      await runOperationWithStatus(operationStatusHost,{
-        pendingText:`Generating technical report (${useDocx?'DOCX':'PDF'})…`,
+    [['generate-report-btn','pdf','PDF'],['generate-report-docx-btn','docx','DOCX']].forEach(([id,format,name])=>{
+      const reportBtn=document.createElement('button');
+      reportBtn.id=id;
+      reportBtn.innerHTML=`<img src="icons/toolbar/export.svg" alt="" aria-hidden="true" class="control-icon"><span>Technical Report (${name})</span>`;
+      settingsMenu.appendChild(reportBtn);
+      reportBtn.addEventListener('click',()=>runOperationWithStatus(operationStatusHost,{
+        pendingText:`Generating technical report (${name})…`,
         successText:'Technical report generated.',
         errorText:'Technical report generation failed',
-        operation:()=>generateTechnicalReport(useDocx?'docx':'pdf')
-      });
+        operation:()=>generateTechnicalReport(format)
+      }).catch(err=>console.error('Technical report failed',err)));
     });
 
     // Report exports live in the Report Builder. The menu used to download a
@@ -1410,27 +1428,12 @@ function initSettings(){
       window.location.href='projectreport.html';
     });
 
+    // Labels need the results of an arc flash study; the One-Line prints them after one.
     const printLabelsBtn=document.createElement('button');
     printLabelsBtn.id='print-labels-btn';
-    printLabelsBtn.innerHTML='<img src="icons/annotation.svg" alt="" aria-hidden="true" class="control-icon"><span>Print Labels</span>';
+    printLabelsBtn.innerHTML='<img src="icons/annotation.svg" alt="" aria-hidden="true" class="control-icon"><span>Arc Flash Labels</span>';
     settingsMenu.appendChild(printLabelsBtn);
-    printLabelsBtn.addEventListener('click',async()=>{
-      await runOperationWithStatus(operationStatusHost,{
-        pendingText:'Preparing printable labels…',
-        successText:'Labels ready for printing.',
-        errorText:'Label preparation failed',
-        operation:async()=>{
-          const { generateArcFlashLabel } = await import('./reports/labels.mjs');
-          const svg=generateArcFlashLabel({equipment:'Demo',incidentEnergy:'--',boundary:'--'});
-          const win=window.open('');
-          if(win){
-            win.document.write(svg);
-            win.document.close();
-            win.print();
-          }
-        }
-      });
-    });
+    printLabelsBtn.addEventListener('click',()=>{ window.location.href='oneline.html'; });
     enhanceSettingsMenu(settingsMenu);
   }
   const unitSelect=document.getElementById('unit-select');
@@ -1444,9 +1447,11 @@ function initSettings(){
         setProjectState(proj);
       }catch(e){ console.warn('Could not save unit setting:', e); }
       applyUnitLabels();
+      announceUnits();
     });
   }
   applyUnitLabels();
+  initUnitLayer();
   save(null,{flush:true,reason:'settings-init'});
 }
 
@@ -1581,72 +1586,6 @@ function initCompactMode(){
       }catch(e){ console.warn('Could not parse ctrSession storage event:', e); }
     }
   }));
-}
-
-function initHelpModal(btnId='help-btn',modalId='help-modal',closeId){
-  const btn=document.getElementById(btnId);
-  const modal=document.getElementById(modalId);
-  const closeBtn=closeId?document.getElementById(closeId):(modal?modal.querySelector('.close-btn'):null);
-  if(!btn||!modal||!closeBtn) return;
-  if(!claimSharedShellFeature(`help:${btnId}:${modalId}:${closeId||''}`)) return;
-  if(btn&&modal&&closeBtn){
-    modal.setAttribute('role','dialog');
-    modal.setAttribute('aria-modal','true');
-    modal.setAttribute('aria-hidden','true');
-    const content=modal.querySelector('.modal-content') || closeBtn.parentElement || modal;
-    const defaults=Array.from(content.children);
-    if(btnId==='help-btn'&&!content.querySelector('#help-reopen-onboarding-btn')){
-      const onboardingBtn=document.createElement('button');
-      onboardingBtn.type='button';
-      onboardingBtn.id='help-reopen-onboarding-btn';
-      onboardingBtn.innerHTML='<img src="icons/oneline.svg" alt="" aria-hidden="true" class="control-icon"><span>Reopen Onboarding</span>';
-      content.appendChild(onboardingBtn);
-      onboardingBtn.addEventListener('click',()=>{
-        close();
-        runOnboardingFlow({force:true,source:'help'}).catch(err=>console.error('Help onboarding reopen failed',err));
-      });
-    }
-    let iframe=null;
-
-    const handleKey=e=>{
-      if(e.key==='Escape')close();
-      else trapFocus(e,modal);
-    };
-
-    const open=()=>{
-      modal.style.display='flex';
-      modal.setAttribute('aria-hidden','false');
-      btn.setAttribute('aria-expanded','true');
-      document.addEventListener('keydown',handleKey);
-      const focusables=modal.querySelectorAll(FOCUSABLE);
-      if(focusables.length)focusables[0].focus();
-    };
-    const close=()=>{
-      modal.style.display='none';
-      modal.setAttribute('aria-hidden','true');
-      btn.setAttribute('aria-expanded','false');
-      document.removeEventListener('keydown',handleKey);
-      btn.focus();
-      if(iframe){iframe.style.display='none';iframe.src='';}
-      defaults.forEach(el=>{if(el!==closeBtn)el.style.display='';});
-    };
-    globalThis.showHelpDoc=url=>{
-      if(!iframe){
-        iframe=document.createElement('iframe');
-        iframe.id='help-iframe';
-        iframe.style.width='var(--size-full)';
-        iframe.style.height='var(--size-help-modal-height)';
-        content.appendChild(iframe);
-      }
-      defaults.forEach(el=>{if(el!==closeBtn)el.style.display='none';});
-      iframe.style.display='block';
-      iframe.src=url;
-      open();
-    };
-    btn.addEventListener('click',open);
-    closeBtn.addEventListener('click',close);
-    modal.addEventListener('click',e=>{if(e.target===modal)close();});
-  }
 }
 
 function initNavToggle(){
@@ -2099,6 +2038,8 @@ globalThis.document?.addEventListener('DOMContentLoaded',initActiveSampleWorkflo
 
 globalThis.document?.addEventListener('DOMContentLoaded', initStudyLifecycle);
 globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimSharedShellFeature('unsaved-result-line')) initUnsavedResultLine(); });
+globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimSharedShellFeature('workspace-line')) initWorkspaceLine(); });
+globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimSharedShellFeature('study-cases')) initStudyCasePicker(); });
 
 function initCommonProjectFieldBindings(){
   if(typeof document==='undefined') return;
@@ -2109,19 +2050,11 @@ function initCommonProjectFieldBindings(){
   const state=getProjectState();
   const meta=normalizeProjectMeta(getProjectMeta(),state?.name||'');
   const basis=getDesignBasis()||{};
-  // normalizeProjectMeta falls back to the 40 C hot design ambient when no minimum is
-  // set. That is the wrong value for freeze protection, so only link a minimum the
-  // project actually specified.
-  const rawMeta=getProjectMeta()||{};
-  const minAmbient=Number.isFinite(Number(rawMeta.minAmbientTempC))&&rawMeta.minAmbientTempC!==''?meta.minAmbientTempC:null;
-  const maxAmbient=meta.maxAmbientTempC;
-  const ambientValue=pageName==='heattracesizing.html'?minAmbient:maxAmbient;
   const bindings=[
     {ids:['sub-project-name','project-label','project-name'],value:meta.name,sourcePath:'projectMeta.name',label:'Project metadata'},
     {ids:['system-label'],value:meta.site||meta.name,sourcePath:meta.site?'projectMeta.site':'projectMeta.name',label:'Project metadata'},
-    {ids:['altitude-ft'],value:meta.altitudeFt,sourcePath:'projectMeta.altitudeFt',label:'Site altitude'},
-    {ids:['altitude-m'],value:Number((meta.altitudeFt*0.3048).toFixed(1)),sourcePath:'projectMeta.altitudeFt',label:'Site altitude'},
-    {ids:['feeder-ambient','motor-ambient','ambient-c','ambient-temp-c','ambientTemp','ct-ambient-air'],value:ambientValue,sourcePath:pageName==='heattracesizing.html'?'projectMeta.minAmbientTempC':'projectMeta.maxAmbientTempC',label:pageName==='heattracesizing.html'?'Minimum ambient':'Maximum ambient'},
+    // Only site values someone entered. A blank one leaves the page's own starting value, unmarked.
+    ...pageSiteBindings(pageName,getSiteData()),
     {ids:['jurisdiction'],value:basis.codeBasis?.jurisdiction,sourcePath:'designBasis.codeBasis.jurisdiction',label:'Design Basis'},
     {ids:['ahj'],value:basis.codeBasis?.ahj,sourcePath:'designBasis.codeBasis.ahj',label:'Design Basis'},
   ];
@@ -2185,23 +2118,6 @@ function flattenDuctbankConduits({ductbanks:nested,conduits}){
 
  globalThis.document?.addEventListener('DOMContentLoaded',initTableNav);
 
-function initTableScrollIndicators(){
-  if(typeof document==='undefined') return;
-  const update=(el)=>{
-    el.classList.toggle('has-overflow', el.scrollWidth > el.clientWidth + 4);
-  };
-  const els=document.querySelectorAll('.table-scroll-x');
-  if(!els.length) return;
-  const ro=typeof ResizeObserver!=='undefined'
-    ? new ResizeObserver(entries=>entries.forEach(e=>update(e.target)))
-    : null;
-  els.forEach(el=>{
-    update(el);
-    el.addEventListener('scroll',()=>update(el),{passive:true});
-    ro?.observe(el);
-  });
-}
-globalThis.document?.addEventListener('DOMContentLoaded',initTableScrollIndicators);
 globalThis.document?.addEventListener('DOMContentLoaded',applyPageVisualIdentity);
 
 function downloadProjectAsBlob(precomputedJson){
@@ -2606,7 +2522,7 @@ function initSharedShell(){
   initSettings();
   initDarkMode();
   initCompactMode();
-  initHelpModal('help-btn','help-modal','close-help-btn');
+  initHelpModal();
   initNavToggle();
   initReviewDraftBanner({readDraft:()=>getItem('designSynthesisReviewDraft',null),subscribe:onProjectChange});
 }

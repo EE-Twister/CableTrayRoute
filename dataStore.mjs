@@ -35,13 +35,18 @@ import {
   withUnsavedProvenance,
   withUnsavedStudies
 } from './src/unsavedStudies.mjs';
+import { endQuickCalculation, hold, holdsWrites, listHeld, mergeHeld, readHeld, withStoredProject } from './src/quickCalculation.mjs';
+import { createScratchStore } from './src/scratchStore.mjs';
+import { giveStudiesTo } from './src/studyIdentity.mjs';
 import { isProjectSettingKey, sanitizeProjectSettings } from './src/projectSettingKeys.js';
+import { assertShownCaseIsActive, casesAfterRun, heldCaseProvenance } from './src/studyCases.mjs';
 import {
   createImportableProjectSnapshot,
   isVersionedProjectSnapshot,
   prepareProjectSnapshotForSave
 } from './src/projectSnapshot.js';
 import { buildOneLineProjectView, hashProjectInputs, normalizeOneLineReferences, normalizeProjectEntities } from './analysis/projectIntegration.mjs';
+import { editSiteData, projectMetaWithSite, resolveSiteData, siteDataForFingerprint } from './analysis/siteData.mjs';
 import { normalizeStudyResultsArcFlashUnits } from './analysis/arcFlashResultUnits.mjs';
 import { normalizeCableOperatingVoltage } from './analysis/cableOperatingVoltage.mjs';
 import { validateAndNormalizeCanonicalProject } from './src/canonicalProject.mjs';
@@ -56,16 +61,18 @@ import {
   formatProjectSchemaErrors,
   upgradeProjectImport
 } from './src/projectSchema.js';
+import { updateRecordStore } from './analysis/studyInputRecord.mjs';
+import { createRunSource } from './src/studyRunSource.mjs';
 import {
-  assessStudyResult,
+  assessStudyRun,
   buildStudyProvenance,
   captureStudyRunContext as captureLifecycleRunContext,
   fingerprintStudyValue,
   isFailedRunOverSavedResult,
+  listRunDifferences,
   selectStudySettings,
   getStudyDependencies,
   getStudyDefinition,
-  normalizeStudySourceSnapshot,
   STUDY_LIFECYCLE_SCHEMA_VERSION
 } from './analysis/studyLifecycle.mjs';
 import {
@@ -84,6 +91,7 @@ import {
   setProjectKey,
   setCurrentScenarioNameState,
   isValidScenarioName,
+  readScenarioTexts,
   readScenarioValue,
   refreshScenarioCacheFromStorageEvent,
   writeScenarioValue,
@@ -193,20 +201,7 @@ function getScenarioStudyLifecycleContext(scenario, snapshot) {
   Object.keys(studies).forEach(studyKey => getStudyDefinition(studyKey).settings.forEach(key => settingKeys.add(key)));
   Object.keys(studyProvenance).forEach(studyKey => getStudyDefinition(studyKey).settings.forEach(key => settingKeys.add(key)));
   const settings = Object.fromEntries([...settingKeys].sort().map(key => [key, read(key, null, scenario)]));
-  const sourceSnapshot = normalizeStudySourceSnapshot({
-    projectMeta,
-    designBasis: snapshot.designBasis,
-    equipment: snapshot.equipment,
-    loads: snapshot.loads,
-    cables: snapshot.cables,
-    trays: snapshot.trays,
-    conduits: snapshot.conduits,
-    ductbanks: snapshot.ductbanks,
-    panels: snapshot.panels,
-    oneLine: snapshot.oneLine,
-    settings,
-    scenario,
-  });
+  const recordStore = read(EXTRA_KEYS.studyInputRecords, null, scenario);
   const projectIdentity = {
     projectId: projectMeta.id || projectMeta.projectId || null,
     projectName: projectMeta.name || projectMeta.projectName || null,
@@ -241,7 +236,7 @@ function getScenarioStudyLifecycleContext(scenario, snapshot) {
       inputs: saved.inputsSnapshot === undefined ? null : saved.inputsSnapshot,
       options: saved.optionsSnapshot === undefined ? null : saved.optionsSnapshot,
       settings: studySettings,
-      projectSnapshot: { ...sourceSnapshot, settings: studySettings },
+      ...runSource(scenario, studySettings),
       dependencies: dependencySnapshots(studyKey),
       projectIdentity,
       scenario,
@@ -249,12 +244,13 @@ function getScenarioStudyLifecycleContext(scenario, snapshot) {
       calculationRevision: definition.calculationRevision,
     });
     currentContexts[studyKey] = context;
-    const assessment = assessStudyResult(
+    const assessment = assessStudyRun(
       studyKey,
       studies[studyKey],
       saved,
       context,
       dependencyAssessments,
+      recordStore,
     );
     assessments[studyKey] = assessment;
     dependencyAssessments[studyKey] = assessment;
@@ -271,7 +267,6 @@ function getScenarioStudyLifecycleContext(scenario, snapshot) {
     projectMeta,
     projectIdentity,
     settings,
-    sourceSnapshot,
     currentContexts,
     currentStudyContexts: currentContexts,
     assessments,
@@ -319,6 +314,8 @@ const EXTRA_KEYS = {
   drcAcceptedFindings: 'drcAcceptedFindings',
   studyApprovals: 'studyApprovals',
   studyProvenance: 'studyProvenance',
+  studyInputRecords: 'studyInputRecords',
+  studyCases: 'studyCases',
   cathodicProtectionDraft: 'cathodicProtectionDraft',
   reportSnapshots: 'reportSnapshots',
   lifecyclePackages: 'lifecyclePackages',
@@ -328,6 +325,7 @@ const EXTRA_KEYS = {
   fieldObservationQueue: 'fieldObservationQueue',
   procurementRegister: 'procurementRegister',
   projectMeta: 'projectMeta',
+  siteData: 'siteData',
   designBasis: 'designBasis',
   designGateApprovals: 'designGateApprovals',
   coachAuditTrail: 'coachAuditTrail',
@@ -349,9 +347,9 @@ const PROJECT_INPUT_KEYS = new Set([
   KEYS.ductbanks,
   KEYS.oneLine,
   EXTRA_KEYS.projectMeta,
+  EXTRA_KEYS.siteData,
   EXTRA_KEYS.designBasis,
 ]);
-const NAMED_PROJECT_WRITE_KEYS = new Set([...PROJECT_INPUT_KEYS, KEYS.studies]);
 const ONE_LINE_VIEW_INPUT_KEYS = new Set([
   KEYS.equipment,
   KEYS.loads,
@@ -464,15 +462,21 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 }
 
 function read(key, fallback, scenario = getCurrentScenarioNameState()) {
+  const held = readHeld(scenario, key);
+  if (held) return held.value === undefined ? fallback : held.value;
   const stored = readScenarioValue(key, fallback, scenario);
   return isCompactSynthesisKey(key) ? unpackDeviceEvidence(stored) : stored;
 }
 
-export function hasNamedProjectContext() {
+/** Outside an ordinary browser page (Node, jsdom, the ?e2e test pages) the working copy counts as a project. */
+function countsAsProject() {
   if (typeof window === 'undefined') return true;
   if (!window.location?.href || /jsdom/i.test(window.navigator?.userAgent || '')) return true;
-  const params = new URLSearchParams(window.location?.search || '');
-  if (params.has('e2e')) return true;
+  return new URLSearchParams(window.location?.search || '').has('e2e');
+}
+
+export function hasNamedProjectContext() {
+  if (countsAsProject()) return true;
   let storedProjectName = '';
   try {
     storedProjectName = getProjectState()?.name || '';
@@ -486,15 +490,25 @@ export function hasNamedProjectContext() {
   return Boolean(projectId);
 }
 
+/** Drop what was worked out from a value that has changed. */
+function forgetDerived(key, scenario) {
+  if (PROJECT_INPUT_KEYS.has(key)) projectInputFingerprintCache = null;
+  if (ONE_LINE_VIEW_INPUT_KEYS.has(key)) oneLineProjectViewCache.delete(scenario);
+}
+
+/** In a quick calculation the page keeps the value to itself (src/quickCalculation.mjs). */
+function holdValue(key, value, scenario) {
+  const stored = withStoredProject(() => read(key, undefined, scenario));
+  if (!hold(scenario, key, value, stored)) return false;
+  forgetDerived(key, scenario);
+  emit(key, value ?? null);
+  return true;
+}
+
 function write(key, value, scenario = getCurrentScenarioNameState(), options = {}) {
   try {
-    if (NAMED_PROJECT_WRITE_KEYS.has(key) && options.allowUnnamedProject !== true && !hasNamedProjectContext()) {
-      if (typeof document !== 'undefined' && options.askForProject !== false) {
-        document.dispatchEvent(new CustomEvent('ctr:project-required', { detail: { key } }));
-      }
-      return false;
-    }
     const visible = isCompactSynthesisKey(key) ? unpackDeviceEvidence(value) : value;
+    if (holdsWrites(key)) return holdValue(key, visible, scenario);
     if (isCompactSynthesisKey(key)) {
       const current = unpackDeviceEvidence(readScenarioValue(key, null, scenario));
       if (isDeviceEvidenceEnvelope(visible) || isDeviceEvidenceEnvelope(current)) {
@@ -504,8 +518,7 @@ function write(key, value, scenario = getCurrentScenarioNameState(), options = {
     const stored = isCompactSynthesisKey(key) ? packDeviceEvidence(visible) : visible;
     const changed = writeScenarioValue(key, stored, scenario, options);
     if (!changed) return false;
-    if (PROJECT_INPUT_KEYS.has(key)) projectInputFingerprintCache = null;
-    if (ONE_LINE_VIEW_INPUT_KEYS.has(key)) oneLineProjectViewCache.delete(scenario);
+    forgetDerived(key, scenario);
     emit(key, visible);
     return true;
   } catch (e) {
@@ -518,9 +531,11 @@ function write(key, value, scenario = getCurrentScenarioNameState(), options = {
 // with the same id is not that record renamed, so nothing is carried over.
 const REPLACES_PROJECT = Object.freeze({ replacesProject: true });
 
-// A getter that tidies stored records is not an edit, so it never asks for a project.
-const TIDY_ON_READ = Object.freeze({ askForProject: false });
-const tidyOnRead = (key, records) => write(key, records, getCurrentScenarioNameState(), TIDY_ON_READ);
+/** A getter that tidies stored records is not a change the user made. */
+function tidyOnRead(key, records) {
+  if (readHeld(getCurrentScenarioNameState(), key)) write(key, records);
+  else withStoredProject(() => write(key, records));
+}
 
 function writeCanonicalCollection(collection, key, previousRecords, nextRecords, scenario, options = {}) {
   if (options.replacesProject === true) return write(key, nextRecords, scenario, options);
@@ -790,6 +805,13 @@ export const setProjectMeta = meta => write(
   EXTRA_KEYS.projectMeta,
   meta && typeof meta === 'object' && !Array.isArray(meta) ? meta : {}
 );
+
+// Wind, seismic, snow, soil, ambient, elevation and frequency, entered once for every page (analysis/siteData.mjs).
+export const getSiteData = () => resolveSiteData(read(EXTRA_KEYS.siteData, null), getProjectMeta());
+/** Change some site values; null or '' clears one. Throws with a message for the user when a value is out of range. */
+export const updateSiteData = (patch, options) => write(EXTRA_KEYS.siteData, editSiteData(getSiteData(), patch, options));
+/** The project details with the site values that older adapters read from them; a blank one is absent. */
+export const getSiteProjectMeta = () => projectMetaWithSite(getProjectMeta(), getSiteData());
 
 // Project-level design basis wizard settings
 export const getDesignBasis = () => read(EXTRA_KEYS.designBasis, null);
@@ -1247,9 +1269,11 @@ export const setOneLine = (data, scenario = getCurrentScenarioNameState(), optio
   write(KEYS.oneLine, payload, scenario);
 };
 
-// With no project open there is nowhere to store a study, so its result stays
-// in this page's memory (src/unsavedStudies.mjs) until the user saves it.
-const noProjectForStudies = () => typeof window !== 'undefined' && !hasNamedProjectContext();
+// With no project open a study's result stays in this page's memory
+// (src/unsavedStudies.mjs) until the user saves it. When schedules were typed
+// with no project open, the result is also kept beside them.
+let bringingScratchBack = false;
+const noProjectForStudies = () => !bringingScratchBack && !hasNamedProjectContext();
 const showsUnsavedStudies = () => hasUnsavedStudies() && noProjectForStudies();
 
 /**
@@ -1288,6 +1312,32 @@ function getStudySettingsSnapshot(studyKey) {
   return selectStudySettings(studyKey, key => read(key, null));
 }
 
+const RUN_SOURCE_KEYS = [
+  KEYS.equipment, KEYS.loads, KEYS.panels, KEYS.cables, KEYS.trays, KEYS.conduits, KEYS.ductbanks, KEYS.oneLine,
+  EXTRA_KEYS.projectMeta, EXTRA_KEYS.designBasis, EXTRA_KEYS.siteData,
+];
+
+/** What a study's run is compared with. For any scenario, without storing a tidied copy as the getters do. */
+const runSource = createRunSource({
+  readTexts: scenario => readScenarioTexts(RUN_SOURCE_KEYS, scenario),
+  readInputs: scenario => {
+    const schedules = getOneLineScheduleCollections(scenario);
+    return {
+      projectMeta: read(EXTRA_KEYS.projectMeta, {}, scenario),
+      ...withEditedSiteData(scenario),
+      designBasis: read(EXTRA_KEYS.designBasis, null, scenario),
+      equipment: schedules.get('equipment'),
+      loads: schedules.get('load'),
+      cables: schedules.get('cable'),
+      trays: read(KEYS.trays, [], scenario),
+      conduits: read(KEYS.conduits, [], scenario),
+      ductbanks: read(KEYS.ductbanks, [], scenario),
+      panels: read(KEYS.panels, [], scenario),
+      oneLine: getOneLine(scenario),
+    };
+  },
+});
+
 /** Canonical source projection used by lifecycle/report consumers. */
 export const getStudySourceSnapshot = studyKey => ({
   ...getProjectInputSnapshot(),
@@ -1302,26 +1352,45 @@ export const getStudySourceSnapshot = studyKey => ({
  * callers can add solver inputs, options, assumptions, and units explicitly.
  */
 export const captureStudyRunContext = (studyKey, options = {}) => {
-  const projectSnapshot = options.projectSnapshot === undefined
-    ? normalizeStudySourceSnapshot(getStudySourceSnapshot(studyKey))
-    : options.projectSnapshot;
+  const scenario = options.scenario || getCurrentScenario();
+  const source = options.projectSnapshot === undefined
+    ? runSource(getCurrentScenario(), getStudySettingsSnapshot(studyKey))
+    : { projectSnapshot: options.projectSnapshot };
   const projectIdentity = options.projectIdentity || getStudyProjectIdentity();
   const dependencies = options.dependencies || getStudyDependencySnapshots(studyKey);
   const definition = getStudyDefinition(studyKey);
   const settings = options.settings === undefined ? getStudySettingsSnapshot(studyKey) : options.settings;
   return captureLifecycleRunContext(studyKey, {
     ...options,
-    projectSnapshot,
+    ...source,
     projectIdentity,
     dependencies,
     settings,
-    scenario: options.scenario || getCurrentScenario(),
+    scenario,
     modelRevision: options.modelRevision === undefined ? definition.modelRevision : options.modelRevision,
     calculationRevision: options.calculationRevision === undefined
       ? definition.calculationRevision
       : options.calculationRevision,
   });
 };
+
+const RUN_CHANGES = {
+  project_inputs_changed: 'project inputs',
+  manual_inputs_changed: 'manual inputs',
+  study_options_changed: 'study options',
+  study_settings_changed: 'study settings',
+  dependencies_changed: 'study dependencies',
+};
+
+/** The context of a run whose own results were just drawn on the One-Line: it ran on the project as it is now. */
+export const rebaseStudyRunContext = context => ({
+  ...context,
+  ...runSource(getCurrentScenario(), getStudySettingsSnapshot(context.studyKey)),
+});
+
+/** Whether the project data that a study reads was edited while it was solving. */
+export const haveRunInputsChanged = context => listRunDifferences(context.studyKey, context, rebaseStudyRunContext(context))
+  .reasons.includes('project_inputs_changed');
 
 /** Reject an asynchronous result when the source or run inputs changed while it was solving. */
 export const assertStudyRunContextCurrent = (context, options = {}) => {
@@ -1347,19 +1416,8 @@ export const assertStudyRunContextCurrent = (context, options = {}) => {
   if (context.scenario && context.scenario !== current.scenario) {
     throw new Error(`${context.studyKey} scenario changed while the study was running.`);
   }
-  const fingerprints = [
-    ['projectSnapshotHash', 'project inputs'],
-    ['inputFingerprint', 'manual inputs'],
-    ['optionsFingerprint', 'study options'],
-    ['manualInputFingerprint', 'manual inputs'],
-    ['settingsFingerprint', 'study settings'],
-    ['dependencyFingerprint', 'study dependencies'],
-  ];
-  for (const [field, label] of fingerprints) {
-    if (context[field] && context[field] !== current[field]) {
-      throw new Error(`${context.studyKey} ${label} changed while the study was running.`);
-    }
-  }
+  const [changed] = listRunDifferences(context.studyKey, context, current).reasons;
+  if (RUN_CHANGES[changed]) throw new Error(`${context.studyKey} ${RUN_CHANGES[changed]} changed while the study was running.`);
   return current;
 };
 
@@ -1385,6 +1443,7 @@ function makeUnknownBulkRestoreProvenance(studyKey, previous = null) {
     projectIdentity: previous?.projectIdentity || null,
     resultHash: null,
     projectSnapshotHash: null,
+    inputRecord: null,
     inputFingerprint: null,
     optionsFingerprint: null,
     manualInputFingerprint: null,
@@ -1417,15 +1476,40 @@ function keepStudyStateUnsaved(previous, results, provenance) {
     .filter(studyKey => differs(previous, results, studyKey) || differs(previousProvenance, provenance, studyKey));
   if (!changed.length) return;
   const pick = source => Object.fromEntries(changed.map(studyKey => [studyKey, asStored(source[studyKey])]));
+  const heldWork = scratch.describe() !== null;
   keepUnsavedStudies({ studies: pick(results), provenance: pick(provenance) });
+  if (heldWork) {
+    beginProjectMutationBatch();
+    writeStudyState(asStored(results), asStored(provenance));
+    endProjectMutationBatch();
+  }
   emit(KEYS.studies, getStudies());
   emit(EXTRA_KEYS.studyProvenance, getStudyProvenance());
   announceUnsavedStudies();
 }
 
+/** @type {((scenario: string) => any[])[]} */
+const otherStudyRuns = [];
+
+/**
+ * Tell which other runs are kept beside each study's active result, such as its other cases. The rows they ran on
+ * are then kept too, so their changes can be named.
+ * @param {(scenario: string) => any[]} readProvenance gives the provenance records of a scenario
+ */
+export const addStudyRuns = readProvenance => { otherStudyRuns.push(readProvenance); };
+addStudyRuns(scenario => heldCaseProvenance(read(EXTRA_KEYS.studyCases, {}, scenario)));
+
+/** Keep the rows the saved runs were worked out from. A failure here costs only the names of later changes. */
+export function keepStudyInputRecords(provenance = getStudyProvenance(), scenario = getCurrentScenario()) {
+  const store = read(EXTRA_KEYS.studyInputRecords, null, scenario);
+  const next = updateRecordStore(store, [...Object.values(provenance || {}), ...otherStudyRuns.flatMap(readRuns => readRuns(scenario) || [])]);
+  if (next !== store && (store || Object.keys(next.parts).length)) write(EXTRA_KEYS.studyInputRecords, next, scenario);
+}
+
 function writeStudyState(results, provenance, scenario = getCurrentScenario()) {
   const changedResults = write(KEYS.studies, results, scenario);
   const changedProvenance = write(EXTRA_KEYS.studyProvenance, provenance, scenario);
+  keepStudyInputRecords(provenance, scenario);
   return changedResults || changedProvenance;
 }
 
@@ -1494,6 +1578,8 @@ export const saveStudyResult = (studyKey, result, context) => {
       && context.projectIdentity?.projectName !== currentIdentity.projectName) {
     throw new Error(`Study ${studyKey} completed for a different project.`);
   }
+  const cases = getStudyCases();
+  assertShownCaseIsActive(cases, studyKey);
   const results = getStudies();
   if (isFailedRunOverSavedResult(results?.[studyKey], result)) return null;
   const provenance = getStudyProvenance();
@@ -1524,6 +1610,9 @@ export const saveStudyResult = (studyKey, result, context) => {
       if (resultChanged) write(KEYS.studies, results);
       throw new Error(`Study ${studyKey} provenance could not be stored.`);
     }
+    const nextCases = casesAfterRun(cases, studyKey);
+    if (nextCases) write(EXTRA_KEYS.studyCases, nextCases);
+    keepStudyInputRecords(nextProvenance);
   } finally {
     endProjectMutationBatch();
     if (ownsEventBatch) flushEventBatch();
@@ -1541,22 +1630,56 @@ export const saveStudyResult = (studyKey, result, context) => {
 export function storeUnsavedStudies({ studies, provenance }) {
   const studyKeys = Object.keys(studies || {});
   if (!studyKeys.length || noProjectForStudies()) return false;
-  const projectIdentity = getStudyProjectIdentity();
-  const scenario = getCurrentScenario();
-  const records = Object.fromEntries(Object.entries(provenance || {})
-    .map(([studyKey, record]) => [studyKey, { ...record, projectIdentity, scenario }]));
+  const records = giveStudiesTo(provenance || {}, { projectIdentity: getStudyProjectIdentity(), scenario: getCurrentScenario() });
   setStudies({ ...getStudies(), ...studies }, { provenance: records });
   const stored = getStudies();
   return studyKeys.every(studyKey => JSON.stringify(stored[studyKey]) === JSON.stringify(studies[studyKey]));
 }
 
-function getCurrentAssessmentContext(studyKey, options = {}) {
-  const saved = getStudyProvenance()?.[studyKey];
+/** The named cases beside each study's shown result (src/studyCases.mjs). */
+export const getStudyCases = () => read(EXTRA_KEYS.studyCases, {});
+export const setStudyCases = (cases, options = {}) => write(EXTRA_KEYS.studyCases, cases, getCurrentScenarioNameState(), options);
+
+/**
+ * Store a study's cases together with what the active one shows: all of it, or nothing.
+ * @param {{studyCases: any, studies?: Object<string, any>, provenance?: Object<string, any>, approvals?: Object<string, any>, settings?: Object<string, any>}} change
+ *   Whole values, not differences. A setting left undefined or null is removed.
+ * @returns {boolean} Whether this browser has stored it.
+ */
+export function writeStudyCaseState({ studyCases, studies, provenance, approvals, settings = {} }) {
+  if (noProjectForStudies() || refuseOutOfDateWrite()) return false;
+  const transaction = captureProjectTransactionSnapshot();
+  const wanted = [[EXTRA_KEYS.studyCases, studyCases], [KEYS.studies, studies], [EXTRA_KEYS.studyProvenance, provenance],
+    [EXTRA_KEYS.studyApprovals, approvals], ...Object.entries(settings)].filter(([key, value]) => value !== undefined || key in settings);
+  const ownsEventBatch = !deferredEvents;
+  if (ownsEventBatch) beginEventBatch();
+  beginProjectMutationBatch();
+  let stored = false;
+  try {
+    wanted.forEach(([key, value]) => (value === undefined || value === null ? removeItem(key) : write(key, value)));
+  } finally {
+    endProjectMutationBatch();
+    stored = wanted.every(([key, value]) => JSON.stringify(read(key, null)) === JSON.stringify(value ?? null))
+      && (typeof localStorage === 'undefined' || getProjectStorageDiagnostics().persistentStorageAvailable);
+    if (!stored) {
+      restoreProjectTransactionSnapshot(transaction);
+      if (ownsEventBatch) deferredEvents = null;
+    }
+    if (ownsEventBatch) flushEventBatch();
+  }
+  return stored;
+}
+
+/** Whether the result of a case, active or not, still matches the project. */
+export const assessStudyCase = (studyKey, result, provenance) => getStudyRunAssessment(studyKey, result, provenance);
+
+function getCurrentAssessmentContext(studyKey, options, studies, provenance) {
+  const saved = provenance?.[studyKey];
   const savedDependencyKeys = Array.isArray(saved?.dependencies)
     ? saved.dependencies.map(entry => entry?.studyKey).filter(Boolean)
     : null;
   const dependencies = options.dependencies === undefined
-    ? getStudyDependencySnapshots(studyKey, getStudies(), getStudyProvenance(), savedDependencyKeys)
+    ? getStudyDependencySnapshots(studyKey, studies, provenance, savedDependencyKeys)
     : options.dependencies;
   return captureStudyRunContext(studyKey, {
     inputs: options.inputs === undefined ? saved?.inputsSnapshot : options.inputs,
@@ -1571,11 +1694,11 @@ function getCurrentAssessmentContext(studyKey, options = {}) {
 
 function buildStudyAssessment(studyKey, options, studies, provenance, active = new Set()) {
   if (active.has(studyKey)) {
-    return assessStudyResult(studyKey, studies?.[studyKey], provenance?.[studyKey], null, {});
+    return assessStudyRun(studyKey, studies?.[studyKey], provenance?.[studyKey], null);
   }
   const nextActive = new Set(active);
   nextActive.add(studyKey);
-  const currentContext = options.currentContext || getCurrentAssessmentContext(studyKey, options);
+  const currentContext = options.currentContext || getCurrentAssessmentContext(studyKey, options, studies, provenance);
   const dependencies = {};
   const recordedDependencies = provenance?.[studyKey]?.dependencies;
   const dependencyKeys = Array.isArray(recordedDependencies)
@@ -1592,21 +1715,33 @@ function buildStudyAssessment(studyKey, options, studies, provenance, active = n
     delete dependencyOptions.calculationRevision;
     dependencies[dependency] = buildStudyAssessment(dependency, dependencyOptions, studies, provenance, nextActive);
   });
-  return assessStudyResult(studyKey, studies?.[studyKey], provenance?.[studyKey], currentContext, dependencies);
+  return assessStudyRun(studyKey, studies?.[studyKey], provenance?.[studyKey], currentContext, dependencies, read(EXTRA_KEYS.studyInputRecords, null));
 }
 
-export const getStudyAssessment = (studyKey, options = {}) => {
-  const studies = getStudies();
-  const provenance = getStudyProvenance();
-  return buildStudyAssessment(studyKey, options, studies, provenance);
-};
+/**
+ * Whether a saved result still matches the project, with what changed in words in `changes`.
+ * Show it with describeStudyChanges() (analysis/studyChanges.mjs).
+ */
+export const getStudyAssessment = (studyKey, options = {}) => buildStudyAssessment(studyKey, options, getStudies(), getStudyProvenance());
+
+/**
+ * The same for any run of a study, such as a case that is not the active one. The studies it used are looked up
+ * among the project's active results.
+ * @param {string} studyKey
+ * @param {any} result
+ * @param {any} provenance the record saveStudyResult() gave for that run
+ */
+export const getStudyRunAssessment = (studyKey, result, provenance, options = {}) => buildStudyAssessment(
+  studyKey, options, { ...getStudies(), [studyKey]: result }, { ...getStudyProvenance(), [studyKey]: provenance },
+);
 
 export const getStudyAssessments = (options = {}) => {
   const studies = getStudies();
+  const provenance = getStudyProvenance();
   return Object.keys(studies && !Array.isArray(studies) ? studies : {})
     .filter(studyKey => !studyKey.startsWith('_'))
     .reduce((result, studyKey) => {
-      result[studyKey] = getStudyAssessment(studyKey, options);
+      result[studyKey] = buildStudyAssessment(studyKey, options, studies, provenance);
       return result;
     }, {});
 };
@@ -1617,10 +1752,17 @@ export const getEligibleStudies = (options = {}) => Object.values(getStudyAssess
     result[assessment.studyKey] = assessment;
     return result;
   }, {});
+// Left out until someone edits the site data, so that older results stay comparable.
+function withEditedSiteData(scenario = undefined) {
+  const siteData = siteDataForFingerprint(read(EXTRA_KEYS.siteData, null, scenario));
+  return siteData ? { siteData } : {};
+}
+
 export const getCathodicProtectionDraft = () => read(EXTRA_KEYS.cathodicProtectionDraft, null);
 export const setCathodicProtectionDraft = draft => write(EXTRA_KEYS.cathodicProtectionDraft, draft);
 export const getProjectInputSnapshot = () => ({
   projectMeta: getProjectMeta(),
+  ...withEditedSiteData(),
   designBasis: getDesignBasis(),
   equipment: getEquipment(),
   loads: getLoads(),
@@ -1826,12 +1968,17 @@ export const setSessionItem = (key, value, scenario = getCurrentScenarioNameStat
   if (refuseOutOfDateWrite()) return false;
   const visible = isCompactSynthesisKey(key) ? unpackDeviceEvidence(value) : value;
   if (isCompactSynthesisKey(key) && isDeviceEvidenceEnvelope(visible)) return false;
+  if (holdsWrites(key)) return holdValue(key, visible, scenario);
   const stored = isCompactSynthesisKey(key) ? packDeviceEvidence(visible) : visible;
   if (writeScenarioSessionValue(key, stored, scenario) === false && isCompactSynthesisKey(key)) return false;
   emit(key, visible);
 };
 export const removeItem = (key, scenario = getCurrentScenarioNameState(), options = {}) => {
   if (refuseOutOfDateWrite()) return;
+  if (holdsWrites(key)) {
+    holdValue(key, undefined, scenario);
+    return;
+  }
   try {
     if (PROJECT_INPUT_KEYS.has(key)) projectInputFingerprintCache = null;
     removeScenarioValue(key, scenario, options);
@@ -1908,7 +2055,8 @@ function recordProjectSaveBaseline(projectName, scenario) {
  * that would be lost then.
  * @param {string} [projectId] Defaults to the active project.
  * @param {string} [scenario]
- * @returns {{state:'unnamed'|'saved'|'unsaved', projectName:string, hasSavedVersion:boolean}}
+ * @returns {{state:'unnamed'|'saved'|'unsaved', projectName:string, hasSavedVersion:boolean, holdsWork?:boolean}}
+ *   `holdsWork` says whether something was typed with no project open.
  */
 export function getProjectSaveState(projectId, scenario = getCurrentScenarioNameState()) {
   let storedName = '';
@@ -1919,7 +2067,7 @@ export function getProjectSaveState(projectId, scenario = getCurrentScenarioName
   }
   const activeId = typeof window !== 'undefined' ? window.currentProjectId : '';
   const projectName = resolveActiveProjectName(projectId, activeId, storedName);
-  if (!projectName) return { state: 'unnamed', projectName: '', hasSavedVersion: false };
+  if (!projectName) return { state: 'unnamed', projectName: '', hasSavedVersion: false, holdsWork: scratch.describe() !== null };
   const hasSavedVersion = listSavedProjects().includes(projectName);
   let baseline = null;
   try {
@@ -1947,16 +2095,22 @@ export function getProjectSaveState(projectId, scenario = getCurrentScenarioName
  */
 export function keepSavedState(change) {
   const { state, projectName } = getProjectSaveState();
-  const result = change();
+  const result = scratch.withoutCounting(change);
   if (state === 'saved') recordProjectSaveBaseline(projectName, getCurrentScenarioNameState());
   return result;
 }
 
 export function saveProject(requestedId, scenario = getCurrentScenarioNameState()) {
+  return withStoredProject(() => saveWorkingCopy(requestedId, scenario));
+}
+
+function saveWorkingCopy(requestedId, scenario) {
   const projectId = projectHeldInsteadOf(requestedId);
   if (!projectId) return false;
   try {
     const activeProjectName = resolveActiveProjectName(projectId);
+    // Work with no project is kept in the working copy alone, never as a project named "default".
+    if (!activeProjectName && !countsAsProject()) return false;
     // The working copy is shared by every tab. When another tab has since
     // opened a different project, saving it under this tab's project name
     // would overwrite this project's saved copy with the other project.
@@ -1990,6 +2144,132 @@ export function saveProject(requestedId, scenario = getCurrentScenarioNameState(
     console.error('Failed to save project', e);
     return false;
   }
+}
+
+/**
+ * What is typed with no project open: the working copy while it has no name
+ * (src/scratchWorkspace.mjs). `scratch.describe()` is null while a project is open.
+ */
+export const scratch = createScratchStore({
+  isOpen: () => !countsAsProject() && resolveActiveProjectName(getProjectState()?.name) === '',
+  snapshot: () => {
+    const names = getStoredScenarioNames();
+    const current = getCurrentScenarioNameState();
+    return projectSaveSnapshot(!names.length || names.includes(current) ? current : names[0]);
+  },
+  fingerprint: hashProjectInputs,
+  importSnapshot: snapshot => {
+    bringingScratchBack = true;
+    try {
+      return importProject(createImportableProjectSnapshot(snapshot));
+    } finally {
+      bringingScratchBack = false;
+    }
+  }
+});
+const NO_ROOM_FOR_SCRATCH = 'What you typed with no project open could not be kept aside: this browser has no room for it. Save it as a project or export it first.';
+
+/**
+ * Close the open project. Its saved copy stays, and what was typed before it
+ * was opened comes back. Callers ask about unsaved changes first
+ * (src/unsavedProjectPrompt.js) and reload the page after.
+ * @returns {boolean} Whether it was closed; nothing changes when it was not.
+ */
+export function closeProject() {
+  const projectName = resolveActiveProjectName(getProjectState()?.name);
+  // In a tab that is out of date the working copy is the other tab's to close.
+  if (!projectName || getProjectNameFromOtherTab() !== null) return false;
+  const transaction = captureProjectTransactionSnapshot();
+  try {
+    clearWorkingCopy();
+  } catch (e) {
+    console.error('Failed to close project', e);
+    restoreProjectTransactionSnapshot(transaction);
+    return false;
+  }
+  if (typeof window !== 'undefined') window.currentProjectId = 'default';
+  projectsNotOpened.add(projectName);
+  discardUnsavedStudies();
+  endQuickCalculation();
+  // When it cannot be stored now it stays aside, where the page offers it (src/components/workspaceLine.js).
+  scratch.bringBack();
+  return true;
+}
+
+/**
+ * Write what a quick calculation held to the project, and switch it off. A
+ * project whose changes were all saved stays that way.
+ * @returns {{saved: boolean, conflicts: string[]}} Nothing is written unless `saved`. `conflicts` are the
+ *   lists another tab changed meanwhile, by storage key: they stay as that tab left them.
+ */
+export function saveQuickCalculation() {
+  if (refuseOutOfDateWrite()) return { saved: false, conflicts: [] };
+  const held = listHeld();
+  const { state, projectName } = getProjectSaveState();
+  const transaction = captureProjectTransactionSnapshot();
+  const conflicts = [];
+  const written = withStoredProject(() => {
+    const ownsEventBatch = !deferredEvents;
+    if (ownsEventBatch) beginEventBatch();
+    beginProjectMutationBatch();
+    try {
+      held.forEach(entry => {
+        const { value, conflict } = mergeHeld(entry, read(entry.key, undefined, entry.scenario));
+        if (conflict) conflicts.push(entry.key);
+        else if (value === undefined) removeItem(entry.key, entry.scenario);
+        else write(entry.key, value, entry.scenario);
+      });
+    } finally {
+      endProjectMutationBatch();
+      if (ownsEventBatch) flushEventBatch();
+    }
+    return getProjectStorageDiagnostics().persistentStorageAvailable;
+  });
+  if (!written) {
+    restoreProjectTransactionSnapshot(transaction);
+    return { saved: false, conflicts: [] };
+  }
+  endQuickCalculation();
+  if (state === 'saved') saveProject(projectName);
+  return { saved: true, conflicts };
+}
+
+/**
+ * Turn what was typed with no project open into a project, where it is: the
+ * page keeps its rows and its results, and nothing is left in the scratch
+ * workspace.
+ * @param {string} projectId A name no saved project has.
+ * @param {{studies: Object<string, any>, provenance: Object<string, any>}} [unsaved] Results
+ *   this page still holds in memory (copyUnsavedStudies).
+ * @returns {boolean} Whether it was saved; nothing changes when it was not.
+ */
+export function saveScratchAsProject(projectId, unsaved = { studies: {}, provenance: {} }) {
+  const projectName = resolveActiveProjectName(projectId);
+  lastProjectImportError = '';
+  if (!projectName || refuseOutOfDateWrite() || resolveActiveProjectName(getProjectState()?.name)) return false;
+  if (listSavedProjects().some(name => name.toLowerCase() === projectName.toLowerCase())) {
+    lastProjectImportError = `A project named "${projectName}" already exists.`;
+    return false;
+  }
+  const previousProjectId = typeof window !== 'undefined' ? window.currentProjectId : undefined;
+  const transaction = captureProjectTransactionSnapshot();
+  try {
+    projectsNotOpened.delete(projectName);
+    setProjectState({ ...getProjectState(), name: projectName }, { captureUndo: false });
+    if (typeof window !== 'undefined') window.currentProjectId = projectName;
+    // The results already kept beside the rows belong to the project from now on.
+    const all = { studies: { ...getStudies(), ...unsaved.studies }, provenance: { ...getStudyProvenance(), ...unsaved.provenance } };
+    if (Object.keys(all.studies).length && !storeUnsavedStudies(all)) throw new Error('A study result could not be stored.');
+    if (!saveProject(projectName) || !getProjectStorageDiagnostics().persistentStorageAvailable) throw new Error('This browser has no room for it.');
+  } catch (e) {
+    console.error('Failed to save the scratch workspace as a project', e);
+    lastProjectImportError = e instanceof Error ? e.message : 'It could not be stored.';
+    restoreProjectTransactionSnapshot(transaction);
+    if (typeof window !== 'undefined') window.currentProjectId = previousProjectId;
+    return false;
+  }
+  discardUnsavedStudies();
+  return true;
 }
 
 // The working copy keeps every scenario under its own prefix. Remove the ones
@@ -2112,6 +2392,7 @@ export function deleteLocalProject(projectId) {
     removeSavedProject(projectName);
   }
   projectsNotOpened.add(projectName);
+  if (isOpen) scratch.bringBack();
   // A later project of this name starts without this one's save times.
   [...listAppSettingKeys('ctrProjectSaveBaseline|').filter(key => key.endsWith(`|${projectName}`)),
     `ctrProjectSaveStatus:${encodeURIComponent(projectName)}`].forEach(key => writeAppSetting(key, null));
@@ -2134,6 +2415,12 @@ function clearWorkingCopyForUnversionedProject() {
 }
 
 export function loadProject(projectId, scenario = getCurrentScenarioNameState()) {
+  const loaded = withStoredProject(() => loadSavedProject(projectId, scenario));
+  if (loaded) endQuickCalculation();
+  return loaded;
+}
+
+function loadSavedProject(projectId, scenario) {
   if (!projectId) return false;
   let releaseWorkingCopy = () => {};
   try {
@@ -2146,8 +2433,15 @@ export function loadProject(projectId, scenario = getCurrentScenarioNameState())
     const openedName = resolveActiveProjectName(projectId);
     const sameProject = resolveActiveProjectName(previousName) === openedName;
     if (openedName) projectsNotOpened.delete(openedName);
+    const takeScratchBack = scratch.putAside();
+    if (!takeScratchBack) {
+      release();
+      lastProjectImportError = NO_ROOM_FOR_SCRATCH;
+      return false;
+    }
     const stayWithPrevious = sameProject ? () => {} : leaveProject(previousName);
     releaseWorkingCopy = () => {
+      takeScratchBack();
       if (openedName && previousName !== openedName) setProjectState({ ...getProjectState(), name: previousName }, { captureUndo: false });
       stayWithPrevious();
       release();
@@ -2279,9 +2573,11 @@ function leaveProject(projectName) {
 
 /** The project a page's save under `projectId` is really for. */
 function projectHeldInsteadOf(projectId) {
-  if (!projectsNotOpened.has(resolveActiveProjectName(projectId))) return projectId;
-  const heldName = getProjectNameFromOtherTab() === null ? resolveActiveProjectName(getProjectState()?.name) : '';
-  return heldName || projectId;
+  const pageProject = resolveActiveProjectName(projectId);
+  // A page opened with no project saves under no name; its work may have been saved as a project since.
+  if ((pageProject && !projectsNotOpened.has(pageProject)) || getProjectNameFromOtherTab() !== null) return projectId;
+  // With no project held, the page's was closed or deleted: saving would store what is open now over it.
+  return resolveActiveProjectName(getProjectState()?.name) || (pageProject ? '' : projectId);
 }
 
 function stayOnOpenProject(requestedName, heldName, reason) {
@@ -2336,6 +2632,16 @@ export function openProject(projectId) {
   if (workingCopyName === projectName) {
     if (typeof window !== 'undefined') window.currentProjectId = projectName;
     return true;
+  }
+  if (!workingCopyName && scratch.describe()) {
+    // A page adopts the name of its address for an empty workspace; work typed without a project must not become it.
+    const isSaved = listSavedProjects().includes(projectName);
+    lastProjectImportError = '';
+    if (isSaved && loadProject(projectName)) return true;
+    projectsNotOpened.add(projectName);
+    if (typeof window !== 'undefined') window.currentProjectId = 'default';
+    showStorageBanner(`Project "${projectName}" was not opened${isSaved ? `. ${lastProjectImportError}` : ': it is not saved in this browser.'}`);
+    return false;
   }
   if (workingCopyName && getProjectNameFromOtherTab() === null) {
     if (!listSavedProjects().includes(projectName)) {
@@ -2493,12 +2799,10 @@ function exportScenarioProject(scenario = getCurrentScenarioNameState()) {
 
 /** Export a complete, versioned project envelope including every scenario. */
 export function exportProject(scenario = getCurrentScenarioNameState()) {
-  const current = exportScenarioProject(scenario);
-  const scenarioData = {};
-  listScenarios().forEach(name => {
-    scenarioData[name] = exportScenarioProject(name);
-  });
-  return { ...current, scenarioData };
+  return withStoredProject(() => ({
+    ...exportScenarioProject(scenario),
+    scenarioData: Object.fromEntries(listScenarios().map(name => [name, exportScenarioProject(name)]))
+  }));
 }
 
 function beginEventBatch() {
@@ -2644,6 +2948,12 @@ export function exportToCad(fileType = 'json') {
  * @returns {boolean} success
  */
 export function importProject(obj, options = {}) {
+  const imported = withStoredProject(() => importSnapshot(obj, options));
+  if (imported && !options.nested && !options.keepOtherScenarios) endQuickCalculation();
+  return imported;
+}
+
+function importSnapshot(obj, options) {
   const finishMeasurement = startPerformanceMeasurement('ctr.project-import', {
     schemaVersion: Number(obj?.schemaVersion) || null,
   });
@@ -2688,10 +2998,9 @@ export function importProject(obj, options = {}) {
   delete data.meta;
   delete data.schemaVersion;
   delete data.scenarioData;
-  // Named-project collections cannot be written without an active project,
-  // so an import here would clear settings, write nothing, and still report
-  // success. Fail visibly instead; callers establish the project first.
-  if (!hasNamedProjectContext()) {
+  // An import replaces the working copy. With no project open that is work
+  // typed without one, so callers put it aside and name the project first.
+  if (!hasNamedProjectContext() && !bringingScratchBack) {
     lastProjectImportError = 'Open or create a project before importing project data.';
     finishMeasurement({ success: false, reason: 'no-project' });
     return false;
@@ -2904,10 +3213,14 @@ if (typeof window !== 'undefined') {
     getStudyProvenance,
     getStudySourceSnapshot,
     captureStudyRunContext,
+    rebaseStudyRunContext,
+    haveRunInputsChanged,
     assertStudyRunContextCurrent,
     saveStudyResult,
     storeUnsavedStudies,
+    getStudyCases,
     getStudyAssessment,
+    getStudyRunAssessment,
     getStudyAssessments,
     getEligibleStudies,
     getProjectInputFingerprint,
@@ -2915,6 +3228,8 @@ if (typeof window !== 'undefined') {
     getProjectReferenceDiagnostics,
     getProjectMeta,
     setProjectMeta,
+    getSiteData,
+    updateSiteData,
     getDesignBasis,
     setDesignBasis,
     getDesignGateApprovals,
@@ -2940,6 +3255,7 @@ if (typeof window !== 'undefined') {
     getProjectSaveState,
     createNewProject,
     createProjectFromSnapshot,
+    closeProject,
     loadProject,
     openProject,
     applyRemoteSnapshot,

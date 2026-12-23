@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import { openPage, text } from '../sizingOpen.mjs';
+
+const LOADS = [
+  { id: 'L1', tag: 'LTG-1', description: 'Emergency lighting', source: 'EM-1', kw: '40', powerFactor: '1', loadFactor: '100', demandFactor: '100' },
+  { id: 'L2', tag: 'P-1', description: 'Fire pump', source: 'EM-1', hp: '50', kw: '37.3', efficiency: '100', loadType: 'Motor', loadFactor: '100', demandFactor: '100' },
+  { id: 'L3', tag: 'P-9', description: 'Process pump', source: 'MCC-1', hp: '200', kw: '149.2', efficiency: '100', loadType: 'Motor', loadFactor: '100', demandFactor: '100' },
+];
+const rows = page => page.all('#load-table-body tr').map(row => row.querySelector('.load-label').value);
+
+export default {
+  generatorBlank: {
+    title: 'Generator Sizing answers with no project: the set, what decides it and what is assumed',
+    async run() {
+      const page = await openPage('generatorsizing');
+      assert.equal(page.document.querySelector('.project-input-panel'), null);
+      page.document.querySelector('.load-kw').value = '200';
+      await page.run('#gen-sizing-form');
+      assert.equal(page.headline(), 'Use a 200 kW set. The running load decides the size.');
+      // 200 of 200 kW at sea level is past nine tenths of the set.
+      assert.equal(page.verdict(), 'Near the limit');
+      assert.match(page.answer(), /Nobody entered these, they are the page’s starting values: Elevation above sea level 0 ft, Highest design ambient 40 °C\./);
+      page.type('motor-hp', '50');
+      page.type('altitude-ft', '5000');
+      await page.run('#gen-sizing-form');
+      // Altitude: 1 - 0.03 x 4.5 = 0.865, so 200 / 0.865 = 231.2 kW. Motor start: 50 x 0.746 / (0.85 x 0.92) x 6 = 286.2 kVA,
+      // x 25% / 35% x 0.8 = 163.5, rounded up to 164 kW, / 0.865 = 190 kW. The load decides, and 250 kW is the next standard set.
+      assert.equal(page.headline(), 'Use a 250 kW set. The running load decides the size.');
+      assert.match(page.answer(), /The load needs a 231 kW rating after 14% less for altitude and heat\. Starting the 50 hp motor needs 190 kW\./);
+      assert.match(page.answer(), /Voltage dip when the 50 hp motor starts/);
+      assert.doesNotMatch(page.answer(), /starting values: Elevation/);
+      page.type('motor-hp', '100');
+      await page.run('#gen-sizing-form');
+      // Twice the motor: 327 / 0.865 = 378 kW, so 400 kW, where the load alone would take 250 kW.
+      assert.equal(page.headline(), 'Use a 400 kW set. Starting the 100 hp motor decides the size.');
+      assert.match(page.answer(), /With a soft starter or a drive on that motor, a 250 kW set could be enough\./);
+      assert.match(text(page.byId('generator-chart')), /What decides the size.*Next smaller set 350 kW|What decides the size/);
+      page.clean();
+    },
+  },
+  generatorProject: {
+    title: 'Generator Sizing carries only the ticked loads, takes its motor from them, and keeps a removed row away',
+    async run() {
+      const page = await openPage('generatorsizing', store => { store.setLoads(LOADS); store.updateSiteData({ elevationFt: 1200 }); });
+      assert.deepEqual(rows(page), ['Emergency lighting', 'Fire pump', 'Process pump']);
+      assert.equal(page.byId('altitude-ft').value, '1200');
+      assert.match(page.tag('altitude-ft'), /From site data/i);
+      assert.match(page.tag('ambient-c'), /Default/);
+      assert.equal(page.byId('motor-hp').value, '200');
+      const picker = page.byId('generator-loads');
+      const group = picker.querySelectorAll('.load-picker__group').find(label => /MCC-1/.test(label.textContent)).querySelector('input');
+      group.checked = false;
+      group.dispatchEvent(new Event('change', { bubbles: true }));
+      assert.deepEqual(rows(page), ['Emergency lighting', 'Fire pump']);
+      assert.equal(page.byId('motor-hp').value, '50', 'a motor that isn’t on the generator can’t set its size');
+      await page.run('#gen-sizing-form');
+      assert.match(page.answer(), /Sized for 2 of 3 loads in the Load List/);
+      assert.equal(page.store.getStudies().generatorSizing.projectLink.bindings.altitudeFt.sourcePath, 'siteData.elevationFt');
+      page.all('.remove-load-btn')[1].click();
+      await page.run('#gen-sizing-form');
+      assert.deepEqual(rows(page), ['Emergency lighting'], 'the run must not bring the row back');
+      assert.equal(page.store.getStudies().generatorSizing.continuousKw, 40);
+      page.clean();
+    },
+  },
+};

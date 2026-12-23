@@ -1,6 +1,8 @@
 import { getAuthRole, getProjectState } from '../../projectStorage.js';
 import { mountProfileControl } from '../authProfileControl.js';
 import { observeMojibake, repairMojibakeDocument } from '../textEncoding.js';
+import { mountSiteHelp } from './siteHelp.js';
+import './tableBox.js';
 import './resultAutoSummary.js';
 import './commandPalette.js';
 import { buildLink, buildMenu, wireMenus } from './navMenu.js';
@@ -15,36 +17,29 @@ function routeForPage(pageName) {
   return NAV_ROUTES.find(route => route.href === pageName);
 }
 
-function buildBreadcrumb(currentRoute) {
-  const breadcrumb = document.createElement('nav');
-  breadcrumb.className = 'breadcrumb-trail';
-  breadcrumb.setAttribute('aria-label', 'Breadcrumb');
-
+/** Fill the page's breadcrumb from the page list, so it names the same place as the menu does. */
+export function fillBreadcrumb(currentRoute, root = document) {
+  const existing = root.querySelector('.breadcrumb-trail');
+  if (!existing || !currentRoute || currentRoute.section === 'Home') return;
   const list = document.createElement('ol');
-  list.className = 'breadcrumb-list';
-
-  const homeItem = document.createElement('li');
-  const homeLink = document.createElement('a');
-  homeLink.href = 'index.html';
-  homeLink.textContent = 'Home';
-  homeItem.appendChild(homeLink);
-  list.appendChild(homeItem);
-
-  if (currentRoute && currentRoute.section !== 'Home') {
-    const sectionItem = document.createElement('li');
-    sectionItem.textContent = currentRoute.section;
-    list.appendChild(sectionItem);
-  }
-
-  if (currentRoute && currentRoute.label !== 'Home') {
-    const currentItem = document.createElement('li');
-    currentItem.textContent = currentRoute.label;
-    currentItem.setAttribute('aria-current', 'page');
-    list.appendChild(currentItem);
-  }
-
-  breadcrumb.appendChild(list);
-  return breadcrumb;
+  list.className = 'breadcrumb-trail';
+  const add = (text, href = '') => {
+    const item = document.createElement('li');
+    if (href) {
+      const link = document.createElement('a');
+      link.href = href;
+      link.textContent = text;
+      item.appendChild(link);
+    } else {
+      item.textContent = text;
+    }
+    list.appendChild(item);
+    return item;
+  };
+  add('Home', 'index.html');
+  [currentRoute.section, currentRoute.group].filter(Boolean).forEach(name => add(name));
+  add(currentRoute.label).setAttribute('aria-current', 'page');
+  existing.replaceWith(list);
 }
 
 function mountPageTransitions() {
@@ -134,8 +129,7 @@ function installProjectManagerBridge() {
   if (typeof window === 'undefined' || window.__ctrProjectManagerBridgeInstalled) return;
   window.__ctrProjectManagerBridgeInstalled = true;
   wireProjectManagerButtons();
-  const needsProjectRequiredBridge = !window.projectManager;
-  if (needsProjectRequiredBridge) {
+  if (!window.projectManager) {
     window.projectManager = {
       __ctrLazyProjectManager: true,
       newProject: (...args) => runProjectAction('newProject', ...args),
@@ -144,19 +138,10 @@ function installProjectManagerBridge() {
       openProjectByName: (...args) => runProjectAction('openProjectByName', ...args),
       deleteProject: (...args) => runProjectAction('deleteProject', ...args),
       renameProject: (...args) => runProjectAction('renameProject', ...args),
+      closeProject: (...args) => runProjectAction('closeProject', ...args),
+      saveKeptScratch: (...args) => runProjectAction('saveKeptScratch', ...args),
       saveUnsavedStudies: (...args) => runProjectAction('saveUnsavedStudies', ...args),
     };
-  }
-  if (needsProjectRequiredBridge && !window.__projectRequiredListenerWired) {
-    window.__projectRequiredListenerWired = true;
-    let projectPromptOpen = false;
-    document.addEventListener('ctr:project-required', () => {
-      if (projectPromptOpen) return;
-      projectPromptOpen = true;
-      runProjectAction('newProject')
-        .catch(console.error)
-        .finally(() => { projectPromptOpen = false; });
-    });
   }
   document.addEventListener('keydown', event => {
     if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
@@ -182,7 +167,7 @@ function buildProjectActionsControl(existingProjectDisplay) {
   trigger.setAttribute('title', 'Project actions');
 
   const icon = document.createElement('img');
-  icon.src = 'icons/toolbar/grid.svg';
+  icon.src = 'icons/toolbar/folder.svg';
   icon.alt = '';
   icon.setAttribute('aria-hidden', 'true');
   icon.className = 'project-actions-icon';
@@ -235,7 +220,8 @@ function buildProjectActionsControl(existingProjectDisplay) {
   const actions = [
     { label: 'New Project', action: 'newProject' },
     { label: 'Save Project', action: 'saveProject' },
-    { label: 'Load Project', action: 'loadProject' }
+    { label: 'Load Project', action: 'loadProject' },
+    { label: 'Close Project', action: 'closeProject' }
   ];
 
   for (const item of actions) {
@@ -244,6 +230,7 @@ function buildProjectActionsControl(existingProjectDisplay) {
     button.className = 'project-actions-item';
     button.setAttribute('role', 'menuitem');
     button.textContent = item.label;
+    button.dataset.projectMenuAction = item.action;
     button.addEventListener('click', async () => {
       wrapper.classList.remove('open');
       trigger.setAttribute('aria-expanded', 'false');
@@ -357,6 +344,8 @@ function refreshProjectActionsLabel() {
   const cloudText = cloudShown ? `Cloud: ${cloud.textContent}. ${cloud.title || ''}`.trim() : '';
   const statusText = [localText, cloudText].filter(Boolean).join(' ');
   trigger.dataset.projectState = noProject ? 'none' : 'open';
+  const closeItem = document.querySelector('[data-project-menu-action="closeProject"]');
+  if (closeItem) closeItem.style.display = noProject ? 'none' : '';
   if (noProject) {
     // One state, one label: the badge reads "No project", so the chip does
     // not also show the placeholder "Untitled" name.
@@ -497,10 +486,7 @@ function mountPersistentNavigation() {
     topNav.appendChild(searchBtn);
   }
 
-  const oldBreadcrumb = document.querySelector('.breadcrumb-trail');
-  if (oldBreadcrumb) {
-    oldBreadcrumb.remove();
-  }
+  fillBreadcrumb(currentRoute);
 
   const oldSidebar = document.querySelector('.app-sidebar-nav');
   if (oldSidebar) {
@@ -708,6 +694,7 @@ if (typeof window !== 'undefined' && hasNavigationDomApi()) {
   window.addEventListener('DOMContentLoaded', () => {
     wireProjectManagerButtons();
     mountPersistentNavigation();
+    mountSiteHelp();
     mountPageTransitions();
   });
 }

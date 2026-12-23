@@ -7,7 +7,6 @@ import {
   buildCableThermalProjectInputs,
   buildProjectScopeOptions,
   buildVoltageFlickerProjectInputs,
-  buildInsulationCoordinationProjectInputs,
   buildGeneratorProjectInputs,
   createStudyInputSnapshot,
   getStudyStaleness,
@@ -111,7 +110,8 @@ assert.equal(staleGeneratorMotor.inputs.motorHp, 0,
 const inferredMotor = buildGeneratorProjectInputs({
   loads: [{ tag: 'PMP-101', description: 'Cooling water pump motor', loadType: 'Motor', kw: 18.6, powerFactor: 85, efficiency: 92 }],
 });
-assert.equal(inferredMotor.inputs.motorHp, 22.9);
+// The Load List kW is shaft output: 18.6 / 0.746 = 24.9, a 25 hp pump.
+assert.equal(inferredMotor.inputs.motorHp, 24.9);
 assert.equal(inferredMotor.inputs.motorPf, 0.85);
 assert.equal(inferredMotor.inputs.motorEff, 0.92);
 
@@ -260,6 +260,12 @@ assert.equal(ductbankThermalInputs.inputs.frequencyHz, 60);
 assert.equal(ductbankThermalInputs.inputs.U0_kV, 7.967);
 assert.equal(ductbankThermalInputs.inputs.nCables, 2);
 
+// 300 A over two parallel sets is 150 A in the cable that is rated.
+const twoSets = { cables: [{ id: 'c2', tag: 'C-2', conductor_size: '#4/0 AWG', conductors: 3, parallel_count: 2, operating_voltage: 480, est_load: 300 }] };
+const twoSetInputs = buildCableThermalProjectInputs(resolveProjectScope('circuit:c2', twoSets), twoSets);
+assert.equal(twoSetInputs.inputs.loadCurrentA, 150);
+assert.match(twoSetInputs.bindings.loadCurrentA.detail, /300 A shared by 2 parallel sets/);
+
 const bessInputs = buildBessHazardProjectInputs({
   equipment: [],
   projectMeta: { maxAmbientTempC: 42 },
@@ -281,10 +287,5 @@ assert.equal(missingBessInputs.inputs.chemistry, null);
 assert.equal(missingBessInputs.inputs.ratedKwh, null);
 assert.equal(missingBessInputs.inputs.cellsPerModule, null);
 assert.equal(missingBessInputs.inputs.modulesPerRack, null);
-
-const insulationInputs = buildInsulationCoordinationProjectInputs(pumpScope, { altitudeFt: 1250 });
-assert.equal(insulationInputs.inputs.nominalVoltageKv, 0.48);
-assert.equal(insulationInputs.inputs.umKv, 3.6);
-assert.equal(insulationInputs.inputs.altitudeM, 381);
 
 console.log('✓ project integration derives shared inputs and detects stale study results');

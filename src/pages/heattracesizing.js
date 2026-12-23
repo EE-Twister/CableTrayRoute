@@ -25,12 +25,16 @@ import {
   buildControllerSchedule as buildControllerScheduleOffMain,
 } from '../workers/heatTraceClient.js';
 import {
+  addLoad,
   captureStudyRunContext,
+  getLoads,
   getStudies,
+  hasNamedProjectContext,
+  setLoads,
   getStudyApprovals,
   getTrayHardwareCatalogCustomProducts,
 } from '../../dataStore.mjs';
-import { saveShownStudy } from '../saveShownStudy.mjs';
+import { describeWhereSaved, saveShownStudy } from '../saveShownStudy.mjs';
 import { getProjectState } from '../../projectStorage.js';
 import { fingerprintStudyValue } from '../../analysis/studyLifecycle.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
@@ -39,8 +43,15 @@ import {
   assessHeatTraceCase,
   buildHeatTraceCaseProvenance,
 } from '../components/heatTraceLifecycle.mjs';
-import { showModal } from '../components/modal.js';
+import { openModal, showModal } from '../components/modal.js';
+import { mountChart } from '../components/chartKit.mjs';
+import { mountSiteDataStrip } from '../components/siteDataStrip.js';
+import { siteFieldsFor } from '../siteFieldMap.mjs';
+import { heatChart, loadRowOf, lossCaption, temperatureCaption } from '../sizing/heatTraceView.mjs';
+import { showStudyAnswer } from '../sizing/studyAnswerView.mjs';
 import { guardSpreadsheetText } from '../../utils/csv.mjs';
+import { getUnitSystem } from '../../units.js';
+import { chooseUnits, onUnitsChange } from '../units/unitLayer.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -104,7 +115,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const productFilterVoltage = document.getElementById('product-filter-voltage');
   const productFilterHazardous = document.getElementById('product-filter-hazardous');
   const productFilterApproved = document.getElementById('product-filter-approved');
-  let activeUnitSystem = unitSystemSelect?.value || 'imperial';
+  // The fields always read in ft, in, mph and °C. This says only what the drawings and results show.
+  let activeUnitSystem = getUnitSystem();
+  if (unitSystemSelect) unitSystemSelect.value = activeUnitSystem;
   let sensitivityBaseline = null;
   let sensitivityRecommendations = [];
   let currentHeatTraceResult = null;
@@ -114,6 +127,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let circuitCaseHandlersAttached = false;
   let componentAllowanceHandlersAttached = false;
   let editingCircuitCaseId = null;
+  /** The list before the last removal, for Undo. */
+  let removedCircuitCases = null;
 
   const sensitivityDrivers = [
     {
@@ -121,6 +136,7 @@ document.addEventListener('DOMContentLoaded', () => {
       label: 'Insulation thickness',
       inputId: 'insulation-thickness-in',
       stepDirection: 1,
+      step: () => activeUnitSystem === 'metric' ? 1 : 0.25,
       unit: () => activeUnitSystem === 'metric' ? 'mm' : 'in',
       fromInputToDisplay: value => activeUnitSystem === 'metric' ? imperialToMetric.insulationThicknessIn(value) : value,
       fromDisplayToInput: value => activeUnitSystem === 'metric' ? metricToImperial.insulationThicknessIn(value) : value,
@@ -131,6 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
       label: 'Ambient temperature',
       inputId: 'ambient-temp-c',
       stepDirection: 1,
+      step: () => 1,
       unit: () => activeUnitSystem === 'metric' ? '°C' : '°F',
       fromInputToDisplay: value => activeUnitSystem === 'metric' ? value : cToF(value),
       fromDisplayToInput: value => activeUnitSystem === 'metric' ? value : fToC(value),
@@ -141,6 +158,7 @@ document.addEventListener('DOMContentLoaded', () => {
       label: 'Wind speed',
       inputId: 'wind-speed-mph',
       stepDirection: -1,
+      step: () => 1,
       unit: () => activeUnitSystem === 'metric' ? 'km/h' : 'mph',
       fromInputToDisplay: value => activeUnitSystem === 'metric' ? imperialToMetric.windSpeedMph(value) : value,
       fromDisplayToInput: value => activeUnitSystem === 'metric' ? metricToImperial.windSpeedMph(value) : value,
@@ -151,6 +169,7 @@ document.addEventListener('DOMContentLoaded', () => {
       label: 'Maintain temperature',
       inputId: 'maintain-temp-c',
       stepDirection: -1,
+      step: () => 1,
       unit: () => activeUnitSystem === 'metric' ? '°C' : '°F',
       fromInputToDisplay: value => activeUnitSystem === 'metric' ? value : cToF(value),
       fromDisplayToInput: value => activeUnitSystem === 'metric' ? value : fToC(value),
@@ -161,6 +180,7 @@ document.addEventListener('DOMContentLoaded', () => {
       label: 'Design margin',
       inputId: 'design-margin-pct',
       stepDirection: -1,
+      step: () => 1,
       unit: () => '%',
       fromInputToDisplay: value => value,
       fromDisplayToInput: value => value,
@@ -194,57 +214,42 @@ document.addEventListener('DOMContentLoaded', () => {
   attachComponentAllowanceHandlers();
   renderComponentAllowanceRows([]);
 
+  const site = mountSiteDataStrip({ before: document.getElementById('site-strip-place'), fields: siteFieldsFor('heattracesizing.html') });
   const saved = getStudies().heatTraceSizing;
   if (saved) {
-    const savedUnitSystem = saved.unitSystem || 'imperial';
-    writeInputsToForm(saved, savedUnitSystem);
-    const liveResult = getLiveAnalysisResult() || saved;
-    if (!liveResult.unitSystem) liveResult.unitSystem = savedUnitSystem;
-    renderResults(liveResult);
-    renderSystemOverview(liveResult);
-    renderWorkspaceCharts(liveResult);
-    captureSensitivityBaseline(liveResult);
-  } else {
-    if (activeUnitSystem === 'imperial') {
-      // The HTML defaults and the project-metadata ambient binding are in degrees C,
-      // but the page opens in imperial units where these two fields are degrees F.
-      // Left alone they mixed units (ambient 40 F and maintain 40 F), so the very
-      // first Run failed with "maintain must be greater than ambient".
-      ['ambient-temp-c', 'maintain-temp-c'].forEach(id => {
-        const field = document.getElementById(id);
-        const celsius = parseFloat(field?.value);
-        if (field && Number.isFinite(celsius)) field.value = roundForDisplay(cToF(celsius), id);
-      });
-    }
-    applyUnitSystem(activeUnitSystem, { convertExistingValues: false });
-    const liveResult = getLiveAnalysisResult();
-    renderResults(liveResult);
-    renderSystemOverview(liveResult);
-    renderWorkspaceCharts(liveResult);
-    captureSensitivityBaseline(liveResult);
+    writeInputsToForm(saved);
+    site.restored();
   }
+  showProjectName();
+  const firstResult = shownResult();
+  renderResults(firstResult);
+  renderSystemOverview(firstResult);
+  renderWorkspaceCharts(firstResult);
+  captureSensitivityBaseline(firstResult);
   updateBuriedFieldVisibility();
   renderCircuitCaseList();
 
-  unitSystemSelect?.addEventListener('change', () => {
-    const nextUnitSystem = unitSystemSelect.value;
-    if (nextUnitSystem === activeUnitSystem) return;
-    applyUnitSystem(nextUnitSystem, { convertExistingValues: true });
-    activeUnitSystem = nextUnitSystem;
-    const liveResult = getLiveAnalysisResult() || getStudies().heatTraceSizing || null;
+  unitSystemSelect?.addEventListener('change', () => chooseUnits(unitSystemSelect.value));
+  onUnitsChange(system => {
+    activeUnitSystem = system;
+    if (unitSystemSelect) unitSystemSelect.value = system;
+    const liveResult = shownResult();
     renderResults(liveResult);
     renderSystemOverview(liveResult);
     renderWorkspaceCharts(liveResult);
     renderSensitivityModule();
+    renderCircuitCaseList();
     updateBuriedFieldVisibility();
   });
 
   form.addEventListener('input', () => {
-    const liveResult = getLiveAnalysisResult() || getStudies().heatTraceSizing || null;
+    const liveResult = shownResult();
     renderResults(liveResult);
     renderWorkspaceCharts(liveResult);
     renderSystemOverview(liveResult);
-    renderSensitivityModule();
+    // The sliders start from the case in the form.
+    captureSensitivityBaseline(liveResult);
+    showSavedState('Changed since the last run.');
   });
 
   form.addEventListener('submit', e => {
@@ -257,7 +262,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function runSubmitCalculation() {
     const inputs = readInputs();
-    const runUnitSystem = activeUnitSystem;
     const runInputFingerprint = fingerprintStudyValue(inputs);
     const runContext = captureStudyRunContext('heatTraceSizing', {
       inputs,
@@ -270,7 +274,7 @@ document.addEventListener('DOMContentLoaded', () => {
       showModal('Input Error', `<p>${escHtml(err.message)}</p>`, 'error');
       return;
     }
-    if (runUnitSystem !== activeUnitSystem || runInputFingerprint !== fingerprintStudyValue(readInputs())) {
+    if (runInputFingerprint !== fingerprintStudyValue(readInputs())) {
       showModal('Calculation Discarded', '<p>The heat trace inputs changed while the calculation was running. No result was saved; run the calculation again for the current inputs.</p>', 'warning');
       return;
     }
@@ -284,11 +288,23 @@ document.addEventListener('DOMContentLoaded', () => {
     renderSystemOverview(result);
     renderWorkspaceCharts(result);
     captureSensitivityBaseline(result);
-    saveShownStudy('heatTraceSizing', completedResult, runContext);
+    const kept = saveShownStudy('heatTraceSizing', completedResult, runContext);
+    showSavedState(kept ? describeWhereSaved() : 'Not saved.');
+  }
+
+  /** What happened to the result, beside the button that saves it. */
+  function showSavedState(text) {
+    const place = document.getElementById('heattrace-saved-state');
+    if (place) place.textContent = text;
+  }
+
+  function showProjectName() {
+    const place = document.getElementById('heattrace-project-name');
+    if (place) place.textContent = hasNamedProjectContext() ? `Project: ${getProjectState()?.name || 'open project'}` : 'No project open';
   }
 
   sensitivitySetBaselineButton?.addEventListener('click', () => {
-    captureSensitivityBaseline(getLiveAnalysisResult() || getStudies().heatTraceSizing || null);
+    captureSensitivityBaseline(shownResult());
   });
 
   warningOnlyToggle?.addEventListener('change', () => {
@@ -340,19 +356,6 @@ document.addEventListener('DOMContentLoaded', () => {
       soilThermalConductivityWPerMK: soilConductivityValue,
       burialDepthFt: burialDepthValue,
     };
-
-    if (activeUnitSystem === 'metric') {
-      inputs.insulationThicknessIn = metricToImperial.insulationThicknessIn(insulationThicknessValue);
-      inputs.lineLengthFt = metricToImperial.lineLengthFt(lineLengthValue);
-      inputs.ambientTempC = ambientValue;
-      inputs.maintainTempC = maintainValue;
-      inputs.windSpeedMph = metricToImperial.windSpeedMph(windSpeedValue);
-      inputs.maxCircuitLengthFt = metricToImperial.maxCircuitLengthFt(maxCircuitLengthValue);
-      inputs.burialDepthFt = metricToImperial.burialDepthFt(burialDepthValue);
-    } else {
-      inputs.ambientTempC = imperialToMetric.ambientTempC(ambientValue);
-      inputs.maintainTempC = imperialToMetric.maintainTempC(maintainValue);
-    }
 
     return inputs;
   }
@@ -413,7 +416,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
         <div class="field-row">
           <label>Eq. length each (ft)</label>
-          <input type="number" min="0" step="0.5" value="${escHtml(lengthEach)}" aria-label="Equivalent length each (ft)" data-component-length>
+          <input type="number" min="0" step="0.5" value="${escHtml(lengthEach)}" aria-label="Equivalent length each (ft)" data-base-unit="ft" data-component-length>
         </div>
         <div class="field-row">
           <label>Label / note</label>
@@ -475,7 +478,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderLiveFromInputs() {
-    const liveResult = getLiveAnalysisResult() || getStudies().heatTraceSizing || null;
+    const liveResult = shownResult();
     renderResults(liveResult);
     renderWorkspaceCharts(liveResult);
     renderSystemOverview(liveResult);
@@ -622,63 +625,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const displayInstalledLoad = result.unitSystem === 'metric'
       ? `${(result.installedTotalWatts ?? result.totalCircuitWatts).toFixed(0)} W`
       : `${wattsToBtuHr(result.installedTotalWatts ?? result.totalCircuitWatts).toFixed(0)} BTU/hr`;
-    const effectiveMaxCircuitLengthFt = getEffectiveMaxCircuitLengthFt(result);
-    const lineLengthValue = result.unitSystem === 'metric'
-      ? `${imperialToMetric.lineLengthFt(result.effectiveTraceLengthFt ?? result.lineLengthFt).toFixed(1)} m`
-      : `${(result.effectiveTraceLengthFt ?? result.lineLengthFt).toFixed(0)} ft`;
-    const maxCircuitLengthValue = result.unitSystem === 'metric'
-      ? `${imperialToMetric.maxCircuitLengthFt(effectiveMaxCircuitLengthFt).toFixed(1)} m`
-      : `${effectiveMaxCircuitLengthFt.toFixed(0)} ft`;
     const coverageRatio = Number.isFinite(result.coverageRatio)
       ? result.coverageRatio * 100
       : (result.recommendedCableRatingWPerFt > 0 ? (result.requiredWPerFt / result.recommendedCableRatingWPerFt) * 100 : 0);
-    const currentVoltage = result.voltageV || readInputs().voltageV || 0;
-    const warnings = Array.isArray(result.warnings) ? result.warnings : [];
-    const circuitCheckPass = effectiveMaxCircuitLengthFt <= 0 || (result.effectiveTraceLengthFt ?? result.lineLengthFt) <= effectiveMaxCircuitLengthFt;
-    const statusClass = !warnings.length && circuitCheckPass ? 'success' : (circuitCheckPass ? 'warning' : 'error');
-    const statusTitle = statusClass === 'success'
-      ? 'System is configured within design limits.'
-      : 'System needs engineering review.';
-    const statusBody = statusClass === 'success'
-      ? 'All inputs are valid and the system should maintain the target temperature.'
-      : 'Review the warnings and circuit constraints before using this selection.';
-
-    resultsDiv.innerHTML = `
-      <section class="results-panel" aria-label="Heat trace sizing results">
-        <div class="heattrace-kpi-grid" role="list" aria-label="Heat trace sizing KPI summary">
-          <article class="heattrace-kpi-card" role="listitem">
-            <p class="heattrace-kpi-label">Heat Loss</p>
-            <p class="heattrace-kpi-value">${displayHeatLoss}</p>
-            <p class="heattrace-kpi-context">Before ${result.safetyMarginPct.toFixed(0)}% design margin</p>
-            <a href="#heattrace-panel-heatloss">View details</a>
-          </article>
-          <article class="heattrace-kpi-card" role="listitem">
-            <p class="heattrace-kpi-label">Required Heat Input</p>
-            <p class="heattrace-kpi-value">${displayRequiredOutput}</p>
-            <p class="heattrace-kpi-context">Includes ${result.safetyMarginPct.toFixed(0)}% margin</p>
-            <a href="#heattrace-panel-heatloss">View details</a>
-          </article>
-          <article class="heattrace-kpi-card" role="listitem">
-            <p class="heattrace-kpi-label">Installed Connected Load</p>
-            <p class="heattrace-kpi-value">${displayInstalledLoad}</p>
-            <p class="heattrace-kpi-context">${escHtml(displayInstalledOutput)} from ${result.traceRunCount || 1} trace run${(result.traceRunCount || 1) === 1 ? '' : 's'} @ ${currentVoltage.toFixed(0)} V</p>
-            <a href="#heattrace-panel-circuit">View details</a>
-          </article>
-          <article class="heattrace-kpi-card${circuitCheckPass ? '' : ' heattrace-kpi-card--alert'}" role="listitem">
-            <p class="heattrace-kpi-label">Circuit Check</p>
-            <p class="heattrace-kpi-value">${circuitCheckPass ? 'Within Limit' : 'Review'}</p>
-            <p class="heattrace-kpi-context">${escHtml(lineLengthValue)} / ${escHtml(maxCircuitLengthValue)}</p>
-            <a href="#heattrace-panel-circuit">View details</a>
-          </article>
-        </div>
-        <article class="heattrace-status-banner heattrace-status-banner--${statusClass}">
-          <span class="heattrace-status-icon" aria-hidden="true">${statusClass === 'success' ? '&#10003;' : '!'}</span>
-          <div>
-            <strong>${escHtml(statusTitle)}</strong>
-            <p>${escHtml(statusBody)}</p>
-          </div>
-        </article>
-      </section>`;
+    resultsDiv.innerHTML = '<div id="heattrace-answer" data-units-text="ft W/ft"></div><div id="heattrace-balance"></div>';
+    showStudyAnswer(document.getElementById('heattrace-answer'), 'heatTraceSizing', result);
+    const chart = heatChart(result);
+    if (chart) mountChart(document.getElementById('heattrace-balance'), chart);
 
     renderSideWarnings(result);
     renderDetailPanels(result, { displayDeltaT, displayHeatLoss, displayRequiredOutput, displaySelectedRating, displayInstalledOutput, displayInstalledLoad, coverageRatio });
@@ -761,7 +714,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const ambientTemp = result
         ? (result.unitSystem === 'metric' ? result.ambientTempC : cToF(result.ambientTempC))
         : null;
-      const unit = result?.unitSystem === 'metric' ? '&deg;C' : '&deg;F';
+      const unit = result?.unitSystem === 'metric' ? '°C' : '°F';
       const utilizationRatio = result
         ? (result.effectiveTraceLengthFt ?? result.lineLengthFt) / getEffectiveMaxCircuitLengthFt(result)
         : 0;
@@ -823,10 +776,10 @@ document.addEventListener('DOMContentLoaded', () => {
       : 'Run analysis for cable rating';
 
     overviewSvg.innerHTML = `
-      <rect x="20" y="30" width="840" height="270" rx="14" fill="color-mix(in srgb, var(--panel-bg, #f8fafc) 90%, #dbeafe 10%)" stroke="var(--border-color, #7d8790)" />
-      <line x1="${startX}" y1="${centerY}" x2="${endX}" y2="${centerY}" stroke="#0f172a" stroke-width="${insulationOuterRadius * 2}" stroke-linecap="round" opacity="0.15" />
-      <line x1="${startX}" y1="${centerY}" x2="${endX}" y2="${centerY}" stroke="#2563eb" stroke-width="${pipeOuterRadius * 2}" stroke-linecap="round" opacity="0.7" />
-      <path d="M ${startX + 15} ${centerY - pipeOuterRadius - 10} L ${endX - 15} ${centerY - pipeOuterRadius - 10}" stroke="#f97316" stroke-width="6" stroke-linecap="round" stroke-dasharray="12 10" />
+      <rect x="20" y="30" width="840" height="270" rx="14" fill="var(--chart-surface)" stroke="var(--border-color, #7d8790)" />
+      <line x1="${startX}" y1="${centerY}" x2="${endX}" y2="${centerY}" stroke="var(--text-color)" stroke-width="${insulationOuterRadius * 2}" stroke-linecap="round" opacity="0.15" />
+      <line x1="${startX}" y1="${centerY}" x2="${endX}" y2="${centerY}" stroke="var(--chart-1)" stroke-width="${pipeOuterRadius * 2}" stroke-linecap="round" opacity="0.7" />
+      <path d="M ${startX + 15} ${centerY - pipeOuterRadius - 10} L ${endX - 15} ${centerY - pipeOuterRadius - 10}" stroke="var(--chart-2)" stroke-width="6" stroke-linecap="round" stroke-dasharray="12 10" />
       <line x1="${startX + 85}" y1="${centerY + insulationOuterRadius + 24}" x2="${endX - 85}" y2="${centerY + insulationOuterRadius + 24}" stroke="var(--text-color, #1f2b3a)" stroke-width="2" marker-start="url(#overview-arrow)" marker-end="url(#overview-arrow)" />
       <defs>
         <marker id="overview-arrow" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
@@ -1265,6 +1218,15 @@ document.addEventListener('DOMContentLoaded', () => {
     `;
   }
 
+  /** The result of the inputs on screen, or the saved one while they can't be calculated. */
+  function shownResult() {
+    return getLiveAnalysisResult() || inShownUnits(getStudies().heatTraceSizing);
+  }
+
+  function inShownUnits(result) {
+    return result ? { ...result, unitSystem: activeUnitSystem } : null;
+  }
+
   function getLiveAnalysisResult() {
     try {
       const liveResult = runHeatTraceSizingAnalysis(readInputs());
@@ -1279,6 +1241,9 @@ document.addEventListener('DOMContentLoaded', () => {
     renderComponentRoutingGuide();
     renderTemperatureProfileChart(result);
     renderHeatLossBreakdownChart(result);
+    const caption = (id, text) => { const place = document.getElementById(id); if (place) place.textContent = text; };
+    caption('temperature-profile-caption', temperatureCaption(result, celsius => (activeUnitSystem === 'metric' ? `${celsius.toFixed(0)} °C` : `${cToF(celsius).toFixed(0)} °F`)));
+    caption('heatloss-breakdown-caption', lossCaption(result));
   }
 
   function renderTemperatureProfileChart(result) {
@@ -1305,9 +1270,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const ambientPoints = achievablePoints.map(point => ({ x: point.x, y: ambientTemp }));
 
     const chartSeries = [
-      { label: `Achievable Pipe Temperature (Steady State)`, color: '#1d6cff', points: achievablePoints },
-      { label: `Set Point (Maintained)`, color: '#8aa7d6', dash: '7 7', points: maintainPoints },
-      { label: `Ambient Temperature`, color: '#98a2b3', dash: '7 7', points: ambientPoints },
+      { label: `Achievable Pipe Temperature (Steady State)`, color: 'var(--chart-1)', points: achievablePoints },
+      { label: `Set Point (Maintained)`, color: 'var(--chart-3)', dash: '7 7', points: maintainPoints },
+      { label: `Ambient Temperature`, color: 'var(--chart-na)', dash: '7 7', points: ambientPoints },
     ];
     renderLineChartSvg(temperatureProfileChart, {
       series: chartSeries,
@@ -1338,17 +1303,17 @@ document.addEventListener('DOMContentLoaded', () => {
       {
         label: `Conduction (Through Insulation)`,
         value: preMarginOutput * conductionShare,
-        color: '#4f8df7',
+        color: 'var(--chart-1)',
       },
       {
         label: result.environment === 'buried' ? `Soil Conduction` : `Convection (External Air)`,
         value: preMarginOutput * filmShare,
-        color: '#86aef4',
+        color: 'var(--chart-3)',
       },
       {
         label: `Design margin and pipe-material allowance (${outputUnit})`,
         value: Math.max(0, requiredOutput - preMarginOutput),
-        color: '#fed36f',
+        color: 'var(--chart-4)',
       },
     ];
 
@@ -1360,7 +1325,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderEmptyChart(svg, message) {
     svg.innerHTML = `
-      <rect x="12" y="12" width="736" height="336" rx="12" fill="color-mix(in srgb, var(--panel-bg, #f8fafc) 98%, #e2e8f0 2%)" stroke="var(--border-color, #7d8790)" />
+      <rect x="12" y="12" width="736" height="336" rx="12" fill="var(--chart-surface)" stroke="var(--border-color, #7d8790)" />
       <text x="380" y="185" text-anchor="middle" fill="var(--text-muted, #64748b)" font-size="15">${escHtml(message)}</text>
     `;
   }
@@ -1391,7 +1356,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }).join('');
 
     svg.innerHTML = `
-      <rect x="12" y="12" width="736" height="336" rx="12" fill="color-mix(in srgb, var(--panel-bg, #f8fafc) 97%, #dbeafe 3%)" stroke="var(--border-color, #7d8790)" />
+      <rect x="12" y="12" width="736" height="336" rx="12" fill="var(--chart-surface)" stroke="var(--border-color, #7d8790)" />
       ${yTicks.map(tick => `<line x1="${margin.left}" y1="${tick.y}" x2="${width - margin.right}" y2="${tick.y}" stroke="color-mix(in srgb, var(--border-color, #7d8790) 40%, transparent)" />`).join('')}
       ${xTicks.map(tick => `<line x1="${tick.x}" y1="${margin.top}" x2="${tick.x}" y2="${height - margin.bottom}" stroke="color-mix(in srgb, var(--border-color, #7d8790) 35%, transparent)" />`).join('')}
       <line x1="${margin.left}" y1="${height - margin.bottom}" x2="${width - margin.right}" y2="${height - margin.bottom}" stroke="var(--text-color, #1f2b3a)" stroke-width="1.4"></line>
@@ -1426,9 +1391,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const annotationX = 420;
     svg.innerHTML = `
-      <rect x="12" y="12" width="736" height="336" rx="12" fill="color-mix(in srgb, var(--panel-bg, #f8fafc) 97%, #dbeafe 3%)" stroke="var(--border-color, #7d8790)" />
+      <rect x="12" y="12" width="736" height="336" rx="12" fill="var(--chart-surface)" stroke="var(--border-color, #7d8790)" />
       ${arcs}
-      <circle cx="${centerX}" cy="${centerY}" r="${innerRadius - 0.5}" fill="color-mix(in srgb, var(--panel-bg, #f8fafc) 98%, #e2e8f0 2%)"></circle>
+      <circle cx="${centerX}" cy="${centerY}" r="${innerRadius - 0.5}" fill="var(--chart-surface)"></circle>
       <text x="${centerX}" y="${centerY - 4}" text-anchor="middle" fill="var(--text-muted, #64748b)" font-size="12">Total</text>
       <text x="${centerX}" y="${centerY + 18}" text-anchor="middle" fill="var(--text-color, #1f2b3a)" font-size="16" font-weight="700">${total.toFixed(2)} ${escHtml(valueUnit)}</text>
       ${segments.map((segment, idx) => `
@@ -1458,144 +1423,6 @@ document.addEventListener('DOMContentLoaded', () => {
         Z
       " fill="${fill}"></path>
     `;
-  }
-
-  function applyUnitSystem(unitSystem, { convertExistingValues = true } = {}) {
-    const fieldConfigs = [
-      {
-        id: 'insulation-thickness-in',
-        labelId: 'insulation-thickness-label',
-        imperialLabel: 'Insulation thickness (in)',
-        metricLabel: 'Insulation thickness (mm)',
-        imperialMin: 0.25,
-        imperialMax: null,
-        imperialStep: 0.25,
-        metricMin: 6.35,
-        metricMax: null,
-        metricStep: 1,
-        toMetric: imperialToMetric.insulationThicknessIn,
-        toImperial: metricToImperial.insulationThicknessIn,
-      },
-      {
-        id: 'line-length-ft',
-        labelId: 'line-length-label',
-        imperialLabel: 'Circuit length (ft)',
-        metricLabel: 'Circuit length (m)',
-        imperialMin: 1,
-        imperialMax: null,
-        imperialStep: 1,
-        metricMin: 0.3,
-        metricMax: null,
-        metricStep: 0.1,
-        toMetric: imperialToMetric.lineLengthFt,
-        toImperial: metricToImperial.lineLengthFt,
-      },
-      {
-        id: 'ambient-temp-c',
-        labelId: 'ambient-temp-label',
-        imperialLabel: 'Ambient temperature (&deg;F)',
-        metricLabel: 'Ambient temperature (&deg;C)',
-        imperialMin: -76,
-        imperialMax: 140,
-        imperialStep: 1,
-        metricMin: -60,
-        metricMax: 60,
-        metricStep: 1,
-        toMetric: imperialToMetric.ambientTempC,
-        toImperial: metricToImperial.ambientTempC,
-      },
-      {
-        id: 'wind-speed-mph',
-        labelId: 'wind-speed-label',
-        imperialLabel: 'Wind speed (mph)',
-        metricLabel: 'Wind speed (km/h)',
-        imperialMin: 0,
-        imperialMax: 100,
-        imperialStep: 1,
-        metricMin: 0,
-        metricMax: 161,
-        metricStep: 1,
-        toMetric: imperialToMetric.windSpeedMph,
-        toImperial: metricToImperial.windSpeedMph,
-      },
-      {
-        id: 'maintain-temp-c',
-        labelId: 'maintain-temp-label',
-        imperialLabel: 'Maintain temperature (&deg;F)',
-        metricLabel: 'Maintain temperature (&deg;C)',
-        imperialMin: -4,
-        imperialMax: 482,
-        imperialStep: 1,
-        metricMin: -20,
-        metricMax: 250,
-        metricStep: 1,
-        toMetric: imperialToMetric.maintainTempC,
-        toImperial: metricToImperial.maintainTempC,
-      },
-      {
-        id: 'max-circuit-length-ft',
-        labelId: 'max-circuit-length-label',
-        imperialLabel: 'Maximum allowable circuit length (ft)',
-        metricLabel: 'Maximum allowable circuit length (m)',
-        imperialMin: 10,
-        imperialMax: null,
-        imperialStep: 10,
-        metricMin: 3,
-        metricMax: null,
-        metricStep: 1,
-        toMetric: imperialToMetric.maxCircuitLengthFt,
-        toImperial: metricToImperial.maxCircuitLengthFt,
-      },
-      {
-        id: 'burial-depth-ft',
-        labelId: 'burial-depth-label',
-        imperialLabel: 'Burial depth (ft)',
-        metricLabel: 'Burial depth (m)',
-        imperialMin: 0.5,
-        imperialMax: 20,
-        imperialStep: 0.5,
-        metricMin: 0.15,
-        metricMax: 6,
-        metricStep: 0.1,
-        toMetric: imperialToMetric.burialDepthFt,
-        toImperial: metricToImperial.burialDepthFt,
-      },
-    ];
-
-    fieldConfigs.forEach(config => {
-      const input = document.getElementById(config.id);
-      const label = document.getElementById(config.labelId);
-      if (!input || !label) return;
-
-      const currentValue = parseFloat(input.value);
-      const convertedValue = convertExistingValues && Number.isFinite(currentValue)
-        ? (unitSystem === 'metric' ? config.toMetric(currentValue) : config.toImperial(currentValue))
-        : currentValue;
-
-      if (unitSystem === 'metric') {
-        setLabelText(label, config.metricLabel);
-        input.min = String(config.metricMin);
-        input.step = String(config.metricStep);
-        if (config.metricMax == null) {
-          input.removeAttribute('max');
-        } else {
-          input.max = String(config.metricMax);
-        }
-      } else {
-        setLabelText(label, config.imperialLabel);
-        input.min = String(config.imperialMin);
-        input.step = String(config.imperialStep);
-        if (config.imperialMax == null) {
-          input.removeAttribute('max');
-        } else {
-          input.max = String(config.imperialMax);
-        }
-      }
-
-      if (convertExistingValues && Number.isFinite(convertedValue)) {
-        input.value = roundForDisplay(convertedValue, config.id);
-      }
-    });
   }
 
   function captureSensitivityBaseline(result) {
@@ -1691,13 +1518,21 @@ document.addEventListener('DOMContentLoaded', () => {
   function getOrCreateSensitivitySlider(driver) {
     const existing = sensitivityControls.querySelector(`#sensitivity-${driver.inputId}`);
     const sourceInput = document.getElementById(driver.inputId);
+    // The slider moves in the shown unit, from the field's own limits and value in base units.
+    const shown = (text, fallback) => {
+      const base = parseFloat(text);
+      return Number.isFinite(base) ? String(Number(driver.fromInputToDisplay(base).toFixed(2))) : fallback;
+    };
+    const setRange = slider => {
+      slider.min = shown(sourceInput.min, '0');
+      slider.max = shown(sourceInput.max, '500');
+      slider.step = String(driver.step());
+    };
     if (existing && sourceInput) {
       const exactInput = sensitivityControls.querySelector(`#sensitivity-${driver.inputId}-number`);
-      existing.min = sourceInput.min || '0';
-      existing.max = sourceInput.max || '500';
-      existing.step = sourceInput.step || '1';
+      setRange(existing);
       if (existing.dataset.unitSystem !== activeUnitSystem) {
-        existing.value = sourceInput.value;
+        existing.value = shown(sourceInput.value, '');
       }
       existing.dataset.unitSystem = activeUnitSystem;
       if (exactInput) {
@@ -1731,10 +1566,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const valueLabel = wrapper.querySelector('.heattrace-sensitivity-value');
     if (!sourceInput) return slider;
 
-    slider.min = sourceInput.min || '0';
-    slider.max = sourceInput.max || '500';
-    slider.step = sourceInput.step || '1';
-    slider.value = sourceInput.value;
+    setRange(slider);
+    slider.value = shown(sourceInput.value, '');
     slider.dataset.unitSystem = activeUnitSystem;
     exactInput.min = slider.min;
     exactInput.max = slider.max;
@@ -1770,6 +1603,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const recommendations = [];
 
     for (const driver of sensitivityDrivers) {
+      // Nobody can change the weather.
+      if (['ambientTempC', 'windSpeedMph'].includes(driver.key)) continue;
       const slider = sensitivityControls.querySelector(`#sensitivity-${driver.inputId}`);
       if (!slider) continue;
       const step = parseFloat(slider.step) || 1;
@@ -1804,7 +1639,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!driver || !Number.isFinite(applyValue)) return;
     const input = document.getElementById(driver.inputId);
     if (!input) return;
-    input.value = roundForDisplay(applyValue, driver.inputId);
+    input.value = String(Number(driver.fromDisplayToInput(applyValue).toPrecision(12)));
     const slider = sensitivityControls.querySelector(`#sensitivity-${driver.inputId}`);
     if (slider) {
       slider.value = roundForDisplay(applyValue, driver.inputId);
@@ -1813,7 +1648,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const valueTag = document.getElementById(`sensitivity-${driver.inputId}-value`);
       if (valueTag) valueTag.textContent = `${driver.format(parseFloat(slider.value))} ${driver.unit()}`;
     }
-    const liveResult = getLiveAnalysisResult() || getStudies().heatTraceSizing || null;
+    const liveResult = shownResult();
     renderResults(liveResult);
     renderSystemOverview(liveResult);
     renderWorkspaceCharts(liveResult);
@@ -1883,6 +1718,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ? circuitCases.map((item, index) => index === existingIndex ? nextCase : item)
       : [...circuitCases, nextCase];
     editingCircuitCaseId = null;
+    removedCircuitCases = null;
     persistCircuitCases(new Set([nextCase.id]));
     updateCircuitCaseActionState();
     renderCircuitCaseList();
@@ -1890,6 +1726,47 @@ document.addEventListener('DOMContentLoaded', () => {
     if (circuitCaseNameInput) {
       circuitCaseNameInput.value = `HT-${circuitCases.length + 1}`;
     }
+  }
+
+  /** Store another list of branches and show it. */
+  function changeCircuitCases(next) {
+    circuitCases = next;
+    editingCircuitCaseId = null;
+    persistCircuitCases();
+    updateCircuitCaseActionState();
+    renderCircuitCaseList();
+    refreshReportIfVisible();
+  }
+
+  async function clearCircuitCases() {
+    const count = circuitCases.length;
+    if (!count) return;
+    const sure = await openModal({
+      title: 'Clear the branch list?', description: `This removes ${count === 1 ? 'the 1 branch' : `all ${count} branches`} from the list. You can undo it until you leave this page.`,
+      primaryText: 'Clear the list', secondaryText: 'Keep it', onSubmit: () => true,
+    });
+    if (!sure) return;
+    removedCircuitCases = circuitCases;
+    changeCircuitCases([]);
+  }
+
+  /** Adds a branch to the Load List, or offers to update the row that has its name. */
+  async function sendToLoadList(branch) {
+    if (!branch) return;
+    const loads = getLoads() || [];
+    const index = loads.findIndex(load => String(load.tag || '').trim().toLowerCase() === branch.name.trim().toLowerCase());
+    const row = loadRowOf(branch, index >= 0 ? loads[index] : null);
+    if (index >= 0) {
+      const sure = await openModal({
+        title: `Update ${branch.name} in the Load List?`,
+        description: `It has ${loads[index].kw || 'no'} kW at ${loads[index].voltage || 'no'} V there. This writes ${row.kw} kW at ${row.voltage} V, one phase and a power factor of 1.`,
+        primaryText: 'Update', secondaryText: 'Leave it', onSubmit: () => true,
+      });
+      if (!sure) return;
+      setLoads(loads.map((load, at) => (at === index ? row : load)));
+    } else addLoad(row);
+    const said = document.getElementById('heattrace-circuit-said');
+    if (said) said.textContent = `${branch.name} is in the Load List with ${row.kw} kW at ${row.voltage} V.`;
   }
 
   function attachCircuitCaseHandlers() {
@@ -1906,12 +1783,21 @@ document.addEventListener('DOMContentLoaded', () => {
       if (event.target.closest('#clear-circuit-cases')) {
         event.preventDefault();
         event.stopPropagation();
-        circuitCases = [];
-        editingCircuitCaseId = null;
-        persistCircuitCases();
-        updateCircuitCaseActionState();
-        renderCircuitCaseList();
-        refreshReportIfVisible();
+        clearCircuitCases();
+        return;
+      }
+      if (event.target.closest('#undo-circuit-cases')) {
+        event.preventDefault();
+        const back = removedCircuitCases;
+        removedCircuitCases = null;
+        changeCircuitCases(back || circuitCases);
+        return;
+      }
+      const sendButton = event.target.closest('[data-circuit-case-send]');
+      if (sendButton) {
+        event.preventDefault();
+        event.stopPropagation();
+        sendToLoadList(circuitCases.find(item => item.id === sendButton.getAttribute('data-circuit-case-send')));
         return;
       }
       const editButton = event.target.closest('[data-circuit-case-edit]');
@@ -1933,6 +1819,7 @@ document.addEventListener('DOMContentLoaded', () => {
       event.preventDefault();
       event.stopPropagation();
       const id = deleteButton.getAttribute('data-circuit-case-delete');
+      removedCircuitCases = circuitCases;
       circuitCases = circuitCases.filter(item => item.id !== id);
       if (editingCircuitCaseId === id) {
         editingCircuitCaseId = null;
@@ -1982,11 +1869,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     editingCircuitCaseId = caseId;
     updateCircuitCaseActionState();
-    writeInputsToForm(circuitCase.inputs || {}, circuitCase.unitSystem || activeUnitSystem);
+    writeInputsToForm(circuitCase.inputs || {});
     if (circuitCaseNameInput) {
       circuitCaseNameInput.value = circuitCase.name || '';
     }
-    const liveResult = getLiveAnalysisResult() || circuitCase.result || null;
+    const liveResult = getLiveAnalysisResult() || inShownUnits(circuitCase.result);
     renderResults(liveResult);
     renderWorkspaceCharts(liveResult);
     renderSystemOverview(liveResult);
@@ -2030,13 +1917,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return nextName;
   }
 
-  function writeInputsToForm(inputs, unitSystem) {
-    if (unitSystemSelect) {
-      unitSystemSelect.value = unitSystem;
-    }
-    activeUnitSystem = unitSystem;
-    applyUnitSystem(unitSystem, { convertExistingValues: false });
-
+  function writeInputsToForm(inputs) {
     setControlValue('pipe-nps', inputs.pipeNps);
     setControlValue('insulation-type', inputs.insulationType);
     setControlValue('pipe-material', inputs.pipeMaterial);
@@ -2045,13 +1926,13 @@ document.addEventListener('DOMContentLoaded', () => {
     setControlValue('heat-trace-cable-type', inputs.heatTraceCableType || 'selfRegulating');
     setControlValue('trace-run-count', inputs.traceRunCount || 1);
     setControlValue('soil-conductivity', inputs.soilThermalConductivityWPerMK);
-    setDisplayValue('insulation-thickness-in', inputs.insulationThicknessIn, unitSystem === 'metric' ? imperialToMetric.insulationThicknessIn : value => value);
-    setDisplayValue('line-length-ft', inputs.lineLengthFt, unitSystem === 'metric' ? imperialToMetric.lineLengthFt : value => value);
-    setDisplayValue('ambient-temp-c', inputs.ambientTempC, unitSystem === 'metric' ? value => value : cToF);
-    setDisplayValue('maintain-temp-c', inputs.maintainTempC, unitSystem === 'metric' ? value => value : cToF);
-    setDisplayValue('wind-speed-mph', inputs.windSpeedMph, unitSystem === 'metric' ? imperialToMetric.windSpeedMph : value => value);
-    setDisplayValue('max-circuit-length-ft', inputs.maxCircuitLengthFt, unitSystem === 'metric' ? imperialToMetric.maxCircuitLengthFt : value => value);
-    setDisplayValue('burial-depth-ft', inputs.burialDepthFt, unitSystem === 'metric' ? imperialToMetric.burialDepthFt : value => value);
+    setControlValue('insulation-thickness-in', inputs.insulationThicknessIn);
+    setControlValue('line-length-ft', inputs.lineLengthFt);
+    setControlValue('ambient-temp-c', inputs.ambientTempC);
+    setControlValue('maintain-temp-c', inputs.maintainTempC);
+    setControlValue('wind-speed-mph', inputs.windSpeedMph);
+    setControlValue('max-circuit-length-ft', inputs.maxCircuitLengthFt);
+    setControlValue('burial-depth-ft', inputs.burialDepthFt);
     setControlValue('design-margin-pct', inputs.safetyMarginPct);
     renderComponentAllowanceRows(Array.isArray(inputs.componentAllowances) ? inputs.componentAllowances : []);
     updateBuriedFieldVisibility();
@@ -2061,13 +1942,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (value == null) return;
     const input = document.getElementById(id);
     if (input) input.value = String(value);
-  }
-
-  function setDisplayValue(id, value, transform) {
-    if (value == null) return;
-    const nextValue = transform(Number(value));
-    if (!Number.isFinite(nextValue)) return;
-    setControlValue(id, roundForDisplay(nextValue, id));
   }
 
   function persistCircuitCases(updatedCaseIds = new Set()) {
@@ -2111,8 +1985,9 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderCircuitCaseList() {
     if (!circuitCaseList) return;
     const schedule = buildHeatTraceBranchSchedule(getQualifiedCircuitCases());
+    const undo = removedCircuitCases ? `<p role="status">${removedCircuitCases.length - circuitCases.length === 1 ? '1 branch was' : `${removedCircuitCases.length - circuitCases.length} branches were`} removed. <button type="button" class="btn" id="undo-circuit-cases">Undo</button></p>` : '';
     if (!schedule.rows.length) {
-      circuitCaseList.innerHTML = '<p class="field-hint heattrace-circuit-empty">No heat-trace branches added yet. Configure the current run, then add it here to build a branch schedule.</p>';
+      circuitCaseList.innerHTML = `${undo}<p class="field-hint heattrace-circuit-empty">No heat-trace branches added yet. Set up the current run, then add it here to build a branch schedule.</p>`;
       return;
     }
 
@@ -2123,7 +1998,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return `${group.count} @ ${voltageLabel}: ${group.totalAmps.toFixed(1)} A`;
       })
       .join(' | ');
-    circuitCaseList.innerHTML = `
+    circuitCaseList.innerHTML = `${undo}<p id="heattrace-circuit-said" role="status"></p>
       <div class="heattrace-circuit-case-total">
         <span>${schedule.summary.branchCount} heat-trace branch${schedule.summary.branchCount === 1 ? '' : 'es'}</span>
         <strong>${schedule.summary.totalConnectedWatts.toFixed(0)} W (${schedule.summary.totalConnectedKw.toFixed(2)} kW) connected</strong>
@@ -2148,7 +2023,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr class="heattrace-circuit-case-row${row.id === editingCircuitCaseId ? ' is-editing' : ''}" data-circuit-case-id="${escHtml(row.id)}">
               <td><strong>${escHtml(row.name)}</strong><span>${escHtml(row.warnings.join(' | ') || 'No warnings')}</span></td>
               <td>${renderBranchStatusBadge(row.status)}</td>
-              <td>${escHtml(formatLength(row.effectiveTraceLengthFt ?? row.lineLengthFt, row.unitSystem))} / ${escHtml(formatLength(row.maxCircuitLengthFt, row.unitSystem))}<br><span>${escHtml(formatLength(row.componentAllowanceLengthFt || 0, row.unitSystem))} allowance</span></td>
+              <td>${escHtml(formatLength(row.effectiveTraceLengthFt ?? row.lineLengthFt))} / ${escHtml(formatLength(row.maxCircuitLengthFt))}<br><span>${escHtml(formatLength(row.componentAllowanceLengthFt || 0))} allowance</span></td>
               <td>${escHtml(formatHeatTraceCableType(row.heatTraceCableType))}<br>${row.selectedWPerFt.toFixed(1)} W/ft x ${row.traceRunCount || 1}</td>
               <td>${row.totalWatts.toFixed(0)} W<br>${row.loadAmps.toFixed(1)} A @ ${escHtml(formatVoltage(row.voltageV))}<br><span>${row.requiredWatts.toFixed(0)} W required</span></td>
               <td>
@@ -2156,6 +2031,7 @@ document.addEventListener('DOMContentLoaded', () => {
                   <button type="button" class="btn" data-circuit-case-edit="${escHtml(row.id)}">Edit</button>
                   <button type="button" class="btn" data-circuit-case-duplicate="${escHtml(row.id)}">Duplicate</button>
                   <button type="button" class="btn" data-circuit-case-delete="${escHtml(row.id)}">Remove</button>
+                  ${hasNamedProjectContext() && !['invalid'].includes(row.status) ? `<button type="button" class="btn" data-circuit-case-send="${escHtml(row.id)}">Send to Load List</button>` : ''}
                 </div>
               </td>
             </tr>
@@ -2198,11 +2074,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function getProjectName() {
     const state = getProjectState();
-    return state?.name || document.querySelector('.heattrace-footer-meta strong')?.textContent?.trim() || 'Untitled Project';
+    return state?.name || 'Untitled Project';
   }
 
   function getReportActiveResult(preferredResult = null) {
-    const result = preferredResult || currentHeatTraceResult || getLiveAnalysisResult() || getStudies().heatTraceSizing || null;
+    const result = preferredResult || currentHeatTraceResult || shownResult();
     if (result && !result.unitSystem) {
       result.unitSystem = activeUnitSystem;
     }
@@ -2716,6 +2592,12 @@ function initSaveAction() {
   saveActionButton.addEventListener('click', () => {
     primarySaveButton.click();
   });
+  // "How are these calculated?" and the like go to the part of the page that answers them.
+  document.querySelectorAll('[data-heattrace-open]').forEach(button => button.addEventListener('click', () => {
+    const tab = document.getElementById(button.dataset.heattraceOpen);
+    tab?.click();
+    tab?.focus();
+  }));
 }
 
 function roundForDisplay(value, fieldId) {
@@ -2732,20 +2614,6 @@ function roundForDisplay(value, fieldId) {
   };
   const decimals = precisionByField[fieldId] ?? 2;
   return value.toFixed(decimals);
-}
-
-function setLabelText(label, text) {
-  const helpButton = label.querySelector('.helpBtn');
-  if (helpButton) {
-    const existingTextNode = Array.from(label.childNodes).find(node => node.nodeType === Node.TEXT_NODE);
-    if (existingTextNode) {
-      existingTextNode.textContent = `${text} `;
-    } else {
-      label.insertBefore(document.createTextNode(`${text} `), helpButton);
-    }
-    return;
-  }
-  label.innerHTML = text;
 }
 
 function cToF(tempC) {
@@ -2817,7 +2685,7 @@ const imperialToMetric = {
   maintainTempC: fToC,
   insulationThicknessIn: inches => inches * 25.4,
   lineLengthFt: feet => feet * 0.3048,
-  windSpeedMph: mph => mph * 1.60934,
+  windSpeedMph: mph => mph * 1.609344,
   maxCircuitLengthFt: feet => feet * 0.3048,
   burialDepthFt: feet => feet * 0.3048,
 };
@@ -2827,7 +2695,7 @@ const metricToImperial = {
   maintainTempC: cToF,
   insulationThicknessIn: mm => mm / 25.4,
   lineLengthFt: meters => meters / 0.3048,
-  windSpeedMph: kmh => kmh / 1.60934,
+  windSpeedMph: kmh => kmh / 1.609344,
   maxCircuitLengthFt: meters => meters / 0.3048,
   burialDepthFt: meters => meters / 0.3048,
 };

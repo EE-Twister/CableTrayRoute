@@ -92,7 +92,10 @@ const groundChangedInputs = captureStudyRunContext('groundGrid', {
   },
   options: { analysisMode: 'rectangular', units: 'imperial' },
 });
-const groundStaleAssessment = assessStudyResult('groundGrid', groundResult, groundProvenance, groundChangedInputs);
+// Ground Grid runs on what is typed on its page, so another load in the project changes nothing for it.
+assert.equal(assessStudyResult('groundGrid', groundResult, groundProvenance, groundChangedInputs).freshness, 'current');
+// A run saved before the app kept what each study reads can only be compared with the whole project.
+const groundStaleAssessment = assessStudyResult('groundGrid', groundResult, { ...groundProvenance, inputRecord: null }, groundChangedInputs);
 assert.equal(groundStaleAssessment.freshness, 'stale');
 assert.equal(groundStaleAssessment.reasons.includes('project_inputs_changed'), true);
 

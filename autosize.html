@@ -49,7 +49,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -69,8 +69,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -106,6 +106,18 @@
         and transformer kVA using selected NEC 2023 rule checks. Covers feeders, branch circuits,
         motor circuits, and transformer protection as an engineering aid.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Load current or kW, voltage, temperatures and conductors in the raceway. Or motor hp, or transformer kVA.</dd></div>
+          <div><dt>What you get</dt><dd>Conductor size, breaker or fuse rating and, for a transformer, its standard size, with the NEC rule for each.</dd></div>
+          <div><dt>What it means</dt><dd>These are the smallest sizes that meet the rules listed. Voltage drop and fault rating are not in them, so check long runs in Voltage Drop.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
+
+      <div id="site-strip-place"></div>
 
       <!-- Tab navigation -->
       <div class="tab-bar" role="tablist" aria-label="Auto-sizing categories">
@@ -146,6 +158,14 @@
         </details>
 
         <form id="feeder-form" novalidate>
+          <div class="field-row" id="feeder-project" hidden>
+            <label for="feeder-project-item">Fill from the project</label>
+            <select id="feeder-project-item" aria-describedby="feeder-project-hint">
+              <option value="">Nothing picked, type the values</option>
+            </select>
+            <p id="feeder-project-hint" class="field-hint">Pick a circuit or a load and its values go into the form below. Each field then says where its value comes from.</p>
+          </div>
+
           <fieldset>
             <legend><strong>Input Mode</strong></legend>
             <label>
@@ -280,6 +300,14 @@
         </details>
 
         <form id="motor-form" novalidate>
+          <div class="field-row" id="motor-project" hidden>
+            <label for="motor-project-item">Fill from the project</label>
+            <select id="motor-project-item" aria-describedby="motor-project-hint">
+              <option value="">Nothing picked, type the values</option>
+            </select>
+            <p id="motor-project-hint" class="field-hint">Pick a motor from the Load List and its values go into the form below. Each field then says where its value comes from.</p>
+          </div>
+
           <fieldset>
             <legend><strong>Motor Parameters</strong></legend>
 
@@ -452,6 +480,9 @@
       <h2 id="help-title">Auto-Size Equipment Help</h2>
       <p>This tool applies selected NEC 2023 sizing checks to help size conductors, overcurrent
       protection devices (OCPD), and transformers. Final designs still require engineer/AHJ review.</p>
+      <h3>Values from the project</h3>
+      <p>With a project open, pick a circuit, load or motor to fill the form. After sizing you can send the size,
+      breaker and ground conductor to the cable. You see the old and new values first, and only what you tick is written.</p>
       <h3>Feeder / Branch Circuit</h3>
       <p>Enter the load current (or kW/PF), check if the load is continuous, and select
       conductor material and temperature rating. The tool selects the smallest conductor from

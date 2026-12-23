@@ -12,9 +12,9 @@ The Quasi-Dynamic Load Flow study sweeps a time-varying demand profile through t
 
 ## Quick Start
 
-1. Open your project and draw the one-line diagram on the **One-Line** page. Define bus loads (kW/kVAR) and generator outputs — these become the base-case values scaled by the profile.
+1. Open your project and draw the one-line diagram on the **One-Line** page, or type a small network on the study page. A typed network is not saved. Define bus loads (kW/kVAR) and generator outputs — these become the base-case values scaled by the profile.
 2. Navigate to **Studies → Power System → Quasi-Dynamic Load Flow**.
-3. Select a built-in profile (24-hour or 8760-hour) or upload a CSV.
+3. Select a built-in profile (24-hour or 8760-hour) or paste one as CSV or choose a file.
 4. Click **Run Quasi-Dynamic Study**.
 5. Review the voltage envelope, peak/valley snapshots, and energy loss summary.
 6. Click **Export Results (CSV)** to download timestep and envelope data.
@@ -102,9 +102,7 @@ Voltage limits follow **ANSI C84.1 Range A** (standard service voltage):
 
 ### Voltage Envelope Chart
 
-The chart shows two overlaid time series:
-- **Orange line** — total system load (kW) against the left Y-axis.
-- **Blue shaded band** — the range of bus voltages (max pu on top, min pu on bottom) against the right Y-axis. The dashed red lines mark the 0.95 and 1.05 pu limits.
+The chart shows the lowest and the highest bus voltage of each hour, with the 0.95 and 1.05 pu limits. A long profile also gets a map with one column for each day and one row for each hour, marked by whether the voltages are inside, near or outside the limits.
 
 ### Bus Voltage Envelope Table
 

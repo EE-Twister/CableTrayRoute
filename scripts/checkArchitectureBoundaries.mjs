@@ -19,7 +19,7 @@ export const ENTRYPOINT_BUDGETS = Object.freeze({
   'oneline.js': 7680,
   'analysis/tcc.js': 4306,
   'app.mjs': 4453,
-  'src/pages/ductbankroute.js': 3858,
+  'src/pages/ductbankroute.js': 3859,
   'src/pages/cableschedule.js': 3270,
   'src/pages/cathodicprotection.js': 2765,
   'src/panelSchedule.js': 2725,
@@ -299,8 +299,8 @@ export const EXTRACTED_MODULE_BUDGETS = Object.freeze({
   'src/ductbank-route/calcReportModel.mjs': 145,
   'src/ductbank-route/calcReportView.mjs': 91,
   'src/ductbank-route/crossSectionModel.mjs': 177,
-  'src/ductbank-route/crossSectionView.mjs': 432,
-  'src/ductbank-route/heatMapView.mjs': 146,
+  'src/ductbank-route/crossSectionView.mjs': 428,
+  'src/ductbank-route/heatMapView.mjs': 148,
   'src/studies/cp/analysisEngine.js': 654
 });
 

@@ -72,7 +72,7 @@ test.describe('Load Flow', () => {
   test('renders a readable study state', async ({ page }) => {
     await page.locator('#loadflow-form button[type="submit"]').click();
     const text = await page.locator('#loadflow-output').textContent();
-    expect(text).toMatch(/Study not run|Load Flow Results/i);
+    expect(text).toMatch(/Study not run|Voltage furthest from normal/i);
   });
 });
 
@@ -148,7 +148,7 @@ test.describe('Arc Flash', () => {
       window.dataStore.setOneLine(oneLine);
     });
     await page.reload();
-    await expect(page.locator('#arcflash-status')).toContainText('One-Line has changed');
+    await expect(page.locator('#arcflash-status')).toContainText('Out of date');
 
     await page.evaluate(() => {
       const exportButton = document.getElementById('arcflash-export-btn');

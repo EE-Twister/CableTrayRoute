@@ -60,12 +60,15 @@ export function ppeCategoryForEnergy(calCm2) {
 
 /**
  * Horizontal bar chart rendered with HTML/CSS (responsive and themeable).
- * rows: [{ label, value, status?, valueLabel?, note?, limit?, marker? }]
+ * rows: [{ label, value, status?, valueLabel?, note?, limit?, missing? }]
  * Each row may carry its own `limit` (drawn as a tick); `max` fixes the scale.
+ * A row with `missing: true` has no value: it stands at the end as an empty grey bar with its `note`, so
+ * that what was not checked is seen and not left out.
  */
 export function barChartHtml(rows, { unit = '', max = null, min = 0, ariaLabel = 'Bar chart', sort = 'desc' } = {}) {
   const usable = (rows || []).filter(row => finite(row.value) !== null);
-  if (!usable.length) return '';
+  const missing = (rows || []).filter(row => row.missing && finite(row.value) === null);
+  if (!usable.length && !missing.length) return '';
   const ordered = usable.slice();
   if (sort === 'desc') ordered.sort((a, b) => b.value - a.value);
   const scale = Math.max(
@@ -89,7 +92,12 @@ export function barChartHtml(rows, { unit = '', max = null, min = 0, ariaLabel =
       <span class="viz-bar__value">${escapeText(valueLabel)}${row.status && !row.noBadge ? ` ${statusBadgeHtml(status, row.badgeLabel)}` : ''}</span>
       ${note}
     </li>`;
-  }).join('');
+  }).join('') + missing.map(row => `<li class="viz-bar viz-bar--na">
+      <span class="viz-bar__label">${escapeText(row.label)}</span>
+      <span class="viz-bar__track viz-bar__track--missing"></span>
+      <span class="viz-bar__value">${statusBadgeHtml('na', row.badgeLabel || 'Not checked')}</span>
+      ${row.note ? `<span class="viz-bar__note">${escapeText(row.note)}</span>` : ''}
+    </li>`).join('');
   return `<ul class="viz-bars" role="list" aria-label="${escapeText(ariaLabel)}">${items}</ul>`;
 }
 
@@ -168,7 +176,8 @@ export function shortCircuitBarRows(entries, ratings = {}, { readiness = null, d
     return {
       label: result.equipmentTag || id,
       value: ka,
-      status: ka >= 65 ? 'fail' : ka >= 22 ? 'warn' : 'pass',
+      // A color would be a verdict, and without a rating there is none.
+      status: 'info',
       noBadge: true,
       note: aic ? `No rating entered. Equipment needs ≥ ${aic} kA interrupting rating` : 'Exceeds standard ratings',
     };
@@ -176,7 +185,7 @@ export function shortCircuitBarRows(entries, ratings = {}, { readiness = null, d
 }
 
 /**
- * Arc-flash rows -> bar chart rows with PPE category badges.
+ * Arc-flash rows -> bar chart rows with the arc rating each energy needs.
  *
  * `readiness(id, result)` may return `{ ready: false, reason }` for a location
  * whose saved result is stale, incomplete, or otherwise not label-ready. Such
@@ -192,9 +201,12 @@ export function arcFlashBarRows(entries, { readiness = null } = {}) {
   return (entries || []).map(([id, result]) => {
     const energy = finite(result?.incidentEnergy);
     if (energy === null) return null;
-    const category = ppeCategoryForEnergy(energy);
+    // NFPA 70E keeps its two methods apart: a calculated energy leads to an arc rating, never to a PPE category.
+    const over = energy > 40;
+    const small = energy <= 1.2;
+    const need = over ? 'above 40 cal/cm²' : small ? 'under 1.2 cal/cm²' : `PPE rated at least ${(Math.ceil(energy * 10 - 1e-6) / 10).toFixed(1)}`;
     const boundaryMm = finite(result.boundary);
-    const boundaryNote = boundaryMm !== null ? `Arc-flash boundary ${Math.round(boundaryMm)} mm` : '';
+    const boundaryNote = boundaryMm !== null ? `Arc-flash boundary ${Math.round(boundaryMm)} mm (${(boundaryMm / 304.8).toFixed(1)} ft)` : '';
     const state = typeof readiness === 'function' ? readiness(id, result) : null;
     if (state && state.ready === false) {
       return {
@@ -204,7 +216,7 @@ export function arcFlashBarRows(entries, { readiness = null } = {}) {
         limit: 40,
         status: 'na',
         badgeLabel: state.badge || 'Not evaluated',
-        valueLabel: `${energy.toFixed(2)} cal/cm² · ${category.label}`,
+        valueLabel: `${energy.toFixed(2)} cal/cm² · ${need}`,
         note: [state.reason || 'Not ready for labels', boundaryNote].filter(Boolean).join(' · '),
         notReady: true,
       };
@@ -214,8 +226,9 @@ export function arcFlashBarRows(entries, { readiness = null } = {}) {
       label: result.equipmentTag || id,
       value: energy,
       limit: 40,
-      status: category.status,
-      valueLabel: `${energy.toFixed(2)} cal/cm² · ${category.label}`,
+      status: over ? 'fail' : small ? 'pass' : 'warn',
+      ...(small || over ? {} : { badgeLabel: 'PPE needed' }),
+      valueLabel: `${energy.toFixed(2)} cal/cm² · ${need}`,
       note: boundaryNote,
     };
   }).filter(row => row !== null);
@@ -244,7 +257,7 @@ export function loadFlowVoltageRows(buses, labelFor = bus => bus.displayLabel ||
       value: vm,
       limit: vm < 1 ? 0.95 : 1.05,
       status: stale ? 'na' : off > 0.05 ? 'fail' : off > 0.03 ? 'warn' : 'pass',
-      ...(stale ? { badgeLabel: 'Stale', note: 'Saved result is not current; rerun before relying on it', notReady: true } : {}),
+      ...(stale ? { badgeLabel: 'Out of date', note: 'Run the study again before you rely on it', notReady: true } : {}),
       valueLabel: `${vm.toFixed(3)} pu`,
     };
   }).filter(Boolean);

@@ -16,6 +16,10 @@ import {
   on,
 } from '../../dataStore.mjs';
 import { showAlertModal } from '../components/modal.js';
+import { showFieldMessage } from '../components/fieldMessage.js';
+import { renderAnswer } from '../components/answerStrip.mjs';
+import { renderRouteAge } from '../savedRoutes.js';
+import { EXAMPLE_TRAYS, describeSpools, keepSettings, reelLengths, settingsText, showSavedSettings, typedRun } from '../spool-sheets/parts.js';
 
 const SVG_WIDTH = 860;
 const SVG_HEIGHT = 430;
@@ -49,6 +53,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const spareHardwareInput = document.getElementById('spareHardwarePct');
   const maxShippingLengthInput = document.getElementById('maxShippingLengthFt');
   const maxHandlingWeightInput = document.getElementById('maxHandlingWeightLb');
+  const supportSpacingInput = document.getElementById('supportSpacingFt');
+  const splitRunsInput = document.getElementById('splitLongRuns');
+  const tryBox = document.getElementById('spool-try');
   const generateBtn     = document.getElementById('generateBtn');
   const exportXlsxBtn   = document.getElementById('exportXlsxBtn');
   const exportSvgBtn    = document.getElementById('exportSvgBtn');
@@ -80,18 +87,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const zoomLevel       = document.getElementById('spoolZoomLevel');
   const rotationLevel   = document.getElementById('spoolRotationLevel');
 
-  const sectionLenValue = document.getElementById('sectionLengthValue');
-  const gridCellValue   = document.getElementById('gridCellValue');
-  const elevBandValue   = document.getElementById('elevBandValue');
-  const maxSegsValue    = document.getElementById('maxSegsValue');
-  const splicePlatePairsValue = document.getElementById('splicePlatePairsPerJointValue');
-  const clampKitsValue  = document.getElementById('clampKitsPerSupportValue');
-  const groundJumpersValue = document.getElementById('groundJumpersPerJointValue');
-  const expansionFittingValue = document.getElementById('expansionFittingIntervalFtValue');
-  const fieldCutAllowanceValue = document.getElementById('fieldCutAllowancePctValue');
-  const spareHardwareValue = document.getElementById('spareHardwarePctValue');
-  const maxShippingLengthValue = document.getElementById('maxShippingLengthFtValue');
-  const maxHandlingWeightValue = document.getElementById('maxHandlingWeightLbValue');
 
   let currentPreviewModel = null;
   let lastResult = null;
@@ -99,6 +94,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let previousPreviewSummary = null;
   let selectedSpoolId = '';
   let previewTimer = null;
+  /** A run typed here or the example, shown while the project has no trays. */
+  let triedTrays = null;
   const viewState = {
     zoom: 1,
     rotationDeg: 0,
@@ -136,12 +133,40 @@ document.addEventListener('DOMContentLoaded', () => {
     spareHardwareInput,
     maxShippingLengthInput,
     maxHandlingWeightInput,
+    supportSpacingInput,
+    splitRunsInput,
   ].filter(Boolean);
+  showSavedSettings();
 
   previewInputs.forEach(input => {
     input.addEventListener('input', () => schedulePreviewUpdate({ markOutputPending: true }));
-    input.addEventListener('change', () => schedulePreviewUpdate({ markOutputPending: true }));
+    input.addEventListener('change', () => {
+      keepSettings();
+      schedulePreviewUpdate({ markOutputPending: true });
+    });
   });
+
+  document.getElementById('trySpoolRun')?.addEventListener('click', () => {
+    const length = document.getElementById('tryLengthFt');
+    const width = document.getElementById('tryWidthIn');
+    const bad = [length, width].find(field => !(Number(field.value) > 0));
+    if (bad) {
+      showFieldMessage(bad, bad === length ? 'Type the length of the run in feet, more than 0.' : 'Type the inside width of the tray in inches, more than 0.', { focus: true });
+      return;
+    }
+    triedTrays = typedRun(Number(length.value), Number(width.value));
+    schedulePreviewUpdate({ markOutputPending: true });
+  });
+  document.getElementById('trySpoolExample')?.addEventListener('click', () => {
+    triedTrays = [...EXAMPLE_TRAYS];
+    schedulePreviewUpdate({ markOutputPending: true });
+  });
+
+  function shownTrays() {
+    const trays = getTrays();
+    return trays.length || !triedTrays ? trays : triedTrays;
+  }
+  const showsTriedTrays = () => !getTrays().length && Boolean(triedTrays);
 
   on('traySchedule', () => schedulePreviewUpdate({ markOutputPending: true }));
   on('cableSchedule', () => schedulePreviewUpdate({ markOutputPending: true }));
@@ -262,11 +287,11 @@ document.addEventListener('DOMContentLoaded', () => {
     clearTimeout(previewTimer);
     const model = buildCurrentPreviewModel();
     if (!model.hasTrayData) {
-      showAlertModal('No Data', 'No trays found in the Raceway Schedule. Add trays with 3D coordinates first.');
+      showAlertModal('No trays yet', 'Add trays with coordinates in the Raceway Schedule, or type one run or show the example on this page.');
       return;
     }
     if (readOptions().sectionLengthFt <= 0) {
-      showAlertModal('Invalid Input', 'Section length must be a positive number.');
+      showFieldMessage(sectionLenInput, 'Type a section length in feet, more than 0.', { focus: true });
       return;
     }
 
@@ -343,22 +368,9 @@ document.addEventListener('DOMContentLoaded', () => {
       spareHardwarePct: inputNumber(spareHardwareInput, 10),
       maxShippingLengthFt: inputNumber(maxShippingLengthInput, 40),
       maxHandlingWeightLb: inputNumber(maxHandlingWeightInput, 250),
+      supportSpacingFt: inputNumber(supportSpacingInput, 10),
+      splitLongRuns: Boolean(splitRunsInput?.checked),
     };
-  }
-
-  function updateParameterValues(options) {
-    sectionLenValue.textContent = `${formatNumber(options.sectionLengthFt)} ft`;
-    gridCellValue.textContent = `${formatNumber(options.gridCellFt)} ft`;
-    elevBandValue.textContent = `${formatNumber(options.elevBandFt)} ft`;
-    maxSegsValue.textContent = `${formatNumber(options.maxSpoolSegments)} segments`;
-    splicePlatePairsValue.textContent = formatNumber(options.splicePlatePairsPerJoint);
-    clampKitsValue.textContent = formatNumber(options.clampKitsPerSupport);
-    groundJumpersValue.textContent = formatNumber(options.groundJumpersPerJoint);
-    expansionFittingValue.textContent = `${formatNumber(options.expansionFittingIntervalFt)} ft`;
-    fieldCutAllowanceValue.textContent = `${formatNumber(options.fieldCutAllowancePct)}%`;
-    spareHardwareValue.textContent = `${formatNumber(options.spareHardwarePct)}%`;
-    maxShippingLengthValue.textContent = `${formatNumber(options.maxShippingLengthFt)} ft`;
-    maxHandlingWeightValue.textContent = `${formatNumber(options.maxHandlingWeightLb)} lb`;
   }
 
   function inputNumber(input, fallback) {
@@ -373,8 +385,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function buildCurrentPreviewModel() {
     const options = readOptions();
-    updateParameterValues(options);
-    return buildSpoolSheetVisualModel(getTrays(), getCables(), options);
+    return buildSpoolSheetVisualModel(shownTrays(), showsTriedTrays() ? [] : getCables(), options);
   }
 
   function schedulePreviewUpdate({ markOutputPending = false } = {}) {
@@ -397,6 +408,14 @@ document.addEventListener('DOMContentLoaded', () => {
       selectedSpoolId = model.spools[0]?.spoolId || '';
     }
 
+    renderAnswer(document.getElementById('spoolAnswer'), describeSpools(model, { tried: showsTriedTrays() }), {
+      onAction: action => {
+        if (action !== 'split' || !splitRunsInput) return;
+        splitRunsInput.checked = true;
+        splitRunsInput.dispatchEvent(new Event('change', { bubbles: true }));
+      },
+    });
+    if (tryBox) tryBox.hidden = getTrays().length > 0;
     previewStatus.textContent = previewStatusText(model);
     kpiGrid.innerHTML = renderKpis(model);
     visualCanvas.innerHTML = renderSpoolSvg(model, selectedSpoolId);
@@ -434,7 +453,7 @@ document.addEventListener('DOMContentLoaded', () => {
     handoff.classList.toggle('is-warning', !model.hasTrayData || !model.hasCoordinates);
     handoff.classList.toggle('is-ready', model.hasTrayData && model.hasCoordinates);
 
-    if (!model.hasTrayData) {
+    if (!getTrays().length) {
       handoff.innerHTML = `
         <div>
           <strong>Add tray geometry for spool sheets.</strong>
@@ -755,7 +774,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function previewStatusText(model) {
-    if (!model.hasTrayData) return 'No tray data loaded';
+    if (!model.hasTrayData) return 'No trays yet';
+    if (showsTriedTrays()) return 'A run typed here or the example. It is not part of the project.';
     if (model.hasExactCoordinates) return `Exact coordinates for ${model.trayCount} tray segments`;
     if (model.hasCoordinates) return `${model.coordinateCount} of ${model.trayCount} tray segments drawn`;
     return 'Coordinate data missing';
@@ -860,7 +880,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const statusText = warnings.length
       ? `${warnings.length} constraint warning${warnings.length === 1 ? '' : 's'}`
       : 'No shipping or handling warnings';
-    const items = [...warnings, ...notices].slice(0, 5).map(alert => `
+    const items = [...warnings, ...notices].map(alert => `
       <li class="spool-constraint-item is-${attr(alert.severity)}">
         <strong>${esc(alert.title)}${alert.spoolId ? ` - ${esc(alert.spoolId)}` : ''}</strong>
         <span>${esc(alert.message)}</span>
@@ -1065,14 +1085,14 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>`;
   }
 
-  function renderResults({ spools, summary, constraints = [] }) {
+  function renderResults({ spools, summary, constraints = [], options }) {
     if (spools.length === 0) {
       resultsDiv.innerHTML = '<p>No spool assemblies generated. Verify that trays have valid coordinates in the Raceway Schedule.</p>';
       return;
     }
 
     const summaryHtml = `
-      <section class="spool-results-summary">
+      <section class="spool-results-summary" data-units-text="ft lb in">
         <h2>Generated Spool Output</h2>
         <div class="spool-kpi-grid spool-kpi-grid--compact">
           ${resultKpi('Spool Assemblies', summary.spoolCount)}
@@ -1167,6 +1187,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     resultsDiv.innerHTML = `
       ${summaryHtml}
+      <p class="field-hint" data-units-text="ft lb">Made with ${esc(settingsText(options))}.</p>
       <section class="spool-summary-table-section" aria-labelledby="spool-summary-heading">
         <h2 id="spool-summary-heading">Spool Summary Table</h2>
         <div class="table-scroll-x">
@@ -1176,14 +1197,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 <th scope="col">Spool</th>
                 <th scope="col">Trays</th>
                 <th scope="col">Tray IDs</th>
-                <th scope="col">Width (in)</th>
-                <th scope="col">Length (ft)</th>
-                <th scope="col">Material (ft)</th>
+                <th scope="col" data-base-unit="in">Width (in)</th>
+                <th scope="col" data-base-unit="ft">Length (ft)</th>
+                <th scope="col" data-base-unit="ft">Material (ft)</th>
                 <th scope="col">Sections</th>
                 <th scope="col">Brackets</th>
                 <th scope="col">Splice Pairs</th>
                 <th scope="col">Clamp Kits</th>
-                <th scope="col">Weight (lb)</th>
+                <th scope="col" data-base-unit="lb">Weight (lb)</th>
                 <th scope="col">Cables</th>
               </tr>
             </thead>
@@ -1191,7 +1212,7 @@ document.addEventListener('DOMContentLoaded', () => {
           </table>
         </div>
       </section>
-      <section class="spool-detail-section" aria-label="Per-spool detail">
+      <section class="spool-detail-section" data-units-text="ft lb in" aria-label="Per-spool detail">
         ${details}
       </section>`;
     updateSpoolRowSelection();
@@ -1297,6 +1318,8 @@ document.addEventListener('DOMContentLoaded', () => {
       ['Hardware spare (%)', options.spareHardwarePct ?? ''],
       ['Shipping length target (ft)', options.maxShippingLengthFt ?? ''],
       ['Handling weight target (lb)', options.maxHandlingWeightLb ?? ''],
+      ['Support spacing (ft)', options.supportSpacingFt ?? ''],
+      ['Long runs split at the shipping length', options.splitLongRuns ? 'Yes' : 'No'],
     ];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(assumptionData), 'Assumptions');
 
@@ -1330,12 +1353,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   generateProcurementBtn.addEventListener('click', () => {
     const cables = getCables();
-    const routeResults = cables
-      .filter(c => c.total_length != null && parseFloat(c.total_length) > 0)
-      .map(c => ({ cable: c.name || c.cable_tag || c.tag, total_length: parseFloat(c.total_length) }));
+    const { basis, routes, rows: routeResults } = reelLengths(cables);
+    renderRouteAge(document.getElementById('spoolRouteAge'), routes);
 
     if (routeResults.length === 0) {
-      procurementResultsDiv.innerHTML = '<p class="field-hint">No routed cable lengths found. Run the <a href="optimalRoute.html">Optimal Route</a> tool first to populate cable lengths.</p>';
+      lastProcurementResult = null;
+      exportProcurementBtn.disabled = true;
+      procurementResultsDiv.innerHTML = '<p class="field-hint">No cable has a route or a length yet. Route the cables in <a href="optimalRoute.html">Optimal Route</a>, or type lengths in the <a href="cableschedule.html">Cable Schedule</a>.</p>';
       return;
     }
 
@@ -1348,7 +1372,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     lastProcurementResult = reels;
-    renderProcurementResults(reels);
+    renderProcurementResults(reels, basis);
     exportProcurementBtn.disabled = false;
   });
 
@@ -1361,7 +1385,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  function renderProcurementResults(reels) {
+  function renderProcurementResults(reels, basis) {
     if (reels.length === 0) {
       procurementResultsDiv.innerHTML = '<p>No procurement data generated. Ensure cables have conductor specifications in the Cable Schedule.</p>';
       return;
@@ -1374,7 +1398,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const summary = `
       <section class="procurement-visual-summary">
-        <h3>Reel Utilization</h3>
+        <h3>Reel use</h3>
+        <p class="field-hint">${basis === 'routes' ? 'Lengths come from the saved routes.' : 'Lengths come from the Cable Schedule, not from routes, so treat them as estimates.'} The <a href="procurementschedule.html">Procurement Schedule</a> has the full order, with other reel sizes and the open points.</p>
         <div class="spool-kpi-grid spool-kpi-grid--compact">
           ${resultKpi('Total Reels', totalReels)}
           ${resultKpi('Cable Entries', totalEntries)}

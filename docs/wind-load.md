@@ -6,6 +6,9 @@ The Wind Load page calculates cable tray wind force using the projected-area met
 F = q_z x G x C_f x A_f
 ```
 
+The wind speed, exposure and topographic factor come from the project's [Site Data](site-data.md). The
+result is kept in the project, so Load Combinations and the report can read it.
+
 The page now separates the aerodynamic assumptions that previously lived inside one fill selector:
 
 - Tray construction: ladder/open rung, ventilated/wire basket, or solid bottom.
@@ -54,8 +57,9 @@ strength level too. Use `1.0W` in strength design (LRFD) and `0.6W` in allowable
 (ASD). The older `1.6W` belongs to the maps of ASCE 7-05 and earlier. If a speed comes from those
 maps, multiply it by √1.6 = 1.26 before you enter it.
 
-Structural Load Combinations, Seismic + Wind and Load Combinations read one list of ASCE 7-22
-combinations, `analysis/asceLoadCombinations.mjs`:
+The Load Combinations page (`structuralcombinations.html`) replaced Structural Load Combinations,
+Seismic + Wind and LRFD Load Combinations. It reads one list of ASCE 7-22 combinations,
+`analysis/asceLoadCombinations.mjs`:
 
 | ID | Strength design (LRFD) | ASCE 7-22 combination |
 | --- | --- | --- |
@@ -68,8 +72,21 @@ combinations, `analysis/asceLoadCombinations.mjs`:
 | LC-S1 | 1.2D + Ev + Eh + 0.15S | 6 |
 | LC-S2 | 0.9D − Ev + Eh | 7 |
 
-Structural Load Combinations has no snow input, so it leaves out LC-G1 and LC-W3. It can also
-use the ASD list: D, D + 0.6W, 0.6D + 0.6W, D + 0.7Ev + 0.7Eh and 0.6D − 0.7Ev + 0.7Eh.
+It can also use the allowable stress (ASD) list:
+
+| ID | Allowable stress design (ASD) | ASCE 7-22 combination |
+| --- | --- | --- |
+| ASD-1 | D | 1a |
+| ASD-2 | D + 0.6W | 5a |
+| ASD-3 | 0.6D + 0.6W | 7a |
+| ASD-4 | D + 0.7Ev + 0.7Eh | 8 |
+| ASD-5 | 0.6D − 0.7Ev + 0.7Eh | 10 |
+| ASD-6 | D + 0.7S | 3a |
+| ASD-7 | D + 0.45W + 0.525S | 6a |
+| ASD-8 | D + 0.525Ev + 0.525Eh + 0.1S | 9 |
+
+A combination whose own load is zero does not apply. The page takes the tray construction, cover and
+C_f override from Wind Load, so that both pages give the same wind force.
 
 Sources: [American Wood Council on the change of maps and factors](https://awc.org/wp-content/uploads/2021/12/D-CodeUpdates-Line-Jan121.pdf),
 [Florida Building Commission](https://www.floridabuilding.org/fbc/wind_2010/flyer_wind_january2012.pdf) and

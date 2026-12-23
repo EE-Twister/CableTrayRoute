@@ -31,7 +31,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -51,8 +51,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -86,6 +86,16 @@
         <h1>IEC 60287 Ampacity</h1>
         <p class="page-subtitle">Cable current rating from the IEC 60287 thermal circuit model.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Conductor size, insulation, sheath and armor, how it is installed, burial depth, soil resistivity and ambient temperature. Add the load current to compare.</dd></div>
+          <div><dt>What you get</dt><dd>The steady current that brings the conductor to its limit, with the losses and each thermal resistance.</dd></div>
+          <div><dt>What it means</dt><dd>The load current must stay below the rating. In the ground, soil resistivity changes the answer most, so use a measured or a dry-season value.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
@@ -115,12 +125,13 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
         share its air gap, wall and soil path when they fit in it; otherwise each gets its own conduit.
         Groups in tray or free air use a screening factor table.</p>
 
-        <p>See full documentation: <a href="docs/iec60287.md">IEC 60287 Ampacity Guide</a>.
+        <p>See full documentation: <a href="docs/guide.html?doc=iec60287">IEC 60287 Ampacity Guide</a>.
         See also: <a href="autosize.html">Auto-Size Equipment</a> (NEC),
         <a href="intlCableSize.html">International Cable Sizing</a>,
         <a href="shortCircuit.html">Short Circuit</a>.</p>
       </details>
 
+      <div id="iec60287-sketch"></div>
       <form id="iec60287-form" novalidate>
 
         <!-- Conductor -->
@@ -171,7 +182,7 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
             <label for="material">Conductor material</label>
             <select id="material" aria-describedby="material-hint">
               <option value="Cu">Copper (Cu)</option>
-              <option value="Al">Aluminium (Al)</option>
+              <option value="Al">Aluminum (Al)</option>
             </select>
             <p id="material-hint" class="field-hint">
               Copper: higher conductivity, smaller cross-section for same current.
@@ -259,7 +270,7 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
           </div>
 
           <div class="field-row">
-            <label><input type="checkbox" id="armoured"> Steel-wire armour (SWA)</label>
+            <label><input type="checkbox" id="armoured"> Steel-wire armor (SWA)</label>
             <p class="field-hint">
               Check if the cable has steel-wire armour. Armour contributes additional losses (λ2 ≈ 0.06)
               and adds approximately 6 mm to the cable outer diameter.
@@ -334,6 +345,18 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
         </fieldset>
 
         <!-- Ambient & System -->
+        <fieldset>
+          <legend><strong>Load on the cable (optional)</strong></legend>
+          <div class="field-row">
+            <label for="load-current-a">Load current (A)</label>
+            <input type="number" id="load-current-a" min="0" step="any" placeholder="Not entered" aria-describedby="load-current-hint">
+            <p id="load-current-hint" class="field-hint">
+              The current each cable has to carry. The result then says whether the cable is large enough.
+              It doesn't change the rating.
+            </p>
+          </div>
+        </fieldset>
+
         <fieldset>
           <legend><strong>Ambient &amp; System Conditions</strong></legend>
 
@@ -414,7 +437,7 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
           </div>
         </fieldset>
 
-        <button type="submit" class="primary-btn">Calculate Ampacity</button>
+        <div class="main-actions"><button type="submit" class="primary-btn">Calculate Ampacity</button></div>
 
       </form>
 
@@ -487,7 +510,7 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
         </tbody>
       </table>
 
-      <p>See full documentation: <a href="docs/iec60287.md">IEC 60287 Ampacity Guide</a>.</p>
+      <p>See full documentation: <a href="docs/guide.html?doc=iec60287">IEC 60287 Ampacity Guide</a>.</p>
     </div>
   </div>
 

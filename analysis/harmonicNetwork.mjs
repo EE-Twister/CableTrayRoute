@@ -1,6 +1,8 @@
+import { voltageDistortionLimits } from './harmonicLimits.mjs';
 import { getCables, getOneLine } from '../dataStore.mjs';
 import { buildLoadFlowModel, busesFromSupply, isBusComponent } from './loadFlowModel.js';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
+import { loadPower } from './loadPower.mjs';
 
 const MIN_MAGNITUDE = 1e-12;
 
@@ -94,10 +96,9 @@ function readVoltage(component, fallbackBus) {
 
 function readLoadKw(component) {
   const load = readField(component, ['load']);
-  const kw = Number(load?.kw ?? load?.P ?? readField(component, ['kw', 'kW', 'load_kw', 'rated_kw', 'output_kw']));
-  if (Number.isFinite(kw) && kw > 0) return kw;
-  const hp = Number(readField(component, ['hp', 'horsepower']));
-  return Number.isFinite(hp) && hp > 0 ? hp * 0.746 : 0;
+  // The `load` of a drawn motor is its electrical input; a bare kW or hp is what it delivers.
+  const drawn = Number(load?.kw ?? load?.P);
+  return drawn > 0 ? drawn : loadPower({ ...component, kw: readField(component, ['kw', 'kW', 'load_kw', 'rated_kw', 'output_kw']) }).inputKw;
 }
 
 function readFundamentalCurrent(component, voltageV) {
@@ -242,13 +243,6 @@ function readSourceImpedance(pccBus, options) {
   return { r: sourceR, x: sourceR * xrRatio };
 }
 
-function voltageLimit(baseKV) {
-  if (baseKV <= 1) return 8;
-  if (baseKV <= 69) return 5;
-  if (baseKV <= 161) return 2.5;
-  return 1.5;
-}
-
 function unsupported(reason, topology = {}) {
   return {
     calculationStatus: 'unsupported',
@@ -365,7 +359,7 @@ export function runNetworkHarmonics(options = {}) {
 
   const busResults = {};
   const branchResults = {};
-  const limit = voltageLimit(topology.baseKV);
+  const limit = voltageDistortionLimits(topology.baseKV).thd;
   const phaseVoltageV = topology.baseKV * 1000 / Math.sqrt(3);
   buses.forEach((bus, index) => {
     const harmonics = {};

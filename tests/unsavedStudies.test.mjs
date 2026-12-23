@@ -39,6 +39,7 @@ const store = await import('../dataStore.mjs');
 const { discardUnsavedStudies, listUnsavedStudyKeys } = await import('../src/unsavedStudies.mjs');
 const { CARRY_MAX_AGE_MS, readPageInputs, stashPageInputs, takePageInputs, writePageInputs } = await import('../src/pageInputCarryOver.mjs');
 const { saveUnsavedStudies } = await import('../src/projectManager.js');
+const { describeStudyChanges } = await import('../analysis/studyChanges.mjs');
 // Without a document the dialogs answer "cancel" at once; these tests answer them directly.
 const page = globalThis.document;
 
@@ -126,13 +127,15 @@ describe('a study run with no project open', () => {
     assert.deepEqual(namesOf('ctr:study-unsaved').at(-1).detail.studyKeys, []);
   });
 
-  it('still asks for a project when a schedule is edited, but not when one is read', () => {
+  it('is kept in the browser beside schedules typed with no project open', () => {
     store.setTrays([{ tray_id: 'T-1' }]);
-    assert.equal(namesOf('ctr:project-required').length, 1);
-    // A workspace from an older version can hold rows and no name.
-    storage.writeScenarioValue('equipment', [{ tag: 'MCC-1' }]);
-    store.getEquipment();
-    assert.equal(namesOf('ctr:project-required').length, 1);
+    run();
+    assert.equal(storage.readScenarioValue('studyResults', {})[KEY].rulingSpan, 552.2);
+    discardUnsavedStudies(); // as leaving the page does
+    assert.equal(store.getStudies()[KEY].rulingSpan, 552.2);
+    assert.equal(store.getStudyAssessment(KEY).freshness, 'current');
+    store.setTrays([{ tray_id: 'T-1' }, { tray_id: 'T-2' }]);
+    assert.equal(store.getStudyAssessment(KEY).freshness, 'current', 'it does not read trays');
   });
 
   it('saves into the open project as before', () => {
@@ -162,15 +165,18 @@ describe('Save to a project', () => {
     assert.equal(takePageInputs({ page: 'sagtension.html', project: 'Line 7' }), null, 'used once');
   });
 
-  it('reads out of date in a project whose data differs', async () => {
+  it('reads out of date in a project whose data differs, when the study reads that data', async () => {
     assert.equal(store.createNewProject('Plant', { cables: [{ tag: 'C-1', from_tag: 'A', to_tag: 'B' }] }), true);
     closeProject();
     run();
+    run({ results: [{ tag: 'C-9', dropPct: 1 }], status: 'pass' }, 'voltageDropStudy');
     assert.equal(await saveUnsavedStudies(typed, choose('Plant', false)), true);
     assert.deepEqual(store.getCables().map(cable => cable.tag), ['C-1']);
-    const assessment = store.getStudyAssessment(KEY);
+    assert.equal(store.getStudyAssessment(KEY).freshness, 'current', 'sag and tension runs on what is typed on its page');
+    const assessment = store.getStudyAssessment('voltageDropStudy');
     assert.equal(assessment.freshness, 'stale');
     assert.deepEqual(assessment.reasons, ['project_inputs_changed']);
+    assert.deepEqual(describeStudyChanges(assessment).items, ['C-1 was added to the Cable Schedule.']);
   });
 
   it('asks before replacing a saved result, names it, and changes nothing on Cancel', async () => {
@@ -232,6 +238,26 @@ describe('Save to a project', () => {
     assert.equal(tabStorage.length, 0);
   });
 
+  it('takes the rows typed with no project open into a new project, and leaves them out of one that exists', async () => {
+    assert.equal(store.createNewProject('Plant'), true);
+    closeProject();
+    store.setTrays([{ tray_id: 'T-1' }]);
+    run();
+    let offered = '';
+    const pick = (name, isNew) => ({ chooseProject: async (_existing, typedRows) => { offered = typedRows; return { name, isNew }; } });
+    assert.equal(await saveUnsavedStudies(typed, pick('Plant', false)), true);
+    assert.equal(offered, '1 tray and 1 study result');
+    assert.deepEqual([store.getTrays(), store.getStudies()[KEY].rulingSpan], [[], 552.2]);
+    assert.equal(store.closeProject(), true);
+    assert.deepEqual(store.getTrays().map(tray => tray.tray_id), ['T-1'], 'they are back');
+
+    run();
+    assert.equal(await saveUnsavedStudies(typed, pick('Line 7', true)), true);
+    assert.deepEqual([store.getTrays().map(tray => tray.tray_id), store.getStudyAssessment(KEY).freshness], [['T-1'], 'current']);
+    assert.equal(store.closeProject(), true);
+    assert.deepEqual([store.getTrays(), store.scratch.list()], [[], []]);
+  });
+
   it('keeps the result on the page when the choice is cancelled or the project cannot be opened', async () => {
     run();
     assert.equal(await saveUnsavedStudies(typed, { chooseProject: async () => null }), false);
@@ -265,7 +291,7 @@ describe('typed inputs carried over the reload', () => {
     tagName, id: '', name: '', className: '', type: 'text', value: '', checked: false, heard: [], closest: () => null,
     dispatchEvent(event) { this.heard.push(event.type); this.onevent?.(event); }, ...properties
   });
-  const form = (fields, buttons = []) => ({ querySelectorAll: selector => (selector.startsWith('input') ? fields : buttons) });
+  const form = (fields, buttons = []) => ({ querySelector: () => null, querySelectorAll: selector => (selector.startsWith('input') ? fields : buttons) });
 
   it('tell the page about each value that differs, and win over what the page then fills in', () => {
     const build = () => {

@@ -33,7 +33,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -53,8 +53,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -88,6 +88,16 @@
         <h1>Seismic Bracing</h1>
         <p class="page-subtitle">Estimate seismic forces on a cable tray run and the brace spacing they need.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>SDS and SD1 for the site, the risk category, the importance factor, the tray height, the roof height and the weight per foot.</dd></div>
+          <div><dt>What you get</dt><dd>The seismic design category, the force per foot in each direction and the largest brace spacing.</dd></div>
+          <div><dt>What it means</dt><dd>Multiply the force per foot by the brace spacing to get the load on one brace, then choose the brace and its anchor for that load. The method is ASCE 7-16.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <p class="alert warning"><strong>Preliminary screening only.</strong> The force equation is the
       ASCE 7-16 method. ASCE 7-22 component-force provisions are not implemented, and the
@@ -131,6 +141,11 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
         </p>
       </details>
 
+      <div id="site-strip-place"></div>
+
+      <div class="tool-columns">
+      <div class="tool-columns__sketch"><div id="seismic-sketch"></div></div>
+      <div class="tool-columns__inputs">
       <!-- Site seismic parameters -->
       <fieldset>
         <legend><strong>Site Seismic Parameters</strong></legend>
@@ -142,7 +157,7 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
                     aria-label="Help — SDS parameter">?</button>
           </label>
           <input type="number" id="sds" min="0" max="4" step="0.001"
-                 value="0.500" aria-describedby="sdsHint" aria-required="true">
+                 placeholder="Not entered" aria-describedby="sdsHint" aria-required="true">
           <p id="sdsHint" class="field-hint">
             Obtain from ASCE 7 ground motion maps or USGS Seismic Design Maps tool
             (mapped value S<sub>S</sub> × F<sub>a</sub>). Typical range: 0.1–2.5 g.
@@ -156,7 +171,7 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
                     aria-label="Help — SD1 parameter">?</button>
           </label>
           <input type="number" id="sd1" min="0" max="4" step="0.001"
-                 value="0.200" aria-describedby="sd1Hint" aria-required="true">
+                 placeholder="Not entered" aria-describedby="sd1Hint" aria-required="true">
           <p id="sd1Hint" class="field-hint">
             Mapped value S<sub>1</sub> × F<sub>v</sub>. Used to determine the
             Seismic Design Category.
@@ -193,6 +208,8 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
         </div>
       </fieldset>
 
+      <div id="tray-pick" class="tray-pick" hidden></div>
+
       <!-- Installation parameters -->
       <fieldset>
         <legend><strong>Installation Parameters</strong></legend>
@@ -203,7 +220,7 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
             <button class="helpBtn" data-doc="docs/standards.html#seismic-height"
                     aria-label="Help — attachment height">?</button>
           </label>
-          <input type="number" id="trayHeight" min="0" step="0.5"
+          <input type="number" id="trayHeight" data-base-unit="ft" min="0" step="0.5"
                  value="12" aria-describedby="trayHeightHint" aria-required="true">
           <p id="trayHeightHint" class="field-hint">
             Height of the tray support attachment to the structure above the building
@@ -217,7 +234,7 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
             <button class="helpBtn" data-doc="docs/standards.html#seismic-height"
                     aria-label="Help — building height">?</button>
           </label>
-          <input type="number" id="buildingHeight" min="1" step="0.5"
+          <input type="number" id="buildingHeight" data-base-unit="ft" min="1" step="0.5"
                  value="30" aria-describedby="buildingHeightHint" aria-required="true">
           <p id="buildingHeightHint" class="field-hint">
             Average height of the roof or highest supported floor above the building
@@ -227,11 +244,11 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
 
         <div class="field-row">
           <label for="wpPerFt">
-            W<sub>p</sub> — Tray + cable operating weight per linear foot (lbs/ft)
+            W<sub>p</sub> — Tray + cable operating weight per length (lbs/ft)
             <button class="helpBtn" data-doc="docs/standards.html#cable-weights"
                     aria-label="Help — component weight">?</button>
           </label>
-          <input type="number" id="wpPerFt" min="0.1" step="0.1"
+          <input type="number" id="wpPerFt" data-base-unit="lb/ft" min="0.1" step="0.1"
                  value="10.0" aria-describedby="wpPerFtHint" aria-required="true">
           <p id="wpPerFtHint" class="field-hint">
             Sum of tray self-weight and total cable weight per foot of tray.
@@ -256,17 +273,24 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
       </fieldset>
 
       <div id="controls">
-        <button id="calcBtn" type="button">Calculate Brace Forces</button>
+        <button class="btn primary-btn" id="calcBtn" type="button">Calculate Brace Forces</button>
       </div>
-
-      <div id="results" role="region" aria-live="polite" aria-label="Seismic bracing results"></div>
+      </div>
+      <div class="tool-columns__answer">
+      <div id="results" data-units-text="ft lbf/ft lbf" role="region" aria-live="polite" aria-label="Seismic bracing results" data-study-result="seismicBracing"></div>
+      </div>
+      </div>
 
       <!-- Schedule mode section -->
       <section id="scheduleSection" hidden aria-label="Schedule evaluation">
         <p>This mode reads trays from the Raceway Schedule and combines their
         cable weights with tray self-weight to evaluate every tray section.</p>
-        <button type="button" id="loadScheduleBtn">Evaluate Trays from Schedule</button>
-        <div id="scheduleResults" role="region" aria-live="polite"
+        <div class="field-row">
+          <label><input type="checkbox" id="use-elevations"> Use the elevation of each tray as its height</label>
+          <p class="field-hint">Tick it when the Raceway Schedule counts elevations from the base of the building. Otherwise every tray takes the height typed above.</p>
+        </div>
+        <button type="button" class="btn primary-btn" id="loadScheduleBtn">Evaluate Trays from Schedule</button>
+        <div id="scheduleResults" data-units-text="ft lbf/ft lbf" data-study-result="seismicBracing" role="region" aria-live="polite"
              aria-label="Schedule seismic evaluation results"></div>
       </section>
 
@@ -288,6 +312,9 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
       then click <em>Calculate Brace Forces</em>.</p>
       <p><strong>Schedule mode:</strong> reads trays and cables from the current
       project and evaluates every tray section using the same site parameters.</p>
+      <p><strong>Site data:</strong> in a project, S<sub>DS</sub>, S<sub>D1</sub>, risk category and
+      I<sub>p</sub> are entered once and used on every page. The result is kept for
+      <a href="structuralcombinations.html">Load Combinations</a> and the report.</p>
       <p>Get S<sub>DS</sub> and S<sub>D1</sub> values from the
       <a href="https://seismicmaps.org" target="_blank" rel="noopener">USGS Seismic Design Maps</a>
       tool for your project location.</p>

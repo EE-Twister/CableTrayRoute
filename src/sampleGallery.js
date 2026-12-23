@@ -18,6 +18,7 @@ import {
   keepSavedState,
   loadProject,
   saveProject,
+  scratch,
   setItem,
   setStudies
 } from '../dataStore.mjs';
@@ -348,9 +349,10 @@ async function openSample(sample, { forceNew = false } = {}) {
   };
   try {
     const payload = sampleProjectToImportPayload(migrated);
-    // Establish the destination identity before writing named project keys.
-    // dataStore intentionally blocks those writes in an unnamed production
-    // workspace; importing first used to create a partial, empty sample.
+    if (!scratch.putAside()) {
+      throw new Error('What you typed with no project open could not be kept aside. Save it as a project first.');
+    }
+    // Name the copy before importing: an import is refused with no project open.
     setProjectState({ ...getProjectState(), name: projectId });
     window.currentProjectId = projectId;
     const imported = importProject(payload);

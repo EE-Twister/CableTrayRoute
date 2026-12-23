@@ -15,7 +15,11 @@ import { promisify } from 'node:util';
 import { PAGES, pageEntry } from './helpers/oneOffPageList.mjs';
 
 const NOT_SAVED = 'Not saved. This result is lost when you leave this page.';
+// The assets are the project's own records, so they are kept in the browser, and the result with them.
+const KEPT = 'Not in a project. Kept in this browser with what you typed.';
 const CHANGED = 'Not saved. Inputs changed. Run again before you save.';
+// These work the result out again on every change, so it never differs from the inputs (tests/siteStrip.test.mjs, tests/structurePages.test.mjs).
+const RECALCULATES = ['conduitbend', 'seismicBracing', 'structuralcombinations', 'supportspan', 'windload'];
 // These keep the old result in view and mark it themselves.
 const MARKS_ITSELF = ['cathodicprotection', 'heattracesizing', 'iec60287'];
 
@@ -49,10 +53,12 @@ async function useOnce(name, stored) {
   Object.entries(tool.type || {}).forEach(([id, value]) => page.type(id, value));
   tool.start?.(page);
   const button = runButton(page, tool.press);
-  const run = async () => { button.click(); await page.wait(300); };
+  // A busy machine needs longer than 300 ms for the heavier pages.
+  const settled = async () => { for (let i = 0; i < 60 && !(line(page).text && line(page).canSave); i += 1) await page.wait(50); };
+  const run = async () => { button.click(); await page.wait(300); await settled(); };
   const expectCurrent = when => {
     assert.deepEqual(outdated(page), [], `${when}: the result shows`);
-    assert.deepEqual(line(page), { text: NOT_SAVED, canSave: true }, when);
+    assert.deepEqual(line(page), { text: name === 'cybercompliance' ? KEPT : NOT_SAVED, canSave: true }, when);
     assert.doesNotMatch(banner(page), /stale/, when);
   };
   const expectChanged = when => {
@@ -76,6 +82,7 @@ async function useOnce(name, stored) {
   button.click();
   button.click();
   await page.wait(300);
+  await settled();
   expectCurrent('after two quick runs');
 
   const { saveUnsavedStudies } = await import('../src/projectManager.js');
@@ -231,7 +238,7 @@ const child = (...parts) => run(process.execPath, [...process.execArgv, self, ..
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ctr-changed-'));
 const only = process.env.ONE_OFF_PAGE?.split(',');
 const checks = [
-  ...Object.keys(PAGES).filter(page => !only || only.includes(page)).map(page => ({
+  ...Object.keys(PAGES).filter(page => !RECALCULATES.includes(page)).filter(page => !only || only.includes(page)).map(page => ({
     title: `${page} saves only a result that matches its inputs`,
     async check() {
       const file = path.join(folder, `${page}.json`);
