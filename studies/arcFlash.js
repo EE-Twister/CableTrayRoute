@@ -4,13 +4,25 @@ import { isStudyResultCurrent } from '../analysis/studyResultContext.mjs';
 import { staleResultWords } from '../analysis/studyResultReadiness.mjs';
 import { getProjectState } from '../projectStorage.js';
 import { generateArcFlashReport } from '../reports/arcFlashReport.mjs';
-import { arcFlashBarRows, barChartHtml, kpiStripHtml, ppeCategoryForEnergy, statusLegendHtml } from '../src/components/resultViz.mjs';
+import { arcFlashBarRows, barChartHtml, statusLegendHtml } from '../src/components/resultViz.mjs';
+import { describeStudyAnswer } from '../analysis/studyAnswers.mjs';
+import '../analysis/answers/network.mjs';
+import { tidyNumber } from '../analysis/answerModel.mjs';
+import { mountChart } from '../src/components/chartKit.mjs';
+import { createInputSketch } from '../src/components/inputSketch.mjs';
+import { renderAnswer } from '../src/components/answerStrip.mjs';
+import { energyTimeChart } from '../src/quick-network/arcCharts.mjs';
+import { mountPlaceDetail } from '../src/quick-network/placeDetail.js';
+import { drawArcSide } from '../src/quick-network/quickSketches.mjs';
+import { formatMeasure } from '../src/units/unitLayer.mjs';
+import { escapeHtml } from '../src/htmlSafety.mjs';
 import { assessArcFlashResultPlausibility } from '../analysis/arcFlashResultUnits.mjs';
 import {
   arcFlashReadinessLabel,
   arcFlashResultEntries,
   formatArcFlashClearingBasis,
   isArcFlashLabelEligible,
+  missingArcFlashInputs,
   summarizeArcFlashResults,
 } from './arcFlashReadiness.mjs';
 
@@ -87,31 +99,54 @@ function renderArcFlashChart(entries, { stale = false } = {}) {
     chart.innerHTML = '';
     return;
   }
-  const validRows = rows.filter(row => !row.invalid);
-  const invalidCount = rows.length - validRows.length;
-  const kpis = [];
-  if (validRows.length) {
-    const worst = validRows.reduce((best, row) => (row.value > best.value ? row : best), validRows[0]);
-    const worstCategory = ppeCategoryForEnergy(worst.value);
-    const dangerous = validRows.filter(row => row.value > 40).length;
-    // Headline cards only carry a verdict colour when every location is current
-    // and label-ready; otherwise they are informational, like the bars.
-    const allReady = validRows.every(row => !row.notReady);
-    const verdict = status => (allReady ? status : 'info');
-    kpis.push(
-      { label: 'Highest incident energy', value: `${worst.value.toFixed(1)} cal/cm²`, hint: worst.label, status: verdict(worstCategory.status) },
-      { label: 'Worst PPE category', value: worstCategory.label.replace(/ cal\/cm².*/, ''), status: verdict(worstCategory.status) },
-      { label: 'Over 40 cal/cm²', value: String(dangerous), status: dangerous ? 'fail' : verdict('pass') }
-    );
-  }
-  if (invalidCount) {
-    kpis.push({ label: 'Invalid results', value: String(invalidCount), hint: 'Check boundary units', status: 'fail' });
-  }
-  chart.innerHTML = `${kpiStripHtml(kpis)}
-  <h3 class="study-chart__title">Incident energy by equipment</h3>
+  const invalidCount = rows.filter(row => row.invalid).length;
+  chart.innerHTML = `<h3 class="study-chart__title">Incident energy by equipment</h3>
   ${barChartHtml(rows, { unit: 'cal/cm²', ariaLabel: 'Incident energy by equipment' })}
   ${statusLegendHtml()}
-  <p class="field-hint">PPE categories follow NFPA 70E thresholds: 1.2, 4, 8, 25 and 40 cal/cm². The tick marks 40 cal/cm², above which energized work is generally not permitted. Confirm against your site arc-flash program.</p>`;
+  ${invalidCount ? `<p class="field-hint">${invalidCount} ${invalidCount === 1 ? "result contradicts itself" : "results contradict themselves"} and can’t be used. Check the units of the boundary.</p>` : ""}
+  <p class="field-hint">The upright line is 40 cal/cm², above which energized work is generally not permitted. Below that, clothing and PPE need an arc rating of at least the energy. These are ratings for the energy method of NFPA 70E, not PPE categories.</p>`;
+}
+
+/** The inputs that are missing, each once with the places that need it. */
+function renderMissing(results, scope) {
+  const host = document.getElementById('arcflash-missing');
+  if (!host) return;
+  const missing = missingArcFlashInputs(results, scope);
+  host.hidden = !missing.length;
+  host.innerHTML = missing.length ? `<h3 class="study-chart__title">What is missing</h3><ul>${missing.map(({ input, places }) => `<li>${escapeHtml(input)} <span class="field-hint">${places.length === 1 ? 'At' : `${places.length} places:`} ${escapeHtml(places.slice(0, 6).join(', '))}${places.length > 6 ? ` and ${places.length - 6} more` : ''}.</span></li>`).join('')}</ul><p><a href="oneline.html">Enter them on the One-Line</a></p>` : '';
+}
+
+let placeDetail = null;
+let sideSketch = null;
+/** One place looked at closer: where people can stand, and what a faster trip would do. */
+function renderPlace(entries, stale) {
+  const host = document.getElementById('arcflash-place');
+  if (!host) return;
+  host.classList.toggle('is-outdated', stale);
+  placeDetail ??= mountPlaceDetail({
+    host, title: 'One place looked at closer', label: 'Place',
+    draw: ([, result], body) => {
+      body.innerHTML = '<div class="quick-place__two"><div data-side></div><div data-curve></div></div>';
+      const used = result.calculationInputs || {};
+      const given = (label, value, unit = '') => ({ label, unit, value: value ?? '', href: 'oneline.html', choice: typeof value === 'string' });
+      sideSketch?.destroy();
+      sideSketch = createInputSketch({
+        host: body.querySelector('[data-side]'), title: `The arc at ${result.equipmentTag || 'this place'} from the side`, draw: drawArcSide, maxWidth: 560,
+        fields: {
+          workingDistanceMm: { ...given('Working distance', used.workingDistanceMM / 25.4), text: value => formatMeasure(Number(value), 'in', { digits: 0 }) },
+          gapMm: given('Gap between conductors', used.gapMM, 'mm'), electrodes: given('How the conductors lie', String(used.electrodeConfiguration || '')), heightMm: given('Enclosure height', used.boxHeightMM, 'mm'),
+          boundary: { label: 'Arc flash boundary', optional: true, value: result.boundary > 0 ? result.boundary / 25.4 : '' },
+          boundaryText: { label: 'Arc flash boundary', optional: true, choice: true, value: formatMeasure(result.boundary / 304.8, 'ft', { digits: 1 }) },
+          energy: { label: 'Energy at the worker', optional: true, choice: true, value: `${tidyNumber(result.incidentEnergy, 1)} cal/cm²` },
+        },
+      });
+      const model = energyTimeChart(result);
+      if (model) mountChart(body.querySelector('[data-curve]'), model, { heading: 'h4' });
+      else body.querySelector('[data-curve]').innerHTML = '<p class="field-hint">Several devices clear this arc one after another, so its energy doesn’t follow a single clearing time.</p>';
+    },
+  });
+  const usable = entries.filter(([, result]) => result.incidentEnergy > 0 && result.calculationInputs?.workingDistanceMM > 0 && assessArcFlashResultPlausibility(result).plausible).sort((a, b) => b[1].incidentEnergy - a[1].incidentEnergy);
+  placeDetail.show(usable.map(entry => ({ value: entry[0], label: entry[1].equipmentTag || entry[0], entry })));
 }
 
 function renderResults(results, scope = 'project', { stale = false } = {}) {
@@ -131,7 +166,7 @@ function renderResults(results, scope = 'project', { stale = false } = {}) {
     const minimumRating = finite(result.minimumArcRatingCalCm2) ? result.minimumArcRatingCalCm2 : null;
     const boundary = !plausibility.plausible
       ? 'Invalid - check boundary units'
-      : finite(result.boundary) ? `${result.boundary.toFixed(0)} mm` : 'Not evaluated';
+      : finite(result.boundary) ? `${result.boundary.toFixed(0)} mm (${(result.boundary / 304.8).toFixed(1)} ft)` : 'Not evaluated';
     const clearingTimeText = finite(result.clearingTime) ? `${result.clearingTime.toFixed(3)} s` : 'Not evaluated';
     [
       result.equipmentTag || id,
@@ -166,16 +201,20 @@ function renderResults(results, scope = 'project', { stale = false } = {}) {
     if (Array.isArray(result.requiredInputs) && result.requiredInputs.length) {
       const note = document.createElement('div');
       note.className = 'arcflash-readiness-note';
-      note.textContent = `${result.requiredInputs.length} required input(s)`;
+      note.textContent = `${result.requiredInputs.length} required input(s), listed under What is missing`;
       readinessCell.appendChild(note);
     }
     row.appendChild(readinessCell);
     tbody.appendChild(row);
   });
   const readiness = summarizeArcFlashResults(results, scope);
-  summary.textContent = readiness.summary;
+  summary.innerHTML = '<div id="arcflash-answer" data-units-text="ft"></div><p class="field-hint"></p>';
+  renderAnswer(summary.firstElementChild, describeStudyAnswer('arcFlash', Object.fromEntries(entries), stale ? { assessment: getStudyAssessments().arcFlash } : {}), { heading: 'h3' });
+  summary.lastElementChild.textContent = readiness.summary;
   summary.hidden = false;
   renderArcFlashChart(entries, { stale });
+  renderPlace(entries, stale);
+  renderMissing(results, scope);
   table.hidden = entries.length === 0;
   details.hidden = false;
   output.textContent = JSON.stringify(Object.fromEntries(entries), null, 2);

@@ -127,6 +127,8 @@ export function describeArcFlash(result) {
   const next = [...(missed.length ? [{ label: 'Complete the inputs on the One-Line', href: 'oneline.html' }] : []), { label: 'Look at the clearing times in TCC', href: 'tcc.html' }];
   if (!worst || worst.energy === null) return { status: 'na', headline: 'No location has an incident energy that can be used.', coverage, next };
   const energy = worst.energy;
+  const guessed = rows.filter(item => item.row.calculationInputs?.clearingTimeSource === 'default-assumption').length;
+  const guess = guessed ? ` ${guessed === rows.length ? 'It rests' : 'Some places rest'} on an assumed trip time of 0.2 s, at ${tidyNumber(guessed, 0)} of ${countOf(rows.length, 'places')}.` : '';
   const over = rows.filter(item => (item.energy ?? 0) > DANGER_CAL).length;
   const small = ppeCategoryForEnergy(energy).rank === 0;
   const rating = numberOrNull(worst.row.minimumArcRatingCalCm2) || energy;
@@ -134,8 +136,8 @@ export function describeArcFlash(result) {
   return {
     status: over ? 'fail' : small ? 'pass' : 'warn',
     label: over ? 'Above 40 cal/cm²' : small ? 'Below 1.2 cal/cm²' : 'Arc-rated PPE needed',
-    headline: over ? `${countOf(over, 'locations')} ${over === 1 ? 'is' : 'are'} above ${DANGER_CAL} cal/cm². The highest is ${withUnit(energy, 'cal/cm²', 1)} at ${worst.name}.`
-      : `The highest incident energy is ${withUnit(energy, 'cal/cm²', 1)} at ${worst.name}.`,
+    headline: `${over ? `${countOf(over, 'locations')} ${over === 1 ? 'is' : 'are'} above ${DANGER_CAL} cal/cm². The highest is ${withUnit(energy, 'cal/cm²', 1)} at ${worst.name}.`
+      : `The highest incident energy is ${withUnit(energy, 'cal/cm²', 1)} at ${worst.name}.`}${guess}`,
     measures: [{ label: 'Highest incident energy', value: energy, unit: 'cal/cm²', digits: 1, max: DANGER_CAL, scale: 'log', from: Math.min(1, 10 ** Math.floor(Math.log10(Math.max(energy, 0.01)))), item: worst.name, warnAt: 1.2 / DANGER_CAL }],
     worst: { item: worst.name, text: `${withUnit(energy, 'cal/cm²', 1)}${boundary ? `, boundary ${withUnit(boundary / MM_PER_FOOT, 'ft', 1)} (${withUnit(boundary, 'mm', 0)})` : ''}` },
     coverage,

@@ -5,7 +5,7 @@ import { getOneLine, getCables, getStudies, getStudyAssessments, captureStudyRun
 import { siteValue } from '../analysis/siteData.mjs';
 import { getProjectState } from '../projectStorage.js';
 import { downloadPDF } from '../reports/reporting.mjs';
-import { barChartHtml, kpiStripHtml, shortCircuitBarRows, statusLegendHtml } from '../src/components/resultViz.mjs';
+import { barChartHtml, shortCircuitBarRows, statusLegendHtml } from '../src/components/resultViz.mjs';
 import { loadReferencedProtectiveDevices } from '../src/protectiveDevices/calculationCatalog.mjs';
 import { studyExportMetadata } from '../analysis/studyExportMetadata.mjs';
 import { isStudyResultCurrent } from '../analysis/studyResultContext.mjs';
@@ -14,6 +14,14 @@ import { buildShortCircuitExportTable, shortCircuitInputQuality as inputQuality 
 import { escapeHtml } from '../src/htmlSafety.mjs';
 import { faultResultRows } from '../analysis/transformerFaultSides.mjs';
 import { describeWhereSaved } from '../src/saveShownStudy.mjs';
+import { describeStudyAnswer } from '../analysis/studyAnswers.mjs';
+import '../analysis/answers/network.mjs';
+import { tidyNumber } from '../analysis/answerModel.mjs';
+import { whatSetsTheFault } from '../analysis/answers/quickNetworkAnswers.mjs';
+import { renderAnswer } from '../src/components/answerStrip.mjs';
+import { shareChart } from '../src/quick-network/shareChart.mjs';
+import { mountPlaceDetail } from '../src/quick-network/placeDetail.js';
+import { mountChart } from '../src/components/chartKit.mjs';
 
 function projectComponents() {
   const sheets = getOneLine()?.sheets;
@@ -193,7 +201,7 @@ function shortCircuitChartReadiness(result, freshness) {
   return { ready: true };
 }
 
-function renderShortCircuitChart(entries, assumedCount, freshness) {
+function renderShortCircuitChart(entries, freshness) {
   const chart = document.getElementById('shortcircuit-chart');
   if (!chart) return;
   const ratings = {};
@@ -205,7 +213,8 @@ function renderShortCircuitChart(entries, assumedCount, freshness) {
       rated.set(component.id, component);
     }
   });
-  const rows = shortCircuitBarRows(entries, ratings, {
+  // Both sides of a transformer have a bar: a rating picked from the low side would be far too low on the high side.
+  const rows = shortCircuitBarRows(faultResultRows(entries), ratings, {
     readiness: (id, result) => shortCircuitChartReadiness(result, freshness),
     duty: (id, result, ratingKA) => interruptingDuty(result, { component: rated.get(id), ratingKA })
   });
@@ -213,24 +222,38 @@ function renderShortCircuitChart(entries, assumedCount, freshness) {
     chart.innerHTML = '';
     return;
   }
-  const highest = rows.reduce((best, row) => (row.value > best.value ? row : best), rows[0]);
   const verdictRows = rows.filter(row => !row.notReady);
   const notReadyCount = rows.length - verdictRows.length;
-  const overRated = verdictRows.filter(row => row.limit && row.status === 'fail').length;
   const uncheckedCount = verdictRows.filter(row => row.status === 'na').length;
   const ratedCount = verdictRows.filter(row => row.limit).length - uncheckedCount;
-  chart.innerHTML = `${kpiStripHtml([
-    { label: 'Highest 3-phase fault', value: `${highest.value.toFixed(1)} kA`, hint: highest.label, status: highest.notReady ? 'info' : highest.status },
-    { label: 'Locations calculated', value: String(rows.length), status: 'info' },
-    { label: 'Need input review', value: String(assumedCount), status: assumedCount ? 'warn' : 'pass' },
-    ...(notReadyCount ? [{ label: 'Not evaluated', value: String(notReadyCount), status: 'info', hint: freshness.usable ? 'Required inputs missing' : freshness.label }] : []),
-    ...(uncheckedCount ? [{ label: 'Rating not checked', value: String(uncheckedCount), status: 'info', hint: 'See the note on each bar' }] : []),
-    ...(ratedCount ? [{ label: 'Over entered rating', value: String(overRated), status: overRated ? 'fail' : 'pass', hint: `${ratedCount} of ${rows.length} compared with a rating` }] : [])
-  ])}
-  <h3 class="study-chart__title">3-phase fault current by location</h3>
+  chart.innerHTML = `<h3 class="study-chart__title">3-phase fault current by location</h3>
   ${barChartHtml(rows, { unit: 'kA', ariaLabel: '3-phase fault current by location' })}
   ${ratedCount || uncheckedCount || notReadyCount ? statusLegendHtml(notReadyCount || uncheckedCount ? ['pass', 'warn', 'fail', 'na'] : undefined) : ''}
-  <p class="field-hint">Bars are colored by magnitude (under 22 kA, 22–65 kA, 65 kA and above); a tick marks the interrupting rating entered on the One-Line, where there is one. Without a rating, high values are not failures: they set the equipment rating you need. Each note shows the smallest standard interrupting rating that covers the fault current.</p>`;
+  <p class="field-hint">Each bar has the color of its verdict. A bar without an entered rating is blue, and its note gives the smallest standard interrupting rating that covers the fault. The upright line is the rating entered on the One-Line.</p>`;
+}
+
+/** The first peak, which busbars are braced for: ip in an IEC run, the half-cycle crest in an ANSI run. */
+const peakKA = result => result.ip ?? result.asymKA;
+/** X/R of the fault as solved, from the impedance where the result doesn't state it. */
+const solvedXR = ({ asymXR, impedanceProvenance: path }) => asymXR ?? (path?.totalR > 0 ? path.totalX / path.totalR : null);
+
+let placeDetail = null;
+/** One place looked at closer: what sets the fault current there. */
+function renderPlace(entries, stale) {
+  const host = document.getElementById('shortcircuit-place');
+  if (!host) return;
+  host.classList.toggle('is-outdated', stale);
+  placeDetail ??= mountPlaceDetail({
+    host, title: 'What sets the fault current at one place', label: 'Place',
+    draw: ([, result], body) => {
+      const model = shareChart(result, { named: true });
+      body.innerHTML = '<p class="quick-place__words"></p><div></div>';
+      body.querySelector('p').textContent = model ? whatSetsTheFault(result, { named: true }) : 'The path to this place has no single chain of impedances, so there is nothing to divide up.';
+      if (model) mountChart(body.querySelector('div'), model, { heading: 'h4' });
+    },
+  });
+  const usable = entries.filter(([, result]) => finiteNullableNumber(result.threePhaseKA) !== null).sort((a, b) => b[1].threePhaseKA - a[1].threePhaseKA);
+  placeDetail.show(usable.map(entry => ({ value: entry[0], label: entry[1].equipmentTag || entry[0], entry })));
 }
 
 function renderResults(results, scope = 'project', freshness = getShortCircuitFreshness(getStudyAssessments().shortCircuit)) {
@@ -253,9 +276,12 @@ function renderResults(results, scope = 'project', freshness = getShortCircuitFr
     [
       result.equipmentTag || id,
       result.method || 'ANSI',
+      Number.isFinite(result.prefaultKV) ? `${tidyNumber(result.prefaultKV, 2)} kV` : '–',
       formatKA(result.threePhaseKA),
       formatKA(result.lineToGroundKA),
       formatKA(result.lineToLineKA),
+      Number.isFinite(peakKA(result)) ? peakKA(result).toFixed(2) : '–',
+      Number.isFinite(solvedXR(result)) ? tidyNumber(solvedXR(result), 1) : '–',
       inputQuality(result)
     ].forEach(value => {
       const cell = document.createElement('td');
@@ -268,7 +294,10 @@ function renderResults(results, scope = 'project', freshness = getShortCircuitFr
   const updatedAt = resultTimestamp(results);
   const updatedLabel = updatedAt ? new Date(updatedAt).toLocaleString() : 'date not recorded';
   const history = resultHistory(results);
-  summary.textContent = entries.length
+  summary.innerHTML = '<div id="shortcircuit-answer"></div><p class="field-hint"></p>';
+  const assessment = freshness.usable ? null : getStudyAssessments().shortCircuit;
+  renderAnswer(summary.firstElementChild, describeStudyAnswer('shortCircuit', results, { components: projectComponents(), assessment }), { heading: 'h3' });
+  summary.lastElementChild.textContent = entries.length
     ? `${entries.length} location(s) calculated; ${assumedCount} location(s) use assumptions or need additional input. Saved ${updatedLabel}.${history.length ? ` ${history.length} previous run(s) retained.` : ''}`
     : `Saved study summary: ${savedSummary?.availableFaultKa != null ? `${savedSummary.availableFaultKa.toFixed(2)} kA available fault current` : savedSummary?.status || 'result available'}; updated ${updatedLabel}. Rerun the study to create bus-by-bus comparison results.`;
   summary.hidden = false;
@@ -296,7 +325,8 @@ function renderResults(results, scope = 'project', freshness = getShortCircuitFr
         </tr>`).join('')
       : '<tr><td colspan="4">The previous run contains a summary only. Run the study again to begin bus-by-bus comparisons.</td></tr>';
   }
-  renderShortCircuitChart(entries, assumedCount, freshness);
+  renderShortCircuitChart(entries, freshness);
+  renderPlace(entries, freshness.status === 'stale');
   table.hidden = entries.length === 0;
   details.hidden = entries.length === 0;
   if (!entries.length) {

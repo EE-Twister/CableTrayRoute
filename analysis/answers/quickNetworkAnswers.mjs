@@ -15,11 +15,15 @@ const PART_NAMES = { source: 'the supply', transformer: 'the transformer', cable
 /** @param {{ type: string, tag: string }} part */
 export const partName = part => PART_NAMES[part.type] || part.tag;
 
-/** "The transformer holds it back most, with 85% of the impedance." @param {any} result @returns {string} */
-export function whatSetsTheFault(result) {
+/**
+ * "The transformer holds it back most, with 85% of the impedance."
+ * @param {any} result @param {{ named?: boolean }} [options] `named` uses the tags of the project
+ * @returns {string}
+ */
+export function whatSetsTheFault(result, { named = false } = {}) {
   const most = governingPart(result);
   if (!most) return '';
-  const name = partName(most);
+  const name = named ? String(most.tag) : partName(most);
   if (impedanceShares(result).length === 1) return `Only ${name} holds it back.`;
   return `${name[0].toUpperCase()}${name.slice(1)} holds it back most, with ${tidyNumber(most.share * 100, 0)}% of the impedance.`;
 }

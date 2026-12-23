@@ -31,3 +31,10 @@
 .quick-basis ul { margin: 0; padding-left: 1.2rem; }
 .quick-hazard { fill: color-mix(in srgb, var(--color-error) 14%, transparent); }
 .quick-boundary { stroke: var(--color-error); stroke-width: 2px; stroke-dasharray: 6 4; }
+.quick-place { margin: 1.5rem 0; }
+.quick-place[hidden] { display: none; }
+.quick-place__head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0.5rem 1rem; }
+.quick-place__head label { display: grid; gap: 0.2rem; margin: 0; }
+.quick-place__head select { width: auto; min-width: 12rem; max-width: 100%; }
+.quick-place__words { margin: 0.5rem 0; }
+.quick-place__two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem 2rem; }

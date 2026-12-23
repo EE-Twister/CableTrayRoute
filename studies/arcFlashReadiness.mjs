@@ -118,6 +118,8 @@ export function formatArcFlashClearingBasis(result = {}) {
   const labels = {
     'protective-device-total-clearing-curve': 'Reviewed total-clearing curve',
     'protective-device-instantaneous-setting': 'Instantaneous setting',
+    'equipment-explicit': 'Entered on the equipment',
+    'protective-device-explicit': 'Entered on the device',
     'component-explicit': 'Equipment input',
     'upstream-explicit': 'Upstream equipment input',
     'default-assumption': '0.2 s screening assumption',
@@ -128,4 +130,19 @@ export function formatArcFlashClearingBasis(result = {}) {
     unavailable: 'Unavailable',
   };
   return labels[source] || source.replaceAll('-', ' ') || 'Not recorded';
+}
+
+/**
+ * Every missing input once, with the places that need it, the one that most places need first.
+ * @returns {Array<{ input: string, places: string[] }>}
+ */
+export function missingArcFlashInputs(results = {}, scope = 'project') {
+  const places = new Map();
+  arcFlashResultEntries(results, scope).forEach(([id, result]) => {
+    (Array.isArray(result.requiredInputs) ? result.requiredInputs : []).forEach(input => {
+      if (!places.has(input)) places.set(input, []);
+      places.get(input).push(result.equipmentTag || id);
+    });
+  });
+  return [...places].map(([input, tags]) => ({ input, places: tags })).sort((a, b) => b.places.length - a.places.length);
 }

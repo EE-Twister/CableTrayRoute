@@ -34,10 +34,10 @@ const RESULT_SCOPES = Object.freeze({
   'voltageflicker.html': form('flicker-form'),
   'voltagestability.html': form('vs-form'),
   'arcFlash.html': form('arcflash-form', {
-    regions: ['arcflash-summary'], companions: ['arcflash-chart', 'arcflash-results-table'], ignore: ['arcflash-scope'],
+    regions: ['arcflash-summary'], companions: ['arcflash-chart', 'arcflash-place', 'arcflash-missing', 'arcflash-results-table'], ignore: ['arcflash-scope'],
   }),
   'shortCircuit.html': form('shortcircuit-form', {
-    regions: ['shortcircuit-summary'], companions: ['shortcircuit-freshness', 'shortcircuit-chart', 'shortcircuit-results-table'], ignore: ['shortcircuit-scope'],
+    regions: ['shortcircuit-summary'], companions: ['shortcircuit-freshness', 'shortcircuit-chart', 'shortcircuit-place', 'shortcircuit-results-table'], ignore: ['shortcircuit-scope'],
   }),
   'contingency.html': form('contingency-form', { regions: ['contingency-summary'], companions: ['contingency-tbody'] }),
   'cablethermalenv.html': form('ctenv-form', {

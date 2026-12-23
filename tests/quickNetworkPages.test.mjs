@@ -73,6 +73,15 @@ const cases = {
     await page.wait(80);
     const saved = JSON.stringify(store.getStudies());
     assert.match(saved, /"SWBD-1"/);
+    // 1.05 x 500 / (√3 x 13.8) = 21.96 kA at the supply and the primary, 31.31 kA at the switchboard, both by hand.
+    assert.match(text(byId('shortcircuit-answer')), /Result The highest three-phase fault is 31\.3 kA at (SWBD-1|XFMR-1)/);
+    assert.match(text(byId('shortcircuit-chart')), /XFMR-1 \(primary\) ?21\.96 kA/, 'a transformer has a bar for each side');
+    assert.match(text(byId('shortcircuit-chart')), /XFMR-1 \(secondary\) ?31\.31 kA/);
+    assert.doesNotMatch(byId('shortcircuit-chart').innerHTML, /viz-bar--(pass|warn|fail)/, 'no verdict color without a rating');
+    // Peak at X/R 10: 31.31 x √2 x (1 + e^(-π / 10)) = 76.6 kA.
+    assert.match(text(byId('shortcircuit-results-table')), /SWBD-1ANSI0\.48 kV31\.31[\d.]+76\.6\d10/);
+    // 0.0004608 of 0.0092928 ohm is the utility, 5%, and the rest the transformer.
+    assert.match(text(byId('shortcircuit-place')), /XFMR-1 holds it back most, with 95% of the impedance\./);
     page.document.querySelector('[data-show-view="quick"]').click();
     assert.ok(isShown(byId('quick-network')) && !isShown(byId('shortcircuit-form')));
     await typeAll(page, NETWORK);
@@ -133,6 +142,15 @@ const cases = {
     assert.equal(byId('qn-known-v').value, '480');
     assert.match(text(byId('qn-known-ka').closest('[data-quick-field]')), /From Short Circuit/);
     assert.match(text(byId('qn-clearing-time-s').closest('[data-quick-field]')), /Missing/);
+
+    page.document.querySelector('[data-show-view="project"]').click();
+    byId('arcflash-form').dispatchEvent(new globalThis.Event('submit', { bubbles: true, cancelable: true }));
+    await page.wait(200);
+    // The library symbols have a gap and a working distance, but no clearing time and no enclosure size.
+    assert.match(text(byId('arcflash-answer')), /The highest incident energy is [\d.]+ cal\/cm² at .*It rests on an assumed trip time of 0\.2 s, at 3 of 3 places\./);
+    assert.match(text(byId('arcflash-missing')), /Associate a protective device.*3 places: UTIL, XFMR-1, SWBD-1/);
+    assert.doesNotMatch(text(byId('arcflash-chart')), /PPE Cat|Cat \d/);
+    assert.match(text(byId('arcflash-place')), /Working distance \d+ in.*Energy against clearing time/);
     assert.deepEqual(page.problems, []);
   },
 
