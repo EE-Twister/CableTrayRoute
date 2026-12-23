@@ -54,6 +54,10 @@ function draw(result) {
 
 Nothing to do. `src/components/tableBox.js` puts every table in `<main>`, also one that is drawn later, in a box that scrolls sideways when the table is wider than its place. The first column stays, a shadow and a line of text say that there is more, and the box takes the keyboard focus. Leave a table out with `data-no-table-box`.
 
+## Results for a screen reader
+
+Do not put `aria-live` on a results box, a table or a section: all of it is read out each time it is drawn again. Put `data-say-result` on the box instead. `src/components/resultAnnouncer.js` then says one line after a run or a change: the verdict and the headline of the answer, or else the first status in the box. It says nothing while the page opens, and nothing for a result that is hidden or outdated. A short line of its own, such as "3 rows added", may keep `role="status"`.
+
 ## Charts at the width of their place
 
 ```js

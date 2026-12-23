@@ -120,7 +120,7 @@
       </section>
 
       <section class="dash-kpi-strip" aria-label="Dashboard key metrics">
-        <div id="dashboard-kpi-strip" aria-live="polite">
+        <div id="dashboard-kpi-strip">
           <p class="text-muted">Loading key metrics…</p>
         </div>
       </section>
@@ -138,13 +138,13 @@
             </div>
             <button type="button" class="btn" data-project-action="save">Save Current Project</button>
           </div>
-          <div id="dashboard-projects-panel" class="project-workspace-panel" data-project-workspace aria-live="polite">
+          <div id="dashboard-projects-panel" class="project-workspace-panel" data-project-workspace>
             <p class="text-muted">Loading saved projects...</p>
           </div>
         </div>
       </details>
 
-      <section id="dashboard-next-action-strip" class="workflow-next-action dash-full-width" aria-live="polite" aria-label="Recommended next action"></section>
+      <section id="dashboard-next-action-strip" class="workflow-next-action dash-full-width" aria-label="Recommended next action"></section>
 
       <section class="card dash-full-width" aria-label="Design synthesis">
         <strong>Preliminary design synthesis</strong>
@@ -155,7 +155,7 @@
       <details class="card dash-full-width dashboard-detail-group dashboard-guided-details" aria-label="Guided workflow runner" data-dashboard-full-only>
         <summary><span>Guided Workflow</span><small>Open the full eight-step workflow checklist</small></summary>
         <div class="dashboard-detail-group__body">
-          <div id="dashboard-guided-workflow" aria-live="polite">
+          <div id="dashboard-guided-workflow">
             <p class="text-muted">Loading guided workflow...</p>
           </div>
         </div>
@@ -164,13 +164,13 @@
       <section class="dashboard-core-panels dash-full-width" aria-label="Project workflow health">
         <div class="card">
           <h2 id="dashboard-blockers-heading">Additional Blockers</h2>
-          <div id="dashboard-blockers" aria-live="polite">
+          <div id="dashboard-blockers">
             <p class="text-muted">Loading blockers…</p>
           </div>
         </div>
         <details class="card dashboard-detail-group dashboard-health-details">
           <summary><span>Project Health</span><small>Detailed workflow counts</small></summary>
-          <div class="dashboard-detail-group__body" id="dashboard-health" aria-live="polite">
+          <div class="dashboard-detail-group__body" id="dashboard-health">
             <p class="text-muted">Loading health metrics…</p>
           </div>
         </details>
@@ -180,11 +180,11 @@
         <summary><span>Quality Checks</span><small>Compliance matrix and recorded assumptions</small></summary>
         <div class="dashboard-detail-group__body">
           <h2>Code Compliance Matrix</h2>
-          <div id="dashboard-compliance-matrix" aria-live="polite">
+          <div id="dashboard-compliance-matrix">
             <p class="text-muted">Loading compliance matrix...</p>
           </div>
           <h2>Assumptions / Review Gates</h2>
-          <div id="dashboard-review-gates" aria-live="polite">
+          <div id="dashboard-review-gates">
             <p class="text-muted">Loading review gates...</p>
           </div>
         </div>
@@ -204,7 +204,7 @@
         <summary><span>Electrical Studies</span><small>Saved results and study shortcuts</small></summary>
         <div class="dashboard-detail-group__body">
           <p class="text-muted" style="margin-bottom:0.75rem">Each study shows whether its saved result is current. A study with several cases shows the state of its active case, then how its other cases stand. Open any study to run it.</p>
-          <div id="studies-summary" aria-live="polite">
+          <div id="studies-summary">
             <p class="text-muted">Loading…</p>
           </div>
         </div>
@@ -245,7 +245,7 @@
           </form>
 
           <h3 style="font-size:.9375rem;margin-bottom:.5rem;">Package History</h3>
-          <div id="pkg-history" aria-live="polite">
+          <div id="pkg-history">
             <p class="text-muted">No packages released yet.</p>
           </div>
         </div>
