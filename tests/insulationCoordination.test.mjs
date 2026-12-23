@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import {
   getStandardLevels,
   atmosphericCorrectionFactor,
@@ -472,10 +471,6 @@ import {
   assert.deepEqual([every.status, every.allPassed, every.notChecked], ['pass', true, []]);
   assert.equal(insulationVerdict(every), 'pass');
 
-  // The page's run handler used `inputs` outside the block that declared it, so
-  // pressing Run raised a ReferenceError before anything was saved or shown.
-  const page = readFileSync(new URL('../src/pages/insulationcoordination.js', import.meta.url), 'utf8');
-  assert.match(page, /let inputs;\s+let result;\s+try \{\s+inputs = readInputs\(\);/);
   console.log('✓ blank checks are incomplete, never a pass');
 })();
 

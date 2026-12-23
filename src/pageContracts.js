@@ -1077,7 +1077,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'insulationcoordination.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['BIL/SIL levels, arrester ratings, altitude, voltage class, and surge assumptions.'],
-    projectInputs: [siteData, equipment, loads, cables, oneLine, projectMeta, projectInput('studyResults.shortCircuit', 'study-result', false, 'System strength and voltage context.'), designBasis, approvals],
+    projectInputs: [siteData, equipment, loads, cables, oneLine, projectMeta, projectInput('studyResults.shortCircuit', 'study-result', false, 'System strength and voltage context.'), designBasis, approvals, ...optionalUnless(sharedValueInputs, [equipment, loads, cables, oneLine, designBasis])],
     outputs: [
       output('studyResults.insulationCoordination', 'study-result', 'Saved insulation coordination and protective margin result.', ['projectreport.html']),
       studyApprovalOutput,

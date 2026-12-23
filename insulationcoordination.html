@@ -113,7 +113,13 @@
         <p><strong>Step 5 — Statistical risk of failure (IEC 60071-2 Annex A, optional):</strong> Simplified Gaussian convolution of the overvoltage stress distribution against the insulation withstand characteristic. Target: R ≤ 10⁻⁴ per event (transmission) or 10⁻³ (distribution).</p>
       </details>
 
-      <form id="inscoord-form" novalidate>
+      <div id="site-strip-place"></div>
+      <div class="tool-columns">
+      <div class="tool-columns__sketch">
+        <div id="inscoord-sketch"></div>
+      </div>
+      <form id="inscoord-form" class="tool-columns__inputs" novalidate>
+        <div id="inscoord-project" hidden></div>
 
         <fieldset>
           <legend><strong>System Data</strong></legend>
@@ -126,9 +132,8 @@
 
           <div class="field-row">
             <label for="nominal-kv">System nominal voltage (kV, L-L)</label>
-            <input type="number" id="nominal-kv" min="1" step="1" value="138" required aria-describedby="nominal-kv-hint">
-            <span class="field-unit">kV</span>
-            <p id="nominal-kv-hint" class="field-hint">System nominal voltage (line-to-line rms). Used for display and TOV calculation reference.</p>
+            <input type="number" id="nominal-kv" min="0.1" step="any" value="138" required aria-describedby="nominal-kv-hint">
+            <p id="nominal-kv-hint" class="field-hint">Line to line, rms. Um below follows it.</p>
           </div>
 
           <div class="field-row">
@@ -136,14 +141,13 @@
             <select id="um-select" required aria-describedby="um-select-hint">
               <!-- Populated by JS from IEC 60071-1 table -->
             </select>
-            <p id="um-select-hint" class="field-hint">Select Um from IEC 60071-1. For 138 kV systems use Um = 145 kV; for 230 kV systems use Um = 245 kV.</p>
+            <p id="um-select-hint" class="field-hint">The next standard value of IEC 60071-1 above the system voltage: 145 kV for 138 kV, 245 kV for 230 kV.</p>
           </div>
 
           <div class="field-row">
             <label for="altitude-m">Site altitude (m above sea level)</label>
-            <input type="number" id="altitude-m" min="0" max="5000" step="50" value="0" required aria-describedby="altitude-hint">
-            <span class="field-unit">m</span>
-            <p id="altitude-hint" class="field-hint">Altitude correction increases withstand requirements. At sea level Ka = 1.0. At 1000 m Ka ≈ 1.13 (LI).</p>
+            <input type="number" id="altitude-m" min="0" max="5000" step="any" value="0" required aria-describedby="altitude-hint">
+            <p id="altitude-hint" class="field-hint">Thin air insulates less, so more is needed higher up: 13% more at 1000 m.</p>
           </div>
 
           <div class="field-row">
@@ -154,16 +158,16 @@
               <option value="high_resistance">High-resistance earthed (TOV factor 1.73×)</option>
               <option value="isolated">Isolated / unearthed (TOV factor 1.73×)</option>
             </select>
-            <p id="grounding-type-hint" class="field-hint">Determines the temporary overvoltage (TOV) magnitude and the minimum surge arrester MCOV requirement.</p>
+            <p id="grounding-type-hint" class="field-hint">Sets the voltage during an earth fault (TOV), and the MCOV that the arrester needs.</p>
           </div>
 
           <div class="field-row">
             <label for="approach-select">Coordination approach</label>
             <select id="approach-select" aria-describedby="approach-hint">
               <option value="deterministic">Deterministic (Ks = 1.15)</option>
-              <option value="statistical">Statistical (Ks = 1.05, risk estimation enabled)</option>
+              <option value="statistical">Statistical (Ks = 1.05, with the risk)</option>
             </select>
-            <p id="approach-hint" class="field-hint">Deterministic approach uses a higher safety factor. Statistical approach uses Ks = 1.05 and enables risk-of-failure estimation when stress distribution parameters are entered.</p>
+            <p id="approach-hint" class="field-hint">The statistical one uses a lower safety factor and also gives the risk of a flashover.</p>
           </div>
         </fieldset>
 
@@ -172,62 +176,57 @@
 
           <div class="field-row">
             <label for="arrester-mcov">Surge arrester MCOV (kV rms)</label>
-            <input type="number" id="arrester-mcov" min="0.1" step="0.1" value="" placeholder="e.g. 84" aria-describedby="mcov-hint">
-            <span class="field-unit">kV rms</span>
-            <p id="mcov-hint" class="field-hint">Maximum Continuous Operating Voltage of the surge arrester. For solidly earthed 145 kV systems: MCOV ≥ 145/√3 ≈ 83.7 kV. Leave blank to skip MCOV check.</p>
+            <input type="number" id="arrester-mcov" min="0.1" step="any" value="" placeholder="e.g. 84" aria-describedby="mcov-hint">
+            <p id="mcov-hint" class="field-hint">Maximum continuous operating voltage, from the data sheet. A solidly earthed 145 kV system needs 145/√3 = 83.7 kV. When blank it is not checked.</p>
           </div>
         </fieldset>
 
         <fieldset>
-          <legend><strong>Lightning Impulse Stress</strong></legend>
+          <legend><strong>Lightning impulse</strong></legend>
 
           <div class="field-row">
             <label>
               <input type="checkbox" id="li-enabled" checked aria-controls="li-fields">
-              Enable lightning impulse coordination
+              Check the lightning impulse
             </label>
           </div>
 
           <div id="li-fields">
             <div class="field-row">
-              <label for="li-urp">Representative overvoltage Urp (kV peak)</label>
-              <input type="number" id="li-urp" min="1" step="1" value="550" aria-describedby="li-urp-hint">
-              <span class="field-unit">kV peak</span>
-              <p id="li-urp-hint" class="field-hint">Lightning impulse representative overvoltage at the equipment terminals. Typically taken as the arrester lightning impulse residual voltage (protective level) Ures_LI at the maximum discharge current (e.g. 10 kA for station class).</p>
+              <label for="li-urp">Lightning surge at the equipment Urp (kV peak)</label>
+              <input type="number" id="li-urp" min="0.1" step="any" value="550" aria-describedby="li-urp-hint">
+              <p id="li-urp-hint" class="field-hint">The lightning surge that reaches the equipment. It is the arrester residual voltage plus the rise along the line between arrester and equipment.</p>
             </div>
 
             <div class="field-row">
-              <label for="li-ures">Arrester LI residual voltage Ures (kV peak)</label>
-              <input type="number" id="li-ures" min="1" step="1" value="416" aria-describedby="li-ures-hint">
-              <span class="field-unit">kV peak</span>
-              <p id="li-ures-hint" class="field-hint">Surge arrester lightning impulse protective level at 10 kA (station class) or 5 kA (intermediate class). From manufacturer data sheet. Required to compute protective margin Mp ≥ 20%.</p>
+              <label for="li-ures">Arrester lightning residual voltage Ures (kV peak)</label>
+              <input type="number" id="li-ures" min="0.1" step="any" value="416" aria-describedby="li-ures-hint">
+              <p id="li-ures-hint" class="field-hint">What the arrester lets through, from its data sheet: at 10 kA for station class, 5 kA for intermediate class.</p>
             </div>
           </div>
         </fieldset>
 
         <fieldset>
-          <legend><strong>Switching Impulse Stress</strong> <span class="field-hint">(Range II or large systems)</span></legend>
+          <legend><strong>Switching impulse</strong> <span class="field-hint">(it decides above 245 kV)</span></legend>
 
           <div class="field-row">
             <label>
               <input type="checkbox" id="si-enabled" aria-controls="si-fields">
-              Enable switching impulse coordination
+              Check the switching impulse
             </label>
           </div>
 
           <div id="si-fields" hidden>
             <div class="field-row">
-              <label for="si-urp">Representative overvoltage Urp (kV peak)</label>
-              <input type="number" id="si-urp" min="1" step="1" value="850" aria-describedby="si-urp-hint">
-              <span class="field-unit">kV peak</span>
-              <p id="si-urp-hint" class="field-hint">Switching impulse representative overvoltage at the equipment. Typically the arrester switching impulse residual voltage, or 2.0–2.5 pu of Um peak for unprotected systems.</p>
+              <label for="si-urp">Switching surge at the equipment Urp (kV peak)</label>
+              <input type="number" id="si-urp" min="0.1" step="any" value="850" aria-describedby="si-urp-hint">
+              <p id="si-urp-hint" class="field-hint">The switching surge at the equipment: about the arrester’s switching residual voltage, or 2.0 to 2.5 times the peak of Um without an arrester.</p>
             </div>
 
             <div class="field-row">
-              <label for="si-ures">Arrester SI residual voltage Ures (kV peak)</label>
-              <input type="number" id="si-ures" min="1" step="1" value="" placeholder="e.g. 742" aria-describedby="si-ures-hint">
-              <span class="field-unit">kV peak</span>
-              <p id="si-ures-hint" class="field-hint">Surge arrester switching impulse protective level. From manufacturer data sheet. Used to compute Mp ≥ 15%.</p>
+              <label for="si-ures">Arrester switching residual voltage Ures (kV peak)</label>
+              <input type="number" id="si-ures" min="0.1" step="any" value="" placeholder="e.g. 742" aria-describedby="si-ures-hint">
+              <p id="si-ures-hint" class="field-hint">What the arrester lets through of a switching surge, from its data sheet.</p>
             </div>
           </div>
         </fieldset>
@@ -239,14 +238,13 @@
 
             <div class="field-row">
               <label for="stat-li-mean">Mean overvoltage μ (kV peak)</label>
-              <input type="number" id="stat-li-mean" min="1" step="1" value="400" aria-describedby="stat-li-mean-hint">
-              <span class="field-unit">kV peak</span>
+              <input type="number" id="stat-li-mean" min="0.1" step="any" value="400" aria-describedby="stat-li-mean-hint">
               <p id="stat-li-mean-hint" class="field-hint">Mean of the lightning overvoltage distribution at the equipment location. Obtain from electromagnetic transient simulations or line-arrester data.</p>
             </div>
 
             <div class="field-row">
               <label for="stat-li-cov">Coefficient of variation σ/μ</label>
-              <input type="number" id="stat-li-cov" min="0.01" max="0.99" step="0.01" value="0.20" aria-describedby="stat-li-cov-hint">
+              <input type="number" id="stat-li-cov" min="0.01" max="0.99" step="any" value="0.20" aria-describedby="stat-li-cov-hint">
               <p id="stat-li-cov-hint" class="field-hint">Coefficient of variation of the overvoltage distribution. Typical value: 0.15–0.25 for lightning on overhead lines.</p>
             </div>
           </fieldset>

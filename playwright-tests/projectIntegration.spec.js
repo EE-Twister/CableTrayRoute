@@ -222,7 +222,9 @@ test.describe('shared project data integration', () => {
     await expect(page.locator('#ambient-c')).toHaveValue('46');
 
     await page.goto(pageUrl('insulationcoordination.html'));
-    await expect(page.getByRole('combobox', { name: 'Insulation coordination project scope' })).toContainText('MCC-101');
+    const place = page.getByLabel('Bus or equipment to protect');
+    await expect(place).toContainText('MCC-101');
+    await place.selectOption({ label: await place.locator('option', { hasText: 'MCC-101' }).first().textContent() });
     await expect(page.locator('#nominal-kv')).toHaveValue('0.48');
     await expect(page.locator('#um-select')).toHaveValue('3.6');
     await expect(page.locator('#altitude-m')).toHaveValue('381');

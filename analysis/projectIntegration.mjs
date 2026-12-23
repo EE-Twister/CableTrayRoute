@@ -942,35 +942,3 @@ export function buildBessHazardProjectInputs(project = {}) {
   };
 }
 
-export function buildInsulationCoordinationProjectInputs(scope, projectMeta = {}) {
-  const nominalKv = scope.voltageV / 1000;
-  const standardUm = [3.6, 7.2, 12, 17.5, 24, 36, 52, 72.5, 100, 123, 145, 170, 245, 300, 362, 420, 525, 765, 800, 1100];
-  const umKv = standardUm.find(value => value >= nominalKv) || standardUm.at(-1);
-  const equipment = scope.equipment || {};
-  const { altitudeFt } = normalizeProjectMeta(projectMeta);
-  const mcov = finite(
-    equipment.arresterMcovKv || equipment.mcovKv || equipment.surgeArresterMcovKv
-      || equipment.props?.arrester_mcov_kv || equipment.props?.mcov_kv,
-    0
-  );
-  return {
-    inputs: {
-      studyLabel: scope.label,
-      nominalVoltageKv: Number(nominalKv.toFixed(3)),
-      umKv,
-      altitudeM: altitudeFt === null ? null : Number((altitudeFt * 0.3048).toFixed(1)),
-      surgeArresterMcovKv: mcov,
-    },
-    bindings: {
-      studyLabel: { sourcePath: scope.scopeValue, sourceLabel: 'Selected project scope' },
-      nominalVoltageKv: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: scope.sources?.voltage || 'Selected project scope' },
-      umKv: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: 'IEC voltage class' },
-      altitudeM: { sourcePath: 'siteData.elevationFt', sourceLabel: 'Site altitude' },
-      surgeArresterMcovKv: { sourcePath: `${scope.scopeValue}.arresterMcovKv`, sourceLabel: 'Equipment / One-Line' },
-    },
-    missing: [
-      ...(!nominalKv ? ['Selected equipment voltage is missing.'] : []),
-      ...(!mcov ? ['Surge arrester MCOV is not available; enter the selected arrester value.'] : []),
-    ],
-  };
-}

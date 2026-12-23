@@ -230,6 +230,57 @@ const cases = {
     assert.equal(page.store.getStudyAssessments().harmonicNetwork.freshness, 'current');
     assert.deepEqual(page.problems, []);
   },
+  async 'insulationcoordination alone'() {
+    const page = await open('insulationcoordination.html');
+    const run = async () => { page.byId('inscoord-form').requestSubmit(); await page.wait(60); };
+    assert.match(page.tag('li-ures'), /^Default/);
+    await run();
+    // 550 x 1.15 = 632.5, so 650 kV. 650 / 416 - 1 = 56.3%.
+    assert.equal(page.answer().headline, 'Choose equipment with a lightning level (BIL) of 650 kV.');
+    assert.match(page.answer().badge, /Partly checked$/, 'no MCOV and no switching check');
+    assert.match(page.answer().all, /2 of 4 checks were made/);
+    // 145 / sqrt(3) = 83.72 kV: 84 has 0.3% to spare, which is not the same green as 56%.
+    page.type('arrester-mcov', '84');
+    await run();
+    assert.match(page.answer().badge, /Near the limit$/);
+    assert.match(page.answer().all, /0\.3% to spare/);
+    // Um follows the voltage until somebody picks one.
+    page.type('nominal-kv', '500');
+    assert.equal(page.byId('um-select').value, '550');
+    page.type('um-select', '420');
+    page.type('nominal-kv', '345');
+    assert.equal(page.byId('um-select').value, '420');
+    page.type('li-ures', '-3');
+    await run();
+    assert.match(page.text('inscoord-form'), /Enter a voltage above 0 kV\./);
+    assert.deepEqual(page.problems, []);
+  },
+  async 'insulationcoordination project'() {
+    const page = await open('insulationcoordination.html', {
+      project: 'Plant',
+      fill: async store => {
+        store.setEquipment([{ id: 'E1', tag: 'MCC-1', voltage: 4160 }, { id: 'E2', tag: 'PNL-0' }]);
+        store.updateSiteData({ elevationFt: 5000 });
+        const { runInsulationCoordinationStudy } = await import('../analysis/insulationCoordination.mjs');
+        const inputs = { studyLabel: '', nominalVoltageKv: 500, umKv: 550, altitudeM: 0, lightningImpulse: { representativeKvPeak: 1000, arresterResidualKvPeak: 900 }, switchingImpulse: { representativeKvPeak: 850, arresterResidualKvPeak: 742 } };
+        store.saveStudyResult('insulationCoordination', runInsulationCoordinationStudy(inputs), store.captureStudyRunContext('insulationCoordination', { inputs, options: inputs }));
+      }
+    });
+    // The switching values that decide the saved result are on the page.
+    assert.equal(page.byId('si-fields').hidden, false);
+    assert.equal(page.byId('si-urp').value, '850');
+    assert.match(page.answer().headline, /BIL\) of 1,175 kV and a switching level \(SIL\) of 1,050 kV/);
+    page.type('inscoord-project-item', [...page.byId('inscoord-project-item').options].find(option => /MCC-1/.test(option.textContent)).value);
+    assert.deepEqual([page.byId('nominal-kv').value, page.byId('um-select').value, page.byId('li-ures').value], ['4.16', '7.2', '']);
+    assert.match(page.tag('nominal-kv'), /^From Equipment List/);
+    // Equipment without a voltage leaves the field blank and doesn't fill in 0.
+    page.type('inscoord-project-item', [...page.byId('inscoord-project-item').options].find(option => /PNL-0/.test(option.textContent)).value);
+    assert.equal(page.byId('nominal-kv').value, '');
+    page.byId('inscoord-form').requestSubmit();
+    await page.wait(60);
+    assert.match(page.text('inscoord-form'), /Enter the system voltage in kV\./);
+    assert.deepEqual(page.problems, []);
+  },
 };
 
 const [, , only] = process.argv;

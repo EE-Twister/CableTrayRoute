@@ -7,7 +7,6 @@ import {
   buildCableThermalProjectInputs,
   buildProjectScopeOptions,
   buildVoltageFlickerProjectInputs,
-  buildInsulationCoordinationProjectInputs,
   buildGeneratorProjectInputs,
   createStudyInputSnapshot,
   getStudyStaleness,
@@ -282,10 +281,5 @@ assert.equal(missingBessInputs.inputs.chemistry, null);
 assert.equal(missingBessInputs.inputs.ratedKwh, null);
 assert.equal(missingBessInputs.inputs.cellsPerModule, null);
 assert.equal(missingBessInputs.inputs.modulesPerRack, null);
-
-const insulationInputs = buildInsulationCoordinationProjectInputs(pumpScope, { altitudeFt: 1250 });
-assert.equal(insulationInputs.inputs.nominalVoltageKv, 0.48);
-assert.equal(insulationInputs.inputs.umKv, 3.6);
-assert.equal(insulationInputs.inputs.altitudeM, 381);
 
 console.log('✓ project integration derives shared inputs and detects stale study results');

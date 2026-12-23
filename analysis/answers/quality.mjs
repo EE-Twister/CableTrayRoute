@@ -3,6 +3,7 @@
 import { registerStudyAnswers } from '../studyAnswers.mjs';
 import { describeCapacitorBank } from './capacitorBankAnswer.mjs';
 import { describeFrequencyScan, describeHarmonicNetwork, describeHarmonicScan, describeHarmonicSources } from './harmonicsAnswer.mjs';
+import { describeInsulationCoordination } from './insulationCoordinationAnswer.mjs';
 import { describeVoltageFlicker } from './voltageFlickerAnswer.mjs';
 
 registerStudyAnswers({
@@ -11,5 +12,6 @@ registerStudyAnswers({
   harmonicNetwork: { describe: describeHarmonicNetwork, page: 'harmonics.html' },
   harmonics: { describe: describeHarmonicSources, page: 'harmonics.html' },
   harmonicScan: { describe: describeHarmonicScan, page: 'harmonics.html' },
+  insulationCoordination: { describe: describeInsulationCoordination, page: 'insulationcoordination.html' },
   voltageFlicker: { describe: describeVoltageFlicker, page: 'voltageflicker.html' },
 });

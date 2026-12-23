@@ -12,6 +12,7 @@ import { readSketchField, sketchNode } from '../src/components/inputSketch.mjs';
 import { findLayoutProblems } from '../src/components/svgLayoutCheck.mjs';
 import * as capacitor from '../src/quality/capacitorDrawing.mjs';
 import * as emf from '../src/quality/emfDrawing.mjs';
+import * as insulation from '../src/quality/insulationDrawing.mjs';
 import { flickerCurveModel } from '../src/quality/flickerCurve.mjs';
 import { resonanceModel } from '../src/quality/resonanceChart.mjs';
 import { spectrumModel } from '../src/quality/spectrumChart.mjs';
@@ -109,5 +110,32 @@ describe('harmonics and frequency scan', () => {
   it('charts the orders at a bus against the limit for one order', () => {
     assert.match(checkChart(spectrumModel([{ order: 5, pct: 2.17 }, { order: 7, pct: 2.1 }, { order: 11, pct: 1.6 }, { order: 13, pct: 1.3 }], 5, 'Voltage distortion by order')), /One order 5%/);
     checkChart(spectrumModel(DRIVE_ORDERS.map(order => ({ order, pct: 100 / order })), 1, 'Voltage distortion by order at SWBD-101'));
+  });
+});
+
+describe('insulation coordination', () => {
+  const usual = { um: 145, altitude: 0, approach: 'deterministic', li: true, liSurge: 550, liArrester: 416, si: false, siSurge: 850, siArrester: '' };
+  // The sketch reads a box that is ticked, not a number.
+  const ticks = given => ({ ...valuesOf(insulation.fields, given), li: { ...valuesOf(insulation.fields, given).li, value: given.li === true, state: 'ok' }, si: { ...valuesOf(insulation.fields, given).si, value: given.si === true, state: 'ok' } });
+  const check = given => {
+    for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(sketchNode({ ...insulation, width }, ticks(given))), [], `${width} px, ${JSON.stringify(given)}`);
+    return texts(sketchNode({ ...insulation, width: 640 }, ticks(given)));
+  };
+  it('puts the arrester, the surge, the need and the chosen level on one ladder', () => {
+    // 550 x 1.15 = 632.5 kV, so 650 kV: 650 / 416 = 1.5625, 56% above the arrester.
+    const words = check(usual);
+    ['Arrester 416 kV', 'Surge 550 kV', 'Needed 633 kV', 'Level 650 kV', '56%'].forEach(text => assert.ok(words.includes(text), `${text} in ${words}`));
+  });
+  it('says what is missing and when no level is high enough', () => {
+    assert.match(check({ approach: 'deterministic', li: true }), /Arrester \? kV/);
+    assert.match(check({ ...usual, liSurge: 700 }), /No standard level is this high/);
+    assert.match(check({ ...usual, li: false }), /Switch on a lightning or switching check/);
+    assert.match(check({ ...usual, si: true }), /No standard level at this voltage/);
+  });
+  it('keeps every word apart', () => {
+    check({ ...usual, um: 420, liSurge: 1100, liArrester: 1095, si: true, siSurge: 850, siArrester: 740 });
+    check({ ...usual, um: 1200, altitude: 4000, liSurge: 1, liArrester: 12345, si: true, siSurge: 99999, siArrester: 0.1 });
+    check({ ...usual, um: 3.6, liSurge: 17, liArrester: 17 });
+    check({ ...usual, um: 245, liSurge: 739, liArrester: 849 });
   });
 });
