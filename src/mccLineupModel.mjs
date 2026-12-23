@@ -750,7 +750,8 @@ export function normalizeMccLineup(lineup = {}, index = 0) {
     DEFAULT_MCC_HORIZONTAL_BUS_RATING_A,
     1
   );
-  const tag = text(lineup.tag, `MCC-${index + 1}`);
+  // A lineup without a tag goes by its name, so that it is found in the Equipment List, the One-Line and the schedules.
+  const tag = text(lineup.tag) || text(lineup.equipmentTag) || text(lineup.name) || `MCC-${index + 1}`;
   const hasEquipmentTag = Object.prototype.hasOwnProperty.call(lineup, 'equipmentTag');
   const specRequirements = normalizeMccSpecRequirements(lineup.specRequirements || lineup.specificationRequirements || lineup.specification || {});
   if (specRequirements.shortCircuitRatingBasis === 'default' && lineup.projectDataLinkedFields?.includes?.('specRequirements.shortCircuitRatingKa')) specRequirements.shortCircuitRatingBasis = 'entered';
@@ -1329,9 +1330,11 @@ export function renderMccElevationSvg(lineup, options = {}) {
   });
 
   parts.push(`<line x1="${padding.left + 4}" y1="${horizontalBusY}" x2="${padding.left + lineupDrawWidth - 4}" y2="${horizontalBusY}" class="mcc-bus"></line>`);
-  parts.push(`<text x="${padding.left + 8}" y="${sectionTopY + Math.max(12, Math.min(topWirewayHeight - 3, 16))}" class="mcc-wireway-label">TOP HORIZONTAL WIREWAY ${escapeXml(normalized.topHorizontalWirewayHeightIn)}"</text>`);
+  // Above the bus line, which runs through the middle of the wireway, and short where the lineup is narrow.
+  const wirewayWord = lineupDrawWidth < 160 ? 'WIREWAY' : 'HORIZONTAL WIREWAY';
+  parts.push(`<text x="${padding.left + 8}" y="${sectionTopY + Math.max(8, topWirewayHeight / 2 - 5)}" class="mcc-wireway-label">TOP ${wirewayWord} ${escapeXml(normalized.topHorizontalWirewayHeightIn)}"</text>`);
   if (bottomWirewayHeight > 0) {
-    parts.push(`<text x="${padding.left + 8}" y="${bottomWirewayY + Math.max(12, Math.min(bottomWirewayHeight - 3, 16))}" class="mcc-wireway-label">BOTTOM HORIZONTAL WIREWAY ${escapeXml(normalized.bottomHorizontalWirewayHeightIn)}"</text>`);
+    parts.push(`<text x="${padding.left + 8}" y="${bottomWirewayY + Math.max(12, Math.min(bottomWirewayHeight - 3, 16))}" class="mcc-wireway-label">BOTTOM ${wirewayWord} ${escapeXml(normalized.bottomHorizontalWirewayHeightIn)}"</text>`);
   }
   parts.push(`<text x="${width - padding.right}" y="${sectionTopY + 38}" text-anchor="end" class="mcc-subtitle">Horizontal bus ${escapeXml(normalized.horizontalBusRatingA)}A / vertical bus ${escapeXml(normalized.verticalBusRatingA)}A</text>`);
   parts.push('</svg>');

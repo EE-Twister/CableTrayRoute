@@ -67,9 +67,9 @@ test.describe('Equipment Evaluation lifecycle', () => {
     await page.reload();
     const row = (tag, check) => page.locator('#equip-table-body tr').filter({ hasText: tag }).filter({ hasText: check });
     await page.click('#equip-run-btn');
-    await expect(row('CB-1', 'Peak (Close and Latch)')).toContainText('65 kA peak');
-    await expect(row('CB-1', 'Peak (Close and Latch)')).toContainText('Run Short Circuit study first.');
-    await expect(row('SW-1', 'Momentary (Asymmetrical)')).toContainText('40 kA asym.');
-    await expect(row('FU-1', 'AIC (Interrupting)')).toContainText('14 kA');
+    await expect(row('CB-1', 'Peak (close and latch)')).toContainText('65 peak');
+    await expect(row('CB-1', 'Peak (close and latch)')).toContainText('Run Short Circuit study first.');
+    await expect(row('SW-1', 'Momentary (asymmetrical)')).toContainText('40 asym.');
+    await expect(row('FU-1', 'Interrupting')).toContainText('14');
   });
 });

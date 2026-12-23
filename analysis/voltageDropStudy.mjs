@@ -8,6 +8,8 @@
  */
 
 import { NEC_AMPACITY_TABLE } from './autoSize.mjs';
+import { isPowerCable } from './cableGroupCount.mjs';
+import { createFeederLoadReader, highestPhaseCurrent } from './feederLoad.mjs';
 import { calculateVoltageDropResult, describeVoltageDropBasis } from '../src/voltageDrop.js';
 import { awgSizeProblem, conductorMaterialOf, conductorSizeLabel, parseConductorSize } from '../utils/conductorSize.mjs';
 import { enteredPowerFactor, loadCurrent } from './loadPower.mjs';
@@ -113,6 +115,26 @@ function powerFactorFromPQ(kw, kvar, fallback = 0.9) {
   return kva > 0 ? Math.min(1, Math.max(0.01, p / kva)) : fallback;
 }
 
+/** Within this share of each other two voltages are the same system: 460 V motors on 480 V, 115 V on 120 V. */
+const sameVoltage = (a, b) => Math.abs(a / b - 1) <= 0.15;
+
+/**
+ * Whether a cable carries the load it ends at. A 120 V control cable to a 480 V motor ends there too, but it has
+ * neither its phases nor its current.
+ * @param {any} cable @param {number} cableVoltage @param {number} loadVoltage 0 where unknown
+ */
+const carriesLoad = (cable, cableVoltage, loadVoltage) => isPowerCable(cable) || !(cableVoltage > 0) || (loadVoltage > 0 && sameVoltage(cableVoltage, loadVoltage));
+
+/** The study's row of the cable itself, the heaviest phase of an A/B/C result. @param {any} loadFlowResult */
+function flowLinesByCable(loadFlowResult) {
+  const map = new Map();
+  (Array.isArray(loadFlowResult?.lines) ? loadFlowResult.lines : []).forEach(line => {
+    if (!(Number(line?.amps) > 0)) return;
+    new Set(aliases(line, ['id', 'componentId'])).forEach(name => { if (!(map.get(name)?.amps > line.amps)) map.set(name, line); });
+  });
+  return map;
+}
+
 export function currentFromLoad(load = {}, voltageOverride = 0, phaseOverride = 0) {
   return loadCurrent(load, { volts: voltageOverride || null, phases: phaseOverride || null }).amps || 0;
 }
@@ -124,8 +146,9 @@ export function currentFromLoad(load = {}, voltageOverride = 0, phaseOverride = 
  * @param {Object<string, any>} [source]
  */
 export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult = null, source = {}) {
-  const expectedFingerprint = source?.sourceFingerprint || fingerprintStudySource({ cables, loads, loadFlow: source?.loadFlow || undefined });
   const savedFingerprint = loadFlowResult?.runMetadata?.sourceFingerprint || loadFlowResult?.sourceFingerprint;
+  // Reads every cable and load, so only a result that says what it ran on asks for it.
+  const expectedFingerprint = () => source?.sourceFingerprint || fingerprintStudySource({ cables, loads, loadFlow: source?.loadFlow || undefined });
   const savedInputHash = loadFlowResult?.runMetadata?.inputHash
     || loadFlowResult?.inputHash
     || loadFlowResult?.studyProvenance?.inputHash;
@@ -137,7 +160,7 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
   const loadFlowValidityAllowed = !loadFlowValidity || loadFlowValidity === 'evaluated';
   const provenanceValid = !provenanceHash || provenanceHash === expectedInputHash;
   const fingerprintValid = provenanceValid
-    && (!savedFingerprint || savedFingerprint === expectedFingerprint)
+    && (!savedFingerprint || savedFingerprint === expectedFingerprint())
     && (!expectedInputHash ? true : savedInputHash ? savedInputHash === expectedInputHash : true);
   const validLoadFlow = loadFlowEligible
     && loadFlowValidityAllowed
@@ -153,13 +176,16 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
     'id', 'name', 'label', 'ref', 'displayLabel',
   ]);
 
+  const flowLines = flowLinesByCable(validLoadFlow ? loadFlowResult : null);
+  const readFeederLoad = createFeederLoadReader(cables, loads);
+
   const resolved = (Array.isArray(cables) ? cables : []).map(cable => {
     const destinationAliases = aliases(cable, [
       'to_location', 'destination', 'to_tag', 'to', 'load_id', 'load_tag',
     ]);
     const flowBus = destinationAliases.map(alias => flowMap.get(alias)).find(Boolean);
     // Equipment that was given another tag keeps its id, and the load row still points to that id.
-    const load = destinationAliases.map(alias => loadMap.get(alias)).find(Boolean)
+    const listedLoad = destinationAliases.map(alias => loadMap.get(alias)).find(Boolean)
       ?? (cable.targetEquipmentId ? loadsByEquipment.get(normalizedIdentifier(cable.targetEquipmentId)) : undefined);
     const explicitCurrent = finiteNumber(
       cable.est_load,
@@ -178,19 +204,24 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
     const ratingVoltage = finiteNumber(cable.cable_rating);
     const phaseLabels = phaseConductorLabels(cable?.phases ?? cable?.num_phases);
     const flowVoltage = finiteNumber(flowBus?.voltageV, Number(flowBus?.baseKV) * 1000);
-    const loadVoltage = finiteNumber(load?.voltage, load?.voltageV, load?.nominal_voltage);
+    const listedVoltage = finiteNumber(listedLoad?.voltage, listedLoad?.voltageV, listedLoad?.nominal_voltage);
+    const load = carriesLoad(cable, explicitVoltage, listedVoltage) ? listedLoad : undefined;
+    const loadVoltage = load ? listedVoltage : 0;
     const voltage = explicitVoltage || flowVoltage || loadVoltage || ratingVoltage;
-    // Entered phases first, then the matched load's; otherwise two conductors or a
-    // line-to-neutral voltage mean single-phase, and only then is three-phase assumed.
+    // Entered phases first, then those of the load the cable carries; otherwise two conductors, a line-to-neutral
+    // voltage or a control cable mean single-phase, and only then is three-phase assumed.
     const inferred = resolvePhaseCount({ ...cable, operating_voltage: explicitVoltage || flowVoltage || loadVoltage });
-    const loadPhases = finiteNumber(load?.phases);
+    // A 120 V power cable to a 480 V motor, such as one for its heater, is not a circuit of the motor's phases.
+    const ownPhases = inferred.source !== 'assumed' && explicitVoltage > 0 && loadVoltage > 0 && !sameVoltage(explicitVoltage, loadVoltage);
+    const loadPhases = ownPhases ? 0 : finiteNumber(load?.phases);
     const phases = phaseLabels.length || loadPhases || inferred.count;
     const phaseSource = phaseLabels.length || !loadPhases ? inferred.source : 'load';
     const flowKw = phases === 3 ? flowBus?.linePd ?? flowBus?.Pd : flowBus?.Pd;
     const flowKvar = phases === 3 ? flowBus?.lineQd ?? flowBus?.Qd : flowBus?.Qd;
     const flowPf = powerFactorFromPQ(flowKw, flowKvar, 0.9);
     // A control or instrument cable that ends at a board does not carry the board's power.
-    const flowCurrent = flowBus && !NON_POWER_CABLE.test(String(cable?.cable_type || ''))
+    const carriesPower = isPowerCable(cable);
+    const flowCurrent = flowBus && carriesPower
       ? currentFromLoad({
           kw: flowKw,
           voltage,
@@ -199,12 +230,22 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
         }, voltage, phases)
       : 0;
     const loadCurrent = load ? currentFromLoad(load, voltage, phases) : 0;
-    const current = explicitCurrent || flowCurrent || loadCurrent;
+    const found = explicitCurrent || flowCurrent || loadCurrent;
+    // A cable to a drive or a transformer ends at no bus and no load. Load Flow then has the current in the cable
+    // itself, and the Load List what is fed from its far end.
+    const flowLine = found || !carriesPower ? null : aliases(cable, ['tag', 'cable_tag', 'id']).map(alias => flowLines.get(alias)).find(Boolean);
+    const sum = found || flowLine || !carriesPower ? null : readFeederLoad(cable);
+    const fed = sum?.complete ? sum : null;
+    const fedKva = fed ? Math.hypot(fed.kw, fed.kvar) : 0;
+    const fedCurrent = fedKva > 0 && voltage > 0 ? (fedKva * 1000) / ((phases === 3 ? Math.sqrt(3) : 1) * voltage) : 0;
+    const current = found || Number(flowLine?.amps) || fedCurrent;
 
     let currentSource = 'missing';
     if (explicitCurrent > 0) currentSource = 'Cable Schedule';
     else if (flowCurrent > 0) currentSource = 'Load Flow';
     else if (loadCurrent > 0) currentSource = 'Load List';
+    else if (flowLine) currentSource = 'Load Flow';
+    else if (fedCurrent > 0) currentSource = 'Load List';
 
     let voltageSource = 'missing';
     if (explicitVoltage > 0) voltageSource = 'Cable Schedule';
@@ -215,8 +256,8 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
     // The drop depends on the power factor of whatever set the current. A control cable to a motor doesn't
     // carry the motor's current, so it doesn't have its power factor either.
     const cablePf = enteredPowerFactor(cable);
-    const carriesPower = !NON_POWER_CABLE.test(String(cable?.cable_type || ''));
-    const feedingPf = currentSource === 'Load Flow' ? flowPf : carriesPower ? enteredPowerFactor(load) : null;
+    const feedingPf = currentSource === 'Load Flow' ? (flowLine ? powerFactorFromPQ(flowLine.fromPowerKW ?? flowLine.P, flowLine.fromPowerKvar ?? flowLine.Q) : flowPf)
+      : fed && fedCurrent > 0 ? fed.kw / fedKva : carriesPower ? enteredPowerFactor(load) : null;
     const powerFactor = cablePf ?? feedingPf;
 
     return {
@@ -230,6 +271,7 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
         voltage: voltageSource,
         phases: phaseSource,
         powerFactor: cablePf ? 'Cable Schedule' : !powerFactor ? 'assumed' : currentSource === 'Load Flow' ? 'Load Flow' : 'Load List',
+        ...(fed && fedCurrent > 0 ? { feeds: fed.count, highestA: phases === 3 ? highestPhaseCurrent(fed, voltage) : fedCurrent } : {}),
         loadId: load?.id || load?.tag || null,
         loadFlowBusId: flowBus?.id || null,
       },
@@ -240,7 +282,6 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
 
 const CABLE_FROM_KEYS = ['from_location', 'origin', 'from_tag', 'from'];
 const CABLE_TO_KEYS = ['to_location', 'destination', 'to_tag', 'to'];
-const NON_POWER_CABLE = /control|signal|instrument|comm|data|fiber/i;
 
 /**
  * Mark the cables that end at equipment feeding other circuits, so they are checked as feeders. Cable
@@ -254,7 +295,7 @@ const NON_POWER_CABLE = /control|signal|instrument|comm|data|fiber/i;
 function markFeeders(cables, loads) {
   const outgoing = new Map();
   cables.forEach(cable => {
-    if (NON_POWER_CABLE.test(String(cable?.cable_type || ''))) return;
+    if (!isPowerCable(cable)) return;
     new Set(aliases(cable, CABLE_FROM_KEYS)).forEach(from => {
       if (!outgoing.has(from)) outgoing.set(from, []);
       outgoing.get(from).push(cable);
@@ -262,16 +303,39 @@ function markFeeders(cables, loads) {
   });
   const loadSources = new Set((Array.isArray(loads) ? loads : [])
     .flatMap(load => aliases(load, ['source', 'panelId', 'panel_id'])));
+  /** @type {Map<string, ReturnType<typeof summarizeOutgoing>>} what leaves each far end, looked at once for all the cables that end there */
+  const summaries = new Map();
   return cables.map(cable => {
     const ends = aliases(cable, CABLE_TO_KEYS);
-    const downstream = [...new Set(ends.flatMap(end => outgoing.get(end) || []))].filter(next => next !== cable);
-    const circuits = new Set(downstream.map(next => aliases(next, CABLE_TO_KEYS)[0] || next));
+    const place = JSON.stringify(ends);
+    const leaving = summaries.get(place) || summarizeOutgoing(ends.flatMap(end => outgoing.get(end) || []));
+    summaries.set(place, leaving);
+    const { downstream, circuits, lowest, highest } = leaving;
+    // A cable that ends where it starts is not its own next circuit.
+    const others = circuits.size - (downstream.has(cable) && circuits.get(circuitOf(cable)) === 1 ? 1 : 0);
     const current = finiteNumber(cable.est_load);
-    const continues = circuits.size === 1
-      && downstream.every(next => Math.abs(finiteNumber(next.est_load) - current) <= 0.01 * current);
-    const feeds = ends.some(end => loadSources.has(end)) || circuits.size > 1 || (circuits.size === 1 && !continues);
+    const continues = others === 1 && Math.max(Math.abs(lowest - current), Math.abs(highest - current)) <= 0.01 * current;
+    const feeds = ends.some(end => loadSources.has(end)) || others > 1 || (others === 1 && !continues);
     return feeds ? { ...cable, _feedsDownstream: true } : cable;
   });
+}
+
+/** Cables to the same place are one circuit. @param {any} cable */
+const circuitOf = cable => aliases(cable, CABLE_TO_KEYS)[0] || cable;
+
+/** @param {any[]} cables that leave one place, some of them listed under two of its names */
+function summarizeOutgoing(cables) {
+  const downstream = new Set(cables);
+  const circuits = new Map();
+  let lowest = Infinity;
+  let highest = -Infinity;
+  downstream.forEach(next => {
+    circuits.set(circuitOf(next), (circuits.get(circuitOf(next)) || 0) + 1);
+    const current = finiteNumber(next.est_load);
+    lowest = Math.min(lowest, current);
+    highest = Math.max(highest, current);
+  });
+  return { downstream, circuits, lowest, highest };
 }
 
 export function classifyCircuit(cable) {
@@ -310,6 +374,7 @@ export function evaluateCable(cable, lengthFt, limits = NEC_LIMITS) {
   const currentA = finiteNumber(cable?.est_load, cable?.current, cable?.load_current);
   const voltageV = finiteNumber(cable?.operating_voltage, cable?.voltage, cable?.cable_rating);
   const conductorSize = cable?.conductor_size || '';
+  const material = conductorMaterialOf(cable?.conductor_material, conductorSize);
   const normalizedCable = {
     ...cable,
     est_load: currentA,
@@ -346,8 +411,10 @@ export function evaluateCable(cable, lengthFt, limits = NEC_LIMITS) {
     to,
     fromKey: normalizedIdentifier(from),
     toKey: normalizedIdentifier(to),
+    control: !isPowerCable(cable),
     conductorSize,
-    material: conductorMaterialOf(cable?.conductor_material, conductorSize) || 'CU',
+    material: /^al/i.test(material) ? 'Aluminum' : 'Copper',
+    materialAssumed: !material,
     phases: phase,
     phaseLabels,
     parallelCount: normalizedCable.parallel_count,
@@ -382,6 +449,19 @@ export function evaluateCable(cable, lengthFt, limits = NEC_LIMITS) {
   };
 }
 
+/**
+ * The cables that can bring this one its supply. The drop of a control circuit is a share of its own voltage, so it
+ * is not added to that of the 480 V feeder of the MCC it starts in. A 120 V one from a 208 V panel stays joined.
+ * @param {any} result @param {Map<string, any[]>} resultByDestination
+ */
+function cablesBefore(result, resultByDestination) {
+  return (resultByDestination.get(result.fromKey) || []).filter(before => {
+    if (Boolean(before.control) === Boolean(result.control)) return true;
+    const [low, high] = [before.voltageV, result.voltageV].sort((a, b) => a - b);
+    return !before.control && (!(low > 0) || high / low <= 2.1);
+  });
+}
+
 function buildPathForResult(result, resultByDestination) {
   const reversed = [result];
   const visited = new Set([result.tag || result.id]);
@@ -389,7 +469,7 @@ function buildPathForResult(result, resultByDestination) {
   let cycle = false;
   let ambiguous = false;
   for (let depth = 0; depth < 100; depth += 1) {
-    const upstreamCandidates = resultByDestination.get(cursor.fromKey) || [];
+    const upstreamCandidates = cablesBefore(cursor, resultByDestination);
     if (upstreamCandidates.length > 1) {
       ambiguous = true;
       break;
@@ -421,7 +501,7 @@ export function addCombinedPathResults(results = [], limits = NEC_LIMITS) {
   });
 
   return results.map(result => {
-    const parentCandidates = result.fromKey ? (resultByDestination.get(result.fromKey) || []) : [];
+    const parentCandidates = result.fromKey ? cablesBefore(result, resultByDestination) : [];
     const duplicateParents = parentCandidates.length > 1;
     const builtPath = duplicateParents
       ? { path: [result], cycle: false, ambiguous: true }
@@ -549,6 +629,8 @@ export function runVoltageDropStudy(cables = [], options = {}) {
   if (ratingAssumed) warnings.push(`${ratingAssumed} cable(s) use the insulation rating as the operating voltage because no operating, load-flow or load-list voltage was found; enter the operating voltage for an accurate percent drop.`);
   const phasesAssumed = results.filter(result => result.evaluated && result.inputSource?.phases === 'assumed').length;
   if (phasesAssumed) warnings.push(`${phasesAssumed} cable(s) have no phases entered and were taken as three-phase; a single-phase circuit drops 15% more at the same current. Enter Phases in the Cable Schedule.`);
+  const summed = results.filter(result => result.inputSource?.feeds > 1).length;
+  if (summed) warnings.push(`${summed} cable(s) have no load of their own, so the loads they feed were added up at full load and spread evenly over the phases. One phase can carry more where a panel has few single-phase loads.`);
   if (summary.notEvaluated) warnings.push(`${summary.notEvaluated} cable(s) could not be evaluated.`);
   if (summary.combinedFail) warnings.push(`${summary.combinedFail} feeder-plus-branch path(s) exceed the combined recommendation.`);
   const topologyIssues = results.filter(result => result.topologyStatus !== 'radial');

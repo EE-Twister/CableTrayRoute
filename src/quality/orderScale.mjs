@@ -7,12 +7,16 @@ import { drawAtWidth, drawing, escapeXml, h, label, line, placeLabel, polygon, r
 
 export const orderName = order => `${order}${{ 1: 'st', 2: 'nd', 3: 'rd' }[order % 100 > 10 && order % 100 < 14 ? 0 : order % 10] || 'th'}`;
 
+/** Orders past this are not drawn one by one: a scale to 50 is read by eye, one to 7,000 is not and stops the page. */
+const FARTHEST_ORDER = 60;
+
 /**
  * @param {{ width: number, title: string, present: number[], resonances: Array<{ order: number, status: string, name?: string }>, danger: number, caution?: number, to?: number }} options
  *   `present` are the orders the loads make, `danger` and `caution` how near to one is too near and near
  */
 export function orderScaleNode({ width, title, present, resonances, danger, caution = 0, to }) {
-  const last = to ?? Math.max(13, ...present, ...resonances.map(item => item.order)) + 1;
+  // A resonance far beyond the orders that loads make stands at the right end, with its order in words.
+  const last = to ?? Math.max(13, ...present, ...resonances.map(item => Math.min(FARTHEST_ORDER, item.order))) + 1;
   const [left, right, axis] = [16, width - 16, 78];
   const at = order => left + ((Math.min(last, Math.max(1, order)) - 1) / (last - 1)) * (right - left);
   // The danger band is taller, so the two can be told apart without color.

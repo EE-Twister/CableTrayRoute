@@ -2,6 +2,7 @@
 /** What the Voltage Stability screen says: how far the load can grow before a bus gets too low. */
 import { numberOrNull, tidyNumber, withUnit } from '../answerModel.mjs';
 
+const RANGE_A_LOW = 0.95;
 /** @param {number} mw */
 const powerText = mw => (Math.abs(mw) < 10 ? withUnit(mw * 1000, 'kW', 0) : withUnit(mw, 'MW', 1));
 
@@ -23,6 +24,8 @@ export function describeVoltageStability(study, context = {}) {
   const atLimit = points.find(point => lowestOf(point).Vm < limit);
   const weakest = nameOf((atLimit ? lowestOf(atLimit) : last).id);
   const tooLow = now.Vm < limit;
+  // ANSI C84.1 Range A ends at 0.95 pu, often well before the limit of the screen.
+  const belowRangeA = limit < RANGE_A_LOW - 0.004 && now.Vm >= RANGE_A_LOW ? points.find(point => lowestOf(point).Vm < RANGE_A_LOW) : null;
   const multiple = value => Number(value.toFixed(2));
   const times = `${multiple(end.lambda)} times today’s load`;
   return {
@@ -39,6 +42,7 @@ export function describeVoltageStability(study, context = {}) {
     meaning: tooLow ? 'There is no room for more load until the voltage is raised.' : summary.solverLimitEncountered
       ? 'Where the steps stop, the calculation stops. That is a sign that the network is near its end, not proof of where the voltage collapses.'
       : 'All loads grow together here, with their power factor kept. The real collapse point needs a continuation power flow with the limits of generators and taps.',
+    notes: [belowRangeA ? `${nameOf(lowestOf(belowRangeA).id)} falls below ${RANGE_A_LOW} pu, the low end of ANSI C84.1 Range A, at about ${multiple(belowRangeA.lambda)} times today’s load, ${powerText(belowRangeA.totalLoadMW)}.` : ''],
     next: [{ label: 'Look at today’s voltages', href: 'loadFlow.html' }, { label: 'Size a capacitor bank to raise the voltage', href: 'capacitorbank.html' }],
   };
 }

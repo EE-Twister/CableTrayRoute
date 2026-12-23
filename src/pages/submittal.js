@@ -15,7 +15,10 @@ import {
   getEveryConduit,
   setProjectMeta,
   upsertDeliverableArtifact,
+  getStudies,
+  getStudyAssessments
 } from '../../dataStore.mjs';
+import { getLatestRouteResults } from '../savedRoutes.js';
 import { buildCatalogTraceabilityReport, buildCatalogWarnings } from '../../analysis/manufacturerCatalog.mjs';
 import { buildArtifactRegisterRows, normalizeDeliverableArtifact } from '../../analysis/deliverableArtifacts.mjs';
 import { buildComplianceStatements, complianceRows } from '../../analysis/complianceStatements.mjs';
@@ -188,11 +191,11 @@ function generatePreview() {
   document.getElementById('submittal-preview').innerHTML = html;
 }
 
-const answeredCases = () => buildAnsweredCaseRows(getStudiesForReport(), { components: symbolsOf(getOneLine()) });
+const answeredCases = () => buildAnsweredCaseRows(getStudiesForReport(), { components: symbolsOf(getOneLine()), loads: getLoads() });
 
 /** Routed length of a cable in feet, from the last routing run, or null. */
 function routedLengths() {
-  const lengths = new Map(normalizeRouteResultState(getItem('latestRouteResults', null) || {}, { cables: getCables() }).batchResults
+  const lengths = new Map(normalizeRouteResultState(getLatestRouteResults() || {}, { cables: getCables() }).batchResults
     .map(row => [String(row.cable || row.cable_tag || row.tag || '').trim().toLowerCase(), Number(row.total_length ?? row.totalLength ?? row.length)]));
   return cable => { const length = lengths.get(String(cable.tag || cable.name || cable.id || '').trim().toLowerCase()); return length > 0 ? Math.round(length * 10) / 10 : null; };
 }
@@ -490,8 +493,10 @@ function currentCompliance(info) {
     cables: getCables(),
     loads: getLoads(),
     equipment: getEquipment(),
-    routeResults: getItem('latestRouteResults', null),
+    routeResults: getLatestRouteResults(),
     designBasis: getDesignBasis(),
+    studies: getStudies(),
+    studyAssessments: getStudyAssessments(),
   }, { acceptedFindings: getDrcAcceptedFindings(), necEdition: info.necEdition });
 }
 

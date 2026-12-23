@@ -54,6 +54,8 @@ export function niceTicks(from, to, count = 5) {
   const span = to - from;
   if (!(span > 0)) return [from];
   const rough = span / Math.max(1, count);
+  // Two values that differ only in their last digits have no step between them that a number can hold.
+  if (!Number.isFinite(span) || rough < Math.max(Math.abs(from), Math.abs(to)) * 1e-12) return [from];
   const decade = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 2.5, 5, 10].map(factor => factor * decade).find(size => size >= rough * 0.999) || rough;
   const ticks = [];
@@ -69,9 +71,12 @@ function logTicks(from, to) {
   return decades.flatMap(power => steps.map(step => Number((step * 10 ** power).toPrecision(6)))).filter(tick => tick >= from * 0.9999 && tick <= to * 1.0001);
 }
 
-/** A scale from its values. @param {Axis} axis @param {number[]} values @param {number} start in pixels @param {number} end */
-function makeScale(axis, values, start, end) {
-  const log = axis.scale === 'log';
+/** A scale from its values. @param {Axis} given @param {number[]} values @param {number} start in pixels @param {number} end */
+function makeScale(given, values, start, end) {
+  const log = given.scale === 'log';
+  // An end that can't be drawn, such as 0 on a log scale, is as good as none.
+  const drawable = value => (Number.isFinite(value) && (!log || Number(value) > 0) ? value : undefined);
+  const axis = { ...given, min: drawable(given.min), max: drawable(given.max) };
   const usable = values.filter(value => Number.isFinite(value) && (!log || value > 0));
   const [low, high] = usable.length ? [Math.min(...usable), Math.max(...usable)] : [log ? 1 : 0, log ? 10 : 1];
   let [min, max] = [axis.min ?? low, axis.max ?? high];
@@ -207,6 +212,8 @@ function lineNode(model, width, markerX) {
   const curves = model.series.flatMap(series => curvePixels(series, clampX, clampY));
   const onCurve = box => curves.some(([px, py]) => px > box.x - 3 && px < box.x + box.width + 3 && py > box.y - 2 && py < box.y + box.height + 2);
 
+  // The movable line starts somewhere, and a name under it can't be read.
+  if (markerX !== null) taken.push({ x: clampX(markerX) - 3, y: top, width: 6, height: bottom - top });
   // Level limits first: their names sit at the right end, above the line unless something is there already.
   const limits = (model.limits || []).filter(limit => limit.value >= (limit.axis === 'x' ? x : y).min && limit.value <= (limit.axis === 'x' ? x : y).max);
   const limitNodes = limits.map(limit => {
@@ -324,6 +331,17 @@ function limitNames(limits, toX, width) {
   return { nodes, height: taken.length ? Math.max(...taken.map(box => box.y + box.height)) + 6 : 0 };
 }
 
+/**
+ * Where a number beside a bar starts: past the line of a limit that would run through it.
+ * @param {number} end of the bar @param {string} text @param {number[]} lines the limits, in px @param {number} width
+ */
+function besideLimit(end, text, lines, width) {
+  const wide = textWidth(text, SMALL, true);
+  const crossed = lines.filter(px => px > end && px < end + 8 + wide);
+  const past = Math.max(end, ...crossed) + 6;
+  return past + wide <= width ? past : end + 6;
+}
+
 /** @param {BuildUpModel} model @param {number} width */
 function buildUpNode(model, width) {
   const rows = buildUpRows(model);
@@ -353,7 +371,7 @@ function buildUpNode(model, width) {
       const y = top + index * pitch;
       return [
         beside ? label(left - 8, y + down + 13, fitText(row.label, left - 12, 13, row.total), { anchor: 'end', bold: row.total }) : label(0, y + 16, fitText(row.label, width - 2, 13, row.total), { bold: row.total, halo: true }),
-        label(scale.at(Math.max(row.from, row.to)) + 6, y + down + 13, texts[index], { size: SMALL, bold: true, halo: true }),
+        label(besideLimit(scale.at(Math.max(row.from, row.to)), texts[index], limits.map(limit => scale.at(limit.value)), width), y + down + 13, texts[index], { size: SMALL, bold: true, halo: true }),
       ];
     }));
 }
@@ -453,7 +471,7 @@ function tableHtml(model) {
  * @param {{ width?: number, heading?: string, table?: boolean }} [options] `heading` is the tag of the title in the page
  */
 export function chartFigureHtml(model, { width = 640, heading = 'h3', table = true } = {}) {
-  const marker = model.type === 'line' && model.marker ? `<p class="viz-figure__marker" role="status">${escapeXml(readMarker(model, model.marker.x).text)}</p>` : '';
+  const marker = model.type === 'line' && model.marker ? `<p class="viz-figure__marker" aria-live="off">${escapeXml(readMarker(model, model.marker.x).text)}</p>` : '';
   return `<figure class="viz-figure"><figcaption><${heading} class="study-chart__title">${escapeXml(model.title)}</${heading}></figcaption>
     <div class="viz-figure__plot">${toMarkup(chartNode(model, { width }))}</div>${marker}${table ? tableHtml(model) : ''}</figure>`;
 }
@@ -498,7 +516,9 @@ export function mountChart(host, model, { heading, table, onMarker } = {}) {
   };
   const build = () => {
     sized.stop();
+    const open = host.querySelector('.viz-numbers')?.open;
     host.innerHTML = chartFigureHtml(shown, { width, heading, table });
+    if (open) host.querySelector('.viz-numbers')?.setAttribute('open', '');
     plot = host.querySelector('.viz-figure__plot');
     sized = drawAtWidth(plot, paint);
     if (shown.type !== 'line' || !shown.marker) return;

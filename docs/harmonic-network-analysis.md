@@ -15,7 +15,7 @@ The bus table is sorted by voltage THD. It initially renders at most 100 rows to
 
 Harmonic sources use `harmonics` as `order:percent` pairs or an equivalent object, for example `5:20 7:14 11:9 13:7`. Imported or API-authored project data may provide optional `harmonicAngles` values as `order:degrees`. Missing angles default to zero degrees, so same-order currents add coherently.
 
-The automatically selected slack/utility bus is the PCC. It requires either positive-sequence source impedance (`z1`) or short-circuit MVA plus X/R ratio in the project data. Maximum demand current is required only for current TDD and can be entered directly on the Harmonics page before recalculating the network.
+The automatically selected slack/utility bus is the PCC. It requires either positive-sequence source impedance (`z1`) or short-circuit MVA plus X/R ratio in the project data. Where the PCC has neither, the page takes the fault level of a saved Short Circuit study that still counts, and else the one typed at the utility source on the One-Line, if that source feeds the bus with no cable or transformer between them. The answer names the one it used. Maximum demand current is required only for current TDD and can be entered directly on the Harmonics page before recalculating the network.
 
 ## Screening model
 

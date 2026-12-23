@@ -87,7 +87,8 @@ for (const [name, button] of Object.entries(RUN_BUTTONS)) {
     for (const [field, value] of Object.entries(TYPE_FIRST[name] || {})) await page.locator(field).first().fill(value);
     if (EXAMPLE_BUTTONS[name]) await page.locator(EXAMPLE_BUTTONS[name]).click();
     await page.locator(button).first().click();
-    await expect(line(page)).toContainText('Not saved. This result is lost when you leave this page.');
+    // Cathodic Protection stores its form in the browser, so its result can be kept with it.
+    await expect(line(page)).toContainText(name === 'cathodicprotection' ? /Not saved\. This result is lost|Kept in this browser with what you typed/ : 'Not saved. This result is lost when you leave this page.');
     await expect(result(page)).toBeVisible();
     await expect(page.locator(button).first()).toBeEnabled();
     await expect(page.getByRole('dialog')).toHaveCount(0);

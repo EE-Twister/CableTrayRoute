@@ -22,18 +22,18 @@ export const buildManualTrayTableMarkup = (trays, options = {}) => {
         table += `<tr data-idx="${index}">
                     <td><input type="text" class="tray-id-input" data-idx="${index}" aria-label="${label('tray ID')}" value="${escapeAttr(tray.tray_id)}" style="width:80px;"></td>
                     <td>
-                        <input type="number" class="tray-start-input" data-idx="${index}" data-coord="0" aria-label="${label('start X (ft)')}" value="${tray.start_x}" step="0.1" style="width:70px;">
-                        <input type="number" class="tray-start-input" data-idx="${index}" data-coord="1" aria-label="${label('start Y (ft)')}" value="${tray.start_y}" step="0.1" style="width:70px;">
-                        <input type="number" class="tray-start-input" data-idx="${index}" data-coord="2" aria-label="${label('start Z (ft)')}" value="${tray.start_z}" step="0.1" style="width:70px;">
+                        <input type="number" class="tray-start-input" data-idx="${index}" data-coord="0" aria-label="${label('start X (ft)')}" value="${tray.start_x}" step="any" style="width:70px;">
+                        <input type="number" class="tray-start-input" data-idx="${index}" data-coord="1" aria-label="${label('start Y (ft)')}" value="${tray.start_y}" step="any" style="width:70px;">
+                        <input type="number" class="tray-start-input" data-idx="${index}" data-coord="2" aria-label="${label('start Z (ft)')}" value="${tray.start_z}" step="any" style="width:70px;">
                     </td>
                     <td>
-                        <input type="number" class="tray-end-input" data-idx="${index}" data-coord="0" aria-label="${label('end X (ft)')}" value="${tray.end_x}" step="0.1" style="width:70px;">
-                        <input type="number" class="tray-end-input" data-idx="${index}" data-coord="1" aria-label="${label('end Y (ft)')}" value="${tray.end_y}" step="0.1" style="width:70px;">
-                        <input type="number" class="tray-end-input" data-idx="${index}" data-coord="2" aria-label="${label('end Z (ft)')}" value="${tray.end_z}" step="0.1" style="width:70px;">
+                        <input type="number" class="tray-end-input" data-idx="${index}" data-coord="0" aria-label="${label('end X (ft)')}" value="${tray.end_x}" step="any" style="width:70px;">
+                        <input type="number" class="tray-end-input" data-idx="${index}" data-coord="1" aria-label="${label('end Y (ft)')}" value="${tray.end_y}" step="any" style="width:70px;">
+                        <input type="number" class="tray-end-input" data-idx="${index}" data-coord="2" aria-label="${label('end Z (ft)')}" value="${tray.end_z}" step="any" style="width:70px;">
                     </td>
-                    <td><input type="number" class="tray-width-input" data-idx="${index}" aria-label="${label('width (in)')}" value="${tray.width}" min="0" step="0.1" style="width:60px;"></td>
-                    <td><input type="number" class="tray-height-input" data-idx="${index}" aria-label="${label('height (in)')}" value="${tray.height}" min="0" step="0.1" style="width:60px;"></td>
-                    <td><input type="number" class="tray-fill-input" data-idx="${index}" aria-label="${label('current fill (in²)')}" value="${tray.current_fill}" min="0" step="0.1" style="width:80px;"></td>
+                    <td><input type="number" class="tray-width-input" data-idx="${index}" aria-label="${label('width (in)')}" value="${tray.width}" min="0" step="any" style="width:60px;"></td>
+                    <td><input type="number" class="tray-height-input" data-idx="${index}" aria-label="${label('height (in)')}" value="${tray.height}" min="0" step="any" style="width:60px;"></td>
+                    <td><input type="number" class="tray-fill-input" data-idx="${index}" aria-label="${label('current fill (in²)')}" value="${tray.current_fill}" min="0" step="any" style="width:80px;"></td>
                     <td><input type="text" class="tray-group-input" data-idx="${index}" aria-label="${label('allowed group')}" value="${escapeAttr(tray.allowed_cable_group || '')}" style="width:100px;"></td>
                     <td><select class="tray-shape-select" data-idx="${index}" aria-label="${label('shape')}" style="width:100px;">${optionMarkup(shapeCodes, tray.shape)}</select></td>
                     <td><button class="icon-button dup-tray" data-idx="${index}" title="Duplicate" aria-label="Duplicate tray">📋</button></td>
@@ -94,18 +94,18 @@ export const buildCableTableMarkup = (cables, options = {}) => {
                     <td><select class="cable-type-select" data-idx="${index}" aria-label="${label('cable type')}">${optionMarkup(CABLE_TYPES, cable.cable_type)}</select></td>
                     <td><input type="number" class="cable-conductors-input" data-idx="${index}" aria-label="${label('conductors')}" value="${cable.conductors || 0}" min="1" step="1" style="width:60px;"></td>
                     <td><select class="cable-size-select" data-idx="${index}" aria-label="${label('conductor size')}">${optionMarkup(CONDUCTOR_SIZES, cable.conductor_size)}</select></td>
-                    <td><input type="number" class="cable-diameter-input" data-idx="${index}" aria-label="${label('diameter (in)')}" value="${cable.diameter}" min="0" step="0.01" style="width:60px;"></td>
-                    <td><input type="number" class="cable-weight-input" data-idx="${index}" aria-label="${label('weight (lbs/ft)')}" value="${cable.weight || 0}" min="0" step="0.01" style="width:80px;"></td>
+                    <td><input type="number" class="cable-diameter-input" data-idx="${index}" aria-label="${label('diameter (in)')}" value="${cable.diameter}" min="0" step="any" style="width:60px;"></td>
+                    <td><input type="number" class="cable-weight-input" data-idx="${index}" aria-label="${label('weight (lbs/ft)')}" value="${cable.weight || 0}" min="0" step="any" style="width:80px;"></td>
                     <td><input type="text" class="cable-group-input" data-idx="${index}" aria-label="${label('allowed group')}" value="${escapeAttr(cable.allowed_cable_group || '')}" style="width:120px;"></td>
                     <td>
-                        <input type="number" class="cable-start-input" data-idx="${index}" data-coord="0" aria-label="${label('start X (ft)')}" value="${cable.start[0] ?? ''}" step="0.1" style="width:60px;">
-                        <input type="number" class="cable-start-input" data-idx="${index}" data-coord="1" aria-label="${label('start Y (ft)')}" value="${cable.start[1] ?? ''}" step="0.1" style="width:60px;">
-                        <input type="number" class="cable-start-input" data-idx="${index}" data-coord="2" aria-label="${label('start Z (ft)')}" value="${cable.start[2] ?? ''}" step="0.1" style="width:60px;">
+                        <input type="number" class="cable-start-input" data-idx="${index}" data-coord="0" aria-label="${label('start X (ft)')}" value="${cable.start[0] ?? ''}" step="any" style="width:60px;">
+                        <input type="number" class="cable-start-input" data-idx="${index}" data-coord="1" aria-label="${label('start Y (ft)')}" value="${cable.start[1] ?? ''}" step="any" style="width:60px;">
+                        <input type="number" class="cable-start-input" data-idx="${index}" data-coord="2" aria-label="${label('start Z (ft)')}" value="${cable.start[2] ?? ''}" step="any" style="width:60px;">
                     </td>
                     <td>
-                        <input type="number" class="cable-end-input" data-idx="${index}" data-coord="0" aria-label="${label('end X (ft)')}" value="${cable.end[0] ?? ''}" step="0.1" style="width:60px;">
-                        <input type="number" class="cable-end-input" data-idx="${index}" data-coord="1" aria-label="${label('end Y (ft)')}" value="${cable.end[1] ?? ''}" step="0.1" style="width:60px;">
-                        <input type="number" class="cable-end-input" data-idx="${index}" data-coord="2" aria-label="${label('end Z (ft)')}" value="${cable.end[2] ?? ''}" step="0.1" style="width:60px;">
+                        <input type="number" class="cable-end-input" data-idx="${index}" data-coord="0" aria-label="${label('end X (ft)')}" value="${cable.end[0] ?? ''}" step="any" style="width:60px;">
+                        <input type="number" class="cable-end-input" data-idx="${index}" data-coord="1" aria-label="${label('end Y (ft)')}" value="${cable.end[1] ?? ''}" step="any" style="width:60px;">
+                        <input type="number" class="cable-end-input" data-idx="${index}" data-coord="2" aria-label="${label('end Z (ft)')}" value="${cable.end[2] ?? ''}" step="any" style="width:60px;">
                     </td>
                     <td><input type="text" class="cable-manual-input" data-idx="${index}" aria-label="${label('manual path')}" value="${escapeAttr(cable.manual_path || '')}" placeholder="Tray1>Tray2 or x,y,z;..." style="width:180px;"></td>
                     <td><span class="lock-indicator">${cable.locked ? '🔒' : ''}</span>${cable.locked ? `<button class="unlock-cable" data-idx="${index}">Unlock</button>` : (cable.route_segments && cable.route_segments.length ? `<button class="relock-cable" data-idx="${index}">Relock</button>` : '')}</td>

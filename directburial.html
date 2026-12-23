@@ -138,15 +138,15 @@
             <summary><strong>Circuit requirement</strong></summary>
             <div class="field-row">
               <label for="db-current">Current per circuit (A)</label>
-              <input id="db-current" type="number" min="1" step="1" value="102" required>
+              <input id="db-current" type="number" min="1" step="any" value="102" required>
             </div>
             <div class="field-row">
               <label for="db-continuous">Continuous-load multiplier</label>
-              <input id="db-continuous" type="number" min="1" max="2" step="0.05" value="1">
+              <input id="db-continuous" type="number" min="1" max="2" step="any" value="1">
             </div>
             <div class="field-row">
               <label for="db-margin">Model margin (%)</label>
-              <input id="db-margin" type="number" min="0" max="50" step="1" value="10">
+              <input id="db-margin" type="number" min="0" max="50" step="any" value="10">
               <p class="field-hint">Added to the target ampacity. Spot checks show the thermal model reading roughly 5-15% above published tabulated ratings, so 10% or more is recommended.</p>
             </div>
             <div class="field-row">
@@ -155,7 +155,7 @@
             </div>
             <div class="field-row">
               <label for="db-cover">Cover to top of cable (in)</label>
-              <input id="db-cover" type="number" data-base-unit="in" min="6" max="120" step="1" value="24">
+              <input id="db-cover" type="number" data-base-unit="in" min="6" max="120" step="any" value="24">
             </div>
           </details>
 
@@ -183,11 +183,11 @@
             </div>
             <div class="field-row">
               <label for="db-rho">Soil thermal resistivity (K·m/W)</label>
-              <input id="db-rho" type="number" min="0.3" max="5" step="0.1" value="1.0">
+              <input id="db-rho" type="number" min="0.3" max="5" step="any" value="1.0">
             </div>
             <div class="field-row">
               <label for="db-soil-temp">Soil temperature (°C)</label>
-              <input id="db-soil-temp" type="number" min="-10" max="50" step="1" value="20">
+              <input id="db-soil-temp" type="number" min="-10" max="50" step="any" value="20">
             </div>
             <div class="field-row">
               <label for="db-frequency">Frequency (Hz)</label>
@@ -209,11 +209,11 @@
             <summary><strong>Cost allowances</strong></summary>
             <div class="field-row">
               <label for="db-trench-cost">Trench excavate and backfill ($/yd³)</label>
-              <input id="db-trench-cost" type="number" min="0" step="1" value="75">
+              <input id="db-trench-cost" type="number" min="0" step="any" value="75">
             </div>
             <div class="field-row">
               <label for="db-al-factor">Aluminum price as fraction of copper</label>
-              <input id="db-al-factor" type="number" min="0.1" max="1.5" step="0.05" value="0.5">
+              <input id="db-al-factor" type="number" min="0.1" max="1.5" step="any" value="0.5">
             </div>
             <p class="field-hint">Cable prices come from the Cost Estimate allowances. Replace these with supplier and contractor quotes before relying on the totals.</p>
           </details>

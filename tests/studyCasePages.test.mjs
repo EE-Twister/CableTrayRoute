@@ -94,7 +94,7 @@ async function inChild(name, stage, payload, out) {
     // Up by the step, else down, else half of the way to the upper limit: a page may refuse what is outside its limits.
     const fits = value => (max === null || value <= Number(max)) && (min === null || value >= Number(min));
     const [now, change] = [Number(field.value), step * times];
-    field.value = String(Number(([now + change, now - change].find(fits) ?? (max === null ? now + change : (now + Number(max)) / 2)).toFixed(6)));
+    field.value = String(Number(([now + change, now - change].find(fits) ?? (max === null ? now + change : (now + Number(max)) / 2)).toPrecision(4)));
     ['input', 'change'].forEach(type => field.dispatchEvent(new Event(type, { bubbles: true })));
   });
   const run = async () => {
@@ -167,6 +167,7 @@ async function inChild(name, stage, payload, out) {
 const [, self, childPage, childStage] = process.argv;
 if (childStage) {
   let payload = '';
+  process.stdin.setEncoding('utf8'); // or a letter split between two chunks is lost
   if (childStage !== 'first') for await (const chunk of process.stdin) payload += chunk;
   try {
     await inChild(childPage, childStage, payload ? JSON.parse(payload) : null, value => fs.writeSync(1, `${JSON.stringify(value)}\n`));

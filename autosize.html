@@ -183,20 +183,20 @@
 
             <div class="field-row" id="row-amps">
               <label for="feeder-amps">Load current (A)</label>
-              <input type="number" id="feeder-amps" min="0.1" step="0.1" value="60">
+              <input type="number" id="feeder-amps" min="0.1" step="any" value="60">
             </div>
 
             <div class="field-row" id="row-kw" hidden>
               <label for="feeder-kw">Load (kW)</label>
-              <input type="number" id="feeder-kw" min="0.1" step="0.1" value="25">
+              <input type="number" id="feeder-kw" min="0.1" step="any" value="25">
             </div>
             <div class="field-row" id="row-pf" hidden>
               <label for="feeder-pf">Power factor</label>
-              <input type="number" id="feeder-pf" min="0.01" max="1" step="0.01" value="0.85">
+              <input type="number" id="feeder-pf" min="0.01" max="1" step="any" value="0.85">
             </div>
             <div class="field-row" id="row-voltage" hidden>
               <label for="feeder-voltage">System voltage (V line-to-line)</label>
-              <input type="number" id="feeder-voltage" min="1" step="1" value="480">
+              <input type="number" id="feeder-voltage" min="1" step="any" value="480">
             </div>
             <div class="field-row" id="row-phase" hidden>
               <label for="feeder-phase">Phase</label>
@@ -247,7 +247,7 @@
 
             <div class="field-row">
               <label for="feeder-ambient">Ambient temperature (°C)</label>
-              <input type="number" id="feeder-ambient" min="-40" max="85" step="5" value="30">
+              <input type="number" id="feeder-ambient" min="-40" max="85" step="any" value="30">
               <p class="field-hint">NEC Table 310.15(B)(1)(a) — reference 30°C; derating applies above 30°C</p>
             </div>
 
@@ -270,7 +270,7 @@
             </div>
           </fieldset>
 
-          <div id="controls">
+          <div class="main-actions">
             <button type="submit" class="primary-btn">Size Feeder</button>
           </div>
         </form>
@@ -313,7 +313,7 @@
 
             <div class="field-row">
               <label for="motor-hp">Motor nameplate HP</label>
-              <input type="number" id="motor-hp" min="0.1" step="0.1" value="25"
+              <input type="number" id="motor-hp" min="0.1" step="any" value="25"
                      aria-describedby="motor-flc-preview">
               <p id="motor-flc-preview" class="field-hint"></p>
             </div>
@@ -366,7 +366,7 @@
 
             <div class="field-row">
               <label for="motor-nameplate-fla">Nameplate full-load current (A)</label>
-              <input type="number" id="motor-nameplate-fla" min="0" step="0.1" placeholder="Optional">
+              <input type="number" id="motor-nameplate-fla" min="0" step="any" placeholder="Optional">
               <p class="field-hint">NEC 430.6(A)(2) sizes the overload from the nameplate current; table FLC is used when blank.</p>
             </div>
           </fieldset>
@@ -376,7 +376,7 @@
 
             <div class="field-row">
               <label for="motor-ambient">Ambient temperature (°C)</label>
-              <input type="number" id="motor-ambient" min="-40" max="85" step="5" value="30">
+              <input type="number" id="motor-ambient" min="-40" max="85" step="any" value="30">
               <p class="field-hint">NEC Table 310.15(B)(1)(a) — reference 30°C; derating applies above 30°C</p>
             </div>
 
@@ -399,7 +399,7 @@
             </div>
           </fieldset>
 
-          <div id="controls">
+          <div class="main-actions">
             <button type="submit" class="primary-btn">Size Motor Circuit</button>
           </div>
         </form>
@@ -426,7 +426,7 @@
 
             <div class="field-row">
               <label for="xfmr-kva">Required load (kVA)</label>
-              <input type="number" id="xfmr-kva" min="0.1" step="0.5" value="75">
+              <input type="number" id="xfmr-kva" min="0.1" step="any" value="75">
             </div>
 
             <div class="field-row">
@@ -439,12 +439,12 @@
 
             <div class="field-row">
               <label for="xfmr-primary">Primary voltage (V)</label>
-              <input type="number" id="xfmr-primary" min="1" step="1" value="480">
+              <input type="number" id="xfmr-primary" min="1" step="any" value="480">
             </div>
 
             <div class="field-row">
               <label for="xfmr-secondary">Secondary voltage (V)</label>
-              <input type="number" id="xfmr-secondary" min="1" step="1" value="208">
+              <input type="number" id="xfmr-secondary" min="1" step="any" value="208">
             </div>
 
             <div class="field-row">
@@ -459,7 +459,7 @@
             </div>
           </fieldset>
 
-          <div id="controls">
+          <div class="main-actions">
             <button type="submit" class="primary-btn">Size Transformer</button>
           </div>
         </form>

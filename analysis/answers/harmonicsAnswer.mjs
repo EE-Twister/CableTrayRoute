@@ -18,11 +18,18 @@ export function describeHarmonicNetwork(network) {
     return {
       status: 'na',
       headline: `The network was not checked. ${needsFault ? 'The fault level at the supply is not known.' : network.requiredInputs?.[0] || 'It can’t be modeled as drawn.'}`,
-      meaning: needsFault ? 'Run Short Circuit, or give the supply bus a short-circuit MVA and an X/R ratio on the One-Line.' : '',
+      meaning: needsFault ? `${network.faultLevelReason ? `${network.faultLevelReason} ` : ''}Run Short Circuit, or give the supply bus a short-circuit MVA and an X/R ratio on the One-Line.` : '',
       next: [...(needsFault ? [{ label: 'Run Short Circuit', href: 'shortCircuit.html' }] : []), { label: 'Open the One-Line', href: 'oneline.html' }],
     };
   }
   const sources = network.topology?.sourceCount ?? Object.keys(network.sources || {}).length;
+  const unmarked = Array.isArray(network.topology?.unmarkedSources) ? network.topology.unmarkedSources : [];
+  if (!sources && unmarked.length) {
+    return {
+      status: 'na', headline: `${unmarked.slice(0, 3).join(', ')}${unmarked.length > 3 ? ` and ${unmarked.length - 3} more` : ''} ${unmarked.length === 1 ? 'is' : 'are'} drawn with no harmonic spectrum, so there is no distortion to work out.`,
+      meaning: 'Mark it as a harmonic source on the One-Line and enter its spectrum from the maker.', next: [{ label: 'Open the One-Line', href: 'oneline.html' }],
+    };
+  }
   if (!sources) {
     return {
       status: 'na', headline: 'No harmonic source is drawn, so there is no distortion to work out.',
@@ -51,7 +58,7 @@ export function describeHarmonicNetwork(network) {
     worst: { item: worst.label || worst.id, text: `${withUnit(worst.voltageThdPct, '%', 2)}${worst.dominantOrder ? `, mostly order ${worst.dominantOrder}` : ''}` },
     meaning: over.length && worst.dominantOrder ? `Start with order ${worst.dominantOrder} at ${worst.label || worst.id}: it adds the most. A line reactor, a filter for that order or an 18-pulse or active front end lowers it.`
       : 'This is a screening from the drawn impedances and spectra. A measurement at the supply decides about IEEE 519.',
-    notes: [`${countOf(sources, 'harmonic sources')} on the drawing.${network.faultLevel ? ` The supply is ${withUnit(network.faultLevel.mva, 'MVA')} from ${network.faultLevel.source}, because the drawing has no fault level there.${network.faultLevel.xrAssumed ? ' Its X/R ratio is taken as 10.' : ''}` : ''}`],
+    notes: [`${countOf(sources, 'harmonic sources')} on the drawing.${network.faultLevel ? ` The supply is ${withUnit(network.faultLevel.mva, 'MVA')} from ${network.faultLevel.source}${/ on the One-Line$/.test(network.faultLevel.source) ? '.' : ', because the drawing has no fault level there.'}${network.faultLevel.xrAssumed ? ' Its X/R ratio is taken as 10.' : ''}` : ''}`],
     next: pcc.currentTddEvaluated ? [] : [{ label: 'Enter the demand current', action: 'demand' }],
   };
 }

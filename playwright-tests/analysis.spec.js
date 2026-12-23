@@ -64,15 +64,16 @@ test.describe('Load Flow', () => {
 
   test('runs study and populates output', async ({ page }) => {
     await page.fill('input[name="baseMVA"]', '100');
+    await page.locator('#network-from-typed').check();
     await page.locator('#loadflow-form button[type="submit"]').click();
     const output = page.locator('#loadflow-output');
-    await expect(output).not.toBeEmpty();
+    await expect(output.locator('.answer')).toContainText('It isn’t saved');
   });
 
-  test('renders a readable study state', async ({ page }) => {
+  test('says why a study of an empty One-Line did not run', async ({ page }) => {
+    await page.locator('#network-from-project').check();
     await page.locator('#loadflow-form button[type="submit"]').click();
-    const text = await page.locator('#loadflow-output').textContent();
-    expect(text).toMatch(/Study not run|Voltage furthest from normal/i);
+    await expect(page.locator('#loadflow-readiness')).toContainText('Study not run');
   });
 });
 

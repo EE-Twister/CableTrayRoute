@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { setUnitSystem } from '../units.js';
 import { readSketchField, sketchNode } from '../src/components/inputSketch.mjs';
 import { toMarkup } from '../src/components/svgKit.mjs';
 import { findLayoutProblems } from '../src/components/svgLayoutCheck.mjs';
@@ -88,8 +89,9 @@ const CASES = {
   ]],
 };
 
-for (const [name, [sketch, cases]] of Object.entries(CASES)) {
-  test(`${name} is readable at every width`, () => {
+for (const [name, [sketch, cases]] of Object.entries(CASES)) for (const system of ['metric', 'imperial']) {
+  test(`${name} is readable at every width in ${system} units`, () => {
+    setUnitSystem(system);
     [...cases, {}].forEach((given, index) => WIDTHS.forEach(width => assert.deepEqual(
       findLayoutProblems(sketchNode({ ...sketch, width }, valuesOf(sketch, given))), [], `case ${index} at ${width} px`,
     )));
@@ -113,6 +115,14 @@ test('the drawings show what the pages work out', () => {
   assert.match(words(windSketch, {}), /\? mph/);
 });
 
+test('the span drawing shows the hot line at the hot temperature', () => {
+  // The study beside it gives 8.1 ft at 120 °F for the 600 ft span; the drawing said "Hot, 0 °F" with the cold sag.
+  const { service, ...line } = CASES.lineSketch[1][0];
+  const said = words(lineSketch, { ...line, service: '' });
+  assert.match(said, /Cold, 0 °F: 3\.\d ft of sag/);
+  assert.match(said, /Hot, 120 °F: 8\.1 ft of sag/);
+});
+
 test('the strength chart says how far apart a cleat can go', () => {
   const result = calcCableFaultBracing({ faultCurrent_kA: 25, xrRatio: 10, systemType: 'three-phase', arrangement: 'trefoil', spacing_mm: 50, cleatSpacing_mm: 900, safetyFactor: 2.5 });
   for (const rating of [null, 5, 20, 500]) {
@@ -127,6 +137,18 @@ test('the sag chart shows the sag of the longest span and is readable', () => {
   assert.equal(chart.series[0].points.find(([x]) => x === 120)[1].toFixed(2), '8.08');
   assert.equal(chart.series[0].points.at(-1)[0], 167, 'the hottest day is on it');
   for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(chartNode(chart, { width })), []);
+});
+
+test('lays each of three equal cables against the wall or another cable, on two sides', () => {
+  // Before: the third one stopped a grid step short of the wall and hung free beside it.
+  const [R, r] = [1.0335, 0.25];
+  const placed = packCables([1, 2, 3].map(row => ({ row, tag: `C-${row}`, odIn: 2 * r })), R);
+  const touching = (cable) => [R - r - Math.hypot(cable.x, cable.y), ...placed.filter(other => other !== cable).map(other => Math.hypot(cable.x - other.x, cable.y - other.y) - 2 * r)];
+  placed.slice(1).forEach(cable => {
+    const gaps = touching(cable);
+    assert.ok(gaps.every(gap => gap > -1e-6), 'no overlap');
+    assert.ok(gaps.filter(gap => gap < R * 0.01).length >= 2, `${cable.tag}: ${gaps.map(gap => gap.toFixed(3))}`);
+  });
 });
 
 test('the conduit section is readable, and says which cables have no room', () => {
@@ -154,6 +176,11 @@ test('the conduit answer holds the fill against the limit for that many cables',
   const part = describeConduitFill(checkConduit({ type: 'EMT', tradeSize: '2', rows: [{ tag: 'A', od: 0.4 }, { tag: 'B', od: '' }] }));
   assert.deepEqual([part.status, part.headline], ['na', 'Not calculated: B has no diameter.']);
   assert.equal(describeConduitFill(checkConduit({ type: 'EMT', tradeSize: '1/2', rows: [{ tag: 'A', od: 0.6 }, { tag: 'B', od: '' }] })).status, 'fail');
+  // A blank number was taken as 1 and -5 as 5, and both passed.
+  for (const quantity of ['', '0', '-5']) {
+    const none = describeConduitFill(checkConduit({ type: 'EMT', tradeSize: '2', rows: [{ tag: 'A', quantity: '1', od: 1.3 }, { tag: 'B', quantity, od: 0.4 }] }));
+    assert.deepEqual([none.status, none.headline], ['na', 'Not calculated: B has no number of cables.']);
+  }
 });
 
 test('a typical cable comes from the list, or is worked out from its conductors', () => {

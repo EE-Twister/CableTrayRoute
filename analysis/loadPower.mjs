@@ -47,17 +47,14 @@ function firstPositive(record, fields) {
 /** 0.85, 85 and '85%' are the same share. @param {number|null} value @param {number} [largestFraction] */
 const fraction = (value, largestFraction = 1) => (value === null ? null : value > largestFraction ? value / 100 : value);
 
+/** A share of 0 to 1, or a percentage of 10 to 100. 1.4 is a typing error, not 1.4%: that would give 60 times the current. @param {number|null} value */
+const believableShare = value => (value !== null && (value <= 1 || (value >= 10 && value <= 100)) ? fraction(value) : null);
+
 /** Power factor entered on a record, 0 to 1, or null. @param {any} record */
-export function enteredPowerFactor(record) {
-  const value = fraction(firstPositive(record, POWER_FACTOR_FIELDS));
-  return value !== null && value <= 1 ? value : null;
-}
+export const enteredPowerFactor = record => believableShare(firstPositive(record, POWER_FACTOR_FIELDS));
 
 /** Efficiency entered on a record, 0 to 1, or null. @param {any} record */
-export function enteredEfficiency(record) {
-  const value = fraction(firstPositive(record, EFFICIENCY_FIELDS));
-  return value !== null && value <= 1 ? value : null;
-}
+export const enteredEfficiency = record => believableShare(firstPositive(record, EFFICIENCY_FIELDS));
 
 /** Whether the record says that its kW is drawn from the supply already. @param {any} record */
 export const isElectricalInput = record => /input/i.test(String(record?.ratingsBasis ?? record?.kwBasis ?? ''));

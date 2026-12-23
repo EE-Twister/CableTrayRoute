@@ -262,7 +262,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ['Harmonic restraint active', result.harmonic.restrain ? 'Yes' : 'No'],
       ['Trip determination', result.tripResult.trip ? 'TRIP' : 'NO TRIP'],
       ...studyLifecycleMetadataRows(result, { assessment: getStudyAssessments().differentialProtection }).map(([key, value]) => [`Lifecycle: ${key}`, value]),
-    ].map(([parameter, value]) => ({ parameter, value }));
+    ];
     downloadCSV(['Parameter', 'Value'], rows, 'differential-protection.csv');
   }
 });

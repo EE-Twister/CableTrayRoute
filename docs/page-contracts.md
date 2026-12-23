@@ -323,7 +323,7 @@ Coverage: 80 contracts for 80 navigation routes.
 
 **Readiness**
 - Ready when: At least one one-line component exists and its shared project-record links are current.
-- Blockers: Diagram is empty or shared-record identities remain unresolved.
+- Blockers: The One-Line is empty, or some of its equipment has no matching schedule record yet.
 
 **Downstream Pages**
 - `cableschedule.html`
@@ -623,6 +623,7 @@ Coverage: 80 contracts for 80 navigation routes.
 
 **Project Inputs**
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
+- `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
 - `conduitSchedule` (schedule, required): Conduit IDs, trade sizes, fill limits, material, and route geometry.
 - `ductbankSchedule` (schedule, optional): Ductbank segments, conduit groups, geometry, and underground routing metadata.
 - `settings.ductbankPanZoom` (setting, optional): Ductbank canvas pan and zoom state.
@@ -949,7 +950,6 @@ Coverage: 80 contracts for 80 navigation routes.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
-- `cableSchedule` (schedule): Load currents from the Load List or Load Flow, for cables without one, when the user presses the button. Consumers: `cableschedule.html`.
 - `settings.drcAcceptedFindings` (setting): Accepted design rule findings with engineer notes. Consumers: `designrulechecker.html`, `projectreport.html`.
 - `export-only` (export): Design rule checker findings and CSV reports. Consumers: `designcoach.html`, `projectreport.html`.
 

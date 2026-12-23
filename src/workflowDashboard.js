@@ -7,7 +7,6 @@ import {
 } from './workflowStatus.js';
 import { readWorkflowProject } from './workflowProject.js';
 import { openModal } from './components/modal.js';
-import { pageLabel } from './components/navRoutes.js';
 import {
   getEquipment, getLoads, getCables, getTrays, getConduits, getDuctbanks, getStudies,
   getStudyAssessments,
@@ -18,8 +17,9 @@ import {
   getLifecyclePackages, getReportSnapshots, getItem, addLifecyclePackage, deleteLifecyclePackage,
   getFieldObservationQueue, getFieldObservations,
 } from '../dataStore.mjs';
+import { getLatestRouteResults } from './savedRoutes.js';
 import { conduitsOutsideDuctbanks } from '../analysis/projectConduits.mjs';
-import { countDashboardStudies, listDashboardStudies } from './dashboardStudies.mjs';
+import { countDashboardStudies, readDashboardStudies } from './dashboardStudies.mjs';
 import { readReleaseData } from './releasePackage.mjs';
 import { buildWorkflowFlow } from '../analysis/workflowFlow.mjs';
 import { workflowFlowHtml } from './components/workflowFlow.mjs';
@@ -48,11 +48,6 @@ async function ensureReferencedProtectiveDevices() {
   return protectiveDevices;
 }
 
-// Studies listed beside the pages that hold cases (src/dashboardStudies.mjs), named as in the menu
-const OTHER_STUDIES = [
-  { key: 'demandSchedule', href: 'demandschedule.html' },
-  { key: 'trustCenter', href: 'trustcenter.html' },
-].map(study => ({ ...study, label: pageLabel(study.href) }));
 const DASHBOARD_FOCUS_KEY = 'workflowDashboardFocus';
 /** An address that ends in this opens the Design Basis form. */
 const DESIGN_BASIS_HASH = '#design-basis';
@@ -90,7 +85,7 @@ function statusBadge({ complete, label, hint, extraClass = '' }) {
   const { text, icon, variant } = getStatusMeta({ complete, label, hint });
   const span = document.createElement('span');
   span.className = `dash-badge dash-badge--${variant}${extraClass ? ` ${extraClass}` : ''}`;
-  span.setAttribute('role', 'status');
+  span.setAttribute('role', 'img');
   span.setAttribute('aria-label', `Status: ${text}`);
 
   const iconEl = document.createElement('span');
@@ -128,18 +123,12 @@ function getTrayViolationsCount() {
   return extractTrayFillRecs(getTrays(), getCables() || []).length;
 }
 
-function readDashboardStudies() {
-  const studies = getStudies();
-  const assessments = getStudyAssessments();
-  return listDashboardStudies(OTHER_STUDIES.map(study => ({ ...study, result: studies[study.key], assessment: assessments[study.key] })));
-}
-
 function studiesKpi() {
   const { total, run, needAttention } = countDashboardStudies(readDashboardStudies());
   return {
     label: 'Studies run',
     value: run,
-    helper: `${run} of ${total} studies have a saved result.${needAttention ? ` ${needAttention} need another look, because a result or one of its cases is not current.` : ''}`,
+    helper: `${run} of ${total} studies have a saved result.${needAttention ? ` ${needAttention} need another look.` : ''}`,
     href: '#studies-summary',
     warn: needAttention > 0,
   };
@@ -233,7 +222,7 @@ function currentDesignBasisReview() {
     ductbanks: getDuctbanks(),
     studies: getStudies(),
     studyApprovals: getStudyApprovals(),
-    routeResults: getItem('latestRouteResults', null),
+    routeResults: getLatestRouteResults(),
     tccSettings: getItem('tccSettings', null)
   });
 }
@@ -328,11 +317,11 @@ function renderDesignBasisForm(body, controller, basis) {
         </div>
         <div class="modal-form-field">
           <label for="basis-default-pf">Default PF</label>
-          <input id="basis-default-pf" name="defaultPowerFactor" type="number" min="0.1" max="1" step="0.01" value="${esc(numberInputValue(basis.sizingDefaults.defaultPowerFactor))}">
+          <input id="basis-default-pf" name="defaultPowerFactor" type="number" min="0.1" max="1" step="any" value="${esc(numberInputValue(basis.sizingDefaults.defaultPowerFactor))}">
         </div>
         <div class="modal-form-field">
           <label for="basis-voltage-drop">Voltage Drop Limit</label>
-          <input id="basis-voltage-drop" name="voltageDropLimitPct" type="number" min="0.1" max="20" step="0.1" value="${esc(numberInputValue(basis.sizingDefaults.voltageDropLimitPct))}">
+          <input id="basis-voltage-drop" name="voltageDropLimitPct" type="number" min="0.1" max="20" step="any" value="${esc(numberInputValue(basis.sizingDefaults.voltageDropLimitPct))}">
         </div>
         <div class="modal-form-field">
           <label for="basis-continuous-policy">Load Duty</label>
@@ -350,7 +339,7 @@ function renderDesignBasisForm(body, controller, basis) {
       <div class="modal-field-grid">
         <div class="modal-form-field">
           <label for="basis-default-length">Default Length</label>
-          <input id="basis-default-length" name="defaultLengthFt" type="number" min="1" step="1" value="${esc(numberInputValue(basis.routingDefaults.defaultLengthFt))}">
+          <input id="basis-default-length" name="defaultLengthFt" type="number" min="1" step="any" value="${esc(numberInputValue(basis.routingDefaults.defaultLengthFt))}">
         </div>
         <div class="modal-form-field">
           <label for="basis-tray-id">Starter Raceway</label>
@@ -358,19 +347,19 @@ function renderDesignBasisForm(body, controller, basis) {
         </div>
         <div class="modal-form-field">
           <label for="basis-tray-width">Tray Width</label>
-          <input id="basis-tray-width" name="defaultTrayWidthIn" type="number" min="1" step="1" value="${esc(numberInputValue(basis.routingDefaults.defaultTrayWidthIn))}">
+          <input id="basis-tray-width" name="defaultTrayWidthIn" type="number" min="1" step="any" value="${esc(numberInputValue(basis.routingDefaults.defaultTrayWidthIn))}">
         </div>
         <div class="modal-form-field">
           <label for="basis-tray-depth">Tray Depth</label>
-          <input id="basis-tray-depth" name="defaultTrayDepthIn" type="number" min="1" step="1" value="${esc(numberInputValue(basis.routingDefaults.defaultTrayDepthIn))}">
+          <input id="basis-tray-depth" name="defaultTrayDepthIn" type="number" min="1" step="any" value="${esc(numberInputValue(basis.routingDefaults.defaultTrayDepthIn))}">
         </div>
         <div class="modal-form-field">
           <label for="basis-tray-elevation">Elevation</label>
-          <input id="basis-tray-elevation" name="defaultTrayElevationFt" type="number" step="1" value="${esc(numberInputValue(basis.routingDefaults.defaultTrayElevationFt))}">
+          <input id="basis-tray-elevation" name="defaultTrayElevationFt" type="number" step="any" value="${esc(numberInputValue(basis.routingDefaults.defaultTrayElevationFt))}">
         </div>
         <div class="modal-form-field">
           <label for="basis-fill-limit">Fill Limit</label>
-          <input id="basis-fill-limit" name="fillLimitPct" type="number" min="1" max="100" step="1" value="${esc(numberInputValue(basis.routingDefaults.fillLimitPct))}">
+          <input id="basis-fill-limit" name="fillLimitPct" type="number" min="1" max="100" step="any" value="${esc(numberInputValue(basis.routingDefaults.fillLimitPct))}">
         </div>
         <div class="modal-form-field">
           <label for="basis-field-policy">Route Policy</label>
@@ -812,7 +801,7 @@ function currentProjectForAutomation() {
     trays: getTrays(),
     conduits: getConduits(),
     ductbanks: getDuctbanks(),
-    routeResults: getItem('latestRouteResults', null),
+    routeResults: getLatestRouteResults(),
     designBasis: getDesignBasis()
   };
 }
@@ -977,8 +966,8 @@ function renderDesignBasisReviewPanel() {
     }
   }
   const statusText = blockingCount
-    ? `${blockingCount} blocking gate(s), ${openCount} open total`
-    : (openCount ? `${openCount} open review gate(s)` : 'All gates reviewed or not currently triggered');
+    ? `Design basis: ${blockingCount === 1 ? '1 point holds' : `${blockingCount} points hold`} the project back, ${openCount} open in all`
+    : (openCount ? `Design basis: ${openCount === 1 ? '1 point' : `${openCount} points`} to review` : 'Design basis: nothing to review now. The design rules are checked on their own page.');
   const assumptions = review.assumptions.length
     ? review.assumptions.map(item => `
       <li>
@@ -1296,7 +1285,7 @@ function studyBadge({ key, text: stateText, icon, detail }) {
   const variant = current ? 'success' : key === 'none' ? 'neutral' : 'warning';
   const span = document.createElement('span');
   span.className = `dash-badge dash-badge--${variant}${current ? ' dash-badge--run' : ''}`;
-  span.setAttribute('role', 'status');
+  span.setAttribute('role', 'img');
   span.setAttribute('aria-label', `Status: ${text}. ${detail}`);
   span.title = detail;
   span.innerHTML = `<span class="dash-badge-icon" aria-hidden="true">${icon}</span><span class="dash-badge-text">${esc(text)}</span>`;
@@ -1333,7 +1322,8 @@ function renderStudiesSummary(container) {
     (answers || []).forEach(answer => {
       const line = document.createElement('p');
       line.className = `dash-study-answer${answer.outdated ? ' dash-study-answer--old' : ''}`;
-      line.innerHTML = `${statusBadgeHtml(answer.status, answer.label)} <span>${esc(answer.text)}</span>`;
+      // The badge of the study says already that this answer is an old one.
+      line.innerHTML = `${answer.outdated ? '' : statusBadgeHtml(answer.status, answer.label)} <span>${esc(answer.text)}</span>`;
       li.appendChild(line);
     });
     if (state.why) {

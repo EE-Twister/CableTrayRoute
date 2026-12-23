@@ -9,6 +9,8 @@
  * @typedef {import('./answerModel.mjs').AnswerInput} StructuralAnswer
  */
 
+import { sdcName, sdcNote } from './seismicBracing.mjs';
+
 /** @param {number | null | undefined} value @param {number} [digits] */
 const n = (value, digits = 1) => (Number.isFinite(value) ? Number(Number(value).toFixed(digits)).toLocaleString('en-US') : '–');
 /** @param {number} count @param {string} one @param {string} many */
@@ -23,6 +25,8 @@ const worstFirst = (rows, rank) => [...rows].sort((a, b) => (rank(b) ?? -Infinit
 
 /** The span was shortened below the rated one to carry more than the class: worked out, but not what the class was tested for. */
 const ASK_THE_MAKER = 'Ask the maker';
+/** Wind Load and Load Combinations take the width, also for a tray that lies flat (analysis/windLoad.mjs). */
+export const WIND_FACE = 'The full width of the tray is counted as the face the wind hits. A tray that lies flat shows the wind only its side rail and the cables above it, so on a wide tray the force comes out high. Where the rail is deeper than the tray is wide it comes out low: raise the projected area factor.';
 const LOAD_LEVEL = 'It is strength level: use all of it in strength design (LRFD) and 0.6 of it in allowable stress design (ASD).';
 
 /** @param {any} result @returns {StructuralAnswer | null} */
@@ -43,7 +47,7 @@ export function describeWindLoad(result) {
       headline: `${heavy.length ? `${heavy.length === 1 ? `${heavy[0].tray_id} carries` : `${heavy.length} trays carry`} more cable than class ${result.inputs.nemaClass} allows on ${n(spanLength_ft)} ft spans. ` : ''}The most wind is ${n(worst.windForce_per_ft)} lb/ft, on ${worst.tray_id}.`,
       measures: ranked.map((/** @type {any} */ row) => ({ label: `Wind on ${row.tray_id}`, value: row.windForce_per_ft, unit: 'lb/ft', digits: 1 })),
       worst: { item: worst.tray_id, text: `${n(worst.windForce_per_ft * spanLength_ft, 0)} lb sideways on each ${n(spanLength_ft)} ft span.` },
-      coverage: { done: rows.length, total: result.trayCount ?? rows.length, unit: 'trays' }, meaning: `${where} ${LOAD_LEVEL}`, next,
+      coverage: { done: rows.length, total: result.trayCount ?? rows.length, unit: 'trays' }, meaning: `${where} ${WIND_FACE} ${LOAD_LEVEL}`, next,
     };
   }
   const { cableWeight_lbs_ft: cables, nemaClass } = result.inputs;
@@ -58,7 +62,7 @@ export function describeWindLoad(result) {
       { label: 'Wind, sideways', value: result.windForce_per_ft, unit: 'lb/ft', digits: 1, note: 'No limit is known here, so the wind itself isn’t checked.' },
       ...(weighed ? [{ label: 'Cables, down', value: cables, unit: 'lb/ft', digits: 1, max: capacity.verticalCapacity_lbs_ft, limitName: `class ${nemaClass}`, ...(capacity.beyondRatedSpan ? { status: /** @type {'fail'} */ ('fail'), note: 'The class is rated for a shorter span.' } : {}) }] : []),
     ],
-    meaning: `${where} ${LOAD_LEVEL} Each support and its bracing must take this load.`, next,
+    meaning: `${where} ${WIND_FACE} ${LOAD_LEVEL} Each support and its bracing must take this load.`, next,
   };
 }
 
@@ -66,12 +70,12 @@ export function describeWindLoad(result) {
 export function describeSeismicBracing(result) {
   if (!result?.inputs) return null;
   const next = [{ label: 'Combine it with weight and wind', href: 'structuralcombinations.html' }];
-  const category = `Seismic Design Category ${result.sdc}`;
+  const category = `Seismic Design Category ${sdcName(result.sdc)}`;
   if (!result.bracingRequired) {
     return { status: 'info', headline: `No seismic bracing is required in ${category}.`, meaning: 'ASCE 7 exempts cable tray in categories A and B. Check with the authority that approves the project.', next };
   }
   const perBrace = (/** @type {any} */ row) => `Lateral: ${n(row.lateralForce * result.maxLateralSpacing, 0)} lb each, every ${result.maxLateralSpacing} ft. Longitudinal: ${n(row.longitudinalForce * result.maxLongSpacing, 0)} lb each, every ${result.maxLongSpacing} ft.`;
-  const rule = `Force from the ASCE 7-16 equation, ${category}. The spacing is NEMA VE 2 guidance.`;
+  const rule = `Force from the ASCE 7-16 equation, ${category}. The spacing is NEMA VE 2 guidance.${sdcNote(result.sdc) ? ` ${sdcNote(result.sdc)}` : ''}`;
   if (result.mode === 'schedule') {
     const rows = result.trays || [];
     const ranked = worstFirst(rows, row => row.lateralForce);
@@ -142,6 +146,9 @@ function loadsInWords(result, span) {
   return `${n(down.demand_lbs_ft, 2)} lb/ft down in ${down.id} and ${n(side.demand_lbs_ft, 2)} lb/ft sideways in ${side.id}. On ${n(span)} ft spans that is ${n(down.demand_lbs_ft * span, 0)} lb down and ${n(side.demand_lbs_ft * span, 0)} lb sideways on each support.`;
 }
 
+/** Said only where the wind decides. @param {any} side */
+const windFace = side => (/wind/i.test(side.label || '') && side.demand_lbs_ft > 0 ? ' The wind counts the full tray width as its face, which is high for a wide tray that lies flat.' : '');
+
 /** Whether what governs is gravity, wind, an earthquake or snow. @param {string} label */
 export function governingLoadName(label = '') {
   if (/seismic/i.test(label)) return 'the earthquake';
@@ -172,9 +179,10 @@ export function describeStructuralCombinations(result) {
     }
     const worst = [...limited].sort((a, b) => b.utilization - a.utilization)[0];
     const over = limited.filter((/** @type {any} */ row) => row.utilization > 1);
+    const open = [Number(result.inputs.verticalCapacity_lbs_ft) > 0 ? '' : 'down', Number(result.inputs.lateralCapacity_lbs_ft) > 0 ? '' : 'sideways'].filter(Boolean);
     return {
-      status: over.length ? 'fail' : 'pass',
-      headline: over.length ? `${count(over.length, 'tray loads', 'trays load')} the supports beyond their capacity.` : `The supports hold every tray that was checked. The worst is at ${n(worst.utilization * 100)}%.`,
+      status: over.length ? 'fail' : open.length ? 'warn' : 'pass', ...(open.length && !over.length ? { label: 'Partly checked' } : {}),
+      headline: over.length ? `${count(over.length, 'tray loads', 'trays load')} the supports beyond their capacity.` : `The supports hold every tray that was checked${open.length ? ` ${open[0] === 'down' ? 'sideways' : 'down'}` : ''}. The worst is at ${n(worst.utilization * 100)}%.${open.length ? ` The capacity ${open[0]} was not entered.` : ''}`,
       measures: worstFirst(limited, row => row.utilization).map((/** @type {any} */ row) => ({ label: `Load on ${row.tray_id}`, value: Number.isFinite(row.utilization) ? row.utilization * 100 : null, unit: '%', digits: 1, max: 100, limitName: 'capacity' })),
       worst: { item: worst.tray_id, text: `${n(worst.utilization * 100)}% ${worst.utilizationSide}, in ${worst.utilizationCombination}.` }, coverage, meaning: editions, next: [{ label: 'Shorten the spans', href: 'supportspan.html' }],
     };
@@ -185,7 +193,7 @@ export function describeStructuralCombinations(result) {
     return {
       status: 'info', headline: `Design the supports for ${n(down.demand_lbs_ft, 2)} lb/ft down and ${n(side.demand_lbs_ft, 2)} lb/ft sideways.`,
       measures: [{ label: 'Down', value: down.demand_lbs_ft, unit: 'lb/ft', digits: 2, note: down.id }, { label: 'Sideways', value: side.demand_lbs_ft, unit: 'lb/ft', digits: 2, note: side.id }],
-      meaning: `${words} No capacity was entered, so nothing was checked. ${editions}`, next: [],
+      meaning: `${words}${windFace(side)} No capacity was entered, so nothing was checked. ${editions}`, next: [],
     };
   }
   const measures = [
@@ -206,7 +214,7 @@ export function describeStructuralCombinations(result) {
       ? `The support is overloaded ${failed.map(item => item.name).join(' and ')}: ${n(worst.use * 100)}% of its capacity, in ${worst.row.id}.`
       : `The support holds${open.length ? ` ${known.map(item => item.name).join(' and ')}` : ''}, at ${n(worst.use * 100)}% of its capacity ${worst.name}.${open.length ? ` The capacity ${open.join(' and ')} was not entered.` : ''}`,
     measures, worst: { item: worst.row.id, text: `${governingLoadName(worst.row.label)} governs ${worst.name}.` },
-    meaning: `${words} Down and sideways are checked one at a time: ask the maker how the two add up. ${editions}`,
+    meaning: `${words}${windFace(side)} Down and sideways are checked one at a time: ask the maker how the two add up. ${editions}`,
     next: failed.length ? [{ label: 'Shorten the span', href: 'supportspan.html' }] : [],
   };
 }

@@ -6,6 +6,7 @@
  */
 import assert from 'assert';
 import {
+  atNearWall,
   fieldFromSingleConductor,
   fieldFromConductorArray,
   buildThreePhaseConductors,
@@ -13,6 +14,8 @@ import {
   checkCompliance,
   ICNIRP_LIMITS,
 } from '../analysis/emf.mjs';
+import { describeEmf } from '../analysis/answers/emfAnswer.mjs';
+import { draw } from '../src/quality/emfDrawing.mjs';
 
 function describe(name, fn) {
   console.log(name);
@@ -258,5 +261,36 @@ describe('invalid inputs are rejected rather than reported as 0 uT', () => {
   });
   it('fieldProfile propagates errors instead of returning zeros', () => {
     assert.throws(() => fieldProfile([{ x: 0, y: 0, currentA: NaN, phaseAngleDeg: 0 }], 0.3, [1]), /finite/);
+  });
+});
+
+describe('where the cables lie', () => {
+  const inch = 0.0254;
+  // 100 A, one set in a 12 in tray, 1 in cable, 36 in from the edge, 24 in up: 0.59 µT with the set in the middle.
+  // Against the near wall the set is 4.5 in closer, 37.5 in away instead of 42 in: 0.59 x (47.8 / 43.9)² with the heights, about 0.70.
+  const conductors = buildThreePhaseConductors(100, 1, 12 * inch, inch);
+  const point = { x: (6 + 36) * inch, y: 24 * inch };
+  const middle = fieldFromConductorArray(conductors, point).bRms_uT;
+  const wall = fieldFromConductorArray(atNearWall(conductors, 12 * inch, inch), point).bRms_uT;
+  it('the near wall gives a higher field than the middle', () => {
+    assert.ok(Math.abs(middle - 0.59) < 0.01, middle);
+    assert.ok(wall > middle * 1.1 && wall < middle * 1.3, wall);
+  });
+  it('the answer says so, and a pass that depends on it is no clean pass', () => {
+    const answer = more => describeEmf({ bRms_uT: 190, publicLimit: 200, workLimit: 1000, distanceIn: 36, publicFromIn: 30, workFromIn: 0, ...more });
+    assert.equal(answer({ nearWall_uT: 230 }).status, 'warn');
+    assert.match(answer({ nearWall_uT: 230 }).notes[0], /the field is 230 µT, above the public limit/);
+    assert.equal(answer({ nearWall_uT: 191 }).notes[0], '');
+  });
+  it('the drawing has the set where the calculation has it', () => {
+    const value = (number, text = `${number}`) => ({ number, text, num: () => number });
+    const drawn = draw({ current: value(100), sets: value(1), trayWidth: value(12), cable: value(1), distance: value(36), height: value(24) }, { width: 500 });
+    const circles = [];
+    const walk = node => { if (Array.isArray(node)) node.forEach(walk); else if (node?.tag === 'circle' && node.attrs?.class === 'sk-jacket') circles.push(node.attrs.cx); else (node?.children || []).forEach(walk); };
+    walk(drawn.parts);
+    // The tray runs from 24 px over 30% of 432 px at least: its middle is where the middle phase must be.
+    const trayPx = Math.max(432 * 0.3, (432 * 12) / 48);
+    assert.equal(circles.length, 3);
+    assert.ok(Math.abs(circles[1] - (24 + trayPx / 2)) < 0.5, circles.join());
   });
 });

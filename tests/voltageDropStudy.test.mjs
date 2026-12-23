@@ -105,7 +105,7 @@ describe('evaluateCable', () => {
     assert.strictEqual(result.from, 'MCC-A');
     assert.strictEqual(result.to, 'PANEL-B');
     assert.strictEqual(result.conductorSize, '4');
-    assert.strictEqual(result.material, 'CU');
+    assert.strictEqual(result.material, 'Copper');
   });
 
   it('applies feeder limit for feeder circuits', () => {

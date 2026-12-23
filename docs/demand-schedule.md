@@ -31,7 +31,7 @@ For a project, fill in the [Load List](../loadlist.html) with:
 - **Source / Panel** — which panel or switchboard feeds the load (used for per-panel breakdown)
 - **Load Type** — free-text; keyword-matched to an NEC 220 category
 - **kW** — connected power of the load. Every row is one uniquely tagged load, so there is no quantity to multiply by
-- **Power Factor** — used to compute kVA; defaults to 1.0 if not set
+- **Power Factor** — used to compute kVA; 0.90 is taken if it is not set, as in the other studies, and the result says so
 
 Before running NEC mode, select the **Demand Profile** that best matches the project. The profile is a scope boundary: categories that need a dedicated Article 220 method for that occupancy stay at 100% demand and are listed in the review notes.
 

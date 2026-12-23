@@ -9,6 +9,8 @@ export function mountViewSwitch({ host, startQuick }) {
   const buttons = [...(switcher?.querySelectorAll('button[data-show-view]') || [])];
   const show = view => {
     host.hidden = view !== 'quick';
+    // The lines about the saved result, which are drawn later, belong to the project study as well (quick.css).
+    host.closest('main')?.classList.toggle('shows-quick-view', view === 'quick');
     document.querySelectorAll('[data-page-view="project"]').forEach(element => { element.classList.toggle('quick-view-hidden', view === 'quick'); });
     buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.showView === view)));
   };

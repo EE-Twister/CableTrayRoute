@@ -427,14 +427,21 @@ test('generated sample navigation preserves project identity and accessible tabl
   await expect(page.locator('#route-viewer-route-list-count')).toHaveText('14');
 
   await page.goto(server.url(`workflowdashboard.html?e2e=1#${projectHash}`), { waitUntil: 'domcontentloaded' });
+  await page.locator('#dashboard-focus-select').selectOption('routing');
   const routeKpi = page.locator('.dash-kpi-card').filter({ hasText: 'Route results' });
   await expect(routeKpi.locator('.dash-kpi-value')).toHaveText('14');
   await expect(routeKpi.locator('.dash-kpi-helper')).toContainText('match');
 
-  await page.evaluate(() => {
+  // A note is no routing input, so the routes stay current. The end of a cable is one.
+  const changeFirstCable = change => page.evaluate(fields => {
     const cables = window.dataStore.getCables();
-    window.dataStore.setCables(cables.map((cable, index) => index === 0 ? { ...cable, notes: 'Input changed after routing' } : cable));
-  });
+    window.dataStore.setCables(cables.map((cable, index) => index === 0 ? { ...cable, ...fields } : cable));
+  }, change);
+  await changeFirstCable({ notes: 'Checked on site' });
+  await page.goto(server.url('optimalRoute.html?e2e=1'), { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#route-readiness-status')).toContainText('14 saved routes ready');
+  await changeFirstCable({ end_x: 999 });
+  await page.goto(server.url('workflowdashboard.html?e2e=1'), { waitUntil: 'domcontentloaded' });
   await page.goto(server.url('optimalRoute.html?e2e=1'), { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#route-readiness-status')).toContainText('rerun required');
   await expect(page.locator('#results-section')).toBeHidden();
@@ -606,8 +613,8 @@ test('sample project satisfies contract handoffs from equipment through delivera
   await expect(page.locator('#calculate-route-btn')).toBeEnabled();
   await page.locator('#calculate-route-btn').click();
   await expect(page.locator('#progress-label')).toContainText('Complete', { timeout: 30000 });
-  await expect(page.locator('#route-summary-panel')).toContainText(`${cables.cableTags.length} routed`);
-  await expect(page.locator('#route-summary-panel')).toContainText('0 overloads');
+  await expect(page.locator('#route-summary-panel')).toContainText(`All ${cables.cableTags.length} cables have a route`);
+  await expect(page.locator('#route-summary-panel')).toContainText('All routed');
   await expect(page.locator('body')).toHaveClass(/route-review-mode/);
   await expect(page.locator('.optimal-route-sidebar')).toBeHidden();
   await expect(page.locator('#route-mode-toggle')).toHaveText('Edit routing setup');
@@ -616,7 +623,7 @@ test('sample project satisfies contract handoffs from equipment through delivera
   await expect(page.locator('.optimal-route-sidebar')).toBeVisible();
   await page.locator('#calculate-route-btn').click();
   await expect(page.locator('#progress-label')).toContainText('cached');
-  await expect(page.locator('#route-summary-panel')).toContainText(`${cables.cableTags.length} routed`);
+  await expect(page.locator('#route-summary-panel')).toContainText(`All ${cables.cableTags.length} cables have a route`);
 
   const generatedRoutes = await page.evaluate(() => {
     const saved = window.dataStore.getItem('latestRouteResults', null);

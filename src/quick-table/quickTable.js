@@ -50,6 +50,14 @@ export function mountQuickTable({ host, id, name, columns, onChange, example = [
   const messages = host.querySelector('.quick-entry__messages');
   const pasteBox = host.querySelector('.quick-entry__paste');
   const lines = () => [...body.children];
+  let told = [];
+  /** Written only when they differ, because a screen reader reads each new writing aloud. */
+  const writeMessages = () => {
+    const html = told.map(text => `<li>${escapeHtml(text)}</li>`).join('');
+    if (messages.dataset.shown === html) return;
+    messages.dataset.shown = html;
+    messages.innerHTML = html;
+  };
   const cell = (line, key) => line.querySelector(`[data-quick-cell="${key}"]`);
   let next = 0;
 
@@ -65,6 +73,12 @@ export function mountQuickTable({ host, id, name, columns, onChange, example = [
   const readRow = line => Object.fromEntries(columns.map(column => [column.key, String(cell(line, column.key)?.value ?? '').trim()]));
   const rows = () => lines().map((line, index) => ({ line, row: index + 1, values: readRow(line) })).filter(({ values }) => isFilled(values, columns))
     .map(({ row, values }) => ({ row, ...Object.fromEntries(columns.map(column => [column.key, column.kind === 'number' ? readNumber(values[column.key]) : values[column.key]])) }));
+
+  /** After a row is taken out the ones below it move up, so they are named by where they stand. The messages count the same way. */
+  const nameRows = () => lines().forEach((line, index) => {
+    columns.forEach(column => cell(line, column.key).setAttribute('aria-label', `${column.label}, row ${index + 1}`));
+    line.querySelector('[data-quick-do="remove"]').setAttribute('aria-label', `Remove row ${index + 1}`);
+  });
 
   let timer = 0;
   const changed = () => { clearTimeout(timer); timer = setTimeout(() => onChange(rows()), 120); };
@@ -88,6 +102,7 @@ export function mountQuickTable({ host, id, name, columns, onChange, example = [
       const at = lines().indexOf(line);
       line.remove();
       if (!body.children.length) addRow();
+      nameRows();
       (lines()[Math.min(at, lines().length - 1)].querySelector('[data-quick-do="remove"]')).focus();
       now();
     },
@@ -138,10 +153,12 @@ export function mountQuickTable({ host, id, name, columns, onChange, example = [
       if (!field || !text) return;
       field.setAttribute('aria-invalid', 'true');
       field.setAttribute('aria-describedby', `${id}-messages`);
-      messages.insertAdjacentHTML('beforeend', `<li>Row ${row}: ${escapeHtml(text)}</li>`);
+      told.push(`Row ${row}: ${text}`);
+      queueMicrotask(writeMessages);
     },
     clearMessages() {
-      messages.replaceChildren();
+      told = [];
+      queueMicrotask(writeMessages);
       body.querySelectorAll('[aria-invalid]').forEach(field => { field.removeAttribute('aria-invalid'); field.removeAttribute('aria-describedby'); });
     },
   };

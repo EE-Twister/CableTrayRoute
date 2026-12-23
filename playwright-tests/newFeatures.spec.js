@@ -165,7 +165,8 @@ test.describe('Ground Grid Analysis', () => {
     await expect(topPreview.locator('circle.grid-rod')).toHaveCount(5);
 
     const elevationPreview = page.locator('#ground-grid-preview-elevation');
-    await expect(elevationPreview.locator('line.grid-rod')).toHaveCount(1);
+    // One in the section and one in its key.
+    await expect(elevationPreview.locator('line.grid-rod')).toHaveCount(2);
   });
 
   test('has all required input fields', async ({ page }) => {
@@ -207,13 +208,13 @@ test.describe('Ground Grid Analysis', () => {
     await page.click('#ground-grid-form button[type="submit"]');
 
     // Should render a results table
-    const table = page.locator('#results table');
+    const table = page.locator('#results table').first();
     await expect(table).toBeVisible();
   });
 
   test('rebuilds hazard and risk exports after a source input changes', async ({ page }) => {
     await page.click('#ground-grid-form button[type="submit"]');
-    await expect(page.locator('#results table')).toBeVisible();
+    await expect(page.locator('#results table').first()).toBeVisible();
 
     await page.click('#gg-tab-hazard');
     await page.click('#hazard-generate-btn');
@@ -229,7 +230,7 @@ test.describe('Ground Grid Analysis', () => {
 
     await page.click('#gg-tab-ieee80');
     await page.click('#ground-grid-form button[type="submit"]');
-    await expect(page.locator('#results table')).toBeVisible();
+    await expect(page.locator('#results table').first()).toBeVisible();
     await page.click('#gg-tab-hazard');
     await page.click('#hazard-generate-btn');
     expect(await page.locator('#hazard-map-svg rect').count()).toBeGreaterThan(1);

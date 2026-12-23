@@ -41,8 +41,8 @@ export function stackedBarsHtml(rows, { label, max = null, partText = false, leg
     const width = (part.value / scale) * 100;
     return `<span class="stack-part ${tone(part)}" style="width:${width.toFixed(2)}%" title="${escapeText(`${part.name}: ${part.text ?? part.value}`)}">${partText && width > 7 ? `<span>${escapeText(part.text ?? part.name)}</span>` : ''}</span>`;
   }).join('')}${row.limit ? `<span class="stack-row__limit" style="left:${Math.min(100, (row.limit / scale) * 100).toFixed(2)}%" title="${escapeText(row.limitText || `Limit ${row.limit}`)}"></span>` : ''}</span>
-      <span class="stack-row__value">${escapeText(row.valueText)}${row.status ? ` ${statusBadgeHtml(row.status, row.statusText)}` : ''}</span>
-      ${row.note ? `<span class="stack-row__note">${escapeText(row.note)}</span>` : ''}
+      <span class="stack-row__value">${escapeText(row.valueText)}</span>
+      ${row.note || row.status ? `<span class="stack-row__note">${row.status ? `${statusBadgeHtml(row.status, row.statusText)} ` : ''}${escapeText(row.note || '')}</span>` : ''}
     </li>`;
   }).join('');
   const names = legend ? [...shown.map((name, index) => `<li><span class="stack-key stack-part--${index + 1}" aria-hidden="true"></span>${escapeText(name)}</li>`), ...(other ? ['<li><span class="stack-key stack-part--6" aria-hidden="true"></span>Other</li>'] : [])] : [];

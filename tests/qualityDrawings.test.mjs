@@ -203,6 +203,14 @@ describe('inverter', () => {
     const between = model.steps.filter(step => !step.total).reduce((sum, step) => sum + step.value, 0);
     assert.ok(Math.abs(1300 + between - 1000) < 1e-9, 'the steps add up');
     assert.match(checkChart(model), /Inverter 1,000 kVA[^]*Cut off by the inverter/);
+    // 970 kW ends just before the line at 1,000 kVA, which ran through its number.
+    const near = { ...inputs, irradiance_W_m2: 1000, temp_C: 25, Pstc_kW: 1000 };
+    const drawn = [];
+    const walk = node => { if (Array.isArray(node)) node.forEach(walk); else if (node?.tag) { drawn.push(node); (node.children || []).forEach(walk); } };
+    walk(chartNode(arrayModel(near, pvArrayOutput(near)), { width: 640 }));
+    const limitX = drawn.find(node => /ck-limit/.test(node.attrs?.class || '')).attrs.x1;
+    const numbers = drawn.filter(node => node.tag === 'text' && /^970/.test(texts(node)));
+    assert.ok(numbers.length > 0 && numbers.every(node => node.attrs.x > limitX), 'the number stands past the line');
     const night = { ...inputs, irradiance_W_m2: 0 };
     checkChart(arrayModel(night, pvArrayOutput(night)));
   });

@@ -156,6 +156,14 @@ describe('manufacturer catalog normalization', () => {
     });
   });
 
+  it('gives the size of the tray each verified part belongs to, not the length of the part', () => {
+    const catalog = JSON.parse(fs.readFileSync('data/manufacturer_catalog.json', 'utf8'));
+    // From the parts' own names: 4 in high x 12 in wide x 10 ft, a 4 in channel 1.75 in high, and two parts for 12 in tray.
+    const sizes = Object.fromEntries(catalog.products.filter(product => product.evidenceStatus === CATALOG_EVIDENCE_STATUS.sourceVerified)
+      .map(product => [product.id, [product.dimensions.widthIn, product.dimensions.depthIn]]));
+    assert.deepEqual(sizes, { 'KRB4ASB-12-120': [12, 4], 'ACC-04-45HB12': [4, 1.75], 'KRA-SDO-12': [12, undefined], 'KR4A-END-12': [12, 4] });
+  });
+
   it('requires traceable source evidence before accepting source-verified status', () => {
     const incomplete = validateCatalogProduct({
       id: 'SOURCE-1', manufacturer: 'Example', catalogNumber: 'SOURCE-1', category: 'tray',

@@ -27,7 +27,7 @@ const home = () => collectHomepageSummary({
 const done = key => dashboard().find(step => step.key === key).complete;
 
 it('reads the project for Home and the Dashboard in one place', async () => {
-  for (const file of ['homeWorkflowDiagnostics.js', 'workflowDashboard.js']) {
+  for (const file of ['homeDiagnostics.js', 'workflowDashboard.js']) {
     assert.match(await readFile(new URL(`../src/${file}`, import.meta.url), 'utf8'), /buildWorkflowCoreDiagnostics\(readWorkflowProject\(\)\)/, file);
   }
   assert.deepEqual(Object.keys(readWorkflowProject().studyAssessments).sort(), ['loadFlow', 'shortCircuit']);

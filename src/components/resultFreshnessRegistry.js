@@ -14,7 +14,7 @@ const page = (run, more = {}) => [{ regions: ['results'], run, ...more }];
 
 const RESULT_SCOPES = Object.freeze({
   // Studies with one form and one result.
-  'battery.html': form('battery-form'),
+  'battery.html': form('battery-form', { companions: ['battery-racks'] }),
   'capacitorbank.html': form('cap-bank-form'),
   'dcshortcircuit.html': form('dc-sc-form'),
   'derinterconnect.html': form('der-study-form', { regions: ['study-results'] }),

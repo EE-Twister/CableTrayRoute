@@ -77,6 +77,9 @@ export function deriveRodLayout({ hasRods, nx, ny, spacingX, spacingY, rodSpacin
   };
 }
 
+/** The most conductors each way. The drawing gives each one a line, and a mistyped number would hang the page. */
+export const MOST_CONDUCTORS = 200;
+
 export function normalizePreviewGeometry({
   gridLxInput,
   gridLyInput,
@@ -95,8 +98,8 @@ export function normalizePreviewGeometry({
   const burialDepth = Number.isFinite(burialDepthInput) && burialDepthInput > 0 ? burialDepthInput : 1;
   const hs = Number.isFinite(hsInput) && hsInput > 0 ? hsInput : 0;
   const conductorDiameter = Number.isFinite(conductorInput) && conductorInput > 0 ? conductorInput : 0;
-  const nx = Math.max(2, Number.isFinite(nxInput) ? nxInput : 2);
-  const ny = Math.max(2, Number.isFinite(nyInput) ? nyInput : 2);
+  const nx = Math.min(MOST_CONDUCTORS, Math.max(2, Number.isFinite(nxInput) ? nxInput : 2));
+  const ny = Math.min(MOST_CONDUCTORS, Math.max(2, Number.isFinite(nyInput) ? nyInput : 2));
   const spacingX = ny > 1 ? gridLx / (ny - 1) : 0;
   const spacingY = nx > 1 ? gridLy / (nx - 1) : 0;
   const rodLength = hasRods && Number.isFinite(rodLengthInput) && rodLengthInput > 0 ? rodLengthInput : 0;

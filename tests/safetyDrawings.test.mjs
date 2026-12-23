@@ -52,8 +52,8 @@ it('draws the light on the floor and along the path', () => {
 it('draws the scale of the ground grid map, and red only from the limit on', () => {
   for (const [Em, Etouch, Es, Estep] of [[900, 700, 300, 2300], [1, 700, 2, 2300], [99999, 150, 88888, 500], [600, 700, 2299, 2300]]) {
     for (const chosen of ['governing', 'touch', 'step']) {
-      const node = voltageScaleNode(shownCheck({ Em, Etouch, Es, Estep }, chosen), { x: 10, y: 14 });
-      assert.deepEqual(findLayoutProblems({ tag: 'svg', attrs: { viewBox: '0 0 220 130' }, children: [node] }), [], `${chosen}: ${Em} of ${Etouch}`);
+      const node = voltageScaleNode(shownCheck({ Em, Etouch, Es, Estep }, chosen), { x: 10, y: 14, width: 492 });
+      assert.deepEqual(findLayoutProblems({ tag: 'svg', attrs: { viewBox: '0 0 520 110' }, children: [node] }), [], `${chosen}: ${Em} of ${Etouch}`);
     }
   }
   assert.equal(shownCheck({ Em: 600, Etouch: 700, Es: 2299, Estep: 2300 }).kind, 'step', 'the one closer to its limit');

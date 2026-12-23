@@ -20,7 +20,6 @@ import {
 } from '../src/one-line/rightRailPropertiesModel.mjs';
 import { createRightRailPropertiesView } from '../src/one-line/rightRailPropertiesView.mjs';
 
-const vocabulary = { ready: 'Ready', missingInputs: 'Missing inputs' };
 
 function readinessDeps(overrides = {}) {
   return {
@@ -76,12 +75,14 @@ describe('One-Line right rail properties model', () => {
 
   it('scores an empty diagram and picks the headline copy', () => {
     assert.equal(computeOneLineReadiness([], readinessDeps()).score, 57);
-    assert.deepEqual(readinessHeadline(100, vocabulary, null), { title: 'Ready', summary: 'Ready: one-line handoff is complete.' });
-    assert.deepEqual(readinessHeadline(50, vocabulary, undefined), {
-      title: 'Missing inputs',
-      summary: 'Missing inputs: complete diagram links and validation before handoff.'
+    const done = { label: 'Source present', ok: true };
+    assert.deepEqual(readinessHeadline([done], null), { title: 'Ready', summary: 'Ready: one-line handoff is complete.' });
+    // "Missing inputs 57%" read as 57% missing, and the text below it said the drawn diagram was empty.
+    assert.deepEqual(readinessHeadline([done, { label: 'Schedule links complete', ok: false, count: 7 }], { messages: { ready: 'Ready: contract copy' } }), {
+      title: '1 of 2 checks done',
+      summary: 'Still open: schedule links complete.'
     });
-    assert.equal(readinessHeadline(50, vocabulary, { messages: { missingInputs: 'Contract copy' } }).summary, 'Contract copy');
+    assert.equal(readinessHeadline([done], { messages: { ready: 'Ready: contract copy' } }).summary, 'Ready: contract copy');
   });
 
   it('builds handoff links with encoded tags', () => {
@@ -168,7 +169,6 @@ function createView({ state, connectionContext = null, readiness = { score: 100,
     documentRef,
     getState: () => state,
     getReadiness: () => readiness,
-    readinessVocabulary: vocabulary,
     readinessCopy: null,
     getConnectionContext: () => connectionContext,
     buildConnectionProtection: () => null,

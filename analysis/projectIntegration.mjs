@@ -7,9 +7,11 @@ import { KW_PER_HP, enteredCableCurrent, enteredPowerFactor, loadCurrent, loadPo
 import { firstVoltage, readSystemVoltage } from './systemVoltage.mjs';
 import { savedFaultAt } from './savedStudyValues.mjs';
 import { cableRacewayPlaces } from './racewayAssignments.mjs';
-import { powerCablesTogether } from './cableGroupCount.mjs';
+import { isPowerCable, powerCablesTogether } from './cableGroupCount.mjs';
 import { cableFrom, cableRunCount } from './cableScheduleFields.mjs';
+import { motorStartStep } from './motorStartStep.mjs';
 import { siteValue } from './siteData.mjs';
+import { isLeftOut, startingPeak, startingPeakWords } from './startingPeak.mjs';
 import { drawnFrequencyHz } from './systemFrequency.mjs';
 
 const PROJECT_META_DEFAULTS = Object.freeze({
@@ -150,6 +152,7 @@ export function largestProjectMotor(equipment = [], loads = []) {
       return {
         id: text(item.id || item.ref || item.tag, `motor-${index + 1}`),
         label: text(item.description || item.label || item.tag || item.ref, `Motor ${index + 1}`),
+        tag: text(item.tag || item.ref),
         hp: explicitHp || Number(inferredHp.toFixed(1)),
         powerFactor: unitFactor(item.powerFactor || item.pf, 0.85),
         efficiency
@@ -158,14 +161,6 @@ export function largestProjectMotor(equipment = [], loads = []) {
     .filter(item => item.hp > 0)
     .sort((a, b) => b.hp - a.hp);
   return candidates[0] || null;
-}
-
-function topLevelNumber(source, keys) {
-  for (const key of keys) {
-    const value = finite(source?.[key], Number.NaN);
-    if (Number.isFinite(value) && value > 0) return value;
-  }
-  return null;
 }
 
 function studyIsEligible(studyAssessments, studyKey, allowUnassessedStudies = false) {
@@ -183,6 +178,14 @@ function servedLoads(loads, ids) {
   return { rows, served, sourceLabel: served.length === rows.length ? `Load List (${rows.length} loads)` : `Load List (${served.length} of ${rows.length} loads)` };
 }
 
+/** The Load List rows behind the served loads, with their horsepower. */
+function servedLoadRows(loads, { rows, served }) {
+  const all = Array.isArray(loads) ? loads : [];
+  if (served.length === rows.length) return all;
+  const ids = new Set(served.map(load => load.id));
+  return all.filter(load => { const id = text(load?.id || load?.ref || load?.tag); return !id || ids.has(id); });
+}
+
 /** The motor of the Motor Start study is one of these loads, or nothing says which one it is. */
 function servesMotor(motor, { rows, served }) {
   const keys = [motor?.id, motor?.label].map(value => text(value).toLowerCase()).filter(Boolean);
@@ -196,12 +199,13 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
   const averageLoadKw = linkedLoads.reduce((sum, load) => sum + load.kw * load.demandFactor, 0);
   const motorStart = studyIsEligible(studyAssessments, 'motorStart', allowUnassessedStudies)
     && studies && typeof studies === 'object' ? studies.motorStart || {} : {};
-  const peakFromStudy = servesMotor(motorStart.controllingMotor, choice)
-    ? topLevelNumber(motorStart, ['peakLoadKw', 'startingKw', 'maximumKw', 'peakKw']) : 0;
+  const start = startingPeak(motorStart, linkedLoads, motor => servesMotor(motor, choice), largestProjectMotor([], servedLoadRows(loads, choice)));
+  const peakFromStudy = start && start.peakKw > averageLoadKw ? start.peakKw : 0;
   const sizingDefaults = designBasis?.sizingDefaults || {};
   const meta = normalizeProjectMeta(projectMeta);
   const rawMeta = projectMeta && typeof projectMeta === 'object' ? projectMeta : {};
-  const rawAmbient = rawMeta.batteryAmbientTempC ?? rawMeta.minAmbientTempC;
+  // The room the battery stands in. The site's lowest ambient is outdoor air: a heated room is warmer, and -10 °C would size a far larger bank.
+  const rawAmbient = rawMeta.batteryAmbientTempC;
   const hasAmbient = rawAmbient !== undefined && rawAmbient !== null && String(rawAmbient).trim() !== '';
   const hasRuntime = rawMeta.batteryRuntimeHours !== undefined
     && rawMeta.batteryRuntimeHours !== null
@@ -223,12 +227,13 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
   };
   return {
     inputs,
+    startingPeak: peakFromStudy ? start : null,
     bindings: {
       systemLabel: { sourcePath: meta.site ? 'projectMeta.site' : 'projectMeta.name', sourceLabel: 'Project metadata' },
       averageLoadKw: { sourcePath: 'loads', sourceLabel: choice.sourceLabel },
-      peakLoadKw: { sourcePath: peakFromStudy ? 'studyResults.motorStart' : 'loads', sourceLabel: peakFromStudy ? 'Motor Starting' : choice.sourceLabel },
+      peakLoadKw: { sourcePath: peakFromStudy ? 'studyResults.motorStart' : 'loads', sourceLabel: peakFromStudy ? 'Motor Starting' : choice.sourceLabel, ...(peakFromStudy ? { detail: startingPeakWords(start) } : {}) },
       runtimeHours: { sourcePath: 'projectMeta.batteryRuntimeHours', sourceLabel: 'Project metadata' },
-      ambientTempC: { sourcePath: 'siteData.ambientMinC', sourceLabel: 'Lowest ambient, site data' },
+      ambientTempC: { sourcePath: 'projectMeta.batteryAmbientTempC', sourceLabel: 'Project details' },
       upsPowerFactor: { sourcePath: 'designBasis.sizingDefaults.defaultPowerFactor', sourceLabel: 'Design Basis' }
     },
     missing: linkedLoads.length ? [] : [choice.rows.length ? 'No load is ticked. Tick the loads this UPS feeds.' : 'Add at least one load with a kW, kVA, watts, or horsepower value.']
@@ -238,9 +243,8 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
 export function buildGeneratorProjectInputs({ loads = [], equipment = [], studies = {}, studyAssessments = {}, projectMeta = {}, allowUnassessedStudies = false, servedLoadIds = null } = {}) {
   const choice = servedLoads(loads, servedLoadIds);
   const linkedLoads = choice.served;
-  const servedIds = new Set(linkedLoads.map(load => load.id));
   // A motor that the generator doesn't feed can't set its size.
-  const servedRows = choice.served.length === choice.rows.length ? loads : loads.filter(load => { const id = text(load?.id || load?.ref || load?.tag); return !id || servedIds.has(id); });
+  const servedRows = servedLoadRows(loads, choice);
   const servedEquipment = choice.served.length === choice.rows.length ? equipment
     : (Array.isArray(equipment) ? equipment : []).filter(item => linkedLoads.some(load => [item.id, item.ref, item.tag].filter(Boolean).some(key => [load.equipmentId, load.tag, load.id].includes(String(key)))));
   const motorStart = studyIsEligible(studyAssessments, 'motorStart', allowUnassessedStudies) && studies && typeof studies === 'object' ? studies.motorStart || {} : {};
@@ -252,7 +256,9 @@ export function buildGeneratorProjectInputs({ loads = [], equipment = [], studie
     efficiency: unitFactor(motorStart.controllingMotor.efficiency, 0.92),
     fromMotorStart: true,
   } : null;
-  const motor = studiedMotor || largestProjectMotor(servedEquipment, servedRows);
+  // A motor that the study left out can still be the one that sets the size.
+  const largest = largestProjectMotor(servedEquipment, servedRows);
+  const motor = studiedMotor && !isLeftOut(motorStart, largest) ? studiedMotor : largest;
   const meta = normalizeProjectMeta(projectMeta);
   return {
     inputs: {
@@ -302,7 +308,7 @@ export function getStudyStaleness(result, currentSnapshot) {
   const after = currentSnapshot?.sourceSnapshot?.inputs || {};
   const changedFields = [...new Set([...Object.keys(before), ...Object.keys(after)])]
     .filter(key => stableSerialize(before[key]) !== stableSerialize(after[key]));
-  return { status: 'stale', stale: true, changedFields };
+  return { status: 'stale', stale: true, changedFields, before, after, known: Boolean(previous.sourceSnapshot?.inputs) };
 }
 
 function identityToken(value) {
@@ -579,28 +585,35 @@ export function buildProjectScopeOptions({ equipment = [], loads = [], cables = 
   return options.sort((a, b) => (b.powerKw || 0) - (a.powerKw || 0) || a.label.localeCompare(b.label));
 }
 
+/** Whether a cable ends at a load: by the equipment both are linked to, or by the load's tag. */
+const feedsLoad = (cable, load) => Boolean(load.equipmentId && cable.targetEquipmentId === load.equipmentId)
+  || [cable.to, cable.to_tag, cable.target].some(value => text(value) && text(value).toLowerCase() === text(load.tag || load.ref || load.id).toLowerCase());
+
 export function resolveProjectScope(scopeValue, { equipment = [], loads = [], cables = [], studies = {}, studyAssessments = {}, allowUnassessedStudies = false } = {}) {
   const normalized = normalizeProjectEntities({ equipment, loads, cables });
   const [kind, id] = String(scopeValue || '').split(':');
   let load = null;
   let cable = null;
   let item = null;
+  // A motor's power cable, not the control cable that ends at it too.
+  const cableTo = matches => {
+    const found = normalized.cables.filter(matches);
+    return found.find(isPowerCable) || found[0] || null;
+  };
   if (kind === 'load') load = normalized.loads.find(record => record.id === id) || null;
   if (kind === 'circuit') cable = normalized.cables.find(record => record.id === id) || null;
   if (kind === 'equipment') item = normalized.equipment.find(record => record.id === id) || null;
   if (load) {
     item = normalized.equipment.find(record => record.id === load.equipmentId) || null;
-    cable = normalized.cables.find(record => (
-      record.targetEquipmentId === load.equipmentId
-      || [record.to, record.to_tag, record.target].some(value => text(value).toLowerCase() === text(load.tag || load.ref || load.id).toLowerCase())
-    )) || null;
-  }
-  if (cable) {
-    item = normalized.equipment.find(record => record.id === cable.targetEquipmentId) || item;
-    load = normalized.loads.find(record => record.equipmentId === cable.targetEquipmentId) || load;
+    cable = cableTo(record => feedsLoad(record, load));
+  } else if (cable) {
+    item = normalized.equipment.find(record => record.id === cable.targetEquipmentId) || null;
+    // By its link first, then by the tag at the cable's end. Neither says anything when it is blank.
+    load = normalized.loads.find(record => record.equipmentId && record.equipmentId === cable.targetEquipmentId)
+      || normalized.loads.find(record => feedsLoad(cable, record)) || null;
   }
   if (item && !load) load = normalized.loads.find(record => record.equipmentId === item.id) || null;
-  if (item && !cable) cable = normalized.cables.find(record => record.targetEquipmentId === item.id) || null;
+  if (item && !cable) cable = cableTo(record => record.targetEquipmentId === item.id);
   const loadRow = load ? projectLoadRows([load])[0] : null;
   // The record that was picked decides its own voltage; the others only fill in.
   const own = { circuit: 'Cable Schedule', load: 'Load List', equipment: 'Equipment List' }[kind];
@@ -652,6 +665,7 @@ export function resolveProjectScope(scopeValue, { equipment = [], loads = [], ca
 export function buildBusDuctProjectInputs(scope, projectMeta = {}) {
   const meta = normalizeProjectMeta(projectMeta);
   const faultCurrentLinked = Number.isFinite(scope.faultCurrentKA) && scope.faultCurrentKA > 0;
+  const from = { load: 'Load List', circuit: 'Cable Schedule', equipment: 'Equipment List' }[String(scope.scopeValue || '').split(':')[0]] || 'Selected project scope';
   return {
     inputs: {
       label: scope.label,
@@ -665,9 +679,9 @@ export function buildBusDuctProjectInputs(scope, projectMeta = {}) {
       faultCurrentKA: scope.faultCurrentKA,
     },
     bindings: {
-      label: { sourcePath: scope.scopeValue, sourceLabel: 'Selected project scope' },
-      phases: { sourcePath: `${scope.scopeValue}.phases`, sourceLabel: 'Selected project scope' },
-      systemVoltageV: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: scope.sources?.voltage || 'Selected project scope', detail: scope.voltageV ? '' : `${scope.label} has no voltage. Enter it there or type it here.` },
+      label: { sourcePath: scope.scopeValue, sourceLabel: from },
+      phases: { sourcePath: `${scope.scopeValue}.phases`, sourceLabel: from },
+      systemVoltageV: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: scope.sources?.voltage || from, detail: scope.voltageV ? '' : `${scope.label} has no voltage. Enter it there or type it here.` },
       currentA: { sourcePath: `${scope.scopeValue}.load`, sourceLabel: scope.sources?.current || 'Load List', detail: scope.currentA ? '' : `${scope.label} has no current, or no power and voltage to work it out from.` },
       lengthFt: { sourcePath: `${scope.scopeValue}.length`, sourceLabel: 'Cable Schedule', detail: scope.lengthFt ? '' : `${scope.label} has no cable with a length. Type the length of the busway.` },
       powerFactor: { sourcePath: `${scope.scopeValue}.powerFactor`, sourceLabel: scope.sources?.powerFactor || 'Load List', detail: scope.sources?.powerFactor ? '' : `${scope.label} has no power factor.` },
@@ -715,8 +729,12 @@ export function buildVoltageFlickerProjectInputs(project = {}) {
   ].filter(Boolean).join(' ')));
   const selected = disturbanceScopes.length ? disturbanceScopes : scopes;
   // The study has one point. It is where a single load dips the voltage most, not where the first load happens to be.
-  const rated = selected.map(scope => ({ scope, strength: supplyStrength(scope) }));
-  const dip = ({ scope, strength }) => (strength.kva ? scope.loadKw / strength.kva : -1);
+  // A motor steps with its starting power, about six times the running one at a much lower power factor.
+  const isMotor = scope => /motor/i.test([scope.load?.loadType, scope.load?.description, scope.equipment?.category, scope.equipment?.subCategory].filter(Boolean).join(' '));
+  const stepOf = scope => (isMotor(scope) ? motorStartStep(scope) : { kw: scope.loadKw, powerFactor: null, kva: scope.loadKw / (scope.powerFactor || 0.9), how: '' });
+  const rated = selected.map(scope => ({ scope, step: stepOf(scope), strength: supplyStrength(scope) }));
+  const typical = rated.filter(({ step }) => step.how === 'typical').length;
+  const dip = ({ step, strength }) => (strength.kva ? step.kva / strength.kva : -1);
   const chosen = rated.length ? rated.reduce((worst, item) => (dip(item) > dip(worst) ? item : worst)) : null;
   const primary = chosen?.scope ?? null;
   const fault = primary?.fault || savedFaultAt(project.studies, [], { assessments: project.studyAssessments, allowUnassessed: project.allowUnassessedStudies });
@@ -730,13 +748,15 @@ export function buildVoltageFlickerProjectInputs(project = {}) {
       nominalVoltageKv: primary?.voltageV > 0 ? primary.voltageV / 1000 : null,
       systemKva: systemKva ? Number(systemKva.toFixed(1)) : null,
       xrRatio: xrRatio ? Number(xrRatio.toFixed(2)) : null,
-      loadSteps: selected.map(scope => ({
+      loadSteps: rated.map(({ scope, step }) => ({
         label: scope.label,
-        loadKw: scope.loadKw,
+        loadKw: step.kw,
+        ...(step.powerFactor ? { powerFactor: step.powerFactor } : {}),
         repetitionsPerHour: Math.max(0.001, finite(scope.load?.repetitionsPerHour || scope.load?.startsPerHour, 10)),
-        type: /motor/i.test(scope.load?.loadType || '') ? 'Motor Start' : 'Other',
+        type: isMotor(scope) && step.how !== 'drive' ? 'Motor Start' : 'Other',
       })).filter(step => step.loadKw > 0),
     },
+    stepNote: !typical ? '' : `${typical === 1 ? 'One motor has' : `${typical} motors have`} no locked-rotor current in the Equipment List. ${typical === 1 ? 'Its start is' : 'Their starts are'} taken across the line, at six times the running kVA and a power factor of 0.3.`,
     bindings: {
       systemKva: { sourcePath: `studyResults.${studyKey}`, sourceLabel: fault.studyName || 'Short Circuit' },
       xrRatio: { sourcePath: `studyResults.${studyKey}.asymXR`, sourceLabel: fault.studyName || 'Short Circuit' },

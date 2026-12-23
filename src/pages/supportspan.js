@@ -8,7 +8,7 @@ import { mountSiteDataStrip } from '../components/siteDataStrip.js';
 import { createInputSketch } from '../components/inputSketch.mjs';
 import { createValueSourceTag } from '../components/valueSourceTag.js';
 import { missingValue, projectValue } from '../../analysis/valueRecord.mjs';
-import { studyAnswerHtml, trayBarsHtml } from '../structural/answerHtml.mjs';
+import { numbersHtml, redraw, studyAnswerHtml, trayBarsHtml } from '../structural/answerHtml.mjs';
 import { failBeside, firstProblem } from '../structural/pageMessages.mjs';
 import { followUnits } from '../structural/sketchFields.mjs';
 import { spanSketch } from '../structural/structuralSketches.mjs';
@@ -216,21 +216,18 @@ document.addEventListener('DOMContentLoaded', () => {
   recalculateOnInput({ regions: ['results'], run: ['calcBtn'], recalculate: calculate });
 
   function renderManualResult(result, actualLoad, loadClass) {
-    const statusClass = result.status === 'OK' ? 'result-ok' : 'result-fail';
     const utilPct = (result.utilizationRatio * 100).toFixed(1);
 
-    resultsDiv.innerHTML = `
+    redraw(resultsDiv, `
       ${studyAnswerHtml('supportSpan', result)}
-      <div class="result-card ${statusClass}">
-        <h2>Result — Class ${loadClass}</h2>
-        <table class="result-table" aria-label="Span calculation results">
+      ${numbersHtml(`<table class="result-table" aria-label="Span calculation results">
           <tbody>
-            <tr><th scope="row">Status</th>
-                <td class="status-badge ${statusClass}">${result.status}</td></tr>
+            <tr><th scope="row">Load against class ${loadClass}</th>
+                <td>${result.status === 'OK' ? 'Within the rating' : 'More than the rating'}</td></tr>
             <tr><th scope="row">Max Support Span</th>
                 <td><strong>${result.maxSpan} ft</strong> <span data-units-only="imperial">(${(result.maxSpan * 0.3048).toFixed(2)} m)</span></td></tr>
             <tr><th scope="row">Actual Cable Load</th>
-                <td>${(actualLoad - (result.inputs.otherLoad_lbs_ft || 0)).toFixed(3)} lbs/ft</td></tr>
+                <td>${(actualLoad - (result.inputs.otherLoad_lbs_ft || 0)).toFixed(1)} lbs/ft</td></tr>
             ${result.inputs.otherLoad_lbs_ft ? `<tr><th scope="row">Snow, ice or other load</th>
                 <td>${Number(result.inputs.otherLoad_lbs_ft.toFixed(2))} lbs/ft</td></tr>` : ''}
             <tr><th scope="row">Rated Load (Class ${loadClass})</th>
@@ -238,8 +235,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr><th scope="row">Load Utilization</th>
                 <td>${utilPct}%</td></tr>
           </tbody>
-        </table>
-        <div class="result-recommendation">${result.recommendation}</div>
+        </table>`)}
         <details class="method-note" data-units-skip>
           <summary>How this was calculated</summary>
           <p data-units-only="metric">Worked in US units, as the class is defined.</p>
@@ -253,8 +249,7 @@ document.addEventListener('DOMContentLoaded', () => {
          = ${result.maxSpan} ft</pre>
           <p>The rated load is cable load only, so the tray's own weight is not
           added here. Add it when you size the supports.</p>
-        </details>
-      </div>`;
+        </details>`);
   }
 
   // ---- Schedule mode ----

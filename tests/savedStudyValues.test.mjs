@@ -89,15 +89,15 @@ it('gives Voltage Drop the feeder currents of Load Flow', () => {
   assert.equal(reason, '');
   const without = runVoltageDropStudy(store.getCables(), { loads: store.getLoads(), loadFlow: null });
   const study = runVoltageDropStudy(store.getCables(), { loads: store.getLoads(), loadFlow: result });
-  assert.equal(without.summary.evaluated, 7);
-  assert.equal(study.summary.evaluated, 9);
+  assert.equal(without.summary.evaluated, 14);
+  assert.equal(study.summary.evaluated, 14);
   const feeder = study.results.find(row => row.tag === 'CBL-SWBD-MCC-101');
   assert.equal(feeder.inputSource.current, 'Load Flow');
   // The two pumps draw 18.6 / 0.92 + 37.3 / 0.94 = 59.90 kW and the cables lose 0.4 kW. It was 55.9 kW and
   // 77.6 A while the shaft output was taken as the input: 77.6 x 59.90 / 55.9 = 83.2 A.
   near(feeder.currentA, 83.2, 0.1, 'MCC-101 feeder');
-  // 0.54% in the feeder to MCC-102, which was 0.49%, and 1.71% in the 120 V control cable to the fan.
-  near(study.summary.maxCombinedDropPct, 2.25, 0.02, 'worst path from source to load');
+  // 0.54% in the feeder to MCC-102 and 0.82% in the cable of the compressor.
+  near(study.results.find(row => row.tag === 'CBL-MCC2-CMP-101').combinedDropPct, 1.36, 0.01, 'worst path from source to load');
 });
 
 it('withholds every value once the source study is out of date, blocked or of another location', async () => {

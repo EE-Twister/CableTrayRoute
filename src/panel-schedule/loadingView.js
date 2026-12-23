@@ -22,7 +22,13 @@ export function phaseMeterHtml({ phases, rating, system }) {
 /** @returns the loading, for the caller's own lines */
 export function renderPanelLoading({ host, meter, panel, panelId, loads, name, onPlace }) {
   const loading = panelLoading(panel, panelId, loads);
-  if (host) renderAnswer(host, buildAnswer(describePanel(loading, name)), { onAction: action => { if (action === "place") onPlace(); } });
+  if (host) renderAnswer(host, buildAnswer(describePanel(loading, name)), { onAction: action => {
+    if (action === "place") onPlace();
+    if (action !== "rating") return;
+    const field = document.querySelector(`[data-breaker-rating="${loading.unrated[0]?.circuits[0]}"]`);
+    field?.scrollIntoView?.({ block: "center" });
+    field?.focus();
+  } });
   if (meter) meter.insertAdjacentHTML("beforeend", phaseMeterHtml(loading));
   return loading;
 }

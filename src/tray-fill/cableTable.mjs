@@ -65,11 +65,11 @@ export function mountCableTable({ table, sizes, onChange }) {
       <td><select data-field="cableType" aria-label="Cable type">${option('', 'Not known')}${CABLE_TYPES.map(name => option(name)).join('')}</select></td>
       <td>${number('count', 'min="1" step="1"', 'Conductors')}</td>
       <td><input type="text" data-field="size" list="sizeList" placeholder="#1 AWG" aria-label="Conductor size"></td>
-      <td>${number('rating', 'min="0" step="1"', 'Cable rating in volts')}</td>
-      <td>${number('voltage', 'min="0" step="1"', 'Operating voltage in volts')}</td>
-      <td>${number('od', 'min="0" step="0.01"', 'Outside diameter')}<span class="field-hint" data-check="od" hidden>Check: the size changed</span>
+      <td>${number('rating', 'min="0" step="any"', 'Cable rating in volts')}</td>
+      <td>${number('voltage', 'min="0" step="any"', 'Operating voltage in volts')}</td>
+      <td>${number('od', 'min="0" step="any"', 'Outside diameter')}<span class="field-hint" data-check="od" hidden>Check: the size changed</span>
         <select class="cable-default" data-units-skip aria-label="Take a cable from the list">${option('', 'From the list')}${sizes.map(size => option(size.label)).join('')}</select></td>
-      <td>${number('weight', 'min="0" step="0.01"', 'Weight')}<span class="field-hint" data-check="weight" hidden>Check: the size changed</span></td>
+      <td>${number('weight', 'min="0" step="any"', 'Weight')}<span class="field-hint" data-check="weight" hidden>Check: the size changed</span></td>
       <td>${number('zone', 'min="1" step="1"', 'Compartment')}</td>
       <td>${number('circuitGroup', 'min="1" step="1"', 'Circuit group')}</td>
       <td><button type="button" class="duplicateBtn row-icon-btn" aria-label="Duplicate cable row ${index + 1}" title="Duplicate cable row">${icon('copy')}</button></td>

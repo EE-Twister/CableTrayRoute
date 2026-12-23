@@ -79,7 +79,7 @@ export function demandBySource(loads, { equipment = [], panels = [] } = {}) {
   loads.forEach(load => {
     const source = String(load?.source ?? '').trim() || 'No source';
     const entry = sources.get(key(source)) || { source, total: 0, count: 0, types: new Map(), noPower: 0, capacity: null };
-    const power = loadPower({ ...load, kva: '' }, { defaultPowerFactor: 1 });
+    const power = loadPower({ ...load, kva: '' });
     const kva = power.demandKw / power.usedPowerFactor;
     entry.count += 1;
     if (kva > 0) {
@@ -114,12 +114,20 @@ export function describeLoadList(loads, sources, unknown) {
   const over = sources.filter(entry => entry.capacity && entry.total > entry.capacity);
   const limited = sources.filter(entry => entry.capacity).sort((a, b) => b.total / Number(b.capacity) - a.total / Number(a.capacity));
   const missed = loads.filter(load => !(loadPower(load).inputKw > 0)).map(load => ({ label: String(load?.tag || load?.description || 'A load without a tag'), reason: 'no kW' }));
+  // Only a source with a rating is checked against anything. The rest is a sum.
+  const unrated = sources.filter(entry => !entry.capacity && entry.total > 0);
+  const powered = `${missed.length ? `${counted} of ${countOf(loads.length, 'loads')} have a kW.` : `All ${countOf(loads.length, 'loads')} have a kW.`}`;
   return {
+    ...(limited.length ? {} : { status: /** @type {'info'} */ ('info'), label: 'For information' }),
     headline: `The loads need ${withUnit(total, 'kVA', 1)} on demand.${sources.length > 1 ? ` ${heavy.source} carries the most, ${tidyNumber((heavy.total / total) * 100, 0)}%, mostly ${main[0].toLowerCase()}.` : ''}`,
     measures: limited.slice(0, 4).map(entry => ({ label: entry.source, value: entry.total, unit: 'kVA', digits: 1, max: entry.capacity, limitName: 'rating' })),
     ...(over.length ? { worst: { item: over[0].source, text: `${withUnit(over[0].total, 'kVA', 1)} on a rating of ${withUnit(over[0].capacity, 'kVA', 1)}` } } : {}),
-    coverage: { done: counted, total: loads.length, unit: 'loads', missed },
-    meaning: `Demand counts each load factor and demand factor, with 125% for motors where that is entered.${limited.length ? ` ${countOf(limited.length, 'sources')} ${limited.length === 1 ? 'has' : 'have'} a rating to compare with.` : ' No source has a rating to compare with.'}`,
+    coverage: {
+      done: limited.length ? limited.length : counted, total: limited.length ? limited.length + unrated.length : loads.length, unit: limited.length ? 'sources' : 'loads',
+      text: limited.length ? `${limited.length} of ${countOf(limited.length + unrated.length, 'sources')} ${limited.length === 1 ? 'has' : 'have'} a rating to compare with. ${powered}` : powered,
+      missed: [...missed, ...(limited.length ? unrated.map(entry => ({ label: entry.source, reason: 'no main or bus rating', href: 'equipmentlist.html' })) : [])],
+    },
+    meaning: `Demand counts each load factor and demand factor, with 125% for motors where that is entered.${limited.length ? '' : ' No source has a rating to compare with, so nothing here is a pass or a fail.'}`,
     next: [...(unknown.length ? [{ label: `Look at ${countOf(unknown.length, 'sources')} not found in the project`, action: 'unknown' }] : []), { label: 'Open the Demand Schedule', href: 'demandschedule.html' }],
   };
 }

@@ -36,9 +36,10 @@ const DEFAULT_OPTS = {
 /**
  * Collect the branches to take out, one at a time, from the load-flow model.
  * @param {object} model - load-flow model with .branches array
+ * @param {{ endCables: number }} [leftOut] counts the cables that end at one load
  * @returns {Array<{id:string, name:string, type:string}>}
  */
-function collectBranches(model) {
+function collectBranches(model, leftOut = { endCables: 0 }) {
   const branches = [];
   const supplies = bus => String(bus.busType || bus.type || '').toLowerCase() === 'slack' || Boolean(bus.generation);
   const terminals = new Set((model.buses || []).filter(bus => bus?.terminalOf && !supplies(bus)).map(bus => bus.id));
@@ -47,7 +48,7 @@ function collectBranches(model) {
       if (!b || !b.id) continue;
       // Losing the cable that ends at one load takes that load off and says nothing of the network. The cable of a
       // utility or generator stays in: without it the rest has to carry the load, or goes dark.
-      if (b.type === 'cable' && (terminals.has(b.from) || terminals.has(b.to))) continue;
+      if (b.type === 'cable' && (terminals.has(b.from) || terminals.has(b.to))) { leftOut.endCables += 1; continue; }
       branches.push({ id: b.id, name: b.name || b.label || b.id, type: b.type || 'branch' });
     }
   }
@@ -311,7 +312,8 @@ export function runContingency(inputModel = null, userOpts = {}) {
   const deadInBase = new Set((baseResult.buses || []).filter(isUnsolvedBus).map(bus => bus.id));
 
   // Enumerate all removable branches
-  const branches = collectBranches(baseModel);
+  const leftOut = { endCables: 0 };
+  const branches = collectBranches(baseModel, leftOut);
 
   // Identify generator buses once for transient stability checks.
   const generatorBuses = opts.checkTransientStability
@@ -374,6 +376,7 @@ export function runContingency(inputModel = null, userOpts = {}) {
   return {
     baseCase: baseResult,
     baseCaseViolations: baseViolations,
+    endCablesLeftOut: leftOut.endCables,
     contingencies,
     summary: {
       totalBranches: branches.length,

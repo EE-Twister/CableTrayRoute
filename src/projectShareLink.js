@@ -2,7 +2,7 @@ import { createProjectFromSnapshot, exportProject, getLastProjectImportError } f
 import {
   captureProjectTransactionSnapshot,
   getOutOfDateTabMessage,
-  getProjectState,
+  getProjectName,
   listSavedProjects,
   migrateProject,
   restoreProjectTransactionSnapshot,
@@ -32,7 +32,7 @@ export function buildSharedProject() {
   delete project.scenarioData;
   return {
     ...project,
-    name: normalizeActiveProjectName(getProjectState()?.name),
+    name: normalizeActiveProjectName(getProjectName()),
     ...(Object.keys(others).length ? { scenarioData: others } : {})
   };
 }
@@ -170,9 +170,9 @@ export async function openShareLink(encoded, { confirmOpen = confirmOpenShared, 
     console.error('load share failed', preview.errors);
     return refuse('its project data is not valid');
   }
-  const openName = normalizeActiveProjectName(getProjectState()?.name);
+  const openName = normalizeActiveProjectName(getProjectName());
   const sharedName = toProjectName(shared.name, 'Shared project');
-  const chooseName = () => uniqueProjectName(sharedName, [...listSavedProjects(), normalizeActiveProjectName(getProjectState()?.name)]);
+  const chooseName = () => uniqueProjectName(sharedName, [...listSavedProjects(), normalizeActiveProjectName(getProjectName())]);
   const cancelled = { opened: false, projectName: '', error: '' };
   const counts = preview.scenarioCounts?.[preview.project.meta.scenario] || {};
   if (!(await confirmOpen({ name: chooseName(), sharedName, counts, openName }))) return cancelled;

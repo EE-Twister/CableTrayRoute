@@ -1,4 +1,5 @@
 import { DEFAULT_SUPPORT_SPACING_FT, generateSpoolSheets, piecesOf } from './spoolSheets.mjs';
+import { findMissingRacewayAssignments, getCableAssignedRacewayIds, normalizedKey } from './racewayAssignments.mjs';
 import { cableFrom, cableLengthFt, cableTo } from './cableScheduleFields.mjs';
 
 const DEFAULT_SECTION_LENGTH_FT = 12;
@@ -323,12 +324,20 @@ export function buildSpoolSheetVisualModel(trays = [], cables = [], options = {}
     warnings.push('One or more trays have zero-length coordinates and may not be visible in the preview.');
   }
   const trayIds = new Set(trayMeta.map(meta => String(meta.tray.spool_piece?.run ?? meta.id)));
-  const unmatchedCableCount = safeCables.filter(cable => {
-    const routePreference = String(cable.route_preference || '');
-    return routePreference && !trayIds.has(routePreference);
-  }).length;
-  if (unmatchedCableCount) {
-    warnings.push(`${unmatchedCableCount} cable${unmatchedCableCount === 1 ? '' : 's'} reference tray IDs that are not in the current Raceway Schedule.`);
+  const notes = [];
+  // A cable may run in trays, conduits or both. Only an ID that is no raceway of the project is a mistake.
+  const trayKeys = new Set([...trayIds].map(normalizedKey));
+  const listed = tags => `${tags.slice(0, 4).join(', ')}${tags.length > 4 ? ` and ${tags.length - 4} more` : ''}`;
+  const unknown = options.raceways ? [...new Set(findMissingRacewayAssignments({ ...options.raceways, cables: safeCables }).map(item => item.cable))] : [];
+  if (unknown.length) {
+    warnings.push(`${unknown.length} cable${unknown.length === 1 ? ' names' : 's name'} a raceway that isn't in the Raceway Schedule: ${listed(unknown)}.`);
+  }
+  const elsewhere = safeCables.filter(cable => {
+    const ids = getCableAssignedRacewayIds(cable);
+    return ids.length && !ids.some(id => trayKeys.has(normalizedKey(id)));
+  }).map(cable => cableTag(cable) || 'a cable without a tag').filter(tag => !unknown.includes(tag));
+  if (elsewhere.length) {
+    notes.push(`${elsewhere.length} cable${elsewhere.length === 1 ? ' runs' : 's run'} in conduit or ductbank only, so ${elsewhere.length === 1 ? 'it is' : 'they are'} on no spool: ${listed(elsewhere)}.`);
   }
 
   const baseGroupCounts = new Map();
@@ -434,6 +443,7 @@ export function buildSpoolSheetVisualModel(trays = [], cables = [], options = {}
     elevationBands,
     constraints,
     warnings,
+    notes,
     hasTrayData: safeTrays.length > 0,
     hasCoordinates: coordinateCount > 0,
     hasExactCoordinates: coordinateCount === safeTrays.length && safeTrays.length > 0,

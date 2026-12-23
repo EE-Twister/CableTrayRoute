@@ -59,7 +59,6 @@ function linkGrid(doc, links) {
  * @param {Document} deps.documentRef
  * @param {() => { components: object[], selected: object | null, selection: object[], connectionCount: number }} deps.getState
  * @param {() => { score: number, checks: { label: string, ok: boolean, count?: number }[] }} deps.getReadiness
- * @param {{ ready: string, missingInputs: string }} deps.readinessVocabulary
  * @param {object | null} [deps.readinessCopy]
  * @param {() => object | null} deps.getConnectionContext the selected connection's `{ source, target, conn }`
  * @param {(context: object) => Node | null} deps.buildConnectionProtection
@@ -89,7 +88,7 @@ export function createRightRailPropertiesView(deps) {
 
   function readinessCard() {
     const readiness = deps.getReadiness();
-    const headline = readinessHeadline(readiness.score, deps.readinessVocabulary, deps.readinessCopy);
+    const headline = readinessHeadline(readiness.checks, deps.readinessCopy);
     const panel = doc.createElement('section');
     panel.className = 'right-rail-card readiness-card';
     const header = doc.createElement('div');

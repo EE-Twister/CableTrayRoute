@@ -7,7 +7,6 @@
  *   - analysis/projectReport.mjs  (section builders, renderPackageHTML)
  */
 
-import { READINESS_VOCABULARY } from './workflowStatus.js';
 import '../site.js';
 import {
   getCables, getTrays, getEveryConduit, getDuctbanks,
@@ -18,6 +17,7 @@ import {
   getDesignBasis, getDesignGateApprovals, getItem, getProjectInputFingerprint, getProjectMeta, setProjectMeta, getSiteData, updateSiteData,
   captureStudyRunContext,
 } from '../dataStore.mjs';
+import { getLatestRouteResults } from './savedRoutes.js';
 import { assessHeatTraceCase } from './components/heatTraceLifecycle.mjs';
 import { fingerprintStudyValue } from '../analysis/studyLifecycle.mjs';
 import { getProjectState } from '../projectStorage.js';
@@ -26,7 +26,7 @@ import { siteValue } from '../analysis/siteData.mjs';
 import { siteValueProblem } from '../analysis/siteDataFields.mjs';
 import { buildArtifactRegisterRows, normalizeDeliverableArtifact } from '../analysis/deliverableArtifacts.mjs';
 import { renderProjectInputPanel } from './components/projectInputBinding.js';
-import { conduitFacts, trayFacts } from '../analysis/scheduleFacts.mjs';
+import { equipmentScheduleSection, loadScheduleSection, racewayScheduleSection } from '../analysis/reportScheduleSections.mjs';
 import { buildDesignBasisReview } from '../analysis/designBasis.mjs';
 import { buildDeliverableReadinessDiagnostics } from '../analysis/deliverableWorkflow.mjs';
 import { normalizeRouteResultState } from '../analysis/routeResults.mjs';
@@ -43,6 +43,7 @@ import { addAnswersToSections, addCasesToSections, buildStudyCasesSection, build
 import { buildAnsweredCaseRows, symbolsOf } from '../analysis/answeredCases.mjs';
 import { packageGaps, packageStudyAssessments } from '../analysis/lifecyclePackage.mjs';
 import { getStudiesForReport } from './studyCaseStore.mjs';
+import { branchLoadings } from './network-studies/loadFlowView.mjs';
 import {
   SECTION_REGISTRY,
   PRESET_CONFIGS,
@@ -283,9 +284,9 @@ function buildDesignBasisAssumptionText(review) {
     ...review.assumptions.map(item => `- ${item.label}: ${item.detail}`)
   ];
   if (review.gates.length) {
-    lines.push('Review Gates:');
+    lines.push('Points to review:');
     review.gates.forEach(gate => {
-      lines.push(`- [${gate.status}] ${gate.label}: ${gate.detail}`);
+      lines.push(`- ${gate.label}: ${gate.detail} ${gate.status === 'reviewed' ? 'Marked as reviewed.' : 'Still open.'}`);
     });
   }
   return lines.join('\n');
@@ -311,8 +312,10 @@ function loadProjectData() {
     cables,
     loads: getLoads(),
     equipment: getEquipment(),
-    routeResults: getItem('latestRouteResults', null),
+    routeResults: getLatestRouteResults(),
     designBasis: getDesignBasis(),
+    studies: getStudies(),
+    studyAssessments: getStudyAssessments(),
   }, { acceptedFindings: getDrcAcceptedFindings() });
 
   return {
@@ -327,13 +330,13 @@ function loadProjectData() {
     studyProvenance: getStudyProvenance(),
     studyAssessments: getStudyAssessments(),
     studiesWithCases,
-    studyCaseRows: buildAnsweredCaseRows(studiesWithCases, { components: symbolsOf(getOneLine()) }),
+    studyCaseRows: buildAnsweredCaseRows(studiesWithCases, { components: symbolsOf(getOneLine()), loads: getLoads() }),
     approvals: getStudyApprovals(),
     designBasis: getDesignBasis(),
     designGateApprovals: getDesignGateApprovals(),
     designSynthesisReviewDraft: getItem('designSynthesisReviewDraft', null),
     tccSettings: getItem('tccSettings', null),
-    routeResults: getItem('latestRouteResults', null),
+    routeResults: getLatestRouteResults(),
     currentInputFingerprint: getProjectInputFingerprint(),
     pullPlans: getItem('pullPlanArtifact', null),
     procurement: getProcurementRegister(),
@@ -399,20 +402,6 @@ function sectionRows(value) {
 }
 
 function constructionSectionData(projectData) {
-  const racewayRows = [
-    ...projectData.trays.map(row => ({ kind: 'Tray', ...trayFacts(row) })),
-    ...projectData.conduits.map(row => ({ kind: 'Conduit', ...conduitFacts(row) })),
-    ...projectData.ductbanks.map(row => ({
-      kind: 'Ductbank',
-      id: firstValue(row, ['ductbank_id', 'id', 'tag']),
-      type: firstValue(row, ['type', 'configuration']),
-      size: firstValue(row, ['size', 'dimensions']),
-      material: firstValue(row, ['material']),
-      from: firstValue(row, ['from', 'start']),
-      to: firstValue(row, ['to', 'end']),
-      lengthFt: firstValue(row, ['length', 'length_ft']),
-    })),
-  ];
   const pullRows = sectionRows(projectData.pullPlans);
   const outdatedPulls = countPullsWithoutWeightCorrection(projectData.pullPlans);
   const routeState = normalizeRouteResultState(projectData.routeResults || {}, { cables: projectData.cables });
@@ -464,35 +453,9 @@ function constructionSectionData(projectData) {
     };
   });
   return {
-    equipment: {
-      key: 'equipment',
-      title: 'Equipment Schedule',
-      rows: projectData.equipment.map(row => ({
-        tag: firstValue(row, ['tag', 'equipment_tag', 'id']),
-        type: firstValue(row, ['type', 'subtype', 'category']),
-        description: firstValue(row, ['description', 'label', 'name']),
-        voltage: firstValue(row, ['voltage', 'voltage_v', 'voltage_kv']),
-        rating: firstValue(row, ['rating', 'rating_kw', 'rating_kva']),
-        location: firstValue(row, ['location', 'area']),
-      })),
-    },
-    loads: {
-      key: 'loads',
-      title: 'Load Schedule',
-      rows: projectData.loads.map(row => ({
-        tag: firstValue(row, ['tag', 'load_tag', 'id']),
-        description: firstValue(row, ['description', 'name', 'label']),
-        source: firstValue(row, ['source', 'source_tag', 'panel']),
-        kW: firstValue(row, ['kw', 'load_kw', 'connected_kw']),
-        kVA: firstValue(row, ['kva', 'load_kva']),
-        demand: firstValue(row, ['demand_factor', 'demandFactor']),
-      })),
-    },
-    raceways: {
-      key: 'raceways',
-      title: 'Raceway Schedule',
-      rows: racewayRows,
-    },
+    equipment: equipmentScheduleSection(projectData.equipment),
+    loads: loadScheduleSection(projectData.loads),
+    raceways: racewayScheduleSection(projectData),
     routing: {
       key: 'routing',
       title: 'Routing Summary',
@@ -647,7 +610,7 @@ function assemblePackage(config, projectData) {
     oneLine: projectData.oneLine || null,
   };
 
-  const sectionOptions = { ...studyOptions, siteData: projectData.siteData };
+  const sectionOptions = { ...studyOptions, siteData: projectData.siteData, branchLoadings: result => branchLoadings(result, { cables }) };
   // Build per-section data for study and DRC sections
   const sectionData = {
     drc:          buildDRCSection(drcResults, projectData.drcRun),
@@ -1153,7 +1116,7 @@ function currentReportReadinessDiagnostics() {
     drcSummary: projectData.drcRun?.summary || null,
     routeResults: activeLifecyclePkg
       ? snap.latestRouteResults || snap.routeResults || []
-      : getItem('latestRouteResults', null),
+      : getLatestRouteResults(),
     reportSnapshots: activeLifecyclePkg ? snap.reportSnapshots || {} : getReportSnapshots(),
     lifecyclePackages: getLifecyclePackages(),
     designBasis: projectData.designBasis,
@@ -1182,7 +1145,7 @@ function currentDesignBasisReview() {
     ductbanks: projectData.ductbanks,
     studies: projectData.studies,
     studyApprovals: projectData.approvals,
-    routeResults: activeLifecyclePkg ? snap.latestRouteResults || snap.routeResults || [] : getItem('latestRouteResults', null),
+    routeResults: activeLifecyclePkg ? snap.latestRouteResults || snap.routeResults || [] : getLatestRouteResults(),
     tccSettings: projectData.tccSettings,
   });
 }
@@ -1196,7 +1159,7 @@ function currentWorkflowDiagnostics() {
     deliverables: getLifecyclePackages(),
     routeResults: activeLifecyclePkg
       ? snap.latestRouteResults || snap.routeResults || []
-      : getItem('latestRouteResults', null),
+      : getLatestRouteResults(),
     reconcilePending: activeLifecyclePkg
       ? Boolean(snap.oneLineScheduleReconcilePending)
       : Boolean(getItem('oneLineScheduleReconcilePending', false)),
@@ -1248,9 +1211,9 @@ function renderReportReadiness() {
   const blocker = workflow.issueBlockers.find(item => item.label === next?.label) || workflow.issueBlockers[0] || workflow.designReview.deliverableBlockers[0];
   const issueActionsBlocked = !workflow.readyForDeliverables;
   const blockerLabel = blocker?.label || action.label || 'Complete workflow readiness';
-  const actionLabel = issueActionsBlocked || action.severity === 'warning' || action.severity === 'critical'
-    ? `${READINESS_VOCABULARY.missingInputs}: ${issueActionsBlocked ? blockerLabel : action.label}`
-    : `${READINESS_VOCABULARY.downstreamHandoff}: ${action.label}`;
+  const savedRoutes = activeLifecyclePkg ? routeCount : normalizeRouteResultState(getLatestRouteResults() || {}).batchResults.length;
+  // Every reason at once: with one named and "3 more after it", nobody could tell how far off a print is.
+  const reasons = issueActionsBlocked ? [...new Set([blocker, ...workflow.issueBlockers, ...workflow.designReview.deliverableBlockers].filter(Boolean))] : [];
   const blockerHref = globalThis.projectScopedHref?.(blocker?.href || action.href || 'workflowdashboard.html')
     || blocker?.href
     || action.href
@@ -1261,7 +1224,7 @@ function renderReportReadiness() {
     <div>
       <strong>${reportContentLabel}</strong>
       <p>Choose the sections to include, then generate a preview. Section availability is separate from issue readiness.</p>
-      <p>${routeCount} route result(s), ${diagnostics.health.pullGroups} pull group(s), ${diagnostics.health.spoolCount} spool(s), ${snapshotCount} saved snapshot(s), and ${packageCount} release package(s).</p>
+      <p>${routeCount} route result(s)${savedRoutes > routeCount ? ` that match the project as it is now (${savedRoutes} saved, some from before a later change: run Optimal Route again)` : ''}, ${diagnostics.health.pullGroups} pull group(s), ${diagnostics.health.spoolCount} spool(s), ${snapshotCount} saved snapshot(s), and ${packageCount} release package(s).</p>
       <div class="report-readiness-tiers" aria-label="Report readiness tiers">
         <span class="report-readiness-tier ${reportInputCount > 0 ? 'is-ready' : 'is-warning'}">Data package: ${reportInputCount > 0 ? 'available' : 'missing'}</span>
         <span class="report-readiness-tier ${drcTier}">Validation: ${drcErrors} error(s), ${drcWarnings} warning(s)${drcChecked}</span>
@@ -1269,11 +1232,11 @@ function renderReportReadiness() {
         <span class="report-readiness-tier ${workflow.readyForDeliverables ? 'is-ready' : 'is-warning'}">Issue readiness: ${workflow.readyForDeliverables ? 'ready' : 'blocked'}</span>
       </div>
     </div>
-    <span class="workflow-next-action__meta">
-      ${escAttr(actionLabel)}
-      ${issueActionsBlocked && blocker?.detail ? `<small>${escAttr(blocker.detail)} ${workflow.issueBlockers.length > 1 ? `${workflow.issueBlockers.length - 1} more after it.` : ''} Printing and saving open when nothing is left.</small>` : ''}
-      ${issueActionsBlocked ? `<a class="btn" href="${escAttr(blockerHref)}">Review blocker</a>` : ''}
-    </span>`;
+    <div class="report-readiness-reasons">
+      ${issueActionsBlocked ? `<p><strong>Printing and saving open when ${reasons.length === 1 ? 'this is' : `these ${reasons.length} are`} done. The preview works now.</strong></p>
+      <ol>${reasons.map(item => `<li><b>${escAttr(item.label)}.</b> ${escAttr(item.detail || '')}</li>`).join('')}</ol>
+      <a class="btn" href="${escAttr(blockerHref)}">Review blocker</a>` : `<p>Next: ${escAttr(action.label)}</p>`}
+    </div>`;
   const gatedButtonIds = [
     'rpt-print-btn',
     'rpt-xlsx-btn',

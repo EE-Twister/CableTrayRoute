@@ -3,7 +3,7 @@ import {
   EXPOSURE_TYPES,
   withCurrentVentArea,
 } from '../../analysis/bessHazard.mjs';
-import { getStudies, getStudyAssessments, getEquipment, getSiteProjectMeta, captureStudyRunContext } from '../../dataStore.mjs';
+import { getStudies, getStudyAssessments, getEquipment, getSiteProjectMeta, captureStudyRunContext, hasNamedProjectContext } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
@@ -128,7 +128,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   projectInputModel = readProjectInputModel();
-  renderProjectInputPanel({
+  if (hasNamedProjectContext()) renderProjectInputPanel({
     container: document.getElementById('bess-project-inputs'),
     title: 'BESS hazard inputs linked to this project',
     bindings: projectInputModel.bindings,

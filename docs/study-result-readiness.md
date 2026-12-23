@@ -16,7 +16,7 @@ Until coverage is complete, system and service availability remain unavailable r
 
 ## Voltage Drop
 
-Every cable must have usable length and conductor data plus current and voltage from an explicit cable value, a valid converged Load Flow result, or a matched Load List record. The page identifies the source used by each circuit.
+Every cable must have usable length and conductor data plus current and voltage from an explicit cable value, a valid converged Load Flow result, a matched Load List record, or the sum of the loads the cable feeds. The page identifies the source used by each circuit.
 
 Only complete individual and assembled feeder-plus-branch path results are saved. A saved result becomes stale when the Cable Schedule, Load List, or Load Flow source changes. Applying a conductor recommendation updates only the selected Cable Schedule rows and immediately reruns the study.
 
@@ -47,7 +47,7 @@ To add a page, declare its result in `src/components/resultFreshnessRegistry.js`
 
 ## Out of date: what changed
 
-A saved study is compared only with the project data it reads. Typing a client's name, a cover-sheet note, a reviewer or a label, or moving a symbol on the One-Line, changes no result. Changing a cable length puts every study that reads cables out of date, and each one says so: "CBL-MCC-PMP-101 length went from 95 to 300 ft."
+A saved study is compared only with the project data it reads. Typing a client's name, a cover-sheet note, a reviewer or a label, or moving a symbol on the One-Line, changes no result. Changing a cable length puts every study that reads cables out of date, and each one says so: "CBL-MCC-PMP-101 length went from 95 to 300 ft." The size, length, current and voltage of cables come first in the list. Which breaker of a panel feeds a load changes no study. Putting a load on another panel does, and reads "2 loads were placed on LP-101: LTG-101 and REC-101."
 
 What a user sees on the study's page:
 
