@@ -1502,7 +1502,9 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
     const fromBus = busMap.get(fromId);
     if (fromBus) {
       if (!Array.isArray(fromBus.connections)) fromBus.connections = [];
-      const existing = fromBus.connections.find(conn => conn.target === toId && String(conn.componentId || conn.id || '').toLowerCase() === id.toLowerCase());
+      // A drawing can hold the same circuit in this list and on the bus. Without an id on the bus, the cable's tag tells.
+      const existing = fromBus.connections.find(conn => conn.target === toId && String(conn.componentId || conn.id || '').toLowerCase() === id.toLowerCase())
+        || (cable.tag ? fromBus.connections.find(conn => conn.target === toId && !conn.componentId && !conn.id && conn.cable?.tag === cable.tag) : undefined);
       const rating = cable.ampacityA ?? link.rating ?? link.ampacityA;
       if (existing) Object.assign(existing, { impedance: cloneData(impedance), rating, phases: cable.phases, componentId: id, componentType: 'cable', idealTie: isZeroImpedance(impedance) });
       else fromBus.connections.push({ target: toId, impedance: cloneData(impedance), rating, phases: cable.phases, componentId: id, componentType: 'cable', idealTie: isZeroImpedance(impedance) });

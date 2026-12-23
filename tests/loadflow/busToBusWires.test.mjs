@@ -41,3 +41,18 @@ test('a wire without a cable is a tie at one voltage, and a missing transformer 
   assert.deepEqual(validateLoadFlowModel(plant({})).errors, []);
   assert.match(validateLoadFlowModel(plant({}, 208)).errors.join(' '), /MCC is isolated/);
 });
+
+test('a circuit in the sheet\'s list and on the bus is one cable', () => {
+  // The two copies were taken as two cables in parallel, which halved the voltage drop.
+  const drawing = both => ({ sheets: [{
+    components: [
+      { id: 'U', type: 'utility_source', label: 'U', voltage: 480, connections: [{ target: 'SWBD' }] },
+      bus('SWBD', [{ target: 'MCC', cable }]), bus('MCC', [{ target: 'L' }]),
+      { id: 'L', type: 'load', subtype: 'static_load', label: 'L', voltage: 480, kw: 50, powerFactor: 0.9, efficiency: 100 },
+    ],
+    connections: both ? [{ from: 'SWBD', to: 'MCC', cable: { ...cable, id: 'c-1' } }] : [],
+  }] });
+  const [once, twice] = [false, true].map(both => runLoadFlow(buildLoadFlowModel(drawing(both)), { baseMVA: 100, balanced: true }));
+  assert.equal(twice.lines.length, 1);
+  assert.equal(twice.buses.find(({ id }) => id === 'MCC').Vm, once.buses.find(({ id }) => id === 'MCC').Vm);
+});
