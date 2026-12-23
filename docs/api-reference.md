@@ -467,6 +467,14 @@ curl -X PUT http://localhost:3000/api/v1/projects/myproject/cables \
 
 ---
 
+## Auto-Coordinate
+
+`greedyCoordinate(entries, faultA, { margin })` works from the load to the source and gives each upstream device the lowest time setting that keeps the margin above the device below it.
+
+- Only a time setting that the device has is changed: TMS for an IEC relay, TD for an IEEE or SEL relay, otherwise the long-time delay, time or delay that the device lists. A fuse and a breaker with a fixed curve have none. They are checked as they stand: `timeDial` is `null`, `found` says whether the margin is met, and the page suggests a slower device where it is not.
+
+---
+
 ## TCC Voltage Referral
 
 A device curve is in amps at the device's own system voltage. When the plotted devices are at more than one voltage (a 13.8 kV fuse upstream of a 480 V breaker), `tcc.html` refers every curve to one plot reference voltage before drawing or comparing it, as ETAP and SKM do:

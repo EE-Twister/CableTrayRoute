@@ -29,18 +29,18 @@ const DEFAULT_MARGIN = 0.3;
  * Return the override key used to vary the time dial for a device.
  * IEC 60255-151 formula-based relays use 'tms'.
  * IEEE C37.112-form relays (IEEE MI/VI/EI, SEL U1–U5) use 'td'.
- * Long-time electronic trip models use 'longTimeDelay'.
- * Other devices use the legacy 'time' alias.
+ * Any other device has a dial only when it lists one among its settings: 'longTimeDelay', 'time' or 'delay'.
+ * A fuse has none, and neither has a breaker with a fixed curve: those curves can't be moved.
  *
  * @param {object} device - Raw device object from protectiveDevices.json
- * @returns {string} 'tms' | 'td' | 'longTimeDelay' | 'time'
+ * @returns {string|null} 'tms' | 'td' | 'longTimeDelay' | 'time' | 'delay', or null without a time setting
  */
 export function dialOverrideKey(device) {
   if (device?.iec60255 === true) return 'tms';
   if (device?.ieeeC37112 === true) return 'td';
-  const base = device?.settings ?? {};
-  if (base.longTimePickup !== undefined || base.longTimeDelay !== undefined) return 'longTimeDelay';
-  return 'time';
+  if (/fuse/i.test(String(device?.type ?? ''))) return null;
+  const listed = (/** @type {string} */ field) => Number(device?.settings?.[field]) > 0 || device?.settingOptions?.[field]?.length > 0;
+  return ['longTimeDelay', 'time', 'delay'].find(listed) ?? null;
 }
 
 /**
@@ -321,7 +321,8 @@ function scaleAtReference(device, overrides, voltageV, referenceVoltageV, deltaW
 
 /**
  * Find the minimum time-dial multiplier for a device that achieves coordination
- * with a given downstream device, using binary search.
+ * with a given downstream device, using binary search. A device without a time setting is checked as it
+ * stands: `timeDial` is then null and `found` says whether its fixed curve coordinates.
  *
  * @param {object} device - Raw device object (input to scaleCurve)
  * @param {object} currentOverrides - Current override settings (pickup, instantaneous, etc.)
@@ -331,7 +332,7 @@ function scaleAtReference(device, overrides, voltageV, referenceVoltageV, deltaW
  * @param {{ voltageV?: number|null, referenceVoltageV?: number|null, deltaWyeCount?: number|null }} [options]
  *   The device's system voltage and the reference voltage; the device's curves
  *   are referred to it before they are compared (see checkCoordination()).
- * @returns {{ found: boolean, timeDial: number, scaledResult: object, violations: Array, unevaluated?: Array, voltageWarning?: string }}
+ * @returns {{ found: boolean, timeDial: number|null, scaledResult: object, violations: Array, unevaluated?: Array, voltageWarning?: string }}
  *   found=false + timeDial=TIME_DIAL_MAX if coordination is not achievable in range
  */
 export function findCoordinatingTimeDial(device, currentOverrides, downstreamScaled, testCurrents, margin = DEFAULT_MARGIN, options = {}) {
@@ -341,8 +342,15 @@ export function findCoordinatingTimeDial(device, currentOverrides, downstreamSca
   const referenceVoltageV = options?.referenceVoltageV
     ?? downstreamScaled?.voltageReferral?.referenceVoltageV
     ?? null;
-  const scaleAt = dial => scaleAtReference(device, { ...overrides, [dialKey]: dial }, voltageV, referenceVoltageV, options?.deltaWyeCount);
+  const scaleWith = settings => scaleAtReference(device, settings, voltageV, referenceVoltageV, options?.deltaWyeCount);
+  const scaleAt = dial => scaleWith({ ...overrides, [String(dialKey)]: dial });
   const check = scaled => checkCoordination(scaled, downstreamScaled, testCurrents, margin, { referenceVoltageV });
+
+  if (dialKey === null) {
+    const scaledResult = scaleWith(overrides);
+    const { coordinated, ...asItStands } = check(scaledResult);
+    return { found: coordinated, timeDial: null, scaledResult, ...asItStands };
+  }
 
   // Quick check: does the maximum dial coordinate?
   const scaledHi = scaleAt(TIME_DIAL_MAX);
@@ -384,6 +392,24 @@ export function findCoordinatingTimeDial(device, currentOverrides, downstreamSca
   }
 
   return { found: true, timeDial: bestDial, scaledResult: bestScaled, violations: [] };
+}
+
+/**
+ * What Auto-Coordinate did with one upstream device, in words.
+ *
+ * @param {{ found: boolean, timeDial: number|null, violations?: any[], unevaluated?: any[] }} result
+ * @returns {string}
+ */
+export function describeCoordinationResult({ found, timeDial, violations = [], unevaluated = [] }) {
+  const fixed = timeDial === null;
+  if (found) return fixed ? 'no time setting to change; its curve meets the margin as it stands' : `time dial set to ${timeDial.toFixed(3)}`;
+  const gaps = [
+    violations.length ? `${violations.length} ${violations.length === 1 ? 'violation' : 'violations'}` : '',
+    unevaluated.length ? `${unevaluated.length} test ${unevaluated.length === 1 ? 'current' : 'currents'} outside the curve data` : ''
+  ].filter(Boolean).join(', ') || 'nothing to compare';
+  return fixed
+    ? `no time setting to change, and its curve does not meet the margin (${gaps})`
+    : `cannot achieve coordination, even at time dial ${timeDial.toFixed(3)}, the highest (${gaps})`;
 }
 
 /**

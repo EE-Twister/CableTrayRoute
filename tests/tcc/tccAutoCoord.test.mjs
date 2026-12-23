@@ -10,6 +10,8 @@ import {
   interpolateTime,
   evaluateOperatingTime,
   checkCoordination,
+  describeCoordinationResult,
+  dialOverrideKey,
   findCoordinatingTimeDial,
   greedyCoordinate,
   generateFaultCurrents
@@ -498,6 +500,39 @@ describe('greedyCoordinate', () => {
       assert.strictEqual(check.coordinated, true,
         `Pair (${results[i - 1].id}, ${results[i].id}) must be coordinated after greedy pass`);
     }
+  });
+});
+
+describe('devices without a time setting', () => {
+  // S&C TCC 153-2, as recorded in the library: an SMU-20 fuse has one curve per rating and nothing to set.
+  const byId = id => rawDevices.find(d => d.id === id);
+  const pair = [{ id: '65E', device: byId('sc_smu20_65e_standard_14kv') }, { id: '100E', device: byId('sc_smu20_100e_standard_14kv') }];
+
+  it('checks a fuse as it stands and never stretches its curve', () => {
+    const { results, allCoordinated } = greedyCoordinate(pair, 3000, { margin: 0.1 });
+    assert.strictEqual(allCoordinated, false);
+    assert.strictEqual(results[1].found, false);
+    assert.strictEqual(results[1].timeDial, null);
+    assert.deepStrictEqual(results[1].scaledResult.minCurve, scaleCurve(pair[1].device, {}).minCurve);
+    assert.ok(results[1].violations.length > 0);
+    assert.match(describeCoordinationResult(results[1]), /no time setting to change, and its curve does not meet the margin/);
+  });
+
+  it('accepts a fuse that meets the margin by itself', () => {
+    // Up to 1.3 kA the 100E starts to melt 0.043 s or more after the 65E has cleared.
+    const { results } = greedyCoordinate(pair, 1000, { margin: 0.04 });
+    assert.strictEqual(results[1].found, true, JSON.stringify(results[1].violations.slice(0, 2)));
+    assert.strictEqual(results[1].timeDial, null);
+    assert.match(describeCoordinationResult(results[1]), /meets the margin as it stands/);
+  });
+
+  it('turns only a setting that the device lists', () => {
+    assert.strictEqual(dialOverrideKey({ type: 'breaker', settings: { pickup: 100 } }), null);
+    assert.strictEqual(dialOverrideKey({ type: 'breaker', settings: { longTimePickup: 100, longTimeDelay: 4 } }), 'longTimeDelay');
+    assert.strictEqual(dialOverrideKey({ type: 'breaker', settings: { delay: 0.2 } }), 'delay');
+    assert.strictEqual(dialOverrideKey({ type: 'fuse', settings: { time: 1 } }), null);
+    assert.strictEqual(dialOverrideKey(abb), 'time');
+    assert.strictEqual(dialOverrideKey(byId('iec_ni_relay')), 'tms');
   });
 });
 
