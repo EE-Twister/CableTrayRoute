@@ -521,10 +521,10 @@ function _validateInput(input) {
   n(input.numFixtures,     'Number of fixtures');
   n(input.lumensPerFixture, 'Lumens per fixture');
 
-  if (isFinite(input.roomLengthFt)    && input.roomLengthFt    <= 0) errors.push('Room length must be > 0');
-  if (isFinite(input.roomWidthFt)     && input.roomWidthFt     <= 0) errors.push('Room width must be > 0');
-  if (isFinite(input.numFixtures)     && input.numFixtures      < 1) errors.push('Number of fixtures must be ≥ 1');
-  if (isFinite(input.lumensPerFixture) && input.lumensPerFixture <= 0) errors.push('Lumens per fixture must be > 0');
+  if (isFinite(input.roomLengthFt)    && input.roomLengthFt    <= 0) errors.push('Room length must be more than 0');
+  if (isFinite(input.roomWidthFt)     && input.roomWidthFt     <= 0) errors.push('Room width must be more than 0');
+  if (isFinite(input.numFixtures)     && input.numFixtures      < 1) errors.push('Number of fixtures must be 1 or more');
+  if (isFinite(input.lumensPerFixture) && input.lumensPerFixture <= 0) errors.push('Lumens per fixture must be more than 0');
 
   const wph = Number.isFinite(input.workplaneHeightFt) ? input.workplaneHeightFt : 2.5;
   if (isFinite(input.mountingHeightFt) && isFinite(wph) && input.mountingHeightFt <= wph) {
@@ -532,7 +532,7 @@ function _validateInput(input) {
   }
 
   const llf = Number.isFinite(input.llf) ? input.llf : 0.80;
-  if (isFinite(llf) && (llf <= 0 || llf > 1)) errors.push('LLF must be in range (0, 1]');
+  if (isFinite(llf) && (llf <= 0 || llf > 1)) errors.push('Light loss factor (LLF) must be above 0 and at most 1');
 
   return errors;
 }

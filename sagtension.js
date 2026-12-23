@@ -89,12 +89,15 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const spans = readSpans(field('spans').value);
       if (spans.length === 0) throw Object.assign(new Error('Enter one or more spans, separated by commas.'), { field: 'spans' });
+      const [coldest, hottest] = [optionalNumber('temp-min'), optionalNumber('temp-max')];
+      if (coldest === null) throw Object.assign(new Error('Enter the lowest temperature of the stringing table.'), { field: 'temp-min' });
+      if (hottest === null || hottest < coldest) throw Object.assign(new Error('Enter the highest temperature of the stringing table. It can’t be below the lowest one.'), { field: 'temp-max' });
       const config = {
         conductor: conductorOf({ index: conductorSel.value, custom }),
         spans,
         district: field('district').value,
         designTensionPct: parseFloat(field('design-pct').value),
-        stringingTemps: { min: parseFloat(field('temp-min').value), max: parseFloat(field('temp-max').value), step: parseFloat(field('temp-step').value) },
+        stringingTemps: { min: coldest, max: hottest, step: parseFloat(field('temp-step').value) },
         maxOperatingTempF: optionalNumber('temp-operating'),
         attachmentHeightFt: optionalNumber('attachment-height'),
         requiredClearanceFt: optionalNumber('required-clearance'),

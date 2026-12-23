@@ -696,6 +696,9 @@ export function evaluateTerminalArrayCoverage(footprint, terminals, protectiveRa
 // Down-conductors
 // ---------------------------------------------------------------------------
 
+const MAX_PERIMETER_M = 20_000;
+const MAX_HEIGHT_M = 1_000;
+
 /**
  * Number of down-conductors around a structure perimeter (IEC 62305-3),
  * minimum two, spaced no further apart than the class spacing.
@@ -925,6 +928,10 @@ export function runLightningProtection(config = {}) {
     throw new Error('Enter a positive structure height.');
   }
   const footprint = resolveFootprintGeometry(config);
+  // Above this a slip of the keyboard would lay out millions of down-conductors and freeze the page.
+  if (footprint.perimeterM > MAX_PERIMETER_M || H > MAX_HEIGHT_M) {
+    throw new Error('This is larger than any one structure. Enter a perimeter up to 20 km (12 miles) and a height up to 1 km (3,300 ft).');
+  }
   const ng = Number.isFinite(config.groundFlashDensity) && config.groundFlashDensity > 0
     ? config.groundFlashDensity
     : groundFlashDensity(Number(config.thunderstormDays));

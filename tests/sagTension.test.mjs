@@ -232,7 +232,7 @@ console.log('sagTension.test.mjs — all assertions passed');
   assert.throws(() => runSagTension({ conductor: DRAKE, rulingSpan: 6000, district: 'heavy', designTensionPct: 10 }), /cannot be reached/);
   assert.throws(() => runSagTension({ conductor: { ...DRAKE, e: NaN }, rulingSpan: 400 }), /modulus/);
   assert.throws(() => runSagTension({ conductor: { ...DRAKE, area: 0 }, rulingSpan: 400 }), /area/);
-  assert.throws(() => runSagTension({ conductor: DRAKE, rulingSpan: 400, stringingTemps: { min: 0, max: 1e6, step: 1 } }), /too many rows/);
+  assert.throws(() => runSagTension({ conductor: DRAKE, rulingSpan: 400, stringingTemps: { min: 0, max: 1e6, step: 1 } }), /more than 500 rows/);
 })();
 
 // The sag to hold against the ground is that of the longest span at its worst, which here is the hot bare conductor.

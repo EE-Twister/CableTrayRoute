@@ -53,7 +53,7 @@ export function describeStudyAnswer(studyKey, result, context = {}) {
   const run = study.page ? [{ label: 'Run the study', href: study.page }] : [];
   if (!hasContent(result)) return nothingChecked('Not run yet.', run);
   const described = study.describe(result, context);
-  if (!described) return nothingChecked('The saved result has nothing that can be shown here. Run the study again.', run);
+  if (!described) return nothingChecked('This result has nothing that can be shown here. Check the inputs and run the study again.', run);
   const answer = buildAnswer(described);
   const freshness = context.assessment?.freshness;
   if (!context.assessment || freshness === 'current') return answer;

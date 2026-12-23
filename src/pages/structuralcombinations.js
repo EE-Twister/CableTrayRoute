@@ -209,7 +209,7 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         const height = p.windHeight_ft ?? p.height_ft;
         const q = calcVelocityPressure({ V: p.windSpeed_mph, z_ft: height, exposure: p.windExposure, K_zt: p.windK_zt });
-        notes.push(['wind-speed', 'qz-preview', `Wind pressure q_z = ${q.toFixed(2)} lbs/ft² at ${height} ft.`]);
+        notes.push(['wind-speed', 'qz-preview', Number.isFinite(q) ? `Wind pressure q_z = ${q.toFixed(2)} lbs/ft² at ${height} ft.` : '']);
       } catch { notes.push(['wind-speed', 'qz-preview', '']); }
     }
     if (Number.isFinite(p.sds) && Number.isFinite(p.sd1)) {

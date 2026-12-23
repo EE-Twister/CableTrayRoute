@@ -251,10 +251,10 @@ describe('classifyArea — NEC', () => {
     assert.ok(valid);
   });
 
-  it('rejects missing necClass', () => {
+  it('rejects missing Choose class', () => {
     const { valid, errors } = classifyArea({ id: 'x', standard: 'NEC', necDivision: '1' });
     assert.ok(!valid);
-    assert.ok(errors.some(e => /necClass/.test(e)));
+    assert.ok(errors.some(e => /Choose class I/.test(e)));
   });
 
   it('rejects invalid gas group Z', () => {

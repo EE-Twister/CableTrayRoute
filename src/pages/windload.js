@@ -71,13 +71,16 @@ document.addEventListener('DOMContentLoaded', () => {
   scheduleModeRadio.addEventListener('change', updateMode);
   updateMode();
 
+  /** The topographic factor. Blank is flat ground, 1.0. */
+  const readKzt = () => readOptionalNumber('k-zt') ?? 1.0;
+
   // Live q_z preview
   function updateQzPreview() {
     const V   = parseFloat(document.getElementById('wind-speed').value);
     const z   = parseFloat(document.getElementById('tray-height').value);
     const exp = document.getElementById('exposure').value;
-    const K_zt = parseFloat(document.getElementById('k-zt').value) || 1.0;
-    if (!Number.isFinite(V) || !Number.isFinite(z)) return;
+    const K_zt = readKzt();
+    if (!Number.isFinite(V) || !Number.isFinite(z) || !(K_zt >= 1)) return;
     try {
       const q = calcVelocityPressure({ V, z_ft: z, exposure: exp, K_zt });
       const Kz = calcKz(z, exp);
@@ -148,6 +151,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const windProblems = ({ V, z_ft }) => [
     ['wind-speed', !(V > 0), 'Enter the basic wind speed for your site. The ASCE 7 Hazard Tool gives it for an address.'],
     ['tray-height', !(z_ft >= 0), inUnits('Enter the height of the tray, 0 ft or more.', 'ft')],
+    ['k-zt', !(readKzt() >= 1), 'The topographic factor Kzt must be 1.0 or more. Blank is taken as 1.0.'],
   ];
   const spanProblem = span => ['span-length', !(span > 0), inUnits('Enter the distance between supports. It must be more than 0 ft.', 'ft')];
 
@@ -156,7 +160,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const V           = parseFloat(document.getElementById('wind-speed').value);
     const z_ft        = parseFloat(document.getElementById('tray-height').value);
     const exposure    = document.getElementById('exposure').value;
-    const K_zt        = parseFloat(document.getElementById('k-zt').value) || 1.0;
+    const K_zt        = readKzt();
     const trayWidth   = parseFloat(document.getElementById('tray-width').value);
     const spanLength  = parseFloat(document.getElementById('span-length').value);
     const aerodynamicInputs = getAerodynamicInputs();
@@ -265,7 +269,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const V        = parseFloat(document.getElementById('wind-speed').value);
       const z_ft     = parseFloat(document.getElementById('tray-height').value);
       const exposure = document.getElementById('exposure').value;
-      const K_zt     = parseFloat(document.getElementById('k-zt').value) || 1.0;
+      const K_zt     = readKzt();
       const aerodynamicDefaults = getAerodynamicInputs();
       const nemaClass = document.getElementById('nema-class').value;
       const spanLength = parseFloat(document.getElementById('span-length').value);
