@@ -765,7 +765,6 @@ export async function mountCatalogBrowser(container, { onSelect } = {}) {
   addStatus.className = 'catalog-add-status';
   addStatus.setAttribute('aria-live', 'polite');
   addSection.appendChild(addForm);
-  addSection.appendChild(addStatus);
 
   const importSection = document.createElement('section');
   importSection.className = 'catalog-import';
@@ -806,11 +805,17 @@ export async function mountCatalogBrowser(container, { onSelect } = {}) {
   const exportJsonBtn = importSection.querySelector('.catalog-export-json');
 
   container.innerHTML = '';
-  container.appendChild(qualitySection);
-  container.appendChild(addSection);
-  container.appendChild(importSection);
-  container.appendChild(filterBar);
-  container.appendChild(resultsDiv);
+  // The products come first. The forms to add and import are a page long, so they wait behind a line each.
+  const fold = (title, ...parts) => {
+    const details = document.createElement('details');
+    details.className = 'catalog-fold study-more';
+    const summary = document.createElement('summary');
+    summary.textContent = title;
+    details.append(summary, ...parts);
+    return details;
+  };
+  const addFold = fold('Add your own item', addSection);
+  container.append(filterBar, addStatus, resultsDiv, addFold, fold('Import and export', importSection), qualitySection);
 
   let pendingImport = null;
 
@@ -1032,6 +1037,7 @@ export async function mountCatalogBrowser(container, { onSelect } = {}) {
     addSubmitBtn.textContent = 'Save Changes';
     addCancelBtn.hidden = false;
     addStatus.textContent = `Editing project catalog row ${product.id}.`;
+    addFold.open = true;
     // `behavior: 'instant'` opts out of the site-wide smooth scrolling so the
     // form does not keep moving under the pointer after the Edit click.
     addSection.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });

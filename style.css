@@ -3812,8 +3812,9 @@ body.dark-mode .validation-status-badge--not-supported { background: #450a0a; bo
    ============================================================ */
 
 .hazarea-page .haz-map-panel {
-  border: 1px solid var(--border, #d1d5db);
-  background: var(--surface-2, #f8fafc);
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
 }
 
 .haz-map-panel__header {
@@ -3885,11 +3886,11 @@ body.dark-mode .validation-status-badge--not-supported { background: #450a0a; bo
   position: relative;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid #243247;
+  border: 1px solid var(--color-border);
   border-radius: 10px;
-  background: #0b1120;
-  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
-  color: #e2e8f0;
+  background: var(--chart-surface);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
+  color: var(--color-text);
 }
 
 .haz-map-view-controls {
@@ -3905,10 +3906,10 @@ body.dark-mode .validation-status-badge--not-supported { background: #450a0a; bo
   padding: 0.35rem;
   border: 1px solid rgba(148, 163, 184, 0.32);
   border-radius: 8px;
-  background: rgba(15, 23, 42, 0.86);
-  box-shadow: 0 12px 28px rgba(2, 6, 23, 0.32);
+  background: color-mix(in srgb, var(--color-surface-strong) 90%, transparent);
+  box-shadow: 0 4px 14px rgba(2, 6, 23, 0.14);
   backdrop-filter: blur(12px);
-  color: #e2e8f0;
+  color: var(--color-text);
 }
 
 .haz-map-view-controls__group {
@@ -3927,15 +3928,15 @@ body.dark-mode .validation-status-badge--not-supported { background: #450a0a; bo
   padding: 0;
   border: 1px solid rgba(148, 163, 184, 0.42);
   border-radius: 6px;
-  background: rgba(30, 41, 59, 0.92);
-  color: #e5edf7;
+  background: var(--color-surface);
+  color: var(--color-text);
   font-size: 1rem;
   line-height: 1;
 }
 
 .haz-map-view-btn:hover,
 .haz-map-view-btn:focus-visible {
-  background: #2563eb;
+  background: var(--color-primary);
   color: #ffffff;
 }
 
@@ -3944,8 +3945,8 @@ body.dark-mode .validation-status-badge--not-supported { background: #450a0a; bo
   padding: 0.35rem 0.55rem;
   border: 1px solid rgba(148, 163, 184, 0.36);
   border-radius: 6px;
-  background: rgba(2, 6, 23, 0.72);
-  color: #dbeafe;
+  background: var(--color-surface);
+  color: var(--color-text);
   font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
 }
@@ -3971,7 +3972,7 @@ body.dark-mode .validation-status-badge--not-supported { background: #450a0a; bo
   min-height: 380px;
   border: 0;
   border-radius: 0;
-  background: #0b1120;
+  background: var(--chart-surface);
   cursor: grab;
   overflow: hidden;
   touch-action: none;
@@ -3990,24 +3991,24 @@ body.dark-mode .validation-status-badge--not-supported { background: #450a0a; bo
 }
 
 .haz-map-bg {
-  fill: #0b1120;
+  fill: var(--chart-surface);
 }
 
 .haz-map-facility {
-  fill: rgba(255, 255, 255, 0.72);
-  stroke: #334155;
+  fill: color-mix(in srgb, var(--color-text) 5%, var(--chart-surface));
+  stroke: var(--color-text-muted);
   stroke-width: 2.5;
 }
 
 .haz-map-floor {
-  fill: rgba(15, 23, 42, 0.86);
-  stroke: #cbd5e1;
+  fill: color-mix(in srgb, var(--color-text) 5%, var(--chart-surface));
+  stroke: var(--color-text-muted);
   stroke-width: 2.5;
 }
 
 .haz-map-grid-line,
 .haz-map-iso-grid {
-  stroke: rgba(148, 163, 184, 0.28);
+  stroke: var(--chart-grid);
   stroke-width: 1;
 }
 
@@ -4016,13 +4017,13 @@ body.dark-mode .validation-status-badge--not-supported { background: #450a0a; bo
 }
 
 .haz-map-axes line {
-  stroke: #e5edf7;
+  stroke: var(--color-text);
   stroke-width: 2.2;
   stroke-linecap: round;
 }
 
 .haz-map-axes text {
-  fill: #f8fafc;
+  fill: var(--color-text);
   font-size: 13px;
   font-weight: 700;
 }
@@ -4030,7 +4031,7 @@ body.dark-mode .validation-status-badge--not-supported { background: #450a0a; bo
 .haz-map-axis-label,
 .haz-map-axis-title,
 .haz-map-view-title {
-  fill: #cbd5e1;
+  fill: var(--color-text-muted);
   font-size: 12px;
 }
 
@@ -4064,13 +4065,13 @@ body.dark-mode .validation-status-badge--not-supported { background: #450a0a; bo
 }
 
 .haz-volume-centerline {
-  stroke: rgba(226, 232, 240, 0.86);
+  stroke: var(--color-text-muted);
   stroke-width: 1.8;
   stroke-dasharray: 5 5;
 }
 
 .haz-volume-label-leader {
-  stroke: rgba(226, 232, 240, 0.78);
+  stroke: var(--color-text-muted);
   stroke-width: 1.4;
   stroke-dasharray: 3 4;
 }
@@ -4095,8 +4096,8 @@ body.dark-mode .validation-status-badge--not-supported { background: #450a0a; bo
 .haz-volume-group:focus-visible .haz-volume-label,
 .haz-equip-marker.is-selected .haz-equip-label,
 .haz-equip-marker:focus-visible .haz-equip-label {
-  fill: #ffffff;
-  stroke: #0f172a;
+  fill: var(--color-text);
+  stroke: var(--chart-surface);
 }
 
 .haz-volume-face {
@@ -4117,12 +4118,12 @@ body.dark-mode .validation-status-badge--not-supported { background: #450a0a; bo
 .haz-elevation-label,
 .haz-volume-label,
 .haz-map-empty {
-  fill: #f8fafc;
+  fill: var(--color-text);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 13px;
   font-weight: 700;
   paint-order: stroke;
-  stroke: #0b1120;
+  stroke: var(--chart-surface);
   stroke-width: 3px;
   stroke-linejoin: round;
 }
@@ -4143,8 +4144,8 @@ body.dark-mode .validation-status-badge--not-supported { background: #450a0a; bo
 }
 
 .haz-elevation-facility {
-  fill: rgba(255, 255, 255, 0.72);
-  stroke: #334155;
+  fill: color-mix(in srgb, var(--color-text) 5%, var(--chart-surface));
+  stroke: var(--color-text-muted);
   stroke-width: 2.5;
 }
 
@@ -4159,14 +4160,14 @@ body.dark-mode .validation-status-badge--not-supported { background: #450a0a; bo
 }
 
 .haz-elevation-equipment circle {
-  stroke: #ffffff;
+  stroke: var(--color-text);
   stroke-width: 2;
 }
 
 .haz-equip-marker circle,
 .haz-equip-marker polygon,
 .haz-equip-marker rect {
-  stroke: #ffffff;
+  stroke: var(--color-text);
   stroke-width: 2.5;
 }
 
@@ -4182,7 +4183,7 @@ body.dark-mode .validation-status-badge--not-supported { background: #450a0a; bo
 .haz-equip-marker:focus-visible circle,
 .haz-equip-marker:focus-visible polygon,
 .haz-equip-marker:focus-visible rect {
-  stroke: #60a5fa;
+  stroke: var(--color-primary);
   stroke-width: 4;
   filter: drop-shadow(0 0 12px rgba(96, 165, 250, 0.7));
 }
@@ -4194,7 +4195,7 @@ body.dark-mode .validation-status-badge--not-supported { background: #450a0a; bo
 }
 
 .haz-equip-leader {
-  stroke: rgba(203, 213, 225, 0.72);
+  stroke: var(--color-text-muted);
   stroke-width: 1.5;
   stroke-dasharray: 4 4;
 }
@@ -4203,8 +4204,8 @@ body.dark-mode .validation-status-badge--not-supported { background: #450a0a; bo
   margin-top: 0;
   padding: 0.65rem 0.8rem;
   border-top: 1px solid rgba(148, 163, 184, 0.24);
-  background: #0b1120;
-  color: #e5edf7;
+  background: var(--chart-surface);
+  color: var(--color-text);
 }
 
 .haz-map-legend-items {
@@ -4220,7 +4221,7 @@ body.dark-mode .validation-status-badge--not-supported { background: #450a0a; bo
   gap: 0.4rem;
   min-height: 1.6rem;
   font-size: 0.82rem;
-  color: #e5edf7;
+  color: var(--color-text);
 }
 
 .haz-map-legend-swatch,
@@ -4254,7 +4255,7 @@ body.dark-mode .validation-status-badge--not-supported { background: #450a0a; bo
 }
 
 .haz-map-mini-axis rect {
-  fill: rgba(2, 6, 23, 0.58);
+  fill: color-mix(in srgb, var(--chart-surface) 85%, transparent);
   stroke: rgba(148, 163, 184, 0.36);
 }
 
@@ -4264,7 +4265,7 @@ body.dark-mode .validation-status-badge--not-supported { background: #450a0a; bo
 }
 
 .haz-map-mini-axis__x {
-  stroke: #60a5fa;
+  stroke: var(--color-primary);
 }
 
 .haz-map-mini-axis__y {
@@ -4276,15 +4277,15 @@ body.dark-mode .validation-status-badge--not-supported { background: #450a0a; bo
 }
 
 .haz-map-mini-axis circle {
-  fill: #e5edf7;
+  fill: var(--color-text);
 }
 
 .haz-map-mini-axis text {
-  fill: #f8fafc;
+  fill: var(--color-text);
   font-size: 11px;
   font-weight: 800;
   paint-order: stroke;
-  stroke: #020617;
+  stroke: var(--chart-surface);
   stroke-width: 3px;
 }
 
