@@ -57,5 +57,6 @@ export function pageEntry(name) {
   const [, script] = fs.readFileSync(new URL('../../rollup.config.cjs', import.meta.url), 'utf8').match(new RegExp(`\\b${name}: '([^']+)'`));
   // The few pages that keep track of unsaved typing load this before their own script.
   const tracked = /src="dirtyTracker\.js"/.test(fs.readFileSync(new URL(`../../${name}.html`, import.meta.url), 'utf8'));
-  return { html: `${name}.html`, scripts: [...(tracked ? ['dirtyTracker.js'] : []), script] };
+  // Optimal Route's own code is a script of its page, beside the bundle.
+  return { html: `${name}.html`, scripts: [...(tracked ? ['dirtyTracker.js'] : []), ...(name === 'optimalRoute' ? ['app.mjs'] : []), script] };
 }

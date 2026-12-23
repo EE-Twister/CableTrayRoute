@@ -199,6 +199,30 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'route: a new cable has no ends, and the page says what an edit changes'() {
+    const page = await open('optimalRoute');
+    assert.match(text(page.byId('route-edit-scope')), /^No project is open/);
+    await press(page, 'add-cable-btn');
+    const ends = [...page.document.querySelectorAll('.cable-start-input, .cable-end-input')];
+    assert.deepEqual(ends.map(field => field.value), Array(6).fill(''));
+    assert.match(text(page.byId('route-readiness-panel').parentElement), /start\/end XYZ coordinates/);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'route: the answer of a run stands above the routes, with the use of each raceway in words'() {
+    const page = await open('optimalRoute', { sample: true });
+    await page.wait(200);
+    assert.match(text(page.byId('route-edit-scope')), /changes the Cable Schedule of the open project at once/);
+    await press(page, 'calculate-route-btn', 3000);
+    const summary = page.byId('route-summary-panel');
+    assert.match(headline(summary), /^(All \d+ cables have a route|\d+ of \d+ cables got a route), [\d,.]+ (ft|m) in all/);
+    assert.match(text(summary), /Fullest raceway/);
+    const uses = [...page.document.querySelectorAll('#updated-utilization-container .route-use .viz-badge')];
+    assert.ok(uses.length >= 3);
+    uses.forEach(use => assert.match(text(use), /Has room|Nearly full|Over the limit/));
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'hardware: a typed run with no project, and a part chosen for it'() {
     const page = await open('trayhardwarebom');
     assert.equal(page.byId('mode-typed').checked, true, 'without trays the page offers a typed run');

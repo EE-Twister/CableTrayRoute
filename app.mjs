@@ -40,6 +40,7 @@ import { buildCablePullPlan } from './analysis/cablePullPlan.mjs';
 import { buildPullGroupSuggestions } from './analysis/cablePullGroups.mjs';
 import { summarizeRouteScreening } from './analysis/routeScreeningSummary.mjs';
 import { buildLargeFacilityRoutingSample } from './analysis/largeFacilityRoutingSample.mjs';
+import { describeRoutes, editScopeText, useBarHtml } from './src/routing/routeAnswer.mjs';
 import { getRacewayReviewTarget, isRacewayOverloaded } from './analysis/racewayReviewTarget.mjs';
 import {
     compactCableReference,
@@ -712,6 +713,8 @@ async function initializeApp() {
             elements.cableListSummary.textContent =
                 `Cables to Route Table (${state.cableList.length})`;
         }
+        const scopeLine = document.getElementById('route-edit-scope');
+        if (scopeLine) scopeLine.textContent = editScopeText({ sample: state.sampleDataMode, inProject: hasNamedProjectContext(), keepsTyping: scratch.describe() !== null });
         if (typeof updateRoutingReadiness === 'function') {
             updateRoutingReadiness();
         }
@@ -1544,21 +1547,10 @@ const openUtilizationReview = row => {
          state.utilizationOverloadFilter = false;
          return;
      }
-     const renderUtilBar = (val) => {
-         const pct = Math.max(0, Math.min(Number(val) || 0, 100));
-         const color = pct > 80 ? 'var(--chart-fail)' : pct > 60 ? 'var(--chart-warn)' : 'var(--chart-pass)';
-         return `
-             <div class="util-bar">
-                 <div class="util-bar-fill" style="width:${pct.toFixed(1)}%; background-color:${color};"></div>
-                 <div class="util-bar-marker" style="left:100%;"></div>
-             </div>
-             <span class="util-label">${pct.toFixed(1)}%</span>
-         `;
-     };
      const formatters = {
          review: value => value,
-         before_pct: renderUtilBar,
-         full_pct: renderUtilBar,
+         before_pct: value => useBarHtml(value, { verdict: false }),
+         full_pct: value => useBarHtml(value),
          delta_pct: (val) => {
              const delta = Number(val) || 0;
              const sign = delta > 0 ? '+' : '';
@@ -1583,7 +1575,7 @@ const openUtilizationReview = row => {
              { label: 'Review', key: 'review' }
          ],
          visibleRows,
-         (row) => utilizationStyle(row),
+         row => (isRacewayOverloaded(row) ? 'util-high' : ''),
          formatters
      );
      if (state.utilizationOverloadFilter) {
@@ -1591,8 +1583,8 @@ const openUtilizationReview = row => {
          elements.updatedUtilizationContainer.insertAdjacentHTML('afterbegin', `
              <div class="route-overload-focus" role="status" tabindex="-1">
                  <div>
-                     <strong>Showing ${overloadedRows.length} overloaded ${noun}</strong>
-                     <span>Each item is above the 80% review threshold. Use Review to open the correct capacity workflow.</span>
+                     <strong>Showing ${overloadedRows.length} ${noun} above 80% of the fill limit</strong>
+                     <span>Use Review to open the page that checks its fill.</span>
                  </div>
                  <button type="button" class="route-overload-filter-clear">Show all raceways</button>
              </div>
@@ -1852,7 +1844,8 @@ const renderRouteSummaryPanel = (results = []) => {
     renderRouteSummaryPanelView(elements.routeSummaryPanel, summary, {
         formatDistance: formatRouteDistance,
         escapeHtml,
-        onOverload: focusOverloadedRaceways
+        answer: describeRoutes(results, state.updatedUtilData, { formatDistance: formatRouteDistance, inPageUnits }),
+        onAction: focusOverloadedRaceways
     });
 };
 const renderPullChecks = results => {
@@ -2263,8 +2256,9 @@ const renderBatchResults = async (results) => {
             conductor_size: '#12 AWG',
             diameter: 1.0,
             weight: 0,
-            start: [0, 0, 0],
-            end: [0, 0, 0],
+            // Blank, so that readiness asks for the ends: 0,0,0 to 0,0,0 gave a route of 0 ft.
+            start: [null, null, null],
+            end: [null, null, null],
             start_tag: '',
             end_tag: '',
             allowed_cable_group: '',
