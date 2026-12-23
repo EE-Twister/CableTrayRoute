@@ -22,7 +22,8 @@ which path the study took depended on the order the components were drawn in.
 - A transformer may be rated off the system voltage (13.2 kV on a 13.8 kV bus, 120 kV on 110 kV). Its rated
   ratio is used, as on a radial feed. Where transformers in a loop or in parallel have different ratios, the
   one that closes the loop is a branch with an ideal off-nominal ratio in the matrix. The current that would
-  circulate before the fault is not part of the method.
+  circulate before the fault is not part of the method. Neither is the 30 degree shift of a delta-wye unit:
+  transformers in parallel or in a loop are taken to have matching vector groups.
 - A source's share of the fault current at a bus is Z(source, bus) divided by that source's own
   impedance. With different ratios round a loop those shares do not add to exactly one, so what reaches the
   bus across a transformer is scaled to make up the whole. The shares are shown in the calculation provenance (`impedanceProvenance.network`).

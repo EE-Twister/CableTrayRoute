@@ -185,20 +185,37 @@ export function findRegions(comps, adapter, all) {
       && (adapter.isUpstreamCandidate(comps[b]) || adapter.isTransformer(comps[b])));
     edges.push(reversed ? { u: b, d: a, connection, reversed } : { u: a, d: b, connection, reversed });
   });
-  // A two-winding transformer with wires drawn into both windings is fed at the lower one; a wire drawn
-  // into the other winding leaves the transformer there, whichever way its arrow points.
-  /** @type {Map<number, number>} */
-  const feeds = new Map();
-  const landsOnWinding = (/** @type {RegionEdge} */ edge) => !edge.reversed && adapter.isTransformer(comps[edge.d])
-    && !adapter.threeWinding?.(comps[edge.d]) && !adapter.isGroundingBank?.(comps[edge.d]);
-  edges.filter(landsOnWinding).forEach(edge => {
-    const port = portOrDefault(edge.connection?.targetPort, 0);
-    feeds.set(edge.d, Math.min(port, feeds.get(edge.d) ?? port));
+  // A two-winding transformer is fed at the lowest winding a wire is drawn into. Every wire on that winding
+  // comes in and every wire on the other one goes out, whichever way its arrow points. A wire from a bus
+  // with nothing drawn into it (`reversed`) names the feed only where the other winding is wired too.
+  /** @type {Map<number, { into?: number, back?: number, ports: Set<number> }>} */
+  const wired = new Map();
+  const drawnInto = (/** @type {RegionEdge} */ edge) => {
+    const t = edge.reversed ? edge.u : edge.d;
+    return adapter.isTransformer(comps[t]) && !adapter.threeWinding?.(comps[t]) && !adapter.isGroundingBank?.(comps[t])
+      && !adapter.isGroundingBank?.(comps[edge.reversed ? edge.d : edge.u]) ? t : null;
+  };
+  edges.forEach(edge => {
+    const t = drawnInto(edge);
+    const at = t ?? (adapter.isTransformer(comps[edge.u]) ? edge.u : null);
+    if (at === null) return;
+    const port = t === null ? portOrDefault(edge.connection?.sourcePort, 0) : portOrDefault(edge.connection?.targetPort, 0);
+    const known = wired.get(at) || { ports: new Set() };
+    known.ports.add(port);
+    if (t !== null) {
+      const kind = edge.reversed ? 'back' : 'into';
+      known[kind] = Math.min(port, known[kind] ?? port);
+    }
+    wired.set(at, known);
   });
   edges.forEach((edge, n) => {
-    if (landsOnWinding(edge) && portOrDefault(edge.connection?.targetPort, 0) !== feeds.get(edge.d)) {
-      edges[n] = { u: edge.d, d: edge.u, connection: edge.connection, reversed: true, fromOut: true };
-    }
+    const t = drawnInto(edge);
+    if (t === null) return;
+    const known = /** @type {{ into?: number, back?: number, ports: Set<number> }} */ (wired.get(t));
+    const feed = known.into ?? (known.ports.size > 1 ? known.back : undefined);
+    const other = edge.reversed ? edge.d : edge.u;
+    if (portOrDefault(edge.connection?.targetPort, 0) === feed) edges[n] = { u: other, d: t, connection: edge.connection, reversed: false };
+    else if (!edge.reversed) edges[n] = { u: t, d: other, connection: edge.connection, reversed: true, fromOut: true };
   });
 
   const open = comps.map(comp => adapter.isOpen(comp));

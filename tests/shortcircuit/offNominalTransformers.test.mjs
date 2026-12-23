@@ -104,6 +104,18 @@ describe('Transformers rated off the system voltage', () => {
     assert.equal(run(comps).LV.lineToGroundKA, run(plant([13200, 13200])).LV.lineToGroundKA);
   });
 
+  it('gives the same result where the supply wire is drawn from the bus to the utility', () => {
+    // Nothing is drawn into the 13.8 kV bus then. Its wires to the transformers used to be read as wires out of them.
+    const comps = plant([13200, 13800]);
+    comps.find(comp => comp.id === 'U').connections = [];
+    comps.find(comp => comp.id === 'MV').connections.push({ target: 'U' });
+    const expected = run(plant([13200, 13800]));
+    for (const id of ['MV', 'LV']) {
+      assert.equal(run(comps)[id].threePhaseKA, expected[id].threePhaseKA, id);
+      assert.equal(run(comps)[id].lineToGroundKA, expected[id].lineToGroundKA, `${id} to ground`);
+    }
+  });
+
   it('withholds the result where a rating is a wrong entry and there is more than one path', () => {
     const wrong = run(plant([13800, 4160]));
     assert.equal(wrong.LV.threePhaseKA, null);
