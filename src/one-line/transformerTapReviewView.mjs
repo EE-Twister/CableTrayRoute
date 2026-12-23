@@ -14,7 +14,7 @@ import {
 
 export const TAP_REVIEW_PANEL = Object.freeze({
   title: 'Transformer tap review',
-  intro: 'What-if load-flow cases are evaluated only at the configured LTC steps and range. No transformer setting changes until you approve a recommendation.',
+  intro: 'What-if load-flow cases are evaluated only at the configured LTC steps and range. The tap ratio is on the primary winding, so a ratio below 1 raises the secondary voltage. No transformer setting changes until you approve a recommendation.',
   empty: 'No transformer components were found in the active One-Line.',
   columns: Object.freeze(['Tap', 'Controlled bus', 'Δ vs current', 'System range', 'Result', 'Action'])
 });

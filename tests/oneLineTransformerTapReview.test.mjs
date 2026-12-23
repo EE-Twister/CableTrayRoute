@@ -70,6 +70,15 @@ describe('Transformer Tap Review model', () => {
     assert.deepEqual(tapReviewRecommendation({ recommendedTapRatio: null }), { text: 'No feasible permitted tap step was found.', warning: true });
   });
 
+  it('names the winding and the volts to set where the range is in volts of one', () => {
+    // 480 V / 0.96875 = 495.5 V: a primary ratio below one is a higher secondary tap.
+    const secondary = { ...eligible, tapWinding: 'secondary', nominalTapVolts: 480, recommendedTapRatio: 0.96875 };
+    assert.match(tapReviewDetails(secondary), /^Permitted range 460\.5–500 V on the secondary winding · /);
+    assert.match(tapReviewRecommendation(secondary).text, /ratio on the primary, which is a 495\.5 V secondary tap\)\. Raises the low bus\.$/);
+    assert.match(tapReviewCaseRow(secondary, { ...feasibleCases[1], tapRatio: 0.96875, tapPercent: -3.125 }).tap, / · 495\.5 V secondary$/);
+    assert.match(tapReviewRecommendation({ ...secondary, tapWinding: 'primary', nominalTapVolts: 13800, recommendedTapRatio: 1.025 }).text, /which is a 14145 V primary tap/);
+  });
+
   it('builds a row for each kind of case', () => {
     const [current, recommended, violated, diverged] = feasibleCases.map(c => tapReviewCaseRow(eligible, c));
     assert.deepEqual([current.result, current.action, current.delta, current.resultClass], ['Current case', 'No change', 'Current', 'tap-review-pass']);

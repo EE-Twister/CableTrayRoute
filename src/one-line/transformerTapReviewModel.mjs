@@ -25,10 +25,22 @@ export function tapReviewIneligibleText(record) {
   return `${record.reasonText || 'Tap constraints are incomplete.'} Add or verify LTC enabled state, range, and step in transformer properties.`;
 }
 
+/**
+ * The volts to set on the winding whose tap volts were entered. The ratio itself is on the primary, so a secondary
+ * tap is the nominal volts divided by it.
+ * @param {TapRecord} record
+ * @param {number} ratio
+ */
+function tapVoltsText(record, ratio) {
+  if (!record.tapWinding || !(record.nominalTapVolts > 0) || !(ratio > 0)) return '';
+  const volts = record.tapWinding === 'secondary' ? record.nominalTapVolts / ratio : record.nominalTapVolts * ratio;
+  return `${formatTapReviewNumber(volts, 1)} V ${record.tapWinding}`;
+}
+
 /** @param {TapRecord} record */
 export function tapReviewDetails(record) {
   const rangeText = Number.isFinite(record.minTapVolts) && Number.isFinite(record.maxTapVolts)
-    ? `${formatTapReviewNumber(record.minTapVolts, 1)}–${formatTapReviewNumber(record.maxTapVolts, 1)} V`
+    ? `${formatTapReviewNumber(record.minTapVolts, 1)}–${formatTapReviewNumber(record.maxTapVolts, 1)} V${record.tapWinding ? ` on the ${record.tapWinding} winding` : ''}`
     : `${formatTapReviewPercent((record.minRatio - 1) * 100)} to ${formatTapReviewPercent((record.maxRatio - 1) * 100)}`;
   return `Permitted range ${rangeText} · step ${formatTapReviewPercent(record.stepPercent)} · setpoint ${formatTapReviewPu(record.setpointPu)} · voltage limits ${formatTapReviewPu(record.minVoltagePu)} to ${formatTapReviewPu(record.maxVoltagePu)} · controlled bus ${record.controlledBusId || 'secondary bus'}`;
 }
@@ -42,9 +54,10 @@ export function tapReviewRecommendation(record) {
     return { text: record.recommendationReason || 'No feasible permitted tap step was found.', warning: true };
   }
   const reason = record.recommendationReason || '';
+  const volts = tapVoltsText(record, record.recommendedTapRatio);
   const text = record.recommendedTapRatio === record.currentTapRatio
-    ? `Recommendation: keep the current ${formatTapReviewPercent((record.currentTapRatio - 1) * 100)} tap. ${reason}`
-    : `Recommendation: ${formatTapReviewPercent((record.recommendedTapRatio - 1) * 100)} tap (${formatTapReviewPu(record.recommendedTapRatio)} ratio). ${reason}`;
+    ? `Recommendation: keep the current ${formatTapReviewPercent((record.currentTapRatio - 1) * 100)} tap${volts && ` (${volts} tap)`}. ${reason}`
+    : `Recommendation: ${formatTapReviewPercent((record.recommendedTapRatio - 1) * 100)} tap (${formatTapReviewPu(record.recommendedTapRatio)} ratio${volts && ` on the primary, which is a ${volts} tap`}). ${reason}`;
   return { text, warning: false };
 }
 
@@ -65,11 +78,12 @@ function resultText(candidate) {
  */
 export function tapReviewCaseRow(record, candidate) {
   const recommended = candidate.tapRatio === record.recommendedTapRatio;
+  const volts = tapVoltsText(record, candidate.tapRatio);
   const applicable = recommended && candidate.feasible && !candidate.isCurrent;
   return {
     current: Boolean(candidate.isCurrent),
     recommended,
-    tap: `${formatTapReviewPercent(candidate.tapPercent)} (${formatTapReviewPu(candidate.tapRatio)})`,
+    tap: `${formatTapReviewPercent(candidate.tapPercent)} (${formatTapReviewPu(candidate.tapRatio)})${volts && ` · ${volts}`}`,
     controlledBus: `${formatTapReviewPu(candidate.targetVoltagePu)}${candidate.targetVoltagePu !== null ? ` · ${formatTapReviewPercent(candidate.deltaVoltagePct)}` : ''}`,
     delta: candidate.isCurrent ? 'Current' : formatTapReviewPu(candidate.deltaVoltagePu),
     systemRange: `${formatTapReviewPu(candidate.systemMinPu)}–${formatTapReviewPu(candidate.systemMaxPu)}`,

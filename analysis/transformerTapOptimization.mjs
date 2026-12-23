@@ -85,6 +85,19 @@ function resolveCurrentTapRatio(component) {
   return 1;
 }
 
+/**
+ * The winding the tap volts are for. The review steps the solver's tap ratio, which is on the primary: a ratio below
+ * one is fewer primary turns and a higher secondary voltage. Tap volts of the secondary work the other way, because
+ * a secondary set to 495 V of 480 V is a primary ratio of 480/495.
+ */
+function resolveTapWinding(component, nominalTapVolts) {
+  const primary = firstFinite([readValue(component, ['volts_primary', 'volts_hv', 'voltage_primary', 'voltage_hv'])]);
+  const secondary = firstFinite([readValue(component, ['volts_secondary', 'volts_lv', 'voltage_secondary', 'voltage_lv'])]);
+  if (!(primary > 0) || !(nominalTapVolts > 0)) return 'secondary';
+  if (!(secondary > 0)) return Math.abs(nominalTapVolts / primary - 1) < 0.2 ? 'primary' : 'secondary';
+  return Math.abs(Math.log(nominalTapVolts / primary)) < Math.abs(Math.log(nominalTapVolts / secondary)) ? 'primary' : 'secondary';
+}
+
 function resolveRange(component, nominalTapVolts) {
   const ltc = readNested(component, 'ltc');
   const minVolts = firstFinite([
@@ -98,7 +111,10 @@ function resolveRange(component, nominalTapVolts) {
     readValue(component, ['max_tap_volts', 'tap_max_volts'])
   ]);
   if (Number.isFinite(minVolts) && Number.isFinite(maxVolts) && Number.isFinite(nominalTapVolts) && nominalTapVolts > 0) {
-    return { minRatio: minVolts / nominalTapVolts, maxRatio: maxVolts / nominalTapVolts, minVolts, maxVolts };
+    const tapWinding = resolveTapWinding(component, nominalTapVolts);
+    return tapWinding === 'primary'
+      ? { minRatio: minVolts / nominalTapVolts, maxRatio: maxVolts / nominalTapVolts, minVolts, maxVolts, tapWinding }
+      : { minRatio: nominalTapVolts / maxVolts, maxRatio: nominalTapVolts / minVolts, minVolts, maxVolts, tapWinding };
   }
 
   const minRatio = firstFinite([
@@ -211,6 +227,7 @@ export function normalizeTransformerTapConstraints(component, options = {}) {
     maxRatio: Math.max(range.minRatio, range.maxRatio),
     minTapVolts: range.minVolts,
     maxTapVolts: range.maxVolts,
+    tapWinding: range.tapWinding ?? null,
     stepPercent: Number.isFinite(stepPercent) ? stepPercent : stepRatio * 100,
     stepRatio,
     setpointPu,

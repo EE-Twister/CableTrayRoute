@@ -44,8 +44,21 @@ function fixture() {
 const constraints = normalizeTransformerTapConstraints(fixture().sheets[0].components[2]);
 assert.equal(constraints.eligible, true);
 assert.equal(constraints.stepPercent, 0.625);
-assert(Math.abs(constraints.minRatio - 460 / 480) < 1e-12);
-assert(Math.abs(constraints.maxRatio - 500 / 480) < 1e-12);
+// The ratio is on the primary, so a 500 V secondary tap is a ratio of 480/500. It used to be taken as 500/480.
+assert.equal(constraints.tapWinding, 'secondary');
+assert(Math.abs(constraints.minRatio - 480 / 500) < 1e-12);
+assert(Math.abs(constraints.maxRatio - 480 / 460) < 1e-12);
+
+// Tap volts around the primary rating are on the primary, and are the ratio as they stand.
+const primaryTaps = normalizeTransformerTapConstraints({
+  type: 'transformer',
+  volts_primary: 13800,
+  volts_secondary: 480,
+  ltc: { enabled: true, nominal_tap_volts: 13800, min_tap_volts: 13110, max_tap_volts: 14490, step_percent: 2.5 }
+});
+assert.equal(primaryTaps.tapWinding, 'primary');
+assert(Math.abs(primaryTaps.minRatio - 0.95) < 1e-12);
+assert(Math.abs(primaryTaps.maxRatio - 1.05) < 1e-12);
 
 const permitted = buildPermittedTapRatios(constraints);
 assert(permitted.length > 1);
@@ -76,6 +89,18 @@ assert.deepEqual(objectTapSource.sheets[0].components[2].props.tap, {
   angle: 30,
   winding: 'primary'
 }, 'Applying a recommendation must not mutate or flatten object-form tap metadata');
+
+// An asymmetric range, solved by load flow itself: the secondary may only go up, so the voltage may only rise.
+const { runLoadFlow } = await import('../analysis/loadFlow.js');
+const { buildLoadFlowModel } = await import('../analysis/loadFlowModel.js');
+const boostOnly = fixture();
+Object.assign(boostOnly.sheets[0].components[2].props, { volts_primary: 13800, kva: 500, percent_z: 5, xr_ratio: 5 });
+Object.assign(boostOnly.sheets[0].components[2].props.ltc, { min_tap_volts: 480, max_tap_volts: 510, step_percent: 1.25, setpoint_pu: 1 });
+Object.assign(boostOnly.sheets[0].components[3], { kw: 400, kvar: 250 });
+const boosted = (await evaluateTransformerTapOptimization(boostOnly, { runStudy: snapshot => runLoadFlow(buildLoadFlowModel(snapshot)) })).transformers[0];
+assert(boosted.cases.length > 3);
+assert(boosted.cases.every(candidate => candidate.isCurrent || (candidate.tapRatio < 1 && candidate.deltaVoltagePu > 0)));
+assert(boosted.recommendedTapRatio < 1, 'raising the low 480 V bus takes a higher secondary tap, a primary ratio below one');
 
 const calls = [];
 const review = await evaluateTransformerTapOptimization(original, {
