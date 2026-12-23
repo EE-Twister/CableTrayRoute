@@ -42,6 +42,8 @@ function draw(result) {
 
 `npm run lint:css` fails when a page, a stylesheet or a script gains a fixed color. Use a token. If the color belongs to a sheet with its own background or to an export, raise the number for that file in `scripts/themeColorAllowances.json` and give the reason. After you remove colors, run `node scripts/checkThemeColors.mjs --update`.
 
+`tests/themeOnPages.test.mjs` puts the stylesheets on every page and on the HTML that the scripts write, and works out the contrast of each text with what is really behind it, in the three themes. `scripts/cssCascade.mjs` does the work and can be asked about one element.
+
 ## Buttons
 
 - One main action on a page: `class="btn primary-btn"`. It is filled and as wide as its words.

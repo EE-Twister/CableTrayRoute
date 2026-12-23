@@ -525,10 +525,17 @@ a:where(:not([class])) {
   color: var(--color-primary);
 }
 
+:where(body.dark-mode) a:where([class]) {
+  color: var(--color-primary);
+}
+
 /* In a colored box a link takes the color of its text, and the line under it says that it is a link. */
 :is(.message, .alert, .notice, .result-ok, .result-warn, .result-fail, .result-na, .result-info, .result-outdated) a:where(:not(.btn)) {
   color: inherit;
   text-decoration: underline;
+}
+:is(.message, .alert, .notice, .result-ok, .result-warn, .result-fail, .result-na, .result-info, .result-outdated) :is(h2, h3, h4) {
+  color: inherit;
 }
 
 a:focus-visible {

@@ -3299,14 +3299,6 @@ body.dark-mode .custom-curve-form textarea {
     white-space: nowrap;
 }
 
-body.dark-mode .custom-curve-status {
-    color: #cbd5f5;
-}
-
-body.dark-mode .custom-curve-status[data-variant="error"] {
-    color: var(--error-text);
-}
-
 body.dark-mode .custom-curve-status[data-variant="info"] {
     color: #38bdf8;
 }
@@ -3642,10 +3634,6 @@ body.dark-mode .custom-curve-axis-title {
     color: var(--color-text-muted);
 }
 
-body.dark-mode .custom-curve-settings-hint {
-    color: var(--color-text-muted);
-}
-
 .custom-curve-settings-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -3665,10 +3653,6 @@ body.dark-mode .custom-curve-settings-hint {
 
 .custom-curve-setting-unit {
     font-size: 0.75rem;
-    color: var(--color-text-muted);
-}
-
-body.dark-mode .custom-curve-setting-unit {
     color: var(--color-text-muted);
 }
 

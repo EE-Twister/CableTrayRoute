@@ -173,7 +173,7 @@ body.dark-mode {
   --color-progress-track: #334155;
   --color-debug-bg: #000000;
   --color-debug-text: #4ade80;
-  --color-accent-strong: #9bc6fb; --color-info-dark: #9bc6fb;
+  --color-accent-strong: #9bc6fb; --color-info-dark: #9bc6fb; --page-header-glow: 12%;
   /* Backward-compatible aliases */
   --primary-color: #17a2b8; --color-heading-accent: #3dd5e8;
   --secondary-color: #343a40;

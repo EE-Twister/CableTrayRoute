@@ -68,6 +68,19 @@ for (const [theme, tokens] of Object.entries(THEMES)) {
   });
 }
 
+describe('tokens made from other tokens', () => {
+  it('change with the theme', () => {
+    // var() is worked out where it stands. --panel-border: 1px solid var(--color-border) on :root alone kept the
+    // light border in the dark theme, because the theme's class is on body.
+    const blocks = RULES.filter(rule => rule.file === 'src/styles/tokens.css' && !rule.context.length);
+    const themed = new Set(blocks.filter(rule => /\.dark-mode/.test(rule.selector)).flatMap(rule => Object.keys(rule.declarations)));
+    const everywhere = new Set(blocks.filter(rule => rule.selector === ':root, body, .paper-sheet').flatMap(rule => Object.keys(rule.declarations)));
+    const stuck = blocks.filter(rule => rule.selector === ':root').flatMap(rule => Object.entries(rule.declarations))
+      .filter(([name, value]) => [...value.matchAll(/var\((--[\w-]+)/g)].some(([, used]) => themed.has(used)) && !themed.has(name) && !everywhere.has(name));
+    assert.deepEqual(stuck, []);
+  });
+});
+
 describe('stylesheet rules', () => {
   it('sets no text colour on a background it cannot be read on', () => {
     const low = RULES.flatMap(rule => {

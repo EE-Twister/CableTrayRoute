@@ -51,6 +51,10 @@
   margin: -0.55rem 0 0;
 }
 
+.lightningprotection-page .step-nav a {
+  color: var(--color-accent-strong);
+}
+
 .lp-eyebrow {
   margin: 0 0 0.25rem;
   color: var(--color-accent-strong);

@@ -294,7 +294,11 @@ export class PageColors {
     const answer = { tokens, from: {}, own };
     const read = (name, fallback) => {
       const found = own.get(name);
-      if (!found || /^(inherit|unset|revert)/.test(found.value) || (name === 'color' && /^currentcolor$/i.test(found.value))) return fallback;
+      if (!found) return fallback;
+      if (/^(inherit|unset)/.test(found.value) || (name === 'color' && /^currentcolor$/i.test(found.value))) {
+        if (parent) answer.from[name] = parent.from[name];
+        return parent?.[name] || fallback;
+      }
       answer.from[name] = found.rule;
       return found.value === 'initial' ? [0, 0, 0, 1] : this.color(found.value, tokens, { color: answer.color || fallback });
     };

@@ -918,6 +918,10 @@ body.dark-mode .mini-oneline {
         repeating-linear-gradient(90deg, color-mix(in srgb, var(--color-border) 42%, transparent) 0 1px, transparent 1px 28px);
 }
 
+body.theme-high-contrast .mini-oneline {
+    background: var(--color-surface-strong);
+}
+
 body.dark-mode .mini-oneline__node,
 body.dark-mode .mini-oneline__box,
 body.dark-mode .mini-oneline__load {
