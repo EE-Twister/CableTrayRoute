@@ -54,7 +54,8 @@ describe('ductbank ampacity model boundary', () => {
   const conductorDiameterMm = 2 * Math.sqrt(500000 * 5.067e-10 / Math.PI) * 1000;
   const coreDiameterMm = conductorDiameterMm + 2 * 0.095 * 25.4;
   const airGap = diameterMm => 1.87 / (1 + 0.1 * (0.312 + 0.0037 * 60) * diameterMm);
-  const rSoil = (0.9 / (2 * Math.PI)) * Math.log(4 * 0.9144 / (2 * Math.sqrt(12.554 / Math.PI) * 0.0254));
+  // The cover runs to the top of the conduit, so its centre is one radius deeper.
+  const rSoil = (0.9 / (2 * Math.PI)) * Math.log(4 * (0.9144 + Math.sqrt(12.554 / Math.PI) * 0.0254) / (2 * Math.sqrt(12.554 / Math.PI) * 0.0254));
 
   it('preserves the independently derived 90 C resistance and thermal components', () => {
     assert.ok(Math.abs(model.dcResistance('500 kcmil', 'Copper', 90) - 0.000089257) < 1e-12);
@@ -63,7 +64,6 @@ describe('ductbank ampacity model boundary', () => {
     assert.ok(Math.abs(components.Rins - 0.12626014793) < 1e-10);
     assert.ok(Math.abs(components.Rduct - 0.08) < 1e-12);
     assert.ok(Math.abs(components.Rsoil - rSoil) < 1e-9);
-    assert.ok(Math.abs(components.Rsoil - 0.51337181622) < 1e-10);
   });
 
   it('includes the cable-to-duct air gap (about 0.84 K.m/W for a 23 mm cable), not just the duct wall', () => {

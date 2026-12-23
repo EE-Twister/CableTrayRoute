@@ -65,7 +65,7 @@ export function describeDuctbank(cables, { withHeat = false, assumed = [], tempe
     meaning: [
       over.length ? overReason(over[0], { temperature }) : '',
       over.length > 1 && over.length === checked.length ? 'When every cable is over, the bank as a whole is too hot. Lower the loads, spread the conduits, or use a second bank.' : over.length ? 'Move it to an outer conduit, use a larger size, or lower the load.' : '',
-      withHeat ? '' : 'This is the quick estimate. Press Thermal to count the heat between the conduits.',
+      withHeat ? '' : 'This is the quick estimate. Press Thermal to solve the heat of the whole bank.',
     ].filter(Boolean).join(' '),
     notes: [assumed.length ? `Nobody entered these, they are the page’s starting values: ${assumed.join(', ')}.` : '', 'It is an estimate for a first design, not a proof for the code.'].filter(Boolean),
     next: [],
