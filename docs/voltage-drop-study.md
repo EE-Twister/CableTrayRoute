@@ -58,13 +58,29 @@ resistance override with reactance assumed zero. An override therefore remains
 the governing value when the selected conductor size changes; clear it before
 expecting a conductor change to alter the drop.
 
-Table 9 resistance is taken from the column for the raceway material: PVC
-(and unrecognised or missing materials), aluminum conduit, or steel conduit
-(steel, iron, rigid, RMC, IMC, EMT, GRC). Reactance uses the shared PVC/aluminum
-column or the steel column. For example, 500 kcmil copper is 0.027 Ω/1000 ft in
-PVC, 0.032 in aluminum conduit and 0.029 in steel conduit. Sizes 700, 800, 900
+Table 9 resistance and reactance are taken from the column for PVC, aluminum or
+steel conduit. The conduit the cable is assigned to decides which. The study looks
+it up in the Raceway Schedule and the ductbanks (`analysis/cableRacewayMaterial.mjs`),
+and the Cable Schedule, the One-Line and Optimal Route use the same rule:
+
+- RMC (also RGS, GRC and galvanized), IMC, EMT, FMC and LFMC are steel, unless the
+  conduit's material is aluminum. PVC, ENT, LFNC and fiberglass use the PVC column.
+- A cable that runs through conduits of different materials takes the one with the
+  highest drop (steel, then aluminum) for the whole run.
+- Without an assigned conduit of a known type, a raceway material stored on the cable
+  is used. Without that the PVC column is assumed, and the study says so.
+- A cable in a tray takes the PVC column, because Table 9 has none for tray.
+
+The results table and the CSV show which column each cable used. For example, 500 kcmil
+copper is 0.027 Ω/1000 ft in PVC, 0.032 in aluminum conduit and 0.029 in steel conduit,
+and its reactance is 0.039 in PVC or aluminum and 0.048 in steel. At 302 A over 200 ft
+and power factor 0.9 that is 4.32 V in PVC and 4.92 V in steel (PDH Online course E426,
+https://pdhonline.com/courses/e426/e426content.pdf). Sizes 700, 800, 900
 and 1250–2000 kcmil are not in NEC Table 9; their values are extrapolated and
 use the PVC resistance in aluminum conduit.
+
+Load Flow and Short Circuit don't look up the assigned conduit. They use a raceway
+material stored on the cable, or the PVC column, and say so in their assumptions.
 
 Phase labels such as `A,B,C,N` count only the phase conductors: neutral and
 ground labels (`N`, `G`, `GND`, `PE`, `PEN`, `EGC`, `NEUTRAL`, `GROUND`) are
@@ -83,7 +99,7 @@ The recorded EGC grows by the same circular-mil ratio as the phase conductors (N
 
 ## Saved-result readiness
 
-A result is saved and exportable only when every cable and every assembled path is evaluable. The result stores a source fingerprint and becomes stale when its Cable Schedule, Load List, or Load Flow source changes.
+A result is saved and exportable only when every cable and every assembled path is evaluable. The result stores a source fingerprint and becomes stale when its Cable Schedule, conduits, Load List, or Load Flow source changes.
 
 ## Result visualizations
 

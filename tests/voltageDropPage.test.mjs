@@ -49,10 +49,11 @@ const cases = {
     assert.match(text(document.querySelector('.viz-bars')), /Not checked: no current/);
     // The verdict and the size stand beside the name.
     assert.deepEqual([...document.querySelectorAll('.results-table thead th')].slice(0, 5).map(text), ['Cable', 'Cable status', 'Drop (%)', 'Limit (%)', 'Larger size']);
+    // Its conduit in the Raceway Schedule is RMC, so the steel column of Table 9 counts and not PVC (0.28%).
     // The path of a chosen cable, and where its values come from.
     opened.type('voltage-path-cable', 'CBL-MCC-PMP-101');
     const path = text(byId('voltage-path'));
-    assert.match(path, /SWBD-101 to PMP-101\. Voltage drop: CBL-SWBD-MCC-101 not checked, CBL-MCC-PMP-101 0\.28%\. The voltage at the end is not known\./);
+    assert.match(path, /SWBD-101 to PMP-101\. Voltage drop: CBL-SWBD-MCC-101 not checked, CBL-MCC-PMP-101 0\.29%\. The voltage at the end is not known\./);
     const legs = [...document.querySelectorAll('.vd-leg')].map(text);
     assert.match(legs[0], /Current – ?Missing/);
     assert.match(legs[1], /Current 28\.6 A From Load List/);
@@ -64,7 +65,7 @@ const cases = {
     byId('run-btn').click();
     await opened.wait(30);
     assert.equal(byId('voltage-path-cable').value, 'CBL-MCC-PMP-101', 'the choice stays after a run');
-    assert.match(text(byId('voltage-path')), /In all 0\.4[67]% of the 5% limit/);
+    assert.match(text(byId('voltage-path')), /In all 0\.4[89]% of the 5% limit/);
     // The design basis limit is used and named.
     store.setDesignBasis({ sizingDefaults: { voltageDropLimitPct: 1.5 } });
     byId('run-btn').click();

@@ -77,13 +77,14 @@ assert.equal(diagnostics.blockers.filter(item => item.severity === 'warning').le
 assert.equal(diagnostics.designRules.errors, 2);
 // The sample's compartmented trays resolve cables by zone, so DRC-01 evaluates
 // each compartment instead of warning that the assignment is unresolved.
-// Seven warnings: four DRC-09 (500 kcmil on 400 A, 350 kcmil on 350 A, two #2 on 100 A) and
-// two DRC-04, for phase conductors larger than the circuit needs with an EGC that did not
+// Six warnings: two DRC-09 for the transformer secondaries, #2 (95 A) on 100 A and #1 with four current-carrying
+// conductors (116 A) on 125 A, where NEC 240.21(C) rules out the next size up. 500 kcmil on 400 A and 350 kcmil on
+// 350 A no longer warn, because NEC 240.4(B) allows the next standard rating above 380 A and 310 A. Then two DRC-04, for phase conductors larger than the circuit needs with an EGC that did not
 // grow (NEC 250.122(B)). Circuits over 100 A now use the 75 C column (NEC 110.14(C)(1)),
 // so #1 on 125 A, 1/0 on 150 A and 2/0 on 175 A no longer warn. The #2 to VFD-101 is a motor
-// circuit with no load entered, so its warning says it was not checked (NEC 430.22). The seventh is
+// circuit with no load entered, so its warning says it was not checked (NEC 430.22). The sixth is
 // the same for the cable from the drive to PMP-102, whose type is "VFD Power".
-assert.equal(diagnostics.designRules.warnings, 7);
+assert.equal(diagnostics.designRules.warnings, 6);
 assert.equal(diagnostics.cableDeliverables.ready, 14);
 assert.equal(diagnostics.readyForDeliverables, false);
 assert.equal(diagnostics.workflowSteps.length, 8);

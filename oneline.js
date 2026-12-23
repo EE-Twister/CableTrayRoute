@@ -6,7 +6,7 @@ import { scheduleNoncriticalWork } from './src/one-line/deferredStartup.js';
 import { createBoxSpatialIndex, createOneLineRenderPerformance, prepareAtomicRenderLayer, snapComponentsToGrid } from './src/one-line/renderPerformance.js';
 import { createProtectiveDeviceCatalogLoader } from './src/protectiveDevices/catalogLoader.mjs';
 import { loadReferencedProtectiveDevices } from './src/protectiveDevices/calculationCatalog.mjs';
-import { getOneLine, setOneLine, getEquipment, setEquipment, getPanels, setPanels, getLoads, setLoads, getCables, getOneLineScheduleCollections, setCables, setProjectEntityCollections, addRaceway, getItem, setItem, migrateLegacyItem, getStudies, setStudies, getDesignBasis, getStudyAssessment, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudyProjectIdentity, on, getCurrentScenario, switchScenario, STORAGE_KEYS, openProject, saveProject, keepSavedState, isRemoteChange, haveRunInputsChanged, rebaseStudyRunContext, getSiteData } from './dataStore.mjs';
+import { getOneLine, setOneLine, getEquipment, setEquipment, getPanels, setPanels, getLoads, setLoads, getCables, getConduits, getDuctbanks, getOneLineScheduleCollections, setCables, setProjectEntityCollections, addRaceway, getItem, setItem, migrateLegacyItem, getStudies, setStudies, getDesignBasis, getStudyAssessment, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudyProjectIdentity, on, getCurrentScenario, switchScenario, STORAGE_KEYS, openProject, saveProject, keepSavedState, isRemoteChange, haveRunInputsChanged, rebaseStudyRunContext, getSiteData } from './dataStore.mjs';
 import { projectNameFromHash } from './src/projectContext.js';
 import { buildStudyProvenance } from './analysis/studyLifecycle.mjs';
 import { previewScheduleReconcile, applyScheduleReconcilePreview } from './analysis/scheduleReconcile.mjs';
@@ -192,6 +192,7 @@ import {
 } from './src/one-line/shapeDefaults.mjs';
 import { openShapeDialog } from './src/one-line/shapeDialogView.mjs';
 import { serializeDiagramState } from './src/one-line/diagramSerialization.mjs';
+import { createCableRacewayMaterial, withRacewayMaterial } from './analysis/cableRacewayMaterial.mjs';
 import { designLimits } from './analysis/designLimits.mjs';
 import { createCableChooser } from './src/one-line/cableChooserView.mjs';
 import { issuesForComponent, validationToastMessage } from './src/one-line/validationIssueModel.mjs';
@@ -7213,14 +7214,28 @@ function getCategory(c) {
   return subtypeCategory[metaKey] || (c.subtype ? subtypeCategory[c.subtype] : '') || c.type;
 }
 
-function buildCableSpecFromComponent(comp, allComps) {
+/** Gives a drawn cable the material of the conduit that its Cable Schedule row is assigned to. */
+function readDrawnCableConduits() {
+  const rows = new Map(getCables().map(row => [row.tag, row]));
+  const materialOf = createCableRacewayMaterial({ conduits: getConduits(), ductbanks: getDuctbanks() });
+  return cable => withRacewayMaterial({ ...rows.get(cable.tag), ...cable }, materialOf);
+}
+
+/** The cable-to-row step for one pass over the drawing, so the schedules are read once. */
+function createCableSpecBuilder() {
+  const withConduit = readDrawnCableConduits();
+  return (comp, allComps) => buildCableSpecFromComponent(comp, allComps, withConduit);
+}
+
+function buildCableSpecFromComponent(comp, allComps, withConduit) {
   return buildCableSpecFromComponentModel(comp, allComps, {
     findSourceComponent,
     hasImpedance,
     getComponentTag,
     parseCablePhases,
     diagramScale,
-    dropLimitPct: getDropLimitPct()
+    dropLimitPct: getDropLimitPct(),
+    withConduit
   });
 }
 
@@ -7439,7 +7454,7 @@ function buildScheduleDataFromDiagram() {
     isConductorSegmentComponent,
     isBusComponent,
     hasStoredPhases,
-    buildCableSpecFromComponent,
+    buildCableSpecFromComponent: createCableSpecBuilder(),
     formatLoadFlowCurrentValue,
     propSchemas
   });
@@ -7509,7 +7524,7 @@ function serializeState() {
     getCategory,
     isBusComponent,
     isConductorSegmentComponent,
-    buildCableSpecFromComponent,
+    buildCableSpecFromComponent: createCableSpecBuilder(),
     getComponentTag
   });
 }

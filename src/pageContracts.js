@@ -235,7 +235,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     workflowStep: 'oneLineDiagram',
     standaloneInputs: ['Manual diagram drawing, palette components, and imported sample diagrams within the active project.'],
     projectInputs: [
-      siteData, equipment, loads, panels, cables, trays, conduits, studies, tccSettings, designSynthesisReviewDraft, designBasis,
+      siteData, equipment, loads, panels, cables, trays, conduits, ductbanks, studies, tccSettings, designSynthesisReviewDraft, designBasis,
       projectInput('settings.manufacturerDefaults', 'setting', false, 'Manufacturer default selections for one-line component properties.'),
       projectInput('settings.diagramScale', 'setting', false, 'Diagram scale setting.'),
       projectInput('settings.oneLineCableLengthsReviewed', 'setting', false, 'Scenarios whose cable lengths were checked for values taken from the drawing.'),
@@ -1236,7 +1236,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'voltagedropstudy.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Cables typed or pasted into the page: size, material, sets, length, current, voltage, phases, power factor, and raceway. Not saved.'],
-    projectInputs: [cables, loads, projectInput('oneLineDiagram', 'model', false, 'Symbols for the equipment along a cable path.'), projectInput('studyResults.loadFlow', 'study-result', false, 'Operating current or voltage context when available.'), projectInput('settings.studyProvenance', 'setting', false, 'Input hash and source provenance used to reject stale study context.'), designBasis],
+    projectInputs: [cables, loads, projectInput('conduitSchedule', 'schedule', false, 'Type and material of the conduit a cable is assigned to, for its NEC Table 9 column.'), projectInput('ductbankSchedule', 'schedule', false, 'The conduits inside ductbanks.'), projectInput('traySchedule', 'schedule', false, 'Tells a cable in a tray from one whose conduit is missing.'), projectInput('oneLineDiagram', 'model', false, 'Symbols for the equipment along a cable path.'), projectInput('studyResults.loadFlow', 'study-result', false, 'Operating current or voltage context when available.'), projectInput('settings.studyProvenance', 'setting', false, 'Input hash and source provenance used to reject stale study context.'), designBasis],
     outputs: [
       output('cableSchedule', 'schedule', 'Selected conductor-size recommendations applied through the governed cable schedule, and typed cables added on request.', ['cableschedule.html', 'scenarios.html', 'projectreport.html']),
       output('studyResults.voltageDropStudy', 'study-result', 'Saved individual and feeder-plus-branch voltage-drop result with source traceability and sizing recommendations.', ['scenarios.html', 'projectreport.html']),

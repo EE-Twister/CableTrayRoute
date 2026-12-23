@@ -136,6 +136,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const material = document.getElementById('motor-material').value;
     const terminalTempValue = document.getElementById('motor-terminal-temp').value;
     const terminalTempRating = terminalTempValue ? parseInt(terminalTempValue, 10) : null;
+    const tempRating = parseInt(document.getElementById('motor-temp').value, 10);
     const highSF = document.getElementById('motor-highsf').checked;
     const nameplateInput = parseFloat(document.getElementById('motor-nameplate-fla')?.value ?? '');
     const nameplateFla = Number.isFinite(nameplateInput) && nameplateInput > 0 ? nameplateInput : null;
@@ -145,7 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const installationType = document.getElementById('motor-install').value;
     let result;
     try {
-      result = sizeMotorBranch({ hp, voltage, phase, material, terminalTempRating, highSF, nameplateFla, ambientTempC, bundledConductors, installationType });
+      result = sizeMotorBranch({ hp, voltage, phase, material, tempRating, terminalTempRating, highSF, nameplateFla, ambientTempC, bundledConductors, installationType });
     } catch (err) {
       renderError('motor-results', err.message);
       return;
@@ -188,9 +189,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const phase = document.getElementById('xfmr-phase').value;
     const secondaryTerminalTempValue = document.getElementById('xfmr-secondary-terminal-temp').value;
     const secondaryTerminalTempRating = secondaryTerminalTempValue ? parseInt(secondaryTerminalTempValue, 10) : null;
+    const impedancePct = parseFloat(document.getElementById('xfmr-impedance').value) || null;
     let result;
     try {
-      result = sizeTransformer({ loadKva, primaryVoltage, secondaryVoltage, phase, secondaryTerminalTempRating });
+      result = sizeTransformer({ loadKva, primaryVoltage, secondaryVoltage, phase, secondaryTerminalTempRating, impedancePct });
     } catch (err) {
       renderError('xfmr-results', err.message);
       return;
@@ -273,7 +275,7 @@ document.addEventListener('DOMContentLoaded', () => {
             ${r.bundledConductors > 3 && r.ampacityTable !== '310.17' ? row('Bundled conductors', `${r.bundledConductors} (derating applied)`) : ''}
             ${r.installationType !== 'conduit' ? row('Installation type', INSTALLATION_LABELS[r.installationType] || r.installationType) : ''}
             ${r.deratingFactor < 1 ? row('Combined derating factor', r.deratingFactor.toFixed(3)) : ''}
-            ${row('Branch circuit conductor', `${r.conductorSize || 'N/A'} (${r.material})`)}
+            ${row('Branch circuit conductor', `${r.conductorSize || 'N/A'} (${r.material}, ${r.insulationTempRating} C insulation)`)}
             ${row('Terminal temperature cap', `${r.terminalTempRating} C`)}
             ${row('Conductor ampacity', r.conductorAmpacity ? `${r.conductorAmpacity} A` : 'N/A')}
             ${r.tableAmpacity && r.tableAmpacity !== r.conductorAmpacity ? row(`Table ${r.ampacityTable || '310.16'} ampacity`, `${r.tableAmpacity} A`) : ''}
@@ -292,6 +294,8 @@ document.addEventListener('DOMContentLoaded', () => {
       </section>`;
     showAnswer('motor', describeMotorSize(r), motorCircuit(r));
   }
+
+  const deviceAmps = rating => (rating ? `${rating} A` : 'No standard rating');
 
   function secondarySetLabel({ sets, size }) {
     return sets > 1 ? `${sets} sets of ${size}` : size;
@@ -312,10 +316,12 @@ document.addEventListener('DOMContentLoaded', () => {
             ${row('Selected transformer', `${r.xfmrKva} kVA, ${r.phase === '3ph' ? '3-Phase' : '1-Phase'}`)}
             ${row('Primary voltage', `${r.primaryVoltage} V`)}
             ${row('Primary rated current', `${r.primaryRatedAmps} A`)}
-            ${row('Primary OCPD', `${r.primaryOcpdRating} A (${r.primaryOcpdFactor} of rated)`)}
+            ${row('Primary OCPD', r.primaryOcpdFactor ? `${deviceAmps(r.primaryOcpdRating)} (${r.primaryOcpdFactor} of rated${r.primaryFuseRating ? ', circuit breaker' : ''})` : 'Not sized')}
+            ${r.primaryFuseRating ? row('Primary fuse instead', `${r.primaryFuseRating} A at most (${r.primaryFuseFactor} of rated)`) : ''}
+            ${r.protectionTable === '450.3(A)' ? row('Impedance', r.impedanceAssumed ? 'Not entered. The limits for more than 6% and up to 10% are used.' : `${r.impedancePct}%`) : ''}
             ${row('Secondary voltage', `${r.secondaryVoltage} V`)}
             ${row('Secondary rated current', `${r.secondaryRatedAmps} A`)}
-            ${row('Secondary OCPD', `${r.secondaryOcpdRating} A (125% of rated)`)}
+            ${row('Secondary OCPD', r.secondaryOcpdFactor ? `${deviceAmps(r.secondaryOcpdRating)} (${r.secondaryOcpdFactor} of rated)` : 'Not sized')}
             ${r.secondaryConductorSize ? row('Secondary conductors', `${secondarySetLabel({ sets: r.secondaryConductorSets, size: r.secondaryConductorSize })} copper (${r.secondaryConductorAmpacity * r.secondaryConductorSets} A, ${r.secondaryTerminalTempRating} C terminal cap)`) : row('Secondary conductors', 'Not sized: see NEC References')}
             ${r.secondaryConductorOptions.length > 1 ? row('Parallel alternatives', r.secondaryConductorOptions.slice(1).map(option => `${secondarySetLabel(option)} (${option.totalAmpacity} A)`).join('; ')) : ''}
             ${r.secondaryTableAmpacity && r.secondaryTableAmpacity !== r.secondaryConductorAmpacity ? row('Secondary table ampacity before terminal cap', `${r.secondaryTableAmpacity} A`) : ''}
@@ -325,7 +331,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <details class="method-panel">
           <summary>NEC references</summary>
           <ul>
-            ${Object.values(r.nec).map(ref => `<li>${ref}</li>`).join('')}
+            ${Object.values(r.nec).filter(Boolean).map(ref => `<li>${ref}</li>`).join('')}
           </ul>
         </details>
       </section>`;
