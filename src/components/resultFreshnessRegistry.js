@@ -39,7 +39,7 @@ const RESULT_SCOPES = Object.freeze({
   'shortCircuit.html': form('shortcircuit-form', {
     regions: ['shortcircuit-summary'], companions: ['shortcircuit-freshness', 'shortcircuit-chart', 'shortcircuit-results-table'], ignore: ['shortcircuit-scope'],
   }),
-  'contingency.html': form('contingency-form', { regions: ['contingency-summary'], companions: ['contingency-tbody'] }),
+  'contingency.html': form('contingency-form', { regions: ['contingency-output'] }),
   'cablethermalenv.html': form('ctenv-form', { regions: ['ctenv-results'], run: ['ctenv-run-btn'] }),
 
   // Studies whose inputs are spread over the page.
@@ -47,8 +47,8 @@ const RESULT_SCOPES = Object.freeze({
   'busdust.html': page(['calculate-btn'], { companions: ['warnings-panel'] }),
   'lighting.html': page(['calculate-btn']),
   'sustainability.html': page(['calculate-btn']),
-  'reliability.html': page(['run-btn'], { companions: ['chart-container'], ignore: ['reliability-notes'] }),
-  'transientstability.html': page(['calc-btn', 'cct-btn'], { companions: ['plot-container'] }),
+  'reliability.html': page(['run-btn'], { ignore: ['reliability-notes', 'reliability-from-project', 'reliability-from-typed'], changedBy: ['fill-by-type-btn', 'apply-source-btn', 'add-item-btn'] }),
+  'transientstability.html': page(['calc-btn']),
   'motorStart.html': page(['run-motors-btn'], {
     regions: ['motorstart-results'], companions: ['motorstart-chart', 'motorstart-readiness'],
   }),

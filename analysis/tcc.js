@@ -87,6 +87,7 @@ import {
 } from './tcc/customCurveModel.mjs';
 import { resolvePlotDomainsModel } from './tcc/plotDomainModel.mjs';
 import { resolveCatalogSelection } from './tcc/catalogSelectionModel.mjs';
+import { deviceHasCurveData } from './tcc/deviceCurveData.mjs';
 import {
   evaluateEquipmentConstraints,
   PROTECTIVE_DEVICE_TYPES,
@@ -119,6 +120,8 @@ import {
 import { renderDeviceDetailsView } from './tcc/deviceDetailView.mjs';
 import { buildTccSettingsSnapshot, reconcileComponentOverrides } from './tcc/persistenceModel.mjs';
 import { componentTripSettings, keepDeviceDefaults, refreshComponentEntries } from './tcc/tripSettingsModel.mjs';
+import { holdTrialSettings, shownTripSettings, trialChanges, trialRecords } from './tcc/trialSettings.mjs';
+import { mountFaultLinePanel } from './tcc/faultLinePanel.mjs';
 import { renderTccSettings } from './tcc/settingsView.mjs';
 import {
   buildEquipmentOverlayAriaLabel,
@@ -131,7 +134,7 @@ import { openTccViewOptionsModal } from './tcc/viewOptionsModal.mjs';
 import { openCustomCurveBuilderView } from './tcc/customCurveBuilderView.mjs';
 import { renderTccChart } from './tcc/chartRenderer.mjs';
 import { deltaWyeCountToSource } from './tcc/transformerPhaseShift.mjs';
-import { buildTccPlotVoltageReferral, plottedAtMetricRows } from './tcc/voltageReferralModel.mjs';
+import { buildTccPlotVoltageReferral, plottedAtMetricRows, projectFaultCurrent } from './tcc/voltageReferralModel.mjs';
 import { openDeviceSelectionModalView } from './tcc/deviceSelectionModal.mjs';
 import { openComponentBrowserModalView } from './tcc/componentBrowserModal.mjs';
 import { renderCoordinationOrderView } from './tcc/coordinationOrderView.mjs';
@@ -432,6 +435,13 @@ let activeEquipmentOverlays = [];
 let activeEquipmentConstraintChecks = [];
 let activePlotVoltageReferral = null; // Auto-Coordinate compares at the last plot's reference voltage
 let coordOrderIds = [];
+let coordOrderMoved = false;
+const faultLine = mountFaultLinePanel({
+  doc: document, marginInput: coordMarginInput, read: readFaultLineState, replot: safePlot,
+  moveDevice: (uid, delta) => { if (moveCoordOrderIndex(coordOrderIds.indexOf(uid), delta)) faultLine.refresh(); },
+  applyTrials: () => { persistSettings({ applyTrials: true }); safePlot(); },
+  dropTrials: () => { delete saved.trialSettings; refreshCatalog({ preserveSelection: true }); safePlot(); },
+});
 
 // Last completed auto-coordination result; enables CTI report export
 let lastCoordState = null;
@@ -1290,6 +1300,18 @@ function resolvePlotVoltageReferral(selections) {
   return activePlotVoltageReferral;
 }
 
+function readFaultLineState() {
+  const shown = (activePlotted || []).filter(entry => isProtectiveType(entry.selection?.baseDevice?.type));
+  const plotted = coordOrderIds.map(uid => shown.find(entry => entry.selection.uid === uid)).filter(Boolean);
+  const componentFor = id => componentLookup.get(id)?.component;
+  return {
+    plotted, chart: annotationContext, referral: activePlotVoltageReferral, trials: trialChanges(saved, deviceEntries),
+    project: projectFaultCurrent([getActiveComponentId(), ...plotted.map(entry => entry.selection.componentId)], { study: faultStudy, componentFor, readComponentVoltage: inferVoltage, nameOf: componentLabel }),
+    sharedDevices: componentRecords.filter(({ component }) => component.tccId && shown.some(entry => entry.selection.kind === 'library' && entry.selection.baseDeviceId === component.tccId)).length,
+    deltaWyeCountOf: entry => deltaWyeCountToSource(entry.selection.componentId, componentFlowMap, componentFor),
+  };
+}
+
 function getTccWorkflowContext() {
   const componentId = getActiveComponentId();
   const component = componentLookup.get(componentId)?.component;
@@ -1320,6 +1342,7 @@ function markPlotDirty(message = 'Inputs changed. Update Plot to refresh the cha
   plotRefreshPending = false;
   setPlotButtonPending(false);
   setPlotAvailability(false);
+  faultLine.clear();
   updateCoordinationStatus(message, 'warning');
 }
 
@@ -2346,22 +2369,6 @@ function rebuildCatalog() {
   renderDeviceList();
 }
 
-function deviceHasCurveData(device) {
-  if (!device || typeof device !== 'object') return false;
-  const curve = device.curve;
-  if (Array.isArray(curve) && curve.some(point => point && (point.current !== undefined || point.time !== undefined))) {
-    return curve.length > 0;
-  }
-  const profiles = device.curveProfiles;
-  if (Array.isArray(profiles)) {
-    return profiles.some(profile => Array.isArray(profile?.curve) && profile.curve.length);
-  }
-  if (profiles && typeof profiles === 'object') {
-    return Object.values(profiles).some(profile => Array.isArray(profile?.curve) && profile.curve.length);
-  }
-  return false;
-}
-
 function describeComponentPlotAvailability(component, baseDevice) {
   if (!component) {
     return 'This component could not be found in the one-line diagram.';
@@ -2470,7 +2477,7 @@ function buildComponentEntries() {
     if (!(isProtectiveType(component.type) || isProtectiveType(component.subtype)) || !component.tccId) return;
     const base = libraryDevices.find(dev => dev.id === component.tccId);
     if (!base) return;
-    const overrides = snapOverridesToOptions(base, componentTripSettings(component, saved));
+    const overrides = snapOverridesToOptions(base, shownTripSettings(component, saved));
     const vendor = getComponentVendor(component);
     const entry = {
       uid: `component:${component.id}`,
@@ -3394,19 +3401,8 @@ if (equipmentMetricsPanel) {
 if (pinnedDetailPanel) {
   pinnedDetailPanel.addEventListener('click', handleEquipmentAssumptionAction);
 }
-if (settingsDiv) {
-  const handleSettingMutation = event => {
-    const target = event.target;
-    if (!target) return;
-    const fieldSource = target.dataset?.field
-      ? target
-      : (typeof target.closest === 'function' ? target.closest('[data-field]') : null);
-    if (!fieldSource || !fieldSource.dataset?.field) return;
-    requestPlotRefresh();
-  };
-  settingsDiv.addEventListener('input', handleSettingMutation);
-  settingsDiv.addEventListener('change', handleSettingMutation);
-}
+const handleSettingMutation = event => { if (event.target?.closest?.('[data-field]')) requestPlotRefresh(); };
+['input', 'change'].forEach(type => settingsDiv?.addEventListener(type, handleSettingMutation));
 linkBtn.addEventListener('click', linkComponent);
 openBtn.addEventListener('click', () => {
   const targetId = getActiveComponentId() || activeComponentId || compId;
@@ -3499,35 +3495,22 @@ function renderSettings() {
 }
 
 function collectPersistedEntryOverrides(selected) {
-  const records = [];
-  if (settingsDiv) {
-    settingsDiv.querySelectorAll('.device-settings').forEach(div => {
-      const entry = deviceMap.get(div.dataset.uid);
-      if (!entry) return;
-      records.push({
-        entry,
-        overrides: snapOverridesToOptions(entry.baseDevice, collectOverridesFromDiv(div))
-      });
-    });
-  } else {
-    selected.forEach(uid => {
-      const entry = deviceMap.get(uid);
-      if (!entry || (entry.kind !== 'component' && entry.kind !== 'library')) return;
-      records.push({
-        entry,
-        overrides: snapOverridesToOptions(entry.baseDevice, entry.overrideSource || {})
-      });
-    });
-  }
+  const records = selected.map(uid => deviceMap.get(uid))
+    .filter(entry => entry && (entry.kind === 'component' || entry.kind === 'library'))
+    .map(entry => ({ entry, overrides: gatherOverridesFromInputs(entry.uid) }));
   records.forEach(({ entry, overrides }) => {
     entry.overrideSource = overrides;
   });
   return records;
 }
 
-function persistSettings() {
+function persistSettings({ applyTrials = false } = {}) {
   const selected = selectedDeviceIds();
-  const entryOverrides = collectPersistedEntryOverrides(selected);
+  // Settings tried on a One-Line device stay on this page until they are applied: the studies read what is saved.
+  const held = holdTrialSettings(saved, collectPersistedEntryOverrides(selected));
+  const entryOverrides = applyTrials ? [...held.records, ...trialRecords(held.saved, deviceEntries)] : held.records;
+  saved = held.saved;
+  if (applyTrials) delete saved.trialSettings;
   const persisted = buildTccSettingsSnapshot({
     saved,
     selectedIds: selected,
@@ -3538,7 +3521,7 @@ function persistSettings() {
   });
   saved = persisted.snapshot;
   setItem('tccSettings', saved);
-  const refreshed = refreshComponentEntries(deviceEntries, persisted.changedDevices, saved, snapOverridesToOptions);
+  const refreshed = refreshComponentEntries(deviceEntries.filter(entry => !saved.trialSettings?.[entry.componentId]), persisted.changedDevices, saved, snapOverridesToOptions);
   if (refreshed.some(uid => selected.includes(uid))) renderSettings();
   if (Object.keys(persisted.changedComponents).length) syncComponentOverrides(persisted.changedComponents);
 }
@@ -3592,9 +3575,8 @@ function updateComponentAssignment(componentId, deviceId, overrides = {}, { auto
     return { updatedEntry: null, selection: [...previousSelection] };
   }
 
-  if (!saved.componentOverrides || typeof saved.componentOverrides !== 'object') {
-    saved.componentOverrides = {};
-  }
+  if (saved.trialSettings) delete saved.trialSettings[componentId];
+  if (!saved.componentOverrides || typeof saved.componentOverrides !== 'object') saved.componentOverrides = {};
   if (sanitizedOverrides && Object.keys(sanitizedOverrides).length) {
     saved.componentOverrides[componentId] = sanitizedOverrides;
   } else if (saved.componentOverrides[componentId]) {
@@ -3650,14 +3632,10 @@ function linkComponent(entryOverride = null) {
 function gatherOverridesFromInputs(uid) {
   const entry = deviceMap.get(uid);
   if (!entry) return {};
-  if (!settingsDiv) {
-    return snapOverridesToOptions(entry.baseDevice, entry.overrideSource || {});
-  }
+  // A device whose full record is still to be loaded has a form without boxes. That says nothing about its settings.
   const div = findSettingsDeviceDiv(uid);
-  if (!div) {
-    return snapOverridesToOptions(entry.baseDevice, entry.overrideSource || {});
-  }
-  return snapOverridesToOptions(entry.baseDevice, collectOverridesFromDiv(div));
+  const typed = div?.querySelector('[data-field]') ? collectOverridesFromDiv(div) : entry.overrideSource || {};
+  return snapOverridesToOptions(entry.baseDevice, typed);
 }
 
 function formatMetricValue(value, unit = '') {
@@ -3969,9 +3947,11 @@ async function plot() {
       getDeviceRelationship,
       getStudies,
       getFaultResults: () => faultStudy.results,
+      getFaultCurrentA: referral => faultLine.currentA(referral),
+      onCurvesMoved: () => faultLine.refresh({ moving: true }),
       GFP_COLOR_PALETTE,
       hideCurveHoverTooltip,
-      hydrateProtectiveDevices,
+      hydrateProtectiveDevices: async ids => { if ((await hydrateProtectiveDevices(ids)).length) renderSettings(); },
       incidentEnergyLimitCurve,
       isEquipmentOverlayKind,
       MAX_DELAY,
@@ -4028,6 +4008,8 @@ async function plot() {
       annotationContext,
       lastCoordState
     } = state);
+    renderCoordOrderList();
+    faultLine.refresh();
   }
 }
 function safePlot() {
@@ -4130,6 +4112,7 @@ function autoCoordinate() {
   exportCtiBtn?.classList.remove('hidden');
 
   if (activeCurvesUpdater) activeCurvesUpdater();
+  faultLine.refresh();
   if (activeCoordMarkerDrawer) activeCoordMarkerDrawer(result.results, orderedEntries);
   const combinedCoordinated = result.allCoordinated && (gfpResult ? gfpResult.allCoordinated : true);
   const combinedResults = [
@@ -4229,6 +4212,7 @@ function moveCoordOrderUid(fromUid, toUid) {
   const fromIdx = coordOrderIds.indexOf(fromUid);
   const toIdx = coordOrderIds.indexOf(toUid);
   if (fromIdx === -1 || toIdx === -1) return false;
+  coordOrderMoved = true;
   coordOrderIds.splice(fromIdx, 1);
   coordOrderIds.splice(toIdx, 0, fromUid);
   renderCoordOrderList();
@@ -4238,6 +4222,7 @@ function moveCoordOrderUid(fromUid, toUid) {
 function moveCoordOrderIndex(index, delta) {
   const nextIndex = index + delta;
   if (nextIndex < 0 || nextIndex >= coordOrderIds.length) return false;
+  coordOrderMoved = true;
   const [uid] = coordOrderIds.splice(index, 1);
   coordOrderIds.splice(nextIndex, 0, uid);
   renderCoordOrderList();
@@ -4250,7 +4235,7 @@ function moveCoordOrderIndex(index, delta) {
 }
 
 function renderCoordOrderList() {
-  const state = { coordOrderIds };
+  const state = { coordOrderIds, moved: coordOrderMoved };
   try {
     return renderCoordinationOrderView({
       state,

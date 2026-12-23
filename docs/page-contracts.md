@@ -2698,6 +2698,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - `oneLineDiagram` (model, required): One-line components, connections, sheets, layers, and linked schedule references.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
+- `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
 - `studyResults.loadFlow` (study-result, optional): Base flow result for contingency checks.
 - `studyResults.reliability` (study-result, optional): Reliability context for outage prioritization.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.

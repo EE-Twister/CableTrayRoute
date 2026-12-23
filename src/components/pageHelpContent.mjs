@@ -227,9 +227,9 @@ export const PAGE_HELP = Object.freeze({
     means: 'The marked option is the cheapest one that carries the current in the hottest position. A higher soil resistivity reduces the number of circuits quickly.'
   },
   'tcc.html': {
-    enter: 'Pick devices from the One-Line or the library, set their trips, and pick the cable or transformer to protect.',
-    get: 'Their time-current curves on one chart, with the margin between each pair.',
-    means: 'The curve nearest the load must lie below and to the left of the next one up to the available fault current. Where bands touch, both devices may open.',
+    enter: 'Pick devices from the One-Line or the library, set their trips, pick the cable or transformer to protect, and enter the fault current. In a project the fault current comes from Short Circuit.',
+    get: 'Their time-current curves on one chart, and at your fault current the time each device takes and the gap to the next one.',
+    means: 'The device nearest the load should trip first, with a gap to the next one up. Where the curves touch, both may open. Move the fault line along the chart to check other currents.',
     open: false
   },
   'harmonics.html': {
@@ -283,29 +283,29 @@ export const PAGE_HELP = Object.freeze({
     means: 'This is a screening. One failed check usually leads the utility to ask for a detailed study, and a pass here does not replace its own review.'
   },
   'motorStart.html': {
-    enter: 'The largest voltage sag and acceleration time you accept, then for each motor its size, locked-rotor current, inertia, load torque and starter.',
-    get: 'Inrush current, the lowest voltage while it starts, and the time to reach speed.',
-    means: 'Too deep a sag can drop out contactors and dim lights. Too long a start can trip or overheat the motor. A softer starter lowers the sag but also the torque.'
+    enter: 'The largest voltage dip and the longest start you accept, then for each motor its size, locked-rotor current, inertia, load torque and starter.',
+    get: 'The voltage dip and the time to reach speed of each motor, worst first, each against what you accept.',
+    means: 'Too deep a dip can drop out contactors and dim lights. Too long a start can trip or overheat the motor. A softer starter lowers the dip but also the torque.'
   },
   'loadFlow.html': {
-    enter: 'A connected One-Line with a source, loads and impedances. Here you set only the base MVA and whether the system is balanced.',
-    get: 'Voltage at each bus, and power, current and voltage drop in each branch, also shown on the One-Line.',
+    enter: 'The network from the One-Line, or a small one typed here. The base MVA and the kind of system have starting values.',
+    get: 'Voltage at each bus, and power, current and voltage drop in each branch, worst first, with a picture of the network.',
     means: 'Look for buses below 0.95 or above 1.05 per unit and for branches above their rating. A bus shown as de-energized has no closed path to a source.'
   },
   'quasidynamic.html': {
-    enter: 'The One-Line as the base case, and a load profile: a built-in one or your own as CSV.',
-    get: 'The highest and lowest voltage at each bus through the period, the peak and the lightest hour, and the energy lost.',
+    enter: 'The network from the One-Line, or a small one typed here, and a load profile. Pick a built-in one or paste your own as CSV.',
+    get: 'The lowest and highest voltage through the period against the limits, a map of the year by hour, and the energy lost.',
     means: 'Low voltage shows at the peak and high voltage at the lightest load, often with solar. All loads move together, so one unusual feeder is not seen.'
   },
   'optimalpowerflow.html': {
-    enter: 'Smallest and largest output and the three cost coefficients of each generator, then the demand and the losses.',
-    get: 'The output of each unit at the lowest total fuel cost, and the cost of one more MW.',
-    means: 'A unit at its maximum has no reserve left. Only cost and limits are considered, not line ratings, voltage or start-up.'
+    enter: 'The smallest and largest output of each generator and what its fuel costs, then the demand and the losses. In a project the outputs and the load come from the One-Line.',
+    get: 'The output of each generator at the lowest total fuel cost, the demand against what they can give, and the cost of one more MW.',
+    means: 'A generator at its maximum has no reserve left. Only cost and output limits are looked at, not cables, voltage or start-up.'
   },
   'probabilisticloadflow.html': {
-    enter: 'The One-Line as the base case, how load and generation vary, and the number of scenarios.',
-    get: 'The chance that a bus leaves 0.95 to 1.05 per unit, with the spread of voltages and losses.',
-    means: 'Read it as risk: 5 percent is about one hour in twenty at the conditions you described. Run more scenarios if the answer moves when you change the seed.'
+    enter: 'The network from the One-Line, or a small one typed here, how much load and generation vary, and the number of runs.',
+    get: 'How many of the runs have a bus outside 0.95 to 1.05 per unit, with the spread of the voltages.',
+    means: 'Read it as risk: 5 percent is about one hour in twenty at the conditions you described. Do more runs if the answer moves when you change the seed.'
   },
   'sagtension.html': {
     enter: 'The conductor, the spans in the section, the NESC loading district and the design tension as a percentage of strength. The height of the attachments and the clearance needed are optional.',
@@ -318,9 +318,9 @@ export const PAGE_HELP = Object.freeze({
     means: 'Use it for a first idea of the land, and type the outline into the Ground Grid study. It has no phase spacing, road access or oil containment, so it is not a general arrangement.'
   },
   'voltagestability.html': {
-    enter: 'Buses with load, generation and shunts, branches with impedance, and how far to raise the load.',
-    get: 'Bus voltage against load up to the last point that solves, and voltage against reactive power at one bus.',
-    means: 'The distance between today’s load and the last solved point is the margin. A steep curve near today’s load means that a little more load can pull the voltage down fast.'
+    enter: 'Buses with load and generation, and branches with resistance and reactance. In a project they come from the One-Line. Then how far to raise the load and the lowest voltage you accept.',
+    get: 'Bus voltage against load with your limit on it, and voltage against reactive power at one bus.',
+    means: 'The distance from today’s load to your voltage limit is the room to grow. The last solved point is where the calculation stops, not proof of a voltage collapse.'
   },
   'shortCircuit.html': {
     enter: 'A One-Line with source fault MVA, transformer impedance, cable lengths and motors. Here you choose the scope and the method.',
@@ -403,9 +403,9 @@ export const PAGE_HELP = Object.freeze({
     means: 'The heat installed must be at least the heat lost with your margin. If the circuit is too long for its limit, split it. A branch can be sent to the Load List.'
   },
   'reliability.html': {
-    enter: 'Time between failures and time to repair for each One-Line component. Defaults are filled in and can be replaced.',
-    get: 'Availability for each load, the single and double failures that cut it off, and the outage hours in a year.',
-    means: 'A single failure at the top of the list is where redundancy helps most. The figures are only as good as the failure data, so record its source.'
+    enter: 'The hours between failures and the hours to repair of each item on the One-Line, one by one or by type. Or type a short supply here. No values are filled in for you.',
+    get: 'How many hours a year each load is without power, and which failures cause most of them.',
+    means: 'The longest bar is where a second path or a quicker repair helps most. The figures are only as good as the failure data, so record where it is from.'
   },
   'emf.html': {
     enter: 'Phase current, number of cable sets, tray width, cable diameter, and where the field is measured. In a project, pick a tray or a cable to fill them.',
@@ -413,14 +413,14 @@ export const PAGE_HELP = Object.freeze({
     means: 'The ICNIRP 2010 reference levels are 200 µT for the public and 1000 µT at work. A trefoil arrangement or more distance lowers the field.'
   },
   'transientstability.html': {
-    enter: 'Inertia, mechanical power, the largest power transfer before, during and after the fault, and the clearing time.',
-    get: 'Rotor angle against time, and the longest clearing time that stays stable.',
-    means: 'The generator stays in step when the first swing turns back. Keep the real clearing time, with breaker time, well below the critical one. The model is one machine on a strong grid.'
+    enter: 'Inertia, turbine power, the clearing time, and the most power that reaches the grid before, during and after the fault. If you know the reactances instead, enter those and the three limits follow.',
+    get: 'Power against rotor angle as you type, then the swing in time, the largest angle and the longest clearing time that stays stable.',
+    means: 'The generator stays in step when the area where it slows down can cover the area where it speeds up. Keep the real clearing time, with breaker time, well below the critical one. The model is one machine on a strong grid.'
   },
   'contingency.html': {
-    enter: 'The One-Line as the network, the voltage range you accept and the loading that counts as an overload.',
-    get: 'One load flow for each branch taken out, with the voltages and overloads that follow.',
-    means: 'A violation shows what the system cannot lose. A case that does not converge is reported as such and needs a closer look: it is not a pass.'
+    enter: 'The network from the One-Line, or a small one typed here, the voltage range you accept and the loading that counts as an overload.',
+    get: 'One load flow for each branch taken out, as a grid of what happens to each load, worst outage first.',
+    means: 'A cell marked as lost, low or overloaded shows what the system can’t do without. An outage that has no solution needs a closer look. It is not a pass.'
   },
   'voltagedropstudy.html': {
     enter: 'Cables with size, length and voltage. The current comes from the Cable Schedule, from Load Flow or from the Load List.',

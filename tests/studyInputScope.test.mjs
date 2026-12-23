@@ -22,7 +22,7 @@ const PART_OF_KEY = {
 const MORE_KEYS = { 'groundgrid.html': ['groundGrid'], 'equipmentevaluation.html': ['equipmentEvaluation'], 'conduitbend.html': ['conduitBendSchedule'], 'tcc.html': ['tcc'], 'oneline.html': ['transformerTapOptimization'] };
 
 /** Scripts that read project data only to show it or to mark a row. */
-const SHOWN_ONLY = ['src/components/studyBasis.js', 'src/crossProbe.js'];
+const SHOWN_ONLY = ['src/components/studyBasis.js', 'src/crossProbe.js', 'src/network-studies/shownProject.mjs'];
 /** Pages that fill fields with src/projectValues.js, which reads the whole project at once: the parts that no field of the page comes from. */
 const NOT_USED = parts => Object.fromEntries(parts.map(part => [part, 'read with the rest of the project; no field of the page comes from it']));
 const RACEWAYS = ['trays', 'conduits', 'ductbanks', 'designBasis'];
