@@ -477,8 +477,17 @@ test.describe('Conduit Bend Schedule 3D layout', () => {
     await dismissOnboarding(page);
   });
 
-  test('renders the 3D layout after calculate and highlights selected bends', async ({ page }) => {
+  test('draws the bend beside the form and gives where the marks go', async ({ page }) => {
+    await page.locator('#runs-container .bend-dim').first().fill('6');
     await page.click('#run-btn');
+    await expect(page.locator('#bend-sketch svg')).toBeVisible();
+    await expect(page.locator('#results .answer__headline')).toContainText('Put the marks 8.48 in apart');
+    await page.locator('#runs-container .bend-dim').first().fill('12');
+    await expect(page.locator('#results .answer__headline')).toContainText('Put the marks 16.97 in apart');
+  });
+
+  test('renders the 3D layout after calculate and highlights selected bends', async ({ page }) => {
+    await page.click('#example-btn');
     await expect(page.locator('#conduit-iso-canvas svg')).toBeVisible();
     await expect(page.locator('#conduit-iso-summary')).toContainText('run');
 
@@ -492,7 +501,7 @@ test.describe('Conduit Bend Schedule 3D layout', () => {
 
   test('keeps the 3D layout usable on mobile width', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 820 });
-    await page.click('#run-btn');
+    await page.click('#example-btn');
     await expect(page.locator('#conduit-iso-canvas svg')).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(2);

@@ -110,6 +110,60 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'bend: the marks lead, the list follows the inputs, and nothing is made up'() {
+    const page = await open('conduitbend');
+    const [row] = page.document.querySelectorAll('#runs-container .dynamic-row');
+    const height = row.querySelector('.bend-dim');
+    assert.equal(height.value, '', 'the page starts without an example');
+    await press(page, 'run-btn');
+    assert.match(text(page.document.querySelector('.field-message')), /Enter the offset height, more than 0/);
+    height.value = '6';
+    change(height);
+    await press(page, 'run-btn');
+    const results = page.byId('results');
+    assert.equal(headline(results), 'Put the marks 8.48 in apart for an offset of 6 in. Conduit Run 1 uses 90° of the 360° allowed between pull points.');
+    const type = row.querySelector('.bend-type');
+    type.value = '90';
+    change(type);
+    await page.wait(30);
+    assert.equal(text(row.querySelector('.bend-dim-name')), 'Stub height');
+    // 6 in in 1 in conduit: the take-up is 8 in.
+    assert.equal(badge(results), 'Stub too short');
+    assert.equal(results.hasAttribute('data-result-outdated'), false);
+    type.value = 'offset';
+    change(type);
+    // Four more 45° offsets of 90° each: 450° in one run.
+    for (let i = 0; i < 4; i += 1) {
+      page.document.querySelector('.add-bend-btn').click();
+      const added = page.document.querySelectorAll('.bend-dim').at(-1);
+      added.value = '6';
+      change(added);
+    }
+    await page.wait(30);
+    assert.equal(headline(results), 'Conduit Run 1 has 450° of bends, 90° over the 360° allowed between pull points.');
+    assert.equal(badge(results), 'Fails');
+    results.querySelector('[data-answer-action="add-pull-point"]').click();
+    await page.wait(30);
+    assert.match(text(page.byId('pullbox-results')), /8" × 8"/, '8 x 1 in');
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'bend: a conduit of the project fills its run'() {
+    const page = await open('conduitbend', { project: 'Plant', run: store => store.setConduits([{ conduit_id: 'C-7', trade_size: '2', type: 'EMT', start_x: 1, start_y: 2, start_z: 3, end_x: 41, end_y: 2, end_z: 3 }]) });
+    const card = page.document.querySelector('#runs-container .dynamic-card');
+    const pick = card.querySelector('.run-conduit-pick select');
+    pick.value = 'C-7';
+    change(pick);
+    assert.equal(card.querySelector('.run-label').value, 'C-7');
+    assert.equal(card.querySelector('.run-trade-size').value, '2');
+    assert.equal(card.querySelector('.run-end-x').value, '41');
+    assert.match(text(card), /Raceway Schedule/);
+    card.querySelector('.run-trade-size').value = '1';
+    change(card.querySelector('.run-trade-size'));
+    assert.match(text(card), /The project has 2 in for C-7/);
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'sag: the largest sag leads, and the clearance to ground is a pass or a fail'() {
     const page = await open('sagtension');
     const run = async () => { page.byId('st-form').requestSubmit(); await page.wait(60); };

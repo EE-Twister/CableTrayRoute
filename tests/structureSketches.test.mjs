@@ -10,6 +10,7 @@ import { findLayoutProblems } from '../src/components/svgLayoutCheck.mjs';
 import { bracingSketch, strengthChart } from '../src/cable-fault-bracing/drawing.mjs';
 import { chartNode } from '../src/components/chartKit.mjs';
 import { calcCableFaultBracing } from '../analysis/cableFaultBracing.mjs';
+import { bendSketch } from '../src/conduit-bend/drawing.mjs';
 import { lineSketch, sagChart } from '../src/sag-tension/drawing.mjs';
 import { CONDUCTOR_LIBRARY, runSagTension } from '../analysis/sagTension.mjs';
 import { combinationsSketch, seismicSketch, spanSketch, windSketch } from '../src/structural/structuralSketches.mjs';
@@ -50,6 +51,10 @@ const CASES = {
     { current: 250, xr: 100, system: 'single-phase', arrangement: 'flat', fromDiameter: false, spacing: 1, diameter: 1, interval: 10000, factor: 10, rating: 99999.9 },
     { current: 250, xr: 100, system: 'three-phase', arrangement: 'flat', fromDiameter: false, spacing: 2000, diameter: '', interval: 10000, factor: 10, rating: 1 },
   ]],
+  bendSketch: [{ ...bendSketch, fields: bendSketch.fields(() => null) }, [
+    { type: 'offset', height: 6, angle: 45, size: 1 }, { type: '90', height: 12, angle: 45, size: 0.5 }, { type: 'kick', height: 10, angle: 30, size: 2 },
+    { type: 'saddle', height: 3, angle: 30, size: 2 }, { type: '90', height: 4, angle: 45, size: 4 }, { type: 'offset', height: 99999.5, angle: 10, size: 1 }, { type: 'saddle', height: 0, size: 1 },
+  ]],
   lineSketch: [lineSketch, [
     { spans: '500, 600, 550', conductor: '0', district: 'heavy', tension: 50, cold: 0, hot: 120, service: 167, height: 35, clearance: 18.5 },
     { spans: '500, 600, 550', conductor: '0', district: 'heavy', tension: 50, cold: 0, hot: 120, service: '', height: 35, clearance: 34 },
@@ -68,6 +73,11 @@ for (const [name, [sketch, cases]] of Object.entries(CASES)) {
 }
 
 test('the drawings show what the pages work out', () => {
+  // A 6 in offset at 45°: 6 x 1.414 = 8.48 in. A 12 in stub in 1/2 in EMT: 12 - 5 = 7 in from the end. A 4 in stub is shorter than the 28 in take-up of 4 in conduit.
+  const bend = CASES.bendSketch;
+  assert.match(words(bend[0], bend[1][0]), /45° offset \(counts as 90°\).*8\.48 in/s);
+  assert.match(words(bend[0], bend[1][1]), /7 in.*Take-up 5 in/s);
+  assert.match(words(bend[0], bend[1][4]), /too short for this bender/);
   // 115 mph, exposure C, 20 ft, 12 in ladder tray: 41.5 lb/ft, and 498 lb on a 12 ft span (the review's example).
   const wind = words(windSketch, CASES.windSketch[1][0]);
   assert.match(wind, /41\.5 lb\/ft/);

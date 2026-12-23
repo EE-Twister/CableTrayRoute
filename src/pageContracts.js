@@ -437,7 +437,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'conduitbend.html': contract({
     workflowStep: 'fillRouting',
     standaloneInputs: ['Conduit run bend list, pull-box locations, layout inputs, and imported route bends.'],
-    projectInputs: [conduits, cables, designBasis, approvals],
+    projectInputs: [{ ...conduits, required: false }, ductbanks, designBasis, approvals],
     outputs: [
       output('studyResults.conduitBendSchedule', 'study-result', 'Conduit bend schedule results, pull-box recommendations, and visual layout inputs.', ['projectreport.html']),
       studyApprovalOutput,

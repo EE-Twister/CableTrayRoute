@@ -75,7 +75,6 @@ const RESULT_SCOPES = Object.freeze({
   ],
 
   // Tools that are not studies.
-  'conduitbend.html': page(['run-btn'], { companions: ['violation-summary', 'pullbox-results'], exports: ['export-btn'] }),
   'conduitfill.html': page(['drawBtn'], { companions: ['svgContainer', 'fill-gauge-container'], exports: ['expandBtn'] }),
   'cabletrayfill.html': page(['drawBtn'], { companions: ['svgContainer'], exports: ['expandBtn'] }),
   'costestimate.html': page(['estimate-btn'], { changedBy: ['reset-pricing-btn'] }),

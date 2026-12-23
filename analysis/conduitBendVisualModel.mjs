@@ -119,9 +119,9 @@ export function normalizeBendLayout(bendInput = {}, bendResult = {}, index = 0) 
 
 function bendLabel(bend) {
   if (!bend) return 'Bend';
-  if (bend.type === '90') return '90 deg';
-  if (bend.type === 'offset') return `${bend.degrees || ''} deg offset`;
-  if (bend.type === 'kick') return `${bend.degrees || ''} deg kick`;
+  if (bend.type === '90') return '90°';
+  if (bend.type === 'offset') return `${finite(bend.degrees) / 2}° offset (counts as ${bend.degrees}°)`;
+  if (bend.type === 'kick') return `${bend.degrees || ''}° kick`;
   if (bend.type === 'saddle') return '3-bend saddle';
   return bend.type || 'Bend';
 }

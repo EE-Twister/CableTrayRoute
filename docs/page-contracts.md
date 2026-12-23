@@ -708,8 +708,8 @@ Coverage: 80 contracts for 80 navigation routes.
 - Conduit run bend list, pull-box locations, layout inputs, and imported route bends.
 
 **Project Inputs**
-- `conduitSchedule` (schedule, required): Conduit IDs, trade sizes, fill limits, material, and route geometry.
-- `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
+- `conduitSchedule` (schedule, optional): Conduit IDs, trade sizes, fill limits, material, and route geometry.
+- `ductbankSchedule` (schedule, optional): Ductbank segments, conduit groups, geometry, and underground routing metadata.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 - `settings.studyApprovals` (setting, optional): Engineer review records for study outputs.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.

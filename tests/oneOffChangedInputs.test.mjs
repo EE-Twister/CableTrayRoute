@@ -18,8 +18,8 @@ const NOT_SAVED = 'Not saved. This result is lost when you leave this page.';
 // The assets are the project's own records, so they are kept in the browser, and the result with them.
 const KEPT = 'Not in a project. Kept in this browser with what you typed.';
 const CHANGED = 'Not saved. Inputs changed. Run again before you save.';
-// These work the result out again on every change, so it never differs from the inputs (tests/siteStrip.test.mjs).
-const RECALCULATES = ['seismicBracing', 'structuralcombinations', 'supportspan', 'windload'];
+// These work the result out again on every change, so it never differs from the inputs (tests/siteStrip.test.mjs, tests/structurePages.test.mjs).
+const RECALCULATES = ['conduitbend', 'seismicBracing', 'structuralcombinations', 'supportspan', 'windload'];
 // These keep the old result in view and mark it themselves.
 const MARKS_ITSELF = ['cathodicprotection', 'heattracesizing', 'iec60287'];
 

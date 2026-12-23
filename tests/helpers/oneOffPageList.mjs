@@ -14,7 +14,7 @@ export const PAGES = {
   cablethermalenv: { press: '#ctenv-run-btn', key: 'cableThermalEnvironment' },
   capacitorbank: { press: '#cap-bank-form', key: 'capacitorBank' },
   cathodicprotection: { press: '#cp-form', key: 'cathodicProtection' },
-  conduitbend: { press: '#run-btn', key: 'conduitBendSchedule' },
+  conduitbend: { press: '#run-btn', key: 'conduitBendSchedule', start: page => { const field = page.document.querySelector('.bend-dim'); field.value = '6'; ['input', 'change'].forEach(type => field.dispatchEvent(new Event(type, { bubbles: true }))); } },
   cybercompliance: {
     press: '#run-cyber-study-btn', key: 'cyberCompliance',
     start: page => { page.byId('add-cyber-asset-btn').click(); rows(page, '#cyber-assets tbody input[type="text"],#cyber-assets tbody input:not([type])', ['RELAY-1']); }

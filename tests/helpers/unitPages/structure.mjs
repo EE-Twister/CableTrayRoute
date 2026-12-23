@@ -54,10 +54,11 @@ export default {
   },
   conduitbend: {
     press: '#run-btn',
+    start: page => page.byId('add-pullbox-btn').click(),
     type: { '.bend-dim': ['10', '254'], '.bend-station': ['5', '1.524'], '.run-end-x': ['40', '12.192'], '.pb-y': ['-10', '-3.048'] },
-    regions: ['results', 'pullbox-results', 'conduit-iso-canvas'],
+    regions: ['results', 'pullbox-results', 'conduit-iso-canvas', 'bend-sketch'],
     // A 10 in offset at 45°: marks 10 x 1.414 = 14.14 in = 359 mm apart, shrink 10 x 3/8 = 3.75 in = 95.3 mm.
-    shows: [/Dim \(mm\)Degrees ?Mark Spacing \(mm\)Shrink \(mm\)/, /254 mm 90° 359 mm 95\.3 mm/, /marks 359 mm apart, shrink 95\.3 mm/]
+    shows: [/Height \(mm\)Degrees ?Mark Spacing \(mm\)Shrink \(mm\)/, /254 mm 90° 359 mm 95\.3 mm/, /Put the marks 359 mm apart for an offset of 254 mm/, /marks 359 mm apart, shrink 95\.3 mm/]
   },
   cabletrayfill: {
     press: '#drawBtn',

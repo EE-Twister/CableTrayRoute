@@ -27,3 +27,16 @@
 .structural-more { margin: 0.5rem 0; }
 .structural-pull { margin: 0 0 1rem; }
 .structural-pull > .btn { margin-top: 0.5rem; }
+
+/* Conduit Bend Schedule: a bend on one line where there is room. */
+.bend-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr)); gap: 0.5rem 0.75rem; align-items: end; }
+.bend-fields > label, .run-conduit-pick { display: block; margin: 0; }
+.bend-fields > label[hidden], .run-conduit-pick[hidden] { display: none; }
+.bend-fields :is(input, select), .run-conduit-pick > select { width: 100%; margin: 0.15rem 0 0; }
+.bends-list > .bend-fields { padding: 0.6rem 0; border-top: 1px solid var(--color-border); }
+.bend-place { grid-column: 1 / -1; }
+.bend-table { margin-bottom: 1.5rem; }
+.bend-actions { margin: 1rem 0; }
+.sk-conduit { fill: none; stroke: var(--color-text); stroke-width: 12px; stroke-linejoin: round; }
+.sk-conduit-inside { fill: none; stroke: color-mix(in srgb, var(--color-text-muted) 30%, var(--color-surface-strong)); stroke-width: 9px; stroke-linejoin: round; }
+.sk-part--active .sk-conduit { stroke: var(--color-primary); }

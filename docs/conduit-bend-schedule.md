@@ -10,6 +10,16 @@ This tool is the standard construction deliverable required before conduit is
 fabricated or field-bent. It eliminates manual lookup from bending charts and
 provides a printable/exportable CSV schedule.
 
+## How to use it
+
+1. Enter the trade size and the bends of a run. The box for the height is named after the bend: stub height, offset height, kick height or height of the obstacle.
+2. The drawing shows the bend you are editing: the straight conduit with its marks on top, the bent conduit with its height below.
+3. Click **Calculate**. The answer comes first: how far apart the marks go, and how many of the 360° between pull points the run uses. After that the result follows what you type.
+
+In a project, **Take a conduit of the project** fills the name, the trade size and the end coordinates of a run from the Raceway Schedule. The run keeps the bends you type, since the project holds none. If the conduit changes in the schedule afterwards, the saved result reads out of date.
+
+The page starts empty. **Show an example** adds a run and a pull box to try. It works without a project, and then nothing is stored. Lengths follow **Settings > Units**. The CSV stays in inches.
+
 ## Calculation Basis
 
 ### Bend Geometry
@@ -59,7 +69,7 @@ Total span = **5 × height**. Shrink ≈ 0.213" per inch of height.
 
 NEC 358.26 (EMT) — and the equivalent sections for IMC (342.26), RMC (344.26),
 and LFMC (350.26) — prohibit more than **360° of bends** between pull points. Each
-run is checked against this limit; a red badge appears if the limit is exceeded.
+run is checked against this limit, and the answer reads Fails if one is over it.
 
 **Remediation:** Add a pull box or junction box between the bend-dense section and
 the next pull point to reset the degree count.
@@ -90,7 +100,7 @@ Enter wall sizes as decimals, fractions or mixed numbers separated by commas (fo
 | Run label | Identifier for the conduit run |
 | Trade size | Conduit trade size in inches (½" to 4") |
 | Bend type | 90°, Offset, Kick, or 3-Bend Saddle |
-| Dimension | Primary bend dimension in inches (stub height / offset rise / kick height / obstacle height) |
+| Height | Stub height, offset height, kick height or height of the obstacle, by bend type |
 | Angle | Bend angle in degrees - used for Offset and Kick types only |
 | Start / End X, Y, Z | Optional physical run endpoints in feet for the 3D layout view |
 | Heading | Initial run heading in degrees, measured in plan from the positive X direction |
@@ -112,8 +122,9 @@ Enter wall sizes as decimals, fractions or mixed numbers separated by commas (fo
 
 ## Output
 
-- **Bend schedule table** — per-bend: type, dimension, degrees, mark spacing, shrink, notes
-- **Cumulative degree total** with NEC 358.26 pass/fail badge
+- **Answer** — the marks of a single bend, the run with the most degrees and the largest pull box
+- **Bend schedule table** — per-bend: type, height, degrees, mark spacing, shrink, notes
+- **Degrees of bends in each run** against the 360° of NEC 358.26
 - **Pull-box sizing card** — minimum required dimensions and nearest standard box size
 - **3D run layout** - code-native SVG isometric view showing run endpoints, bend stations, bend direction, pull-box positions, and endpoint mismatch warnings
 

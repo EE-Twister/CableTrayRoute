@@ -1,16 +1,29 @@
-import { runConduitBendSchedule, BEND_TYPES, OFFSET_TABLE } from '../../analysis/conduitBendSchedule.mjs';
+import { runConduitBendSchedule, OFFSET_TABLE } from '../../analysis/conduitBendSchedule.mjs';
 import {
   buildConduitBendVisualModel,
   normalizeBendLayout,
   normalizeConduitRunLayout,
   normalizePullBoxPosition
 } from '../../analysis/conduitBendVisualModel.mjs';
-import { sizePullBox, STANDARD_BOX_SIZES, parseTradeSizeList } from '../../analysis/pullBoxSizing.mjs';
-import { getStudies, captureStudyRunContext } from '../../dataStore.mjs';
+import { sizePullBox, parseTradeSizeList } from '../../analysis/pullBoxSizing.mjs';
+import { captureStudyRunContext, getConduits, getDuctbanks, getStudies, hasNamedProjectContext, on, STORAGE_KEYS } from '../../dataStore.mjs';
+import { conduitRecordId } from '../../analysis/ductbankConduitAssignment.mjs';
+import { listEveryConduit } from '../../analysis/projectConduits.mjs';
+import { describeStudyAnswer } from '../../analysis/studyAnswers.mjs';
+import { projectValue, typedValue } from '../../analysis/valueRecord.mjs';
+import '../../analysis/answers/raceway.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
+import { renderAnswer } from '../components/answerStrip.mjs';
+import { clearFieldMessages, showFieldMessage } from '../components/fieldMessage.js';
+import { createInputSketch } from '../components/inputSketch.mjs';
+import { recalculateOnInput } from '../components/resultFreshness.js';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
+import { removeValueSource, showValueSource } from '../components/valueSourceTag.js';
+import { bendSketch, HEIGHT_NAMES } from '../conduit-bend/drawing.mjs';
+import { bendCsv, bendTablesHtml, pullBoxTablesHtml, runBarsHtml } from '../conduit-bend/results.mjs';
 import { escapeHtml } from '../htmlUtils.mjs';
-import { csvCell } from '../../utils/csv.mjs';
+import { followUnits } from '../structural/sketchFields.mjs';
+import { saveTextFile } from '../structural/textOut.mjs';
 import { renderIsometricSvg } from '../utils/isometricSvg.js';
 import '../units/sizeNames.mjs';
 
@@ -38,9 +51,24 @@ document.addEventListener('DOMContentLoaded', () => {
   const TRADE_SIZES = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 3.5, 4];
   const OFFSET_ANGLES = Object.keys(OFFSET_TABLE).map(Number);
 
+  /** The row being edited: the drawing shows this bend. */
+  let chosenRow = null;
+  let shown = null;
+  const runsHost = document.getElementById('runs-container');
+  const rowShown = () => (chosenRow && runsHost.contains(chosenRow) ? chosenRow : runsHost.querySelector('.dynamic-row'));
+  const sketch = followUnits(createInputSketch({
+    host: document.getElementById('bend-sketch'), title: bendSketch.title, root: runsHost, draw: bendSketch.draw,
+    fields: bendSketch.fields(selector => { const row = rowShown(); return row?.querySelector(selector) || row?.closest('.dynamic-card')?.querySelector(selector) || null; }),
+  }));
+  ['focusin', 'click'].forEach(type => runsHost.addEventListener(type, event => {
+    const row = event.target.closest('.dynamic-row') || (chosenRow?.closest('.dynamic-card') === event.target.closest('.dynamic-card') ? chosenRow : event.target.closest('.dynamic-card')?.querySelector('.dynamic-row'));
+    if (row && row !== chosenRow) { chosenRow = row; sketch.refresh(); }
+  }));
+
   addRunBtn.addEventListener('click', () => addRunCard());
+  document.getElementById('example-btn').addEventListener('click', showExample);
   addPullboxBtn.addEventListener('click', () => addPullBoxCard());
-  runBtn.addEventListener('click', calculate);
+  runBtn.addEventListener('click', () => calculate());
   exportBtn.addEventListener('click', exportCsv);
   document.getElementById('runs-container').addEventListener('input', renderLivePreviewFromInputs);
   document.getElementById('runs-container').addEventListener('change', renderLivePreviewFromInputs);
@@ -66,16 +94,75 @@ document.addEventListener('DOMContentLoaded', () => {
     calculate();
     exportBtn.disabled = false;
   } else {
-    addRunCard('Conduit Run 1', 1, [{ type: 'offset', dimension: 6, angle: 45 }]);
-    addPullBoxCard('Pull Box 1', 'straight', [1], [], { xFt: 0, yFt: -8, zFt: 0 });
+    addRunCard('Conduit Run 1');
     renderLivePreviewFromInputs();
+  }
+  recalculateOnInput({ regions: ['results'], companions: ['pullbox-results'], run: ['run-btn'], exports: ['export-btn'], recalculate: fail => calculate(fail) });
+  on(STORAGE_KEYS.conduits, drawConduitPickers);
+  on(STORAGE_KEYS.ductbanks, drawConduitPickers);
+
+  /** A run and a box to try the page with. They replace a run only when nothing is typed in it. */
+  function showExample() {
+    const first = runsHost.querySelector('.dynamic-card');
+    if (first && ![...first.querySelectorAll('.bend-dim')].some(field => field.value !== '')) first.remove();
+    addRunCard('Example run', 1, [{ type: 'offset', dimension: 6, angle: 45 }, { type: '90', dimension: 24 }]);
+    addPullBoxCard('Example pull box', 'straight', [1]);
+    chosenRow = [...runsHost.querySelectorAll('.dynamic-card')].at(-1).querySelector('.dynamic-row');
+    calculate();
+  }
+
+  // -------------------------------------------------------------------
+  // Conduits of the project
+  // -------------------------------------------------------------------
+
+  function projectConduits() {
+    return hasNamedProjectContext() ? listEveryConduit({ conduits: getConduits(), ductbanks: getDuctbanks() }).filter(conduit => conduitRecordId(conduit)) : [];
+  }
+  function sizeOf(conduit) { return parseTradeSizeList(`${conduit?.trade_size ?? ''}`).sizes[0]; }
+
+  /** The list "Take a conduit of the project" of each run, and the tag of its trade size. */
+  function drawConduitPickers() {
+    const conduits = projectConduits();
+    runsHost.querySelectorAll('.dynamic-card').forEach(card => {
+      const holder = card.querySelector('.run-conduit-pick');
+      const select = holder.querySelector('select');
+      const kept = card.dataset.conduitId || '';
+      holder.hidden = !conduits.length;
+      select.innerHTML = `<option value="">Type it myself</option>${conduits.map(conduit => { const id = conduitRecordId(conduit); return `<option value="${escapeHtml(id)}">${escapeHtml(id)}${sizeOf(conduit) ? `, ${sizeOf(conduit)} in` : ', no trade size'}</option>`; }).join('')}`;
+      select.value = conduits.some(conduit => conduitRecordId(conduit) === kept) ? kept : '';
+      tagTradeSize(card, conduits);
+    });
+  }
+
+  function tagTradeSize(card, conduits = projectConduits()) {
+    const field = card.querySelector('.run-trade-size');
+    const conduit = conduits.find(item => conduitRecordId(item) === card.dataset.conduitId);
+    const size = sizeOf(conduit);
+    if (!size) { removeValueSource(field); return; }
+    const use = { label: 'Use project value', run: () => { field.value = String(size); field.dispatchEvent(new Event('change', { bubbles: true })); } };
+    if (parseFloat(field.value) === size) showValueSource(field, projectValue(size, 'in', 'Raceway Schedule'));
+    else showValueSource(field, typedValue(parseFloat(field.value), 'in', `The project has ${size} in for ${card.dataset.conduitId} in Raceway Schedule.`), TRADE_SIZES.includes(size) ? use : null);
+  }
+
+  function takeConduit(card, id) {
+    card.dataset.conduitId = id;
+    const conduit = projectConduits().find(item => conduitRecordId(item) === id);
+    if (conduit) {
+      const set = (selector, value) => { if (value !== undefined && value !== null && value !== '' && Number.isFinite(Number(value))) card.querySelector(selector).value = String(Number(value)); };
+      card.querySelector('.run-label').value = id;
+      if (TRADE_SIZES.includes(sizeOf(conduit))) set('.run-trade-size', sizeOf(conduit));
+      ['start', 'end'].forEach(end => ['x', 'y', 'z'].forEach(axis => set(`.run-${end}-${axis}`, conduit[`${end}_${axis}`])));
+      runsHost.dispatchEvent(new Event('change', { bubbles: true }));
+      card.querySelector('.run-label').dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    tagTradeSize(card);
   }
 
   // -------------------------------------------------------------------
   // Run card builder
   // -------------------------------------------------------------------
 
-  function addRunCard(label = '', tradeSize = 1, bends = [], layout = null) {
+  function addRunCard(label = '', tradeSize = 1, bends = [], layout = null, conduitId = '') {
     runCount++;
     const id  = `run-${runCount}`;
     const container = document.getElementById('runs-container');
@@ -84,10 +171,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const card = document.createElement('div');
     card.className = 'dynamic-card field-group';
     card.dataset.runId = id;
+    if (conduitId) card.dataset.conduitId = conduitId;
     card.setAttribute('role', 'listitem');
 
     card.innerHTML = `
-      <div class="field-row-inline">
+      <label class="run-conduit-pick" hidden>Take a conduit of the project
+        <select data-study-lifecycle-ignore="true" aria-label="Take a conduit of the project"></select>
+      </label>
+      <div class="bend-fields">
         <label>Run label
           <input type="text" class="run-label" value="${escapeHtml(label || `Conduit Run ${runCount}`)}" aria-label="Conduit run label">
         </label>
@@ -98,8 +189,10 @@ document.addEventListener('DOMContentLoaded', () => {
         </label>
         <button type="button" class="btn btn-sm remove-run-btn" aria-label="Remove this run">Remove Run</button>
       </div>
-      <details class="conduit-layout-details" open>
-        <summary>Physical layout</summary>
+      <div class="bends-list" aria-label="Bends for this run" role="list"></div>
+      <button type="button" class="btn btn-sm add-bend-btn">+ Add Bend</button>
+      <details class="conduit-layout-details">
+        <summary>Coordinates, only for the 3D layout</summary>
         <div class="conduit-layout-grid">
           <label>Start X (ft)
             <input type="number" class="run-start-x" data-base-unit="ft" step="0.1" value="${inputNumber(normalizedLayout.start.xFt)}" aria-label="Run start X in feet">
@@ -127,10 +220,10 @@ document.addEventListener('DOMContentLoaded', () => {
           </label>
         </div>
       </details>
-      <div class="bends-list" aria-label="Bends for this run" role="list"></div>
-      <button type="button" class="btn btn-sm add-bend-btn">+ Add Bend</button>
     `;
 
+    card.querySelector('.run-conduit-pick select').addEventListener('change', event => { event.stopPropagation(); takeConduit(card, event.target.value); });
+    card.querySelector('.run-trade-size').addEventListener('change', () => tagTradeSize(card));
     card.querySelector('.remove-run-btn').addEventListener('click', () => {
       card.remove();
       renderLivePreviewFromInputs();
@@ -144,15 +237,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const bendsList = card.querySelector('.bends-list');
     for (const [bendIndex, b] of bends.entries()) addBendRow(bendsList, b, bendIndex);
     if (bends.length === 0) addBendRow(bendsList, {}, 0);
+    drawConduitPickers();
   }
 
   function addBendRow(list, bend = {}, bendIndex = null) {
     const type = bend.type || 'offset';
-    const dimension = inputNumber(parseNumber(bend.dimension));
+    const dimension = bend.dimension === null || bend.dimension === undefined || bend.dimension === '' ? '' : inputNumber(bend.dimension);
     const angle = bend.angle ?? 45;
     const normalizedLayout = normalizeBendLayout(bend, bend, bendIndex ?? list.querySelectorAll('.dynamic-row').length);
     const row = document.createElement('div');
-    row.className = 'dynamic-row field-row-inline';
+    row.className = 'dynamic-row bend-fields';
     row.setAttribute('role', 'listitem');
 
     row.innerHTML = `
@@ -164,14 +258,18 @@ document.addEventListener('DOMContentLoaded', () => {
           <option value="saddle" ${type === 'saddle' ? 'selected' : ''}>3-Bend Saddle</option>
         </select>
       </label>
-      <label>Dimension (in)
-        <input type="number" class="bend-dim" data-base-unit="in" min="0" step="0.25" value="${dimension}" aria-label="Bend dimension">
+      <label><span class="bend-dim-name">Height</span> (in)
+        <input type="number" class="bend-dim" data-base-unit="in" min="0" step="0.25" value="${dimension}">
       </label>
       <label class="angle-label">Angle (°)
         <select class="bend-angle" aria-label="Bend angle">
           ${angleOptions(angle)}
         </select>
       </label>
+      <button type="button" class="btn btn-sm remove-bend-btn" aria-label="Remove this bend">&times;</button>
+      <details class="bend-place">
+        <summary>Place in the run, only for the 3D layout</summary>
+        <div class="bend-fields">
       <label>Station (ft)
         <input type="number" class="bend-station" data-base-unit="ft" min="0" step="0.1" value="${inputNumber(normalizedLayout.stationFt)}" aria-label="Bend station from run start in feet">
       </label>
@@ -186,7 +284,8 @@ document.addEventListener('DOMContentLoaded', () => {
           ${directionOptions(normalizedLayout.plane, normalizedLayout.direction)}
         </select>
       </label>
-      <button type="button" class="btn btn-sm remove-bend-btn" aria-label="Remove this bend">&times;</button>
+        </div>
+      </details>
     `;
 
     const typeSelect = row.querySelector('.bend-type');
@@ -196,6 +295,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function toggleAngle() {
       const t = typeSelect.value;
       angleLabel.hidden = (t === '90' || t === 'saddle');
+      row.querySelector('.bend-dim-name').textContent = HEIGHT_NAMES[t];
     }
     typeSelect.addEventListener('change', toggleAngle);
     toggleAngle();
@@ -208,6 +308,7 @@ document.addEventListener('DOMContentLoaded', () => {
       renderLivePreviewFromInputs();
     });
     list.appendChild(row);
+    chosenRow = row;
     renderLivePreviewFromInputs();
   }
 
@@ -292,28 +393,36 @@ document.addEventListener('DOMContentLoaded', () => {
   // Calculate
   // -------------------------------------------------------------------
 
-  function calculate() {
+  /** @param {((title: string, message?: string) => void) | null} [fail] given while somebody types: the result area then says what is wrong */
+  function calculate(fail = null) {
+    clearFieldMessages();
+    const blank = [...runsHost.querySelectorAll('.bend-dim')].find(field => !(parseFloat(field.value) > 0));
+    if (blank) {
+      const text = `Enter the ${blank.closest('label').querySelector('.bend-dim-name').textContent.toLowerCase()}, more than 0.`;
+      if (fail) fail('Check the inputs', text);
+      else showFieldMessage(blank, text, { focus: true });
+      return;
+    }
     const runsInput    = readRunInputs();
     const pullboxInput = readPullBoxInputs();
+    if (!runsInput.length && !pullboxInput.length) {
+      if (fail) fail('Add a conduit run or a pull point.');
+      else showFieldMessage(addRunBtn, 'Add a conduit run or a pull point first.');
+      return;
+    }
     const runInputs = { runs: runsInput, pullBoxes: pullboxInput };
     const runContext = captureStudyRunContext('conduitBendSchedule', { inputs: runInputs, options: {} });
-
-    const schedResult = runConduitBendSchedule(runsInput);
-
-    const pbResults = pullboxInput.map(pb => {
-      try { return sizePullBox(pb); }
-      catch (e) { return { label: pb.label, error: e.message }; }
-    });
-
-    const result = {
-      ...schedResult,
-      pullBoxResults: pbResults,
-      _inputs: runInputs,
-    };
-
+    const result = { ...runConduitBendSchedule(runsInput), pullBoxResults: sizeBoxes(pullboxInput), _inputs: runInputs };
     renderResults(result);
     exportBtn.disabled = false;
     saveShownStudy('conduitBendSchedule', result, runContext);
+  }
+
+  function sizeBoxes(boxes) {
+    return boxes.map(box => {
+      try { return sizePullBox(box); }
+      catch (error) { return { label: box.label, error: error.message }; }
+    });
   }
 
   // -------------------------------------------------------------------
@@ -324,6 +433,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const cards = document.querySelectorAll('#runs-container .dynamic-card');
     return Array.from(cards).map(card => ({
       label:     card.querySelector('.run-label').value.trim(),
+      ...(card.dataset.conduitId ? { conduitId: card.dataset.conduitId } : {}),
       tradeSize: parseFloat(card.querySelector('.run-trade-size').value),
       layout: {
         start: {
@@ -394,107 +504,16 @@ document.addEventListener('DOMContentLoaded', () => {
   // -------------------------------------------------------------------
 
   function renderResults(result) {
-    renderViolations(result);
-    renderBendSchedule(result.runs || []);
-    renderPullBoxResults(result.pullBoxResults || []);
+    shown = result;
+    const results = document.getElementById('results');
+    const boxes = document.getElementById('pullbox-results');
+    const runs = result.runs || [];
+    results.hidden = false;
+    results.innerHTML = `<div id="bend-answer"></div>${runBarsHtml(runs)}${bendTablesHtml(runs)}`;
+    renderAnswer(results.querySelector('#bend-answer'), describeStudyAnswer('conduitBendSchedule', result), { onAction: action => { if (action === 'add-pull-point') addPullboxBtn.click(); } });
+    boxes.innerHTML = pullBoxTablesHtml(result.pullBoxResults || []);
+    boxes.hidden = !boxes.innerHTML;
     renderIsoPreview(result);
-  }
-
-  function renderViolations(result) {
-    const el  = document.getElementById('violation-summary');
-    const viol = result.violations || [];
-    const fail = (result.runs || []).filter(r => !r.nec358_24Pass);
-
-    if (viol.length === 0 && fail.length === 0) {
-      el.hidden = true;
-      return;
-    }
-
-    el.hidden = false;
-    el.innerHTML = `
-      <div class="warning-panel">
-        <strong>NEC 358.26 Violations</strong>
-        <ul>
-          ${fail.map(r => `<li>${escapeHtml(r.label)}: ${escapeHtml(r.nec358_24Message)}</li>`).join('')}
-        </ul>
-      </div>`;
-  }
-
-  function renderBendSchedule(runs) {
-    const el = document.getElementById('results');
-    if (!runs.length) { el.hidden = true; return; }
-
-    el.hidden = false;
-    el.innerHTML = runs.map(run => {
-      const passClass = run.nec358_24Pass ? 'fill-ok' : 'fill-over';
-      const passLabel = run.nec358_24Pass ? '✓ Pass' : '✗ Fail';
-      const rows = (run.bends || []).map((b, i) => `
-        <tr>
-          <td>${i + 1}</td>
-          <td>${escapeHtml(b.type === '90' ? '90° Stub-up' : b.type.charAt(0).toUpperCase() + b.type.slice(1))}</td>
-          <td>${formatNumber(parseNumber(b.dimension))}"</td>
-          <td>${formatNumber(parseNumber(b.degrees))}°</td>
-          <td>${formatNumber(parseNumber(b.markSpacing))}"</td>
-          <td>${formatNumber(parseNumber(b.shrink))}"</td>
-          <td>${escapeHtml(b.note)}</td>
-        </tr>`).join('');
-
-      return `
-        <section aria-label="Bend schedule for ${escapeHtml(run.label)}" style="margin-bottom:1.5rem">
-          <h3>${escapeHtml(run.label)}
-            <span class="fill-badge ${passClass}" style="font-size:.8em;margin-left:.5em">${passLabel} — ${formatNumber(parseNumber(run.totalDegrees))}° total</span>
-          </h3>
-          <p style="font-size:.85em;color:var(--color-text-muted)">${escapeHtml(run.nec358_24Message)}</p>
-          ${rows ? `
-          <table class="results-table" aria-label="Bend schedule for ${escapeHtml(run.label)}">
-            <thead>
-              <tr>
-                <th>#</th><th>Type</th><th data-base-unit="in">Dim (in)</th><th>Degrees</th>
-                <th data-base-unit="in">Mark Spacing (in)</th><th data-base-unit="in">Shrink (in)</th><th>Notes</th>
-              </tr>
-            </thead>
-            <tbody>${rows}</tbody>
-            <tfoot>
-              <tr>
-                <td colspan="3"><strong>Total</strong></td>
-                <td><strong>${formatNumber(parseNumber(run.totalDegrees))}°</strong></td>
-                <td colspan="3"></td>
-              </tr>
-            </tfoot>
-          </table>` : '<p>No bends.</p>'}
-        </section>`;
-    }).join('');
-  }
-
-  function renderPullBoxResults(pbResults) {
-    const el = document.getElementById('pullbox-results');
-    if (!pbResults.length) { el.hidden = true; return; }
-
-    el.hidden = false;
-    el.innerHTML = `
-      <h3>Pull-Box Sizing Results (NEC 314.28)</h3>
-      ${pbResults.map(pb => {
-        if (pb.error) return `<p class="error-msg">${escapeHtml(pb.label)}: ${escapeHtml(pb.error)}</p>`;
-        const box = pb.standardBox;
-        const adequateClass = box.adequate ? 'fill-ok' : 'fill-over';
-        const adequateLabel = box.adequate ? 'Standard size selected' : 'Exceeds catalogue — specify custom box';
-        return `
-          <div class="field-group" style="margin-bottom:1rem">
-            <strong>${escapeHtml(pb.label)}</strong>
-            (${escapeHtml(pb.pullType === 'straight' ? 'Straight Pull' : 'Angle / U Pull')})
-            <table class="results-table" style="margin-top:.5rem" aria-label="Pull box sizing for ${escapeHtml(pb.label)}">
-              <tbody>
-                <tr><td>Min length</td><td>${pb.minLength}"</td><td><em data-units-skip>${escapeHtml(pb.formulaLength)}</em></td></tr>
-                <tr><td>Min width</td> <td>${pb.minWidth}"</td> <td><em data-units-skip>${escapeHtml(pb.formulaWidth)}</em></td></tr>
-                <tr>
-                  <td>Standard box</td>
-                  <td>${box.length}" × ${box.width}"</td>
-                  <td><span class="fill-badge ${adequateClass}">${adequateLabel}</span></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>`;
-      }).join('')}`;
   }
 
   function renderLivePreviewFromInputs() {
@@ -502,13 +521,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const pullboxInput = readPullBoxInputs();
     const result = {
       ...runConduitBendSchedule(runsInput),
-      pullBoxResults: pullboxInput.map(pb => {
-        try { return sizePullBox(pb); }
-        catch (e) { return { label: pb.label, error: e.message }; }
-      }),
+      pullBoxResults: sizeBoxes(pullboxInput),
       _inputs: { runs: runsInput, pullBoxes: pullboxInput },
     };
     renderIsoPreview(result);
+    sketch.refresh();
   }
 
   function renderIsoPreview(result) {
@@ -558,14 +575,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const bendIndex = [...runCard.querySelectorAll('.dynamic-row')].indexOf(bendRow);
       if (runIndex >= 0 && bendIndex >= 0) {
         selectedIsoId = `run-${runIndex}-bend-${bendIndex}`;
-        renderIsoPreview({
-          ...runConduitBendSchedule(readRunInputs()),
-          pullBoxResults: readPullBoxInputs().map(pb => {
-            try { return sizePullBox(pb); }
-            catch (e) { return { label: pb.label, error: e.message }; }
-          }),
-          _inputs: { runs: readRunInputs(), pullBoxes: readPullBoxInputs() }
-        });
+        renderLivePreviewFromInputs();
       }
       return;
     }
@@ -620,34 +630,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // -------------------------------------------------------------------
 
   function exportCsv() {
-    const saved = getStudies().conduitBendSchedule;
-    if (!saved || !saved.runs) return;
-
-    const rows = [['Run', 'Trade Size (in)', 'Bend #', 'Type', 'Dimension (in)',
-                   'Degrees', 'Mark Spacing (in)', 'Shrink (in)', 'Total Degrees', 'NEC 358.26', 'Notes']];
-
-    for (const run of saved.runs) {
-      if (run.bends.length === 0) {
-        rows.push([run.label, run.tradeSize, '', '', '', '', '', '', run.totalDegrees,
-                   run.nec358_24Pass ? 'Pass' : 'FAIL', run.nec358_24Message]);
-      }
-      for (const [i, b] of run.bends.entries()) {
-        rows.push([
-          run.label, run.tradeSize, i + 1, b.type, b.dimension,
-          b.degrees, b.markSpacing, b.shrink,
-          i === run.bends.length - 1 ? run.totalDegrees : '',
-          i === run.bends.length - 1 ? (run.nec358_24Pass ? 'Pass' : 'FAIL') : '',
-          b.note,
-        ]);
-      }
-    }
-
-    const csv = rows.map(r => r.map(csvCell).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url  = URL.createObjectURL(blob);
-    const a    = Object.assign(document.createElement('a'), { href: url, download: 'conduit-bend-schedule.csv' });
-    a.click();
-    URL.revokeObjectURL(url);
+    if (shown) saveTextFile('conduit-bend-schedule.csv', bendCsv(shown.runs));
   }
 
   // -------------------------------------------------------------------
@@ -683,7 +666,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function restoreInputs(inputs) {
     if (!inputs) return;
     const { runs = [], pullBoxes = [] } = inputs;
-    for (const r of runs) addRunCard(r.label, r.tradeSize, r.bends || [], r.layout || null);
+    for (const r of runs) addRunCard(r.label, r.tradeSize, r.bends || [], r.layout || null, r.conduitId || '');
     for (const pb of pullBoxes) {
       addPullBoxCard(pb.label, pb.pullType,
         pb.wallA || (pb.largestTradeSize ? [pb.largestTradeSize] : []),

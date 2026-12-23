@@ -210,8 +210,19 @@ function renderMarker(marker, projector, selectedId) {
     </g>`;
 }
 
-function renderCallout(callout, projector) {
-  const point = projector.project(callout.point);
+/** The callouts, each moved up a line at a time until it is clear of those before it. 7 px is about the width of a letter. */
+function renderCallouts(callouts, projector) {
+  const taken = [];
+  return callouts.map(callout => {
+    const point = projector.project(callout.point);
+    const width = String(callout.label ?? '').length * 7;
+    while (taken.some(box => Math.abs(box.y - point.y) < 15 && point.x < box.x + box.width && box.x < point.x + width)) point.y -= 16;
+    taken.push({ x: point.x, y: point.y, width });
+    return renderCallout(callout, point);
+  }).join('');
+}
+
+function renderCallout(callout, point) {
   return `<text class="iso-callout ${esc(callout.className || '')}" x="${point.x.toFixed(1)}" y="${point.y.toFixed(1)}">${esc(callout.label)}</text>`;
 }
 
@@ -226,7 +237,7 @@ export function renderIsometricSvg(scene = {}, options = {}) {
   const selectedId = options.selectedId || scene.selectedId || '';
   const segments = (scene.segments || []).map(segment => renderSegment(segment, projector, selectedId)).join('');
   const markers = (scene.markers || []).map(marker => renderMarker(marker, projector, selectedId)).join('');
-  const callouts = (scene.callouts || []).map(callout => renderCallout(callout, projector)).join('');
+  const callouts = renderCallouts(scene.callouts || [], projector);
 
   return `
     <svg class="iso-svg ${esc(options.className || '')}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="${esc(options.titleId || 'iso-svg-title')} ${esc(options.descId || 'iso-svg-desc')}">

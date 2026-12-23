@@ -138,16 +138,21 @@ const EXTRA = {
   async exportsAndRows() {
     const { openPage } = await import('./helpers/calculatorPage.mjs');
     const page = await openPage('conduitbend.html', 'src/pages/conduitbend.js', { registry: true });
-    if (!page.document.querySelector('#runs-container input')) await page.click('add-run-btn');
+    const height = page.document.querySelector('.bend-dim');
+    await page.set(height, '6');
     await page.click('run-btn');
-    assert.ok(page.shown('results'));
+    const first = page.shown('results');
+    assert.match(first, /8\.48/);
     assert.equal(page.byId('export-btn').disabled, false);
-    await page.set(page.document.querySelector('#runs-container input[type="number"]') || page.document.querySelector('#runs-container select'), '45');
+    await page.set(height, '10');
+    assert.match(page.shown('results'), /14\.1/, 'the list follows the drawing');
+    await page.set(height, '');
     assert.equal(page.shown('results'), '');
+    assert.match(page.notes()[0], /Enter the offset height/);
     assert.equal(page.byId('export-btn').disabled, true, 'the CSV of the old list is blocked');
-    await page.click('run-btn');
+    await page.set(height, '6');
     assert.equal(page.byId('export-btn').disabled, false);
-    // Removing a row is a change without an input event.
+    // Adding a row is a change without an input event, and the new run has no height yet.
     await page.click('add-run-btn');
     assert.equal(page.shown('results'), '');
   },

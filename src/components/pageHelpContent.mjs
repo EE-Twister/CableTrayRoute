@@ -116,7 +116,7 @@ export const PAGE_HELP = Object.freeze({
     means: 'NEC Chapter 9 allows 53 percent for one cable, 31 for two and 40 for three or more. Also look at the jam ratio when three cables of one size are pulled together.'
   },
   'conduitbend.html': {
-    enter: 'For each run: trade size and the bends in order, with their heights and angles. Coordinates are only needed for the 3D view.',
+    enter: 'For each run: trade size and the bends in order, with their heights and angles. Coordinates are only needed for the 3D view. In a project, a run can take a conduit of the Raceway Schedule.',
     get: 'Mark spacing and shrink for each bend, the total degrees of the run and the smallest pull box.',
     means: 'More than 360 degrees between pull points is not allowed (NEC 358.26), so add a pull point. The marks are for bending in the field: check them against the bender’s own chart.'
   },

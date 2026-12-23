@@ -62,6 +62,14 @@ const RUN_BUTTONS = {
   windload: '#calc-btn',
 };
 
+/** Values a page asks for before it gives a result, because it has no safe default. */
+const TYPE_FIRST = {
+  conduitbend: { '.bend-dim': '6' },
+  seismicBracing: { '#sds': '1', '#sd1': '0.6', '#wpPerFt': '30' },
+  structuralcombinations: { '#tray-weight': '8', '#cable-weight': '22', '#wind-speed': '115', '#sds': '1', '#sd1': '0.6', '#span-length': '10' },
+  windload: { '#wind-speed': '115' },
+};
+
 async function openBlank(page, name) {
   await page.goto(`${base}/${name}.html`);
   await page.waitForFunction(() => Boolean(window.dataStore));
@@ -73,6 +81,7 @@ const result = page => page.locator('#unsaved-result-line + *');
 for (const [name, button] of Object.entries(RUN_BUTTONS)) {
   test(`${name} shows its result with no project open`, async ({ page }) => {
     await openBlank(page, name);
+    for (const [field, value] of Object.entries(TYPE_FIRST[name] || {})) await page.locator(field).first().fill(value);
     await page.locator(button).first().click();
     await expect(line(page)).toContainText('Not saved. This result is lost when you leave this page.');
     await expect(result(page)).toBeVisible();
