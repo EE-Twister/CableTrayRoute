@@ -2,7 +2,7 @@
  * Tests for analysis/trayHardware.mjs — Tray Hardware BOM / Take-Off
  */
 import assert from 'assert';
-import {
+import { applyCatalogParts, buildTypedRunBOM, productFitsLine,
   buildTrayHardwareBOM,
   enrichTrayBOMWithQR,
   buildJunctionMap,
@@ -496,5 +496,36 @@ describe('buildTrayHardwareBOM — branch off the middle of a continuous run', (
       makeTray('FAR', 40, 20, 10, 40, 50, 10),
     ]);
     assert.strictEqual(fittings.length, 0);
+  });
+});
+
+describe('covers, typed runs and chosen parts', () => {
+  const tray = (tray_id, x0, x1, cover_condition) => ({ tray_id, start_x: x0, start_y: 0, start_z: 0, end_x: x1, end_y: 0, end_z: 0, inside_width: 24, cover_condition });
+  it('counts covers only for the trays whose Cover column asks for one', () => {
+    const trays = [tray('A', 0, 24, 'No Cover'), tray('B', 100, 124, 'Ventilated Cover'), tray('C', 200, 224, 'Solid Cover'), tray('D', 300, 324)];
+    const bom = buildTrayHardwareBOM(trays);
+    assert.deepStrictEqual(bom.sections.map(s => [s.cover, s.cover_sections]), [['none', 0], ['ventilated', 2], ['solid', 2], ['not entered', 0]]);
+    assert.deepStrictEqual(bom.summary.filter(s => s.category === 'Cover').map(s => [s.item, s.qty]), [['12 ft Solid Cover', 2], ['12 ft Ventilated Cover', 2]]);
+    assert.strictEqual(buildTrayHardwareBOM(trays, { covers: 'all' }).sections.reduce((sum, s) => sum + s.cover_sections, 0), 8);
+  });
+  it('orders 45° and 90° elbows as two parts', () => {
+    const at = (tray_id, a, b) => ({ tray_id, start_x: a[0], start_y: a[1], start_z: 0, end_x: b[0], end_y: b[1], end_z: 0, inside_width: 12 });
+    const { summary } = buildTrayHardwareBOM([at('A', [0, 0], [10, 0]), at('B', [10, 0], [10, 10]), at('C', [10, 10], [20, 20])]);
+    assert.deepStrictEqual(summary.filter(s => s.item === 'Elbow').map(s => [s.angle_deg, s.qty]), [[90, 1], [45, 1]]);
+  });
+  it('counts a typed run without matching it to another', () => {
+    const bom = buildTypedRunBOM([{ name: 'R1', width_in: 24, length_ft: 200, elbows: 2, tees: 1 }, { name: 'R2', width_in: 24, length_ft: 12 }]);
+    // 17 + 1 sections, and 14 + 2 supports on spans of 16 ft.
+    assert.deepStrictEqual(bom.summary.map(s => [s.item, s.qty]), [['Elbow', 2], ['Tee', 1], ['12 ft Straight Section', 18], ['Support Bracket / Trapeze Hanger', 16]]);
+  });
+  it('puts a chosen part and its price on the lines it fits, and on no other', () => {
+    const { summary } = buildTypedRunBOM([{ name: 'R1', width_in: 24, length_ft: 24, elbows: 2 }, { name: 'R2', width_in: 12, length_ft: 24, elbows: 1 }]);
+    const elbow = { id: 'HE-24', category: 'fitting', subcategory: 'elbow', manufacturer: 'M', material: 'steel', dimensions: { widthIn: 24, angleDeg: 90 }, commercial: { listPriceUsd: 145 } };
+    const lines = applyCatalogParts(summary, [elbow]);
+    assert.deepStrictEqual(lines.filter(s => s.chosen_here).map(s => [s.item, s.width_in, s.catalog_number, s.list_price_usd]), [['Elbow', 24, 'HE-24', 145]]);
+    const short = { category: 'tray', subcategory: 'straight', material: 'steel', description: 'Wire Mesh 24" Wide, 10 ft section', dimensions: { widthIn: 24 } };
+    assert.ok(!summary.some(line => productFitsLine(line, short)), 'a 10 ft section is not a 12 ft one');
+    assert.ok(!summary.some(line => productFitsLine(line, { ...elbow, material: 'aluminum' })));
+    assert.ok(!summary.some(line => productFitsLine(line, { ...elbow, dimensions: { widthIn: 24, angleDeg: 45 } })));
   });
 });

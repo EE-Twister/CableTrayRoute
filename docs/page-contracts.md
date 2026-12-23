@@ -535,8 +535,14 @@ Coverage: 80 contracts for 80 navigation routes.
 
 **Project Inputs**
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
-- `studyResults.shortCircuit` (study-result, optional): Fault current results used to seed bracing current inputs.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
+- `equipment` (schedule, optional): Equipment tags, ratings, locations, and physical metadata.
+- `loadList` (schedule, optional): Load tags, source relationships, demand values, and operating metadata.
+- `oneLineDiagram` (model, optional): One-line components, connections, sheets, layers, and linked schedule references.
+- `traySchedule` (schedule, optional): Tray IDs, dimensions, fill limits, material, and route geometry.
+- `conduitSchedule` (schedule, optional): Conduit IDs, trade sizes, fill limits, material, and route geometry.
+- `ductbankSchedule` (schedule, optional): Ductbank segments, conduit groups, geometry, and underground routing metadata.
+- `studyResults` (study-result, optional): Saved study results available for reports, cross-checks, and downstream studies.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
@@ -702,8 +708,8 @@ Coverage: 80 contracts for 80 navigation routes.
 - Conduit run bend list, pull-box locations, layout inputs, and imported route bends.
 
 **Project Inputs**
-- `conduitSchedule` (schedule, required): Conduit IDs, trade sizes, fill limits, material, and route geometry.
-- `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
+- `conduitSchedule` (schedule, optional): Conduit IDs, trade sizes, fill limits, material, and route geometry.
+- `ductbankSchedule` (schedule, optional): Ductbank segments, conduit groups, geometry, and underground routing metadata.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 - `settings.studyApprovals` (setting, optional): Engineer review records for study outputs.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
@@ -760,7 +766,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - Workflow step: fillRouting
 
 **Standalone Inputs**
-- Tray segment geometry, product catalog selections, cover options, and QR settings.
+- Typed runs with their length, width and fittings, load class, section length, cover choice, and catalog product selections.
 
 **Project Inputs**
 - `traySchedule` (schedule, required): Tray IDs, dimensions, fill limits, material, and route geometry.
@@ -797,6 +803,8 @@ Coverage: 80 contracts for 80 navigation routes.
 - `traySchedule` (schedule, required): Tray IDs, dimensions, fill limits, material, and route geometry.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
 - `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
+- `studyResults.supportSpan` (study-result, optional): Planned support span.
+- `studyResults.windLoad` (study-result, optional): Height of the tray.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
@@ -826,6 +834,8 @@ Coverage: 80 contracts for 80 navigation routes.
 - `traySchedule` (schedule, required): Tray IDs, dimensions, fill limits, material, and route geometry.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
 - `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
+- `studyResults.supportSpan` (study-result, optional): Planned support span.
+- `studyResults.seismicBracing` (study-result, optional): Height of the tray.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
@@ -1239,6 +1249,9 @@ Coverage: 80 contracts for 80 navigation routes.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
 - `traySchedule` (schedule, required): Tray IDs, dimensions, fill limits, material, and route geometry.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
+- `studyResults.windLoad` (study-result, optional): Span between supports.
+- `studyResults.supportSpan` (study-result, optional): Planned support span.
+- `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
 - `export-only` (export): Product configuration recommendations and specification text. Consumers: `procurementschedule.html`, `projectreport.html`.
@@ -2669,7 +2682,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - Workflow step: studies
 
 **Standalone Inputs**
-- Equipment list (tag, type, voltage) entered manually, loaded from the sample yard, or imported from the one-line.
+- Equipment list (tag, type, voltage) entered manually, loaded as an example, or imported from the one-line.
 
 **Project Inputs**
 - `oneLineDiagram` (model, required): One-line components, connections, sheets, layers, and linked schedule references.
@@ -2678,7 +2691,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
-- `studyResults.substationLayout` (study-result): Saved equipment placement, fenced area, and ground-grid perimeter. Consumers: `groundgrid.html`, `projectreport.html`.
+- `studyResults.substationLayout` (study-result): Saved equipment placement, fenced area, and ground-grid perimeter. Consumers: `projectreport.html`.
 - `settings.studyApprovals` (setting): Engineer approval records written by the shared study approval panel. Consumers: `projectreport.html`.
 - `export-only` (export): Substation layout placement CSV exports. Consumers: `projectreport.html`.
 
@@ -2687,7 +2700,6 @@ Coverage: 80 contracts for 80 navigation routes.
 - Blockers: No equipment entered or imported from the one-line.
 
 **Downstream Pages**
-- `groundgrid.html`
 - `projectreport.html`
 
 **Notes**

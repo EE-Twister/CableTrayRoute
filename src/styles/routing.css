@@ -922,8 +922,8 @@ body.dark-mode .large-facility-sample-btn {
 
 .route-review-kpis {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  min-height: 5.25rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 0.75rem;
   overflow: hidden;
   border: 1px solid var(--color-border, #d9e1ea);
   border-radius: 10px;
@@ -939,34 +939,6 @@ body.dark-mode .large-facility-sample-btn {
   min-width: 0;
   padding: 0.85rem 1rem;
   border-right: 1px solid var(--color-border, #e2e8f0);
-}
-
-button.route-review-kpi {
-  width: 100%;
-  margin: 0;
-  border-top: 0;
-  border-bottom: 0;
-  border-left: 0;
-  border-radius: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 140ms ease, box-shadow 140ms ease;
-}
-
-button.route-review-kpi:hover {
-  background: var(--warning-bg);
-  box-shadow: inset 0 -3px #e59a16;
-  transform: none;
-}
-
-button.route-review-kpi:focus-visible {
-  position: relative;
-  z-index: 1;
-  outline: 3px solid var(--focus-ring-color);
-  outline-offset: -3px;
 }
 
 .route-review-kpi:last-child {
@@ -985,17 +957,6 @@ button.route-review-kpi:focus-visible {
   font-size: 1.1rem;
   font-style: normal;
   font-weight: 900;
-}
-
-.route-review-kpi--recommended > i,
-.route-review-kpi--safe > i {
-  background: #dcf5e4;
-  color: #126b39;
-}
-
-.route-review-kpi--warning > i {
-  background: #fff3d6;
-  color: #8f5600;
 }
 
 .route-review-kpi > span {
@@ -1021,6 +982,10 @@ button.route-review-kpi:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Use of a raceway: the bar ends at 125%, so that one over the limit still shows by how much. */
+.route-use { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; min-width: 9rem; }
+.route-use > .viz-bar__track { flex: 1 1 6rem; min-width: 5rem; }
 
 .route-overload-focus {
   display: flex;
@@ -2532,17 +2497,6 @@ body.dark-mode .route-plot-stage .modebar-btn path {
   .pull-group-card-grid,
   .pull-group-separate-list { grid-template-columns: 1fr; }
 
-  .route-review-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .route-review-kpi:nth-child(2) {
-    border-right: 0;
-  }
-
-  .route-review-kpi:nth-child(-n + 2) {
-    border-bottom: 1px solid var(--color-border, #e2e8f0);
-  }
 }
 
 @media (max-width: 640px) {

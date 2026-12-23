@@ -1,3 +1,5 @@
+import { buildAnswer } from '../../analysis/answerModel.mjs';
+import { renderAnswer } from '../components/answerStrip.mjs';
 import { containedText } from './routeNotices.mjs';
 
 function defaultEscape(value) {
@@ -56,22 +58,18 @@ export function buildRouteScreeningReviewMarkup(
 export function renderRouteSummaryPanel(
   panel,
   summary,
-  { formatDistance, escapeHtml = defaultEscape, onOverload = null } = {}
+  { formatDistance, escapeHtml = defaultEscape, answer = null, onAction = null } = {}
 ) {
   if (!panel) return;
   if (!summary) { panel.innerHTML = ''; return; }
   const distance = typeof formatDistance === 'function' ? formatDistance : value => `${Number(value).toFixed(2)} ft`;
+  // The answer covers all routes. The two figures below follow the route that is selected in the list.
   panel.innerHTML = `
-        <div class="route-review-kpis" aria-label="Recommended route summary">
-            <div class="route-review-kpi route-review-kpi--recommended"><i aria-hidden="true">✓</i><span><strong>Recommended</strong><small>${summary.routedCount} routed${summary.failedCount ? ` · ${summary.failedCount} need review` : ''}</small></span></div>
+        <div data-route-answer></div>
+        <div class="route-review-kpis" role="group" aria-label="The selected route">
             <div class="route-review-kpi"><i aria-hidden="true">↔</i><span><strong id="selected-route-kpi-length">${escapeHtml(distance(summary.primaryLength))}</strong><small>selected route</small></span></div>
             <div class="route-review-kpi"><i aria-hidden="true">◦</i><span><strong id="selected-route-kpi-contained">${containedText(summary.primaryLength, summary.primaryFieldLength)}</strong><small>selected route · ${escapeHtml(distance(summary.containedLength))} in raceway, all routes</small></span></div>
-            ${summary.overloadCount
-                ? `<button type="button" id="route-overload-kpi" class="route-review-kpi route-review-kpi--warning" aria-controls="updated-utilization-details"><i aria-hidden="true">!</i><span><strong>${summary.overloadCount} overload${summary.overloadCount === 1 ? '' : 's'}</strong><small>View affected raceways</small></span></button>`
-                : '<div class="route-review-kpi route-review-kpi--safe"><i aria-hidden="true">◆</i><span><strong>0 overloads</strong><small>within review threshold</small></span></div>'}
         </div>
     `;
-  if (typeof onOverload === 'function') {
-    panel.querySelector('#route-overload-kpi')?.addEventListener('click', onOverload);
-  }
+  if (answer) renderAnswer(panel.querySelector('[data-route-answer]'), buildAnswer(answer), { onAction });
 }

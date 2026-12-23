@@ -141,9 +141,12 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
         </p>
       </details>
 
-      <!-- Site seismic parameters -->
       <div id="site-strip-place"></div>
 
+      <div class="tool-columns">
+      <div class="tool-columns__sketch"><div id="seismic-sketch"></div></div>
+      <div class="tool-columns__inputs">
+      <!-- Site seismic parameters -->
       <fieldset>
         <legend><strong>Site Seismic Parameters</strong></legend>
 
@@ -154,7 +157,7 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
                     aria-label="Help — SDS parameter">?</button>
           </label>
           <input type="number" id="sds" min="0" max="4" step="0.001"
-                 value="0.500" aria-describedby="sdsHint" aria-required="true">
+                 placeholder="Not entered" aria-describedby="sdsHint" aria-required="true">
           <p id="sdsHint" class="field-hint">
             Obtain from ASCE 7 ground motion maps or USGS Seismic Design Maps tool
             (mapped value S<sub>S</sub> × F<sub>a</sub>). Typical range: 0.1–2.5 g.
@@ -168,7 +171,7 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
                     aria-label="Help — SD1 parameter">?</button>
           </label>
           <input type="number" id="sd1" min="0" max="4" step="0.001"
-                 value="0.200" aria-describedby="sd1Hint" aria-required="true">
+                 placeholder="Not entered" aria-describedby="sd1Hint" aria-required="true">
           <p id="sd1Hint" class="field-hint">
             Mapped value S<sub>1</sub> × F<sub>v</sub>. Used to determine the
             Seismic Design Category.
@@ -204,6 +207,8 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
           </p>
         </div>
       </fieldset>
+
+      <div id="tray-pick" class="tray-pick" hidden></div>
 
       <!-- Installation parameters -->
       <fieldset>
@@ -270,15 +275,22 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
       <div id="controls">
         <button class="btn primary-btn" id="calcBtn" type="button">Calculate Brace Forces</button>
       </div>
-
+      </div>
+      <div class="tool-columns__answer">
       <div id="results" data-units-text="ft lbf/ft lbf" role="region" aria-live="polite" aria-label="Seismic bracing results" data-study-result="seismicBracing"></div>
+      </div>
+      </div>
 
       <!-- Schedule mode section -->
       <section id="scheduleSection" hidden aria-label="Schedule evaluation">
         <p>This mode reads trays from the Raceway Schedule and combines their
         cable weights with tray self-weight to evaluate every tray section.</p>
-        <button type="button" id="loadScheduleBtn">Evaluate Trays from Schedule</button>
-        <div id="scheduleResults" data-units-text="ft" data-study-result="seismicBracing" role="region" aria-live="polite"
+        <div class="field-row">
+          <label><input type="checkbox" id="use-elevations"> Use the elevation of each tray as its height</label>
+          <p class="field-hint">Tick it when the Raceway Schedule counts elevations from the base of the building. Otherwise every tray takes the height typed above.</p>
+        </div>
+        <button type="button" class="btn primary-btn" id="loadScheduleBtn">Evaluate Trays from Schedule</button>
+        <div id="scheduleResults" data-units-text="ft lbf/ft lbf" data-study-result="seismicBracing" role="region" aria-live="polite"
              aria-label="Schedule seismic evaluation results"></div>
       </section>
 

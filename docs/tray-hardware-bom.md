@@ -10,7 +10,7 @@ Tray endpoints within 0.5 ft of each other form a junction:
 |---------------|--------|
 | 2, collinear (≤ 10° bend), same width | Splice plate |
 | 2, collinear, different width | Reducer |
-| 2, angled | Elbow (angle reported) |
+| 2, angled | Elbow (each angle is a line of its own) |
 | 3 | Tee |
 | 4 | Cross |
 
@@ -27,4 +27,22 @@ the selected NEMA VE 1 load class. A cable load above the class rating shortens 
 load note to that tray; a lighter load never lengthens it. The Optimal Route BOM export works out each
 tray's load from its routed cables and also notes cables whose weight is missing. See
 [Support Span and Cable Weights](support-span.md).
-Straight and cover sections are counted in standard lengths (12 ft by default).
+Straight sections are counted in standard lengths (12 ft by default). The length of the fittings is not taken off.
+
+Each tray takes the weight of its own cables from the Cable Schedule. The typed cable weight is used only for a tray
+without cables. With neither, the supports are at the rated span and the answer names the tray.
+
+## Covers
+
+Covers follow the Cover column of the Raceway Schedule, on this page and in the BOM export of Optimal Route. A blank
+cover gets none, and the page names those trays. Covers can also be put on every tray, or on none.
+
+## Runs without a route
+
+"Runs typed here" counts a run from its length, inside width and number of fittings, with no project. Nothing is saved.
+
+## Parts from the catalog
+
+Pressing a product puts its part number and list price on the lines that it fits: the same kind, width, material,
+section length and elbow angle. Depth is not compared. The choice lasts until the page is left, and the Excel export
+holds it.

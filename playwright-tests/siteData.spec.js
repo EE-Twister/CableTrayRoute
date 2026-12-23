@@ -19,11 +19,11 @@ test('site data entered on one page is on the next, with its source', async ({ p
   await strip(page).getByLabel('Basic wind speed V (mph)').fill('120');
   await strip(page).getByRole('button', { name: 'Save site data' }).click();
   await expect(page.locator('#wind-speed')).toHaveValue('120');
-  await expect(page.locator('#wind-speed-site-tag')).toHaveText('From site data');
+  await expect(page.locator('#wind-speed ~ .value-source .value-source__text').first()).toContainText('From site data');
 
   await open(page, 'structuralcombinations');
   await expect(page.locator('#wind-speed')).toHaveValue('120');
-  await expect(page.locator('#wind-speed-site-tag')).toHaveText('From site data');
+  await expect(page.locator('#wind-speed ~ .value-source .value-source__text').first()).toContainText('From site data');
 });
 
 test('the old addresses open Load Combinations and keep what follows them', async ({ page }) => {
