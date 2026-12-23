@@ -1,6 +1,7 @@
 import { hasNamedProjectContext, saveStudyResult } from '../dataStore.mjs';
 import { isWorkingCopyOutOfDate } from '../projectStorage.js';
 import { isQuickCalculationOn } from './quickCalculation.mjs';
+import { CASE_CHANGED_MESSAGE } from './studyCases.mjs';
 
 /** Sent on `document` after each save by saveShownStudy. Its detail holds `studyKey` and `problem`, which is '' when saved. */
 export const STUDY_SAVED_EVENT = 'ctr:study-saved';
@@ -13,6 +14,7 @@ export function describeWhereSaved() {
 
 function describeSaveProblem(error) {
   if (isWorkingCopyOutOfDate()) return 'Another tab opened a different project. Reload this tab, then run it again.';
+  if (error?.message === CASE_CHANGED_MESSAGE) return 'Another tab switched this study to a different case. Reload this page, then run it again.';
   if (/different project|completed in scenario/.test(String(error?.message))) {
     return 'The project or scenario changed while it ran. Run it again.';
   }
