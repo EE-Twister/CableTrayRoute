@@ -413,7 +413,8 @@ export function renderLoadFlowResultsHtml(res, { stale = false, cables = [], typ
       html += statusLegendHtml();
       html += '<p class="field-hint">Bars span 0.90–1.10 pu. The tick marks the nearest 0.95 / 1.05 pu limit; buses beyond 3% off nominal are flagged for review.</p>';
     }
-    html += '<h3>Bus Voltages</h3>';
+    // A bus without a voltage has no bar, so its table stays in view.
+    html += `<details class="study-more"${buses.some(busStatusLabel) || !voltageRows.length ? ' open' : ''}><summary>Bus Voltages</summary>`;
     html += `<table><thead><tr><th>Bus</th><th>Type</th>${phaseHead}<th>Vm (pu)</th><th>Voltage</th><th>Angle (deg)</th><th>Load (kW)</th><th>Generation (kW)</th></tr></thead><tbody>`;
     buses.forEach(bus => {
       const volts = Number.isFinite(bus.voltageV)
@@ -437,11 +438,11 @@ export function renderLoadFlowResultsHtml(res, { stale = false, cables = [], typ
         + `<td>${formatNumberNoNegativeZero(bus.Pg, 1, '0.0')}</td>`
         + '</tr>';
     });
-    html += '</tbody></table>';
+    html += '</tbody></table></details>';
   }
 
   if (lines.length) {
-    html += '<h3>Line Flows</h3>';
+    html += `<details class="study-more"${branches.length ? '' : ' open'}><summary>Line Flows</summary>`;
     html += `<table><thead><tr><th>From</th><th>To</th>${phaseHead}<th>P (kW)</th><th>Q (kvar)</th><th>I (A)</th><th>Rating (A)</th><th>Loading (%)</th><th>From (kV)</th><th>To (kV)</th><th>ΔV (%)</th></tr></thead><tbody>`;
     lines.forEach(line => {
       const fromLabel = resolveBusLabel(line.from, line.fromLabel, busLabelMap);
@@ -460,7 +461,7 @@ export function renderLoadFlowResultsHtml(res, { stale = false, cables = [], typ
         + `<td>${escapeHtml(formatLineDrop(line, transformerIds))}</td>`
         + '</tr>';
     });
-    html += '</tbody></table>';
+    html += '</tbody></table></details>';
     if (res?.losses) {
       if (Number.isFinite(res.losses?.P)) {
         html += `<p>Total Losses: ${formatRealPowerLoss(res.losses.P, lossContext).text} kW / ${formatNumberNoNegativeZero(res.losses.Q, 2, '0.00')} kvar</p>`;

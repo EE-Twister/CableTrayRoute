@@ -60,7 +60,8 @@ export function checkCables(cables, { loads = [], equipment = [], loadFlow = nul
       if (ampacity !== null && ampacity > 0) {
         // The sum of the loads a feeder feeds is spread evenly over the phases. Not a pass where one phase could be over.
         const highest = Number(sources.highestA) > ampacity && current <= ampacity ? Number(sources.highestA) : undefined;
-        const status = statusOf(current / ampacity);
+        // Nor a fail where the sum is over: demand factors can bring it down. The design rules say the same.
+        const status = Number(sources.feeds) > 1 && current > ampacity ? 'warn' : statusOf(current / ampacity);
         checks.push({ name: 'Load', value: current, limit: ampacity, unit: 'A', share: current / ampacity, status: highest && status === 'pass' ? 'warn' : status, source: sources.current || '', ...(highest ? { highest } : {}) });
       }
       else missing.push('ampacity for this size');
@@ -111,9 +112,10 @@ export function cableInWords(cable) {
  * The answer above the schedule.
  * @param {CheckedCable[]} checked
  * @param {Array<{ tag: string, text: string }>} [undersized] the rows whose size the schedule marks, with the reason
+ * @param {string} [noLoadFlow] why the saved Load Flow study gave no currents
  * @returns {import('./answerModel.mjs').AnswerInput | null}
  */
-export function describeCableChecks(checked, undersized = []) {
+export function describeCableChecks(checked, undersized = [], noLoadFlow = '') {
   // A control or signal cable without a load has nothing to check here.
   const counted = checked.filter(cable => cable.power || cable.checks.length);
   if (!checked.length) return null;
@@ -124,6 +126,9 @@ export function describeCableChecks(checked, undersized = []) {
   const [worst] = [...done].sort((a, b) => /** @type {any} */ (b.worst).share - /** @type {any} */ (a.worst).share);
   const assumed = checked.filter(cable => cable.assumedLength).length;
   const summed = counted.filter(cable => cable.summed && cable.checks.length).length;
+  const over = done.filter(cable => cable.checks.some(check => check.name === 'Load' && check.status === 'warn' && check.share > 1));
+  // With an older Load Flow result these had a current until something was edited.
+  const waiting = noLoadFlow && !/^No /.test(noLoadFlow) && counted.some(cable => cable.missing.includes('load current'));
   const small = undersized.length ? ` ${countOf(undersized.length, 'cables')} ${undersized.length === 1 ? 'has' : 'have'} a smaller size than the sizing rules ask for.` : '';
   const measures = ['Load', 'Voltage drop'].flatMap(name => {
     // A control circuit leads only where it is the one near or above its limit, as on the Voltage Drop page.
@@ -133,18 +138,21 @@ export function describeCableChecks(checked, undersized = []) {
   });
   return {
     // The marked sizes keep their own reason, so they are no pass, also where the load and the length are fine.
+    ...(!small && over.length && !fails.length ? { status: /** @type {'warn'} */ ('warn'), label: 'Look at the feeders' } : {}),
     ...(small && !fails.length && done.length ? { status: /** @type {'warn'} */ ('warn'), label: 'Look at the sizes' } : {}),
     headline: (fails.length
       ? `${countOf(fails.length, 'cables')} of ${counted.length} ${fails.length === 1 ? 'is' : 'are'} too small for the load or the length.`
       : !done.length ? 'No cable can be checked yet.'
+        : over.length ? `${countOf(over.length, 'feeders')} may be too small. The loads ${over.length === 1 ? 'it feeds' : 'they feed'} add up to more than the ampacity, with every load at full load.`
         : `${done.length === counted.length ? (done.length === 1 ? 'The cable' : `All ${done.length}${done.every(cable => cable.power) ? ' power' : ''} cables`) : `${countOf(done.length, 'cables')} of ${counted.length}`} ${done.length === 1 ? 'carries its' : 'carry their'} load and ${done.length === 1 ? 'stays' : 'stay'} within the voltage drop limit.${near.length ? ` ${near.length} ${near.length === 1 ? 'is' : 'are'} near a limit.` : ''}`) + small,
     ...(done.length ? {} : { status: /** @type {'na'} */ ('na') }),
     measures,
     ...(worst && worst.status !== 'pass' ? { worst: { item: worst.tag, text: chipText(worst) } } : undersized.length ? { worst: undersized.map(({ tag, text }) => ({ item: tag, text }))[0] } : {}),
     coverage: { done: done.length, total: counted.length, unit: 'cables', missed: counted.filter(cable => cable.status === 'na').map(cable => ({ label: cable.tag, reason: `no ${cable.missing.join(' or ') || 'data'}` })) },
     meaning: 'Load is the current against the installed ampacity. The current comes from the row, a Load Flow result that is up to date, or the Load List. Breakers and fault damage are checked in the Design Rule Checker and Arc Flash pages.',
-    next: [{ label: 'Open Voltage Drop', href: 'voltagedropstudy.html' }, { label: 'Open the Design Rule Checker', href: 'designrulechecker.html' }],
+    next: [...(waiting ? [{ label: 'Run Load Flow again for the missing currents', href: 'loadFlow.html' }] : []), { label: 'Open Voltage Drop', href: 'voltagedropstudy.html' }, { label: 'Open the Design Rule Checker', href: 'designrulechecker.html' }],
     notes: [
+      ...(waiting ? [`${noLoadFlow} Some cables here have no current until it is run again.`] : []),
       ...(undersized.length ? [`Marked sizes: ${undersized.slice(0, 5).map(({ tag, text }) => `${tag}, ${text}`).join('; ')}${undersized.length > 5 ? `; and ${undersized.length - 5} more` : ''}.`] : []),
       ...(summed ? [`${countOf(summed, 'cables')} ${summed === 1 ? 'has' : 'have'} no load of ${summed === 1 ? 'its' : 'their'} own, so the loads fed through ${summed === 1 ? 'it' : 'them'} were added up at full load, without demand factors and spread evenly over the phases. Enter the Est Load to use another current.`] : []),
       ...(assumed ? [`${countOf(assumed, 'cables')} ${assumed === 1 ? 'has' : 'have'} an assumed length, because the ends had no coordinates. Enter the measured length.`] : []),

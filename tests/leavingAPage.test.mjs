@@ -80,5 +80,8 @@ await runPageCases(import.meta.url, {
     assert.equal(main.classList.contains('shows-quick-view'), true);
     page.document.querySelector('[data-show-view="project"]').click();
     assert.equal(main.classList.contains('shows-quick-view'), false);
+    // The line under the heading says that it is kept and has the button, so the one beside the result is hidden (messages.css).
+    const line = page.document.getElementById('unsaved-result-line');
+    if (line) assert.ok(line.classList.contains('is-kept'));
   },
 });

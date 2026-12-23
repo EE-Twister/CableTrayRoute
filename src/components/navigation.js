@@ -290,6 +290,8 @@ function buildProjectActionsControl(existingProjectDisplay) {
 export function renderProjectDisplayName(display, name) {
   if (!display) return;
   const label = String(name || '').trim() || 'Untitled';
+  // Until the save state is known, a page with no project flashed "Untitled" as if one were open.
+  if (!lastLocalSaveState) display.hidden = label === 'Untitled';
   if (typeof display.replaceChildren === 'function' && typeof document !== 'undefined' && typeof document.createElement === 'function') {
     const prefix = document.createElement('span');
     prefix.className = 'sr-only';

@@ -1,7 +1,7 @@
 /* Homepage command center */
 .home-page {
     background:
-        linear-gradient(180deg, color-mix(in srgb, var(--color-primary) 4%, var(--color-surface)) 0, var(--color-surface) 26rem);
+        linear-gradient(180deg, color-mix(in srgb, var(--color-primary) 4%, var(--color-surface)) 0, var(--color-surface) 26rem) no-repeat var(--color-surface);
 }
 
 .home-page .container {

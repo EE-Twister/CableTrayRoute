@@ -21,6 +21,8 @@ const cases = {
     // 83.4 A in 2/0 or the like: the bars carry the word Estimate, never Pass.
     const loading = textOf(page.document.querySelector('.viz-bars'));
     assert.match(loading, /CBL-MCC2-CMP-101 56% i ?Estimate 83\.4 A of 150 A/);
+    // The feeder is drawn as a fuse only. The Cable Schedule has its cable, 500 kcmil: 380 A at 75 °C. 83.4 / 380 = 22%.
+    assert.match(loading, /FDR-MCC-101 22% i ?Estimate 83\.4 A of 380 A, NEC Table 310\.16 at 75 °C, no derating, for CBL-SWBD-MCC-101/);
     assert.match(textOf(page.byId('loadflow-picture')), /SWBD-101.*MCC-101.*PMP-101/);
     assert.match(textOf(page.byId('loadflow-output')), /VFD-101/);
     assert.doesNotMatch(textOf(page.byId('loadflow-output')), /CBL-MCC-VFD-101 to CBL-VFD-PMP-102 connection/, 'the drive has its own name');

@@ -328,7 +328,8 @@ export function changedInputParts(studyKey, saved, current, store = null) {
  * @param {string | undefined} before @param {string | undefined} now @param {RecordStore | null} store
  */
 function sameRows(before, now, store) {
-  const set = before && now ? readRowSet(store, before) : null;
+  if (!before || !now) return false;
+  const set = readRowSet(store, before);
   if (!set || fingerprintRowSet(set) !== now) return false;
   // Reports ask again without the store.
   remember(before, set);

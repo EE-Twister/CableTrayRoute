@@ -233,8 +233,9 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
     // A cable to a drive or a transformer ends at no bus and no load. Load Flow then has the current in the cable
     // itself, and the Load List what is fed from its far end.
     const flowLine = found || !carriesPower ? null : aliases(cable, ['tag', 'cable_tag', 'id']).map(alias => flowLines.get(alias)).find(Boolean);
-    const fed = found || flowLine || !carriesPower ? null : readFeederLoad(cable);
-    const fedKva = fed?.complete ? Math.hypot(fed.kw, fed.kvar) : 0;
+    const sum = found || flowLine || !carriesPower ? null : readFeederLoad(cable);
+    const fed = sum?.complete ? sum : null;
+    const fedKva = fed ? Math.hypot(fed.kw, fed.kvar) : 0;
     const fedCurrent = fedKva > 0 && voltage > 0 ? (fedKva * 1000) / ((phases === 3 ? Math.sqrt(3) : 1) * voltage) : 0;
     const current = found || Number(flowLine?.amps) || fedCurrent;
 
@@ -255,7 +256,7 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
     // carry the motor's current, so it doesn't have its power factor either.
     const cablePf = enteredPowerFactor(cable);
     const feedingPf = currentSource === 'Load Flow' ? (flowLine ? powerFactorFromPQ(flowLine.fromPowerKW ?? flowLine.P, flowLine.fromPowerKvar ?? flowLine.Q) : flowPf)
-      : fedCurrent > 0 ? fed.kw / fedKva : carriesPower ? enteredPowerFactor(load) : null;
+      : fed && fedCurrent > 0 ? fed.kw / fedKva : carriesPower ? enteredPowerFactor(load) : null;
     const powerFactor = cablePf ?? feedingPf;
 
     return {
@@ -269,7 +270,7 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
         voltage: voltageSource,
         phases: phaseSource,
         powerFactor: cablePf ? 'Cable Schedule' : !powerFactor ? 'assumed' : currentSource === 'Load Flow' ? 'Load Flow' : 'Load List',
-        ...(fedCurrent > 0 ? { feeds: fed.count, highestA: phases === 3 ? highestPhaseCurrent(fed, voltage) : fedCurrent } : {}),
+        ...(fed && fedCurrent > 0 ? { feeds: fed.count, highestA: phases === 3 ? highestPhaseCurrent(fed, voltage) : fedCurrent } : {}),
         loadId: load?.id || load?.tag || null,
         loadFlowBusId: flowBus?.id || null,
       },

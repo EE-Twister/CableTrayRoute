@@ -14,11 +14,12 @@ const MOST_LIVE = 1500;
 const key = value => String(value ?? '').trim().toLowerCase();
 
 function readChecks() {
-  const { result: loadFlow } = savedLoadFlow(dataStore.getStudies(), { loadFlow: dataStore.getStudyAssessment('loadFlow') });
-  return checkCables(dataStore.getCables(), {
+  const { result: loadFlow, reason } = savedLoadFlow(dataStore.getStudies(), { loadFlow: dataStore.getStudyAssessment('loadFlow') });
+  const checked = checkCables(dataStore.getCables(), {
     loads: dataStore.getLoads(), equipment: dataStore.getEquipment(), loadFlow, limits: voltageDropLimits(dataStore.getDesignBasis()),
     conduitIds: collectRacewayOptions({ conduits: dataStore.getConduits(), ductbanks: dataStore.getDuctbanks() }),
   });
+  return { checked, noLoadFlow: reason };
 }
 
 function barHtml(check, name) {
@@ -97,8 +98,9 @@ export function mountCableChecks() {
       return;
     }
     asked = false;
-    checked = readChecks();
-    const says = describeCableChecks(checked, rowsOf(body).map(row => ({ tag: row.querySelector('[name="tag"]')?.value || 'A row without a tag', text: sizeProblem(row) })).filter(({ text }) => text));
+    const read = readChecks();
+    ({ checked } = read);
+    const says = describeCableChecks(checked, rowsOf(body).map(row => ({ tag: row.querySelector('[name="tag"]')?.value || 'A row without a tag', text: sizeProblem(row) })).filter(({ text }) => text), read.noLoadFlow);
     renderAnswer(answerHost, says ? buildAnswer(says) : null);
     draw();
     drawChips(body, checked);

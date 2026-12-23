@@ -121,3 +121,19 @@ it('does not pass or fail a feeder on a sum that can be more or less than it car
   const drive = runProjectDesignRules({ trays: [tray], cables: [power('D', 'MCC', 'VFD', { conductors: 3, raceway_ids: ['T1'] }), power('E', 'VFD', 'M')], loads: [{ tag: 'M', source: 'VFD', kw: 100, voltage: 480, phases: 3 }] });
   assert.equal(drive.findings.find(item => item.ruleId === 'DRC-03').severity, 'error');
 });
+
+it('asks to look at a feeder whose loads add up to more than it carries, and does not fail it', () => {
+  // #2 copper carries 115 A at 75 °C. Two loads of 60 kW at 480 V draw 72.2 A each at power factor 1, 144.3 A together.
+  const loads = [1, 2].map(number => ({ tag: `M${number}`, source: 'MCC', kw: 60, powerFactor: 1, voltage: 480, phases: 3 }));
+  const answer = describeCableChecks(checkCables([power('F', 'SW', 'MCC', { insulation_rating: 75, length: 20 })], { loads }));
+  assert.deepEqual([answer.status, answer.label], ['warn', 'Look at the feeders']);
+  assert.match(answer.headline, /^1 feeder may be too small\. The loads it feeds add up to more than the ampacity/);
+});
+
+it('says that Load Flow is out of date where that is why a current is missing', () => {
+  const checked = checkCables([power('F', 'SW', 'MCC')]);
+  const old = 'The saved Load Flow study is out of date, so its values are not used.';
+  assert.deepEqual(describeCableChecks(checked, [], old).next[0], { label: 'Run Load Flow again for the missing currents', href: 'loadFlow.html' });
+  assert.match(describeCableChecks(checked, [], old).notes[0], /^The saved Load Flow study is out of date/);
+  assert.equal(describeCableChecks(checked, [], 'No Load Flow study is saved.').next[0].label, 'Open Voltage Drop');
+});
