@@ -94,10 +94,19 @@ export function createProjectValues(project = {}) {
     return missingValue('s', arcFlash.reason ? `${arcFlash.reason} Run Arc Flash, or enter the clearing time.` : clearing.note || `Arc Flash has no clearing time at ${at}.`, 'Arc Flash');
   }
 
+  /** Why a cable without a load of its own has no current. */
+  function feederHint() {
+    const { reason } = savedLoadFlow(studies, studyAssessments);
+    return reason ? ` ${reason} Run Load Flow to get the current of a feeder.` : ' The saved Load Flow has no power at its far end either.';
+  }
+
   /** @param {ReturnType<typeof resolveProjectScope>} scope */
   function circuitRecords(scope) {
     const { sources } = scope;
-    const pf = sources.powerFactor
+    const byFlow = (/** @type {any} */ value, /** @type {string} */ unit, /** @type {string} */ what) => studyValue(value, unit, 'Load Flow', `${what} at ${scope.flowAt}.`);
+    const flowed = sources.current === 'Load Flow';
+    const pf = sources.powerFactor === 'Load Flow' ? byFlow(rounded(scope.powerFactor), '', 'Power factor')
+      : sources.powerFactor
       ? projectValue(scope.powerFactor, '', sources.powerFactor)
       : defaultValue(scope.powerFactor, '', 'No power factor is entered for this load. Enter it in the Load List.', 'Load List');
     const where = scope.kind === 'circuit' ? 'Cable Schedule' : scope.kind === 'load' ? 'Load List' : 'Equipment List';
@@ -107,8 +116,8 @@ export function createProjectValues(project = {}) {
       lineToGroundV: projectValue(rounded(scope.lineToGroundV, 1), 'V', sources.voltage || where, 'Line to ground.'),
       phases: projectValue(scope.phases, '', sources.voltage || where),
       powerFactor: pf,
-      currentA: projectValue(positive(scope.currentA), 'A', sources.current || where, sources.current ? 'Full-load current.' : `No load current or kW is entered for ${scope.label}.`),
-      loadKw: projectValue(positive(rounded(scope.loadKw)), 'kW', scope.load ? 'Load List' : where, 'Electrical input at full load.'),
+      currentA: flowed ? byFlow(scope.currentA, 'A', 'Current that flows into the bus') : projectValue(positive(scope.currentA), 'A', sources.current || where, sources.current ? 'Full-load current.' : `No load current or kW is entered for ${scope.label}.${scope.kind === 'circuit' ? feederHint() : ''}`),
+      loadKw: flowed && !scope.load ? byFlow(positive(rounded(scope.loadKw)), 'kW', 'Power that flows into the bus') : projectValue(positive(rounded(scope.loadKw)), 'kW', scope.load ? 'Load List' : where, 'Electrical input at full load.'),
       continuous: continuousRecord(scope.load),
     };
   }
