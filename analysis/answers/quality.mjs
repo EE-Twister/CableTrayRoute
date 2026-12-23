@@ -6,6 +6,7 @@ import { describeDcShortCircuit } from './dcShortCircuitAnswer.mjs';
 import { describeDerInterconnect } from './derInterconnectAnswer.mjs';
 import { describeDifferentialProtection } from './differentialAnswer.mjs';
 import { describeFrequencyScan, describeHarmonicNetwork, describeHarmonicScan, describeHarmonicSources } from './harmonicsAnswer.mjs';
+import { describeIbr } from './ibrAnswer.mjs';
 import { describeInsulationCoordination } from './insulationCoordinationAnswer.mjs';
 import { describeVoltageFlicker } from './voltageFlickerAnswer.mjs';
 
@@ -18,6 +19,7 @@ registerStudyAnswers({
   harmonicNetwork: { describe: describeHarmonicNetwork, page: 'harmonics.html' },
   harmonics: { describe: describeHarmonicSources, page: 'harmonics.html' },
   harmonicScan: { describe: describeHarmonicScan, page: 'harmonics.html' },
+  ibr: { describe: describeIbr, page: 'ibr.html' },
   insulationCoordination: { describe: describeInsulationCoordination, page: 'insulationcoordination.html' },
   voltageFlicker: { describe: describeVoltageFlicker, page: 'voltageflicker.html' },
 });

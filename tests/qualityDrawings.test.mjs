@@ -12,6 +12,8 @@ import { readSketchField, sketchNode } from '../src/components/inputSketch.mjs';
 import { findLayoutProblems } from '../src/components/svgLayoutCheck.mjs';
 import * as capacitor from '../src/quality/capacitorDrawing.mjs';
 import * as dc from '../src/quality/dcDrawing.mjs';
+import { bessDispatch, ibrPQCapability, pvArrayOutput } from '../analysis/ibrModeling.mjs';
+import { arrayModel, batteryModel, voltVarModel } from '../src/quality/ibrCharts.mjs';
 import { runDifferentialStudy } from '../analysis/differentialProtection.mjs';
 import { relayCurveModel } from '../src/quality/differentialChart.mjs';
 import * as rideWindow from '../src/quality/rideWindow.mjs';
@@ -190,5 +192,36 @@ describe('DER interconnection', () => {
     checkSketch(rideWindow, {});
     checkSketch(rideWindow, { ...usual, vLow: 1.2, vHigh: 0.2, fLow: 99, fHigh: 1 });
     checkSketch(rideWindow, { ...usual, vLow: 0.95, vHigh: 0.96, fLow: 59.9, fHigh: 60.1 });
+  });
+});
+
+describe('inverter', () => {
+  it('shows where the power of the panels goes, down to the AC output', () => {
+    // 1300 kW x 0.95 x (1 - 0.0035 x 30) x 0.97 = 1072 kW, and the inverter passes 1000
+    const inputs = { irradiance_W_m2: 950, temp_C: 55, Pstc_kW: 1300, tempCoeff_pct: -0.35, inverterEff: 0.97, sRated_kVA: 1000 };
+    const model = arrayModel(inputs, pvArrayOutput(inputs));
+    const between = model.steps.filter(step => !step.total).reduce((sum, step) => sum + step.value, 0);
+    assert.ok(Math.abs(1300 + between - 1000) < 1e-9, 'the steps add up');
+    assert.match(checkChart(model), /Inverter 1,000 kVA[^]*Cut off by the inverter/);
+    const night = { ...inputs, irradiance_W_m2: 0 };
+    checkChart(arrayModel(night, pvArrayOutput(night)));
+  });
+  it('draws the Volt-VAR curve with the point that was entered', () => {
+    for (const vBus_pu of [0.5, 0.92, 1, 1.05, 1.4]) {
+      for (const voltVarCategory of ['A', 'B']) {
+        const inputs = { sRated_kVA: 1000, pOutput_kW: 950, vBus_pu, voltVarCategory };
+        checkChart(voltVarModel(inputs, ibrPQCapability(inputs)));
+      }
+    }
+    const inputs = { sRated_kVA: 1000, pOutput_kW: 800, vBus_pu: 1.05, voltVarCategory: 'B' };
+    // Halfway between 1.02 (0) and 1.08 (-0.44): -0.22 x 1000
+    assert.match(checkChart(voltVarModel(inputs, ibrPQCapability(inputs))), /1\.05 pu: -220 kvar/);
+  });
+  it('draws the battery in both directions, and nothing when no power flows', () => {
+    const run = (mode, soc_pct = 50) => { const inputs = { sRated_kW: 1000, sRated_kVA: 1000, soc_pct, mode, roundTripEff: 0.92 }; return batteryModel(inputs, bessDispatch(inputs)); };
+    assert.match(checkChart(run('charge')), /1,043 kW/);
+    assert.match(checkChart(run('discharge')), /959 kW/);
+    assert.equal(run('standby'), null);
+    assert.equal(run('discharge', 5), null);
   });
 });

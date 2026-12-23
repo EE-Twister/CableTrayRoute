@@ -67,3 +67,42 @@
 .project-picker__hint {
     margin: 0.5rem 0 0;
 }
+
+/* Tabs of a calculator page, with a word under each name that says whether it was run. */
+.tool-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin: 1rem 0;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.tool-tabs > .tab-btn {
+    margin: 0;
+    padding: 0.5rem 1rem;
+    border: 1px solid transparent;
+    border-bottom: 3px solid transparent;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    background: transparent;
+    color: var(--color-text);
+    font-weight: 400;
+}
+
+.tool-tabs > .tab-btn[aria-selected="true"] {
+    border-bottom-color: var(--color-primary);
+    background: var(--color-surface-strong);
+    font-weight: 700;
+}
+
+.tab-btn__state {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs, 0.75rem);
+    font-weight: 400;
+}
+
+@media (forced-colors: active) {
+    .tool-tabs > .tab-btn[aria-selected="true"] {
+        border-color: Highlight;
+    }
+}

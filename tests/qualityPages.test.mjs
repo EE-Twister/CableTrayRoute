@@ -419,6 +419,67 @@ const cases = {
     assert.deepEqual(page.store.getStudyProvenance().derInterconnect.dependencies.map(entry => entry.studyKey).sort(), ['ibr', 'shortCircuit']);
     assert.deepEqual(page.problems, []);
   },
+  async 'ibr alone'() {
+    const page = await open('ibr.html', { script: 'src/ibr.js' });
+    const run = async (tab, button) => { page.byId(tab).click(); page.byId(button).click(); await page.wait(60); };
+    const said = region => text(page.document.querySelector(`#${region}-answer .answer__headline`));
+    assert.match(page.text('btn-pv'), /Not run$/);
+    await run('btn-pv', 'pv-run-btn');
+    // 1000 kW at 1000 W/m2, 25 C and 97%: 970 kW, below the 1000 kVA of the inverter.
+    assert.equal(said('pv-results'), 'The array gives 970 kW of AC power.');
+    assert.match(page.text('btn-pv'), /Current$/);
+    page.type('pv-pstc', '1300');
+    assert.match(page.text('btn-pv'), /Run again$/);
+    await run('btn-pv', 'pv-run-btn');
+    assert.match(said('pv-results'), /the most the inverter can pass/);
+    await run('btn-voltvar', 'vv-run-btn');
+    assert.match(said('voltvar-results'), /^At 1 pu the inverter gives no reactive power/);
+    assert.equal(page.byId('voltvar-results-chart').hidden, false);
+    // One inverter: a new rating is the rating on every tab, and the results of the old one say so.
+    page.type('vv-srated', '600');
+    assert.deepEqual(['pv-srated', 'bess-kva', 'fault-srated'].map(id => page.byId(id).value), ['600', '600', '600']);
+    assert.match(page.text('btn-pv'), /Run again$/);
+    await run('btn-voltvar', 'vv-run-btn');
+    assert.match(said('voltvar-results'), /800 kW is more than the inverter’s 600 kVA/);
+    page.type('fault-vll', '');
+    await run('btn-fault', 'fault-run-btn');
+    assert.match(page.text('fault-form'), /Enter the voltage, above 0 kV/);
+    assert.deepEqual(page.problems, []);
+  },
+  async 'ibr project'() {
+    const { ibrPQCapability } = await import('../analysis/ibrModeling.mjs');
+    const inputs = { sRated_kVA: 1650, pOutput_kW: 900, vBus_pu: 1.05, voltVarEnabled: true, voltVarCategory: 'B' };
+    const page = await open('ibr.html', {
+      script: 'src/ibr.js', project: 'Plant',
+      fill: store => {
+        store.setOneLine({ activeSheet: 0, sheets: [{ name: 'Main', components: [
+          { id: 'inv', type: 'pv_inverter', subtype: 'pv_inverter', label: 'INV-1', x: 0, y: 0, rated_kva: 1100, ac_voltage_kv: 0.48, fault_current_multiple: 1.2, connections: [] },
+          { id: 'arr', type: 'pv_array', subtype: 'pv_array', label: 'ARR-1', x: 0, y: 90, stc_dc_kw: 1400, module_temp_coeff_pct_per_c: -0.29, connections: [{ target: 'inv' }] }] }] });
+        const context = store.captureStudyRunContext('ibr', { inputs, options: { activeTab: 'voltVar' } });
+        store.saveStudyResult('ibr', { voltVarInputs: inputs, voltVarResult: ibrPQCapability(inputs), _tabLifecycle: { voltVar: { calculationStatus: 'evaluated', context } } }, context);
+      }
+    });
+    // The saved tab opens with its number and its chart. Halfway from 1.02 to 1.08 pu: 0.22 x 1650 = 363 kvar.
+    assert.equal(page.byId('tab-voltvar').hidden, false);
+    assert.match(page.text('voltvar-results-answer'), /At 1\.05 pu the inverter absorbs 363 kvar/);
+    assert.match(page.text('voltvar-results-chart'), /1\.05 pu: -363 kvar/);
+    page.type('ibr-project-item', 'inv');
+    assert.deepEqual(['pv-srated', 'vv-srated', 'fault-vll', 'fault-limit', 'pv-pstc', 'pv-tempcoeff'].map(id => page.byId(id).value), ['1100', '1100', '0.48', '1.2', '1400', '-0.29']);
+    assert.match(page.tag('pv-pstc'), /^From One-Line/);
+    page.byId('btn-fault').click();
+    page.byId('fault-run-btn').click();
+    await page.wait(60);
+    // 1100 kVA at 0.48 kV is 1323 A, times 1.2 is 1588 A.
+    assert.match(page.text('fault-results-answer'), /adds 1,588 A to a fault at 0\.48 kV/);
+    const saved = page.store.getStudies().ibr;
+    assert.equal(saved.label, 'INV-1');
+    // The whole study leaves out the tab whose inputs changed, and says so.
+    const { describeStudyAnswer } = await import('../analysis/studyAnswers.mjs');
+    const all = describeStudyAnswer('ibr', saved);
+    assert.match(all.headline, /^INV-1: The inverter adds 1,588 A/);
+    assert.match(all.notes.join(' '), /Run again: Volt-VAR/);
+    assert.deepEqual(page.problems, []);
+  },
   async 'insulationcoordination alone'() {
     const page = await open('insulationcoordination.html');
     const run = async () => { page.byId('inscoord-form').requestSubmit(); await page.wait(60); };
