@@ -77,7 +77,7 @@ The tool draws a required working-space zone in front of each equipment item and
 - The equipment footprint or workspace extends outside the room.
 - Workspace intersects other equipment footprints.
 - Workspace or equipment intersects interior walls.
-- Access clearance is constrained near the room perimeter.
+- There is no clear way 24 in. wide from the working space to an egress doorway. In a room without an egress doorway the way has to lead to open floor, 3 ft clear on one side of the space, which says less. Draw the egress doorway to check the whole way out.
 
 Working-space depth follows NEC Table 110.26(A)(1) up to 1000 V and Table 110.34(A) above it:
 
@@ -92,6 +92,8 @@ Working-space depth follows NEC Table 110.26(A)(1) up to 1000 V and Table 110.34
 | Above 75 kV | 8 ft | 10 ft | 12 ft |
 
 The space is as wide as the equipment, and never narrower than 30 in. (NEC 110.26(A)(2)), or 3 ft over 600 V. Where it is wider than the equipment it may start at either edge or lie anywhere between, so the page puts it where nothing stands in it. A 20 in. panel in a niche 2.1 ft wide is a violation. Equipment can stand edge to edge. Sources: [EC&M](https://www.ecmweb.com/national-electrical-code/code-basics/article/21259374/nec-requirements-for-working-clearances) and SLAC below.
+
+Working spaces of neighbouring equipment may overlap, and gear standing side by side with a clear aisle in front is fine. The Code asks for an entrance of sufficient area. The page uses 24 in., the width that NEC 110.26(C)(2) names for the entrances of large equipment.
 
 Published copies: [SLAC](https://www-group.slac.stanford.edu/esh/eshmanual/references/electricalReqEquipSpace.pdf) for the rows up to 25 kV and [California Title 8, section 2932](https://www.dir.ca.gov/Title8/2932.html) for the rows above it.
 

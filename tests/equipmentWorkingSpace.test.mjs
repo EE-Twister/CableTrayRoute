@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { overlap, workingSpaceRect, workingSpaceWidthFt } from '../src/equipment-arrangements/workspaceGeometry.mjs';
+import { overlap, spacesWithoutWay, workingSpaceRect, workingSpaceWidthFt } from '../src/equipment-arrangements/workspaceGeometry.mjs';
 import { equipmentVolts, workingSpaceCondition, workingSpaceDepthFt } from '../src/equipmentWorkingSpace.mjs';
 
 // NEC Table 110.26(A)(1) and Table 110.34(A), Conditions 1, 2 and 3 in feet.
@@ -72,6 +72,31 @@ assert.equal(spaceOf(panel({ x: 0, y: 6, width: 0.5, depth: 1, facing: 'east' })
 const row = [0, 3, 6].map(x => gear({ x, y: 0, width: 3, depth: 2, voltage: '480V' }));
 row.forEach(eq => assert.equal(spaceOf(eq, row.filter(other => other !== eq).map(rectOf)).blocked, false));
 console.log('✓ width of the working space');
+
+// EC&M (above): working spaces may overlap, and at least one entrance has to lead to each. The check uses 24 in., the width
+// NEC 110.26(C)(2) names for the entrances of large equipment.
+const door = (over = {}) => ({ wall: 'south', position: 2, width: 3, isEgress: true, ...over });
+const without = (size, doorways, blocks, walls = []) => {
+  const rects = [...blocks.map(rectOf), ...walls];
+  const spaces = blocks.map((eq, index) => ({ id: `E${index + 1}`, rect: workingSpaceRect(eq, 3, { room: size, obstacles: rects.filter((_, at) => at !== index) }) }));
+  return [...spacesWithoutWay({ ...size, doorways }, rects, spaces)];
+};
+// Three switchboards 0.2 ft apart with 15 ft clear in front: all three were marked as having no access.
+const boards = [5, 8.2, 11.4].map(x => gear({ x, y: 0, width: 3, depth: 2, voltage: '480V' }));
+assert.deepEqual(without(room, [door()], boards), []);
+assert.deepEqual(without(room, [], boards), [], 'open floor in front, no door drawn');
+// A wall across the room between the boards and the door. A 2 ft opening lets a person through, 1.9 ft does not.
+const across = opening => [{ x: 0, y: 8, w: 20, h: 0.2 }, { x: 20 + opening, y: 8, w: 10 - opening, h: 0.2 }];
+assert.deepEqual(without(room, [door()], boards, across(2)), []);
+assert.deepEqual(without(room, [door()], boards, across(1.9)), ['E1', 'E2', 'E3']);
+assert.deepEqual(without(room, [door({ width: 1.5 })], boards), ['E1', 'E2', 'E3'], 'a door narrower than 24 in.');
+// One board shut in by two others: 3 ft in front of it is a pocket with no way out.
+const shutIn = [gear({ x: 5, y: 0, width: 3, depth: 2 }), gear({ x: 8, y: 0, width: 1, depth: 6 }), gear({ x: 0, y: 5.5, width: 8, depth: 1, facing: 'south' }), gear({ x: 0, y: 0, width: 3, depth: 5.5, facing: 'south' })];
+assert.equal(without(room, [door()], shutIn).includes('E1'), true);
+assert.equal(without(room, [], shutIn).includes('E1'), true, 'a pocket is not open floor');
+// Nothing but the working space in the room.
+assert.deepEqual(without({ width: 4, depth: 5 }, [], [gear({ x: 0, y: 0, width: 4, depth: 2, voltage: '480V' })]), ['E1']);
+console.log('✓ a way in to the working space');
 
 const page = readFileSync(new URL('../src/pages/equipmentarrangements.js', import.meta.url), 'utf8');
 assert.match(page, /workingSpaceCondition\(eq, \{/);
