@@ -228,7 +228,8 @@ export function buildSequenceOfOperation({ components, faultId, faultCurrentA, i
     row.selective = wait >= marginS;
     if (!row.selective) {
       selective = false;
-      issues.push(`${row.tag} operates ${wait <= 0 ? 'no later than' : `only ${wait.toFixed(2)} s after`} ${below.tag} at ${faultCurrentA.toFixed(0)} A; it needs at least ${marginS} s more to stay selective.`);
+      const acts = row.meltSec === undefined ? 'operates' : 'can start to melt';
+      issues.push(`${row.tag} ${acts} ${wait <= 0 ? 'no later than' : `only ${wait.toFixed(2)} s after`} ${below.tag} ${row.meltSec === undefined ? '' : 'clears '}at ${faultCurrentA.toFixed(0)} A; it needs at least ${marginS} s to stay selective.`);
     }
   });
   const nearest = rows[0];

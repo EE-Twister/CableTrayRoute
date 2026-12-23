@@ -75,8 +75,11 @@ export function transformerDamageNameplate(transformer, side, windingVolts = [])
  */
 export function transformerSourcePercentZ(result, kva) {
   const windings = Array.isArray(result?.windings) ? result.windings : [];
-  // The result itself is the side away from the source, so the feed is the first of the others.
-  const feed = windings.find((/** @type {any} */ winding) => winding.side !== result.reportedSide);
+  // The result itself is a side away from the source. Of the others the feed has the highest fault level,
+  // because a third winding is reached through the impedance of the transformer.
+  const level = (/** @type {any} */ winding) => Number(winding.prefaultKV) * Number(winding.threePhaseKA) || 0;
+  const [feed] = windings.filter((/** @type {any} */ winding) => winding.side !== result.reportedSide)
+    .sort((/** @type {any} */ a, /** @type {any} */ b) => level(b) - level(a));
   const kv = Number(feed?.prefaultKV);
   const kA = Number(feed?.threePhaseKA);
   if (!(kv > 0 && kA > 0 && kva > 0)) return null;
