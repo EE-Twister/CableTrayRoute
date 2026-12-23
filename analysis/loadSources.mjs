@@ -79,7 +79,7 @@ export function demandBySource(loads, { equipment = [], panels = [] } = {}) {
   loads.forEach(load => {
     const source = String(load?.source ?? '').trim() || 'No source';
     const entry = sources.get(key(source)) || { source, total: 0, count: 0, types: new Map(), noPower: 0, capacity: null };
-    const power = loadPower({ ...load, kva: '' }, { defaultPowerFactor: 1 });
+    const power = loadPower({ ...load, kva: '' });
     const kva = power.demandKw / power.usedPowerFactor;
     entry.count += 1;
     if (kva > 0) {

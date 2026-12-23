@@ -15,7 +15,7 @@ import {
   rejectedLoadEntries,
   summarizeLoadValidation
 } from '../../analysis/loadWorkflow.mjs';
-import { currentFromInputKw, loadPower } from '../../analysis/loadPower.mjs';
+import { ASSUMED_POWER_FACTOR, currentFromInputKw, enteredPowerFactor, loadPower } from '../../analysis/loadPower.mjs';
 import { csvRow, parseDelimitedRows } from '../../utils/csv.mjs';
 import { openOneLineProbe } from '../crossProbe.js';
 import {
@@ -77,8 +77,8 @@ class ContextMenu {
 }
 
 export function calculateDerived(load) {
-  // HP is kept beside the kW and is not turned into it here.
-  const power = loadPower({ ...load, hp: '', kva: '' }, { defaultPowerFactor: 1 });
+  // With no power factor entered it takes 0.90, as Voltage Drop, Auto-Size and the other pages do for this load.
+  const power = loadPower({ ...load, kva: '' });
   // At full load, because a cable and a breaker carry the load at full load whatever its load factor.
   const current = currentFromInputKw({
     inputKw: power.inputKw, volts: parseFloat(load.voltage), phases: load.phases, powerFactor: power.usedPowerFactor
@@ -90,6 +90,10 @@ export function calculateDerived(load) {
     demandKva: power.demandKw / power.usedPowerFactor
   };
 }
+
+/** What the current of a row rests on, where it is not all entered. */
+const currentNote = load => (enteredPowerFactor(load) === null
+  ? `Full-load current with a power factor of ${ASSUMED_POWER_FACTOR.toFixed(2)}, because none is entered.` : 'Full-load current');
 
 export function aggregateLoadsBySource(loads) {
   return loads.reduce((acc, load) => {
@@ -544,6 +548,7 @@ if (typeof window !== 'undefined') {
     tr.dataset.id = load.id;
     tr.querySelector('.kva').textContent = format(computed.kva);
     tr.querySelector('.current').textContent = format(computed.current);
+    tr.querySelector('.current').title = currentNote(load);
     tr.querySelector('.demand-kva').textContent = format(computed.demandKva);
     tr.querySelector('.demand-kw').textContent = format(computed.demandKw);
     recalculateTotals();
@@ -865,7 +870,7 @@ if (typeof window !== 'undefined') {
       <td data-column="circuit"><input name="circuit" type="text" value="${escapeAttr(load.circuit || '')}" placeholder="L1-01"></td>
       <td data-column="notes"><textarea name="notes">${escapeHtml(load.notes || '')}</textarea></td>
       <td data-column="kva" class="kva">${format(load.kva)}</td>
-      <td data-column="current" class="current">${format(load.current)}</td>
+      <td data-column="current" class="current" title="${currentNote(load)}">${format(load.current)}</td>
       <td data-column="demandKva" class="demand-kva">${format(load.demandKva)}</td>
       <td data-column="demandKw" class="demand-kw">${format(load.demandKw)}</td>
       <td data-column="actions" class="row-actions load-sticky-actions"></td>`;

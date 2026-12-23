@@ -176,6 +176,24 @@ export function fingerprintStudyValue(value) {
   return fnv1a(JSON.stringify(stableValue(value)));
 }
 
+/** What a saved result says about its run and not about the answer: another run on the same inputs differs only here. */
+const RUN_NOTES = new Set([
+  '_meta', '_runMetadata', 'runAt', 'calculatedAt', 'generatedAt', 'capturedAt', 'updatedAt', 'timestamp', 'studyDate',
+]);
+
+/**
+ * How one study notes the result of another that it uses. `valueHash` leaves the date and the run history out, so that
+ * running that study again with the same answer does not put this one out of date.
+ * @param {any} result undefined when there is none
+ * @param {any} provenance
+ */
+export const dependencySnapshot = (result, provenance) => ({
+  resultHash: result === undefined ? null : fingerprintStudyValue(result),
+  provenanceHash: provenance ? fingerprintStudyValue(provenance) : null,
+  valueHash: result === undefined ? null
+    : fnv1a(JSON.stringify(stableValue(result), (key, value) => (RUN_NOTES.has(key) ? undefined : value))),
+});
+
 export function normalizeStudySourceSnapshot(value) {
   if (Array.isArray(value)) return value.map(normalizeStudySourceSnapshot);
   if (!isObject(value)) return value;
@@ -239,6 +257,7 @@ function normalizeDependencies(dependencies = {}) {
       studyKey: entry?.studyKey,
       resultHash: entry?.resultHash || null,
       provenanceHash: entry?.provenanceHash || null,
+      ...(entry?.valueHash ? { valueHash: entry.valueHash } : {}),
       status: entry?.status || null,
     })).filter(entry => entry.studyKey);
   }
@@ -246,9 +265,14 @@ function normalizeDependencies(dependencies = {}) {
     studyKey,
     resultHash: dependencies[studyKey]?.resultHash || null,
     provenanceHash: dependencies[studyKey]?.provenanceHash || null,
+    ...(dependencies[studyKey]?.valueHash ? { valueHash: dependencies[studyKey].valueHash } : {}),
     status: dependencies[studyKey]?.status || null,
   }));
 }
+
+/** Leaves valueHash out, which records saved earlier don't have. @param {any[]} dependencies */
+export const fingerprintDependencies = dependencies => fingerprintStudyValue(dependencies
+  .map(({ studyKey, resultHash, provenanceHash, status }) => ({ studyKey, resultHash, provenanceHash, status })));
 
 export function captureStudyRunContext(studyKey, options = {}) {
   const definition = getStudyDefinition(studyKey);
@@ -286,7 +310,7 @@ export function captureStudyRunContext(studyKey, options = {}) {
     inputSourcesSnapshot: options.inputSources === undefined ? null : cloneJsonValue(options.inputSources),
     settingsSnapshot: options.settings === undefined ? null : cloneJsonValue(options.settings),
     settingsFingerprint: options.settings === undefined ? null : fingerprintStudyValue(options.settings),
-    dependencyFingerprint: fingerprintStudyValue(dependencies),
+    dependencyFingerprint: fingerprintDependencies(dependencies),
     dependencies,
     calculationRevision,
     modelRevision,
@@ -648,6 +672,24 @@ export function assessStudyResult(studyKey, result, provenance = null, currentCo
     reasons: [...new Set(reasons)],
     provenance,
   };
+}
+
+/**
+ * Assess the studies that a run used, each with the studies it used in turn. Two pages can take values from each other,
+ * such as Wind Load the height of Seismic Bracing and that one its span: a study that is already being assessed says
+ * nothing new about itself further down, so it is not asked again.
+ * @param {string} studyKey
+ * @param {any} provenance of the run
+ * @param {ReadonlySet<string>} chain the studies being assessed, this one included
+ * @param {(studyKey: string, chain: ReadonlySet<string>) => any} assess
+ * @returns {Record<string, any>}
+ */
+export function assessUsedStudies(studyKey, provenance, chain, assess) {
+  const recorded = provenance?.dependencies;
+  const keys = Array.isArray(recorded) ? recorded.map(entry => entry?.studyKey).filter(Boolean) : getStudyDependencies(studyKey);
+  return Object.fromEntries([...new Set(keys)].map(key => [key, chain.has(key)
+    ? { freshness: 'current', validity: { state: 'evaluated' }, eligible: true }
+    : assess(key, new Set([...chain, key]))]));
 }
 
 /**

@@ -145,7 +145,8 @@ async function checkPage(name) {
   assert.equal(blank.buttonStuck, false, 'the button can be pressed again');
   assert.deepEqual(blank.unsaved, [key]);
   // Cyber compliance runs on assets, which are the project's own records and kept in the browser.
-  const kept = name === 'cybercompliance';
+  // These two store what is typed in them, so the result is kept beside it.
+  const kept = ['cybercompliance', 'cathodicprotection'].includes(name);
   assert.equal(blank.line, kept ? 'Not in a project. Kept in this browser with what you typed.' : 'Not saved. This result is lost when you leave this page.');
   assert.equal(blank.offered, 'Save to a project');
   assert.equal(blank.freshness, 'current', 'a result just run matches its inputs');

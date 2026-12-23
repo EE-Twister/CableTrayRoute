@@ -112,6 +112,66 @@ test('a project saved before this change opens as it was, and nothing in it read
   assert.match(describeStudyChanges(unknown).text, /^Not confirmed\. The app can't tell/);
 });
 
+test('a study that is run again with the same answer leaves the studies that use it up to date', async () => {
+  const shortCircuitAt = () => store.getStudies().shortCircuit._meta.updatedAt;
+  await runShortCircuitStudy({ method: 'IEC' });
+  await runArcFlashStudy();
+  save('duty');
+  const first = shortCircuitAt();
+  await new Promise(resolve => { setTimeout(resolve, 5); });
+  await runShortCircuitStudy({ method: 'IEC' });
+  assert.notEqual(shortCircuitAt(), first, 'the run has another date');
+  assert.deepEqual(['arcFlash', 'duty'].map(studyKey => store.getStudyAssessment(studyKey).freshness), ['current', 'current']);
+  assert.equal(store.getScenarioSnapshot(store.getCurrentScenario()).studyContext.assessments.duty.freshness, 'current', 'the comparison of scenarios agrees');
+  // A record saved before this was compared by its whole result, date included: it can only be too careful.
+  save('duty');
+  const provenance = clone(store.getStudyProvenance());
+  provenance.duty.dependencies.forEach(entry => { delete entry.valueHash; });
+  store.setStudies(store.getStudies(), { provenance });
+  assert.equal(store.getStudyAssessment('duty').freshness, 'current');
+  await new Promise(resolve => { setTimeout(resolve, 5); });
+  await runShortCircuitStudy({ method: 'IEC' });
+  assert.equal(store.getStudyAssessment('duty').freshness, 'stale');
+  assert.equal(store.getStudyAssessment('arcFlash').freshness, 'current');
+});
+
+test('what opening a project fills in by itself does not put a study out of date', () => {
+  const schedule = store.getCables();
+  // As Auto-Build and older files write a cable: `voltage` only. Opening the project copies it to the Cable Schedule's column.
+  store.setCables(schedule.map(({ operating_voltage: volts, ...cable }) => ({ ...cable, voltage: volts || cable.voltage })));
+  saveVoltageDrop();
+  assert.equal(store.importProject(clone(store.exportProject())), true);
+  assert.ok(store.getCables().every(cable => cable.operating_voltage));
+  assert.deepEqual(words('voltageDropStudy').text, 'Up to date.');
+  store.setCables(schedule);
+});
+
+test('two studies that take values from each other can both be up to date', () => {
+  const using = (...keys) => ({ dependencies: store.getStudyDependencySnapshots('', store.getStudies(), store.getStudyProvenance(), keys) });
+  const states = () => ['windLoad', 'seismicBracing', 'capacitorBank'].map(studyKey => store.getStudyAssessment(studyKey).freshness);
+  const compared = () => {
+    const { assessments } = store.getScenarioSnapshot(store.getCurrentScenario()).studyContext;
+    return ['windLoad', 'seismicBracing', 'capacitorBank'].map(studyKey => assessments[studyKey].freshness);
+  };
+  // As in the browser, where every run records the open project's name.
+  globalThis.window = { currentProjectId: 'Core sample' };
+  try {
+    // Seismic Bracing takes the span of Wind Load, which then takes the height of Seismic Bracing.
+    save('windLoad');
+    save('seismicBracing', using('windLoad'));
+    save('windLoad', using('seismicBracing'));
+    save('capacitorBank', using('seismicBracing')); // stands before the study it used in the alphabet
+    assert.deepEqual(states(), ['current', 'current', 'current']);
+    assert.deepEqual(compared(), ['current', 'current', 'current'], 'Scenario Comparison agrees');
+    save('seismicBracing', { value: 9, ...using('windLoad') });
+    assert.deepEqual(states(), ['stale', 'stale', 'stale']);
+    assert.deepEqual(compared(), ['stale', 'stale', 'stale']);
+    assert.deepEqual(words('windLoad').items, ['Seismic Bracing was run again after this study.']);
+  } finally {
+    delete globalThis.window;
+  }
+});
+
 test('names a study that was run again, and the change behind a study it uses', async () => {
   await runShortCircuitStudy({ method: 'IEC' });
   await runArcFlashStudy();

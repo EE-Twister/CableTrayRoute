@@ -3,7 +3,7 @@ import { savedFrequencyScans } from '../../analysis/savedFrequencyScans.mjs';
 import { getCables, getOneLine, getSiteData, getStudies, getStudyAssessments, getStudyProvenance, getStudySourceSnapshot, captureStudyRunContext, assertStudyRunContextCurrent, setStudies } from '../../dataStore.mjs';
 import { siteValue } from '../../analysis/siteData.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
-import { fingerprintStudyValue } from '../../analysis/studyLifecycle.mjs';
+import { dependencySnapshot } from '../../analysis/studyLifecycle.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
 import { showAlertModal } from '../components/modal.js';
@@ -49,11 +49,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const provenance = getStudyProvenance();
     importedSourceDependencies = importedSourceStudyKey && studies[importedSourceStudyKey]
       ? {
-        [importedSourceStudyKey]: {
-          resultHash: fingerprintStudyValue(studies[importedSourceStudyKey]),
-          provenanceHash: provenance?.[importedSourceStudyKey]
-            ? fingerprintStudyValue(provenance[importedSourceStudyKey]) : null,
-        },
+        [importedSourceStudyKey]: dependencySnapshot(studies[importedSourceStudyKey], provenance?.[importedSourceStudyKey]),
       }
       : {};
     importedContextUnavailable = false;

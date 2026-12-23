@@ -334,6 +334,14 @@ const cases = {
     assert.match(textOf(page.document.querySelector('.field-message')), /not above the most that reaches the grid before the fault/);
     assert.deepEqual(page.problems, []);
   },
+  async transientStabilityAt50Hz() {
+    // The import left a 50 Hz generator at the page's 60 Hz, which gives another swing.
+    const generator = { id: 'gen', type: 'generator', subtype: 'synchronous', label: 'GEN-1', kw: 2000, kva: 2500, frequency_hz: 50, connections: [] };
+    const page = await openSample({ html: 'transientstability.html', scripts: ['src/transientstability.js'] }, { prepare: store => store.setOneLine({ activeSheet: 0, sheets: [{ name: 'Main', components: [generator], connections: [] }] }) });
+    page.byId('import-transient-project-btn').click();
+    assert.equal(page.byId('frequency').value, '50');
+    assert.deepEqual(page.problems, []);
+  },
   async reliabilityTyped() {
     const page = await openBlank({ html: 'reliability.html', scripts: ['src/reliability.js'] });
     const all = selector => page.document.querySelectorAll(selector);

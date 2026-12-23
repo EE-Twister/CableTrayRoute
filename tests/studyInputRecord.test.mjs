@@ -236,3 +236,17 @@ test('leaves an old report assessment readable', () => {
   assert.equal(describeStudyChanges({ freshness: 'current', eligible: true, provenance: { capturedAt: '2026-12-22T10:00:00Z' } }).ranAt, '2026-12-22T10:00:00Z');
   assert.equal(describeStudyChanges({ freshness: 'current', eligible: false, reasons: [] }).text, 'Not complete. The saved result is not complete.');
 });
+
+test('a cable that moves to another conduit is not told as a conduit with a new name', () => {
+  const inConduit = edited(p => { p.cables[0].conduit_id = 'CND-1'; });
+  const { items } = describeStudyChanges(assess('loadFlow', inConduit, edited(p => { p.cables[0].conduit_id = 'CND-2'; })));
+  assert.deepEqual(items, ['CBL-1 conduit went from CND-1 to CND-2.']);
+  assert.deepEqual(wordsFor('iec60287', p => { p.conduits[0].id = 'x'; p.conduits[0].conduit_id = 'CND-9'; }).slice(0, 1), ['CND-9 was added to the Raceway Schedule.']);
+  assert.deepEqual(wordsFor('iec60287', p => { p.ductbanks[0].conduits[1].type = 'PVC Sch 80'; }), ['DB-1 conduit C2 type was blank and is now PVC Sch 80.'], 'the conduit by its own tag, not in small letters');
+  assert.equal(describeInputField('props.rated_hp').label, 'rating');
+});
+
+test('the default conductor material puts a DC fault study out of date, because a cable that names none takes it', () => {
+  assert.deepEqual(wordsFor('dcShortCircuit', p => { p.designBasis.sizingDefaults.conductorMaterial = 'aluminum'; }), ['The default conductor material in the Design Basis was blank and is now aluminum.']);
+  assert.deepEqual(wordsFor('dcShortCircuit', p => { p.designBasis.sizingDefaults.voltageDropLimitPct = 5; }), []);
+});

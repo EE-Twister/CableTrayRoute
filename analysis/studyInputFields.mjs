@@ -79,7 +79,8 @@ export const STUDY_INPUTS = /** @type {Record<string, InputPart[]>} */ (Object.f
   busDuctSizing: [...SCHEDULED_LOAD, 'designBasis', 'projectMeta'],
   insulationCoordination: ['equipment', 'oneLine'],
   capacitorBank: ['equipment', 'loads', 'oneLine'],
-  dcShortCircuit: ['cables'],
+  // The Design Basis gives the conductor material of a cable that names none
+  dcShortCircuit: ['cables', 'designBasis'],
   derInterconnect: ['equipment', 'oneLine'],
   ibr: ['oneLine'],
   differentialProtection: ['oneLine'],
@@ -119,6 +120,10 @@ const UNREAD_VALUES = /** @type {Record<string, string[]>} */ ({
   // Only the voltage drop limit of the Design Basis
   voltageDropStudy: [
     'codeBasis.', 'routingDefaults.', 'sizingDefaults.conductorMaterial', 'sizingDefaults.insulationType', 'sizingDefaults.temperatureRatingC',
+    'sizingDefaults.installationType', 'sizingDefaults.defaultPowerFactor', 'sizingDefaults.continuousLoadPolicy',
+  ],
+  dcShortCircuit: [
+    'codeBasis.', 'routingDefaults.', 'sizingDefaults.voltageDropLimitPct', 'sizingDefaults.insulationType', 'sizingDefaults.temperatureRatingC',
     'sizingDefaults.installationType', 'sizingDefaults.defaultPowerFactor', 'sizingDefaults.continuousLoadPolicy',
   ],
   batterySizing: ['codeBasis.', 'routingDefaults.'],
@@ -208,7 +213,7 @@ const FIELD_NAMES = /** @type {Record<string, FieldName>} */ ({
   tag: ['tag'], ref: ['tag'], label: ['label'], name: ['name'], description: ['description'], service_description: ['description'],
   from_tag: ['from tag'], to_tag: ['to tag'], from: ['from end'], to: ['to end'], source: ['source'], target: ['to end'],
   length: ['length', 'ft'], length_ft: ['length', 'ft'], length_m: ['length', 'm'],
-  raceway_ids: ['raceway'], route_preference: ['raceway'], manual_path: ['typed route'], zone: ['cable zone'],
+  raceway_ids: ['raceway'], conduit_id: ['conduit'], tray_id: ['tray'], ductbank_id: ['ductbank'], route_preference: ['raceway'], manual_path: ['typed route'], zone: ['cable zone'],
   panel_id: ['panel'], circuit_number: ['circuit number'], circuit: ['circuit'], circuit_group: ['circuit group'],
   allowed_cable_group: ['allowed group'],
   cable_type: ['cable type'], cable_rating: ['cable rating', 'V'], cable_od: ['outside diameter', 'in'], outside_diameter: ['outside diameter', 'in'],
@@ -248,6 +253,9 @@ const FIELD_NAMES = /** @type {Record<string, FieldName>} */ ({
   'sizingDefaults.defaultPowerFactor': ['default power factor'], 'sizingDefaults.voltageDropLimitPct': ['voltage drop limit', '%'],
   'sizingDefaults.temperatureRatingC': ['default insulation temperature', '°C'], 'sizingDefaults.insulationType': ['default insulation type'],
   'sizingDefaults.conductorMaterial': ['default conductor material'], 'sizingDefaults.installationType': ['default installation'],
+  'sizingDefaults.continuousLoadPolicy': ['rule for continuous loads'], 'routingDefaults.fieldRoutePolicy': ['rule for field routes'],
+  'routingDefaults.defaultTrayId': ['default tray'], 'routingDefaults.defaultTrayWidthIn': ['default tray width', 'in'],
+  'routingDefaults.defaultTrayDepthIn': ['default tray depth', 'in'], 'routingDefaults.defaultTrayElevationFt': ['default tray elevation', 'ft'],
   'routingDefaults.fillLimitPct': ['fill limit', '%'], 'routingDefaults.defaultLengthFt': ['default cable length', 'ft'],
   'loadFlow.baseMVA': ['Load Flow base', 'MVA'], 'loadFlow.maxIterations': ['Load Flow iteration limit'], 'loadFlow.balanced': ['Load Flow balanced network'],
   'shortCircuit.method': ['Short Circuit method'], 'arcFlash.maxArcDurationS': ['longest arc duration', 's'],
@@ -294,10 +302,17 @@ export function describeInputField(field) {
     const owner = path.slice(0, -last.length - 1).split('.').map(part => part.replace(/s$/, '')).join(' ');
     return { label: `${spokenOwner(owner)} ${label}`, unit, known: true };
   }
+  // A field of one conduit of a ductbank, such as conduits.CND-101.type.
+  const [, conduit, own] = path.match(/^conduits\.(.+)\.([^.]+)$/) || [];
+  if (own) {
+    const { label, unit } = describeInputField(own);
+    return { label: `conduit ${conduit} ${label}`, unit, known: false };
+  }
   const words = path.replace(/([a-z\d])([A-Z])/g, '$1 $2').split(/[\s._]+/).filter(Boolean);
   const unit = words.length > 1 ? UNIT_WORDS[words[words.length - 1].toLowerCase()] || '' : '';
   const spoken = (unit ? words.slice(0, -1) : words).map(spokenWord);
-  return { label: spoken.join(' ') || field, unit, known: false };
+  // `rated_hp` is the rating, in hp.
+  return { label: spoken.join(' ').replace(/^rated$/, 'rating') || field, unit, known: false };
 }
 
 /** `conduit CND-101`: the kind of record in small letters, its own tag as it is written. @param {string} owner */
