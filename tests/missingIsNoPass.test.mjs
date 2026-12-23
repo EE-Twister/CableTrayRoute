@@ -64,6 +64,13 @@ if (!process.send) {
     assert.equal(checkDuctCables([{ tag: 'C', load: 0, screening: 200 }])[0].share, 0, 'a typed 0 is a load');
   });
 
+  it('a relay that the harmonics hold back is not drawn past a line that it has to stay below', () => {
+    const answer = describeStudyAnswer('differentialProtection', { inputs: { testCase: 'inrush' }, currents: { iOp: 5.57 }, tripResult: { trip: false, threshold: 0.7, marginPct: -690 }, harmonic: { restrain: true, secondPct: 25, fifthPct: 3 }, ctMismatch: { acceptable: true, mismatchPct: 1, nominalTap: 1 } });
+    assert.equal(answer.status, 'pass');
+    assert.equal(answer.measures[0].limitText, '');
+    assert.match(answer.measures[0].note, /trips above 0\.70 pu, but the harmonics hold it back/);
+  });
+
   it('a cable with fewer than one conductor is not checked in a tray', () => {
     const tray = count => ({ trayName: 'T', trayType: 'Ladder (50 % fill)', trayWidth: 24, trayDepth: 4, compartments: [{ id: 1, width: 24, depth: 4, label: '' }], cables: [{ tag: 'C-1', OD: 1.25, count, size: '#3 AWG', cableType: 'Power', zone: 1, parallelCount: 1, weight: 1.5 }] });
     assert.equal(buildAnswer(describeTrayFill(checkTray(tray('3')))).status, 'pass');

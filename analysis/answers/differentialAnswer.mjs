@@ -28,8 +28,10 @@ export function describeDifferentialProtection(result) {
     headline: test ? `The relay ${does} for ${test.name}${zone}${correct ? ', as it should.' : test.trips ? '. It should trip.' : '. It should not trip.'}` : `The relay ${does} at these currents${zone}.`,
     measures: [
       {
-        label: 'Operating current', value: op, unit: 'pu', digits: 2, limitName: test?.trips ? 'trips above' : 'must stay below', ...(test?.trips ? { min: threshold } : { max: threshold }),
-        warnAt: 1, status: verdict === 'info' ? 'info' : !correct ? 'fail' : close ? 'warn' : 'pass', note: blocked ? 'Held back by the harmonics.' : '',
+        label: 'Operating current', value: op, unit: 'pu', digits: 2, limitName: test?.trips ? 'trips above' : 'must stay below',
+        // Held back by the harmonics, the current is past the line and still no trip: a bar against that line would say the opposite.
+        ...(blocked ? {} : test?.trips ? { min: threshold } : { max: threshold }),
+        warnAt: 1, status: verdict === 'info' ? 'info' : !correct ? 'fail' : close ? 'warn' : 'pass', note: blocked ? `The relay trips above ${tidyNumber(threshold, 2)} pu, but the harmonics hold it back.` : '',
       },
       { label: 'Tap against the CT ratios', value: mismatch, unit: '%', digits: 1, max: 5, warnAt: 1, limitName: 'limit', status: badTap ? 'warn' : 'pass', note: `The tap that fits is ${tidyNumber(numberOrNull(result.ctMismatch?.nominalTap), 3)}.` },
     ],
