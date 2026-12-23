@@ -505,7 +505,7 @@ const CASES = {
     const run = async () => { page.byId('st-form').requestSubmit(); await page.wait(60); };
     await run();
     const results = page.byId('results');
-    assert.match(headline(results), /^The 600 ft span sags 8\.1 ft at most \(hot, 120 °F\)\.$/, 'not the 6.13 ft under ice');
+    assert.match(headline(results), /^The 600 ft span sags 8\.1 ft after the design load \(hot, 120 °F\), and up to 12\.0 ft after years of creep\.$/, 'not the 6.13 ft under ice');
     assert.match(text(results.querySelector('.answer')), /Tension without load at 60 °F 29\.7%/, 'the warning stands at the top');
     page.type('temp-operating', '167');
     page.type('attachment-height', '35');
@@ -514,14 +514,26 @@ const CASES = {
     assert.equal(badge(results), 'Fails');
     page.type('required-clearance', '20');
     await run();
-    assert.match(headline(results), /^The line clears the ground by 24\.3 ft, and 20 ft is needed\./);
+    assert.match(headline(results), /^The line clears the ground by 20\.5 ft after years of creep, and 20 ft is needed\./);
+    // 24.3 ft before creep: 23 ft is met only until the conductor has crept.
+    page.type('required-clearance', '23');
+    await run();
+    assert.equal(badge(results), 'Incomplete');
+    page.type('maker-sag', '11.5');
+    await run();
+    assert.match(headline(results), /^The line clears the ground by 23\.5 ft, and 23 ft is needed\. The 600 ft span sags 11\.5 ft by the final sag that you entered\./);
+    page.type('maker-sag', '');
+    page.type('required-clearance', '20');
     // A conductor of one's own: the same numbers as Drake give the same sag.
     page.type('conductor', 'custom');
     await run();
     assert.match(text(page.document.querySelector('.field-message')), /Enter this value of the conductor/);
     Object.entries({ weight: 1.094, diameter: 1.108, area: 0.7264, uts: 31500, e: 11.2, alpha: 10.6 }).forEach(([key, value]) => page.type(`custom-${key}`, `${value}`));
     await run();
-    assert.match(headline(results), /^The line clears the ground by 24\.3 ft/);
+    assert.equal(badge(results), 'Incomplete', 'nobody said what it is made of');
+    page.type('custom-kind', 'acsr');
+    await run();
+    assert.match(headline(results), /^The line clears the ground by 20\.5 ft after years of creep/);
     assert.ok(page.byId('line-sketch').querySelector('svg'));
     assert.deepEqual(page.problems, []);
   },

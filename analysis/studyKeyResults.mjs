@@ -77,7 +77,7 @@ const READERS = {
   lighting: r => [number('Average light', r.lumenMethod?.avgFc, 'fc'), number('Least light', r.pointGrid?.minFc, 'fc'), number('Fixtures', r._inputs?.numFixtures)],
   lightningProtection: r => [words('Protection level', r.lpl?.level), typeof r.lpl?.required === 'boolean' ? words('Protection needed', r.lpl.required ? 'Yes' : 'No') : null, number('Expected strikes', r.expectedStrikesPerYear, 'per year')],
   optimalPowerFlow: r => [number('Cost', r.totalCostPerHr, '$/h'), number('Generation', r.totalGenMW, 'MW'), typeof r.feasible === 'boolean' ? { label: 'Demand met', value: r.feasible ? 'Yes' : 'No', warn: !r.feasible } : null],
-  sagTension: r => [number('Largest sag', r.maximumSag?.sagFt ?? r.designSagFt, 'ft'), number('Tension', r.designTensionLb, 'lb'), number('Ruling span', r.rulingSpan, 'ft')],
+  sagTension: r => [number('Largest sag', r.longTerm?.sagFt ?? r.maximumSag?.sagFt ?? r.designSagFt, 'ft'), number('Tension', r.designTensionLb, 'lb'), number('Ruling span', r.rulingSpan, 'ft')],
   substationLayout: r => [number('Equipment', r.equipmentCount), number('Site width', r.siteBoundary?.width, 'ft'), number('Site depth', r.siteBoundary?.height, 'ft')],
   demandSchedule: r => [number('Demand', r.summary?.totalDemandKva, 'kVA'), number('Running load', r.summary?.totalConnectedKva, 'kVA'), number('Service voltage', r.service?.voltageV, 'V')],
   sustainabilityFootprint: r => [number('Total footprint', r._result?.totalTonnes, 't CO₂e'), number('Materials', r._result?.embodied?.totalKg, 'kg CO₂e'), number('Project life', r._result?.projectLifeYears, 'years')],

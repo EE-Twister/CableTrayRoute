@@ -8,10 +8,10 @@ import { formatMeasure, measure } from '../units/unitLayer.mjs';
 /** The spans typed in one box, in feet. @param {string} text */
 export const readSpans = text => `${text ?? ''}`.split(/[,\s]+/).map(Number).filter(value => Number.isFinite(value) && value > 0);
 
-/** The conductor of the list, or the one typed in. @param {{ index: any, custom: Record<string, number | null> }} chosen */
+/** The conductor of the list, or the one typed in. @param {{ index: any, custom: Record<string, any> }} chosen */
 export function conductorOf({ index, custom }) {
   if (index !== 'custom') return CONDUCTOR_LIBRARY[Number(index) || 0];
-  return { name: 'Custom conductor', diameter: custom.diameter, area: custom.area, weight: custom.weight, uts: custom.uts, e: custom.e === null ? null : custom.e * 1e6, alpha: custom.alpha === null ? null : custom.alpha * 1e-6 };
+  return { name: 'Custom conductor', ...(custom.kind ? { kind: custom.kind } : {}), diameter: custom.diameter, area: custom.area, weight: custom.weight, uts: custom.uts, e: custom.e === null ? null : custom.e * 1e6, alpha: custom.alpha === null ? null : custom.alpha * 1e-6 };
 }
 
 const attempt = calculate => { try { return calculate(); } catch { return null; } };
@@ -28,10 +28,10 @@ export function lineOf(values) {
   if (!spans.length) return null;
   const [min, max] = [values.cold.num(0), values.hot.num(120)];
   return attempt(() => runSagTension({
-    conductor: conductorOf({ index: values.conductor.value, custom: { diameter: optional(values.diameter), area: optional(values.area), weight: optional(values.weight), uts: optional(values.uts), e: optional(values.e), alpha: optional(values.alpha) } }),
+    conductor: conductorOf({ index: values.conductor.value, custom: { kind: values.kind?.value, diameter: optional(values.diameter), area: optional(values.area), weight: optional(values.weight), uts: optional(values.uts), e: optional(values.e), alpha: optional(values.alpha) } }),
     spans, district: values.district.value, designTensionPct: values.tension.num(50),
     // Two rows are enough here: the coldest and the hottest.
-    stringingTemps: { min, max, step: Math.max(max - min, 1) }, maxOperatingTempF: optional(values.service), attachmentHeightFt: optional(values.height), requiredClearanceFt: optional(values.clearance),
+    stringingTemps: { min, max, step: Math.max(max - min, 1) }, maxOperatingTempF: optional(values.service), attachmentHeightFt: optional(values.height), requiredClearanceFt: optional(values.clearance), makerFinalSagFt: optional(values.makerSag),
   }));
 }
 
@@ -51,6 +51,7 @@ export const lineSketch = {
     uts: custom('#custom-uts', 'Rated strength', 'lbf', { digits: 0 }),
     e: custom('#custom-e', 'Modulus of elasticity', ''),
     alpha: custom('#custom-alpha', 'Thermal expansion', ''),
+    kind: { input: '#custom-kind', label: 'What the conductor is made of', optional: true },
     district: { input: '#district', label: 'Loading district' },
     tension: { input: '#design-pct', label: 'Design tension', unit: '%' },
     cold: measured('#temp-min', 'Lowest temperature', 'degF', { digits: 0 }),
@@ -58,6 +59,7 @@ export const lineSketch = {
     service: measured('#temp-operating', 'Highest temperature in service', 'degF', { digits: 0, optional: true }),
     height: measured('#attachment-height', 'Height of the attachments', 'ft', { optional: true }),
     clearance: measured('#required-clearance', 'Clearance needed', 'ft', { optional: true }),
+    makerSag: measured('#maker-sag', 'Final sag', 'ft', { optional: true }),
   },
   draw(values, { width }) {
     const result = lineOf(values);
@@ -93,9 +95,10 @@ export const lineSketch = {
         label(right - 8, Math.min(lineY + 16, ground - 4), fitText(`Must stay above ${values.clearance.text}`, right - left - 20), { anchor: 'end', halo: true })),
     ];
     const low = height !== null && largest ? height - largest.sagFt : null;
+    const later = result?.longTerm?.clearanceFt;
     return {
       height: ground + 14, parts,
-      description: `Span of ${values.spans.text}${largest ? `. The largest sag is ${feet(largest.sagFt)}, ${words(largest)}` : ''}${low === null ? '' : `. The lowest point is ${feet(low)} above ground`}`,
+      description: `Span of ${values.spans.text}${largest ? `. The largest sag is ${feet(largest.sagFt)}, ${words(largest)}` : ''}${low === null ? '' : `. The lowest point is ${feet(low)} above ground after the design load${Number.isFinite(later) ? `, and ${feet(later)} ${result.longTerm.from === 'maker' ? 'with the final sag entered' : 'after years of creep'}` : ''}`}`,
     };
   },
 };

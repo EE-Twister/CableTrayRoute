@@ -976,7 +976,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/pages/seismicBracing.js:196 getCables()
+  - src/pages/seismicBracing.js:206 getCables()
   - src/structural/trayPicker.mjs:21 getCables()
   - src/structural/trayPicker.mjs:31 getCables()
   - src/structural/trayPicker.mjs:76 getCables()
@@ -985,18 +985,18 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/structuralSave.mjs:18 captureStudyRunContext()
   - src/structuralSave.mjs:20 getStudyProvenance()
 - `studyResults`
-  - src/pages/seismicBracing.js:308 getStudies()
+  - src/pages/seismicBracing.js:320 getStudies()
   - src/structural/otherPageInputs.mjs:8 getStudies()
   - src/structural/otherPageInputs.mjs:9 getStudyAssessments()
   - src/structural/trayPicker.mjs:61 getStudies()
   - src/structuralSave.mjs:20 getStudies()
   - ... 1 more
 - `studyResults.seismicBracing`
-  - src/pages/seismicBracing.js:308 getStudies().seismicBracing
+  - src/pages/seismicBracing.js:320 getStudies().seismicBracing
 - `studyResults.supportSpan`
-  - analysis/structuralProjectInputs.mjs:61 studies?.supportSpan
+  - analysis/structuralProjectInputs.mjs:62 studies?.supportSpan
 - `traySchedule`
-  - src/pages/seismicBracing.js:196 getTrays()
+  - src/pages/seismicBracing.js:206 getTrays()
   - src/structural/trayPicker.mjs:31 getTrays()
   - src/structural/trayPicker.mjs:76 getTrays()
 
@@ -1184,7 +1184,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/structuralSave.mjs:20 getStudies()
   - ... 1 more
 - `studyResults.supportSpan`
-  - analysis/structuralProjectInputs.mjs:61 studies?.supportSpan
+  - analysis/structuralProjectInputs.mjs:62 studies?.supportSpan
 - `studyResults.windLoad`
   - src/pages/windload.js:423 getStudies().windLoad
 - `traySchedule`
@@ -1748,7 +1748,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/structural/otherPageInputs.mjs:9 getStudyAssessments()
   - src/structural/trayPicker.mjs:61 getStudies()
 - `studyResults.supportSpan`
-  - analysis/structuralProjectInputs.mjs:61 studies?.supportSpan
+  - analysis/structuralProjectInputs.mjs:62 studies?.supportSpan
 - `traySchedule`
   - src/structural/trayPicker.mjs:31 getTrays()
   - src/structural/trayPicker.mjs:76 getTrays()

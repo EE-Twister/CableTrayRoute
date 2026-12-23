@@ -91,7 +91,7 @@
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>The conductor, the spans in the section, the NESC loading district and the design tension as a percentage of strength. The height of the attachments and the clearance needed are optional.</dd></div>
           <div><dt>What you get</dt><dd>The largest sag, the clearance to ground, the tension under ice, wind and heat, and how the bare conductor hangs at each temperature after that load.</dd></div>
-          <div><dt>What it means</dt><dd>Use the largest sag to check clearance to ground and the largest tension for the structures. Don’t string new conductor to these sags: take initial sag from the maker’s table or a SAG10 run.</dd></div>
+          <div><dt>What it means</dt><dd>Hold the sag after creep against the ground, and the largest tension against the structures. Incomplete: creep could bring the line too low. Don’t string new conductor to these sags: take initial sag from the maker’s table or a SAG10 run.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
@@ -108,7 +108,11 @@ Catenary sag  D = (H/w)·(cosh(w·S / 2H) − 1)</pre>
         <p><strong>Change of state</strong> relates the horizontal tension at two conditions:</p>
         <pre>H₂²·[H₂ − H₁ + αEA(t₂−t₁) + EA·w₁²S²/24H₁²] = EA·w₂²S²/24</pre>
         <p>The design (limiting) maximum tension, which occurs at the support, is set as a percentage of the conductor's rated strength (UTS) at the selected loading district, and the bare conductor is worked back from it at each temperature.</p>
-        <p><strong>References:</strong> IEEE Std 524; NESC (IEEE C2) §250; ASCE Manual 74.</p>
+        <p><strong>Creep:</strong> a conductor stretches for years after its first heavy load. For the clearance the page adds the length gained in 10 years at the bare tension at 60 °F, as if the conductor were hotter by ε / α:</p>
+        <pre>Steel core (ACSR)       ε = 2.4 × (% of rated strength)^1.3 × 87,600^0.16, in millionths
+All aluminum or alloy   ε = 880 × (stress / 4,450 psi)^1.3, in millionths</pre>
+        <p>These are for a constant tension. The page takes the 10 years in steps, because the tension drops as the conductor gets longer, and adds 5%. With that, none of the published final sags it was compared with is larger. A clearance passes only with creep in it. One that passes only without it reads Incomplete, until you enter the final sag from the maker's table or a SAG10 run.</p>
+        <p><strong>References:</strong> IEEE Std 1283 (creep); IEEE Std 524; NESC (IEEE C2) §250; ASCE Manual 74.</p>
       </details>
 
       <div class="tool-columns">
@@ -123,7 +127,17 @@ Catenary sag  D = (H/w)·(cosh(w·S / 2H) − 1)</pre>
             <p id="conductor-hint" class="field-hint">Typical values. Compare them with the maker's data sheet for the final design.</p>
           </div>
           <div id="custom-conductor" hidden>
-            <p class="field-hint">From the maker's data sheet. All six are needed.</p>
+            <p class="field-hint">From the maker's data sheet. All six numbers are needed.</p>
+            <div class="field-row">
+              <label for="custom-kind">What the conductor is made of</label>
+              <select id="custom-kind" aria-describedby="kind-hint">
+                <option value="" selected>Not chosen</option>
+                <option value="acsr">Aluminum on a steel core (ACSR)</option>
+                <option value="aluminum">All aluminum or aluminum alloy (AAC, AAAC)</option>
+                <option value="other">Something else</option>
+              </select>
+              <p id="kind-hint" class="field-hint">It decides how much creep is allowed for in the clearance. For something else, enter the final sag below.</p>
+            </div>
             <div class="field-row">
               <label for="custom-weight">Weight (lb/ft)</label>
               <input type="number" id="custom-weight" data-base-unit="lb/ft" min="0.01" step="any" placeholder="e.g. 1.094">
@@ -167,6 +181,11 @@ Catenary sag  D = (H/w)·(cosh(w·S / 2H) − 1)</pre>
             <label for="required-clearance">Clearance needed to ground (ft, optional)</label>
             <input type="number" id="required-clearance" data-base-unit="ft" min="0" step="any" placeholder="From NESC Section 23" aria-describedby="clearance-hint">
             <p id="clearance-hint" class="field-hint">It depends on the voltage and on what passes under the line. With it the page says pass or fail.</p>
+          </div>
+          <div class="field-row">
+            <label for="maker-sag">Final sag of the longest span, from the maker (ft, optional)</label>
+            <input type="number" id="maker-sag" data-base-unit="ft" min="0" step="any" placeholder="From the maker’s table or a SAG10 run" aria-describedby="maker-sag-hint">
+            <p id="maker-sag-hint" class="field-hint">The largest one, hot or under ice, with creep. It decides the clearance. Without it the page adds a generous allowance for 10 years of creep.</p>
           </div>
         </fieldset>
 
@@ -255,14 +274,16 @@ Catenary sag  D = (H/w)·(cosh(w·S / 2H) − 1)</pre>
       </ul>
       <h3>Interpreting results</h3>
       <ul>
-        <li><strong>Largest sag</strong>: the most the longest span hangs, cold, hot or under ice and wind. Use it for clearance checks.</li>
+        <li><strong>Largest sag</strong>: the most the longest span hangs, cold, hot or under ice and wind, after the design load and after years of creep. Hold the one with creep against the ground.</li>
+        <li><strong>Incomplete</strong>: the line clears the ground now, but creep could bring it too low. Enter the maker's final sag to settle it.</li>
         <li><strong>Design sag</strong>: the sag of the ruling span at the loaded design condition.</li>
         <li><strong>Loading cases</strong> — tension and sag at each NESC district, with the percentage of UTS used.</li>
         <li><strong>Sag and tension after the design load</strong>: the bare conductor at each temperature, once it has carried the design load. It is not for the line crew. They string new conductor to initial sag, from the maker’s table or a SAG10 run.</li>
       </ul>
       <h3>Limitations</h3>
       <ul>
-        <li>Level spans and final-modulus behaviour. There is no initial or creep curve, so the page gives no stringing sags and leaves out the sag that years of creep add.</li>
+        <li>Level spans and final-modulus behaviour. There is no initial or creep curve, so the page gives no stringing sags. Creep is an allowance, not a calculation for your conductor, and only in the clearance and the sag of the longest span.</li>
+        <li>Conductors with little or no steel creep faster when they run at 212 °F or more. The clearance then needs the maker's final sag.</li>
         <li>No galloping, aeolian vibration, or inclined-span correction.</li>
         <li>Screening-level — verify against a manufacturer sag-tension chart before construction.</li>
       </ul>

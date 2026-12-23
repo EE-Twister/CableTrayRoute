@@ -34,7 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ],
     assumptions: [
       'Level spans; ruling span governs the tension shared across the section',
-      'Final modulus (no separate initial/creep curve)',
+      'Final modulus, with 10 years of creep added for the clearance to ground (no separate initial or creep curve)',
       'NESC radial ice density 57 lb/ft³ and district load adders',
     ],
     limitations: [
@@ -58,6 +58,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const field = id => document.getElementById(id);
   const optionalNumber = id => (field(id).value.trim() === '' ? null : parseFloat(field(id).value));
   const CUSTOM = { weight: 'custom-weight', diameter: 'custom-diameter', area: 'custom-area', uts: 'custom-uts', e: 'custom-e', alpha: 'custom-alpha' };
+  const chosenKind = () => (conductorSel.value === 'custom' ? field('custom-kind').value : '');
   const showCustom = () => { field('custom-conductor').hidden = conductorSel.value !== 'custom'; };
   conductorSel.addEventListener('change', showCustom);
   let shown = null;
@@ -93,7 +94,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (coldest === null) throw Object.assign(new Error('Enter the lowest temperature of the table.'), { field: 'temp-min' });
       if (hottest === null || hottest < coldest) throw Object.assign(new Error('Enter the highest temperature of the table. It can’t be below the lowest one.'), { field: 'temp-max' });
       const config = {
-        conductor: conductorOf({ index: conductorSel.value, custom }),
+        conductor: conductorOf({ index: conductorSel.value, custom: { ...custom, kind: chosenKind() } }),
         spans,
         district: field('district').value,
         designTensionPct: parseFloat(field('design-pct').value),
@@ -101,6 +102,7 @@ document.addEventListener('DOMContentLoaded', () => {
         maxOperatingTempF: optionalNumber('temp-operating'),
         attachmentHeightFt: optionalNumber('attachment-height'),
         requiredClearanceFt: optionalNumber('required-clearance'),
+        makerFinalSagFt: optionalNumber('maker-sag'),
       };
       result = runSagTension(config);
       result.inputs._formState = {
@@ -112,6 +114,8 @@ document.addEventListener('DOMContentLoaded', () => {
         maxOperatingTempF: config.maxOperatingTempF,
         attachmentHeightFt: config.attachmentHeightFt,
         requiredClearanceFt: config.requiredClearanceFt,
+        makerFinalSagFt: config.makerFinalSagFt,
+        customKind: chosenKind(),
         custom: conductorSel.value === 'custom' ? custom : null,
       };
     } catch (err) {
@@ -156,6 +160,8 @@ document.addEventListener('DOMContentLoaded', () => {
     set('temp-operating', fs.maxOperatingTempF);
     set('attachment-height', fs.attachmentHeightFt);
     set('required-clearance', fs.requiredClearanceFt);
+    set('maker-sag', fs.makerFinalSagFt);
+    set('custom-kind', fs.customKind);
     if (fs.custom) Object.entries(CUSTOM).forEach(([key, id]) => set(id, fs.custom[key]));
   }
 
@@ -193,6 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
           `<li class="drc-finding drc-warn"><span class="drc-msg">${escapeHtml(w)}</span></li>`).join('')}</ul>`
       : '';
 
+    const creep = (result.sagStates || []).every(state => Number.isFinite(state.longTermSagFt));
     const moreOpen = Boolean(resultsDiv.querySelector('.study-more')?.open);
     resultsDiv.innerHTML = `
       <div id="line-answer"></div>
@@ -229,8 +236,8 @@ document.addEventListener('DOMContentLoaded', () => {
         ${result.sagStates ? `<div class="result-group">
           <h3>Sag of the longest span, ${f(result.longestSpanFt, 0)} ft</h3>
           <table class="data-table" aria-label="Sag of the longest span">
-            <thead><tr><th scope="col">Condition</th><th scope="col" data-base-unit="ft">Sag (ft)</th>${Number.isFinite(result.inputs.attachmentHeightFt) ? '<th scope="col" data-base-unit="ft">Above ground (ft)</th>' : ''}</tr></thead>
-            <tbody>${result.sagStates.map(state => `<tr><td>${escapeHtml(state.label)}${state.key === result.maximumSag.key ? ' <strong>(largest)</strong>' : ''}</td><td>${f(state.sagFt, 2)}</td>${Number.isFinite(result.inputs.attachmentHeightFt) ? `<td>${f(result.inputs.attachmentHeightFt - state.sagFt, 2)}</td>` : ''}</tr>`).join('')}</tbody>
+            <thead><tr><th scope="col">Condition</th><th scope="col" data-base-unit="ft">Sag after the design load (ft)</th>${creep ? '<th scope="col" data-base-unit="ft">Sag after years of creep (ft)</th>' : ''}${Number.isFinite(result.inputs.attachmentHeightFt) ? `<th scope="col" data-base-unit="ft">Above ground after ${creep ? 'years of creep' : 'the design load'} (ft)</th>` : ''}</tr></thead>
+            <tbody>${result.sagStates.map(state => `<tr><td>${escapeHtml(state.label)}${state.key === result.maximumSag.key ? ' <strong>(largest)</strong>' : ''}</td><td>${f(state.sagFt, 2)}</td>${creep ? `<td>${f(state.longTermSagFt, 2)}</td>` : ''}${Number.isFinite(result.inputs.attachmentHeightFt) ? `<td>${f(result.inputs.attachmentHeightFt - (creep ? state.longTermSagFt : state.sagFt), 2)}</td>` : ''}</tr>`).join('')}</tbody>
           </table>
         </div>` : ''}
 
@@ -265,6 +272,8 @@ document.addEventListener('DOMContentLoaded', () => {
     lines.push(`# Design,${r.designTensionPctUts.toFixed(1)}% UTS @ ${r.district.label} (${r.designTensionLb.toFixed(0)} lb)`);
     if (r.maximumSag) lines.push(`# Largest sag (ft),${r.maximumSag.sagFt.toFixed(2)},${r.maximumSag.label.replace(/,/g, '')},span (ft) ${r.longestSpanFt}`);
     if (Number.isFinite(r.groundClearanceFt)) lines.push(`# Lowest point above ground (ft),${r.groundClearanceFt.toFixed(2)}`);
+    if (Number.isFinite(r.longTerm?.sagFt)) lines.push(`# Largest sag ${r.longTerm.from === 'maker' ? 'entered from the maker or SAG10' : 'after 10 years of creep'} (ft),${r.longTerm.sagFt.toFixed(2)}`);
+    if (Number.isFinite(r.longTerm?.clearanceFt)) lines.push(`# Lowest point above ground at that sag (ft),${r.longTerm.clearanceFt.toFixed(2)}`);
     lines.push(...studyLifecycleMetadataLines(r, { assessment: getStudyAssessments().sagTension }));
     lines.push('# --- NESC Loading Cases ---');
     lines.push('District,TempF,UnitLoad_lbft,Tension_lb,Pct_UTS,Sag_ft');

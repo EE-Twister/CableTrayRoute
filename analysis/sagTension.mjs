@@ -58,14 +58,15 @@ export const NESC_DISTRICTS = {
  * https://cabletechsupport.southwire.com/tile/23/spec/80100/?country=US
  * AAC Cosmos (19 strands): 0.792 in and 8,360 lb,
  * https://na.prysmian.com/sites/na.prysmian.com/files/media/documents/TransPowr%C2%AE%20AAC%20Bare%20Overhead%20Conductor%20%28US%29.pdf
+ * `kind` decides the creep. `steelShare` is the steel's part of the area: Drake (0.7264 - 0.6244) / 0.7264 = 0.14.
  */
 export const CONDUCTOR_LIBRARY = [
-  { name: 'ACSR Drake 795 kcmil 26/7',  diameter: 1.108, area: 0.7264, weight: 1.094, uts: 31500, e: 11.2e6, alpha: 10.6e-6 },
-  { name: 'ACSR Linnet 336.4 kcmil 26/7', diameter: 0.720, area: 0.3070, weight: 0.463, uts: 14100, e: 11.2e6, alpha: 10.9e-6 },
-  { name: 'ACSR Hawk 477 kcmil 26/7',   diameter: 0.858, area: 0.4354, weight: 0.657, uts: 19500, e: 11.2e6, alpha: 10.7e-6 },
-  { name: 'AAC 477 kcmil Cosmos',       diameter: 0.792, area: 0.3744, weight: 0.4476, uts: 8360, e: 10.0e6, alpha: 12.8e-6 },
-  { name: 'AAAC 927.2 kcmil Greeley',   diameter: 1.108, area: 0.7282, weight: 0.8651, uts: 30500, e: 10.4e6, alpha: 12.96e-6 },
-  { name: 'AAAC 465.4 kcmil Cairo',     diameter: 0.782, area: 0.3655, weight: 0.4328, uts: 15600, e: 10.4e6, alpha: 12.96e-6 },
+  { name: 'ACSR Drake 795 kcmil 26/7',  diameter: 1.108, area: 0.7264, weight: 1.094, uts: 31500, e: 11.2e6, alpha: 10.6e-6, kind: 'acsr', steelShare: 0.14 },
+  { name: 'ACSR Linnet 336.4 kcmil 26/7', diameter: 0.720, area: 0.3070, weight: 0.463, uts: 14100, e: 11.2e6, alpha: 10.9e-6, kind: 'acsr', steelShare: 0.14 },
+  { name: 'ACSR Hawk 477 kcmil 26/7',   diameter: 0.858, area: 0.4354, weight: 0.657, uts: 19500, e: 11.2e6, alpha: 10.7e-6, kind: 'acsr', steelShare: 0.14 },
+  { name: 'AAC 477 kcmil Cosmos',       diameter: 0.792, area: 0.3744, weight: 0.4476, uts: 8360, e: 10.0e6, alpha: 12.8e-6, kind: 'aluminum' },
+  { name: 'AAAC 927.2 kcmil Greeley',   diameter: 1.108, area: 0.7282, weight: 0.8651, uts: 30500, e: 10.4e6, alpha: 12.96e-6, kind: 'aluminum' },
+  { name: 'AAAC 465.4 kcmil Cairo',     diameter: 0.782, area: 0.3655, weight: 0.4328, uts: 15600, e: 10.4e6, alpha: 12.96e-6, kind: 'aluminum' },
 ];
 
 // ---------------------------------------------------------------------------
@@ -267,6 +268,65 @@ export function stringingTable(conductor, S, designH, designW, designTemp, temps
   });
 }
 
+// ---------------------------------------------------------------------------
+// Creep: the length a conductor gains for good over the years
+// ---------------------------------------------------------------------------
+
+/** Ten years, "a typical industry accepted value for how long a wire takes to achieve its full natural creep elongation". */
+const CREEP_HOURS = 87600;
+/**
+ * From this temperature on, conductors with little or no steel creep more than the allowance covers. It is the lowest one
+ * that the Power Line Systems note below works out as high-temperature operation (100 °C).
+ */
+const HOT_CREEP_F = 212;
+/** With less steel than this part of the area, creep at high temperature counts (the same note). */
+const STEEL_ENOUGH = 0.075;
+/**
+ * The smallest maker's sag that is taken without a question, as a part of this page's own largest sag. Published final sags
+ * of hot Drake are down to 0.77 of it (300 ft, NESC light, 212 °F: 5.20 against 6.73 ft).
+ */
+const MAKER_SAG_LOW = 0.75;
+
+/** Added to the strain, so that the allowance isn't below any of the published final sags it was compared with. */
+const CREEP_MARGIN = 1.05;
+const CREEP_STEPS = 60;
+
+/**
+ * Creep in ten years at the everyday tension, as a strain. Null for a conductor whose material isn't known.
+ *
+ * At a constant tension, with time in hours:
+ * Steel-cored (ACSR): 2.4 x (% of rated strength)^1.3 x hours^0.16 millionths, the equation of IEEE 1283 for hot-rolled rod.
+ * Continuous cast rod has 1.1. The larger one is used because the kind of rod isn't known.
+ *   https://www.powline.com/technotes/Elevated_Temperature_Creep.pdf (equations A.13 and A.14)
+ * All aluminum or alloy: 0.150% - 0.062% = 0.088% in ten years at 4,450 psi, for 795 kcmil AAC, with stress^1.3 and
+ * hours^0.16 from the same IEEE equations. Their own constant for 7 strands of hot-rolled rod gives less, 0.072%. Alloy
+ * creeps less than AAC.
+ *   https://www.academia.edu/40229202/Sag_and_Tension_of_Conductor (section 14.3.1.3)
+ *
+ * The tension drops as the conductor gets longer, so the ten years are taken in steps. Each step goes on from the hours
+ * in which the creep so far would have come at the tension of that step, as the first source does.
+ *
+ * @param {{kind?: string, uts: number, area: number}} conductor
+ * @param {(strain: number) => number} tensionAfter everyday tension (lb), bare at 60 °F, once the conductor is longer by that strain
+ * @returns {number | null}
+ */
+export function creepStrain(conductor, tensionAfter) {
+  const inOneHour = {
+    acsr: (/** @type {number} */ tension) => 2.4e-6 * (100 * tension / conductor.uts) ** 1.3,
+    aluminum: (/** @type {number} */ tension) => 880e-6 * (tension / conductor.area / 4450) ** 1.3 / CREEP_HOURS ** 0.16,
+  }[conductor.kind];
+  if (!inOneHour) return null;
+  let strain = 0;
+  let hours = 0;
+  for (let step = 1; step <= CREEP_STEPS; step++) {
+    const end = CREEP_HOURS ** (step / CREEP_STEPS);
+    const rate = inOneHour(tensionAfter(strain));
+    strain = rate * ((strain / rate) ** (1 / 0.16) + end - hours) ** 0.16;
+    hours = end;
+  }
+  return CREEP_MARGIN * strain;
+}
+
 function rangeTemps(min, max, step) {
   const out = [];
   if (!Number.isFinite(min) || !Number.isFinite(max)) throw new Error('The temperature range of the table must be numeric.');
@@ -294,6 +354,7 @@ function rangeTemps(min, max, step) {
  * @param {number|null} [config.maxOperatingTempF] - Highest conductor temperature in service (°F). It decides the hot sag; without it the hottest temperature of the table stands in.
  * @param {number|null} [config.attachmentHeightFt] - Height of the attachments above ground (ft).
  * @param {number|null} [config.requiredClearanceFt] - Clearance the line must keep to ground (ft).
+ * @param {number|null} [config.makerFinalSagFt] - Largest final sag of the longest span with creep, from the maker or a SAG10 run (ft). It decides the clearance.
  * @returns {SagTensionResult}
  */
 export function runSagTension(config = {}) {
@@ -396,13 +457,46 @@ export function runSagTension(config = {}) {
   const largest = sagStates.reduce((most, state) => (state.sagFt > most.sagFt ? state : most));
   const groundClearanceFt = attachmentHeightFt === null ? null : attachmentHeightFt - largest.sagFt;
 
+  // In the long run: creep makes the conductor longer for good, as if it were hotter by the strain over its expansion.
+  const makerFinalSagFt = optionalNumber(config.makerFinalSagFt);
+  if (makerFinalSagFt !== null && makerFinalSagFt <= 0) throw Object.assign(new Error('The final sag must be more than 0 ft, or blank.'), { field: 'maker-sag' });
+  const strain = creepStrain(conductor, longer => bareAt(60 + longer / conductor.alpha).tensionLb);
+  if (strain !== null) {
+    const shift = strain / conductor.alpha;
+    sagStates.forEach(state => {
+      const weight = state.key === 'loaded' ? load.wResultant : conductor.weight;
+      const H = changeOfStateTension(conductor, RS, designH, load.wResultant, district.tempF, weight, state.tempF + shift);
+      state.longTermSagFt = inLongest(parabolicSag(weight, RS, H));
+    });
+  }
+  const worst = strain === null ? null : sagStates.reduce((most, state) => (state.longTermSagFt > most.longTermSagFt ? state : most));
+  const littleSteel = conductor.kind === 'aluminum' || (conductor.kind === 'acsr' && !(conductor.steelShare >= STEEL_ENOUGH));
+  const longTermSagFt = makerFinalSagFt ?? worst?.longTermSagFt ?? null;
+  const longTerm = {
+    from: makerFinalSagFt !== null ? 'maker' : worst ? 'allowance' : 'none',
+    sagFt: longTermSagFt,
+    label: makerFinalSagFt !== null ? '' : worst?.label ?? '',
+    clearanceFt: attachmentHeightFt === null || longTermSagFt === null ? null : attachmentHeightFt - longTermSagFt,
+    strain,
+    // Why the sag can't be relied on yet: '', 'kind', 'hot' or 'low'.
+    open: makerFinalSagFt !== null ? (makerFinalSagFt < MAKER_SAG_LOW * largest.sagFt ? 'low' : '') : strain === null ? 'kind' : littleSteel && hotF >= HOT_CREEP_F ? 'hot' : '',
+  };
+  const clearanceStatus = () => {
+    if (groundClearanceFt === null || requiredClearanceFt === null) return 'info';
+    // Without the maker's sag, a line that is too low before any creep is too low.
+    if (longTerm.from !== 'maker' && groundClearanceFt < requiredClearanceFt) return 'fail';
+    if (longTerm.from === 'maker' && longTerm.clearanceFt < requiredClearanceFt) return 'fail';
+    return !longTerm.open && longTerm.clearanceFt >= requiredClearanceFt ? 'pass' : 'incomplete';
+  };
+
   return {
-    inputs: { conductor, rulingSpan: RS, district: districtKey, designTensionPct, stringingTemps: st, maxOperatingTempF, attachmentHeightFt, requiredClearanceFt },
+    inputs: { conductor, rulingSpan: RS, district: districtKey, designTensionPct, stringingTemps: st, maxOperatingTempF, attachmentHeightFt, requiredClearanceFt, makerFinalSagFt },
     longestSpanFt: longestSpan,
     sagStates,
     maximumSag: { ...largest, spanFt: longestSpan },
     groundClearanceFt,
-    status: groundClearanceFt !== null && requiredClearanceFt !== null ? (groundClearanceFt >= requiredClearanceFt ? 'pass' : 'fail') : 'info',
+    longTerm,
+    status: clearanceStatus(),
     rulingSpan: RS,
     district: { key: districtKey, ...district },
     loading: load,
