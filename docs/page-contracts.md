@@ -2752,7 +2752,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - Workflow step: studies
 
 **Standalone Inputs**
-- Conductor selection, span lengths, NESC loading district, design tension % UTS, and stringing temperature range.
+- Conductor selection, span lengths, NESC loading district, design tension % UTS, and the temperature range of the bare-conductor table.
 
 **Project Inputs**
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
@@ -2760,9 +2760,9 @@ Coverage: 80 contracts for 80 navigation routes.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
-- `studyResults.sagTension` (study-result): Saved ruling span, design sag-tension, loading cases, and stringing table. Consumers: `projectreport.html`.
+- `studyResults.sagTension` (study-result): Saved ruling span, design sag-tension, loading cases, and the bare conductor after the design load. Consumers: `projectreport.html`.
 - `settings.studyApprovals` (setting): Engineer approval records written by the shared study approval panel. Consumers: `projectreport.html`.
-- `export-only` (export): Sag-tension loading cases and stringing-table CSV exports. Consumers: `projectreport.html`.
+- `export-only` (export): Sag-tension loading cases and bare-conductor table CSV exports. Consumers: `projectreport.html`.
 
 **Readiness**
 - Ready when: Ready when a conductor and at least one span are entered.

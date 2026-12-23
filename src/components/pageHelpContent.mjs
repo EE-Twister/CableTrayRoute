@@ -309,8 +309,8 @@ export const PAGE_HELP = Object.freeze({
   },
   'sagtension.html': {
     enter: 'The conductor, the spans in the section, the NESC loading district and the design tension as a percentage of strength. The height of the attachments and the clearance needed are optional.',
-    get: 'The largest sag, the clearance to ground, the tension under ice, wind and heat, and a stringing table for the crew.',
-    means: 'Use the largest sag to check clearance to ground and the largest tension for the structures. The crew uses the row for the temperature on the day.'
+    get: 'The largest sag, the clearance to ground, the tension under ice, wind and heat, and how the bare conductor hangs at each temperature after that load.',
+    means: 'Use the largest sag to check clearance to ground and the largest tension for the structures. Don’t string new conductor to these sags: take initial sag from the maker’s table or a SAG10 run.'
   },
   'substationlayout.html': {
     enter: 'The equipment, its type and its voltage, typed in or from the One-Line.',

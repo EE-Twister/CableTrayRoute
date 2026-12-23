@@ -3,8 +3,8 @@
  *
  * Screening-level sag-tension for overhead spans: catenary and parabolic
  * geometry, ruling-span averaging, NESC ice/wind loading districts, the
- * elastic/thermal change-of-state equation, and a stringing table for the
- * installation contractor.
+ * elastic/thermal change-of-state equation, and a table of the bare conductor
+ * after it has carried the design load.
  *
  * Conventions (US customary, the dominant units for IEEE 524 / NESC work):
  *   span / ruling span S    ft
@@ -23,6 +23,14 @@
  *   ASCE Manual 74 — Guidelines for Electrical Transmission Line Structural Loading.
  *   Ehrenburg, D.O. (1935), "Transmission-line catenary calculations".
  */
+
+/**
+ * The table is worked back from the design load with the final modulus, so it is final sag. New conductor is strung to
+ * initial sag, which is smaller: "Sags based on this condition are used as stringing data for unstressed conductors"
+ * (USBR transmission line manual, chapter II section 11, https://www.usbr.gov/tsc/techreferences/mands//mands-pdfs/TrnsLine.pdf).
+ * Drake on 600 ft with NESC heavy loading at 60 °F: 9.1 ft and 5,400 lb to string to, 10.8 ft and 4,550 lb in the table.
+ */
+export const NOT_FOR_STRINGING = 'Don\u2019t string new conductor to this table. It shows final sag, which the conductor has after it has carried the design load. New conductor is strung to initial sag, which is smaller. Take that from the maker\u2019s table or a SAG10 run.';
 
 /** Density of ice for radial-ice loading (lb/ft³), per NESC. */
 export const ICE_DENSITY_LBFT3 = 57;
@@ -230,19 +238,19 @@ export function changeOfStateTension(cond, S, H1, w1, t1, w2, t2) {
 }
 
 // ---------------------------------------------------------------------------
-// Stringing table
+// The bare conductor after the design load
 // ---------------------------------------------------------------------------
 
 /**
- * Generate a bare-conductor stringing table across a temperature range,
- * starting from a known design (limiting) condition.
+ * The bare conductor across a temperature range, after it has carried a known
+ * design (limiting) condition: final sag, not the sag to string to.
  *
  * @param {Object} conductor - Library entry (weight, area, e, alpha, ...).
  * @param {number} S - Ruling span (ft).
  * @param {number} designH - Horizontal tension at the design condition (lb).
  * @param {number} designW - Unit load at the design condition (lb/ft).
  * @param {number} designTemp - Temperature of the design condition (°F).
- * @param {number[]} temps - Stringing temperatures (°F), bare conductor.
+ * @param {number[]} temps - Conductor temperatures (°F), no ice or wind.
  * @returns {Array<{tempF:number, tensionLb:number, sagFt:number, supportTensionLb:number}>}
  */
 export function stringingTable(conductor, S, designH, designW, designTemp, temps) {
@@ -261,9 +269,9 @@ export function stringingTable(conductor, S, designH, designW, designTemp, temps
 
 function rangeTemps(min, max, step) {
   const out = [];
-  if (!Number.isFinite(min) || !Number.isFinite(max)) throw new Error('Stringing temperature range must be numeric.');
+  if (!Number.isFinite(min) || !Number.isFinite(max)) throw new Error('The temperature range of the table must be numeric.');
   const s = step > 0 ? step : 10;
-  if ((max - min) / s > 500) throw new Error('The stringing table would have more than 500 rows. Enter a larger step.');
+  if ((max - min) / s > 500) throw new Error('The table of the bare conductor would have more than 500 rows. Enter a larger step.');
   for (let t = min; t <= max + 1e-9; t += s) out.push(Math.round(t * 100) / 100);
   if (out.length === 0) out.push(min);
   return out;
@@ -282,8 +290,8 @@ function rangeTemps(min, max, step) {
  * @param {number} [config.rulingSpan] - Ruling span (ft) if spans not given.
  * @param {string} [config.district='heavy'] - NESC district key.
  * @param {number} [config.designTensionPct=50] - Maximum tension (at the support) as % of UTS at the loaded design condition; NESC limit is 60%.
- * @param {{min:number,max:number,step:number}} [config.stringingTemps] - Bare-conductor stringing range (°F).
- * @param {number|null} [config.maxOperatingTempF] - Highest conductor temperature in service (°F). It decides the hot sag; without it the hottest stringing temperature stands in.
+ * @param {{min:number,max:number,step:number}} [config.stringingTemps] - Temperature range of the bare-conductor table (°F).
+ * @param {number|null} [config.maxOperatingTempF] - Highest conductor temperature in service (°F). It decides the hot sag; without it the hottest temperature of the table stands in.
  * @param {number|null} [config.attachmentHeightFt] - Height of the attachments above ground (ft).
  * @param {number|null} [config.requiredClearanceFt] - Clearance the line must keep to ground (ft).
  * @returns {SagTensionResult}
@@ -343,7 +351,7 @@ export function runSagTension(config = {}) {
     };
   });
 
-  // Bare-conductor stringing table.
+  // The bare conductor after the design load.
   const st = config.stringingTemps || { min: 0, max: 120, step: 20 };
   const temps = rangeTemps(st.min, st.max, st.step);
   const table = stringingTable(conductor, RS, designH, load.wResultant, district.tempF, temps);

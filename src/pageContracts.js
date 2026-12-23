@@ -940,12 +940,12 @@ export const PAGE_CONTRACTS_BY_HREF = {
   }),
   'sagtension.html': contract({
     workflowStep: 'studies',
-    standaloneInputs: ['Conductor selection, span lengths, NESC loading district, design tension % UTS, and stringing temperature range.'],
+    standaloneInputs: ['Conductor selection, span lengths, NESC loading district, design tension % UTS, and the temperature range of the bare-conductor table.'],
     projectInputs: [designBasis, approvals],
     outputs: [
-      output('studyResults.sagTension', 'study-result', 'Saved ruling span, design sag-tension, loading cases, and stringing table.', ['projectreport.html']),
+      output('studyResults.sagTension', 'study-result', 'Saved ruling span, design sag-tension, loading cases, and the bare conductor after the design load.', ['projectreport.html']),
       studyApprovalOutput,
-      exportOnly('Sag-tension loading cases and stringing-table CSV exports.', ['projectreport.html'])
+      exportOnly('Sag-tension loading cases and bare-conductor table CSV exports.', ['projectreport.html'])
     ],
     readiness: ready('Ready when a conductor and at least one span are entered.', ['No conductor selected or no valid span lengths.']),
     downstream: ['projectreport.html']

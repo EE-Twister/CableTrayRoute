@@ -41,8 +41,8 @@ export function describeSagTension(result) {
     ],
     meaning: [
       known(clearance) ? '' : 'Enter the height of the attachments and the clearance you need to check the line against the ground.',
-      known(inputs.maxOperatingTempF) ? 'Hold the largest sag against the ground, not the sag under ice.' : 'The hot sag is for the highest installation temperature. In service the conductor can get hotter and sag more, so enter its highest temperature.',
+      known(inputs.maxOperatingTempF) ? 'Hold the largest sag against the ground, not the sag under ice.' : 'The hot sag is for the highest temperature of the table. In service the conductor can get hotter and sag more, so enter its highest temperature.',
     ].filter(Boolean).join(' '),
-    next: [{ label: 'Export the stringing table', action: 'export' }],
+    next: [{ label: 'Export the tables', action: 'export' }],
   };
 }

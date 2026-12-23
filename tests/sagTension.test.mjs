@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   ICE_DENSITY_LBFT3,
   NESC_DISTRICTS,
@@ -16,6 +17,7 @@ import {
   changeOfStateTension,
   stringingTable,
   runSagTension,
+  NOT_FOR_STRINGING,
 } from '../analysis/sagTension.mjs';
 
 const approx = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg} (got ${a}, expected ${b} ±${tol})`);
@@ -268,3 +270,20 @@ console.log('sagTension.test.mjs — all assertions passed');
   approx(byName('Hawk').area, 0.4354, 0.001, 'Hawk area');
   assert.deepEqual([byName('Cosmos').uts, byName('Cosmos').diameter], [8360, 0.792]);
 }
+
+// The bare-conductor table is final sag, so it must not be offered as a stringing table. Drake on a 600 ft ruling
+// span, NESC heavy, 10,153 lb under load. Published at 60 °F: strung to 9 ft 1 in and 5,397 lb (initial), final
+// 10.44 ft and 4,725 lb (tables 14.6 and 14.7 of https://www.academia.edu/40229202/Sag_and_Tension_of_Conductor).
+// New conductor is strung to initial sag: https://www.usbr.gov/tsc/techreferences/mands//mands-pdfs/TrnsLine.pdf
+(function testTableIsNotForStringing() {
+  const load = districtLoad(DRAKE, NESC_DISTRICTS.heavy).wResultant; // 2.509 lb/ft
+  const [row] = stringingTable(DRAKE, 600, 10153, load, 0, [60]);
+  assert.ok(Math.abs(row.sagFt - 10.44) / 10.44 < 0.05, `near the published final sag, ${row.sagFt}`);
+  assert.ok(row.sagFt > 9.083 * 1.15, 'far from the published stringing sag');
+  assert.match(NOT_FOR_STRINGING, /^Don\u2019t string new conductor to this table\. .*initial sag.*maker\u2019s table or a SAG10 run\.$/);
+  const root = new URL('../', import.meta.url);
+  for (const file of ['sagtension.html', 'sagtension.js', 'help.html', 'docs/sag-tension.md', 'src/components/pageHelpContent.mjs', 'analysis/answers/sagTensionAnswer.mjs']) {
+    const text = readFileSync(new URL(file, root), 'utf8');
+    assert.ok(!( /a stringing table for|, for the (line|installation) crew|Export the stringing|contractor stringing|Stringing Table \(bare conductor\)/i).test(text), file);
+  }
+})();

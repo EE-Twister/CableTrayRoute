@@ -1,4 +1,4 @@
-import { runSagTension, CONDUCTOR_LIBRARY } from './analysis/sagTension.mjs';
+import { runSagTension, CONDUCTOR_LIBRARY, NOT_FOR_STRINGING } from './analysis/sagTension.mjs';
 import { describeStudyAnswer } from './analysis/studyAnswers.mjs';
 import './analysis/answers/structural.mjs';
 import { getStudies, getStudyAssessments, captureStudyRunContext } from './dataStore.mjs';
@@ -40,7 +40,7 @@ document.addEventListener('DOMContentLoaded', () => {
     limitations: [
       'Screening-level: no inclined spans, galloping, or aeolian-vibration limits',
       'Single conductor type per run; verify against the manufacturer sag-tension chart',
-      'Stringing table is for the bare (unloaded) conductor',
+      'The table of the bare conductor is final sag, after the design load. It is not a stringing table: new conductor is strung to initial sag',
     ],
   });
 
@@ -90,8 +90,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const spans = readSpans(field('spans').value);
       if (spans.length === 0) throw Object.assign(new Error('Enter one or more spans, separated by commas.'), { field: 'spans' });
       const [coldest, hottest] = [optionalNumber('temp-min'), optionalNumber('temp-max')];
-      if (coldest === null) throw Object.assign(new Error('Enter the lowest temperature of the stringing table.'), { field: 'temp-min' });
-      if (hottest === null || hottest < coldest) throw Object.assign(new Error('Enter the highest temperature of the stringing table. It can’t be below the lowest one.'), { field: 'temp-max' });
+      if (coldest === null) throw Object.assign(new Error('Enter the lowest temperature of the table.'), { field: 'temp-min' });
+      if (hottest === null || hottest < coldest) throw Object.assign(new Error('Enter the highest temperature of the table. It can’t be below the lowest one.'), { field: 'temp-max' });
       const config = {
         conductor: conductorOf({ index: conductorSel.value, custom }),
         spans,
@@ -137,7 +137,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   exportBtn.addEventListener('click', () => {
     const s = getStudies().sagTension;
-    if (s) saveTextFile('sag-tension-stringing.csv', resultToCsv(s));
+    if (s) saveTextFile('sag-tension.csv', resultToCsv(s));
   });
 
   function restoreForm(inputs) {
@@ -231,9 +231,10 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
 
         <div class="result-group">
-          <h3>Stringing Table (bare conductor)</h3>
+          <h3>Sag and tension after the design load</h3>
+          <p class="result-warn">${NOT_FOR_STRINGING}</p>
           <div class="table-scroll">
-            <table class="data-table" aria-label="Stringing table">
+            <table class="data-table" aria-label="Sag and tension after the design load">
               <thead><tr><th data-base-unit="degF">Temp (°F)</th><th data-base-unit="lbf&gt;kN">Horiz. tension (lb)</th><th data-base-unit="lbf&gt;kN">Support tension (lb)</th><th data-base-unit="ft">Sag (ft)</th></tr></thead>
               <tbody>${stringRows}</tbody>
             </table>
@@ -265,7 +266,8 @@ document.addEventListener('DOMContentLoaded', () => {
     lines.push('District,TempF,UnitLoad_lbft,Tension_lb,Pct_UTS,Sag_ft');
     r.loadingCases.forEach(c => lines.push(
       [c.label, c.tempF, c.unitLoad.toFixed(3), c.tensionLb.toFixed(0), c.tensionPctUts.toFixed(1), c.sagFt.toFixed(2)].join(',')));
-    lines.push('# --- Stringing Table (bare) ---');
+    lines.push('# --- Sag and tension after the design load (bare conductor) ---');
+    lines.push(`# ${NOT_FOR_STRINGING.replaceAll("\u2019", "'")}`);
     lines.push('TempF,HorizTension_lb,SupportTension_lb,Sag_ft');
     r.stringingTable.forEach(t => lines.push(
       [t.tempF, t.tensionLb.toFixed(0), t.supportTensionLb.toFixed(0), t.sagFt.toFixed(2)].join(',')));
