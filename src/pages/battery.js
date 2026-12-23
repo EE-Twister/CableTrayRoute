@@ -16,7 +16,7 @@ import {
   renderProjectInputPanel,
   renderStudyStaleBanner,
 } from '../components/projectInputBinding.js';
-import { clearFieldMessages, showFieldMessage, showInputError } from '../components/fieldMessage.js';
+import { clearFieldMessages, showFieldMessage, showFieldMessages, showInputError } from '../components/fieldMessage.js';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
 import { siteFieldsFor } from '../siteFieldMap.mjs';
 import { mountChart } from '../components/chartKit.mjs';
@@ -34,6 +34,18 @@ const CELL_VOLTAGE_DEFAULTS = {
   'lithium-ion': 3.2,
   'nickel-cadmium': 1.2,
 };
+
+/** Racks may stand against a wall, so these two can be 0. */
+const WALL_FIELDS = ['rack-rear-clearance-ft', 'rack-side-clearance-ft'];
+
+/** The rack fields without a usable number, with what to enter. @returns {Array<[Element, string]>} */
+function wrongRackFields(form) {
+  return [...form.querySelectorAll('input[type="number"][id^="rack-"]')].flatMap(field => {
+    const value = field.value.trim() ? Number(field.value) : NaN;
+    if (WALL_FIELDS.includes(field.id)) return value >= 0 ? [] : [[field, 'Enter a distance, 0 or more.']];
+    return value > 0 ? [] : [[field, 'Enter a number above 0.']];
+  });
+}
 
 const STRING_COLORS = [
   '#2563eb',
@@ -263,6 +275,9 @@ document.addEventListener('DOMContentLoaded', () => {
       return null;
     }
 
+    // The answer names what the racks hold, so a blank here must not be drawn with a number that nobody typed.
+    if (showFieldMessages(wrongRackFields(form))) return null;
+
     let manufacturerInputs = {};
     if (sizingMethod === 'manufacturer-duty-cycle') {
       try {
@@ -371,7 +386,8 @@ document.addEventListener('DOMContentLoaded', () => {
     setValue('rack-terminal-side', rack.terminalSide);
     const stringProtection = document.getElementById('rack-string-protection');
     if (stringProtection && rack.includeStringProtection != null) stringProtection.checked = rack.includeStringProtection;
-    cellVoltageEdited = rack.nominalCellVoltageV != null;
+    // The usual voltage of the saved chemistry follows a new chemistry. Another one was typed.
+    cellVoltageEdited = rack.nominalCellVoltageV != null && Number(rack.nominalCellVoltageV) !== CELL_VOLTAGE_DEFAULTS[savedResult.chemistry];
   }
 
   function readRackLayoutInputs(get, getFloat) {
@@ -509,7 +525,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="result-badge ${tempClass}" role="status">
             ${r.ambientTempC} &deg;C ambient &rarr; K<sub>temp</sub> = ${r.kTempFactor}
             ${r.kTempFactor < 1.0
-              ? ` (capacity de-rated by ${Math.round((1 / r.kTempFactor - 1) * 100)}%)`
+              ? ` (the battery gives ${Math.round((1 - r.kTempFactor) * 100)}% less, so ${Math.round((1 / r.kTempFactor - 1) * 100)}% more is needed)`
               : ' (no de-rating at 25 &deg;C)'}
           </div>
 
