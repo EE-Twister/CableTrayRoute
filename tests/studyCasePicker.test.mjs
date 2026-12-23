@@ -97,7 +97,8 @@ const STEPS = {
     await activateCase(caseSetForStudy('generatorSizing'), other.id);
     await page.wait(50);
     out.picker = text(picker());
-    out.inert = page.byId('gen-sizing-form').closest('[inert]') !== null || page.byId('gen-sizing-form').parentNode.inert === true || page.byId('gen-sizing-form').inert === true;
+    out.inert = false;
+    for (let node = page.byId('gen-sizing-form'); node; node = node.parentNode) if (node.inert === true) out.inert = true;
     const before = JSON.stringify(store.getStudies());
     try { store.saveStudyResult('generatorSizing', { selectedSizeKw: 1 }); out.saved = true; } catch (error) { out.refused = error.message; }
     out.same = JSON.stringify(store.getStudies()) === before;
@@ -167,6 +168,7 @@ async function inChild(step, storage) {
 const [, self, step] = process.argv;
 if (STEPS[step]) {
   let payload = '';
+  process.stdin.setEncoding('utf8');
   for await (const chunk of process.stdin) payload += chunk;
   const out = await inChild(step, payload ? JSON.parse(payload) : null).catch(error => ({ failed: error.stack }));
   process.stdout.write(JSON.stringify(out), () => process.exit(0));

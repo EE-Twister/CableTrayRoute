@@ -119,9 +119,9 @@ else {
       const list = report.sections.find(section => section.id === 'rpt-studyCases');
       assert.equal(list.heading, 'Study Results by Case');
       assert.ok(list.text.indexOf('Tie closed') < list.text.indexOf('Normal feed'), 'the active case first');
-      assert.match(list.text, /Generator Sizing ?Case 1 ?Yes/, 'also a study without a section of its own');
-      assert.match(list.text, /Tie closed ?Yes ?Load margin 35%/);
-      assert.match(list.text, /Normal feed <1> ?Load margin 40%/);
+      assert.match(list.text, /Generator Sizing, Case 1\. active case/, 'also a study without a section of its own');
+      assert.match(list.text, /Tie closed\. active case.*?Load margin 35%/s);
+      assert.match(list.text, /Normal feed <1>.*?Load margin 40%/s);
     });
 
     it('have a workbook sheet of their own', () => {
@@ -146,7 +146,7 @@ else {
       const report = await open('projectreport', { released: true });
       assert.deepEqual(report.problems, []);
       const list = report.sections.find(section => section.id === 'rpt-studyCases').text;
-      assert.match(list, /Voltage Stability ?Tie closed ?Yes/);
+      assert.match(list, /Voltage Stability, Tie closed\. active case/);
       assert.doesNotMatch(list, /Renamed later/);
     });
 

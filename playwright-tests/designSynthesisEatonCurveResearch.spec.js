@@ -42,7 +42,7 @@ test('constant-current source research is visible, exported and retained with sa
 
   await page.locator('#synthesis-apply').click();
   await expect(page.getByRole('heading', { name: 'Create New Project' })).toBeVisible();
-  await page.locator('input[id^="project-name-"]').fill('Constant Current Research');
+  await page.locator('input[name="projectName"]').fill('Constant Current Research');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Choose a Project Template' })).toBeVisible();
   await page.locator('[data-template-id="blank"]').click();

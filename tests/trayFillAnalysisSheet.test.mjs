@@ -4,7 +4,6 @@
  * packing density labelled as not an NEC limit.
  */
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import * as XLSX from 'xlsx';
 import { evaluateTrayFill } from '../analysis/trayFill.mjs';
 import {
@@ -78,7 +77,7 @@ describe('Tray Fill analysis sheet', () => {
 
   it('writes clause, utilization, status, governing compartment and limits per compartment', () => {
     const rows = buildTrayFillAnalysisRows(baseInput);
-    assert.deepEqual(rows.find(row => row[0] === 'Overall Article 392 status'), ['Overall Article 392 status', 'Selected-rule pass']);
+    assert.deepEqual(rows.find(row => row[0] === 'Overall Article 392 status'), ['Overall Article 392 status', 'Passes the rule used']);
     assert.deepEqual(rows.find(row => row[0] === 'Governing compartment'), ['Governing compartment', 'Power']);
     const power = dataRow(rows, 'Power');
     assert.equal(power['NEC 2023 clause'], '392.22(A)(1)(b)');
@@ -86,7 +85,7 @@ describe('Tray Fill analysis sheet', () => {
     assert.equal(power['Used cable area (in²)'], 1.571);
     assert.equal(power['Allowable cable area (in²)'], 14);
     assert.equal(power['Utilization of selected allowance (%)'], 11.2);
-    assert.equal(power.Status, 'Selected-rule pass');
+    assert.equal(power.Status, 'Passes the rule used');
     assert.equal(power.Governing, 'Yes');
     assert.match(power['Result note'], /11\.2% of the selected 392\.22\(A\)\(1\)\(b\) allowance/);
     const control = dataRow(rows, 'Compartment 2');
@@ -110,10 +109,10 @@ describe('Tray Fill analysis sheet', () => {
   it('marks an exceeding compartment as governing and the tray as an exceedance', () => {
     const crowded = Array.from({ length: 20 }, (_, index) => cable({ tag: `P-${index + 1}`, zone: 2 }));
     const rows = buildTrayFillAnalysisRows({ ...baseInput, cables: [...baseInput.cables.slice(0, 2), ...crowded] });
-    assert.equal(rows.find(row => row[0] === 'Overall Article 392 status')[1], 'Selected-rule exceedance');
+    assert.equal(rows.find(row => row[0] === 'Overall Article 392 status')[1], 'Over the rule used');
     assert.equal(rows.find(row => row[0] === 'Governing compartment')[1], 'Compartment 2');
     const over = dataRow(rows, 'Compartment 2');
-    assert.equal(over.Status, 'Selected-rule exceedance');
+    assert.equal(over.Status, 'Over the rule used');
     assert.ok(over['Utilization of selected allowance (%)'] > 100);
     assert.equal(over.Governing, 'Yes');
   });
@@ -156,16 +155,18 @@ describe('Tray Fill analysis sheet', () => {
   });
 });
 
-const pageSource = await readFile(new URL('../src/pages/cabletrayfill.js', import.meta.url), 'utf8');
-describe('Tray Fill Export Excel wiring', () => {
-  const start = pageSource.indexOf('function exportCableXlsx(');
-  const body = pageSource.slice(start, pageSource.indexOf('function importCableXlsx(', start));
-  it('builds evaluator cables like Draw Tray and appends the analysis after the import sheets', () => {
-    assert.match(body, /cable_size:selSize\?selSize\.value:''/);
-    assert.match(body, /parallelCount:Math\.max\(1,parseInt\(row\.dataset\.parallelCount\)\|\|1\)/);
-    const cablesAt = body.indexOf("'Cables')");
-    const compartmentsAt = body.indexOf("'Compartments')");
-    const analysisAt = body.indexOf('TRAY_FILL_ANALYSIS_SHEET)');
-    assert.ok(cablesAt > 0 && cablesAt < compartmentsAt && compartmentsAt < analysisAt);
+globalThis.window ??= globalThis; // tableUtils.mjs, which the table of cables uses, belongs to a page
+const { exportTrayWorkbook } = await import('../src/tray-fill/workbook.mjs');
+describe('Tray Fill Export Excel', () => {
+  it('writes the sheets an import reads first, then the check with each set of a cable counted', () => {
+    const appended = [];
+    const fake = { utils: { book_new: () => ({}), aoa_to_sheet: rows => rows, book_append_sheet: (_book, rows, name) => appended.push([name, rows]) }, writeFile() {} };
+    // Rows as they stand in the table: everything is text.
+    const typed = { tag: 'P-1', cableType: 'Power', count: '3', size: '#2 AWG', rating: '600', voltage: '480', od: '1', weight: '1', zone: '1', circuitGroup: '', parallelCount: '2' };
+    exportTrayWorkbook(fake, { ...baseInput, cables: [typed] });
+    assert.deepEqual(appended.map(([name]) => name), ['Cables', 'Compartments', TRAY_FILL_ANALYSIS_SHEET]);
+    assert.equal(appended[0][1][1][3], '#2 AWG');
+    // Two sets of 1 in: 2 x 0.7854 in² = 1.571 in²
+    assert.ok(Math.abs(dataRow(appended[2][1], 'Power')['Used cable area (in²)'] - 2 * Math.PI / 4) < 0.01);
   });
 });

@@ -180,7 +180,7 @@ function render() {
   const addText = isCondition() ? 'Add operating condition' : 'New case';
   if (single) {
     bar.append(element('p', 'study-cases__title', isCondition() ? 'One operating condition' : active.name));
-    if (!isCondition()) bar.append(element('span', 'study-case__result', 'Keep options side by side, such as GEN-1 and GEN-2.'));
+    if (!isCondition()) bar.append(element('span', 'study-case__result', 'Keep two options side by side and compare them.'));
     bar.append(button(addText, () => askForCase()));
     content.replaceChildren(bar);
   } else {

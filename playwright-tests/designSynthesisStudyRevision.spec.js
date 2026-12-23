@@ -27,7 +27,7 @@ test.describe('Design synthesis load-flow revision', () => {
 
   async function createNamedProject(page, name) {
     await expect(page.getByRole('heading', { name: 'Create New Project' })).toBeVisible({ timeout: 10000 });
-    await page.locator('input[id^="project-name-"]').fill(name);
+    await page.locator('input[name="projectName"]').fill(name);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Choose a Project Template' })).toBeVisible({ timeout: 10000 });
     await page.locator('[data-template-id="blank"]').click();

@@ -56,6 +56,18 @@ beforeEach(async () => {
 });
 
 describe('work typed with no project open', () => {
+  it('counts a bank drawn on the Ductbank page, so that opening a project puts it aside', async () => {
+    await tab(({ store }) => { store.setCables([]); store.setItem('ductbankSession', { ductbankDepth: '36', conduits: [], cables: [] }); });
+    assert.equal(await tab(({ store }) => store.scratch.describe()), null, 'the settings of an empty bank are no work');
+    await tab(({ store }) => store.setItem('ductbankSession', { ductbankDepth: '36', conduits: [{ conduit_id: 'C1' }], cables: [{ tag: 'CBL1' }] }));
+    assert.equal(await tab(({ store }) => store.scratch.describe().text), '1 ductbank section');
+    await tab(({ store }) => store.loadProject('P'));
+    assert.equal(await tab(({ store }) => store.getItem('ductbankSession', null)), null, 'it is not mixed into the project');
+    assert.deepEqual(await kept(tab), ['1 ductbank section']);
+    await tab(({ store }) => { store.closeProject(); store.scratch.bringBack(); });
+    assert.equal(await tab(({ store }) => store.getItem('ductbankSession').cables[0].tag), 'CBL1');
+  });
+
   it('is kept across a reload and in a new tab, in no saved project', async () => {
     const next = await browser.openTab();
     assert.deepEqual([await nameOf(next), await tags(next)], ['', ['S-1']]);
@@ -163,6 +175,21 @@ describe('opening a project', () => {
     assert.deepEqual(imported, { refused: false, after: ['', ['S-1'], 0], ok: true });
     assert.deepEqual([await nameOf(tab), await tags(tab), await kept(tab)], ['Q file', ['Q-1'], ['1 cable']]);
     await back();
+  });
+
+  it('keeps a form or a ductbank typed on its own page too', async () => {
+    for (const [key, value] of [['cathodicProtectionDraft', { values: { 'soil-resistivity': '33' } }], ['ductbankSession', { hSpacing: '3', conduits: [{ conduit_id: 'C1' }], cables: [] }]]) {
+      await tab(({ storage }) => storage.clearWorkingCopy());
+      await tab(({ store }, [name, stored]) => store.setItem(name, stored), [key, value]);
+      assert.equal(await tab(({ store }) => store.loadProject('P')), true);
+      assert.equal(await tab(({ store }, name) => store.getItem(name, null), key), null, 'not mixed into the project');
+      assert.equal(await tab(({ store }) => store.closeProject()), true);
+      assert.deepEqual(await tab(({ store }, name) => store.getItem(name, null), key), value);
+    }
+    // The page's own spacings are no work.
+    await tab(({ storage }) => storage.clearWorkingCopy());
+    await tab(({ store }) => store.setItem('ductbankSession', { hSpacing: '3', conduits: [], cables: [] }));
+    assert.equal(await tab(({ store }) => store.scratch.describe()), null);
   });
 
   it('that cannot be opened leaves it where it was', async () => {

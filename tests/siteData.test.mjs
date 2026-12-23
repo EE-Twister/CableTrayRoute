@@ -110,7 +110,9 @@ check('adapters get only entered site values', () => {
   assert.deepEqual(meta, { name: 'P', minAmbientTempC: 0, altitudeFt: 5000 });
   const normalized = normalizeProjectMeta(meta);
   assert.deepEqual([normalized.minAmbientTempC, normalized.maxAmbientTempC, normalized.altitudeFt], [0, null, 5000]);
-  assert.equal(buildBatteryProjectInputs({ projectMeta: meta }).inputs.ambientTempC, 0);
+  // The site's lowest temperature is outdoor air. A battery room has its own.
+  assert.equal(buildBatteryProjectInputs({ projectMeta: meta }).inputs.ambientTempC, null);
+  assert.equal(buildBatteryProjectInputs({ projectMeta: { ...meta, batteryAmbientTempC: 18 } }).inputs.ambientTempC, 18);
   assert.equal(buildGeneratorProjectInputs({ projectMeta: meta }).inputs.ambientC, null);
 });
 

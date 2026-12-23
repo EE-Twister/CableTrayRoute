@@ -1,5 +1,6 @@
 import { clearingFor } from './cableFaultEnds.mjs';
 import { fingerprintStudySource } from './studyResultReadiness.mjs';
+import { DEFAULT_SYSTEM_FREQUENCY_HZ, drawnFrequencyHz } from './systemFrequency.mjs';
 
 function finite(...values) {
   for (const value of values) {
@@ -70,9 +71,12 @@ export function buildTransientStabilityProjectInputs(oneLine = {}, studies = {},
     shortCircuit.summary?.clearingTimeSeconds,
     shortCircuit.inputs?.clearingTimeSeconds
   );
+  // The site data first, as in the fault studies; then this machine, then the rest of the drawing.
+  const siteFrequencyHz = finite(options.siteFrequencyHz) || null;
+  const frequencyHz = siteFrequencyHz ?? (finite(props.frequency_hz, props.frequency) || null) ?? drawnFrequencyHz(components);
   const inputs = {
     H: finite(props.h_constant_s, props.inertia_constant_s, props.inertia),
-    f: finite(props.frequency_hz, props.frequency, 60) || 60,
+    f: frequencyHz ?? DEFAULT_SYSTEM_FREQUENCY_HZ,
     Pm: pm,
     Pmax_pre: null,
     Pmax_fault: null,
@@ -95,6 +99,8 @@ export function buildTransientStabilityProjectInputs(oneLine = {}, studies = {},
 
   return {
     inputs,
+    /** Where the frequency is entered, or '' when the project has none and `inputs.f` is the usual 60 Hz. */
+    frequencySource: siteFrequencyHz ? 'Site data' : frequencyHz ? 'One-Line' : '',
     ready: false,
     warnings,
     sourceFingerprint: fingerprintStudySource({ oneLine, studies: sourceStudies }),

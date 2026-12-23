@@ -180,7 +180,7 @@ export function estimateDissimilarMetalsRisk(input) {
   const temperatureFactor = getTemperatureFactor(normalizedInput.temperatureC);
   const coatingFactor = getIsolationFactor(normalizedInput.isolationQuality);
 
-  const rawRate = Math.max(0, (drivingPotentialV - 0.05))
+  const rawRate = Math.max(0, round(drivingPotentialV - 0.05, 6)) // rounded: 0.75 - 0.70 - 0.05 leaves 1e-17 V, a life of 10^16 years
     * environment.conductivityFactor
     * environment.chlorideFactor
     * environment.moistureFactor

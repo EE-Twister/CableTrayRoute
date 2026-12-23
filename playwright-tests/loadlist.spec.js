@@ -58,7 +58,7 @@ test.describe('loadlist experience', () => {
     await expect.poll(async () => allAligned(await offsets())).toBe(true);
     // The pinned heading is the one on top at its own place.
     const onTop = await page.locator('#load-table th[data-column="description"]').evaluate(th => {
-      th.scrollIntoView({ block: 'center', inline: 'nearest' });
+      th.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
       const { left, top, width, height } = th.getBoundingClientRect();
       return document.elementFromPoint(left + width / 2, top + height / 2)?.closest('th')?.dataset.column;
     });

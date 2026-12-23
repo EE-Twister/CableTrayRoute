@@ -49,14 +49,15 @@ export function renderConnections({
   onStartWaypointDrag,
   isBusComponent,
   connectionLabelPosition,
-  getTransformerPortRole,
   dataStateOverlayMode,
   formatOverlayMetric,
-  getStudyProvenance,
-  resolveConnectionLabelPosition, dropLimitPct = 3
+  getStudyProvenance, dropLimitPct = 3
 }) {
   const inboundCounts = countInboundConnections(components);
   const junctions = new Map();
+  /** Names to place once the drawing can be measured, and every line drawn. */
+  const labelPlacements = [];
+  const lines = [];
   let lengthsChanged = false;
 
   components.forEach(source => {
@@ -65,6 +66,7 @@ export function renderConnections({
       if (!target || isHiddenByLayer(source) || isHiddenByLayer(target)) return;
       const points = routeConnection(source, target, connection);
       points.forEach(point => includePoint(point.x, point.y));
+      lines.push(points);
       const length = calculateConnectionLength(points);
       if (Math.abs((connection.length || 0) - length) > 0.5) lengthsChanged = true;
       connection.length = length;
@@ -168,13 +170,6 @@ export function renderConnections({
 
       const label = documentRef.createElementNS(svgNS, 'text');
       const labelPosition = connectionLabelPosition(points);
-      const transformerOutputRole = source.type === 'transformer'
-        ? getTransformerPortRole(source, connection.sourcePort)
-        : null;
-      if (transformerOutputRole === 'secondary' || transformerOutputRole === 'tertiary') {
-        labelPosition.x -= 75;
-        labelPosition.textAnchor = 'end';
-      }
       label.setAttribute('dominant-baseline', 'middle');
       label.setAttribute('fill', stroke);
       let labelText = [cable?.tag || cable?.cable_type || '', getProtectionLabel?.(source, target, connection)].filter(Boolean).join(' ');
@@ -202,10 +197,10 @@ export function renderConnections({
         if (overlays.length) labelText += ` ${overlays.join(' / ')}`;
       }
       label.textContent = labelText;
-      const resolvedPosition = resolveConnectionLabelPosition(labelPosition, labelText);
-      label.setAttribute('x', resolvedPosition.x);
-      label.setAttribute('y', resolvedPosition.y);
-      label.setAttribute('text-anchor', resolvedPosition.textAnchor);
+      label.setAttribute('x', labelPosition.x);
+      label.setAttribute('y', labelPosition.y);
+      label.setAttribute('text-anchor', labelPosition.textAnchor);
+      if (labelText) labelPlacements.push({ label, points });
       label.classList.add('conn-label');
       if (connection.cable?.provisional || connection.reviewStatus === 'assumed') label.classList.add('conn-label-assumed');
       if (filtered) label.classList.add('diagram-filter-dimmed');
@@ -230,5 +225,5 @@ export function renderConnections({
     });
   });
 
-  return { junctions, lengthsChanged };
+  return { junctions, labelPlacements, lines, lengthsChanged };
 }

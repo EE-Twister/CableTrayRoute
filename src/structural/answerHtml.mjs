@@ -15,3 +15,17 @@ export const studyAnswerHtml = (studyKey, result) => answerStripHtml(describeStu
  * @param {string} title @param {any[]} rows @param {{ ariaLabel?: string, max?: number }} [options]
  */
 export const trayBarsHtml = (title, rows, { ariaLabel = title, max } = {}) => (rows.length ? `<section class="tray-bars"><h3>${title}</h3>${barChartHtml(rows, { ariaLabel, max })}</section>` : '');
+
+/**
+ * Draws a result again without closing what the reader had opened: the pages draw on every key.
+ * @param {Element} host @param {string} html
+ */
+export function redraw(host, html) {
+  const title = (/** @type {Element} */ item) => item.querySelector('summary')?.textContent;
+  const open = [...host.querySelectorAll('details[open]')].map(title);
+  host.innerHTML = html;
+  host.querySelectorAll('details').forEach(item => { if (open.includes(title(item))) item.setAttribute('open', ''); });
+}
+
+/** The table behind an answer. The answer says the same in words, so it stays folded. @param {string} table */
+export const numbersHtml = table => `<details class="method-note result-numbers"><summary>The numbers</summary>${table}</details>`;

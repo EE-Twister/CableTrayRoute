@@ -59,6 +59,7 @@ async function runPage(stage, storage) {
 const [, self, stage] = process.argv;
 if (['save', 'drop', 'later'].includes(stage)) {
   let text = '';
+  process.stdin.setEncoding('utf8');
   for await (const chunk of process.stdin) text += chunk;
   try {
     fs.writeSync(1, `${JSON.stringify(await runPage(stage, text ? JSON.parse(text) : null))}\n`);
@@ -188,6 +189,64 @@ describe('Save to project', () => {
     assert.deepEqual(await tab(({ store }) => store.saveQuickCalculation()), { saved: true, conflicts: ['cableSchedule'] });
     assert.deepEqual(await resultsOf(tab), { batterySizing: 12, lighting: 7 });
     assert.deepEqual(await tab(({ store }) => store.getCables().map(cable => cable.tag)), ['C-1', 'C-OTHER'], 'a list changed in both places stays as the other tab left it');
+  });
+
+  it('names project data that was changed in it as part of the run', async () => {
+    const state = await tab(async ({ store, load }) => {
+      const words = (await load('analysis/studyChanges.mjs')).describeStudyChanges;
+      const save = value => store.saveStudyResult('windLoad', { valid: true, value }, store.captureStudyRunContext('windLoad', { inputs: {}, options: {} }));
+      save(1);
+      (await load('src/quickCalculation.mjs')).startQuickCalculation();
+      store.updateSiteData({ windSpeedMph: 115 });
+      const before = words(store.getStudyAssessment('windLoad')).items;
+      save(2);
+      const during = store.getStudyAssessment('windLoad').freshness;
+      store.saveQuickCalculation();
+      return { before, during, after: words(store.getStudyAssessment('windLoad')).text };
+    });
+    assert.deepEqual(state, { before: ['The wind speed in the site data was blank and is now 115 mph.'], during: 'current', after: 'Up to date.' });
+  });
+
+  it('leaves the cases of a study alone, whichever tab changed them', async () => {
+    const createCase = async ({ load }, name) => {
+      const { caseSetForStudy } = await load('src/studyCases.mjs');
+      return (await load('src/studyCaseStore.mjs')).createCase(caseSetForStudy('batterySizing'), { name }).then(() => 'stored', error => error.message);
+    };
+    const list = async ({ store, load }) => ({
+      battery: (await load('src/studyCaseStore.mjs')).getStudyCaseList('batterySizing').map(entry => `${entry.name}:${entry.result?.value ?? '-'}`),
+      generator: (await load('src/studyCaseStore.mjs')).getStudyCaseList('generatorSizing').map(entry => entry.name), cases: Boolean(store.getStudyCases().sets)
+    });
+    await tab(async ({ load }) => {
+      const { caseSetForStudy, setShownCase } = await load('src/studyCases.mjs');
+      (await load('src/studyCaseStore.mjs')).describeCase(caseSetForStudy('batterySizing'), 'case-1', { name: 'A' });
+      setShownCase('batterySizing', 'case-1');
+    });
+    await calculate(tab);
+    // A case made now would be gone when the page opens again, and the result with it.
+    assert.match(await tab(createCase, 'B'), /Quick calculation is on/);
+    assert.deepEqual((await tab(list)).battery, ['A:12']);
+
+    // Another tab adds cases to another study. They stay when this page writes its own.
+    const other = await browser.openTab({ hash: '#P' });
+    await tab(async ({ load }) => {
+      const { caseSetForStudy } = await load('src/studyCases.mjs');
+      const cases = await load('src/studyCaseStore.mjs');
+      cases.keepActiveInputs(caseSetForStudy('batterySizing'), { fields: [{ key: '#x', value: '1' }], changedStudies: [], savedAt: '' });
+    });
+    await other(async ({ load }) => {
+      const { caseSetForStudy } = await load('src/studyCases.mjs');
+      await (await load('src/studyCaseStore.mjs')).createCase(caseSetForStudy('generatorSizing'), { name: 'GEN-2' });
+    });
+    assert.equal((await tab(({ store }) => store.saveQuickCalculation())).saved, true);
+    assert.deepEqual(await tab(list), { battery: ['A:12'], generator: ['GEN-2', 'Case 1'], cases: true });
+
+    // Another tab shows another case of this study. The result here belongs to case A and must not go into B.
+    await calculate(tab, 'batterySizing', 33);
+    assert.equal(await other(createCase, 'B'), 'stored');
+    const answer = await tab(({ store }) => store.saveQuickCalculation());
+    assert.equal(answer.saved, false);
+    assert.match(answer.reason, /active case changed/);
+    assert.deepEqual((await other(list)).battery, ['B:-', 'A:12']);
   });
 
   it('writes nothing into a project another tab opened, or a full browser, and keeps it on the page', async () => {

@@ -1,8 +1,7 @@
 // @ts-check
-/** What the Design Rule Checker says first: the answer, the fill of every raceway, the row where a fix is made, and currents that the project already holds. */
+/** What the Design Rule Checker says first: the answer, the fill of every raceway, and the row where a fix is made. */
 import { buildAnswer, countOf, withUnit } from '../../analysis/answerModel.mjs';
 import { buildConduitCableMap, evaluateConduitFill, recordId } from '../../analysis/conduitFill.mjs';
-import { resolveCableStudyInputs } from '../../analysis/voltageDropStudy.mjs';
 import { highlightQuery } from '../components/crossHighlight.mjs';
 import { barChartHtml, escapeText } from '../components/resultViz.mjs';
 import { trayUtilizationRows } from '../components/scheduleSummary.mjs';
@@ -89,15 +88,4 @@ export function racewayFillHtml(project) {
   const rows = racewayFillRows(project);
   if (!rows.length) return '';
   return `<h3 class="study-chart__title">Fill of each raceway</h3><p class="field-hint">Each bar is a share of what the code allows for that raceway. The upright line is the limit.</p>${barChartHtml(rows, /** @type {any} */ ({ max: 100, ariaLabel: 'Fill of each raceway against its limit' }))}`;
-}
-
-/**
- * Cables that DRC-03 couldn't check for want of a current that the Load List or a current Load Flow holds.
- * @param {any[]} coverage @param {any[]} cables @param {any[]} loads @param {any} loadFlow
- */
-export function currentsOnFile(coverage, cables, loads, loadFlow) {
-  const wanted = new Set((coverage.find(rule => rule.ruleId === 'DRC-03')?.missed || []).filter(({ reason }) => /no load current/.test(reason)).map(({ item }) => key(String(item).split(' @ ')[0])));
-  if (!wanted.size) return [];
-  return resolveCableStudyInputs(cables, loads, loadFlow).filter(cable => wanted.has(key(cable.tag ?? cable.name)) && Number(cable.est_load) > 0)
-    .map(cable => ({ tag: String(cable.tag ?? cable.name), amps: Math.round(Number(cable.est_load) * 10) / 10, source: cable._voltageDropInputSource?.current || 'Load List' }));
 }

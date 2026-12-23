@@ -93,11 +93,17 @@ export function filterRouteResultsForProject(routeResults = [], {
   if (savedFingerprint && currentInputFingerprint && savedFingerprint !== currentInputFingerprint) return [];
   const cableTags = knownCableTags(cables);
   const nestedConduits = meaningfulRecords(ductbanks).flatMap(ductbank => meaningfulRecords(ductbank.conduits));
+  // Optimal Route calls a conduit of a ductbank by both names, such as DB-102-CND-MCC-102.
+  const inDuctbank = [
+    ...meaningfulRecords(ductbanks).flatMap(ductbank => meaningfulRecords(ductbank.conduits).map(conduit => [fieldValue(ductbank, ['tag', 'id', 'ductbank_id']), conduit])),
+    ...meaningfulRecords(conduits).map(conduit => [fieldValue(conduit, ['ductbankTag', 'ductbank_tag', 'ductbank']), conduit]),
+  ].flatMap(([ductbank, conduit]) => (ductbank ? [conduit.conduit_id, conduit.id, conduit.tag].filter(hasValue).map(id => normalizedKey(`${ductbank}-${id}`)) : []));
   const racewayIds = new Set([
     ...collectRacewayIds(trays, ['tray_id', 'trayId', 'id', 'tag']),
-    ...collectRacewayIds(conduits, ['conduit_id', 'conduitId', 'id', 'tag']),
-    ...collectRacewayIds(nestedConduits, ['conduit_id', 'conduitId', 'id', 'tag']),
+    ...collectRacewayIds(conduits, ['conduit_id', 'conduitId', 'id', 'tag', 'tray_id']),
+    ...collectRacewayIds(nestedConduits, ['conduit_id', 'conduitId', 'id', 'tag', 'tray_id']),
     ...collectRacewayIds(ductbanks, ['tag', 'id', 'ductbankTag', 'ductbank_id']),
+    ...inDuctbank,
   ]);
 
   return normalizeRouteResults(routeResults).filter(result => {

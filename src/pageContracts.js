@@ -283,7 +283,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
       output('settings.oneLineScheduleReconcilePending', 'setting', 'Legacy reconcile flag retained as false for compatibility.', ['workflowdashboard.html']),
       output('settings.liveTelemetryConfig', 'setting', 'Read-only live telemetry endpoint and component/tag mapping configuration.', ['oneline.html'])
     ],
-    readiness: ready('At least one one-line component exists and its shared project-record links are current.', ['Diagram is empty or shared-record identities remain unresolved.']),
+    readiness: ready('At least one one-line component exists and its shared project-record links are current.', ['The One-Line is empty, or some of its equipment has no matching schedule record yet.']),
     downstream: ['cableschedule.html', 'loadFlow.html', 'shortCircuit.html', 'arcFlash.html', 'tcc.html']
   }),
   'datamanager.html': contract({
@@ -407,7 +407,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'ductbankroute.html': contract({
     workflowStep: 'fillRouting',
     standaloneInputs: ['Ductbank route length and segment geometry, conduit assignments, cable selections, thermal report options, and material takeoff allowances.'],
-    projectInputs: [cables, conduits, ductbanks, ductbankPanZoom, ductbankSession, ductbankRouteData, designBasis],
+    projectInputs: [cables, loads, conduits, ductbanks, ductbankPanZoom, ductbankSession, ductbankRouteData, designBasis],
     outputs: [
       output('ductbankSchedule', 'schedule', 'Ductbank rows updated with station/profile geometry, structures, variable cover, and route takeoff metadata.', ['optimalRoute.html', 'projectreport.html']),
       output('settings.ductbankPanZoom', 'setting', 'Ductbank canvas pan and zoom state.', ['ductbankroute.html']),
@@ -512,7 +512,6 @@ export const PAGE_CONTRACTS_BY_HREF = {
     standaloneInputs: ['Rule toggles, accepted-risk notes, and manual validation runs.'],
     projectInputs: [equipment, oneLine, cables, trays, conduits, ductbanks, loads, studies, projectInput('studyResults.loadFlow', 'study-result', false, 'The current of each cable, when that study is still current.'), latestRouteResults, designBasis],
     outputs: [
-      output('cableSchedule', 'schedule', 'Load currents from the Load List or Load Flow, for cables without one, when the user presses the button.', ['cableschedule.html']),
       output('settings.drcAcceptedFindings', 'setting', 'Accepted design rule findings with engineer notes.', ['designrulechecker.html', 'projectreport.html']),
       exportOnly('Design rule checker findings and CSV reports.', ['designcoach.html', 'projectreport.html'])
     ],

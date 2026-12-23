@@ -15,6 +15,7 @@ import {
   CASE_SETS, addCase, deleteCase, editCase, hasCaseRecord, hasNamedCases, listStudyCases, readCaseSet, setActiveInputs, studyName, switchCase, writeCaseSet
 } from './studyCases.mjs';
 import { hasStudyResult } from '../analysis/studyCaseView.mjs';
+import { isQuickCalculationOn } from './quickCalculation.mjs';
 
 /** @typedef {import('./studyCases.mjs').CaseSetDefinition} CaseSetDefinition */
 /** @typedef {import('./studyCases.mjs').CaseInputs} CaseInputs */
@@ -65,10 +66,17 @@ export class CaseStoreError extends Error {}
 
 const NOT_STORED = 'This browser could not store the change, so nothing was changed. It may be out of space. Export the project, then delete projects or cases you no longer need.';
 const OTHER_PROJECT = 'Another tab opened a different project. Reload this page first.';
+const QUICK = 'Quick calculation is on, so a change to the cases would be lost. Save this calculation to the project or turn it off first.';
+
+/** The page opens again after a change, and a quick calculation is gone then. */
+function assertCasesCanChange() {
+  if (isWorkingCopyOutOfDate()) throw new CaseStoreError(OTHER_PROJECT);
+  if (isQuickCalculationOn()) throw new CaseStoreError(QUICK);
+}
 
 /** Apply a change made on this set's cases and on what the active case shows. */
 async function store(definition, change) {
-  if (isWorkingCopyOutOfDate()) throw new CaseStoreError(OTHER_PROJECT);
+  assertCasesCanChange();
   const before = getStudyCases();
   const result = change(readCaseSet(before, definition.id), live(definition));
   const transaction = captureProjectTransactionSnapshot();
@@ -96,7 +104,7 @@ export const removeCase = (definition, caseId) => store(definition, (set, state)
 
 /** Rename a case or change its note. The page need not open again. */
 export function describeCase(definition, caseId, { name, note = '' }) {
-  if (isWorkingCopyOutOfDate()) throw new CaseStoreError(OTHER_PROJECT);
+  assertCasesCanChange();
   const before = getStudyCases();
   const set = editCase(readCaseSet(before, definition.id), caseId, { name, note });
   if (!writeStudyCaseState({ studyCases: writeCaseSet(before, definition.id, set) })) throw new CaseStoreError(NOT_STORED);

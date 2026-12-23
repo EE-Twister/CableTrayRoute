@@ -138,6 +138,19 @@ export function buildThreePhaseConductors(currentA, nCables, trayWidthM, cableOd
 }
 
 /**
+ * The same cables pushed against the tray wall nearest the point, where a cable may lie in practice. They are spread
+ * evenly in buildThreePhaseConductors(), so the field there can be higher than the calculated one.
+ * @param {Array} conductors
+ * @param {number} trayWidthM
+ * @param {number} cableOdM
+ */
+export function atNearWall(conductors, trayWidthM, cableOdM) {
+  const last = Math.max(...conductors.map(conductor => conductor.x));
+  const shift = Math.max(0, trayWidthM / 2 - Math.min(cableOdM, trayWidthM) / 2 - last);
+  return conductors.map(conductor => ({ ...conductor, x: conductor.x + shift }));
+}
+
+/**
  * Evaluate field profile across a range of distances from the tray edge.
  *
  * @param {Array} conductors - Conductor array
@@ -155,6 +168,23 @@ export function fieldProfile(conductors, trayWidthM, distancesM, heightM = 0.6) 
   });
 }
 
+/** The RMS field of fieldFromConductorArray() without its 360 steps: the currents add as phasors in x and in y. */
+function rmsAt(conductors, point) {
+  let [xRe, xIm, yRe, yIm] = [0, 0, 0, 0];
+  conductors.forEach(({ x, y, currentA, phaseAngleDeg = 0 }) => {
+    const [dx, dy] = [point.x - x, point.y - y];
+    const distance = Math.hypot(dx, dy);
+    if (distance <= 1e-6) return;
+    const field = fieldFromSingleConductor(currentA, distance);
+    const angle = phaseAngleDeg * Math.PI / 180;
+    xRe += field * Math.cos(angle) * dy / distance;
+    xIm += field * Math.sin(angle) * dy / distance;
+    yRe -= field * Math.cos(angle) * dx / distance;
+    yIm -= field * Math.sin(angle) * dx / distance;
+  });
+  return Math.hypot(xRe, xIm, yRe, yIm);
+}
+
 /**
  * How far from the tray edge a field level is no longer reached, at a given height. It looks from far away inwards,
  * so nothing beyond the answer is above the level.
@@ -166,18 +196,19 @@ export function fieldProfile(conductors, trayWidthM, distancesM, heightM = 0.6) 
  * @returns {number} metres from the tray edge, 0 when even the edge is below the level
  */
 export function distanceBelowField(conductors, trayWidthM, level_uT, heightM) {
-  const at = distance => fieldProfile(conductors, trayWidthM, [distance], heightM)[0].bRms_uT;
-  const STEP = 0.0254;
+  const at = distance => rmsAt(conductors, { x: trayWidthM / 2 + distance, y: heightM });
+  // An inch close by, and one part in fifty farther out, where the field only falls.
+  const stepAt = distance => Math.max(0.0254, distance / 50);
   let far = 1;
   while (at(far) > level_uT) {
     far *= 2;
     if (far > 1e4) return far;
   }
   let near = far;
-  while (near > 0 && at(near) <= level_uT) near = Math.max(0, near - STEP);
+  while (near > 0 && at(near) <= level_uT) near = Math.max(0, near - stepAt(near));
   if (near === 0 && at(0) <= level_uT) return 0;
   let above = near;
-  let below = Math.min(far, near + STEP);
+  let below = Math.min(far, near + stepAt(near) * 1.03);
   for (let step = 0; step < 40; step += 1) {
     const middle = (above + below) / 2;
     if (at(middle) > level_uT) above = middle; else below = middle;

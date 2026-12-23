@@ -72,7 +72,13 @@ const PROJECT_ROW = {
   co2eKgPerUnit: '5.5',
 };
 
+async function openFold(page, title) {
+  const fold = page.locator('details.catalog-fold', { hasText: title }).first();
+  if (!(await fold.evaluate(element => element.open))) await fold.locator('> summary').click();
+}
+
 async function fillCatalogForm(page, values) {
+  await openFold(page, 'Add your own item');
   for (const [name, value] of Object.entries(values)) {
     await page.fill(`.catalog-add-form [name="${name}"]`, String(value));
   }
@@ -227,6 +233,7 @@ test.describe('Manufacturer catalog browser', () => {
     await page.selectOption('[data-catalog-filter="origin"]', 'project');
     await expect(page.locator('.catalog-table tbody tr')).toHaveCount(1);
 
+    await openFold(page, 'Import and export');
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.click('.catalog-export-csv'),

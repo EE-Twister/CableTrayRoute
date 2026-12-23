@@ -22,6 +22,7 @@ import {
   setItem,
   setStudies
 } from '../dataStore.mjs';
+import { currentRouteInputs } from './savedRoutes.js';
 import {
   captureProjectTransactionSnapshot,
   getProjectState,
@@ -402,6 +403,7 @@ async function openSample(sample, { forceNew = false } = {}) {
       setItem('latestRouteResults', {
         ...routeState,
         inputFingerprint: getProjectInputFingerprint(),
+        routeInputs: currentRouteInputs(),
       });
     }
     const studies = getStudies();
@@ -497,7 +499,7 @@ function showChecklist(sample) {
   });
 
   checklistPanel.hidden = false;
-  checklistPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  checklistPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 // ── Event wiring ──────────────────────────────────────────────────────────────

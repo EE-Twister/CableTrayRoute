@@ -225,6 +225,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function calculate() {
     clearFieldMessages();
+    // The study has its own usual values for these. A blank field must not take one unseen.
+    const blank = [['workplane-height', 'Enter the height, 0 for the floor.'], ['llf', 'Enter a light loss factor above 0 and up to 1.']]
+      .map(([id, text]) => [document.getElementById(id), text]).filter(([field]) => !Number.isFinite(parseFloat(field.value)));
+    if (blank.length) {
+      renderResults({ valid: false, errors: blank });
+      exportBtn.disabled = true;
+      showFieldMessages(blank);
+      return;
+    }
     const inputs = readInputs();
     const runContext = captureStudyRunContext('lighting', { inputs, options: inputs });
     const result = runLightingStudy(inputs);
@@ -344,6 +353,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const grid = result.pointGrid || result.pointEstimate;
     const pg = grid ? sanitizePointGrid(grid) : null;
     const estimate = !result.pointGrid;
+    // Two decimals, rounded down, so that a value just under a limit never reads as the limit.
+    const fc = value => (Number.isFinite(value) ? `${Math.floor(value * 100 + 1e-6) / 100} fc` : '—');
     const row = (name, value, status = '') => `<tr><th scope="row">${name}</th><td>${value}</td><td>${status}</td></tr>`;
     const badge = ok => statusBadgeHtml(ok ? 'pass' : 'fail', ok ? 'Pass' : 'Fail');
 
@@ -356,9 +367,9 @@ document.addEventListener('DOMContentLoaded', () => {
         <div id="light-map" data-units-skip></div>
         <div id="light-path" data-units-skip></div>
         <table class="results-table" aria-label="Grid summary"><tbody>
-          ${row('Average of the points', `${pg.avgFc} fc`)}
-          ${row('Brightest point', `${pg.maxFc} fc`)}
-          ${row('Darkest point', `${pg.minFc} fc`)}
+          ${row('Average of the points', fc(pg.avgFc))}
+          ${row('Brightest point', fc(pg.maxFc))}
+          ${row('Darkest point', fc(pg.minFc))}
           ${row('Darkest over average', pg.avgFc > 0 ? (pg.minFc / pg.avgFc).toFixed(2) : '—')}
           ${row('Points', `${pg.rows} × ${pg.cols}`)}
         </tbody></table>
@@ -367,16 +378,16 @@ document.addEventListener('DOMContentLoaded', () => {
         <h2 id="light-egress-title">NFPA 101 §7.9.2.1, light on the way out</h2>
         <table class="results-table" aria-label="Egress compliance summary"><tbody>
           ${row('Overall result', '', statusBadgeHtml(...EGRESS_WORDS[eg.status]))}
-          ${row(`Average, at least ${eg.avgThresholdFc} fc`, `<strong>${eg.avgFc} fc</strong>`, badge(eg.avgFc >= 1))}
-          ${eg.minFc !== null ? row(`Darkest point, at least ${eg.minThresholdFc} fc`, `<strong>${eg.minFc} fc</strong>`, badge(eg.minFc >= 0.1)) : row('Darkest point, at least 0.1 fc', 'Needs the IES file of the luminaire', statusBadgeHtml('na', 'Not checked'))}
+          ${row(`Average, at least ${eg.avgThresholdFc} fc`, `<strong>${fc(eg.avgFc)}</strong>`, badge(eg.avgFc >= 1))}
+          ${eg.minFc !== null ? row(`Darkest point, at least ${eg.minThresholdFc} fc`, `<strong>${fc(eg.minFc)}</strong>`, badge(eg.minFc >= 0.1)) : row('Darkest point, at least 0.1 fc', 'Needs the IES file of the luminaire', statusBadgeHtml('na', 'Not checked'))}
         </tbody></table>
         ${eg.violations.length ? `<div class="warning-panel warning-panel--error"><strong>Not met:</strong><ul>${eg.violations.map(v => `<li>${escapeHtml(v)}</li>`).join('')}</ul></div>` : ''}
       </section>
       <section class="field-group" aria-labelledby="light-average-title">
         <h2 id="light-average-title">How the average is worked out</h2>
-        <p class="field-hint">Lumen method of the IES handbook: luminaires × lumens × CU × LLF, divided by the area.</p>
+        <p class="field-hint">Lumen method of the IES handbook: luminaires × lumens × CU × LLF, divided by the area.${pg ? ' It counts the light that walls and ceiling throw back. The average of the points above does not, so the two differ.' : ''}</p>
         <table class="results-table" aria-label="Lumen method summary"><tbody>
-          ${row('Average light', `<strong>${lm.avgFc} fc</strong>`, badge(lm.avgFc >= 1))}
+          ${row('Average light', `<strong>${fc(lm.avgFc)}</strong>`, badge(lm.avgFc >= 1))}
           ${row('Room area', `${lm.roomAreaSqFt} ft²`)}
           ${row('Room cavity ratio (RCR)', lm.rcr)}
           ${row('Luminaire above the workplane', `${lm.cavityHeightFt} ft`)}

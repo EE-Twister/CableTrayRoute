@@ -7,20 +7,21 @@
 import { siteValue, strengthWindSpeed } from '../analysis/siteData.mjs';
 
 /**
- * @typedef {{ id: string, read?: (record: any) => { value: any, note: string }, save?: (value: string) => Record<string, any> }} SiteFieldSpec
+ * `fieldUnit` is the unit of a field that is not in the unit of the site data, so that the strip can say both.
+ * @typedef {{ id: string, fieldUnit?: string, read?: (record: any) => { value: any, note: string }, save?: (value: string) => Record<string, any> }} SiteFieldSpec
  * @typedef {Record<string, string | string[] | SiteFieldSpec>} SitePageFields
  */
 
 /** @type {SiteFieldSpec} */
 const altitudeInMetres = {
-  id: 'altitude-m',
+  id: 'altitude-m', fieldUnit: 'm',
   read: record => { const feet = siteValue(record, 'elevationFt'); return { value: feet === null ? null : Number((feet * 0.3048).toFixed(1)), note: '' }; },
   save: value => ({ elevationFt: Number((Number(value) / 0.3048).toFixed(0)) }),
 };
 
 /** A temperature field in °F for a site value in °C. @param {string} id @param {string} key @returns {SiteFieldSpec} */
 const inFahrenheit = (id, key) => ({
-  id,
+  id, fieldUnit: '°F',
   read: record => { const value = siteValue(record, key); return { value: value === null ? null : Math.round((value * 1.8 + 32) * 10) / 10, note: '' }; },
   save: value => ({ [key]: Math.round(((Number(value) - 32) / 1.8) * 10) / 10 }),
 });
@@ -53,14 +54,13 @@ export const PAGE_SITE_FIELDS = Object.freeze({
   'emf.html': { frequencyHz: 'frequency' },
   // Filled by the page itself, from analysis/projectIntegration.mjs or its own saved options.
   'generatorsizing.html': { ambientMaxC: 'ambient-c', elevationFt: 'altitude-ft' },
-  'battery.html': { ambientMinC: 'ambient-temp-c' },
   'iec60287.html': { soilThermalKmW: 'soil-resistivity', frequencyHz: 'frequency-hz' },
   'iec60909.html': { frequencyHz: 'freq-hz' },
   'lightningprotection.html': { flashDensityPerKm2Yr: 'ng' },
   'ductbankroute.html': {
     soilTempC: inFahrenheit('earthTemp', 'soilTempC'), ambientMaxC: inFahrenheit('airTemp', 'ambientMaxC'),
     soilThermalKmW: {
-      id: 'soilResistivity',
+      id: 'soilResistivity', fieldUnit: '°C·cm/W',
       read: record => { const value = siteValue(record, 'soilThermalKmW'); return { value: value === null ? null : Math.round(value * 100), note: '' }; },
       save: value => ({ soilThermalKmW: Number(value) / 100 }),
     },
@@ -70,7 +70,7 @@ export const PAGE_SITE_FIELDS = Object.freeze({
 /** Pages whose own strip fills their fields. */
 export const STRIP_PAGES = new Set([
   'windload.html', 'seismicbracing.html', 'structuralcombinations.html', 'supportspan.html',
-  'battery.html', 'generatorsizing.html', 'busdust.html', 'autosize.html', 'cablethermalenv.html', 'directburial.html', 'intlcablesize.html', 'ductbankroute.html', 'heattracesizing.html',
+  'generatorsizing.html', 'busdust.html', 'autosize.html', 'cablethermalenv.html', 'directburial.html', 'intlcablesize.html', 'ductbankroute.html', 'heattracesizing.html',
   'besshazard.html', 'groundgrid.html', 'cathodicprotection.html', 'lightningprotection.html',
   'emf.html', 'frequencyscan.html', 'insulationcoordination.html', 'derinterconnect.html',
 ]);

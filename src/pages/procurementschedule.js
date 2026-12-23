@@ -16,10 +16,12 @@ import {
   setProcurementRegister,
   upsertDeliverableArtifact
 } from '../../dataStore.mjs';
+import { measureHtml } from '../units/unitLayer.mjs';
 import { normalizeDeliverableArtifact } from '../../analysis/deliverableArtifacts.mjs';
 import { readSavedRoutes, renderRouteAge } from '../savedRoutes.js';
 import { scheduleLengths, typedOrder } from '../procurement/lengths.js';
-import { describeOrder, HIGH_WASTE_PCT, reelBarsHtml, warningGroupsHtml } from '../procurement/panels.js';
+import { describeOrder, HIGH_WASTE_PCT, reelBarsHtml, warningGroupsHtml, lengthGapText } from '../procurement/panels.js';
+import { lengthGaps } from '../../analysis/cableLengthGap.mjs';
 import { renderAnswer } from '../components/answerStrip.mjs';
 import { highlightQuery } from '../components/crossHighlight.mjs';
 import { showFieldMessage } from '../components/fieldMessage.js';
@@ -72,6 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const cutsBody = document.querySelector('#typedCuts tbody');
   const basisInputs = [...document.querySelectorAll('input[name="lengthBasis"]')];
+  const lengthGapNote = document.getElementById('lengthGap');
   const basisNow = () => basisInputs.find(input => input.checked)?.value || 'routes';
 
   function addCutRow() {
@@ -106,6 +109,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const basis = basisNow();
     document.getElementById('typedCutsPanel').hidden = basis !== 'typed';
     renderRouteAge(document.getElementById('routeAge'), basis === 'routes' ? routes : null);
+    const gapText = lengthGapText(routes ? lengthGaps(routes.rows, getCables()) : [], basis);
+    lengthGapNote.hidden = !gapText;
+    lengthGapNote.textContent = gapText;
     return routes;
   }
 
@@ -136,7 +142,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ['Total required', `${summary.total_required_ft} ft`],
       ['Total ordered', `${summary.total_ordered_ft} ft`],
       ['Total waste', `${summary.total_waste_ft} ft`],
-      ['Average waste (%)', `${summary.avg_waste_pct} %`],
+      ['Average waste', `${Math.round(summary.avg_waste_pct)}%`],
     ];
     summaryTbody.innerHTML = rows.map(([label, value]) =>
       `<tr><th scope="row">${esc(label)}</th><td data-units-text="ft">${esc(value)}</td></tr>`
@@ -160,13 +166,14 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderRouteQuantityLedger(ledger) {
-    routeQuantityStatus.textContent = `${ledger.status === 'pass' ? 'Reconciled' : 'Evidence incomplete'} · `
-      + `signature ${ledger.signature} · ${ledger.summary.cableRunFt.toFixed(1)} cable-ft · `
-      + `${ledger.summary.uniqueTrayFt.toFixed(1)} unique tray-ft · ${ledger.summary.uniqueConduitFt.toFixed(1)} unique conduit-ft.`;
+    const length = feet => measureHtml(feet, 'ft', { digits: 1 });
+    routeQuantityStatus.innerHTML = `${ledger.status === 'pass' ? 'The routes and the schedules agree:' : 'Some routes or raceways are missing:'} `
+      + `${length(ledger.summary.cableRunFt)} of cable runs, `
+      + `${length(ledger.summary.uniqueTrayFt)} of tray and ${length(ledger.summary.uniqueConduitFt)} of conduit, each raceway counted once. Check number ${esc(ledger.signature)}.`;
     routeQuantityStatus.className = ledger.status === 'pass' ? 'status-pass' : 'status-warn';
     routeQuantityTbody.innerHTML = ledger.rows.map(row => `<tr>
-      <td>${esc(row.category)}</td><td>${esc(row.id)}</td><td>${esc(Number(row.quantity || 0).toFixed(1))}</td>
-      <td>${esc(row.unit)}</td><td>${esc(row.basis)}</td>
+      <td>${esc(row.category)}</td><td>${esc(row.id)}</td><td>${/ft$/.test(row.unit) ? measureHtml(Number(row.quantity || 0), 'ft', { digits: 1, label: false }) : esc(Number(row.quantity || 0).toFixed(1))}</td>
+      <td>${esc(row.unit).replace(/ft$/, '<span data-base-unit="ft">ft</span>')}</td><td>${esc(row.basis)}</td>
     </tr>`).join('');
     routeQuantitySection.hidden = false;
   }
@@ -224,14 +231,14 @@ document.addEventListener('DOMContentLoaded', () => {
         <td>${registerInput(record, 'quote_number')}</td>
         <td>${registerInput(record, 'quote_date', 'date')}</td>
         <td>${registerInput(record, 'need_by_date', 'date')}</td>
-        <td>${registerInput(record, 'lead_time_weeks', 'number', 'min="0" step="0.5"')}</td>
+        <td>${registerInput(record, 'lead_time_weeks', 'number', 'min="0" step="any"')}</td>
         <td>${registerInput(record, 'po_number')}</td>
         <td>${registerInput(record, 'po_date', 'date')}</td>
         <td><select data-register-field="status" aria-label="${escAttr(`status for ${label}`)}">${statusOptions}</select></td>
         <td>${registerInput(record, 'promised_delivery_date', 'date')}</td>
         <td>${registerInput(record, 'actual_delivery_date', 'date')}</td>
-        <td>${registerInput(record, 'ordered_quantity_ft', 'number', 'min="0" step="1"')}</td>
-        <td>${registerInput(record, 'received_quantity_ft', 'number', 'min="0" step="1"')}</td>
+        <td>${registerInput(record, 'ordered_quantity_ft', 'number', 'min="0" step="any"')}</td>
+        <td>${registerInput(record, 'received_quantity_ft', 'number', 'min="0" step="any"')}</td>
         <td>${registerInput(record, 'received_date', 'date')}</td>
         <td>${registerInput(record, 'notes')}</td>
       </tr>`;
@@ -278,7 +285,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <td>${esc(lineItem.num_reels)}</td>
         <td>${esc(lineItem.total_ordered_ft)}</td>
         <td>${esc(lineItem.waste_ft)}</td>
-        <td${lineItem.waste_pct > HIGH_WASTE_PCT ? ' class="high-waste"' : ''}>${esc(lineItem.waste_pct)} %${lineItem.waste_pct > HIGH_WASTE_PCT ? ' (high)' : ''}</td>
+        <td${lineItem.waste_pct > HIGH_WASTE_PCT ? ' class="high-waste"' : ''}>${Math.round(lineItem.waste_pct)}%${lineItem.waste_pct > HIGH_WASTE_PCT ? ' (high)' : ''}</td>
         <td>
           <button type="button" class="btn btn-sm" aria-expanded="false"
             aria-controls="${escAttr(detailId)}" data-cut-toggle="${escAttr(detailId)}">Show</button>
@@ -370,7 +377,7 @@ document.addEventListener('DOMContentLoaded', () => {
     lastReport = report;
     const listed = new Set(report.lineItems.flatMap(item => item.cuts.map(cut => cut.cable_tag)));
     const missed = basis === 'typed' ? [] : cables.map(cable => String(cable.tag ?? cable.name ?? '').trim()).filter(tag => tag && !listed.has(tag)).map(label => ({ label, reason: basis === 'routes' ? 'no route' : 'no length' }));
-    renderAnswer(document.getElementById('orderAnswer'), describeOrder(report, { basis, missed }));
+    renderAnswer(document.getElementById('orderAnswer'), describeOrder(report, { basis, missed, gaps: basis === 'typed' || !routes ? [] : lengthGaps(routes.rows, getCables()) }));
     drawReels(false);
     if (basis === 'typed') {
       // Cuts typed here belong to no project, so nothing of them is stored.

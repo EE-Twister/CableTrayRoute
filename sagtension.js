@@ -89,12 +89,15 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const spans = readSpans(field('spans').value);
       if (spans.length === 0) throw Object.assign(new Error('Enter one or more spans, separated by commas.'), { field: 'spans' });
+      const [coldest, hottest] = [optionalNumber('temp-min'), optionalNumber('temp-max')];
+      if (coldest === null) throw Object.assign(new Error('Enter the lowest temperature of the stringing table.'), { field: 'temp-min' });
+      if (hottest === null || hottest < coldest) throw Object.assign(new Error('Enter the highest temperature of the stringing table. It can’t be below the lowest one.'), { field: 'temp-max' });
       const config = {
         conductor: conductorOf({ index: conductorSel.value, custom }),
         spans,
         district: field('district').value,
         designTensionPct: parseFloat(field('design-pct').value),
-        stringingTemps: { min: parseFloat(field('temp-min').value), max: parseFloat(field('temp-max').value), step: parseFloat(field('temp-step').value) },
+        stringingTemps: { min: coldest, max: hottest, step: parseFloat(field('temp-step').value) },
         maxOperatingTempF: optionalNumber('temp-operating'),
         attachmentHeightFt: optionalNumber('attachment-height'),
         requiredClearanceFt: optionalNumber('required-clearance'),
@@ -190,6 +193,7 @@ document.addEventListener('DOMContentLoaded', () => {
           `<li class="drc-finding drc-warn"><span class="drc-msg">${escapeHtml(w)}</span></li>`).join('')}</ul>`
       : '';
 
+    const moreOpen = Boolean(resultsDiv.querySelector('.study-more')?.open);
     resultsDiv.innerHTML = `
       <div id="line-answer"></div>
       <div id="st-chart-container" data-units-skip></div>
@@ -197,6 +201,18 @@ document.addEventListener('DOMContentLoaded', () => {
         <h2 id="results-heading">Sag-Tension Results</h2>
         ${warningHtml}
 
+        <div class="result-group">
+          <h3>Stringing Table (bare conductor)</h3>
+          <div class="table-scroll">
+            <table class="data-table" aria-label="Stringing table">
+              <thead><tr><th data-base-unit="degF">Temp (°F)</th><th data-base-unit="lbf&gt;kN">Horiz. tension (lb)</th><th data-base-unit="lbf&gt;kN">Support tension (lb)</th><th data-base-unit="ft">Sag (ft)</th></tr></thead>
+              <tbody>${stringRows}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <details class="study-more"${moreOpen ? ' open' : ''}>
+          <summary>Design condition, the longest span and the three NESC districts</summary>
         <div class="result-group">
           <h3>Design condition</h3>
           <table class="data-table" aria-label="Design condition"><tbody>
@@ -226,16 +242,7 @@ document.addEventListener('DOMContentLoaded', () => {
             </table>
           </div>
         </div>
-
-        <div class="result-group">
-          <h3>Stringing Table (bare conductor)</h3>
-          <div class="table-scroll">
-            <table class="data-table" aria-label="Stringing table">
-              <thead><tr><th data-base-unit="degF">Temp (°F)</th><th data-base-unit="lbf&gt;kN">Horiz. tension (lb)</th><th data-base-unit="lbf&gt;kN">Support tension (lb)</th><th data-base-unit="ft">Sag (ft)</th></tr></thead>
-              <tbody>${stringRows}</tbody>
-            </table>
-          </div>
-        </div>
+        </details>
       </section>`;
     drawPictures();
   }

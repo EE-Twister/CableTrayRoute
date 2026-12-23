@@ -1,9 +1,10 @@
 import * as dataStore from '../../dataStore.mjs';
 import { saveProjectOnChange } from '../projectSaveState.js';
+import { showFieldMessage } from '../components/fieldMessage.js';
 import { openModal } from '../components/modal.js';
 import { equipmentVolts, workingSpaceCondition, workingSpaceDepthFt } from '../equipmentWorkingSpace.mjs';
 import { renderAnswer } from '../components/answerStrip.mjs';
-import { changedInList, describeRoom, spaceLabels } from '../equipment-arrangements/roomAnswer.mjs';
+import { assumedSizes, changedInList, describeRoom, spaceLabels } from '../equipment-arrangements/roomAnswer.mjs';
 import { equipmentListPatch, possiblyOverwrittenCoordinates } from '../roomPlacement.mjs';
 import { findMccLineupForEquipment, mccLineupDimensions, renderMccElevationSvg, renderMccOneLineSvg } from '../mccLineupModel.mjs';
 
@@ -95,8 +96,9 @@ function equipmentHeightFromSource(source) {
   return clamp(numberFromFields(source, ['height', 'heightFt', 'equipmentHeight', 'elevationHeight', 'enclosureHeight'], DEFAULT_EQUIPMENT_HEIGHT), 1, 40);
 }
 
+/** The Z of an equipment row is where its cables land, not where it stands, so it is no base elevation. */
 function equipmentBaseElevationFromSource(source) {
-  return clamp(numberFromFields(source, ['baseElevation', 'baseElevationFt', 'mountingHeight', 'z'], 0), 0, 60);
+  return clamp(numberFromFields(source, ['baseElevation', 'baseElevationFt', 'mountingHeight'], 0), 0, 60);
 }
 
 function snapToStep(value, step = 0.5) {
@@ -781,7 +783,6 @@ function compactToolbarControls() {
     'undo-action': { label: 'Undo last action', title: 'Undo last action (Ctrl+Z)', tooltip: 'Undo', icon: 'icons/toolbar/undo.svg' },
     'delete-selected-equipment': { label: 'Delete selected equipment', tooltip: 'Delete selected', icon: 'icons/toolbar/delete-selected.svg' },
     'auto-layout-equipment': { label: 'Auto layout equipment', tooltip: 'Auto layout', icon: 'icons/toolbar/auto-layout.svg' },
-    'build-arrangements-from-list': { label: 'Build arrangements from equipment list', tooltip: 'Build from list', icon: 'icons/toolbar/import.svg' },
     'snap-selected': { label: 'Snap selected equipment to grid', tooltip: 'Snap selected', icon: 'icons/toolbar/snap.svg' },
     'align-selected-west': { label: 'Align selected equipment west', tooltip: 'Align west', icon: 'icons/toolbar/align-left.svg' },
     'align-selected-south': { label: 'Align selected equipment south', tooltip: 'Align south', icon: 'icons/toolbar/align-bottom.svg' },
@@ -1063,8 +1064,8 @@ function renderRoom() {
   renderDoorways();
 
   // Wall type labels
-  drawWallLabel(`NORTH · ${state.room.walls.north}`, state.room.width / 2, 0.75, 'middle');
-  drawWallLabel(`SOUTH · ${state.room.walls.south}`, state.room.width / 2, state.room.depth - 0.25, 'middle');
+  drawWallLabel(`NORTH · ${state.room.walls.north}`, state.room.width / 2, -0.3, 'middle');
+  drawWallLabel(`SOUTH · ${state.room.walls.south}`, state.room.width / 2, state.room.depth + 0.3 + labelFontSize('wall') / state.scale * 0.75, 'middle');
   drawWallLabel(`WEST · ${state.room.walls.west}`, 0.3, state.room.depth / 2, 'start');
   drawWallLabel(`EAST · ${state.room.walls.east}`, state.room.width - 0.3, state.room.depth / 2, 'end');
 
@@ -1136,6 +1137,12 @@ function addInteriorWallFromDrag(start, end) {
 // ── Equipment rendering ──────────────────────────────────────────────────────
 
 function renderEquipment() {
+  if (!state.equipment.length) {
+    const words = ['The room is empty.', 'Press Build From List, or add one item on the left.'];
+    words.forEach((line, index) => {
+      drawWallLabel(line, state.room.width / 2, state.room.depth / 2 + index * (labelFontSize('wall') * 1.5) / state.scale, 'middle');
+    });
+  }
   state.equipment.forEach(eq => {
     const eqRect = equipmentRect(eq);
     const workspace = workspaceRect(eq);
@@ -1147,7 +1154,7 @@ function renderEquipment() {
     const letter = (labelFontSize('meta') * 0.55) / state.scale;
     const wording = spaceLabels(space, eq.voltage).find(text => text.length * letter < workspace.w - 0.1);
     if (wording && workspace.h * state.scale > labelFontSize('meta') * 1.3) {
-      drawText(wording, workspace.x + workspace.w / 2 - (wording.length * letter) / 2, workspace.y + workspace.h / 2 + (labelFontSize('meta') * 0.35) / state.scale, 'equipment-block-meta', 'meta');
+      drawText(wording, workspace.x + workspace.w / 2 - (wording.length * letter) / 2, workspace.y + workspace.h / 2 + (labelFontSize('meta') * 0.35) / state.scale, 'equipment-clearance-label', 'meta');
     }
 
     const block = drawRect(eqRect, hasViolation ? 'equipment-block equipment-block-danger' : 'equipment-block');
@@ -1158,10 +1165,13 @@ function renderEquipment() {
 
     const textX = eq.x + 0.2;
     const textY = eq.y + Math.min(0.7, eq.depth * 0.45);
-    drawText(`${eq.name} (${eq.voltage || 'voltage not set'})`, textX, textY, 'equipment-block-label', 'block');
+    const room = kind => Math.max(4, Math.floor((eq.width - 0.3) * state.scale / (labelFontSize(kind) * 0.6)));
+    const title = [`${eq.name} (${eq.voltage || 'voltage not set'})`, eq.name].find(text => text.length <= room('block')) || truncateLabel(eq.name, room('block'));
+    drawText(title, textX, textY, 'equipment-block-label', 'block');
     if (eq.depth >= 1.2) {
+      const size = `${eq.width.toFixed(1)} x ${eq.depth.toFixed(1)} ft`;
       drawText(
-        `${eq.width.toFixed(1)} x ${eq.depth.toFixed(1)} ft · ${eq.facing}`,
+        size.length + eq.facing.length + 3 <= room('meta') ? `${size} · ${eq.facing}` : size,
         textX,
         textY + Math.min(0.6, eq.depth * 0.35),
         'equipment-block-meta',
@@ -1190,7 +1200,8 @@ function lineupGroups() {
 
 function renderLineups() {
   lineupGroups().forEach((items, name) => {
-    if (!items.length) return;
+    // One block that goes by the lineup's name already says it.
+    if (!items.length || (items.length === 1 && items[0].name === name)) return;
     const minX = Math.max(0, Math.min(...items.map(eq => eq.x)) - 0.35);
     const minY = Math.max(0, Math.min(...items.map(eq => eq.y)) - 0.35);
     const maxX = Math.min(state.room.width, Math.max(...items.map(eq => eq.x + eq.width)) + 0.35);
@@ -1275,6 +1286,14 @@ function equipmentElevationWall(eq) {
 
 function equipmentForElevationWall(wall) {
   return state.equipment.filter(eq => equipmentElevationWall(eq) === wall);
+}
+
+/** Until somebody picks a wall, the elevation shows the one that most of the equipment stands on. */
+function showBusiestWall() {
+  const select = document.getElementById('elevation-wall');
+  if (!select || select.dataset.chosen || !state.equipment.length || equipmentForElevationWall(select.value).length) return;
+  const [busiest] = WALL_IDS.map(wall => ({ wall, count: equipmentForElevationWall(wall).length })).sort((a, b) => b.count - a.count);
+  if (busiest.count) select.value = busiest.wall;
 }
 
 function syncElevationWallToSelectedEquipment() {
@@ -1789,7 +1808,9 @@ function updateSummary() {
   const total = state.equipment.length;
   const violations = state.violations.size;
   if (!summaryEl) return;
-  const answer = describeRoom(state.equipment, state.violationDetails);
+  const answer = describeRoom(state.equipment, state.violationDetails, {
+    assumed: assumedSizes(state.equipment, dataStore.getEquipment()), hasDoor: state.room.doorways.length > 0,
+  });
   renderAnswer(document.getElementById('arrangement-answer'), answer);
   renderListChanges();
   const blank = answer?.status === 'na' ? answer.headline : '';
@@ -1862,6 +1883,7 @@ function render() {
   renderGapIndicators();
   canvas = previousCanvas;
 
+  showBusiestWall();
   renderElevation();
   renderSelectedMccLineupPreview();
   const zoomLabel = document.getElementById('zoom-label');
@@ -2035,7 +2057,7 @@ function applyNamedView() {
   state.scale = clamp(parseNumber(view.scale, DEFAULT_SCALE), 8, 45);
   state.showDimensions = view.showDimensions !== false;
   const elevationWallSelect = document.getElementById('elevation-wall');
-  if (elevationWallSelect) elevationWallSelect.value = view.elevationWall || 'south';
+  if (elevationWallSelect) { elevationWallSelect.value = view.elevationWall || 'south'; elevationWallSelect.dataset.chosen = 'true'; }
   const validIds = new Set(state.equipment.map(eq => eq.id));
   state.selectedIds = new Set((view.selectedIds || []).filter(id => validIds.has(id)));
   render();
@@ -2516,7 +2538,7 @@ function addEquipment() {
   if (source === 'equipment-list') {
     const index = Number.parseInt(presetSelect.value, 10);
     const item = dataStore.getEquipment()[index];
-    if (!item) return;
+    if (!item) { showFieldMessage(presetSelect, 'The Equipment List has no item. Choose Custom under Source to type one here.', { focus: true }); return; }
     name = item.tag || item.description || `Equipment-${state.equipment.length + 1}`;
     listTag = item.tag || null;
     listBlock = { ...equipmentFromCatalogItem(item, index), facing: item.facing };
@@ -2528,7 +2550,7 @@ function addEquipment() {
   } else if (source === 'mcc-lineup') {
     const index = Number.parseInt(mccLineupSelect.value, 10);
     const item = dataStore.getMccLineups()[index];
-    if (!item) return;
+    if (!item) { showFieldMessage(mccLineupSelect, 'There is no MCC lineup yet. Choose Custom under Source to type an item here.', { focus: true }); return; }
     name = item.tag || item.name || `MCC-${state.equipment.length + 1}`;
     lineup = item.tag || item.name || '';
     mccLineupId = item.id || '';
@@ -2873,6 +2895,7 @@ function bindUI() {
   document.getElementById('export-layout-report').addEventListener('click', exportLayoutReportSvg);
   document.getElementById('add-interior-wall').addEventListener('click', addInteriorWall);
   document.getElementById('add-doorway').addEventListener('click', addDoorway);
+  document.getElementById('elevation-wall').addEventListener('input', event => { event.target.dataset.chosen = 'true'; });
   document.getElementById('elevation-wall').addEventListener('change', renderElevation);
   document.getElementById('download-elevation-svg').addEventListener('click', downloadElevationSvg);
 
@@ -2963,6 +2986,12 @@ function initialize() {
   createContextMenu();
   bindUI();
   bindCanvasInteractions();
+  // With nothing on the lists there is only a typed item to add.
+  if (!dataStore.getEquipment().length && !dataStore.getMccLineups().length) {
+    const source = document.getElementById('equipment-source');
+    source.value = 'custom';
+    source.dispatchEvent(new Event('change'));
+  }
   window.addEventListener('beforeunload', persistArrangements);
   render();
   renderCoordinateNotice();

@@ -33,6 +33,9 @@ function keepUnlistedValue(el, value) {
   el.appendChild(option);
 }
 
+/** The suggestions each datalist on the page holds. @type {WeakMap<Element, any>} */
+const filledWith = new WeakMap();
+
 const FILTER_ICON_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" class="filter-icon"><path d="M1.5 2a.5.5 0 0 0-.4.8L6 8.667V13.5a.5.5 0 0 0 .757.429l2-1.2A.5.5 0 0 0 9 12.3V8.667L14.9 2.8A.5.5 0 0 0 14.5 2h-13z" fill="currentColor"/></svg>';
 
 class ContextMenu {
@@ -1471,12 +1474,16 @@ class TableManager {
             document.body.appendChild(dl);
           }
           const opts = typeof col.datalist === 'function' ? col.datalist(tr, data) : col.datalist;
-          dl.innerHTML = '';
-          (opts || []).forEach(opt => {
-            const o = document.createElement('option');
-            o.value = opt;
-            dl.appendChild(o);
-          });
+          // The rows of a table share this list: the same suggestions need not be put in it again for each of them.
+          if (!opts || filledWith.get(dl) !== opts) {
+            filledWith.set(dl, opts);
+            dl.innerHTML = '';
+            (opts || []).forEach(opt => {
+              const o = document.createElement('option');
+              o.value = opt;
+              dl.appendChild(o);
+            });
+          }
         }
       }
       el.name = col.key;

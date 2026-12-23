@@ -105,7 +105,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const host = field('fleet-picture');
     picture = drawAtWidth(host, width => {
       const demand = numberIn(demandInput);
-      host.innerHTML = toMarkup(drawFleet({ units: readFleet(), required: demand === null ? null : demand * (1 + (numberIn(lossInput) ?? 0) / 100) }, { width }));
+      host.innerHTML = toMarkup(drawFleet({ units: readFleet(), required: demand === null ? null : demand * (1 + (numberIn(lossInput) ?? 0) / 100), example: isExample }, { width }));
     }, { max: 640, usual: 520 });
   }
 

@@ -12,6 +12,8 @@ const STABLE_VISUAL_CSS = `
   #last-saved-indicator,
   [data-project-sync-status],
   .operation-toast,
+  .toast,
+  #toast,
   .tour-overlay,
   #tour-overlay {
     visibility: hidden !important;
@@ -32,6 +34,10 @@ async function openStablePage(page, path, readySelector) {
 async function settleVisualState(page) {
   await page.evaluate(async () => {
     if (document.fonts?.ready) await document.fonts.ready;
+    // A picture of the whole page also shows what no window has scrolled to, where lazy images are not loaded yet.
+    const images = [...document.images];
+    images.forEach(image => { image.loading = 'eager'; });
+    await Promise.all(images.map(image => image.decode().catch(() => {})));
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   });
 }
@@ -48,12 +54,15 @@ test.describe('critical desktop visual contracts', () => {
     // and leaves no toolbar menu open in the screenshot.
     await page.locator('#empty-load-sample-btn').click();
     await expect(page.locator('#cableScheduleTable tbody tr')).toHaveCount(3);
+    // The checks come a moment after the rows.
+    await expect(page.locator('#cable-overview > summary')).toContainText('All 3 cables');
+    await expect(page.locator('#cableScheduleTable .cable-chip')).toHaveCount(3);
     await settleVisualState(page);
     await expect(page).toHaveScreenshot('cable-schedule-desktop.png');
   });
 
   test('ductbank route engineering workspace', async ({ page }) => {
-    await openStablePage(page, 'ductbankroute.html?e2e=1&e2e_reset=1', '#gridWrapper');
+    await openStablePage(page, 'ductbankroute.html?e2e=1&e2e_reset=1', '#loadDuctbankExample');
     await page.locator('#loadDuctbankExample').click();
     await expect(page.locator('#conduitTable tbody tr')).not.toHaveCount(0);
     await settleVisualState(page);

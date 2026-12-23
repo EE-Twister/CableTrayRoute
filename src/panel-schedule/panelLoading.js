@@ -117,6 +117,9 @@ export function panelLoading(panel, panelId, loads) {
   };
 }
 
+/** "3", "3 and 5", "3, 5 and 9". @param {any[]} words */
+const joinWords = words => (words.length < 2 ? String(words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
+
 /** The panel's answer for the answer strip. @param {ReturnType<typeof panelLoading>} loading @param {string} name */
 export function describePanel(loading, name) {
   const { highest, rating, small, unevenPct, unplaced, breakers, unrated, disagreeing } = loading;
@@ -125,9 +128,15 @@ export function describePanel(loading, name) {
     ...disagreeing.slice(0, 3).map(entry => `${entry.tag} is on a circuit here, but the Load List feeds it from ${entry.source}.`),
     loading.hasLoad && loading.volts ? "Amperes are the demand VA of each phase divided by the volts to neutral." : ""
   ];
-  const place = unplaced.length ? [{ label: unplaced.length === 1 ? "Place it on a circuit" : `Place ${unplaced.length} loads on circuits`, action: "place" }] : [];
+  const named = unplaced.filter(entry => entry.circuit);
+  const all = unplaced.length > 0 && named.length === unplaced.length;
+  const place = unplaced.length ? [{ label: all ? `Place ${unplaced.length === 1 ? "it" : "them"} on ${joinWords(named.map(entry => entry.circuit))}` : unplaced.length === 1 ? "Place it on a circuit" : `Place ${unplaced.length} loads on circuits`, action: "place" }] : [];
+  if (named.length) notes.splice(1, 0, `The Load List names a circuit for ${!all ? `${named.length} of them` : named.length === 1 ? "it" : "them"}: ${named.slice(0, 6).map(entry => `${entry.tag} on ${entry.circuit}`).join(", ")}${named.length > 6 ? `, and ${named.length - 6} more` : ""}.`);
+  if (!loading.hasLoad && unplaced.length) {
+    return { status: "na", label: "Loads to place", headline: `${name} feeds ${unplaced.length === 1 ? "1 load" : `${unplaced.length} loads`} in the Load List, and none is on a circuit here yet.`, meaning: "Until they are placed, the current on each phase can’t be worked out.", notes, next: place };
+  }
   if (!loading.hasLoad) {
-    return { status: "na", label: "No load yet", headline: `${name} has no load on its circuits yet.`, meaning: "Put a load on a breaker, or type its VA, to see the current on each phase.", notes, next: place.length ? place : [{ label: "Open the Load List", href: "loadlist.html" }] };
+    return { status: "na", label: "No load yet", headline: `${name} has no load on its circuits yet.`, meaning: "Put a load on a breaker, or type its VA, to see the current on each phase.", notes, next: [{ label: "Open the Load List", href: "loadlist.html" }] };
   }
   if (!highest) {
     return { status: "na", headline: "Enter the panel’s voltage to see the current on each phase.", notes, next: place };
@@ -135,20 +144,21 @@ export function describePanel(loading, name) {
   const phase = loading.system === "dc" ? `Pole ${highest.phase}` : `Phase ${highest.phase}`;
   const percent = rating.amps ? (highest.amps / rating.amps) * 100 : null;
   const over = percent !== null && percent > 100;
+  const open = unrated.length ? `${unrated.length === 1 ? "1 breaker has" : `${unrated.length} breakers have`} no rating yet: ${unrated.map(check => check.name).slice(0, 5).join(", ")}${unrated.length > 5 ? ` and ${unrated.length - 5} more` : ""}. ${unrated.length === 1 ? "Its load is" : "Their loads are"} in the amperes above, but ${unrated.length === 1 ? "the breaker" : "the breakers"} can’t be checked yet.` : "";
   return {
     headline: percent === null
       ? `${phase} carries the most, ${withUnit(highest.amps, "A")}. The main rating isn’t entered, so it can’t be compared.`
       : `${phase} carries ${withUnit(highest.amps, "A")}, ${tidyNumber(percent, 0)}% of the ${withUnit(rating.amps, "A")} ${rating.name}.${small.length ? ` ${small.length} breaker${small.length === 1 ? " is" : "s are"} smaller than ${small.length === 1 ? "its" : "their"} load.` : ""}`,
-    ...(small.length && !over ? { status: "fail", label: small.length === 1 ? "A breaker is too small" : "Breakers are too small" } : percent === null ? { status: "na", label: "Not compared" } : {}),
+    ...(small.length && !over ? { status: "fail", label: small.length === 1 ? "A breaker is too small" : "Breakers are too small" } : percent === null ? { status: "na", label: "Not compared" } : unrated.length && !over ? { status: "warn", label: "Partly checked" } : {}),
     measures: loading.phases.map(entry => ({ label: loading.system === "dc" ? `Pole ${entry.phase}` : `Phase ${entry.phase}`, value: entry.amps, unit: "A", max: rating.amps, limitName: rating.name })),
     worst: small.length ? { item: small[0].name, text: `needs ${withUnit(small[0].needed, "A")}${small[0].continuous ? " with 125% for continuous load (NEC 210.20)" : ""} on a ${withUnit(small[0].rating, "A")} breaker` } : null,
-    coverage: { done: breakers.length - unrated.length, total: breakers.length + unplaced.length, unit: "loads",
-      missed: [...unrated.map(check => ({ label: check.name, reason: "its breaker has no rating" })), ...unplaced.map(entry => ({ label: entry.tag, reason: "it is on no circuit" }))] },
+    coverage: { done: breakers.length, total: breakers.length + unplaced.length, unit: "loads",
+      missed: [...unplaced.map(entry => ({ label: entry.tag, reason: "it is on no circuit" }))] },
     meaning: [
       unevenPct !== null && unevenPct >= 10 ? `${phase} is ${tidyNumber(unevenPct, 0)}% above the average of the phases. Moving a single-phase load to a lighter phase evens it out.` : unevenPct !== null ? "The phases are even to within 10% of their average." : "",
       percent !== null && !over ? `${withUnit(rating.amps - highest.amps, "A")} is left on that phase. Continuous load needs 125% of its current (NEC 215.3).` : over ? "Move load to another panel or use a larger main and feeder." : ""
     ].filter(Boolean).join(" "),
-    notes, next: place
+    notes: [open, ...notes], next: [...place, ...(unrated.length ? [{ label: `Enter the breaker rating for ${unrated[0].name}`, action: "rating" }] : [])]
   };
 }
 

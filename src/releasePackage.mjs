@@ -8,6 +8,7 @@ import {
   getFieldExecutionRecords, getFieldObservationQueue, getFieldObservations, getItem, getLoads, getOneLine, getProcurementRegister,
   getProjectInputFingerprint, getSiteData, getStudies, getStudyApprovals, getStudyAssessments, getStudyProvenance, getTrays, getEveryConduit
 } from '../dataStore.mjs';
+import { getLatestRouteResults } from './savedRoutes.js';
 import { buildAnsweredCaseRows, symbolsOf } from '../analysis/answeredCases.mjs';
 import { runProjectDesignRules } from '../analysis/projectDesignRules.mjs';
 import { getStudiesForReport } from './studyCaseStore.mjs';
@@ -21,14 +22,14 @@ export function readReleaseData() {
   const loads = getLoads();
   const oneLine = getOneLine();
   const designBasis = getDesignBasis();
-  const routeResults = getItem('latestRouteResults', null);
-  const rules = runProjectDesignRules({ trays, conduits: getEveryConduit(), ductbanks, cables, loads, equipment, routeResults, designBasis }, { acceptedFindings: getDrcAcceptedFindings() });
+  const routeResults = getLatestRouteResults();
+  const rules = runProjectDesignRules({ trays, conduits: getEveryConduit(), ductbanks, cables, loads, equipment, routeResults, designBasis, studies: getStudies(), studyAssessments: getStudyAssessments() }, { acceptedFindings: getDrcAcceptedFindings() });
   return {
     cables, trays, conduits: getConduits(), ductbanks, equipment, loads, oneLine, designBasis, routeResults,
     studies: getStudies(),
     studyAssessments: getStudyAssessments(),
     studyProvenance: getStudyProvenance(),
-    studyCaseRows: buildAnsweredCaseRows(getStudiesForReport(), { components: symbolsOf(oneLine) }),
+    studyCaseRows: buildAnsweredCaseRows(getStudiesForReport(), { components: symbolsOf(oneLine), loads }),
     approvals: getStudyApprovals(),
     siteData: getSiteData(),
     drcRun: { findings: rules.findings, summary: rules.summary, coverage: rules.coverage },

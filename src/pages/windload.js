@@ -19,7 +19,7 @@ import { siteFieldsFor } from '../siteFieldMap.mjs';
 import { inUnits } from '../units/unitLayer.mjs';
 import { missingValue, projectValue } from '../../analysis/valueRecord.mjs';
 import { scheduleHeightFt } from '../../analysis/trayElevation.mjs';
-import { studyAnswerHtml, trayBarsHtml } from '../structural/answerHtml.mjs';
+import { numbersHtml, redraw, studyAnswerHtml, trayBarsHtml } from '../structural/answerHtml.mjs';
 import { failBeside, firstProblem } from '../structural/pageMessages.mjs';
 import { otherPageInputs } from '../structural/otherPageInputs.mjs';
 import { followUnits } from '../structural/sketchFields.mjs';
@@ -71,13 +71,16 @@ document.addEventListener('DOMContentLoaded', () => {
   scheduleModeRadio.addEventListener('change', updateMode);
   updateMode();
 
+  /** The topographic factor. Blank is flat ground, 1.0. */
+  const readKzt = () => readOptionalNumber('k-zt') ?? 1.0;
+
   // Live q_z preview
   function updateQzPreview() {
     const V   = parseFloat(document.getElementById('wind-speed').value);
     const z   = parseFloat(document.getElementById('tray-height').value);
     const exp = document.getElementById('exposure').value;
-    const K_zt = parseFloat(document.getElementById('k-zt').value) || 1.0;
-    if (!Number.isFinite(V) || !Number.isFinite(z)) return;
+    const K_zt = readKzt();
+    if (!Number.isFinite(V) || !Number.isFinite(z) || !(K_zt >= 1)) return;
     try {
       const q = calcVelocityPressure({ V, z_ft: z, exposure: exp, K_zt });
       const Kz = calcKz(z, exp);
@@ -148,6 +151,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const windProblems = ({ V, z_ft }) => [
     ['wind-speed', !(V > 0), 'Enter the basic wind speed for your site. The ASCE 7 Hazard Tool gives it for an address.'],
     ['tray-height', !(z_ft >= 0), inUnits('Enter the height of the tray, 0 ft or more.', 'ft')],
+    ['k-zt', !(readKzt() >= 1), 'The topographic factor Kzt must be 1.0 or more. Blank is taken as 1.0.'],
   ];
   const spanProblem = span => ['span-length', !(span > 0), inUnits('Enter the distance between supports. It must be more than 0 ft.', 'ft')];
 
@@ -156,7 +160,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const V           = parseFloat(document.getElementById('wind-speed').value);
     const z_ft        = parseFloat(document.getElementById('tray-height').value);
     const exposure    = document.getElementById('exposure').value;
-    const K_zt        = parseFloat(document.getElementById('k-zt').value) || 1.0;
+    const K_zt        = readKzt();
     const trayWidth   = parseFloat(document.getElementById('tray-width').value);
     const spanLength  = parseFloat(document.getElementById('span-length').value);
     const aerodynamicInputs = getAerodynamicInputs();
@@ -202,13 +206,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Without a cable load there is nothing to hold against the rating, and no limit is known for the wind itself.
     const checked = params.cableWeight > 0;
     const overload = checked && (cap.overCapacity || cap.beyondRatedSpan);
-    const cardClass = overload ? 'result-fail' : '';
 
-    resultsDiv.innerHTML = `
+    redraw(resultsDiv, `
       ${studyAnswerHtml('windLoad', r)}
-      <div class="result-card ${cardClass}">
-        <h2>Wind Load Results</h2>
-        <table class="result-table" aria-label="Wind load results">
+      ${numbersHtml(`<table class="result-table" aria-label="Wind load results">
           <tbody>
             <tr><th scope="row">Basic Wind Speed</th><td>${esc(params.V)} mph</td></tr>
             <tr><th scope="row">Exposure Category</th><td>${esc(params.exposure)}</td></tr>
@@ -236,7 +237,7 @@ document.addEventListener('DOMContentLoaded', () => {
     : 'Not entered, not checked'}</td></tr>` : ''}
           </tbody>
         </table>
-        <div class="result-recommendation">${checked ? esc(cap.note) : 'Enter the cable load to check it against the NEMA load class.'}</div>
+        <p>${checked ? esc(cap.note) : 'Enter the cable load to check it against the NEMA load class.'}</p>`)}
         <details class="method-note" data-units-skip>
           <summary>How this was calculated</summary>
           <p>Per ASCE 7-22 Eq. 26.10-1:<span data-units-only="metric"> (worked in US units, as this equation is written)</span></p>
@@ -248,8 +249,7 @@ document.addEventListener('DOMContentLoaded', () => {
   = ${r.q_z_psf.toFixed(2)} × ${r.G.toFixed(2)} × ${formatCf(r.Cf)} × ${r.projectedArea_ft2.toFixed(2)}
   = ${r.windForce_lbs.toFixed(1)} lbs</pre>
           <p>Force per foot = ${r.windForce_lbs.toFixed(1)} / ${params.spanLength} = ${r.windForce_per_ft.toFixed(1)} lbs/ft</p>
-        </details>
-      </div>`;
+        </details>`);
   }
 
   // ---- Schedule mode ----
@@ -265,7 +265,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const V        = parseFloat(document.getElementById('wind-speed').value);
       const z_ft     = parseFloat(document.getElementById('tray-height').value);
       const exposure = document.getElementById('exposure').value;
-      const K_zt     = parseFloat(document.getElementById('k-zt').value) || 1.0;
+      const K_zt     = readKzt();
       const aerodynamicDefaults = getAerodynamicInputs();
       const nemaClass = document.getElementById('nema-class').value;
       const spanLength = parseFloat(document.getElementById('span-length').value);

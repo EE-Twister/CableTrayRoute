@@ -26,7 +26,17 @@ export function buildStudyCasesSection(rows = []) {
     key: 'studyCases',
     title: 'Study Results by Case',
     headers: ANSWERED_CASE_COLUMNS,
-    rows,
+    // On paper eleven columns run over each other, so what belongs together shares a cell.
+    pageHeaders: [
+      { key: 'studyAndCase', label: 'Study and case' }, { key: 'verdict', label: 'Verdict' }, { key: 'answer', label: 'Answer' },
+      { key: 'results', label: 'Main results' }, { key: 'stateAndWhy', label: 'State' }, { key: 'runAndReview', label: 'Run and review' }
+    ],
+    rows: rows.map(row => ({
+      ...row,
+      studyAndCase: [`${row.study}, ${row.case}`, row.shown ? 'active case' : '', row.note || ''].filter(Boolean).join('. '),
+      stateAndWhy: [row.state, row.why].filter(Boolean).join('. '),
+      runAndReview: [row.runAt, row.review].filter(Boolean).join('. ')
+    })),
     bars: limitBarRows(rows),
     summary: { Studies: studies.size, 'Results in all cases': rows.length, 'Results withheld because they are not current': notCurrent }
   };

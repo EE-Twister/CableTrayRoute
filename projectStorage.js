@@ -2395,7 +2395,27 @@ function isProjectTransactionStorageKey(key) {
     || scenarioListCache.some(scenario => key.startsWith(`${scenario}:`));
 }
 
+// A page runs several bundles, each with its own copy of this module and of the project. The Units setting is asked
+// for by every number on the page, whichever copy answers, so a copy that changes it tells the others at once.
+/** @type {Set<(units: string | undefined) => void>} */
+const unitTakers = globalThis[Symbol.for('cabletrayroute.projectUnits')] || new Set();
+globalThis[Symbol.for('cabletrayroute.projectUnits')] = unitTakers;
+let knownUnits = project.settings?.units;
+/** @param {string | undefined} units */
+const takeUnits = units => {
+  knownUnits = units;
+  if (project.settings?.units !== units) project = { ...project, settings: { ...project.settings, units } };
+};
+unitTakers.add(takeUnits);
+
+function shareUnits() {
+  const units = project.settings?.units;
+  if (units === knownUnits) return;
+  unitTakers.forEach(take => take(units));
+}
+
 function notifyChange() {
+  shareUnits();
   const snapshot = unpackProjectDeviceEvidence(cloneProject());
   listeners.forEach(fn => {
     try {
@@ -2747,6 +2767,12 @@ export async function initializeProjectStorage() {
 export function getProjectState() {
   return unpackProjectDeviceEvidence(cloneProject());
 }
+
+/** The Units setting without a copy of the whole project: every number on a page asks for it. */
+export const getProjectUnits = () => project.settings?.units;
+
+/** The open project's name, also without a copy of it: each saved study is held against it. */
+export const getProjectName = () => project.name;
 
 /**
  * The project name another tab gave the shared working copy (by opening or
@@ -3282,6 +3308,7 @@ if (!projectSchemaLoadError) {
   if (projectScenario !== currentScenarioName) loadScenarioIntoProject(projectScenario);
   else if (!recordedScenario) loadScenarioIntoProject();
 }
+knownUnits = project.settings?.units;
 watchWorkingCopy();
 
 const api = {
@@ -3291,6 +3318,8 @@ const api = {
   migrateProject,
   initializeProjectStorage,
   getProjectState,
+  getProjectUnits,
+  getProjectName,
   getProjectSchemaLoadError,
   isWorkingCopyOutOfDate,
   setProjectState,

@@ -205,3 +205,28 @@ test.describe('phone viewport', () => {
     await expect(page.locator('#project-actions-heading')).toHaveText(new RegExp(`^${PROJECT} · `));
   });
 });
+
+test.describe('narrow window', () => {
+  test.use({ viewport: { width: 500, height: 900 } });
+
+  test('every column of the Cable Schedule can be reached beside the tag', async ({ page }) => {
+    await openSeededSchedule(page);
+    const row = page.locator('#cableScheduleTable tbody tr').first();
+    const tag = row.locator('td[data-column-key="tag"]');
+    for (const name of ['from_tag', 'length']) {
+      const field = row.locator(`[name="${name}"]`);
+      await field.click();
+      await expect(field).toBeFocused();
+      const [fieldBox, tagBox] = [await field.boundingBox(), await tag.boundingBox()];
+      expect(fieldBox.x, `${name} should stand clear of the tag`).toBeGreaterThanOrEqual(tagBox.x + tagBox.width - 1);
+      expect(fieldBox.x + fieldBox.width).toBeLessThanOrEqual(500);
+    }
+    // The buttons of a row stand at its end and cover no other column.
+    const gap = await row.evaluate(tr => {
+      const actions = tr.querySelector('.sticky-action-col');
+      const others = [...tr.cells].filter(cell => cell !== actions && cell.offsetWidth);
+      return actions.getBoundingClientRect().left - Math.max(...others.map(cell => cell.getBoundingClientRect().right));
+    });
+    expect(gap).toBeGreaterThanOrEqual(-1);
+  });
+});

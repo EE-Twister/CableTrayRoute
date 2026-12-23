@@ -1,5 +1,5 @@
 import { getProjectSaveState, isRemoteChange, on, saveProject } from '../dataStore.mjs';
-import { getProjectState } from '../projectStorage.js';
+import { getProjectName } from '../projectStorage.js';
 import { resolveActiveProjectName } from './projectContext.js';
 
 export const PROJECT_SAVE_STATE_EVENT = 'ctr:project-save-state';
@@ -124,7 +124,7 @@ export function saveProjectOnChange(keys, { delayMs = 300 } = {}) {
     pendingSaves.delete(pending);
     let storedName = '';
     try {
-      storedName = getProjectState()?.name || '';
+      storedName = getProjectName() || '';
     } catch {
       storedName = '';
     }

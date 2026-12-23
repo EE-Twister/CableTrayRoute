@@ -105,7 +105,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function showExample() {
     const first = runsHost.querySelector('.dynamic-card');
     if (first && ![...first.querySelectorAll('.bend-dim')].some(field => field.value !== '')) first.remove();
-    addRunCard('Example run', 1, [{ type: 'offset', dimension: 6, angle: 45 }, { type: '90', dimension: 24 }]);
+    addRunCard('Example run', 1, [{ type: 'offset', dimension: 6, angle: 45 }, { type: '90', dimension: 24 }], { end: { xFt: 17, yFt: 12.5, zFt: 0 } });
     addPullBoxCard('Example pull box', 'straight', [1]);
     chosenRow = [...runsHost.querySelectorAll('.dynamic-card')].at(-1).querySelector('.dynamic-row');
     calculate();
@@ -195,28 +195,28 @@ document.addEventListener('DOMContentLoaded', () => {
         <summary>Coordinates, only for the 3D layout</summary>
         <div class="conduit-layout-grid">
           <label>Start X (ft)
-            <input type="number" class="run-start-x" data-base-unit="ft" step="0.1" value="${inputNumber(normalizedLayout.start.xFt)}" aria-label="Run start X in feet">
+            <input type="number" class="run-start-x" data-base-unit="ft" step="any" value="${inputNumber(normalizedLayout.start.xFt)}" aria-label="Run start X in feet">
           </label>
           <label>Start Y (ft)
-            <input type="number" class="run-start-y" data-base-unit="ft" step="0.1" value="${inputNumber(normalizedLayout.start.yFt)}" aria-label="Run start Y in feet">
+            <input type="number" class="run-start-y" data-base-unit="ft" step="any" value="${inputNumber(normalizedLayout.start.yFt)}" aria-label="Run start Y in feet">
           </label>
           <label>Start Z (ft)
-            <input type="number" class="run-start-z" data-base-unit="ft" step="0.1" value="${inputNumber(normalizedLayout.start.zFt)}" aria-label="Run start Z in feet">
+            <input type="number" class="run-start-z" data-base-unit="ft" step="any" value="${inputNumber(normalizedLayout.start.zFt)}" aria-label="Run start Z in feet">
           </label>
           <label>End X (ft)
-            <input type="number" class="run-end-x" data-base-unit="ft" step="0.1" value="${inputNumber(normalizedLayout.end.xFt)}" aria-label="Run end X in feet">
+            <input type="number" class="run-end-x" data-base-unit="ft" step="any" value="${inputNumber(normalizedLayout.end.xFt)}" aria-label="Run end X in feet">
           </label>
           <label>End Y (ft)
-            <input type="number" class="run-end-y" data-base-unit="ft" step="0.1" value="${inputNumber(normalizedLayout.end.yFt)}" aria-label="Run end Y in feet">
+            <input type="number" class="run-end-y" data-base-unit="ft" step="any" value="${inputNumber(normalizedLayout.end.yFt)}" aria-label="Run end Y in feet">
           </label>
           <label>End Z (ft)
-            <input type="number" class="run-end-z" data-base-unit="ft" step="0.1" value="${inputNumber(normalizedLayout.end.zFt)}" aria-label="Run end Z in feet">
+            <input type="number" class="run-end-z" data-base-unit="ft" step="any" value="${inputNumber(normalizedLayout.end.zFt)}" aria-label="Run end Z in feet">
           </label>
           <label>Heading (deg)
-            <input type="number" class="run-heading" step="1" value="${inputNumber(normalizedLayout.headingDeg)}" aria-label="Run heading degrees">
+            <input type="number" class="run-heading" step="any" value="${inputNumber(normalizedLayout.headingDeg)}" aria-label="Run heading degrees">
           </label>
           <label>End tolerance (ft)
-            <input type="number" class="run-tolerance" data-base-unit="ft" min="0" step="0.1" value="${inputNumber(normalizedLayout.endToleranceFt)}" aria-label="Run end tolerance in feet">
+            <input type="number" class="run-tolerance" data-base-unit="ft" min="0" step="any" value="${inputNumber(normalizedLayout.endToleranceFt)}" aria-label="Run end tolerance in feet">
           </label>
         </div>
       </details>
@@ -259,7 +259,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </select>
       </label>
       <label><span class="bend-dim-name">Height</span> (in)
-        <input type="number" class="bend-dim" data-base-unit="in" min="0" step="0.25" value="${dimension}">
+        <input type="number" class="bend-dim" data-base-unit="in" min="0" step="any" value="${dimension}">
       </label>
       <label class="angle-label">Angle (°)
         <select class="bend-angle" aria-label="Bend angle">
@@ -271,7 +271,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <summary>Place in the run, only for the 3D layout</summary>
         <div class="bend-fields">
       <label>Station (ft)
-        <input type="number" class="bend-station" data-base-unit="ft" min="0" step="0.1" value="${inputNumber(normalizedLayout.stationFt)}" aria-label="Bend station from run start in feet">
+        <input type="number" class="bend-station" data-base-unit="ft" min="0" step="any" value="${inputNumber(normalizedLayout.stationFt)}" aria-label="Bend station from run start in feet">
       </label>
       <label>Plane
         <select class="bend-plane" aria-label="Bend plane">
@@ -340,13 +340,13 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>
       <div class="conduit-layout-grid">
         <label>Box X (ft)
-          <input type="number" class="pb-x" data-base-unit="ft" step="0.1" value="${inputNumber(normalizedPosition.xFt)}" aria-label="Pull box X coordinate in feet">
+          <input type="number" class="pb-x" data-base-unit="ft" step="any" value="${inputNumber(normalizedPosition.xFt)}" aria-label="Pull box X coordinate in feet">
         </label>
         <label>Box Y (ft)
-          <input type="number" class="pb-y" data-base-unit="ft" step="0.1" value="${inputNumber(normalizedPosition.yFt)}" aria-label="Pull box Y coordinate in feet">
+          <input type="number" class="pb-y" data-base-unit="ft" step="any" value="${inputNumber(normalizedPosition.yFt)}" aria-label="Pull box Y coordinate in feet">
         </label>
         <label>Box Z (ft)
-          <input type="number" class="pb-z" data-base-unit="ft" step="0.1" value="${inputNumber(normalizedPosition.zFt)}" aria-label="Pull box Z coordinate in feet">
+          <input type="number" class="pb-z" data-base-unit="ft" step="any" value="${inputNumber(normalizedPosition.zFt)}" aria-label="Pull box Z coordinate in feet">
         </label>
         <label>Wall A label
           <input type="text" class="pb-walla-name" value="${escapeHtml(wallAName || 'Wall A')}" aria-label="Pull box wall A label">
@@ -539,9 +539,10 @@ document.addEventListener('DOMContentLoaded', () => {
       desc: 'Isometric layout of conduit runs, bend stations, and pull-box coordinates.'
     });
     const summary = latestVisualModel.summary;
-    isoSummary.textContent = `${summary.runs} run${summary.runs === 1 ? '' : 's'}, ${summary.bends} bend${summary.bends === 1 ? '' : 's'}, ${summary.pullBoxes} pull point${summary.pullBoxes === 1 ? '' : 's'} shown from physical layout fields.`;
+    const counts = `${summary.runs} run${summary.runs === 1 ? '' : 's'}, ${summary.bends} bend${summary.bends === 1 ? '' : 's'}, ${summary.pullBoxes} pull point${summary.pullBoxes === 1 ? '' : 's'} shown from physical layout fields.`;
+    if (isoSummary.textContent !== counts) isoSummary.textContent = counts;
     isoStatus.innerHTML = latestVisualModel.summary.hasWarnings
-      ? '<span class="fill-badge fill-warn">Review layout warnings</span>'
+      ? `<span class="fill-badge fill-warn">${latestVisualModel.warnings.length} layout warning${latestVisualModel.warnings.length === 1 ? '' : 's'}, listed beside the picture</span>`
       : '<span class="fill-badge fill-ok">Layout aligned</span>';
     syncLayoutSelectionClasses();
     renderIsoInspector();

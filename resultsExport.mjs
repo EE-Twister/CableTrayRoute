@@ -1,5 +1,8 @@
 import { racewayRunLength } from './src/routing/racewayGeometry.mjs';
 
+/** Each reason once: a network of 2,000 trays would name the same one 2,000 times, more than an Excel cell holds. */
+const reasonsOnce = res => [...new Set((res.exclusions || []).map(entry => entry.reason))].join('; ');
+
 export function buildSegmentRows(results = []) {
     const rows = [];
     const parsePoint = point => {
@@ -12,7 +15,7 @@ export function buildSegmentRows(results = []) {
         return Number.isFinite(parsed[index]) ? parsed[index] : '';
     };
     results.forEach(res => {
-        const reasons = (res.exclusions || []).map(e => e.reason).join('; ');
+        const reasons = reasonsOnce(res);
         let cumulative = 0;
         const sourceSegments = Array.isArray(res.breakdown) && res.breakdown.length
             ? res.breakdown
@@ -76,7 +79,7 @@ export function buildSummaryRows(results = []) {
         total_length: parseFloat(res.total_length) || 0,
         field_length: parseFloat(res.field_length) || 0,
         segments_count: res.segments_count || 0,
-        reason_codes: (res.exclusions || []).map(e => e.reason).join('; ')
+        reason_codes: reasonsOnce(res)
     }));
 }
 

@@ -122,6 +122,18 @@ await runPageCases(import.meta.url, {
     assert.equal(page.document.querySelectorAll('.job-tile').length, 12);
   },
 
+  async 'home names the studies it counts'() {
+    const page = await openOnSample({
+      html: 'index.html', scripts: ['src/index.js'],
+      change: store => store.setStudies({ demandSchedule: { rows: [{ tag: 'A' }] }, voltageDropStudy: { results: [{ tag: 'A', dropPct: 1, limitPct: 3, evaluated: true, voltageV: 480 }] } }),
+    });
+    await page.wait(900);
+    // It said "0 of 1" and then named two, because the Demand Schedule was not counted.
+    const step = page.byId('home-flow').querySelectorAll('.flow-step').map(text).find(words => /Studies/.test(words));
+    assert.match(step, /0 of 2 studies current/);
+    assert.match(step, /not confirmed: Demand Schedule, Voltage Drop[^,]*\./);
+  },
+
   async 'home without a project'() {
     const page = await openAlone({ html: 'index.html', scripts: ['src/index.js'] });
     await page.wait(200);

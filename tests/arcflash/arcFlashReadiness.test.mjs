@@ -39,6 +39,10 @@ assert.equal(isArcFlashLabelEligible(unevaluated), false);
 assert.equal(arcFlashReadinessLabel(unevaluated), 'Inputs required');
 assert.equal(arcFlashReadinessLabel(complete), 'Label eligible');
 assert.equal(arcFlashReadinessLabel(incomplete), 'Outside model range');
+// Nothing is missing, but the breaker isn't named: it said "calculated with complete inputs" above "0 of 1 have every input".
+const unnamed = summarizeArcFlashResults({ BUS1: { ...complete, upstreamDevice: 'Not Specified' } });
+assert.deepEqual([unnamed.status, unnamed.incomplete, unnamed.labelEligible], ['review', 0, 0]);
+assert.match(unnamed.title, /^1 location/);
 assert.equal(formatArcFlashClearingBasis(complete), 'Reviewed total-clearing curve');
 assert.equal(formatArcFlashClearingBasis(incomplete), '0.2 s screening assumption');
 

@@ -44,7 +44,7 @@ and no new ratings are shown. A cable with a conductor size that can't be read i
 
 ## Reading the result
 
-The top of the page says whether every cable is within its limit and which one is the tightest. A bar for each cable shows its load against what it may carry, tightest first. Before **Thermal** runs, this is the quick estimate. After it, the heat between the conduits counts, and the lower of the two estimates is the limit. When the other cables already heat a conduit above the insulation's rating, the page says that no current is left for that cable.
+The top of the page says whether every cable is within its limit and which one is the tightest. A bar for each cable shows its load against what it may carry, tightest first. Before **Thermal** runs, this is the quick estimate. After it, the heat between the conduits counts, and the lower of the two estimates is the limit. When the other cables already heat a conduit above the insulation's rating, the page says that no current is left for that cable. A cable with no load of its own in the Cable Schedule takes the full-load current of what it feeds in the Load List, and the page says so. When nothing is known the cable is not checked.
 
 The scale over the drawing gives the colors of the heat map, with the insulation's limit marked. The drawing shows the whole bank until you zoom or move it. **Fit** goes back to the whole bank.
 

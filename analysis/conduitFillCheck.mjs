@@ -18,13 +18,13 @@ export const tradeSizesOf = type => Object.keys(/** @type {any} */ (CONDUIT_INTE
 /**
  * @typedef {{ row: number, tag: string, odIn: number }} CircleInConduit one cable, with the number of its row in the table from 1
  * @typedef {{
- *   type: string, tradeSize: string, areaIn2: number, insideDiameterIn: number, cables: CircleInConduit[], cableCount: number, noDiameter: string[],
+ *   type: string, tradeSize: string, areaIn2: number, insideDiameterIn: number, cables: CircleInConduit[], cableCount: number, noDiameter: string[], noQuantity: string[],
  *   fillPct: number, limitPct: number, passingSize: string, passingFillPct: number | null, jamRatio: number | null, notes: string[]
  * }} ConduitCheck
  */
 
 /**
- * @param {{ type: string, tradeSize: string, rows: any[] }} input rows of the page: tag, quantity, conductors, conductor_size, od
+ * @param {{ type: string, tradeSize: string, rows: any[] }} input rows of the page: tag, quantity, conductors, conductor_size, od. A quantity that is there but is not 1 or more counts nothing.
  * @returns {ConduitCheck | null} null without a listed conduit
  */
 export function checkConduit({ type, tradeSize, rows }) {
@@ -36,11 +36,14 @@ export function checkConduit({ type, tradeSize, rows }) {
   /** @type {string[]} */
   const noDiameter = [];
   /** @type {string[]} */
+  const noQuantity = [];
+  /** @type {string[]} */
   const notes = [];
   let cableCount = 0;
   rows.forEach((cable, index) => {
     const tag = cable.tag || `Cable ${index + 1}`;
     const od = parseFloat(cable.od);
+    if (cable.quantity !== undefined && !(Number(cable.quantity) >= 1)) { noQuantity.push(tag); cableCount += 1; return; }
     if (!(od > 0)) { noDiameter.push(tag); cableCount += physicalCableCount(cable); return; }
     // One circle per cable: its conductors are inside its OD. The exception is a row whose OD is too
     // small to hold its conductors, which is loose single conductors with the OD of one of them.
@@ -58,7 +61,7 @@ export function checkConduit({ type, tradeSize, rows }) {
   const radius = Math.sqrt(areaIn2 / Math.PI);
   const ratios = cables.length === 3 ? cables.map(cable => JAM_RATIO_OVALITY_FACTOR * radius / (cable.odIn / 2)) : [];
   return {
-    type, tradeSize, areaIn2, insideDiameterIn: 2 * radius, cables, cableCount, noDiameter, fillPct, limitPct, passingSize,
+    type, tradeSize, areaIn2, insideDiameterIn: 2 * radius, cables, cableCount, noDiameter, noQuantity, fillPct, limitPct, passingSize,
     passingFillPct: passingSize ? cableArea / areas[passingSize] * 100 : null,
     jamRatio: ratios.find(ratio => ratio >= 2.8 && ratio <= 3.2) ?? null, notes,
   };
@@ -69,19 +72,22 @@ const percent = value => withUnit(value, '%', 1);
 
 /** @param {ConduitCheck} check @returns {import('./answerModel.mjs').AnswerInput} */
 export function describeConduitFill(check) {
-  const { type, tradeSize, fillPct, limitPct, passingSize, passingFillPct, noDiameter, cableCount, jamRatio } = check;
+  const { type, tradeSize, fillPct, limitPct, passingSize, passingFillPct, noDiameter, noQuantity, cableCount, jamRatio } = check;
   const conduit = `${type} ${tradeSize}`;
   const over = fillPct > limitPct;
-  const missing = noDiameter.length;
+  const missing = noDiameter.length + noQuantity.length;
+  const lacks = noDiameter.length ? 'diameter' : 'number of cables';
+  const missed = [...noDiameter.map(label => ({ label, reason: 'no outside diameter' })), ...noQuantity.map(label => ({ label, reason: 'no number of cables' }))];
   const use = passingSize ? `The smallest ${type} that passes is ${passingSize} (${percent(Number(passingFillPct))}).` : `No ${type} in the table is large enough. Split the cables over several conduits.`;
   const why = `${limitPct}% is the limit for ${cableCount === 1 ? 'one cable' : cableCount === 2 ? 'two cables' : 'three or more cables'} (NEC Chapter 9, Table 1).`;
   const smaller = passingSize && tradeSizeInches(passingSize) < tradeSizeInches(tradeSize);
-  if (missing && !over) {
+  // The limit follows from the number of cables, so without that number nothing is over yet.
+  if (missing && (!over || noQuantity.length)) {
     return {
-      status: 'na', headline: `Not calculated: ${missing === 1 ? `${noDiameter[0]} has` : `${countOf(missing, 'rows')} have`} no diameter.`,
+      status: 'na', headline: `Not calculated: ${missing === 1 ? `${missed[0].label} has no ${lacks}` : `${countOf(missing, 'rows')} have no ${noDiameter.length && noQuantity.length ? 'diameter or number of cables' : lacks}`}.`,
       measures: check.cables.length ? [{ label: `${FILL_MEASURES.conduit.name}, so far`, value: fillPct, unit: '%', digits: 1, max: limitPct, limitName: 'limit', status: 'na' }] : [],
-      coverage: { done: check.cables.length, total: cableCount, unit: 'cables', missed: noDiameter.map(label => ({ label, reason: 'no outside diameter' })) },
-      meaning: 'Enter the outside diameter from the data sheet, or the conductors and size to start from a typical one.',
+      coverage: { done: check.cables.length, total: cableCount, unit: 'cables', missed },
+      meaning: noDiameter.length ? 'Enter the outside diameter from the data sheet, or the conductors and size to start from a typical one.' : 'Enter how many of these cables lie in the conduit, 1 or more.',
     };
   }
   return {
@@ -92,7 +98,7 @@ export function describeConduitFill(check) {
       { label: FILL_MEASURES.conduit.name, value: fillPct, unit: '%', digits: 1, max: limitPct, limitName: 'limit', warnAt: 0.9 },
       ...(jamRatio ? [{ label: 'Jam ratio', value: jamRatio, digits: 2, status: /** @type {'warn'} */ ('warn'), note: 'Between 2.8 and 3.2 three cables can wedge in a bend. Take another size of conduit.' }] : []),
     ],
-    coverage: { done: cableCount - missing, total: cableCount, unit: 'cables', missed: noDiameter.map(label => ({ label, reason: 'no outside diameter' })) },
+    coverage: { done: cableCount - missing, total: cableCount, unit: 'cables', missed },
     meaning: `${why}${!over && smaller ? ` ${use}` : ''}${over ? '' : ' Leave room if more cables are planned.'}`.trim(),
     notes: check.notes,
     next: over && passingSize ? [{ label: `Use ${type} ${passingSize}`, action: 'use-passing' }] : [],

@@ -29,11 +29,11 @@ export default {
     shows: [/1\.51%/, /could be about \d+ m long/], neverShows: [/\d ft\b/],
   },
   pullcards: {
-    regions: ['tp-answer', 'tp-detail'], press: '#typed-pull',
+    regions: ['tp-answer', 'tp-detail', 'tp-chart'], press: '#typed-pull', redraws: true,
     // 100 ft = 30.48 m, 50 ft = 15.24 m, 3 ft = 0.9144 m, 2 lb/ft = 2.97633 kg/m, 1000 lbf = 4448.22 N, 500 lbf/ft = 7296.95 N/m.
     type: { 'tp-run-length-1': ['100', '30.48'], 'tp-run-bendDeg-1': '90', 'tp-run-radius-1': ['3', '0.9144'], 'tp-run-length-2': ['50', '15.24'], 'tp-weight': ['2', '2.97632788714'], 'tp-max-tension': ['1000', '4448.22161526'], 'tp-max-sidewall': ['500', '7296.95146861'] },
     // 136 lbf by hand is 605 N.
-    shows: [/The highest tension is 60\d N/, /From the start ?7\d\d/], neverShows: [/lbf/],
+    shows: [/The highest tension is 60\d N/, /From the start ?7\d\d/, /Distance from the reel \(m\)/, /Limit 4,448 N/], neverShows: [/lbf/],
   },
   costestimate: {
     regions: ['cost-typed-answer', 'cost-typed-detail'], press: '#typed-quantities',

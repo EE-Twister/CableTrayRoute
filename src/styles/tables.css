@@ -248,10 +248,16 @@ body.dark-mode .table-row-focusable:focus-within::after {
     font-size: 0.9rem;
 }
 
+/* A search box looks like every other field. */
 .table-search {
     width: 100%;
+    min-height: var(--control-height);
     margin-bottom: 0;
+    padding: var(--control-padding-block) var(--control-padding-inline);
+    border: 1px solid var(--color-control-border);
+    border-radius: var(--control-radius);
     box-sizing: border-box;
+    font: inherit;
 }
 
 .table-search-container {
@@ -353,6 +359,9 @@ body.dark-mode .table-row-focusable:focus-within::after {
 .load-list-header h2 {
     font-size: var(--font-size-lg);
 }
+
+/* .field-hint pulls itself up by 4px, which put a note under a table behind its last line. */
+:is(table, .table-box, .table-scroll, .table-scroll-x) + .field-hint { margin-top: 0.5rem; }
 
 /* .field-hint pulls itself up by 4px, onto a heading that has no margin. */
 .load-list-header .field-hint,
@@ -823,6 +832,72 @@ body.dark-mode .table-row-focusable:focus-within::after {
     box-shadow: var(--shadow-lg);
 }
 
+/* In a narrow window only the tag stays in view beside the columns that move, or nothing is left of the window for
+   them. The headings stay sticky (.sticky-table has it with !important), so what goes is their hold on the sides. */
+@media (max-width: 900px) {
+    .sticky-table .sticky-select-col,
+    .sticky-table .sticky-action-col {
+        right: auto;
+        left: auto;
+    }
+
+    .sticky-table thead .sticky-action-col {
+        z-index: 20 !important;
+    }
+
+    .sticky-table tbody .sticky-action-col {
+        z-index: 1;
+    }
+
+    .sticky-table .sticky-col {
+        left: 0;
+    }
+
+    /* A field that gets the focus comes out from under the tag. */
+    .table-viewport:has(> .sticky-table .sticky-col) {
+        scroll-padding-inline-start: 11.5rem;
+    }
+}
+
+/* Source, tag, description and actions together take 47rem. */
+@media (max-width: 1100px) {
+    .load-list-table .load-sticky-select,
+    .load-list-table .load-sticky-source,
+    .load-list-table .load-sticky-description {
+        left: auto;
+        z-index: 1;
+        box-shadow: none;
+    }
+
+    .load-list-table thead tr:first-child th:is(.load-sticky-select, .load-sticky-source, .load-sticky-description) {
+        z-index: 7;
+    }
+
+    .load-list-table .load-sticky-tag {
+        left: 0;
+        box-shadow: 1px 0 0 var(--color-border);
+    }
+
+    .overflow-x-auto:has(> .load-list-table) {
+        scroll-padding-inline: 10.5rem 8.5rem;
+    }
+}
+
+@media (max-width: 900px) {
+    .load-list-table .load-sticky-actions {
+        right: auto;
+        z-index: 1;
+    }
+
+    .load-list-table thead tr:first-child th.load-sticky-actions {
+        z-index: 7;
+    }
+
+    .overflow-x-auto:has(> .load-list-table) {
+        scroll-padding-inline-end: 0;
+    }
+}
+
 @media (max-width: 760px) {
     #cableScheduleTable {
         font-size: 0.82rem;
@@ -840,23 +915,24 @@ body.dark-mode .table-row-focusable:focus-within::after {
         width: 7rem;
     }
 
+    /* The end of a tag tells one cable from the next, so all of it shows. */
     #cableScheduleTable [data-column-key="tag"] input {
-        width: 6.5rem;
+        width: 10rem;
     }
 
     #cableScheduleTable .sticky-action-col {
-        width: 2.8rem !important;
-        min-width: 2.8rem;
-        max-width: 2.8rem;
+        width: 5.4rem !important;
+        min-width: 5.4rem;
+        max-width: 5.4rem;
         padding-left: 0.3rem;
         padding-right: 0.3rem;
         overflow: visible;
     }
 
     #cableScheduleTable thead tr:first-child > th:last-child {
-        width: 2.8rem !important;
-        min-width: 2.8rem;
-        max-width: 2.8rem;
+        width: 5.4rem !important;
+        min-width: 5.4rem;
+        max-width: 5.4rem;
     }
 
     #cableScheduleTable .row-action-group {

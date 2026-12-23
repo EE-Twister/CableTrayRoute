@@ -11,7 +11,8 @@ const normalizeAlias = value => String(value || '').trim().toUpperCase();
 
 export function formatConduitCountText(count, hasSchedule) {
     const normalizedCount = Number.isFinite(Number(count)) ? Number(count) : 0;
-    return `Conduits added: ${normalizedCount}${normalizedCount === 0 && hasSchedule ? ' (No valid conduits found; check geometry or IDs)' : ''}`;
+    if (!normalizedCount) return hasSchedule ? 'No conduit of the Raceway Schedule can be used. Check their coordinates and tags.' : '';
+    return `${normalizedCount} ${normalizedCount === 1 ? 'conduit' : 'conduits'} of the project can be used for routes, besides the trays.`;
 }
 
 export function getConduitAliases(conduit = {}, ductbankTag = '') {

@@ -40,7 +40,7 @@ describe('ductbank calculation report', () => {
 
   it('marks a cable overloaded by either ampacity, and one that has no rating as not checked', () => {
     const { resultHeaders, resultRows } = buildCalcReport({ ...input, finiteAmpacity: { A: '100', B: '150', C: 'N/A' } });
-    assert.deepEqual(resultRows.map(row => row.slice(-2)), [['100.0', 'Yes'], ['150.0', 'No'], ['N/A', 'No'], ['N/A', 'Not checked']]);
+    assert.deepEqual(resultRows.map(row => row.slice(-2)), [['100.0', 'Yes'], ['150.0', 'No'], ['N/A', 'Not checked'], ['N/A', 'Not checked']], 'C has no load, D no rating');
     assert.ok(resultRows.every(row => row.length === resultHeaders.length));
     assert.deepEqual(resultRows[0].slice(0, 6), ['A', '120.0', '90', '3', '0.000123', '0.010']);
     assert.equal(resultRows[3][4], 'N/A');

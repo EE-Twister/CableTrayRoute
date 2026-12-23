@@ -3,11 +3,11 @@ import {
   applyShortCircuitResultsToDiagram,
 } from './studyResultProjection.mjs';
 import { isUsableLoadFlowResult } from '../../analysis/loadFlowBusStatus.mjs';
-import { isFailedRunOverSavedResult } from '../../analysis/studyLifecycle.mjs';
+import { dependencySnapshot, fingerprintDependencies, isFailedRunOverSavedResult } from '../../analysis/studyLifecycle.mjs';
 
 export function createStudyExecutionController({
   buttons, getOneLine, setOneLine, getStudies, setStudies, captureStudyRunContext,
-  saveStudyResult, getStudyAssessment, haveRunInputsChanged, rebaseStudyRunContext, fingerprintStudyValue,
+  saveStudyResult, getStudyAssessment, haveRunInputsChanged, rebaseStudyRunContext,
   getStudyProjectIdentity, getCurrentScenario, buildStudyProvenance,
   getStudySettings, getActiveSheet, getProtectiveDeviceCatalog, loadReferencedProtectiveDevices,
   getCables, getTccSettings, getSiteFrequencyHz, runLoadFlow, runShortCircuitOffMain, runShortCircuit, runArcFlash, runHarmonics,
@@ -122,10 +122,7 @@ export function createStudyExecutionController({
     const { cables: _cables, tccSettings: _tccSettings, ...contextOptions } = options;
     const arcFlashContext = beginStudy('arcFlash', { oneLine: solverInput, settings: settings.shortCircuit }, contextOptions, {
       dependencies: shortCircuitProvenance ? {
-        shortCircuit: {
-          resultHash: fingerprintStudyValue(shortCircuit),
-          provenanceHash: fingerprintStudyValue(shortCircuitProvenance),
-        }
+        shortCircuit: dependencySnapshot(shortCircuit, shortCircuitProvenance),
       } : undefined
     });
     const arcFlash = await runArcFlash({ shortCircuit: { ...options }, deviceCatalog });
@@ -146,15 +143,12 @@ export function createStudyExecutionController({
       'shortCircuit', shortCircuit, shortCircuitSaveContext,
     );
     const arcFlashDependencies = actualShortCircuitProvenance ? [{
-      studyKey: 'shortCircuit',
-      resultHash: fingerprintStudyValue(shortCircuit),
-      provenanceHash: fingerprintStudyValue(actualShortCircuitProvenance),
-      status: null,
+      studyKey: 'shortCircuit', ...dependencySnapshot(shortCircuit, actualShortCircuitProvenance), status: null,
     }] : arcFlashContext?.dependencies;
     const arcFlashSaveContext = {
       ...contextAfterOverlay(arcFlashContext),
       dependencies: arcFlashDependencies,
-      ...(fingerprintStudyValue ? { dependencyFingerprint: fingerprintStudyValue(arcFlashDependencies) } : {}),
+      ...(arcFlashDependencies ? { dependencyFingerprint: fingerprintDependencies(arcFlashDependencies) } : {}),
     };
     commitStudy('shortCircuit', shortCircuit, shortCircuitSaveContext);
     commitStudy('arcFlash', arcFlash, arcFlashSaveContext);
