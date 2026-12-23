@@ -49,7 +49,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -69,8 +69,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -106,6 +106,16 @@
         and transformer kVA using selected NEC 2023 rule checks. Covers feeders, branch circuits,
         motor circuits, and transformer protection as an engineering aid.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Load current or kW, voltage, temperatures and conductors in the raceway. Or motor hp, or transformer kVA.</dd></div>
+          <div><dt>What you get</dt><dd>Conductor size, breaker or fuse rating and, for a transformer, its standard size, with the NEC rule for each.</dd></div>
+          <div><dt>What it means</dt><dd>These are the smallest sizes that meet the rules listed. Voltage drop and fault rating are not in them, so check long runs in Voltage Drop.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <!-- Tab navigation -->
       <div class="tab-bar" role="tablist" aria-label="Auto-sizing categories">

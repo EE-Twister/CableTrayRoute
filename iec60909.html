@@ -42,7 +42,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -62,8 +62,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -97,6 +97,16 @@
         <h1>IEC 60909 Short-Circuit</h1>
         <p>Calculate fault currents per IEC 60909-0:2016 — initial I&Prime;k, peak ip, breaking Ib, and thermal equivalent Ith.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>The One-Line as the network, maximum or minimum fault, voltage tolerance, fault duration and frequency.</dd></div>
+          <div><dt>What you get</dt><dd>Initial, peak, breaking and thermal equivalent current for each bus.</dd></div>
+          <div><dt>What it means</dt><dd>Use the maximum fault for breaking and peak ratings, and the minimum fault to check that protection operates. The edition used is IEC 60909-0:2016.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <section class="callout warning" role="note" aria-label="IEC edition boundary">
         <strong>Edition boundary:</strong> this engine implements IEC 60909-0:2016. IEC published edition 3.0 in 2026; these results do not validate or claim compliance with the 2026 edition. The project reviewer must confirm the adopted edition before using results for design or equipment duties.
@@ -182,7 +192,7 @@
           </fieldset>
 
           <div class="form-actions">
-            <button type="submit" id="run-btn">Run IEC 60909 Study</button>
+            <button class="btn primary-btn" type="submit" id="run-btn">Run IEC 60909 Study</button>
           </div>
         </form>
       </section>

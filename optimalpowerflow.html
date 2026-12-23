@@ -31,7 +31,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -45,8 +45,8 @@
       </select>
     </label>
     <label><input type="checkbox" id="compact-toggle" aria-label="Enable compact table mode"> Compact Mode</label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -79,6 +79,16 @@
         <h1>Optimal Power Flow</h1>
         <p class="page-subtitle">Economic dispatch: share the load between generators at the lowest fuel cost.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Smallest and largest output and the three cost coefficients of each generator, then the demand and the losses.</dd></div>
+          <div><dt>What you get</dt><dd>The output of each unit at the lowest total fuel cost, and the cost of one more MW.</dd></div>
+          <div><dt>What it means</dt><dd>A unit at its maximum has no reserve left. Only cost and limits are considered, not line ratings, voltage or start-up.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>

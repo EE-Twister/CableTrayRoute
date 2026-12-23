@@ -20,7 +20,7 @@
 </head>
 <body class="admin-page" data-report-title="Admin">
   <a href="#main-content" class="skip-link">Skip to main content</a>
-  <!-- page-shell {"compact":false,"units":false,"help":false,"project":"none"} -->
+  <!-- page-shell {"compact": false, "units": false, "project": "none"} -->
   <nav class="top-nav" aria-label="Primary">
     <button id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation" aria-controls="nav-links" aria-expanded="false" title="Toggle navigation">
       <img src="icons/toolbar/grid.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
@@ -29,7 +29,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -42,6 +42,10 @@
         <option value="high-contrast">High Contrast</option>
       </select>
     </label>
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>Site Help</span>
+    </button>
   </div>
   <!-- /page-shell -->
 
@@ -58,6 +62,16 @@
         <h1>Admin</h1>
         <p class="page-subtitle">Manage users, roles, and audit trail. Visible to <strong>admin</strong> role only.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help">
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Sign in with an administrator account. Then filter the audit log or change the role of a user.</dd></div>
+          <div><dt>What you get</dt><dd>Users and their roles, requests to delete an account and the audit log.</dd></div>
+          <div><dt>What it means</dt><dd>A role decides what a user may change. Every change made here is written to the log.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <!-- Access guard: shown while checking role, hidden once confirmed -->
       <div id="admin-access-check" class="study-card" aria-live="polite">

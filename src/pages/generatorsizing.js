@@ -15,6 +15,7 @@ import {
   renderProjectInputPanel,
   renderStudyStaleBanner,
 } from '../components/projectInputBinding.js';
+import { showInputError } from '../components/fieldMessage.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -131,7 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const snapshot = createStudyInputSnapshot('generatorSizing', inputs, projectInputModel.bindings, projectOverrides);
       result = withStudyProvenance(result, snapshot);
     } catch (err) {
-      showModal('Analysis Error', `<p>${err.message}</p>`, 'error');
+      showInputError(err, { title: 'Study not run', form });
       return;
     }
 
@@ -180,14 +181,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     if (loads.length === 0) {
-      showModal('Input Error', '<p>At least one load with kW > 0 must be entered.</p>', 'error');
+      showInputError('At least one load with kW > 0 must be entered.');
       return null;
     }
 
     const altitudeFt = getFloat('altitude-ft') || 0;
     const ambientC = getFloat('ambient-c');
     if (!Number.isFinite(ambientC)) {
-      showModal('Input Error', '<p>Ambient temperature (°C) is required.</p>', 'error');
+      showInputError('Ambient temperature (°C) is required.');
       return null;
     }
 
@@ -199,7 +200,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const lrcMultiplier = getFloat('lrc-multiplier') || 6;
     const xdPrimePct = getFloat('xd-prime');
     if (motorHp > 0 && !(xdPrimePct > 0 && xdPrimePct < 100)) {
-      showModal('Input Error', '<p>Enter the generator transient reactance X\'d (%), between 0 and 100. The motor-start voltage dip depends on it.</p>', 'error');
+      showInputError('Enter the generator transient reactance X\'d (%), between 0 and 100. The motor-start voltage dip depends on it.', { field: 'xd-prime' });
       return null;
     }
     const voltageDipLimitPct = getFloat('voltage-dip-limit') || 35;

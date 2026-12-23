@@ -34,7 +34,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -54,8 +54,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -88,6 +88,16 @@
         <h1>Load List</h1>
         <p>Manage connected loads for panels or equipment.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help">
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>One row for each load: tag, source, voltage, power in kW, hp or kVA, power factor, and the demand and load factors.</dd></div>
+          <div><dt>What you get</dt><dd>Connected and demand kVA for each load and for each source.</dd></div>
+          <div><dt>What it means</dt><dd>Other pages read these loads: the One-Line, the Demand Schedule, Voltage Drop and the MCC and panel pages. Fill in power factor and efficiency for large motors, because they set the current.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
       <section class="card load-list-card">
         <div class="load-list-header">
           <div>

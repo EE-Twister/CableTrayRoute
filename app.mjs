@@ -1546,7 +1546,7 @@ const openUtilizationReview = row => {
      }
      const renderUtilBar = (val) => {
          const pct = Math.max(0, Math.min(Number(val) || 0, 100));
-         const color = pct > 80 ? 'var(--error-bg)' : pct > 60 ? 'var(--warning-bg)' : 'var(--success-bg)';
+         const color = pct > 80 ? 'var(--chart-fail)' : pct > 60 ? 'var(--chart-warn)' : 'var(--chart-pass)';
          return `
              <div class="util-bar">
                  <div class="util-bar-fill" style="width:${pct.toFixed(1)}%; background-color:${color};"></div>
@@ -3276,7 +3276,7 @@ const renderBatchResults = async (results) => {
             endpoints.textContent = [cable.start_tag, cable.end_tag].filter(Boolean).join(' → ') || 'Route endpoints';
             const status = document.createElement('em');
             status.textContent = isRoutedResult(route) ? 'ROUTED' : 'CHECK';
-            if (!isRoutedResult(route)) status.style.color = '#dc2626';
+            if (!isRoutedResult(route)) status.style.color = 'var(--color-error)';
             button.append(name, endpoints, status);
             button.addEventListener('click', () => highlightCableRoute(index));
             elements.routeViewerRouteList.appendChild(button);

@@ -4,6 +4,11 @@
 // page between <!-- page-shell --> markers; `npm run lint` fails if a page's
 // copy differs. At runtime navigation.js fills the links and site.js groups the
 // settings controls into sections, so this markup only supplies the controls.
+//
+// The page help under a page's heading comes from src/components/pageHelpContent.mjs in the
+// same way, between <!-- page-help --> markers.
+
+import { PAGE_HELP, PAGE_HELP_LINES } from '../components/pageHelpContent.mjs';
 
 /**
  * @typedef {object} PageShellOptions
@@ -86,7 +91,7 @@ export function renderPageShell(options = {}, extras = {}, indent = '  ') {
   if (settings) {
     lines.push(
       `${i1}<button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">`,
-      icon('validate.svg', i2),
+      icon('settings.svg', i2),
       `${i1}</button>`
     );
   }
@@ -116,7 +121,7 @@ export function renderPageShell(options = {}, extras = {}, indent = '  ') {
       `${i1}</label>`
     );
   }
-  if (help) lines.push(...iconButton('help-btn', 'Show help', 'validate.svg', 'Site Help', i1, ' class="btn" aria-expanded="false"'));
+  if (help) lines.push(...iconButton('help-btn', 'Help for this page', 'help.svg', 'Site Help', i1, ' class="btn" aria-expanded="false"'));
   for (const [id, title, iconSrc, label, sets] of PROJECT_BUTTONS) {
     if (sets.includes(project)) lines.push(...iconButton(id, title, iconSrc, label, i1));
   }
@@ -124,4 +129,63 @@ export function renderPageShell(options = {}, extras = {}, indent = '  ') {
   if (extras.settings) lines.push(extras.settings);
   lines.push(`${indent}</div>`);
   return lines;
+}
+
+/** @param {string} text */
+const escapeHtml = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** @param {Readonly<Record<string, any>>} help @param {string} indent */
+function helpLines(help, indent) {
+  return PAGE_HELP_LINES.map(([key, heading]) => `${indent}<div><dt>${heading}</dt><dd>${escapeHtml(help[key])}</dd></div>`);
+}
+
+/**
+ * The three lines of help under a page's heading. A page whose marker says {"hidden": true} has no room
+ * for them; Site Help still shows them.
+ *
+ * @param {string} page file name, as in NAV_ROUTES
+ * @param {{ hidden?: boolean }} [options]
+ * @param {string} [indent]
+ * @returns {string[]} lines
+ */
+export function renderPageHelp(page, options = {}, indent = '  ') {
+  const help = /** @type {Record<string, any>} */ (PAGE_HELP)[page];
+  if (!help) throw new Error(`${page}: no entry in src/components/pageHelpContent.mjs`);
+  const attributes = options.hidden ? ' hidden' : help.open === false ? '' : ' open';
+  return [
+    `${indent}<details id="page-help" class="page-help"${attributes}>`,
+    `${indent}  <summary>How to use this page</summary>`,
+    `${indent}  <dl class="page-help__lines">`,
+    ...helpLines(help, `${indent}    `),
+    `${indent}  </dl>`,
+    `${indent}</details>`
+  ];
+}
+
+/**
+ * The same lines for every page, by menu group, for the Help page.
+ *
+ * @param {ReadonlyArray<any>} routes NAV_ROUTES
+ * @param {string} [indent]
+ * @returns {string[]} lines
+ */
+export function renderHelpIndex(routes, indent = '  ') {
+  /** @type {Map<string, any[]>} */
+  const groups = new Map();
+  routes.forEach(route => {
+    const name = route.group || route.section;
+    groups.set(name, [...(groups.get(name) || []), route]);
+  });
+  return [...groups].flatMap(([name, pages]) => [
+    `${indent}<h3>${escapeHtml(name)}</h3>`,
+    ...pages.flatMap(route => [
+      `${indent}<details class="page-help page-help--index">`,
+      `${indent}  <summary>${escapeHtml(route.label)}</summary>`,
+      `${indent}  <dl class="page-help__lines">`,
+      ...helpLines(/** @type {Record<string, any>} */ (PAGE_HELP)[route.href], `${indent}    `),
+      `${indent}  </dl>`,
+      `${indent}  <p><a href="${route.href}">Open ${escapeHtml(route.label)}</a></p>`,
+      `${indent}</details>`
+    ])
+  ]);
 }

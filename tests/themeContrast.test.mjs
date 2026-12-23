@@ -9,12 +9,15 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { appRules, contrast, inTheme, over, parseColor, themesOf, themeTokens } from '../scripts/cssContrast.mjs';
+import { appRules, contrast, inTheme, over, pageRules, parseColor, themesOf, themeTokens, tokensFor } from '../scripts/cssContrast.mjs';
 
 const TEXT = 4.5;
 const CONTROL = 3;
 const THEMES = themeTokens();
-const RULES = appRules().filter(rule => !/print/.test(`${rule.file} ${rule.context.join(' ')}`));
+const RULES = [...appRules(), ...pageRules()].filter(rule => !/print/.test(`${rule.file} ${rule.context.join(' ')}`));
+const scoped = Object.fromEntries(Object.entries(THEMES).map(([theme, tokens]) => [theme, new Map([...new Set(RULES.map(rule => rule.file))].map(file => [file, tokensFor(file, tokens, RULES)]))]));
+/** The tokens a rule sees: the theme's, and those its own stylesheet names. */
+const tokensOf = (rule, theme) => scoped[theme].get(rule.file);
 const SURFACES = ['--color-surface-strong', '--color-surface', '--secondary-color'];
 
 const color = (value, tokens) => parseColor(value, tokens);
@@ -70,7 +73,7 @@ describe('stylesheet rules', () => {
     const low = RULES.flatMap(rule => {
       if (/:disabled/.test(rule.selector) || !rule.declarations.color) return []; // WCAG leaves out inactive controls
       return themesOf(rule.selector).flatMap(theme => {
-        const tokens = THEMES[theme];
+        const tokens = tokensOf(rule, theme);
         const { color: text, background, 'background-color': fill = background } = inTheme(rule, theme, RULES);
         const [top, under] = [color(text, tokens), color(fill, tokens)];
         if (!rule.declarations.background && !rule.declarations['background-color']) return [];
@@ -114,5 +117,67 @@ describe('stylesheet rules', () => {
       });
     });
     assert.deepEqual(low, []);
+  });
+});
+
+/**
+ * Rules that set only a text color or only a background get the other half from
+ * the page, which changes with the theme. Before: 117 text colors and 130
+ * backgrounds could not be read in dark mode (Heat Trace result names 1.2:1,
+ * Switching Procedures' safety notice 1.04:1, warning boxes on Bus Duct, BESS and Lighting).
+ */
+const pick = ({ color: text, background, 'background-color': fill = background }) => ({ ...(text && { text }), ...(fill && { fill }) });
+
+describe('rules that set only one half of a pair', () => {
+  // Marks, dots, bars and swatches hold no text. Drawings that show a printed sheet stay white (--paper-bg).
+  const NO_TEXT = new RegExp([
+    'swatch', 'legend', 'dot\\b', '::(before|after|-webkit|-moz)', 'bar-?(fill|marker)?\\b', 'progress', 'slider', 'splitter', 'divider', 'resize', 'risk-(safe|caution|danger)',
+    'fill-\\d', 'bg-\\d', 'timeline', 'containment', 'comparison-row', 'marker', 'device-tie', 'switch::', 'minimap', 'viz-bar', '#grid', 'track', 'canvas', 'cable-key',
+    'overlay', 'Overlay', '\\.is-disabled', '\\.(prop-)?modal$', 'chart-modal$', 'scale i$', 'switch$', 'visual-attack', 'label-leader'
+  ].join('|'));
+  // `.card--warn:hover b` takes what it does not say from `.card b`.
+  const plain = selector => selector.replace(/^body(\.(theme-[\w-]+|dark-mode))+ /, '').replace(/:(hover|focus|focus-visible|active)\b|:where\([^)]*\)+|--[\w-]+(?=[ >:]|$)|\.is-[\w-]+/g, '').trim();
+  /** Both halves by selector, as each theme's own rules leave them. */
+  const halves = Object.fromEntries(Object.keys(THEMES).map(theme => {
+    const own = { dark: /^body\.dark-mode /, 'high contrast': /^body\.theme-high-contrast /, light: /^body\.theme-light / }[theme];
+    const found = new Map();
+    for (const themed of [false, true]) {
+      RULES.forEach(rule => rule.selector.split(',').map(selector => selector.trim()).forEach(selector => {
+        const bare = themed ? selector.replace(own, '') : selector;
+        if (themed === (bare === selector) || /^body\.(dark-mode|theme-)/.test(bare) || plain(bare) !== bare) return;
+        const key = `${rule.file} ${bare}`;
+        found.set(key, { ...found.get(key), ...pick(rule.declarations) });
+      }));
+    }
+    return [theme, found];
+  }));
+  const restOf = (rule, theme) => rule.selector.split(',').map(selector => halves[theme].get(`${rule.file} ${plain(selector)}`))
+    .find(half => half?.text && half?.fill) || {};
+
+  it('keeps text readable on the page and page text readable on fills, in every theme', () => {
+    const low = RULES.flatMap(rule => {
+      const { color: text, background, 'background-color': fill = background } = rule.declarations;
+      if (Boolean(text) === Boolean(fill) || /:disabled/.test(rule.selector) || NO_TEXT.test(rule.selector)) return [];
+      return themesOf(rule.selector).flatMap(theme => {
+        const tokens = tokensOf(rule, theme);
+        const seen = pick(inTheme(rule, theme, RULES));
+        const rest = restOf(rule, theme);
+        const top = color(seen.text || rest.text || 'var(--color-text)', tokens);
+        const under = color(seen.fill || rest.fill || 'var(--color-surface-strong)', tokens);
+        // Under 40% a tint keeps the page's own background in view.
+        if (!top || !under || top[3] === 0 || (fill && under[3] < 0.4)) return [];
+        const base = over(under, surface(tokens));
+        const ratio = contrast(over(top, base), base);
+        return ratio < TEXT ? [`${theme} ${round(ratio)}: ${rule.file} ${rule.selector}`] : [];
+      });
+    });
+    assert.deepEqual(low, []);
+  });
+
+  it('writes dark rules so that they reach a page whose class is on body', () => {
+    const pageClasses = [...new Set(RULES.flatMap(rule => [...rule.selector.matchAll(/body(?:\.dark-mode)?\.([a-z][\w-]*-page)\b/g)].map(match => match[1])))];
+    assert.ok(pageClasses.length > 5);
+    const lost = RULES.filter(rule => new RegExp(`body\\.[\\w.-]+ (?:[^,]* )?\\.(${pageClasses.join('|')})\\b`).test(rule.selector));
+    assert.deepEqual(lost.map(rule => `${rule.file} ${rule.selector}`), []);
   });
 });

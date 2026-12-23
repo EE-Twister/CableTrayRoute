@@ -31,7 +31,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -51,8 +51,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -97,6 +97,16 @@
           </div>
         </div>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Soil resistivity from a Wenner test, the size of the grid, its conductors and rods, the grid current, the clearing time and the surface rock.</dd></div>
+          <div><dt>What you get</dt><dd>Grid resistance, ground potential rise, and touch and step voltages with their tolerable limits.</dd></div>
+          <div><dt>What it means</dt><dd>Touch and step voltage must both be below the limit. If touch voltage fails, put conductors closer together or add rods at the edge. Crushed rock raises the limit.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel groundgrid-method-panel">
         <summary>Method &amp; Assumptions</summary>

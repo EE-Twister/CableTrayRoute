@@ -32,7 +32,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -52,8 +52,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -87,6 +87,16 @@
         <h1>DER Interconnection</h1>
         <p class="page-subtitle">Screen distributed energy resources (DER) against IEEE 1547-2018.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Rating of the resource, strength and voltage at the connection point, existing fault duty, trip settings and harmonic currents.</dd></div>
+          <div><dt>What you get</dt><dd>A result for each of the six IEEE 1547 screens, with the limit and the calculated value.</dd></div>
+          <div><dt>What it means</dt><dd>One failed screen usually leads the utility to ask for a detailed study. A pass here does not replace the utility’s own review.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Standards</summary>
@@ -122,7 +132,7 @@ All three:    57.0&ndash;61.8 Hz (60 Hz system)</pre>
         <pre>THD &le; 5% of rated current
 Odd harmonics, each: 4.0% below the 11th, 2.0% from the 11th to the 16th</pre>
 
-        <p>References: <a href="docs/der-interconnection.md">DER Interconnection Guide</a>.
+        <p>References: <a href="docs/guide.html?doc=der-interconnection">DER Interconnection Guide</a>.
         See also: <a href="ibr.html">Inverter-Based Resources (PV / BESS)</a>,
         <a href="loadFlow.html">Load Flow</a>,
         <a href="shortCircuit.html">Short Circuit</a>,
@@ -517,7 +527,7 @@ Odd harmonics, each: 4.0% below the 11th, 2.0% from the 11th to the 16th</pre>
         <li><strong>Harmonic Compliance</strong> — THD and individual harmonic current limits (§7.3).</li>
       </ol>
       <p>Use <strong>Import from IBR Study</strong> to pre-populate ride-through settings from a saved IBR study.</p>
-      <p>See <a href="docs/der-interconnection.md">DER Interconnection Guide</a> for full methodology.</p>
+      <p>See <a href="docs/guide.html?doc=der-interconnection">DER Interconnection Guide</a> for full methodology.</p>
       <button id="close-help-btn" class="btn">Close</button>
     </div>
   </div>

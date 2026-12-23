@@ -33,7 +33,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -53,8 +53,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -88,6 +88,16 @@
         <h1>Capacitor Bank Sizing</h1>
         <p class="page-subtitle">Size a capacitor bank for power factor correction and check it for harmonic resonance.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Real power, present and target power factor, voltage, and the short-circuit MVA at the bus. Tick the harmonic orders that are present.</dd></div>
+          <div><dt>What you get</dt><dd>The kvar needed, a standard bank size and the order at which the bank resonates with the source.</dd></div>
+          <div><dt>What it means</dt><dd>Danger means that resonance is within 0.5 of an order that is present: use a detuned reactor. Too large a bank gives a leading power factor at light load.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
@@ -112,7 +122,7 @@
           <li><strong>14%</strong> — series resonance at h = 2.68 (protects against 3rd harmonic)</li>
         </ul>
 
-        <p>Citations: <a href="docs/capacitor-bank.md">Capacitor Bank Sizing Guide</a>.
+        <p>Citations: <a href="docs/guide.html?doc=capacitor-bank">Capacitor Bank Sizing Guide</a>.
         See also: <a href="harmonics.html">Harmonics</a>,
         <a href="loadFlow.html">Load Flow</a>,
         <a href="shortCircuit.html">Short Circuit</a>.</p>
@@ -300,7 +310,7 @@
           resonance below the nearest dominant harmonic. The detuning factor (%) is the reactor's
           reactance as a percentage of the capacitor reactance at fundamental frequency.</li>
       </ul>
-      <p>See <a href="docs/capacitor-bank.md">Capacitor Bank Sizing Guide</a> for full technical details.</p>
+      <p>See <a href="docs/guide.html?doc=capacitor-bank">Capacitor Bank Sizing Guide</a> for full technical details.</p>
     </div>
   </div>
 

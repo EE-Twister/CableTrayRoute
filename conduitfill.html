@@ -33,7 +33,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -53,8 +53,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -87,6 +87,16 @@
         <h1>Conduit Fill</h1>
         <p class="page-subtitle">See the cables in the conduit and check the fill against NEC Chapter 9.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Conduit type and trade size, then each cable with its outside diameter, which is on the cable’s data sheet.</dd></div>
+          <div><dt>What you get</dt><dd>A cross-section to scale and the fill as a percentage of the inside area.</dd></div>
+          <div><dt>What it means</dt><dd>NEC Chapter 9 allows 53 percent for one cable, 31 for two and 40 for three or more. Also look at the jam ratio when three cables of one size are pulled together.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
         <p>Fill percentage is computed as F = 100 × Σ A_cable / A_conduit.</p>
@@ -163,12 +173,12 @@
       <div id="fill-gauge-container" class="fill-gauge-wrapper"></div>
 
       <div id="controls">
-        <button id="drawBtn" type="button">Draw Conduit</button>
+        <button class="btn primary-btn" id="drawBtn" type="button">Draw Conduit</button>
         <button id="expandBtn" type="button">Expand Image</button>
       </div>
 
       <div id="results"></div>
-      <div id="svgContainer"></div>
+      <div id="svgContainer" class="paper-sheet"></div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="cabletrayfill.html" class="step-nav-prev">&#8592; Tray Fill</a>
@@ -182,7 +192,7 @@
           <button id="copyPngBtn" type="button">Copy PNG</button>
           <button id="printBtn" type="button">Print SVG</button>
           <button id="copyBtn" type="button">Copy SVG</button>
-          <div id="expandedSVG"></div>
+          <div id="expandedSVG" class="paper-sheet"></div>
         </div>
       </div>
 

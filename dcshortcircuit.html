@@ -33,7 +33,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -53,8 +53,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -87,6 +87,16 @@
       <header class="page-header">
         <h1>DC Short-Circuit &amp; Arc Flash</h1>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Battery cells and internal resistance, cable and bus resistance, inductance, the protective devices and the arc data.</dd></div>
+          <div><dt>What you get</dt><dd>The DC fault current and how fast it rises, the arc flash energy and a check of each device.</dd></div>
+          <div><dt>What it means</dt><dd>The device needs a DC interrupting rating above the fault current at this voltage. A rating for AC does not count.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
@@ -125,7 +135,7 @@ LV switchgear: E<sub>1</sub> = 0.312E<sub>arc</sub> / (400<sup>2</sup> + D<sub>m
         <pre>Open air: D<sub>af</sub> = &radic;(E<sub>arc</sub> / (4&pi;E<sub>threshold</sub>))
 LV switchgear: D<sub>af</sub> = &radic;(0.312E<sub>arc</sub> / E<sub>threshold</sub> &minus; 400<sup>2</sup>)</pre>
 
-        <p>Citations: <a href="docs/dc-short-circuit.md">DC Short-Circuit &amp; Arc Flash Guide</a>.
+        <p>Citations: <a href="docs/guide.html?doc=dc-short-circuit">DC Short-Circuit &amp; Arc Flash Guide</a>.
         See also: <a href="battery.html">Battery / UPS Sizing</a>,
         <a href="shortCircuit.html">AC Short Circuit</a>,
         <a href="arcFlash.html">AC Arc Flash</a>.</p>
@@ -422,7 +432,7 @@ LV switchgear: D<sub>af</sub> = &radic;(0.312E<sub>arc</sub> / E<sub>threshold</
         <li><strong>Ammerman et al. (2010)</strong> — DC Arc Models and Incident Energy Calculations
           (<em>IEEE Trans. Ind. Appl.</em> 46(5))</li>
       </ul>
-      <p>See full documentation: <a href="docs/dc-short-circuit.md">DC Short-Circuit &amp; Arc Flash Guide</a>.</p>
+      <p>See full documentation: <a href="docs/guide.html?doc=dc-short-circuit">DC Short-Circuit &amp; Arc Flash Guide</a>.</p>
     </div>
   </div>
 

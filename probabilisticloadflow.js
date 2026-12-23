@@ -261,12 +261,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
         <div class="result-group">
           <h3>System Loss Distribution (kW)</h3>
-          ${histogramSvg(lossHistogram, '#3a7bd5', 1)}
+          ${histogramSvg(lossHistogram, 'var(--chart-1)', 1)}
         </div>
 
         <div class="result-group">
           <h3>Minimum Bus Voltage Distribution (pu)</h3>
-          ${histogramSvg(minVoltageHistogram, '#5aa469', 3, VOLTAGE_LOW_PU)}
+          ${histogramSvg(minVoltageHistogram, 'var(--chart-3)', 3, VOLTAGE_LOW_PU)}
         </div>
 
         <div class="result-group">
@@ -308,8 +308,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }).join('');
 
     const marker = Number.isFinite(markerX) && markerX >= xMin && markerX <= xMax
-      ? `<line x1="${sx(markerX)}" y1="${padT}" x2="${sx(markerX)}" y2="${H - padB}" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="4 3"></line>
-         <text x="${sx(markerX)}" y="${padT + 10}" font-size="10" fill="#c0392b" text-anchor="middle">limit</text>`
+      ? `<line x1="${sx(markerX)}" y1="${padT}" x2="${sx(markerX)}" y2="${H - padB}" stroke="var(--chart-fail)" stroke-width="1.5" stroke-dasharray="4 3"></line>
+         <text x="${sx(markerX)}" y="${padT + 10}" font-size="10" fill="currentColor" text-anchor="middle">limit</text>`
       : '';
 
     return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img"

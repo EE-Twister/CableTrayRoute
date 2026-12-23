@@ -167,7 +167,7 @@ else {
       assert.deepEqual(study('Voltage Stability'), { name: 'Voltage Stability', badge: 'Run', cases: 'Tie closed is the active case. 2 cases: 1 current, 1 out of date.' });
       assert.deepEqual(study('Generator Sizing'), { name: 'Generator Sizing', badge: 'Run', cases: '' });
       assert.deepEqual(study('Battery / UPS Sizing'), { name: 'Battery / UPS Sizing', badge: 'Not run', cases: '' });
-      assert.match(dashboard.page, /2 of 41 studies have a saved result\. 1 need/);
+      assert.match(dashboard.page, /2 of 45 studies have a saved result\. 1 need/);
       assert.deepEqual(dashboard.released.map(row => [row.case, row.state]), [['Case 1', 'Current'], ['Tie closed', 'Current'], ['Normal feed <1>', 'Out of date']]);
     });
   });

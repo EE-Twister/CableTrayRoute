@@ -35,7 +35,7 @@
     <!-- Populated dynamically by navigation.js -->
   </div>
   <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-    <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
   </button>
 </nav>
 
@@ -55,8 +55,8 @@
       <option value="metric">Metric</option>
     </select>
   </label>
-  <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-    <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+  <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+    <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     <span>Site Help</span>
   </button>
   <button id="new-project-btn" title="Start a new project">
@@ -95,6 +95,16 @@
   <p class="field-hint">Build conduit layouts, assign cables, and run NEC fill plus thermal checks from one workspace.</p>
  </div>
 </header>
+<!-- page-help -->
+<details id="page-help" class="page-help">
+  <summary>How to use this page</summary>
+  <dl class="page-help__lines">
+    <div><dt>What to enter</dt><dd>Cover depth, concrete, soil and earth temperature, the conduits by row and column, and the cable with its current in each conduit.</dd></div>
+    <div><dt>What you get</dt><dd>Conduit fill, conductor temperature, and the ampacity of each cable with all of them loaded.</dd></div>
+    <div><dt>What it means</dt><dd>A cable passes when its current is below its ampacity in this bank. The center conduits run hottest, so move the heaviest cables outward before you increase a size.</dd></div>
+  </dl>
+</details>
+<!-- /page-help -->
 
 <div id="ductbank-toolbar-primary" class="ductbank-action-bar loadlist-action-bar mb-1" role="toolbar" aria-label="Ductbank route actions" data-no-print>
  <div class="toolbar-group">
@@ -633,7 +643,7 @@
  <div class="ductbank-drawing-layout">
   <div id="gridWrapper" class="ductbank-grid-wrapper">
    <div id="gridContainer" class="ductbank-grid-container">
-    <svg id="grid" width="500" height="500" xmlns="http://www.w3.org/2000/svg"></svg>
+    <svg id="grid" class="paper-sheet" width="500" height="500" xmlns="http://www.w3.org/2000/svg"></svg>
     <canvas id="tempCanvas" width="500" height="500" class="ductbank-temp-canvas"></canvas>
     <canvas id="tempOverlay" width="500" height="500" class="ductbank-temp-overlay"></canvas>
    </div>

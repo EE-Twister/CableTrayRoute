@@ -35,7 +35,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -55,8 +55,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -89,6 +89,16 @@
         <h1>Raceway Schedule</h1>
         <p>Centralized tables for managing raceway data.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help">
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>One row for each ductbank, tray and conduit: tag, size, and the start and end point as X, Y and Z.</dd></div>
+          <div><dt>What you get</dt><dd>The raceways that Optimal Route, Tray Fill, clash checks, supports and the hardware list use.</dd></div>
+          <div><dt>What it means</dt><dd>Without start and end points a raceway cannot be routed, checked for clashes or counted for hardware. Use one origin for all points.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
       <div id="schedule-summary" class="study-chart" aria-live="polite"></div>
       <p id="cross-link-bar" class="cross-link-bar" role="status" aria-live="polite" hidden></p>
       <div id="raceway-toolbar-primary" class="raceway-action-bar loadlist-action-bar mb-1" role="toolbar" aria-label="Raceway schedule actions" data-no-print>

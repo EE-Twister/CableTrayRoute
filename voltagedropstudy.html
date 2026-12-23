@@ -31,7 +31,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -51,8 +51,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -93,6 +93,16 @@
         <h1>Voltage Drop</h1>
         <p class="page-subtitle">Resolve operating current from saved Load Flow or the Load List, evaluate individual and feeder-plus-branch paths, and review conductor recommendations.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Cables with size, length and voltage. The current comes from the Cable Schedule, from Load Flow or from the Load List.</dd></div>
+          <div><dt>What you get</dt><dd>The drop in each cable and along each path from the source, with a larger size where one helps.</dd></div>
+          <div><dt>What it means</dt><dd>The NEC recommends no more than 3 percent for a feeder or a branch and 5 percent together. Warn starts at 80 percent of that. Not evaluated means that data is missing.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Standards</summary>
@@ -118,7 +128,7 @@ VD₁φ = 2 × I × (R cosφ + X sinφ) × L</pre>
       </details>
 
       <div id="controls" class="controls-row">
-        <button id="run-btn" type="button">Run Study</button>
+        <button class="btn primary-btn" id="run-btn" type="button">Run Study</button>
         <button id="export-btn" type="button" disabled>Export CSV</button>
         <button id="apply-recommendations-btn" type="button" disabled>Apply Selected Recommendations</button>
       </div>

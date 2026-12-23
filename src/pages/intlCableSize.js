@@ -10,6 +10,7 @@ import {
   sizeCable,
   checkCableAdequacy,
 } from '../../analysis/intlCableSize.mjs';
+import { showInputError } from '../components/fieldMessage.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -128,7 +129,7 @@ document.addEventListener('DOMContentLoaded', () => {
         result = sizeCable(baseParams);
       }
     } catch (err) {
-      fail(`Calculation error: ${err.message}`);
+      showInputError(err, { title: 'Cable not sized' });
       return;
     }
 

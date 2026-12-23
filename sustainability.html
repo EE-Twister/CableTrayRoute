@@ -31,7 +31,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -45,8 +45,8 @@
       </select>
     </label>
     <label><input type="checkbox" id="compact-toggle" aria-label="Enable compact table mode"> Compact Mode</label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -88,6 +88,16 @@
         <h1>Sustainability Footprint</h1>
         <p>Calculate screening-level embodied CO₂e (Scope 3, A1–A3 cradle-to-gate) from project BOM and operating CO₂e (Scope 2) from lifetime conductor losses, with explicit source and coverage records.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>The grid region or your own factor, the project life and the conductor losses. Materials come from the schedules.</dd></div>
+          <div><dt>What you get</dt><dd>Carbon from materials and carbon from losses over the project life, by category.</dd></div>
+          <div><dt>What it means</dt><dd>Losses usually outweigh materials over a long life, which can justify a larger conductor. Items with no factor are skipped and listed, so the total is a lower limit.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Standards</summary>
@@ -178,7 +188,7 @@
         </div>
 
         <div class="controls-row">
-          <button id="calculate-btn" type="button">Calculate Footprint</button>
+          <button class="btn primary-btn" id="calculate-btn" type="button">Calculate Footprint</button>
           <button id="export-btn" type="button" disabled>Export CSV</button>
         </div>
       </section>

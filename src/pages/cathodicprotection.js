@@ -655,27 +655,27 @@ function appendDesignHistory(result, previousStudy = null) {
 
 function buildTimelineStepSnapshot(stepKey, result) {
   if (!result || typeof result !== 'object') {
-    return `<svg viewBox="0 0 120 64" role="img" aria-label="No study yet snapshot"><rect x="6" y="10" width="108" height="44" rx="8" fill="color-mix(in srgb, var(--panel-bg, #f8fafc) 85%, #dbeafe 15%)"></rect><text x="60" y="38" text-anchor="middle" font-size="11" fill="currentColor">Run analysis</text></svg>`;
+    return `<svg viewBox="0 0 120 64" role="img" aria-label="No study yet snapshot"><rect x="6" y="10" width="108" height="44" rx="8" fill="var(--chart-surface)"></rect><text x="60" y="38" text-anchor="middle" font-size="11" fill="currentColor">Run analysis</text></svg>`;
   }
   if (stepKey === 'inputs') {
     const severity = escapeHtml(result.moistureCategory || 'moderate');
-    return `<svg viewBox="0 0 120 64" role="img" aria-label="Input snapshot"><rect x="8" y="12" width="104" height="12" rx="4" fill="#1d4ed8"></rect><rect x="8" y="30" width="72" height="10" rx="4" fill="#0ea5e9"></rect><rect x="8" y="44" width="52" height="8" rx="4" fill="#94a3b8"></rect><text x="111" y="52" text-anchor="end" font-size="10" fill="currentColor">${severity}</text></svg>`;
+    return `<svg viewBox="0 0 120 64" role="img" aria-label="Input snapshot"><rect x="8" y="12" width="104" height="12" rx="4" fill="var(--chart-1)"></rect><rect x="8" y="30" width="72" height="10" rx="4" fill="var(--chart-3)"></rect><rect x="8" y="44" width="52" height="8" rx="4" fill="var(--chart-na)"></rect><text x="111" y="52" text-anchor="end" font-size="10" fill="currentColor">${severity}</text></svg>`;
   }
   if (stepKey === 'geometry') {
-    return `<svg viewBox="0 0 120 64" role="img" aria-label="Geometry snapshot"><line x1="16" y1="34" x2="104" y2="34" stroke="#334155" stroke-width="5" stroke-linecap="round"></line><circle cx="28" cy="22" r="5" fill="#2563eb"></circle><circle cx="56" cy="22" r="5" fill="#2563eb"></circle><circle cx="84" cy="22" r="5" fill="#2563eb"></circle><rect x="94" y="30" width="12" height="12" rx="2" fill="#16a34a"></rect></svg>`;
+    return `<svg viewBox="0 0 120 64" role="img" aria-label="Geometry snapshot"><line x1="16" y1="34" x2="104" y2="34" stroke="var(--text-color)" stroke-width="5" stroke-linecap="round"></line><circle cx="28" cy="22" r="5" fill="var(--chart-1)"></circle><circle cx="56" cy="22" r="5" fill="var(--chart-1)"></circle><circle cx="84" cy="22" r="5" fill="var(--chart-1)"></circle><rect x="94" y="30" width="12" height="12" rx="2" fill="var(--chart-6)"></rect></svg>`;
   }
   if (stepKey === 'interference') {
     const score = Number.isFinite(result.interferenceAssessment?.score) ? result.interferenceAssessment.score : 0;
     const barWidth = Math.max(4, Math.min(96, Math.round((score / 25) * 96)));
-    return `<svg viewBox="0 0 120 64" role="img" aria-label="Interference risk snapshot"><rect x="12" y="18" width="96" height="20" rx="6" fill="none" stroke="#475569" stroke-width="1.5"></rect><rect x="12" y="18" width="${barWidth}" height="20" rx="6" fill="#d55e00"></rect><text x="60" y="56" text-anchor="middle" font-size="10" fill="currentColor">risk ${score}</text></svg>`;
+    return `<svg viewBox="0 0 120 64" role="img" aria-label="Interference risk snapshot"><rect x="12" y="18" width="96" height="20" rx="6" fill="none" stroke="var(--color-text-muted)" stroke-width="1.5"></rect><rect x="12" y="18" width="${barWidth}" height="20" rx="6" fill="var(--chart-2)"></rect><text x="60" y="56" text-anchor="middle" font-size="10" fill="currentColor">risk ${score}</text></svg>`;
   }
   if (stepKey === 'distribution') {
     const attenuation = Number.isFinite(result.distributionModel?.globalAttenuationFactor) ? result.distributionModel.globalAttenuationFactor : 1;
     const barWidth = Math.max(10, Math.min(96, Math.round(attenuation * 72)));
-    return `<svg viewBox="0 0 120 64" role="img" aria-label="Distribution snapshot"><rect x="12" y="18" width="96" height="28" rx="6" fill="none" stroke="#475569" stroke-width="1.5"></rect><rect x="12" y="18" width="${barWidth}" height="28" rx="6" fill="#f59e0b"></rect><text x="60" y="56" text-anchor="middle" font-size="10" fill="currentColor">attn ${roundTo(attenuation, 2)}</text></svg>`;
+    return `<svg viewBox="0 0 120 64" role="img" aria-label="Distribution snapshot"><rect x="12" y="18" width="96" height="28" rx="6" fill="none" stroke="var(--color-text-muted)" stroke-width="1.5"></rect><rect x="12" y="18" width="${barWidth}" height="28" rx="6" fill="var(--chart-4)"></rect><text x="60" y="56" text-anchor="middle" font-size="10" fill="currentColor">attn ${roundTo(attenuation, 2)}</text></svg>`;
   }
   const outcomeLabel = result.anodeTypeSystem === 'iccp' ? 'current · voltage · headroom' : 'current · mass · life';
-  return `<svg viewBox="0 0 120 64" role="img" aria-label="Sizing outcomes snapshot"><rect x="10" y="12" width="28" height="40" rx="5" fill="#2563eb"></rect><rect x="46" y="22" width="28" height="30" rx="5" fill="#0ea5e9"></rect><rect x="82" y="7" width="28" height="45" rx="5" fill="#16a34a"></rect><text x="60" y="63" text-anchor="middle" font-size="9" fill="currentColor">${outcomeLabel}</text></svg>`;
+  return `<svg viewBox="0 0 120 64" role="img" aria-label="Sizing outcomes snapshot"><rect x="10" y="12" width="28" height="40" rx="5" fill="var(--chart-1)"></rect><rect x="46" y="22" width="28" height="30" rx="5" fill="var(--chart-3)"></rect><rect x="82" y="7" width="28" height="45" rx="5" fill="var(--chart-6)"></rect><text x="60" y="63" text-anchor="middle" font-size="9" fill="currentColor">${outcomeLabel}</text></svg>`;
 }
 
 function summarizeTimelineStep(stepKey, result) {

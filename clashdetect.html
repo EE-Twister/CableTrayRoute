@@ -33,7 +33,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -53,8 +53,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -88,6 +88,16 @@
         <h1>Clash Detection</h1>
         <p class="page-subtitle">Find cable trays that touch each other or leave too little clearance.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Trays with start and end points, width and depth in the Raceway Schedule, and the smallest clearance that you accept.</dd></div>
+          <div><dt>What you get</dt><dd>Each pair of trays that touch or come too close, with the place and the distance.</dd></div>
+          <div><dt>What it means</dt><dd>A hard clash is two trays in the same space. A clearance warning is a pair closer than your limit. Only trays are compared, not steel, pipe or ducts.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
@@ -152,7 +162,7 @@
       </fieldset>
 
       <div id="controls">
-        <button id="runBtn" type="button">Run Clash Detection</button>
+        <button class="btn primary-btn" id="runBtn" type="button">Run Clash Detection</button>
       </div>
 
       <div id="results" role="region" aria-live="polite" aria-label="Clash detection results"></div>

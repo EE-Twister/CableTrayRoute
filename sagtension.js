@@ -10,6 +10,7 @@ import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { initStudyBasisPanel } from './src/components/studyBasis.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
 import { studyLifecycleMetadataLines } from './analysis/studyExportMetadata.mjs';
+import { explainInputError, showInputError } from './src/components/fieldMessage.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -91,10 +92,10 @@ document.addEventListener('DOMContentLoaded', () => {
         stringingTemps: config.stringingTemps,
       };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to run the sag-tension study.';
+      const msg = explainInputError(err).text;
       errorsDiv.hidden = false;
       errorsDiv.textContent = msg;
-      showModal('Input Error', `<p>${escapeHtml(msg)}</p>`, 'error');
+      showInputError(err, { title: 'Study not run' });
       runBtn.disabled = false;
       runBtn.textContent = 'Run Sag-Tension';
       return;
@@ -233,10 +234,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const sy = s => H - padB - ((s - sMin) / (sMax - sMin || 1)) * (H - padT - padB);
     const pts = table.map(t => `${sx(t.tempF).toFixed(1)},${sy(t.sagFt).toFixed(1)}`).join(' ');
     const dots = table.map(t =>
-      `<circle cx="${sx(t.tempF).toFixed(1)}" cy="${sy(t.sagFt).toFixed(1)}" r="2.5" fill="#3a7bd5"></circle>`).join('');
+      `<circle cx="${sx(t.tempF).toFixed(1)}" cy="${sy(t.sagFt).toFixed(1)}" r="2.5" fill="var(--chart-1)"></circle>`).join('');
     return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sag versus temperature chart">
         <title>Conductor sag rises with temperature</title>
-        <polyline points="${pts}" fill="none" stroke="#3a7bd5" stroke-width="2"></polyline>
+        <polyline points="${pts}" fill="none" stroke="var(--chart-1)" stroke-width="2"></polyline>
         ${dots}
         <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="currentColor"></line>
         <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="currentColor"></line>

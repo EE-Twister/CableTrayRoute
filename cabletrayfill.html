@@ -36,7 +36,7 @@
         <!-- Populated dynamically by navigation.js -->
       </div>
       <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-        <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+        <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       </button>
     </nav>
 
@@ -56,8 +56,8 @@
           <option value="metric">Metric</option>
         </select>
       </label>
-      <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-        <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+        <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
         <span>Site Help</span>
       </button>
       <button id="new-project-btn" title="Start a new project">
@@ -90,6 +90,16 @@
           <h1>Tray Fill</h1>
           <p>Check tray utilization, compartment loading, and cable packing before routing or export.</p>
         </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help" open>
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Inside width and load depth of the tray, the tray type, and each cable with its size, conductors, outside diameter and weight.</dd></div>
+            <div><dt>What you get</dt><dd>A cross-section to scale, the fill allowed by NEC 392.22 with the fill used, and the weight per foot.</dd></div>
+            <div><dt>What it means</dt><dd>Pass or fail comes from the NEC 392.22 rule that is named beside it. Packing density only shows how crowded the tray looks, so a tray may pass at a high density and fail at a low one.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
         <details class="method-panel">
           <summary>Method &amp; Assumptions</summary>
           <p>The packing-density display uses F = 100 × Σ A_cable / A_tray. The selected Article 392 result is calculated separately from cable count, conductor size, outside diameter/area, tray construction, width, depth where required, and cable arrangement.</p>
@@ -371,7 +381,7 @@
     </div>
 
     <div id="results"></div>
-    <div id="svgContainer"></div>
+    <div id="svgContainer" class="paper-sheet"></div>
   </section>
 
   <nav class="step-nav" aria-label="Workflow navigation">
@@ -387,7 +397,7 @@
         <button id="printBtn" type="button">Print SVG</button>
         <button id="copyBtn" type="button">Copy SVG</button>
         <!-- Expanded SVG will be injected here -->
-        <div id="expandedSVG"></div>
+        <div id="expandedSVG" class="paper-sheet"></div>
       </div>
     </div>
 

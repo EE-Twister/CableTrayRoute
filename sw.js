@@ -41,6 +41,9 @@ const PRECACHE_PATHS = [
   'icons/components/MCC.svg',
   // Toolbar icons used in navigation and settings
   'icons/toolbar/validate.svg',
+  'icons/toolbar/settings.svg',
+  'icons/toolbar/help.svg',
+  'icons/toolbar/folder.svg',
   'icons/toolbar/grid.svg',
   'icons/toolbar/grid-size.svg',
   'icons/toolbar/copy.svg',

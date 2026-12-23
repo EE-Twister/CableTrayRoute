@@ -32,7 +32,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -52,8 +52,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -94,6 +94,16 @@
         <h1>Transient Stability</h1>
         <p class="page-subtitle">Simulate the rotor angle after a fault and find the critical clearing time.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Inertia, mechanical power, the largest power transfer before, during and after the fault, and the clearing time.</dd></div>
+          <div><dt>What you get</dt><dd>Rotor angle against time, and the longest clearing time that stays stable.</dd></div>
+          <div><dt>What it means</dt><dd>The generator stays in step when the first swing turns back. Keep the real clearing time, with breaker time, well below the critical one. The model is one machine on a strong grid.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
@@ -241,7 +251,7 @@ where M = 2H / ωs,  Pe = Pmax × sin(δ)</pre>
 
       <div id="controls">
         <button id="import-transient-project-btn" type="button" class="btn">Import Generator &amp; Clearing Data</button>
-        <button id="calc-btn" type="button">Simulate</button>
+        <button class="btn primary-btn" id="calc-btn" type="button">Simulate</button>
         <button id="cct-btn" type="button">Simulate + Find CCT</button>
       </div>
       <div id="transient-input-source" class="field-hint" aria-live="polite">Inputs are currently manual.</div>

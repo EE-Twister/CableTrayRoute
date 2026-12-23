@@ -33,7 +33,7 @@
   align-self: flex-end;
   padding: 0.45rem 1.2rem;
   border-radius: var(--radius, 6px);
-  background: var(--color-accent, #2563eb);
+  background: var(--button-bg);
   color: #fff;
   border: none;
   font-weight: 600;
@@ -42,7 +42,7 @@
 }
 
 .sc-compare-btn:hover {
-  background: var(--color-accent-hover, #1d4ed8);
+  background: var(--button-hover-bg);
 }
 
 /* ---- Summary badges ---- */
@@ -65,21 +65,21 @@
 }
 
 .sc-badge--added {
-  background: #dcfce7;
-  color: #15803d;
-  border: 1px solid #86efac;
+  background: var(--success-bg);
+  color: var(--success-text);
+  border: 1px solid color-mix(in srgb, var(--success-text) 45%, var(--color-border));
 }
 
 .sc-badge--removed {
-  background: #fee2e2;
-  color: #b91c1c;
-  border: 1px solid #fca5a5;
+  background: var(--error-bg);
+  color: var(--error-text);
+  border: 1px solid color-mix(in srgb, var(--error-text) 45%, var(--color-border));
 }
 
 .sc-badge--changed {
-  background: #fef3c7;
-  color: #92400e;
-  border: 1px solid #fcd34d;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border: 1px solid color-mix(in srgb, var(--warning-text) 45%, var(--color-border));
 }
 
 .sc-badge--unchanged {
@@ -134,12 +134,12 @@
 }
 
 /* Row status colours */
-.sc-diff-table tr.cmp-added   { background: #f0fdf4; }
-.sc-diff-table tr.cmp-removed { background: #fff5f5; }
-.sc-diff-table tr.cmp-changed { background: #fffbeb; }
+.sc-diff-table tr.cmp-added   { background: var(--success-bg); }
+.sc-diff-table tr.cmp-removed { background: var(--error-bg); }
+.sc-diff-table tr.cmp-changed { background: var(--warning-bg); }
 
-.sc-diff-table tr.sc-impact--high { background: #fff7ed; }
-.sc-diff-table tr.sc-impact--medium { background: #fffbeb; }
+.sc-diff-table tr.sc-impact--high { background: var(--warning-bg); }
+.sc-diff-table tr.sc-impact--medium { background: var(--warning-bg); }
 
 .sc-impact-priority {
   display: inline-block;
@@ -148,12 +148,12 @@
   letter-spacing: 0.04em;
 }
 
-.sc-impact--high .sc-impact-priority { color: #c2410c; }
-.sc-impact--medium .sc-impact-priority { color: #92400e; }
+.sc-impact--high .sc-impact-priority { color: var(--warning-text); }
+.sc-impact--medium .sc-impact-priority { color: var(--warning-text); }
 
-.sc-diff-table tr.cmp-added   td:first-child { color: #15803d; font-weight: 700; }
-.sc-diff-table tr.cmp-removed td:first-child { color: #b91c1c; font-weight: 700; }
-.sc-diff-table tr.cmp-changed td:first-child { color: #92400e; font-weight: 700; }
+.sc-diff-table tr.cmp-added   td:first-child { color: var(--success-text); font-weight: 700; }
+.sc-diff-table tr.cmp-removed td:first-child { color: var(--error-text); font-weight: 700; }
+.sc-diff-table tr.cmp-changed td:first-child { color: var(--warning-text); font-weight: 700; }
 
 .sc-empty-note {
   padding: 1rem;
@@ -187,7 +187,7 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--color-text-muted, #6b7280);
-  border-bottom: 2px solid var(--color-accent, #2563eb);
+  border-bottom: 2px solid var(--color-primary);
   padding-bottom: 0.25rem;
 }
 

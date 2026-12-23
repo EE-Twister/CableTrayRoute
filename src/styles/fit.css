@@ -1,0 +1,142 @@
+/* What a page does when something is wider than the window: tables scroll in
+   their own box (src/components/tableBox.js), charts are drawn at the width of
+   theirs (src/components/drawToFit.mjs), and controls stop at the page's edge. */
+
+/* ---- Table box ---- */
+.table-box {
+    position: relative;
+    max-width: 100%;
+    min-width: 0;
+}
+.table-box--own {
+    width: 100%;
+}
+.table-box--own:empty {
+    display: none;
+}
+.table-box.is-wide {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+}
+.table-box--own.is-wide > table {
+    width: max-content;
+    min-width: 100%;
+}
+.table-box--own.is-wide > table :is(td, th) {
+    max-width: 20rem;
+}
+
+/* The words come first and stay in view while the table moves under them. */
+.table-box.is-wide::before {
+    content: "Scroll sideways for more columns \2192";
+    content: "Scroll sideways for more columns \2192" / "";
+    position: sticky;
+    left: 0;
+    display: block;
+    width: max-content;
+    max-width: 100%;
+    padding: 0.15rem 0.25rem 0.3rem;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+}
+/* The right edge fades while there is more to see. */
+.table-box.is-wide:not(.is-at-end) {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), rgba(0, 0, 0, 0.35));
+    mask-image: linear-gradient(to right, #000 calc(100% - 2rem), rgba(0, 0, 0, 0.35));
+}
+body.theme-high-contrast .table-box.is-wide {
+    -webkit-mask-image: none;
+    mask-image: none;
+    border-inline-end: 3px dashed var(--color-text);
+}
+.table-box:focus-visible {
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: 2px;
+}
+
+/* The first column stays in view. Its cells need a solid background, since the others pass under them. */
+table.is-first-column-pinned > :is(thead, tbody, tfoot) > tr > :first-child:not([colspan]) {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background-color: var(--color-surface-strong);
+    box-shadow: 1px 0 0 var(--color-border);
+}
+table.is-first-column-pinned > thead > tr > :first-child:not([colspan]) {
+    z-index: 3;
+    background-color: var(--color-surface);
+}
+
+/* ---- Drawings that need more room than the window has ---- */
+.drawing-box,
+.chart-scroll {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+}
+.drawing-box > svg {
+    display: block;
+    max-width: none;
+    color: var(--chart-text);
+}
+
+/* ---- Toolbars in a narrow page ---- */
+@container main-content (max-width: 560px) {
+    .loadlist-toolbar,
+    .equipment-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .loadlist-toolbar .table-search,
+    .equipment-toolbar .table-search,
+    .equipment-list-page .equipment-toolbar .table-filter-select {
+        flex: none;
+        width: 100%;
+    }
+
+    .loadlist-shortcuts {
+        display: none;
+    }
+}
+
+/* ---- Inputs as wide as what goes in them ----
+   A number or a date fills a short box, so its unit and its hint stay beside it. */
+main :where(label, fieldset, .field, .field-row, .form-row, .form-group, .form-field) > input:is([type="number"], [type="date"], [type="time"]) {
+    max-width: 14rem;
+}
+
+@media (max-width: 700px) {
+    /* A flex basis meant as a width becomes a height when a row turns into a column. */
+    main :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="image"]), select:not([multiple], [size])) {
+        max-width: 100%;
+        max-height: 3.5rem;
+    }
+    main fieldset {
+        min-width: 0;
+        max-width: 100%;
+    }
+    main :is(.card, section, form, .panel, .result-card) {
+        min-width: 0;
+        max-width: 100%;
+    }
+    main :is(.card, section, form) {
+        overflow-wrap: break-word;
+    }
+    /* The columns of a grid may become narrower than what is in them; tables and drawings scroll. */
+    main :is([class*="-grid"], [class*="-shell"], [class*="-layout"], [class*="-workspace"]) > :not(svg, canvas, td, th) {
+        min-width: 0;
+        max-width: 100%;
+    }
+    .heattracesizing-page .heattrace-action-bar {
+        flex-wrap: wrap;
+        max-width: 100%;
+    }
+    .heattracesizing-page .heattrace-action-bar > * {
+        min-width: 0;
+        max-width: 100%;
+        overflow-wrap: anywhere;
+    }
+}

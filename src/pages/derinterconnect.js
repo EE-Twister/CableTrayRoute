@@ -7,6 +7,7 @@ import { getStudies, getStudyAssessments, captureStudyRunContext } from '../../d
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { studyLifecycleMetadataLines } from '../../analysis/studyExportMetadata.mjs';
+import { showInputError } from '../components/fieldMessage.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -89,7 +90,7 @@ function handleStudySubmit(e) {
       },
     });
   } catch (err) {
-    showModal('Calculation Error', `<p>${escHtml(err.message)}</p>`, 'error');
+    showInputError(err, { title: 'Study not run' });
     return;
   }
 
@@ -111,27 +112,27 @@ function readInputs() {
   const existingFaultKa = parseFloat(document.getElementById('existing-fault-ka').value);
 
   if (!Number.isFinite(derKw) || derKw <= 0) {
-    showModal('Input Error', '<p>Rated active power P<sub>rated</sub> must be greater than zero.</p>', 'error');
+    showInputError('Rated active power Prated must be greater than zero.', { field: 'der-kw' });
     return null;
   }
   if (!Number.isFinite(derKva) || derKva <= 0) {
-    showModal('Input Error', '<p>Inverter apparent power S<sub>rated</sub> must be greater than zero.</p>', 'error');
+    showInputError('Inverter apparent power Srated must be greater than zero.', { field: 'der-kva' });
     return null;
   }
   if (!Number.isFinite(pccKv) || pccKv <= 0) {
-    showModal('Input Error', '<p>PCC line-to-line voltage must be greater than zero.</p>', 'error');
+    showInputError('PCC line-to-line voltage must be greater than zero.');
     return null;
   }
   if (!Number.isFinite(scMva) || scMva <= 0) {
-    showModal('Input Error', '<p>Short-circuit MVA must be greater than zero.</p>', 'error');
+    showInputError('Short-circuit MVA must be greater than zero.');
     return null;
   }
   if (!Number.isFinite(deviceIntKa) || deviceIntKa <= 0) {
-    showModal('Input Error', '<p>Device interrupting rating must be greater than zero.</p>', 'error');
+    showInputError('Device interrupting rating must be greater than zero.');
     return null;
   }
   if (!Number.isFinite(existingFaultKa) || existingFaultKa <= 0) {
-    showModal('Input Error', '<p>Existing fault current must be greater than zero.</p>', 'error');
+    showInputError('Existing fault current must be greater than zero.');
     return null;
   }
 

@@ -14,6 +14,7 @@ import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { statusBadgeHtml } from '../components/resultViz.mjs';
 import { escapeHtml as escHtml } from '../htmlUtils.mjs';
+import { showInputError } from '../components/fieldMessage.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -79,7 +80,7 @@ document.addEventListener('DOMContentLoaded', () => {
       runContext = captureStudyRunContext('dcShortCircuit', { inputs, options: inputs });
       result = runDcShortCircuitStudy(inputs);
     } catch (err) {
-      showModal('Analysis Error', `<p>${escHtml(err.message)}</p>`, 'error');
+      showInputError(err, { title: 'Study not run', form });
       return;
     }
 
@@ -129,11 +130,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const studyLabel = getEl('study-label').value.trim();
 
     if (!Number.isFinite(batteryVoltageV) || batteryVoltageV <= 0) {
-      showModal('Input Error', '<p>DC system voltage must be a positive number.</p>', 'error');
+      showInputError('DC system voltage must be a positive number.', { field: 'battery-voltage' });
       return null;
     }
     if (!Number.isFinite(batteryInternalResistanceOhm) || batteryInternalResistanceOhm <= 0) {
-      showModal('Input Error', '<p>Battery internal resistance must be a positive number.</p>', 'error');
+      showInputError('Battery internal resistance must be a positive number.');
       return null;
     }
 
@@ -145,7 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
       workingDistanceMm = getFloat('working-distance') || 455;
       enclosureType = getEl('enclosure-type').value;
       if (!Number.isFinite(arcDurationMs) || arcDurationMs <= 0) {
-        showModal('Input Error', '<p>Arc duration (clearing time) must be a positive number.</p>', 'error');
+        showInputError('Arc duration (clearing time) must be a positive number.', { field: 'arc-duration' });
         return null;
       }
     }
