@@ -135,6 +135,19 @@ test('a study that is run again with the same answer leaves the studies that use
   assert.equal(store.getStudyAssessment('arcFlash').freshness, 'current');
 });
 
+test('Arc Flash is up to date after its run, also when the saved Short Circuit is not', async () => {
+  setLength(300);
+  assert.equal(store.getStudyAssessment('shortCircuit').freshness, 'stale');
+  await runArcFlashStudy();
+  // It worked out the fault currents itself, with the new length.
+  assert.equal(store.getStudyAssessment('arcFlash').freshness, 'current');
+  assert.deepEqual(store.getStudyProvenance().arcFlash.dependencies, []);
+  setLength(95);
+  assert.deepEqual(words('arcFlash').items, ['CBL-MCC-PMP-101 length went from 300 to 95 ft.']);
+  await runShortCircuitStudy({ method: 'IEC' });
+  await runArcFlashStudy();
+});
+
 test('what opening a project fills in by itself does not put a study out of date', () => {
   const schedule = store.getCables();
   // As Auto-Build and older files write a cable: `voltage` only. Opening the project copies it to the Cable Schedule's column.
@@ -175,8 +188,10 @@ test('two studies that take values from each other can both be up to date', () =
 test('names a study that was run again, and the change behind a study it uses', async () => {
   await runShortCircuitStudy({ method: 'IEC' });
   await runArcFlashStudy();
+  save('duty');
   await runShortCircuitStudy({ method: 'ANSI' });
-  assert.deepEqual(words('arcFlash').items, ['Short Circuit was run again after this study.']);
+  assert.deepEqual(words('duty').items, ['Short Circuit was run again after this study.']);
+  assert.equal(store.getStudyAssessment('arcFlash').freshness, 'current', 'it never read the saved Short Circuit');
   save('motorStart');
   save('generatorSizing');
   const motorChange = store.getOneLine();
