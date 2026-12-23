@@ -57,8 +57,10 @@ const timeText = result => (result.reachedSpeed === false ? 'Did not reach speed
 function resultHtml(study) {
   const { results, criteria } = study;
   const rows = (value, limit, unit, digits) => results.map(result => ({
-    label: result.label, value: result[value], limit, missing: true, badgeLabel: 'Incomplete', status: verdict(result[value] <= limit, result[value], limit),
-    valueLabel: withUnit(result[value], unit, digits), note: result[value] === null ? 'Enter the load torque to work it out.' : `Limit ${withUnit(limit, unit)}${result.starterType === 'wye_delta' && result.accelTime === null ? '. The start in wye only: the change to delta needs the load torque.' : ''}`,
+    label: result.label, value: result[value], limit, missing: true, status: verdict(result[value] <= limit, result[value], limit),
+    // A wye-delta dip within the limit still leaves out the change to delta.
+    ...(result[value] === null || (value === 'voltageSagPct' && result.checks?.voltageSag === null) ? { badgeLabel: 'Incomplete', status: 'na' } : {}),
+    valueLabel: withUnit(result[value], unit, digits), note: result[value] === null ? 'Enter the load torque to work it out.' : `Limit ${withUnit(limit, unit)}${result.checks?.voltageSag === null ? '. The start in wye only: the change to delta needs the load torque.' : ''}`,
   }));
   return `<h3>Voltage dip of each motor, worst first</h3>
     ${barChartHtml(rows('voltageSagPct', criteria.maxVoltageSagPct, '%', 1), { unit: '%', ariaLabel: 'Voltage dip of each motor against the limit' })}

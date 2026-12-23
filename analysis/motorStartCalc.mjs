@@ -397,7 +397,8 @@ export function calculateMotorStartCase(input = {}, criteria = {}) {
     starterType: input.type,
     // Without the load torque the time isn't worked out, and a start without a time is no pass.
     status: !sagPasses || timePasses === false ? 'review' : timePasses === null ? 'incomplete' : 'pass',
-    checks: { voltageSag: sagPasses, accelerationTime: timePasses }
+    // A wye-delta start without a time leaves out the change to delta, whose dip can be the deeper one.
+    checks: { voltageSag: sagPasses && timePasses === null && input.type === 'wye_delta' ? null : sagPasses, accelerationTime: timePasses }
   };
 }
 

@@ -121,7 +121,11 @@ const cases = {
     // 664.7 A x 0.05099 ohm x 1.732 / 480 = 12.2%. Without the load torque there is no time, and no pass.
     assert.match(answer(page), /Partly checked|Near the limit/);
     assert.match(answer(page), /12\.2%.*Its time to reach speed is not worked out/);
-    assert.match(textOf(page.byId('motorstart-results')), /Incomplete/);
+    // The dip was checked and says so. Only the time is incomplete.
+    const [dipBars, timeBars] = [...page.byId('motorstart-results').querySelectorAll('.viz-bars')].map(textOf);
+    assert.match(dipBars, /12\.2% .*Review/);
+    assert.doesNotMatch(dipBars, /Incomplete/);
+    assert.match(timeBars, /Incomplete.*Enter the load torque/);
     assert.match(textOf(cell('load').closest('td')), /Enter the load torque/);
     // Words are no curve.
     cell('load').value = 'fan'; cell('load').dispatchEvent(new Event('input', { bubbles: true }));

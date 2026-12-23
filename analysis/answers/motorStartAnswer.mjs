@@ -29,7 +29,7 @@ export function describeMotorStart(study) {
       ? `${nameOf(deepest)} pulls the voltage down by ${withUnit(deepest.voltageSagPct, '%', 1)}${slowest ? ` and takes ${time} to reach speed.` : '. Its time to reach speed is not worked out.'}`
       : `${failed.length ? `${countOf(failed.length, 'motors')} of ${rows.length} ${failed.length === 1 ? 'misses' : 'miss'} a criterion.` : untimed.length ? `No motor misses a criterion, but the time to reach speed is not worked out for ${countOf(untimed.length, 'motors')} of ${rows.length}.` : `All ${rows.length} motors meet both criteria.`} ${top}`,
     measures: [
-      { label: 'Deepest voltage dip', value: deepest.voltageSagPct, unit: '%', digits: 1, max: maxSag, item: nameOf(deepest) },
+      { label: 'Deepest voltage dip', value: deepest.voltageSagPct, unit: '%', digits: 1, max: maxSag, item: nameOf(deepest), ...(deepest.checks?.voltageSag === null ? { note: 'In wye only. The change to delta is not checked.' } : {}) },
       { label: 'Longest time to reach speed', value: slowest ? slowest.accelTime : null, unit: 's', digits: 1, max: maxTime, ...(slowest ? { item: nameOf(slowest) } : { note: 'It needs the load torque.' }), ...(stalled ? { status: /** @type {'fail'} */ ('fail'), note: 'It does not reach speed in the 60 s this study looks at.' } : {}) },
     ],
     worst: failed.length ? { item: nameOf(failed[0].voltageSagPct > maxSag ? deepest : slowest), text: deepest.voltageSagPct > maxSag ? `${withUnit(deepest.voltageSagPct, '%', 1)} dip` : `${time} to reach speed` } : null,
