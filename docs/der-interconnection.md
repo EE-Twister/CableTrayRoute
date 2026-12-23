@@ -39,7 +39,7 @@ where R + jX is the Thevenin source impedance (pu on 1 MVA base), P and Q are th
 
 **Limits:**
 - Range A (normal sustained): 0.95–1.05 pu
-- Range B (infrequent/short-duration): 0.917–1.083 pu
+- Range B (infrequent/short-duration): 0.917–1.058 pu
 
 **Pass criterion:** `V_with_DER` within Range A.
 

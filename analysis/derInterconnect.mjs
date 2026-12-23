@@ -26,11 +26,14 @@
 /**
  * ANSI C84.1-2020 voltage range limits (per-unit of nominal).
  * Range A applies to sustained normal operating conditions.
- * Range B applies to infrequent/short-duration conditions.
+ * Range B applies to infrequent/short-duration conditions: 110 to 127 V on a 120 V base.
+ *   USDA RUS Bulletin 1724D-113, https://rd.usda.gov/sites/default/files/UEP_Bulletin_1724D-113.pdf
+ *   Pacific Power 1C.2.1, https://www.pacificpower.net/content/dam/pcorp/documents/en/pp-rmp/power-quality-standards/1C_2_1_PF.pdf (105.8%)
+ * (An earlier limit of 1.083 mirrored the lower one and called 1.06 to 1.083 pu acceptable.)
  */
 export const ANSI_C84_1 = {
   rangeA: { min: 0.95, max: 1.05 },
-  rangeB: { min: 0.917, max: 1.083 },
+  rangeB: { min: 0.917, max: 1.058 },
 };
 
 /**

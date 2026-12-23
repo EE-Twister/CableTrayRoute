@@ -64,9 +64,9 @@ describe('Constants', () => {
     assert.strictEqual(ANSI_C84_1.rangeA.max, 1.05);
   });
 
-  it('ANSI_C84_1 Range B limits are 0.917 and 1.083', () => {
+  it('ANSI_C84_1 Range B limits are 0.917 and 1.058 (110 V and 127 V on 120 V)', () => {
     assert.strictEqual(ANSI_C84_1.rangeB.min, 0.917);
-    assert.strictEqual(ANSI_C84_1.rangeB.max, 1.083);
+    assert.strictEqual(ANSI_C84_1.rangeB.max, 1.058);
   });
 
   it('one islanding limit for every unit: 2 s, or up to 5 s by agreement', () => {

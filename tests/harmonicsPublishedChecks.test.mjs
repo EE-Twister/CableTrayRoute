@@ -29,3 +29,12 @@ describe('a typed harmonic spectrum', () => {
     assert.deepEqual(spectrumWarnings({ 5: 20 }, '1:100, 5:20'), []);
   });
 });
+
+const der = await import('../analysis/derInterconnect.mjs');
+
+describe('DER interconnection limits', () => {
+  it('ANSI C84.1 Range B ends at 127 V on 120 V, 1.058 pu (USDA RUS Bulletin 1724D-113; Pacific Power 1C.2.1)', () => {
+    const rangeB = v => der.checkPCCVoltage({ v_pcc_pu: v, der_rated_kW: 1, sc_MVA: 100 }).rangeB_pass;
+    assert.deepEqual([1.05, 1.058, 1.06, 1.07, 1.083].map(rangeB), [true, true, false, false, false]);
+  });
+});
