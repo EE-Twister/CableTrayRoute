@@ -352,6 +352,15 @@ const CASES = {
     await page.wait(40);
     assert.match(headline(answer), /^TR-PWR-101 uses at most \d/);
     assert.match(text(page.byId('cableTable')), /Default/);
+    // Another tray is picked, and the question is answered with Cancel: nothing changed, so the result stays.
+    const shown = headline(answer);
+    const picker = page.byId('tray-fill-project-selector');
+    picker.value = [...picker.options].at(-1).value;
+    change(picker);
+    await page.wait(30);
+    [...page.document.querySelectorAll('[role="dialog"] button')].find(button => text(button) === 'Cancel').click();
+    await page.wait(60);
+    assert.deepEqual([picker.value, headline(answer), answer.hasAttribute('data-result-outdated')], ['TR-PWR-101', shown, false]);
     // A second compartment gets its own bar.
     page.byId('addCompartmentBtn').click();
     page.document.querySelectorAll('#cableTable tbody [data-field="zone"]').at(-1).value = '2';
