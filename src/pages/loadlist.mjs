@@ -77,12 +77,11 @@ class ContextMenu {
 }
 
 export function calculateDerived(load) {
-  const power = loadPower({ ...load, kva: '' }, { defaultPowerFactor: 1 });
+  // With no power factor entered it takes 0.90, as Voltage Drop, Auto-Size and the other pages do for this load.
+  const power = loadPower({ ...load, kva: '' });
   // At full load, because a cable and a breaker carry the load at full load whatever its load factor.
   const current = currentFromInputKw({
-    inputKw: power.inputKw, volts: parseFloat(load.voltage), phases: load.phases,
-    // With none entered, the one that Voltage Drop, Auto-Size and the other pages take for this load.
-    powerFactor: power.powerFactor ?? ASSUMED_POWER_FACTOR
+    inputKw: power.inputKw, volts: parseFloat(load.voltage), phases: load.phases, powerFactor: power.usedPowerFactor
   });
   return {
     kva: power.runningKw / power.usedPowerFactor,

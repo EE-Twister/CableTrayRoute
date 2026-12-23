@@ -124,7 +124,8 @@ test("preserves explicit per-phase values and AC/DC source precedence", () => {
   assert.equal(getPhasePowerValue({}, "ac"), null);
   // kW-only AC loads convert to VA with the power factor instead of reading kW as VA.
   assert.equal(getPhasePowerValue({ kw: 8, powerFactor: 0.8 }, "ac"), 10000);
-  assert.equal(getPhasePowerValue({ demandKw: 5 }, "ac"), 5000);
+  // With none entered, or one that can't be, the 0.90 that every page takes: 5 / 0.90 kVA.
+  assert.equal(Math.round(getPhasePowerValue({ demandKw: 5 }, "ac")), 5556);
   assert.equal(getPhasePowerValue({ kw: 8, powerFactor: 0.8 }, "dc"), 8000);
-  assert.equal(getPhasePowerValue({ kw: 8, powerFactor: 1.4 }, "ac"), 8000);
+  assert.equal(Math.round(getPhasePowerValue({ kw: 8, powerFactor: 1.4 }, "ac")), 8889);
 });

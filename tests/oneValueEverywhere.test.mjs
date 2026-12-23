@@ -57,10 +57,20 @@ const feeder = tag => ({ tag: `C-${tag}`, from: 'MCC-1', to: tag, cable_type: 'P
 test('a load with no power factor, or with horsepower only, has one current too', () => {
   // 50 kW at 480 V and the assumed 0.90: 50,000 / (1.732 x 480 x 0.90) = 66.8 A. The Load List said 60.1 A, at unity.
   near(calculateDerived(row('A', { kw: '50' })).current, 66.82, 'no power factor');
+  // 50 / 0.90 = 55.6 kVA, on the panel too.
+  near(calculateDerived(row('A', { kw: '50' })).demandKva, 55.56, 'demand kVA');
+  near(loadKva(row('A', { kw: '50' })).demand, 55.56, 'demand kVA on the panel');
   // 50 hp x 0.746 = 37.3 kW, / 0.90 efficiency = 41.44 kW. The Load List and the Demand Schedule counted 0.
   near(calculateDerived(row('B', { hp: '50' })).demandKw, 41.44, 'horsepower only');
   const loads = [row('A', { kw: '50' }), row('B', { hp: '50' }), row('C', { hp: '25', kw: '18.6', powerFactor: '0.86', efficiency: '91' })];
   readersAgree('typed loads', { loads, cables: loads.map(load => feeder(load.tag)) });
+});
+
+test('a power factor or efficiency that can\'t be is taken as not entered', () => {
+  // 1.4 was read as 1.4%: 4,296 A for 50 kW at 480 V.
+  near(calculateDerived(row('A', { kw: '50', powerFactor: '1.4' })).current, 66.82, 'power factor 1.4');
+  near(calculateDerived(row('A', { kw: '50', powerFactor: '85' })).current, 70.75, 'power factor 85%');
+  near(calculateDerived(row('A', { kw: '50', powerFactor: '0.9', efficiency: '2' })).current, 66.82, 'efficiency 2');
 });
 
 test('a load without a row in the Equipment List keeps its own cable and current', () => {
