@@ -302,3 +302,22 @@ describe('the neutral of an unbalanced load', () => {
     assert.equal(neutral({ harmonics: '3:30, 5:20' }).rms_amps, 90);
   });
 });
+
+const { runCapacitorBankAnalysis } = await import('../analysis/capacitorBank.mjs');
+
+describe('the reactor for a capacitor bank', () => {
+  // Schneider, https://www.electrical-installation.org/enwiki/Possible_solutions_for_power-system_harmonics: tuned "below the
+  // lowest harmonic frequency present in the system"; https://www.lk-ea.com/blogs/detuned-filters/: 3rd 14%, 5th 7%.
+  const reactor = dominantHarmonics => runCapacitorBankAnalysis({ pKw: 2000, pfExisting: 0.75, pfTarget: 0.95, voltageKv: 4.16, kvaScMva: 25, dominantHarmonics }).detuning;
+  it('is 14% when the 3rd is present, whatever order the bank is near', () => {
+    // 1200 kvar on 25 MVA resonates at 4.56. With 14%: 1 / sqrt(0.14 + 0.048) = 2.31. With 5.67% it would be 3.09, on the 3rd.
+    const { detuningPct, rationale } = reactor([3, 5, 7]);
+    assert.equal(detuningPct, 14);
+    assert.match(rationale, /at order 2\.3\./);
+  });
+  it('is as before without a 3rd', () => {
+    const { detuningPct, rationale } = reactor([5, 7]);
+    assert.equal(detuningPct, 5.67);
+    assert.match(rationale, /at order 3\.1\./);
+  });
+});
