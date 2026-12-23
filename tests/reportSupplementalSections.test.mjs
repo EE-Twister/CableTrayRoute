@@ -331,8 +331,7 @@ function sustainabilityStored(options = { gridRegion: 'us', projectLifeYears: 25
     ceilingReflPct: 80,
     wallReflPct: 50,
     fixturePositions: [{ x: 10, y: 4 }, { x: 30, y: 4 }],
-    vertAngles: [0, 30, 60, 90],
-    candelas: [400, 350, 150, 0],
+    photometry: { horizAngles: [0], vertAngles: [0, 30, 60, 90], candelaSets: [[400, 350, 150, 0]] },
   };
   const engine = runLightingStudy(inputs);
   // Shape saved by lighting.js: { ...result, _inputs, _iesData, _iesFileName }.
@@ -363,7 +362,7 @@ function sustainabilityStored(options = { gridRegion: 'us', projectLifeYears: 25
   assert.strictEqual(sec.summary['NFPA 101 max:min ratio limit'], '40:1');
   assert.strictEqual(sec.summary['Photometric file'], 'corridor.ies');
 
-  const averageOnly = { ...inputs, fixturePositions: null, vertAngles: null, candelas: null };
+  const averageOnly = { ...inputs, fixturePositions: null, photometry: null };
   const averageSection = section('lighting', 'lighting', roundTrip({ ...runLightingStudy(averageOnly), _inputs: averageOnly }));
   assert.strictEqual(averageSection.rows[0].basis, 'Lumen-method average only');
   assert.strictEqual(averageSection.rows[0].minFc, null, 'no minimum without a point grid');
@@ -373,6 +372,12 @@ function sustainabilityStored(options = { gridRegion: 'us', projectLifeYears: 25
   const oldSave = roundTrip({ ...runLightingStudy(averageOnly), _inputs: averageOnly });
   oldSave.egressCheck = { pass: true, avgFc: 2, minFc: null, avgThresholdFc: 1, minThresholdFc: 0.1, violations: [] };
   assert.strictEqual(section('lighting', 'lighting', oldSave).rows[0].status, 'INCOMPLETE');
+  // So can one from before the app read every direction in the IES file. It holds one list of candelas.
+  const { photometry, ...oneSide } = { ...inputs, vertAngles: [0, 30, 60, 90], candelas: { 0: 400, 1: 350, 2: 150, 3: 0 } };
+  const oldGrid = roundTrip({ ...runLightingStudy(inputs), _inputs: oneSide });
+  oldGrid.egressCheck = { status: 'pass', pass: true, avgFc: 2, minFc: 0.2, avgThresholdFc: 1, minThresholdFc: 0.1, violations: [] };
+  assert.strictEqual(section('lighting', 'lighting', oldGrid).rows[0].status, 'INCOMPLETE');
+  assert.strictEqual(section('lighting', 'lighting', { ...oldGrid, _inputs: { ...oneSide, photometry } }).rows[0].status, 'PASS');
   assert.ok(averageSection.warnings.some(warning => /The light at each point is an estimate/.test(warning)));
 
   // lighting.js also saves runs that failed input validation.

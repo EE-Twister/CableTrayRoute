@@ -12,8 +12,8 @@
  *                    avg ≥ 1 fc, min ≥ 0.1 fc on the path of egress
  *   NEC 700/701      Emergency / Legally Required Standby Systems
  *
- * Photometric type C (the IES standard for indoor luminaires) is assumed
- * throughout. The cosine-cube point-by-point method assumes a horizontal
+ * Only photometric type C (the IES standard for indoor luminaires) is read;
+ * files of type A and B are refused. The cosine-cube point-by-point method assumes a horizontal
  * workplane and a down-light luminaire (nadir = straight down).
  *
  * Ampacity data source: CU table values are representative of a generic
@@ -76,21 +76,26 @@ export const MAX_LIGHTING_FIXTURE_LAYOUT_COUNT = 1000;
 // ---------------------------------------------------------------------------
 
 /**
- * Parse an ANSI/IES LM-63-2002/2019 photometric data file (ASCII format).
+ * Parse an ANSI/IES LM-63 photometric data file (ASCII format, 1986 to 2019).
  *
- * Supports photometric type C (vertical angles 0–90° nadir hemisphere) with
- * TILT=NONE only.  The returned `candelaSets` array has one entry per
- * horizontal angle: each entry is a Float32Array of candela values indexed
- * in step with `vertAngles`.
+ * Supports photometric type C with TILT=NONE only. The returned `candelaSets` array has one
+ * entry per horizontal angle: each entry is a Float32Array of candela values indexed in step
+ * with `vertAngles`. The candelas are final: the file's multiplier and its ballast factor are in them.
+ *
+ * `totalLumens` is the light that leaves the luminaire, summed from the candelas. `lampLumens` is what
+ * the bare lamps give on that ballast, or null for a file with absolute photometry (lumens per lamp of -1).
  *
  * @param {string} text  Full text content of the .ies file.
- * @returns {{ totalLumens: number, numLamps: number, lumensPerLamp: number,
+ * @returns {{ totalLumens: number, lampLumens: number|null, numLamps: number, lumensPerLamp: number,
  *             ballastFactor: number, inputWatts: number, photType: number,
  *             vertAngles: number[], horizAngles: number[],
  *             candelaSets: Float32Array[] }}
  */
 export function parseIES(text) {
   const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+
+  // The year of the format. A first line that names none of them is a file of 1986.
+  const year = Number(/^\s*IES(?:NA)?:LM-63-(\d{4})/i.exec(lines[0])?.[1]) || (/^\s*IESNA91/i.test(lines[0]) ? 1991 : 1986);
 
   // Find TILT= line
   let tiltIdx = -1;
@@ -110,7 +115,7 @@ export function parseIES(text) {
   // Collect all numeric tokens after TILT= line
   const tokens = [];
   for (let i = tiltIdx + 1; i < lines.length; i++) {
-    const parts = lines[i].trim().split(/\s+/);
+    const parts = lines[i].trim().split(/[\s,]+/);
     for (const p of parts) {
       if (p) tokens.push(p);
     }
@@ -132,6 +137,10 @@ export function parseIES(text) {
   const nVert       = Math.round(nextNum('nVertAngles'));
   const nHoriz      = Math.round(nextNum('nHorizAngles'));
   const photType    = Math.round(nextNum('photType'));   // 1=C, 2=B, 3=A
+  if (photType !== 1) {
+    const type = { 2: 'type B', 3: 'type A' }[photType] || `type ${photType}, which is unknown`;
+    throw new Error(`its photometry is ${type}. This page reads type C, the one for luminaires in buildings. Ask the maker for a type C file`);
+  }
   nextNum('unitsType');   // 1=feet, 2=meters — ignored
   nextNum('width');
   nextNum('length');
@@ -139,10 +148,14 @@ export function parseIES(text) {
 
   // Line 2: electrical
   const ballastFactor = nextNum('ballastFactor');
-  nextNum('photLampFactor');
+  // The next number was a ballast-lamp factor up to 1991. From 1995 on it is always 1, and since LM-63-2019 it says
+  // how the file was made, so it is no factor there.
+  const nextOnLine = nextNum('photLampFactor');
+  const lampFactor = year < 1995 ? nextOnLine : 1;
   const inputWatts = nextNum('inputWatts');
 
   if (nVert < 1 || nHoriz < 1) throw new Error('IES: nVert and nHoriz must be ≥ 1');
+  if (!(candMult > 0) || !(ballastFactor > 0) || !(lampFactor > 0)) throw new Error('its candela multiplier and its ballast factor must be more than 0');
 
   const vertAngles = [];
   for (let i = 0; i < nVert; i++) vertAngles.push(nextNum(`vertAngle[${i}]`));
@@ -150,24 +163,26 @@ export function parseIES(text) {
   const horizAngles = [];
   for (let i = 0; i < nHoriz; i++) horizAngles.push(nextNum(`horizAngle[${i}]`));
 
+  const rises = angles => angles.every((angle, i) => i === 0 || angle > angles[i - 1]);
+  if (!rises(vertAngles) || !rises(horizAngles)) throw new Error('its angles are not in rising order');
+  if (!horizontalSpan(horizAngles)) {
+    throw new Error(`its horizontal angles run from ${horizAngles[0]}° to ${horizAngles[nHoriz - 1]}°. They have to run from 0° to 90°, 180° or 360°, or from 90° to 270°`);
+  }
+
   // candelaSets[j] → candela array for horizAngles[j]
   const candelaSets = [];
   for (let j = 0; j < nHoriz; j++) {
     const row = new Float32Array(nVert);
     for (let i = 0; i < nVert; i++) {
-      row[i] = nextNum(`cd[${j}][${i}]`) * candMult;
+      row[i] = nextNum(`cd[${j}][${i}]`) * candMult * ballastFactor * lampFactor;
     }
     candelaSets.push(row);
   }
 
-  // lumens/lamp = -1 marks absolute photometry (LED luminaires): the candela values are already
-  // absolute, so the output is found by integrating the intensity over the sphere.
-  const totalLumens = lumensPerLamp > 0
-    ? numLamps * lumensPerLamp * ballastFactor
-    : luminousFluxFromCandela(vertAngles, candelaSets);
-
   return {
-    totalLumens,
+    // The lamps' rated lumens are no measure of it: part of that light stays in the fixture.
+    totalLumens: luminousFluxFromCandela(vertAngles, candelaSets, horizAngles),
+    lampLumens: lumensPerLamp > 0 ? numLamps * lumensPerLamp * ballastFactor * lampFactor : null,
     numLamps,
     lumensPerLamp,
     ballastFactor,
@@ -180,18 +195,141 @@ export function parseIES(text) {
 }
 
 /**
+ * What the horizontal angles of a type C file cover, or '' when they cover nothing the format knows:
+ * one plane is the same all round, 0-90° is mirrored in both axes, 0-180° in the 0° plane and
+ * 90-270° in the 90° plane, and 0-360° has no symmetry. Some full files leave out the last plane.
+ *
+ * @param {number[]} horizAngles
+ * @returns {''|'round'|'quadrant'|'half'|'half-90'|'full'}
+ */
+export function horizontalSpan(horizAngles) {
+  if (!(horizAngles?.length > 0)) return '';
+  if (horizAngles.length === 1) return 'round';
+  const first = horizAngles[0];
+  const last = horizAngles[horizAngles.length - 1];
+  const is = (value, angle) => Math.abs(value - angle) < 0.1;
+  if (is(first, 90) && is(last, 270)) return 'half-90';
+  if (!is(first, 0)) return '';
+  if (is(last, 90)) return 'quadrant';
+  if (is(last, 180)) return 'half';
+  const widest = Math.max(...horizAngles.slice(1).map((angle, i) => angle - horizAngles[i]));
+  return last > 180 && last < 360.1 && 360 - last < widest + 0.1 ? 'full' : '';
+}
+
+/** A direction around the luminaire, brought into the angles that the file holds. */
+function foldHorizontal(phiDeg, span) {
+  const phi = ((phiDeg % 360) + 360) % 360;
+  if (span === 'quadrant') return Math.min(phi % 180, 180 - (phi % 180));
+  if (span === 'half') return Math.min(phi, 360 - phi);
+  if (span === 'half-90') return phi < 90 ? 180 - phi : phi > 270 ? 540 - phi : phi;
+  return phi;
+}
+
+/** Between which two angles a value lies, and how far from the first to the second. */
+function bracket(angles, value) {
+  let low = 0;
+  let high = angles.length - 1;
+  if (value <= angles[low]) return [low, low, 0];
+  if (value >= angles[high]) return [high, high, 0];
+  while (high - low > 1) {
+    const middle = (low + high) >> 1;
+    if (angles[middle] <= value) low = middle; else high = middle;
+  }
+  return [low, high, (value - angles[low]) / (angles[high] - angles[low])];
+}
+
+/**
+ * The candelas of a luminaire in any direction, straight between the measured angles in both ways.
+ * A direction above or below the file's vertical angles gets no light.
+ *
+ * @param {{ horizAngles: number[], vertAngles: number[], candelaSets: ArrayLike<number>[] }} photometry
+ * @returns {(thetaDeg: number, phiDeg: number) => number}  angle from straight down, and around from the 0° plane
+ */
+export function candelaLookup({ horizAngles, vertAngles, candelaSets }) {
+  const span = horizontalSpan(horizAngles);
+  if (!span) throw new Error('The horizontal angles of the photometry are not usable');
+  const [lowest, highest] = [vertAngles[0], vertAngles[vertAngles.length - 1]];
+  // A full turn closes on its first plane, also where the file leaves the one at 360° out.
+  const open = span === 'full' && horizAngles[horizAngles.length - 1] < 359.9;
+  const around = open ? [...horizAngles, 360] : horizAngles;
+  const planes = open ? [...candelaSets, candelaSets[0]] : candelaSets;
+  return (thetaDeg, phiDeg) => {
+    if (thetaDeg < lowest - 0.01 || thetaDeg > highest + 0.01) return 0;
+    const [low, high, t] = bracket(vertAngles, thetaDeg);
+    const at = plane => plane[low] + t * (plane[high] - plane[low]);
+    if (span === 'round') return at(planes[0]);
+    const [before, after, u] = bracket(around, foldHorizontal(phiDeg, span));
+    return u === 0 ? at(planes[before]) : at(planes[before]) * (1 - u) + at(planes[after]) * u;
+  };
+}
+
+/** Whether two candelas differ by more than a share of the larger one, and by more than a tenth of that share of the peak. */
+const differs = (one, other, peak, share) => Math.abs(one - other) > Math.max(Math.max(one, other) * share, peak * share * 0.1);
+const peakOf = candelaSets => candelaSets.reduce((most, plane) => Array.from(plane).reduce((high, value) => Math.max(high, value), most), 0);
+
+/**
+ * True when a file gives another light in another direction around the luminaire, so that it matters how it is turned.
+ * @param {{ candelaSets: ArrayLike<number>[] }} photometry
+ */
+export function lightDependsOnDirection({ candelaSets }) {
+  const peak = peakOf(candelaSets);
+  return Array.from(candelaSets[0]).some((_, i) => {
+    const values = candelaSets.map(plane => plane[i]);
+    return differs(Math.min(...values), Math.max(...values), peak, 0.01);
+  });
+}
+
+/**
+ * True when the light differs left and right of the 0° plane, so that it matters which way round the angles are counted.
+ * Measured files are never quite even, so a tenth is let pass.
+ * @param {{ horizAngles: number[], vertAngles: number[], candelaSets: ArrayLike<number>[] }} photometry
+ */
+export function sidesDiffer(photometry) {
+  const { horizAngles, vertAngles, candelaSets } = photometry;
+  if (!['full', 'half-90'].includes(horizontalSpan(horizAngles))) return false;
+  const candelaAt = candelaLookup(photometry);
+  const peak = peakOf(candelaSets);
+  return horizAngles.some(phi => vertAngles.some(theta => differs(candelaAt(theta, phi), candelaAt(theta, -phi), peak, 0.1)));
+}
+
+/**
+ * The part of a file that the points on the floor need, small enough to save with the project:
+ * every horizontal plane, from straight down to level, in plain lists of 5 digits.
+ * @param {{ horizAngles: number[], vertAngles: number[], candelaSets: ArrayLike<number>[] }} ies
+ */
+export function floorPhotometry({ horizAngles, vertAngles, candelaSets }) {
+  const count = Math.max(1, vertAngles.filter(angle => angle <= 90).length);
+  return {
+    horizAngles: [...horizAngles],
+    vertAngles: vertAngles.slice(0, count),
+    candelaSets: candelaSets.map(plane => Array.from(plane).slice(0, count).map(value => Number(value.toPrecision(5)))),
+  };
+}
+
+/**
  * Luminous flux (lm) from candela data by zonal integration:
  *   Φ = Σ I_avg(zone) × 2π (cos θ₁ − cos θ₂)
- * with I averaged over the horizontal planes (and the zone end points). Only the
- * angles present in the file contribute, so a file covering 0–90° gives the downward flux.
+ * with I averaged around the luminaire (and over the zone end points). Each horizontal plane counts for the part of the
+ * circle that it stands for, so the first and the last one of a symmetric file count half. Only the vertical angles present
+ * in the file contribute, so a file covering 0–90° gives the downward flux.
  *
  * @param {number[]} vertAngles
- * @param {Float32Array[]} candelaSets  One candela array per horizontal angle
+ * @param {ArrayLike<number>[]} candelaSets  One candela array per horizontal angle
+ * @param {number[]} [horizAngles]  Evenly spaced planes of a full turn when left out
  * @returns {number}
  */
-export function luminousFluxFromCandela(vertAngles, candelaSets) {
+export function luminousFluxFromCandela(vertAngles, candelaSets, horizAngles) {
   if (!Array.isArray(vertAngles) || vertAngles.length < 2 || !candelaSets?.length) return 0;
-  const avgAt = i => candelaSets.reduce((sum, set) => sum + set[i], 0) / candelaSets.length;
+  const last = (horizAngles?.length || 0) - 1;
+  const closes = last > 0 && horizontalSpan(horizAngles) === 'full' && horizAngles[last] < 359.9;
+  const weights = candelaSets.map((_, j) => {
+    if (!(last > 0)) return 1;
+    const before = j > 0 ? horizAngles[j - 1] : closes ? horizAngles[last] - 360 : horizAngles[0];
+    const after = j < last ? horizAngles[j + 1] : closes ? 360 : horizAngles[last];
+    return (after - before) / 2;
+  });
+  const whole = weights.reduce((sum, weight) => sum + weight, 0);
+  const avgAt = i => candelaSets.reduce((sum, set, j) => sum + set[i] * weights[j], 0) / whole;
   let flux = 0;
   for (let i = 0; i + 1 < vertAngles.length; i++) {
     const t1 = vertAngles[i] * Math.PI / 180;
@@ -340,50 +478,32 @@ export function generateDefaultFixtureLayout(roomLengthFt, roomWidthFt, numFixtu
 // ---------------------------------------------------------------------------
 
 /**
- * Interpolate candela value at a given vertical angle by linear interpolation.
- *
- * @param {number[]}       vertAngles  Sorted vertical angles in degrees.
- * @param {Float32Array|number[]} candelas  Candela values at each vertical angle.
- * @param {number}         thetaDeg    Target vertical angle in degrees.
- * @returns {number}  Candela value.
- */
-export function interpolateCandela(vertAngles, candelas, thetaDeg) {
-  const theta = Math.max(vertAngles[0], Math.min(vertAngles[vertAngles.length - 1], thetaDeg));
-  for (let i = 0; i + 1 < vertAngles.length; i++) {
-    if (theta <= vertAngles[i + 1]) {
-      const t = (theta - vertAngles[i]) / (vertAngles[i + 1] - vertAngles[i]);
-      return candelas[i] + t * (candelas[i + 1] - candelas[i]);
-    }
-  }
-  return candelas[candelas.length - 1];
-}
-
-/**
  * Calculate a point-by-point illuminance grid on the horizontal workplane.
  *
  * Uses the cosine-cube (inverse-square) method:
- *   E = I(θ) × cos(θ) / D²  [fc]
- * where D = √(H² + d²), cos(θ) = H/D, d = horizontal distance to fixture.
+ *   E = I(θ, φ) × cos(θ) / D²  [fc]
+ * where D = √(H² + d²), cos(θ) = H/D, d = horizontal distance to fixture, and φ is the
+ * direction of the point around the fixture, from the fixture's own 0° plane.
  *
- * For multi-horizontal-angle IES files the phi=0 candela set is used (valid
- * for rotationally symmetric and bilateral-symmetric fixtures, which covers
- * the vast majority of indoor downlights, troffers, and linear panels).
+ * The room is seen from above, x to the right and y up. Every fixture is turned the same way.
  *
  * @param {{ x: number, y: number }[]} fixtures  Fixture positions in room (ft from origin corner).
  * @param {number}   mountingHeightFt   Fixture height above workplane (ft).
  * @param {number[]} vertAngles         Vertical angles from IES data (degrees, 0=nadir).
- * @param {Float32Array|number[]} candelas  Candela values at each vertAngle.
+ * @param {Float32Array|number[]|ArrayLike<number>[]} candelas  Candela values at each vertAngle, the same all
+ *   round, or with `horizAngles` one such list for each horizontal angle.
  * @param {number}   roomLengthFt
  * @param {number}   roomWidthFt
- * @param {{ rows?: number, cols?: number, llf?: number }} [options]  Grid resolution
- *   (default 10×10) and light loss factor (default 1, the initial output in the IES file).
+ * @param {{ rows?: number, cols?: number, llf?: number, horizAngles?: number[], planeZeroDeg?: number }} [options]
+ *   Grid resolution (default 10×10), light loss factor (default 1, the initial output in the IES file), the
+ *   horizontal angles of the candelas, and where the 0° plane points: degrees counterclockwise from x.
  * @returns {{ grid: Float32Array, rows: number, cols: number,
  *             minFc: number, maxFc: number, avgFc: number }}
  */
 export function pointIlluminanceGrid(
   fixtures, mountingHeightFt, vertAngles, candelas,
   roomLengthFt, roomWidthFt,
-  { rows = 10, cols = 10, llf = 1 } = {},
+  { rows = 10, cols = 10, llf = 1, horizAngles = undefined, planeZeroDeg = 0 } = {},
 ) {
   if (!fixtures || fixtures.length === 0) throw new Error('At least one fixture position required');
   if (!(mountingHeightFt > 0)) throw new Error('Mounting height must be > 0');
@@ -393,6 +513,7 @@ export function pointIlluminanceGrid(
   const H     = mountingHeightFt;
   const H2    = H * H;
   const grid  = new Float32Array(rows * cols);
+  const candelaAt = candelaLookup({ vertAngles, horizAngles: horizAngles || [0], candelaSets: horizAngles ? candelas : [candelas] });
 
   for (let r = 0; r < rows; r++) {
     const py = (r + 0.5) * cellH;
@@ -407,7 +528,7 @@ export function pointIlluminanceGrid(
         const D     = Math.sqrt(D2);
         const cosT  = H / D;
         const thetaDeg = Math.atan2(Math.sqrt(d2), H) * 180 / Math.PI;
-        const I     = interpolateCandela(vertAngles, candelas, thetaDeg);
+        const I     = candelaAt(thetaDeg, Math.atan2(dy, dx) * 180 / Math.PI - planeZeroDeg);
         // E = I × cos(θ) / D²  [fc when I in cd, D in ft]
         E += I * cosT / D2;
       }
@@ -509,6 +630,25 @@ export function indexedToArray(values) {
   return Array.isArray(values) ? values : Object.values(values);
 }
 
+/**
+ * True when the light at each point was worked out from one side of the luminaire, as this app did before it read every
+ * direction in the file. Nothing in such a result says whether the luminaire is the same all round.
+ * @param {any} result  a study, fresh or saved
+ */
+export function usesOneSideOnly(result) {
+  return Boolean(result?.pointGrid) && !result._inputs?.photometry;
+}
+
+/**
+ * 'pass', 'fail' or 'incomplete'. Older saves can hold a pass on the average alone, or on one side of the luminaire.
+ * @param {any} result  a study, fresh or saved
+ */
+export function egressStatus(result) {
+  const check = result?.egressCheck;
+  if (check?.pass) return Number.isFinite(check.minFc) && !usesOneSideOnly(result) ? 'pass' : 'incomplete';
+  return check?.status === 'incomplete' ? 'incomplete' : 'fail';
+}
+
 function _validateInput(input) {
   const errors = [];
   const n = (v, label) => {
@@ -573,8 +713,10 @@ export function darkestPoint(grid, roomLengthFt, roomWidthFt) {
  *   ceilingReflPct?: number,       // 80, 70, or 50; default 80
  *   wallReflPct?: number,          // 70, 50, or 30; default 70
  *   fixturePositions?: {x,y}[],   // for point-by-point (optional)
- *   vertAngles?: number[],         // from IES file (optional)
- *   candelas?: number[]|Float32Array, // from IES file (optional)
+ *   photometry?: { horizAngles: number[], vertAngles: number[], candelaSets: ArrayLike<number>[] }|null, // from IES file, see floorPhotometry
+ *   planeZeroDeg?: number|null,    // where the 0° plane of the file points, counterclockwise from the length; default 0
+ *   vertAngles?: number[],         // inputs saved before every direction was read hold one plane,
+ *   candelas?: number[]|Float32Array, // which gives a grid but never a pass
  *   iesLumens?: number|null,        // output in the IES file, to compare with lumensPerFixture
  * }} input
  * @returns {{ valid: boolean, errors: string[], warnings: string[],
@@ -592,6 +734,7 @@ export function runLightingStudy(input) {
     numFixtures,
     lumensPerFixture,
     fixturePositions = null,
+    photometry       = null,
     vertAngles       = null,
     candelas         = null,
   } = input;
@@ -628,14 +771,16 @@ export function runLightingStudy(input) {
   // Point-by-point (optional — requires fixture positions and candela data)
   let pointGrid = null;
   let pointEstimate = null;
-  if (fixturePositions && fixturePositions.length > 0 && vertAngles && candelas) {
+  let directionMissing = false;
+  if (fixturePositions && fixturePositions.length > 0 && (photometry || (vertAngles && candelas))) {
     // The cosine-cube method needs the fixture height above the workplane, not above the floor.
     pointGrid = pointIlluminanceGrid(
       fixturePositions, mountingHeightFt - workplaneHeightFt,
-      indexedToArray(vertAngles), indexedToArray(candelas),
+      photometry ? photometry.vertAngles : indexedToArray(vertAngles), photometry ? photometry.candelaSets : indexedToArray(candelas),
       roomLengthFt, roomWidthFt,
-      gridSize,
+      photometry ? { ...gridSize, horizAngles: photometry.horizAngles, planeZeroDeg: num(input.planeZeroDeg, 0) } : gridSize,
     );
+    directionMissing = Boolean(photometry) && !Number.isFinite(input.planeZeroDeg) && lightDependsOnDirection(photometry);
     // Plain numbers survive saving; a typed array comes back from storage as an object.
     pointGrid.grid = Array.from(pointGrid.grid);
     if (fixturePositions.length !== Math.round(numFixtures)) {
@@ -667,14 +812,28 @@ export function runLightingStudy(input) {
     ? { avgFc: pointGrid.avgFc, minFc: pointGrid.minFc, maxFc: pointGrid.maxFc }
     : { avgFc };
   const egressCheck = egressComplianceCheck(egressInput);
-  if (egressCheck.status === 'incomplete') {
+  if (directionMissing) {
+    warnings.push('The light of this luminaire is not the same all round, and the direction of its 0° plane is not entered. The points take 0°, along the length of the room. Enter the direction to complete the check.');
+  }
+  if (pointGrid && photometry && sidesDiffer(photometry)) {
+    warnings.push('This luminaire shines differently to the left and right of its 0° plane. The page counts the angles of the file counterclockwise, seen from above. Not every program does, so compare the map with the maker’s drawing.');
+  }
+  const oneSide = Boolean(pointGrid) && !photometry;
+  if (oneSide) {
+    warnings.push('The light at each point comes from one side of the luminaire only. Load the IES file again to use every direction in it.');
+  }
+  if (egressCheck.pass && (directionMissing || oneSide)) {
+    // Enough light, but for a luminaire that may hang another way or shine less to its other sides.
+    egressCheck.status = 'incomplete';
+    egressCheck.pass = false;
+  } else if (egressCheck.status === 'incomplete') {
     warnings.push('The egress check is not complete: the average alone does not show the darkest point. Add an IES file and fixture positions to check the minimum and the 40:1 ratio. The estimate of the darkest point does not count.');
   }
 
   if (llf < 0.70) warnings.push('Light loss factor below 0.70 — verify maintenance schedule and cleaning interval.');
   if (rcr > 10) warnings.push(`Room cavity ratio ${rcr.toFixed(1)} is beyond the CU table (0–10); the CU for RCR 10 is used and overstates the light in a tall, narrow space.`);
   if (workplaneHeightFt > 0.5) warnings.push('NFPA 101 egress illuminance is measured at the floor; set the workplane height to 0 ft when using this result for an egress check.');
-  if (cu < 0.50) warnings.push('CU below 0.50 — consider increasing fixture height or room reflectances.');
+  if (cu < 0.50) warnings.push('CU below 0.50: much of the light is lost on the way. A lower mounting height or lighter room surfaces raise it.');
 
   return {
     valid:       true,

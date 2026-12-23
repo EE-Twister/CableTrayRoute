@@ -368,7 +368,7 @@ export const PAGE_HELP = Object.freeze({
     means: 'The lightning margin should be 20 percent or more. If it is lower, choose an arrester with a lower residual voltage or move it closer to the equipment.'
   },
   'lighting.html': {
-    enter: 'Room size, mounting height, reflectances, number of luminaires, lumens and the light loss factor. Add the IES file of the luminaire if you have it.',
+    enter: 'Room size, mounting height, reflectances, number of luminaires, lumens and the light loss factor. Add the IES file of the luminaire if you have it, and which way its 0° plane points.',
     get: 'Average light on the floor, a map of the light, and the darkest point. Without an IES file the darkest point is an estimate.',
     means: 'NFPA 101 asks for an average of 1 fc and at least 0.1 fc at any point when the lights start on emergency power. An estimate is never a pass.'
   },
