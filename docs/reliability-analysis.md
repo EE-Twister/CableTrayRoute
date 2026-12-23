@@ -30,7 +30,7 @@ Load List records are matched to One-Line components using stable IDs and tags. 
 - Critical-load EENS
 - Per-service-point availability, outage hours, interruption frequency, and EENS
 
-If no Load List service points can be matched, One-Line buses are used as a clearly labeled fallback. Where no load has a kW, each one counts the same in the average outage.
+If no Load List service points can be matched, One-Line buses are used as a clearly labeled fallback. The average outage, the interruptions a year and the availability all weigh each load by its kW, so the average duration is the first divided by the second. Where no load has a kW, each one counts the same. A critical load doesn't count for more in these averages. Its energy not supplied is given apart.
 
 The bars rank the failures by their part of the average outage: the share of the time that the failure lasts, times 8,760 h, times the share of the kW that it cuts off. The parts add up to the average outage.
 

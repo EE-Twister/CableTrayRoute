@@ -69,3 +69,29 @@ describe('two that back each other up', () => {
     assert.ok(result.warnings.some(text => /on the high side.*10% of the time: G1, G2/.test(text)), result.warnings.join(' | '));
   });
 });
+
+describe('averages over the loads', () => {
+  // 100 kW critical, out 0.1 times a year for 10 h, and 100 kW normal, out once a year for 1 h. By kW: 0.55 a year and
+  // 1.0 h a year, so 1.818 h each time. The average duration is SAIDI / SAIFI with the same weights in both, as in
+  // Comillas IIT-13-185A, table 7 (5.6 / 0.535 = 10.467): iit.comillas.edu/documentacion/revista.
+  const plant = [perfect('S', 'utility_source', 'T1', 'T2'), item('T1', 'transformer', 0.1, 10, 'A'), item('T2', 'transformer', 1, 1, 'B'), perfect('A', 'bus'), perfect('B', 'bus')];
+  const result = runReliability(plant, { loads: [{ id: 'LA', busId: 'A', kw: 100, critical: true }, { id: 'LB', busId: 'B', kw: 100 }] });
+
+  it('weighs the interruptions, the hours and the availability alike', () => {
+    close(result.expectedInterruptionsPerYear, 0.55, 1e-9, 'interruptions');
+    close(result.serviceInterruptionHours, 1, 0.0003, 'hours');
+    close(result.averageInterruptionDurationHours, 1.818, 0.001, 'hours each time');
+    close(result.serviceAvailability, 1 - result.serviceInterruptionHours / 8760, 1e-12, 'availability');
+  });
+
+  it('still keeps the energy of the critical loads apart', () => {
+    close(result.criticalLoadEensKwh, 100, 0.05, 'critical EENS');
+    close(result.eensKwh, 200, 0.05, 'EENS');
+  });
+
+  it('counts each load the same when none has a kW', () => {
+    const bare = runReliability(plant, { loads: [{ id: 'LA', busId: 'A' }, { id: 'LB', busId: 'B' }] });
+    close(bare.expectedInterruptionsPerYear, 0.55, 1e-9, 'interruptions');
+    close(bare.averageInterruptionDurationHours, 1.818, 0.001, 'hours each time');
+  });
+});

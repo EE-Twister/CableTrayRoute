@@ -219,7 +219,10 @@ function impactRecord(failed, impacted, probability, componentStats) {
 function summarizeServiceMetrics(servicePoints, n1Impacts, n2Impacts) {
   const allImpacts = [...n1Impacts, ...n2Impacts];
   const totalKw = servicePoints.reduce((sum, point) => sum + point.kw, 0);
-  const weightedBase = servicePoints.reduce((sum, point) => sum + (point.kw || 1) * point.criticality, 0);
+  // Every average has the same weights, or the hours a year divided by the outages a year would not be the hours of
+  // each one. Without the kW of any load each one counts the same: 0 hours would read as a supply that never fails.
+  const weightOf = point => (totalKw > 0 ? point.kw : 1);
+  const weights = servicePoints.reduce((sum, point) => sum + weightOf(point), 0);
   const perPoint = servicePoints.map(point => {
     const own = allImpacts.filter(impact => impact.impacted.includes(point.id));
     const unavailability = Math.min(1, own.reduce((sum, impact) => sum + impact.probability, 0));
@@ -236,24 +239,13 @@ function summarizeServiceMetrics(servicePoints, n1Impacts, n2Impacts) {
   const criticalLoadEensKwh = perPoint
     .filter(point => point.critical)
     .reduce((sum, point) => sum + point.eensKwh, 0);
-  // Without the kW of any load each one counts the same. 0 hours would read as a supply that never fails.
-  const serviceInterruptionHours = totalKw > 0 ? eensKwh / totalKw
-    : perPoint.length ? perPoint.reduce((sum, point) => sum + point.expectedOutageHours, 0) / perPoint.length : 0;
-  const expectedInterruptionsPerYear = weightedBase > 0
-    ? perPoint.reduce(
-        (sum, point) => sum + point.interruptionFrequencyPerYear * (point.kw || 1) * point.criticality,
-        0,
-      ) / weightedBase
-    : 0;
+  const averageOf = pick => (weights > 0 ? perPoint.reduce((sum, point) => sum + pick(point) * weightOf(point), 0) / weights : null);
+  const serviceInterruptionHours = averageOf(point => point.expectedOutageHours) ?? 0;
+  const expectedInterruptionsPerYear = averageOf(point => point.interruptionFrequencyPerYear) ?? 0;
   const averageInterruptionDurationHours = expectedInterruptionsPerYear > 0
     ? serviceInterruptionHours / expectedInterruptionsPerYear
     : 0;
-  const serviceAvailability = weightedBase > 0
-    ? perPoint.reduce(
-        (sum, point) => sum + point.availability * (point.kw || 1) * point.criticality,
-        0,
-      ) / weightedBase
-    : null;
+  const serviceAvailability = averageOf(point => point.availability);
   return {
     servicePoints: perPoint,
     totalServedKw: totalKw,
