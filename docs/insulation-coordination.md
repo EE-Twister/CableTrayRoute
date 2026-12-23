@@ -133,13 +133,13 @@ Typical CoV values (IEC 60071-2 Annex A):
 
 ## Temporary Overvoltage (TOV)
 
-TOV magnitude at the equipment per IEC 60071-2 Table 1:
+Voltage on the healthy phases during an earth fault, from the arrester guides of Hinrichsen (TU Darmstadt, 2024)
+and Hitachi Energy. A neutral resistor limits the fault current but not this voltage rise.
 
 | Earthing type | TOV factor | U_TOV rms |
 |---|---|---|
-| Solidly earthed | 1.0 × | Um / √3 |
-| Low-resistance earthed | 1.3 × | 1.3 Um / √3 |
-| High-resistance / isolated | 1.73 × | Um (≈ phase-to-phase) |
+| Solidly earthed | 1.4 × | 1.4 Um / √3 |
+| Low-resistance, high-resistance / isolated | 1.73 × | Um (≈ phase-to-phase) |
 
 ---
 

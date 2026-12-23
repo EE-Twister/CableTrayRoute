@@ -82,12 +82,15 @@ export const SAFETY_FACTOR_STATISTICAL = 1.05;
 /**
  * System temporary overvoltage (TOV) factors by earthing type.
  * Values represent U_TOV / (Um / √3) — the TOV expressed as a multiple
- * of the phase-to-earth voltage at Um.
- * Source: IEC 60071-2 Table 1 (informative indicative values).
+ * of the phase-to-earth voltage at Um, on the healthy phases during an earth fault.
+ * A solidly earthed neutral still lets them rise, by up to 1.4 times. A neutral resistor limits the fault
+ * current but not this rise, so a resistance earthed system goes to the phase-to-phase voltage.
+ * Sources: Hinrichsen, Metal-Oxide Surge Arrester Fundamentals 2024 (k up to 1.4 and 1.73);
+ * Hitachi Energy, MV surge arrester guidelines (k up to 1.4 directly earthed).
  */
 export const TOV_FACTOR = {
-  solidly_grounded:    1.0,
-  low_resistance:      1.3,
+  solidly_grounded:    1.4,
+  low_resistance:      1.73,
   high_resistance:     1.73,
   isolated:            1.73,
 };

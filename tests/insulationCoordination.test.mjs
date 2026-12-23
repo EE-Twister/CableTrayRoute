@@ -181,10 +181,13 @@ import { describeInsulationCoordination } from '../analysis/answers/insulationCo
 // temporaryOvervoltage — TOV magnitude by earthing type
 // ---------------------------------------------------------------------------
 (function testTemporaryOvervoltage() {
-  // Solidly earthed (factor 1.0): TOV = Um / √3
+  // Solidly earthed: the healthy phases rise by up to 1.4 during an earth fault (Hinrichsen, Metal-Oxide Surge Arrester
+  // Fundamentals 2024, hst.tu-darmstadt.de: "earth-fault factor k ≤ 1.4"). 1.4 x 145 / √3 = 117.2 kV.
   const tov145 = temporaryOvervoltage(145, 'solidly_grounded');
-  assert.ok(Math.abs(tov145.tovKvRms - 83.72) < 0.1, `TOV rms ≈ 83.7 kV, got ${tov145.tovKvRms}`);
-  assert.equal(tov145.factor, 1.0, 'solidly earthed factor = 1.0');
+  assert.ok(Math.abs(tov145.tovKvRms - 117.2) < 0.1, `TOV rms ≈ 117.2 kV, got ${tov145.tovKvRms}`);
+  assert.equal(tov145.factor, 1.4, 'solidly earthed factor = 1.4');
+  // A neutral resistor doesn't hold the healthy phases down, so never less than solidly earthed.
+  assert.equal(temporaryOvervoltage(145, 'low_resistance').factor, 1.73);
 
   // Isolated (factor 1.73): TOV = Um
   const tov145iso = temporaryOvervoltage(145, 'isolated');
