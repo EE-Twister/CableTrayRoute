@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { buildPullGroupSuggestions } from '../analysis/cablePullGroups.mjs';
 import { buildPullCard } from '../analysis/pullCards.mjs';
 import { cablesAlike, pullWeightCorrection, sidewallPressureShare } from '../analysis/pullWeightCorrection.mjs';
 
@@ -43,3 +44,32 @@ close(mixed.max_sidewall_pressure, overRadius(mixed), 0.1, 'conduit to tray');
 const unlike = card(steps({ conduit_id: 'C1' }, { conduit_id: 'C2' }), [0.626, 0.626, 0.4]);
 close(unlike.max_sidewall_pressure, overRadius(unlike), 0.1, 'unlike cables');
 console.log('sidewall pressure of several cables: ok');
+
+// Optimal Route pull sets: 500 lbf/ft is the limit of one cable, and it was multiplied by three for a set of three.
+// Three cables in the fullest conduit NEC allows: w = 1.441, share = (3 x 1.441 - 2)/3 = 0.774,
+// so the set may reach T/R = 500 / 0.774 = 646 lbf/ft, not 1,500.
+const set = (type, count, sizes = []) => {
+  const route_segments = [
+    { type, start: [0, 0, 0], end: [300, 0, 0], length: 300 },
+    { type, start: [300, 0, 0], end: [300, 20, 0], length: 20 },
+  ];
+  const cables = Array.from({ length: count }, (_, index) => ({ name: `S${index}`, weight: 0.711, diameter: sizes[index] || 0.626, maxTension: 1692.8, maxSidewallPressure: 500, allowed_cable_group: 'P', voltage: '480' }));
+  const result = buildPullGroupSuggestions(cables.map(item => ({ cable: item.name, route_segments })), cables, {
+    coeffFriction: 0.5, defaultBendRadiusFt: 3, pullerCapacityLbf: 1e5, ropeCapacityLbf: 1e5, gripCapacityLbf: 1e5,
+    anchorageCapacityLbf: 1e5, sheaveCapacityLbf: 1e5, maxPullLengthFt: 1000, incomingTensionLbf: 100, pullDirection: 'forward',
+  });
+  return [...result.suggestions, ...result.reviewGroups][0];
+};
+const three = set('conduit', 3);
+close(three.plan.allowableSidewallPressure, 500, 1e-9, 'limit of one cable');
+close(three.plan.assumptions.sidewallShare.share, 0.774, 0.001, 'cradled share of the fullest conduit');
+// Straight: 100 + 2.133 lb/ft x 0.5 x 1.35 (static friction) x 1.441 x 300 ft = 722 lbf. Bend: the arc of 4.712 ft adds
+// 2.133 x 0.7206 x 4.712 = 7.2, then x e^(0.7206 x pi/2) = x 3.102: 2,263 lbf. T/R = 754, on the worst cable 0.774 x 754 = 584.
+close(three.plan.continuousPull.maxSidewallPressure, 584, 1, 'three cables in conduit');
+assert.equal(three.plan.continuousPull.pass, false, '754 lbf/ft used to pass against 1,500');
+assert.match(three.reasons.join(' '), /three cradled cables/);
+// In tray: 100 + 431.9 = 531.9, + 2.133 x 0.5 x 4.712 = 5.0, x e^(0.5 x pi/2) = x 2.193: 1,177.7 lbf over 3 ft, all of it.
+close(set('tray', 3).plan.continuousPull.maxSidewallPressure, 392.6, 0.2, 'three cables in tray');
+// Cables that are not alike: the whole tension on one cable.
+assert.equal(set('conduit', 3, [0.626, 0.626, 1]).plan.assumptions.sidewallShare.share, 1);
+console.log('sidewall pressure of pull sets: ok');

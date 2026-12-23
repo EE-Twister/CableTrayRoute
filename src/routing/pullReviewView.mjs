@@ -57,7 +57,7 @@ export const buildPullGroupAnalysisMarkup = (analysis, options = {}) => {
     if (analysis.separate.length) {
         html += `<details class="pull-group-separate"><summary>Why ${analysis.separate.length} cable${analysis.separate.length === 1 ? '' : 's'} stay separate</summary><div class="pull-group-separate-list">${analysis.separate.map(item => `<div><strong>${escapeHtml(item.cableName)}</strong><span>${escapeHtml(item.className)}</span><p>${escapeHtml(item.reason)}</p></div>`).join('')}</div></details>`;
     }
-    html += '<p class="pull-group-assumption">Screening model: combined tension is distributed by cable weight and bundle OD is area-equivalent. Confirm pulling-head design, conduit jam ratio, manufacturer limits, and field conditions before construction.</p></section>';
+    html += '<p class="pull-group-assumption">Screening model: combined tension is distributed by cable weight, sidewall pressure is that on the cable pressed hardest, and bundle OD is area-equivalent. Confirm pulling-head design, conduit jam ratio, manufacturer limits, and field conditions before construction.</p></section>';
     return html;
 };
 
