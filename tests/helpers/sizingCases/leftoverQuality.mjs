@@ -188,7 +188,7 @@ export default {
       }
       page.type('fs-hmax', '5');
       await page.run('#fs-run-btn');
-      assert.equal(page.byId('fs-input-error').hidden, true);
+      assert.equal(page.byId('fs-input-error').hidden, true, text(page.byId('fs-input-error')));
       page.clean();
     },
   },

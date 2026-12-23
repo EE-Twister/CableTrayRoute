@@ -99,7 +99,10 @@ export function initFrequencyScanPanel() {
     function readRequiredNumber(id, label, { min = 0, max = Infinity, integer = false } = {}) {
       const raw = String(document.getElementById(id)?.value ?? '').trim();
       const value = Number(raw);
-      if (integer && !(raw && Number.isInteger(value) && value >= min && value <= max)) throw new Error(`${label} must be a whole number from ${min} to ${max}.`);
+      if (integer) {
+        if (!raw || !Number.isInteger(value) || value < min || value > max) throw new Error(`${label} must be a whole number from ${min} to ${max}.`);
+        return value;
+      }
       if (!raw || !Number.isFinite(value) || value <= min || value > max) {
         const range = Number.isFinite(max) ? ` between ${min} and ${max}` : ` greater than ${min}`;
         throw new Error(`${label} must be a finite number${range}.`);
