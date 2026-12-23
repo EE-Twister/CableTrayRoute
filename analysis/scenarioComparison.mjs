@@ -1,3 +1,5 @@
+import { conduitRecordId } from './ductbankConduitAssignment.mjs';
+import { listEveryConduit } from './projectConduits.mjs';
 import { assessStudyResult as assessReportStudyResult } from './studyResultContext.mjs';
 import { STUDY_LABELS } from './studyNames.mjs';
 import { describeStudyChanges } from './studyChanges.mjs';
@@ -98,10 +100,6 @@ function displayIdentifier(record, keys, fallback) {
   return fallback;
 }
 
-function identityFor(record, keys, index) {
-  return normalizedIdentifier(displayIdentifier(record, keys, `row-${index + 1}`));
-}
-
 /** What a blank field stands for. A page writes a load back without a quantity of one, which changes nothing. */
 const BLANK_MEANS = { loads: { quantity: '1' } };
 
@@ -122,20 +120,22 @@ function changedFields(before, after, blankMeans = {}) {
 
 export function compareEntityCollections(before = [], after = [], options = {}) {
   const identityKeys = options.identityKeys || ['id', 'tag', 'ref', 'name'];
+  const nameOf = (record, fallback) => options.fullName?.(record) || displayIdentifier(record, identityKeys, fallback);
+  const identityFor = (record, index) => normalizedIdentifier(nameOf(record, `row-${index + 1}`));
   const beforeMap = new Map();
   const afterMap = new Map();
 
   (Array.isArray(before) ? before : []).forEach((record, index) => {
-    beforeMap.set(identityFor(record, identityKeys, index), { record, index });
+    beforeMap.set(identityFor(record, index), { record, index });
   });
   (Array.isArray(after) ? after : []).forEach((record, index) => {
-    afterMap.set(identityFor(record, identityKeys, index), { record, index });
+    afterMap.set(identityFor(record, index), { record, index });
   });
 
   const changes = [];
   for (const [identity, entry] of afterMap) {
     const previous = beforeMap.get(identity);
-    const label = displayIdentifier(entry.record, identityKeys, identity);
+    const label = nameOf(entry.record, identity);
     if (!previous) {
       changes.push({ status: 'added', identity, label, before: null, after: entry.record, fields: [] });
       continue;
@@ -161,7 +161,7 @@ export function compareEntityCollections(before = [], after = [], options = {}) 
     changes.push({
       status: 'removed',
       identity,
-      label: displayIdentifier(entry.record, identityKeys, identity),
+      label: nameOf(entry.record, identity),
       before: entry.record,
       after: null,
       fields: [],
@@ -387,24 +387,33 @@ export function buildScenarioStudyImpact(comparison = {}) {
 /** The rows of a schedule. The conduits of a ductbank count as conduits too, each one once. */
 function recordsOf(snapshot, key) {
   const rows = Array.isArray(snapshot?.[key]) ? snapshot[key] : [];
-  if (key !== 'conduits') return rows;
-  const name = conduit => normalizedIdentifier(conduit?.conduit_id || conduit?.tag || conduit?.id);
-  const listed = new Set(rows.map(name).filter(Boolean));
-  const inBanks = (Array.isArray(snapshot?.ductbanks) ? snapshot.ductbanks : [])
-    .flatMap(bank => (Array.isArray(bank?.conduits) ? bank.conduits : []).map(conduit => ({ ...conduit, ductbankTag: conduit?.ductbankTag || bank?.tag || '' })));
-  return [...rows, ...inBanks.filter(conduit => !name(conduit) || !listed.has(name(conduit)))];
+  return key === 'conduits' ? listEveryConduit({ conduits: rows, ductbanks: snapshot?.ductbanks }) : rows;
+}
+
+/** Conduits are numbered per ductbank. An ID that is there more than once gets its ductbank's name in front. */
+function conduitNaming(before, after) {
+  const id = conduit => conduitRecordId(conduit);
+  const repeated = new Set([before, after].flatMap(list => {
+    const ids = list.map(id).filter(Boolean).map(normalizedIdentifier);
+    return ids.filter((value, index) => ids.indexOf(value) !== index);
+  }));
+  return conduit => (conduit?.ductbankTag && repeated.has(normalizedIdentifier(id(conduit))) ? `${conduit.ductbankTag}-${id(conduit)}` : id(conduit));
 }
 
 export function compareProjectScenarios(before = {}, after = {}) {
-  const domains = DOMAIN_DEFINITIONS.map(definition => ({
-    key: definition.key,
-    label: definition.label,
-    ...compareEntityCollections(recordsOf(before, definition.key), recordsOf(after, definition.key), {
-      identityKeys: definition.identity,
-      recalculated: RECALCULATED[definition.key],
-      blankMeans: BLANK_MEANS[definition.key],
-    }),
-  }));
+  const domains = DOMAIN_DEFINITIONS.map(definition => {
+    const [first, second] = [recordsOf(before, definition.key), recordsOf(after, definition.key)];
+    return {
+      key: definition.key,
+      label: definition.label,
+      ...compareEntityCollections(first, second, {
+        identityKeys: definition.identity,
+        recalculated: RECALCULATED[definition.key],
+        blankMeans: BLANK_MEANS[definition.key],
+        ...(definition.key === 'conduits' ? { fullName: conduitNaming(first, second) } : {}),
+      }),
+    };
+  });
 
   const firstOneLine = flattenOneLine(before?.oneLine);
   const secondOneLine = flattenOneLine(after?.oneLine);

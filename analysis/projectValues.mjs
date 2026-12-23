@@ -16,6 +16,7 @@ import { cableFrom, cableTo } from './cableScheduleFields.mjs';
 import { designLimits } from './designLimits.mjs';
 import { KW_PER_HP, loadCurrent, loadPower, PLANT_LOAD_MEASURES, plantLoad } from './loadPower.mjs';
 import { motorLoadType } from './motorCircuit.mjs';
+import { locateConduit } from './projectConduits.mjs';
 import { buildProjectScopeOptions, normalizeProjectEntities, resolveProjectScope } from './projectIntegration.mjs';
 import { cableTag } from './racewayAssignments.mjs';
 import { savedFaultAt, savedLoadFlow, savedStudyResult } from './savedStudyValues.mjs';
@@ -127,7 +128,7 @@ export function createProjectValues(project = {}) {
     /** @param {any[]} rows */
     const has = rows => rows.some(row => raceways.some(id => isNamed(row, id) || [row?.ductbank_id, row?.ductbankTag].some(name => key(name) !== '' && key(name) === key(id))));
     if (has(trays)) return projectValue('tray', '', 'Raceway Schedule', `It lies in ${raceways.join(', ')}.`);
-    if (has(conduits) || has(ductbanks) || has(ductbanks.flatMap(row => row?.conduits ?? []))) return projectValue('conduit', '', 'Raceway Schedule', `It lies in ${raceways.join(', ')}.`);
+    if (has(conduits) || locateConduit(raceways, { conduits, ductbanks }).inConduit) return projectValue('conduit', '', 'Raceway Schedule', `It lies in ${raceways.join(', ')}.`);
     return { ...limits.installationType, detail: `No tray or conduit of the Raceway Schedule is assigned. ${limits.installationType.detail}` };
   }
 

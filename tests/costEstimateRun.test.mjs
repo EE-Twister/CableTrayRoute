@@ -61,3 +61,20 @@ it('turns coded checks into a few sentences', () => {
     'No price book with a source and a date is loaded.', '20 material prices aren’t from your price book.', '3 labor rates or times aren’t from your price book.', 'One line names no manufacturer part.',
   ]);
 });
+
+describe('conduits of ductbanks in a project estimate', () => {
+  const bank = (id, tag, size, length) => ({ id, tag, start_x: 0, start_y: 0, start_z: 0, end_x: length, end_y: 0, end_z: 0, coverDepth: 36, conduits: [{ conduit_id: 'C1', type: 'EMT', trade_size: size }] });
+  const through = (cable, tag, length) => ({ cable, status: 'Success', total_length: length, route_segments: [{ type: 'ductbank', ductbankTag: tag, conduit_id: 'C1', tray_id: `${tag}-C1`, length, start: [0, 0, 0], end: [length, 0, 0] }] });
+  const project = { cables: [{ tag: 'A' }, { tag: 'B' }], ductbanks: [bank(17.5, 'DB-1', '4', 100), bank(18.5, 'DB-2', '2', 300)] };
+  it('counts C1 of each ductbank with its own length', () => {
+    const { routeScoped, lineItems } = runCostEstimate({ ...project, routeResults: [through('A', 'DB-1', 100), through('B', 'DB-2', 300)] });
+    assert.equal(routeScoped, true, 'the tag finds the ductbank, whose stored id is a number');
+    // DB-1 had the 300 ft of DB-2 too, and three times its price.
+    assert.deepEqual(lineItems.filter(line => line.category === 'Conduit').map(line => [line.id, line.quantity]), [['DB-1-C1', 100], ['DB-2-C1', 300]]);
+    assert.ok(lineItems.some(line => line.category === 'Ductbank' && line.id.startsWith('DB-1')));
+  });
+  it('leaves out the C1 that no cable uses', () => {
+    const { lineItems } = runCostEstimate({ ...project, routeResults: [through('A', 'DB-1', 100)] });
+    assert.deepEqual(lineItems.filter(line => line.category === 'Conduit').map(line => [line.id, line.quantity]), [['C1', 100]]);
+  });
+});
