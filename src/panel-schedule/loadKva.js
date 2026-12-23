@@ -21,7 +21,7 @@ export function loadKva(load) {
   const connected = number(load?.kva);
   const demand = number(load?.demandKva);
   if (connected !== null && demand !== null) return { connected, demand };
-  const power = loadPower({ ...readable(load), hp: "", kva: "" });
+  const power = loadPower({ ...readable(load), kva: "" });
   const demandKw = number(load?.demandKw);
   const worked = power.inputKw > 0 ? { connected: power.runningKw / power.usedPowerFactor, demand: power.demandKw / power.usedPowerFactor } : { connected: null, demand: null };
   return {

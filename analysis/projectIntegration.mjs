@@ -7,7 +7,7 @@ import { KW_PER_HP, enteredCableCurrent, enteredPowerFactor, loadCurrent, loadPo
 import { firstVoltage, readSystemVoltage } from './systemVoltage.mjs';
 import { savedFaultAt } from './savedStudyValues.mjs';
 import { cableRacewayPlaces } from './racewayAssignments.mjs';
-import { powerCablesTogether } from './cableGroupCount.mjs';
+import { isPowerCable, powerCablesTogether } from './cableGroupCount.mjs';
 import { cableFrom, cableRunCount } from './cableScheduleFields.mjs';
 import { siteValue } from './siteData.mjs';
 import { drawnFrequencyHz } from './systemFrequency.mjs';
@@ -579,28 +579,35 @@ export function buildProjectScopeOptions({ equipment = [], loads = [], cables = 
   return options.sort((a, b) => (b.powerKw || 0) - (a.powerKw || 0) || a.label.localeCompare(b.label));
 }
 
+/** Whether a cable ends at a load: by the equipment both are linked to, or by the load's tag. */
+const feedsLoad = (cable, load) => Boolean(load.equipmentId && cable.targetEquipmentId === load.equipmentId)
+  || [cable.to, cable.to_tag, cable.target].some(value => text(value) && text(value).toLowerCase() === text(load.tag || load.ref || load.id).toLowerCase());
+
 export function resolveProjectScope(scopeValue, { equipment = [], loads = [], cables = [], studies = {}, studyAssessments = {}, allowUnassessedStudies = false } = {}) {
   const normalized = normalizeProjectEntities({ equipment, loads, cables });
   const [kind, id] = String(scopeValue || '').split(':');
   let load = null;
   let cable = null;
   let item = null;
+  // A motor's power cable, not the control cable that ends at it too.
+  const cableTo = matches => {
+    const found = normalized.cables.filter(matches);
+    return found.find(isPowerCable) || found[0] || null;
+  };
   if (kind === 'load') load = normalized.loads.find(record => record.id === id) || null;
   if (kind === 'circuit') cable = normalized.cables.find(record => record.id === id) || null;
   if (kind === 'equipment') item = normalized.equipment.find(record => record.id === id) || null;
   if (load) {
     item = normalized.equipment.find(record => record.id === load.equipmentId) || null;
-    cable = normalized.cables.find(record => (
-      record.targetEquipmentId === load.equipmentId
-      || [record.to, record.to_tag, record.target].some(value => text(value).toLowerCase() === text(load.tag || load.ref || load.id).toLowerCase())
-    )) || null;
-  }
-  if (cable) {
-    item = normalized.equipment.find(record => record.id === cable.targetEquipmentId) || item;
-    load = normalized.loads.find(record => record.equipmentId === cable.targetEquipmentId) || load;
+    cable = cableTo(record => feedsLoad(record, load));
+  } else if (cable) {
+    item = normalized.equipment.find(record => record.id === cable.targetEquipmentId) || null;
+    // By its link first, then by the tag at the cable's end. Neither says anything when it is blank.
+    load = normalized.loads.find(record => record.equipmentId && record.equipmentId === cable.targetEquipmentId)
+      || normalized.loads.find(record => feedsLoad(cable, record)) || null;
   }
   if (item && !load) load = normalized.loads.find(record => record.equipmentId === item.id) || null;
-  if (item && !cable) cable = normalized.cables.find(record => record.targetEquipmentId === item.id) || null;
+  if (item && !cable) cable = cableTo(record => record.targetEquipmentId === item.id);
   const loadRow = load ? projectLoadRows([load])[0] : null;
   // The record that was picked decides its own voltage; the others only fill in.
   const own = { circuit: 'Cable Schedule', load: 'Load List', equipment: 'Equipment List' }[kind];

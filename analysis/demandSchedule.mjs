@@ -255,7 +255,7 @@ export function normalizeDemandProfile(profile) {
  * @returns {number}
  */
 function connectedKw(load) {
-  return loadPower({ ...load, hp: '', kva: '' }).runningKw;
+  return loadPower({ ...load, kva: '' }).runningKw;
 }
 
 /**
