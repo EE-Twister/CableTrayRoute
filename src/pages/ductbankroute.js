@@ -1372,7 +1372,8 @@ function updateAmpacityReport(scroll=false){
  }
  const earthF=parseFloat(document.getElementById('earthTemp').value);
  const airF=parseFloat(document.getElementById('airTemp').value);
- const params={
+ const cables=getAllCables();
+ const params=inBank({
   earthTemp:isNaN(earthF)?20:fToC(earthF),
   airTemp:isNaN(airF)?NaN:fToC(airF),
   soilResistivity:parseFloat(document.getElementById('soilResistivity').value)||90,
@@ -1384,13 +1385,12 @@ function updateAmpacityReport(scroll=false){
   ductbankDepth:parseFloat(document.getElementById('ductbankDepth').value)||0,
   gridSize:parseInt(document.getElementById('gridRes').value)||20,
   ductThermRes:parseFloat(document.getElementById('ductThermRes').value)||0
- };
- const cables=getAllCables();
+ },cables);
  const total=cables.length;
  const countMap={};
  cables.forEach(c=>{countMap[c.conduit_id]=(countMap[c.conduit_id]||0)+1;});
  const known=value=>Number.isFinite(parseFloat(value))?parseFloat(value):null;
- const terms=new Map(cables.map(c=>[c.tag,ampacityDetails(c,inBank(params,cables),countMap[c.conduit_id],total)]));
+ const terms=new Map(cables.map(c=>[c.tag,ampacityDetails(c,params,countMap[c.conduit_id],total)]));
  const checked=showDuctbankResult(cables.map(c=>{
   const d=terms.get(c.tag);
   return {tag:c.tag,conduit:c.conduit_id,load:known(c.est_load),screening:known(reportNumber(d.ampacity,0)),finite:known(window.finiteAmpacity?.[c.tag]),
