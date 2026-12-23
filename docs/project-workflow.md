@@ -172,6 +172,8 @@ Home, the Dashboard and the guided list name the same next step and link to the 
 
 The Dashboard, the Project Report and the Submittal Package print one line for each study: its answer, the worst item, and how much was checked. An outdated study says so in front of its answer. A release package keeps the study values it was issued with. A package that was made before this was added still withholds them and says so. Release it again to include them.
 
+A review belongs to the run it was made for. When the study was run again, or its result is not confirmed as current, the report prints **Needs a new review** in place of the review status. When a later run gave no usable result, the report still shows the last usable one and says so. Every file made on the Project Report page is built from what is ticked, typed and stored at that moment, not from an earlier preview. Printing or exporting a submittal as **Issued** lists its open items first, as saving it does.
+
 **Scenarios** compares two scenarios: a sentence that says what differs, a pair of bars for each number, and the old and new value of each changed field. Fields that the app recalculates stand apart from the ones a person typed. Making a scenario copies the open one, and a space in its name becomes a dash.
 
 **Design Coach** says which studies its advice is based on. A finding that was accepted or dismissed comes back when its value gets worse. A decision that was saved before this was added has no value to compare, so it stays decided.

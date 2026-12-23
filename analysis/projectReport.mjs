@@ -1052,7 +1052,7 @@ export function buildVoltageDropSection(studies = {}, approvals = {}, options = 
       'Sizing recommendations': data.summary?.recommendations ?? '—',
     } : {
       'Result summary': assessment.label,
-      'Historical summary (withheld)': JSON.stringify(data.summary || {}),
+      'Historical summary (withheld)': plainWords(data.summary) || 'None recorded',
     },
     warnings: Array.isArray(data.warnings) ? data.warnings : [],
   };
@@ -1118,7 +1118,7 @@ export function buildReliabilitySection(studies = {}, approvals = {}, options = 
     cutSets: decorateStudyRows(cutSets, assessment, { ...options, preserve: ['order', 'failed'] }),
     summary: assessment.eligible ? reliabilitySummary : {
       'Result summary': assessment.label,
-      'Historical summary (withheld)': JSON.stringify(reliabilitySummary),
+      'Historical summary (withheld)': plainWords(reliabilitySummary) || 'None recorded',
     },
     warnings: Array.isArray(data.warnings) ? data.warnings : [],
     readiness: advancedStudyStatus(data, 'reliability', options),
@@ -1153,7 +1153,7 @@ function advancedSection({ key, title, data, approvals, headers, rows, summary =
     ? summary
     : {
       'Result summary': assessment.label,
-      'Historical summary (withheld)': JSON.stringify(summary),
+      'Historical summary (withheld)': plainWords(summary) || 'None recorded',
     };
   return {
     key,
@@ -1525,11 +1525,14 @@ export function renderPackageHTML(pkg, baseReport = {}) {
 
   const approvalBadgeHTML = (approval) => {
     if (!approval || !approval.status) return '';
-    const cls = approval.status === 'approved' ? 'badge-ok' : approval.status === 'flagged' ? 'badge-error' : 'badge-warn';
+    // A review that no longer belongs to this result isn't stamped over it (analysis/studyReview.mjs).
+    const status = approval.problem && approval.status !== 'flagged' ? 'Needs a new review' : approval.status.toUpperCase();
+    const cls = approval.status === 'flagged' ? 'badge-error' : approval.status === 'approved' && !approval.problem ? 'badge-ok' : 'badge-warn';
     return `<p class="report-approval">
-      <span class="badge ${cls}">${esc(approval.status.toUpperCase())}</span>
+      <span class="badge ${cls}">${esc(status)}</span>
       ${approval.reviewedBy ? ` &nbsp; Reviewed by: <strong>${esc(approval.reviewedBy)}</strong>` : ''}
       ${approval.approvedAt ? ` &nbsp; Date: ${esc(approval.approvedAt)}` : ''}
+      ${approval.problem ? `<br>${esc(approval.problem)}` : ''}
       ${approval.note ? `<br><em>${esc(approval.note)}</em>` : ''}
     </p>`;
   };
@@ -1596,7 +1599,9 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     html += `
 <header class="report-cover report-section" id="rpt-cover">
   <h1 class="report-title">${esc(cover.projectName)}</h1>
+  ${cover.projectNumber ? `<p class="report-cover-field"><strong>Project number:</strong> ${esc(cover.projectNumber)}</p>` : ''}
   ${cover.client   ? `<p class="report-cover-field"><strong>Client:</strong> ${esc(cover.client)}</p>` : ''}
+  ${cover.site || cover.location ? `<p class="report-cover-field"><strong>Site:</strong> ${esc([cover.site, cover.location].filter(Boolean).join(', '))}</p>` : ''}
   ${cover.engineer ? `<p class="report-cover-field"><strong>Engineer:</strong> ${esc(cover.engineer)}${cover.license ? ` &nbsp;·&nbsp; License: ${esc(cover.license)}` : ''}</p>` : ''}
   <p class="report-cover-field"><strong>Date:</strong> ${esc(cover.date)} &nbsp;·&nbsp; <strong>Rev:</strong> ${esc(cover.revisionNumber)}</p>
   ${cover.notes    ? `<p class="report-cover-notes">${esc(cover.notes)}</p>` : ''}
@@ -1792,9 +1797,9 @@ export function renderPackageHTML(pkg, baseReport = {}) {
    ${(s.rows || []).map(r => `<details class="report-detail"><summary>${esc(r.id)} calculation contract</summary><dl class="report-summary-list">
      <div><dt>Required inputs</dt><dd>${esc(listText(r.requiredInputs))}</dd></div>
      <div><dt>Warnings</dt><dd>${esc(listText(r.warnings))}</dd></div>
-     <div><dt>Input provenance</dt><dd>${esc(JSON.stringify(r.provenance || {}))}</dd></div>
-     <div><dt>Model limits</dt><dd>${esc(JSON.stringify(r.modelLimits || {}))}</dd></div>
-     <div><dt>Study options</dt><dd>${esc(JSON.stringify(r.studyOptions || {}))}</dd></div>
+     <div><dt>Input provenance</dt><dd>${esc(jsonText(r.provenance))}</dd></div>
+     <div><dt>Model limits</dt><dd>${esc(jsonText(r.modelLimits))}</dd></div>
+     <div><dt>Study options</dt><dd>${esc(jsonText(r.studyOptions))}</dd></div>
      <div><dt>Input fingerprint</dt><dd>${esc(r.inputFingerprint || 'Not recorded')}</dd></div>
      <div><dt>Current input fingerprint</dt><dd>${esc(r.currentInputFingerprint || 'Not recorded')}</dd></div>
      <div><dt>Freshness</dt><dd>${esc(r.freshness || 'unknown')}</dd></div>
@@ -1890,8 +1895,8 @@ export function renderPackageHTML(pkg, baseReport = {}) {
       <td>${fmt(r.dropPct)}</td><td>${fmt(r.limitPct)}</td><td>${statusBadge(r.status)}</td>
       <td>${fmt(r.combinedDropPct)}</td><td>${fmt(r.combinedLimitPct)}</td>
        <td>${statusBadge(r.combinedStatus)}</td><td>${esc(r.recommendation)}</td>
-       <td>${esc(r.resultValidity)}</td><td>${esc(JSON.stringify(r.resultInputSources))}</td>
-       <td>${esc(JSON.stringify({ assumptions: r.resultAssumptions, limits: r.resultModelLimits, warnings: r.resultWarnings, fingerprint: r.inputFingerprint }))}</td>
+       <td>${esc(r.resultValidity)}</td><td>${esc(jsonText(r.resultInputSources))}</td>
+       <td>${esc(jsonText({ assumptions: r.resultAssumptions, limits: r.resultModelLimits, warnings: r.resultWarnings }))}</td>
     </tr>`).join('')}</tbody>
   </table></div>
   ${(s.warnings || []).length ? `<div class="report-alert report-alert--warning"><strong>Study warnings:</strong><ul>${s.warnings.map(warning => `<li>${esc(warning)}</li>`).join('')}</ul></div>` : ''}`}

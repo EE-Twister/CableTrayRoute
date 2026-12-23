@@ -43,7 +43,7 @@ Advanced users can still use **Advanced JSON Editor (Power Users)**. Both editor
 
 ### Production delivery
 
-Library Manager loads its application dependencies through `dist/library.js` and keeps the large XLSX runtime as a separately cached vendor asset. This reduced a measured cold-start module graph from 18 script requests to 2 without removing spreadsheet import/export or changing the page-local editing workflow. The build caps the application entry at 200 KB, while the browser performance contract rejects any startup increase beyond the two intentional scripts. See [Production module delivery architecture](study-module-delivery-architecture.md) for the dependency boundary and maintenance rules.
+Library Manager loads its application dependencies through `dist/library.js` and keeps the large XLSX runtime as a separately cached vendor asset. This reduced a measured cold-start module graph from 18 script requests to 2 (3 since the page carries the shared header, which loads the undo patch library) without removing spreadsheet import/export or changing the page-local editing workflow. The build caps the application entry (`scripts/checkBundleBudgets.mjs`), while the browser performance contract rejects any startup increase beyond these scripts. Text in the advanced editor that can't be read leaves the lists as they were and names the line; nothing is saved until it can be read. See [Production module delivery architecture](study-module-delivery-architecture.md) for the dependency boundary and maintenance rules.
 
 ## Component Instance Properties
 

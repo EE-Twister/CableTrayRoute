@@ -658,6 +658,10 @@ export const setStudyApproval = (studyKey, approval) => {
     approvedAt: typeof approval?.approvedAt === 'string' ? approval.approvedAt : (all[studyKey]?.approvedAt || ''),
     note: typeof approval?.note === 'string' ? approval.note : (all[studyKey]?.note || ''),
   };
+  // The run this review is about. A later run needs a review of its own (analysis/studyReview.mjs).
+  const reviewedRun = getStudyProvenance()?.[studyKey]?.capturedAt;
+  if (reviewedRun) all[studyKey].reviewedRun = reviewedRun;
+  else delete all[studyKey].reviewedRun;
   write(EXTRA_KEYS.studyApprovals, all);
 };
 
@@ -1527,9 +1531,17 @@ export const getStudyProvenance = () => {
   return showsUnsavedStudies() ? withUnsavedProvenance(stored) : stored;
 };
 
+/** Keep beside a saved result that a later run gave none, so that no report shows the result as the last word. */
+function noteFailedRun(studyKey, context, results, provenance) {
+  if (!provenance?.[studyKey]) return;
+  const next = { ...provenance, [studyKey]: { ...provenance[studyKey], failedRunAt: context.capturedAt || new Date().toISOString() } };
+  if (noProjectForStudies()) keepStudyStateUnsaved(results, results, next);
+  else write(EXTRA_KEYS.studyProvenance, next);
+}
+
 /**
  * Save a completed result and the exact pre-run context atomically. A blocked or failed run never replaces a
- * usable saved result; null is returned then and nothing changes. With no project open the result stays in this
+ * usable saved result; null is returned then, and only the time of that run is noted beside the result. With no project open the result stays in this
  * page's memory instead, and the page offers to save it (src/components/unsavedResultLine.js).
  */
 export const saveStudyResult = (studyKey, result, context) => {
@@ -1552,8 +1564,11 @@ export const saveStudyResult = (studyKey, result, context) => {
   const cases = getStudyCases();
   assertShownCaseIsActive(cases, studyKey);
   const results = getStudies();
-  if (isFailedRunOverSavedResult(results?.[studyKey], result)) return null;
   const provenance = getStudyProvenance();
+  if (isFailedRunOverSavedResult(results?.[studyKey], result)) {
+    noteFailedRun(studyKey, context, results, provenance);
+    return null;
+  }
   const kept = asStored(result);
   const record = buildStudyProvenance(studyKey, kept, context);
   if (noProjectForStudies()) {

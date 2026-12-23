@@ -13,9 +13,11 @@
 
 import {
   getStudyApprovals,
+  getStudyProvenance,
   setStudyApproval,
   clearStudyApproval,
 } from '../../dataStore.mjs';
+import { reviewProblem } from '../../analysis/studyReview.mjs';
 
 const TODAY = new Date().toISOString().split('T')[0];
 
@@ -111,6 +113,7 @@ export function initStudyApprovalPanel(studyKey, containerId = 'study-review-pan
 
       <div class="study-review-panel__current" aria-live="polite">
         <span id="${badgeId}" class="approval-badge approval-badge--pending">● Pending Review</span>
+        <p id="${badgeId}-problem" class="field-hint" hidden></p>
       </div>
 
       <form class="study-review-panel__form" novalidate aria-labelledby="${headingId}">
@@ -173,6 +176,7 @@ export function initStudyApprovalPanel(studyKey, containerId = 'study-review-pan
   const dateInput  = container.querySelector(`#${dateId}`);
   const noteTA     = container.querySelector(`#${noteId}`);
   const badgeEl    = container.querySelector(`#${badgeId}`);
+  const problemEl  = container.querySelector(`#${badgeId}-problem`);
   const clearBtn   = container.querySelector(`#${containerId}-clear-btn`);
   const checklistInputs = Array.from(container.querySelectorAll('[data-check-key][data-check-field]'));
 
@@ -180,6 +184,9 @@ export function initStudyApprovalPanel(studyKey, containerId = 'study-review-pan
 
   function renderBadge(approval) {
     badgeEl.innerHTML = getApprovalBadgeHTML(approval);
+    const problem = reviewProblem(approval, getStudyProvenance()?.[studyKey]);
+    problemEl.textContent = problem;
+    problemEl.hidden = !problem;
   }
 
   function populateForm(approval) {
@@ -233,7 +240,7 @@ export function initStudyApprovalPanel(studyKey, containerId = 'study-review-pan
       checklist,
     };
     setStudyApproval(studyKey, approval);
-    renderBadge(approval);
+    renderBadge(getStudyApprovals()[studyKey]);
     if (typeof options.onSave === 'function') {
       options.onSave(approval);
     }

@@ -24,7 +24,7 @@ import {
   evaluateConduitFill,
   recordId,
 } from './conduitFill.mjs';
-import { assignConduitCables } from './conduitCableAssignments.mjs';
+import { assignConduitCables, ductbanksWithoutConduit } from './conduitCableAssignments.mjs';
 import {
   NEC_AMPACITY_TABLE,
   bundlingFactor,
@@ -1553,6 +1553,7 @@ export function runDRC(input, options = {}) {
     uncheckedTrays.forEach(id => track.miss('DRC-01', id || '(no ID)', 'no cable is assigned to it'));
   }
   conduitUse.unclear.forEach((held, id) => track.miss('DRC-10', id, 'more than one conduit has this ID, so the cables must name the ductbank too'));
+  ductbanksWithoutConduit(ductbanks, cables, conduitUse.names).forEach(name => track.miss('DRC-10', name, 'cables are in this ductbank, but no conduit of it is named'));
   // A rule that is switched off still says what it would have looked at, so it is not taken for a pass.
   const skipped = [];
   const unless = (skip, ruleId, found) => {
