@@ -110,6 +110,20 @@ export function describeShortCircuit(result, { components = [] } = {}) {
   };
 }
 
+/** The IEC 60909 page keeps the same rows as Short Circuit, but no other page reads them. @param {any} result @param {AnswerContext} [context] @returns {AnswerInput | null} */
+export function describeIec60909(result, context = {}) {
+  const answer = describeShortCircuit(result, context);
+  if (!answer) return null;
+  const minimum = Object.values(result).some(row => row?.studyOptions?.cMode === 'min');
+  return {
+    ...answer,
+    // A minimum fault is for the protection. Holding it against an interrupting rating would pass equipment it shouldn't.
+    ...(minimum ? { status: /** @type {'info'} */ ('info'), headline: answer.headline.replace(/^.*(The highest three-phase fault)/, '$1').replace('fault is', 'minimum fault is'), measures: [], worst: null, coverage: null, meaning: 'Protection has to pick this current up. For interrupting and peak ratings, run the maximum.' } : {}),
+    notes: ['Arc Flash and Equipment Evaluation take their fault currents from the Short Circuit page, not from here.'],
+    next: [{ label: 'Open Short Circuit', href: 'shortCircuit.html' }],
+  };
+}
+
 const DANGER_CAL = 40;
 /** To one decimal, never down: 6.62 rounded to 6.6 would name clothing that is rated too low. @param {number} rating */
 export const roundedUp = rating => Math.ceil(rating * 10 - 1e-6) / 10;

@@ -116,15 +116,6 @@
         <strong>Edition boundary:</strong> this engine implements IEC 60909-0:2016. IEC published edition 3.0 in 2026; these results do not validate or claim compliance with the 2026 edition. The project reviewer must confirm the adopted edition before using results for design or equipment duties.
       </section>
 
-      <section data-page-view="project" class="card page-header-graphic page-visual-showcase" aria-label="Page visual overview">
-        <div class="page-visual-copy">
-          <p class="page-visual-kicker">IEC 60909-0:2016</p>
-          <h2>Equivalent Voltage Source Method</h2>
-          <p>Select maximum (c_max) for equipment rating checks or minimum (c_min) for protection coordination settings.</p>
-        </div>
-        <img src="icons/graphics/studies-visual.svg" alt="Illustration for IEC 60909 study" loading="lazy" decoding="async">
-      </section>
-
       <section class="card" aria-labelledby="iec60909-inputs-heading">
         <h2 id="iec60909-inputs-heading">Study Parameters</h2>
         <form id="iec60909-form" novalidate>
@@ -206,33 +197,24 @@
       <section data-page-view="project" class="card" id="results-section" aria-labelledby="results-heading" hidden>
         <h2 id="results-heading">Results</h2>
 
+        <div id="iec60909-answer"></div>
         <div class="study-meta" id="study-meta" aria-live="polite"></div>
 
-        <div id="results-chart" class="study-chart" aria-live="polite"></div>
+        <div id="results-chart" class="study-chart"></div>
+        <div id="iec60909-place" class="quick-place" data-study-lifecycle-ignore hidden></div>
 
         <div id="results-table-area" class="table-scroll-wrapper" role="region" aria-label="IEC 60909 fault current results" tabindex="0">
           <table id="results-table" class="data-table">
             <caption>IEC 60909-0:2016 Short-Circuit Currents (kA)</caption>
             <thead>
               <tr>
-                <th scope="col">Bus / Component</th>
-                <th scope="col">Un (kV)</th>
-                <th scope="col">c</th>
-                <th scope="col">&kappa;</th>
-                <th scope="col">I&Prime;k3 (kA)</th>
-                <th scope="col">I&Prime;k1 (kA)</th>
-                <th scope="col">I&Prime;k2 (kA)</th>
-                <th scope="col">I&Prime;k2E (kA)</th>
-                <th scope="col">2LG phase B (kA)</th>
-                <th scope="col">2LG phase C (kA)</th>
-                <th scope="col">2LG earth (kA)</th>
-                <th scope="col">ip (kA)</th>
-                <th scope="col">&mu;</th>
-                <th scope="col">Ib (kA)</th>
-                <th scope="col">Ith (kA)</th>
-                <th scope="col">Validity</th>
-                <th scope="col">Calculation status</th>
-                <th scope="col">Freshness</th>
+                <th scope="col">Place</th>
+                <th scope="col">Voltage (kV)</th>
+                <th scope="col">Initial I&Prime;k3 (kA)</th>
+                <th scope="col">Peak ip (kA)</th>
+                <th scope="col">Breaking Ib (kA)</th>
+                <th scope="col">Thermal Ith (kA)</th>
+                <th scope="col">Status</th>
               </tr>
             </thead>
             <tbody id="results-tbody">

@@ -38,3 +38,6 @@
 .quick-place__head select { width: auto; min-width: 12rem; max-width: 100%; }
 .quick-place__words { margin: 0.5rem 0; }
 .quick-place__two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem 2rem; }
+.quick-explain { display: grid; grid-template-columns: minmax(10rem, max-content) minmax(0, 1fr); gap: 0.15rem 1rem; margin: 0.5rem 0; }
+.quick-explain dt { font-weight: 600; }
+.quick-explain dd { margin: 0; overflow-wrap: anywhere; }

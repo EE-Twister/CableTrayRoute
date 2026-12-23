@@ -6,6 +6,7 @@ import { findLayoutProblems } from '../src/components/svgLayoutCheck.mjs';
 import { chartNode } from '../src/components/chartKit.mjs';
 import { arcSketchFields, drawArcSide, drawNetwork, networkSketchFields } from '../src/quick-network/quickSketches.mjs';
 import { energyTimeChart } from '../src/quick-network/arcCharts.mjs';
+import { faultWaveChart, iecCurrentsExplained } from '../src/quick-network/faultWave.mjs';
 import { shareChart } from '../src/quick-network/shareChart.mjs';
 import { QUICK_EXAMPLE, runQuickShortCircuit } from '../analysis/quickNetwork.mjs';
 import { runQuickArcFlash } from '../analysis/quickArcFlash.mjs';
@@ -43,6 +44,20 @@ describe('quick network drawings', () => {
       for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(sketchNode({ title: 'Arc', draw: drawArcSide, width }, read(arcSketchFields(), values))), [], `${name} at ${width} px`);
     }
     assert.match(words(sketchNode({ title: 'Arc', draw: drawArcSide, width: 500 }, read(arcSketchFields(), given.low))), /closer than the worker/);
+  });
+
+  it('draws the fault current over time so that its peak is the ip of the study', () => {
+    // At X/R 6 the peak factor is 1.02 + 0.98 e^(-3/6) = 1.614, so ip = 1.614 x √2 x I″k3.
+    for (const [change, freqHz] of [[{}, 50], [{ xfmrXr: 25, supplyXr: 30, hasCable: false }, 60], [{ cableLengthFt: 1500, cableSets: 1 }, 50]]) {
+      const { bus } = runQuickShortCircuit({ ...QUICK_EXAMPLE, ...change }, { method: 'IEC', freqHz, minTimeDelayS: 0.05, faultDurationS: 1, cMode: 'max' });
+      const model = faultWaveChart(bus, { freqHz, minTimeDelayS: 0.05 });
+      const highest = Math.max(...model.series[0].points.map(point => point[1]));
+      assert.ok(Math.abs(highest / bus.ip - 1) < 0.04, `${highest} beside ip ${bus.ip}`);
+      assert.ok(Math.abs(model.series[0].points[0][1]) < 1e-9 && model.series[0].points[1][1] > 0, 'the current starts at zero and rises');
+      for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(chartNode(model, { width })), [], `${width} px`);
+    }
+    assert.equal(faultWaveChart({ threePhaseKA: null }), null);
+    assert.deepEqual(iecCurrentsExplained({}).map(row => row.value), ['–', '–', '–', '–']);
   });
 
   it('draws the charts', async () => {

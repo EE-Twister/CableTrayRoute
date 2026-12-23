@@ -165,12 +165,31 @@ const cases = {
     await typeAll(page, { 'qn-has-cable': false, 'qn-supply-kv': '20', 'qn-supply-level': '500', 'qn-supply-xr': '10', 'qn-xfmr-kva': '630', 'qn-xfmr-z': '6', 'qn-xfmr-xr': '6', 'qn-xfmr-secondary-v': '400' });
     assert.match(text(byId('quick-answer')), /16\.2 kA/);
     assert.match(text(byId('quick-detail')), /Three-phase, I″k3[\d.]+16\.18/);
+    assert.match(text(byId('quick-iec')), /The fault current over time.*Peak, ip.*Busbars have to withstand it/);
     // Minimum: c = 0.9 instead of 1.1 at the fault. The impedances don't change. 16.18 x 0.9 / 1.1 = 13.24 kA.
     page.type('c-mode', 'min');
     await page.wait(200);
     assert.match(text(byId('quick-detail')), /Three-phase, I″k3[\d.]+13\.24/);
     assert.deepEqual(page.problems, []);
   },
+};
+
+cases.iec60909InProject = async () => {
+  let store;
+  const network = await drawn();
+  network.sheets[0].components[2].interrupting_rating_ka = 25;
+  const page = await open({ html: 'iec60909.html', scripts: ['src/iec60909.js'], project: 'Plant', before: dataStore => { store = dataStore; dataStore.setOneLine(network); dataStore.setStudies({}); } });
+  const { byId } = page;
+  byId('iec60909-form').dispatchEvent(new globalThis.Event('submit', { bubbles: true, cancelable: true }));
+  await page.wait(150);
+  assert.ok(store.getStudies().iec60909);
+  // The rating entered on the One-Line counts here too: 1.1 x 480 V over K_T times the impedance is above 25 kA.
+  assert.match(text(byId('iec60909-answer')), /Fails 1 location has more fault current than its rating/);
+  assert.match(text(byId('iec60909-answer')), /Arc Flash and Equipment Evaluation take their fault currents from the Short Circuit page/);
+  assert.match(text(byId('results-tbody')), /SWBD-10\.48.*Explain SWBD-1.*Voltage factor c/);
+  assert.doesNotMatch(text(byId('results-tbody')), /[{}]/, 'no program data');
+  assert.match(text(byId('iec60909-place')), /What each current is for/);
+  assert.deepEqual(page.problems, []);
 };
 
 const wanted = process.env.QUICK_PAGE;

@@ -6,6 +6,14 @@ import { getCables, getOneLine, getStudies, getStudyAssessments, captureStudyRun
 import { isStudyResultStale, staleResultWords } from '../analysis/studyResultReadiness.mjs';
 import { saveShownStudy } from './saveShownStudy.mjs';
 import { barChartHtml, shortCircuitBarRows } from './components/resultViz.mjs';
+import { describeStudyAnswer } from '../analysis/studyAnswers.mjs';
+import '../analysis/answers/network.mjs';
+import { enteredInterruptingRatingKA } from '../analysis/equipmentRatings.mjs';
+import { interruptingDuty } from '../analysis/interruptingDuty.mjs';
+import { renderAnswer } from './components/answerStrip.mjs';
+import { drawIecPlace } from './quick-network/iecPlace.js';
+import { mountPlaceDetail } from './quick-network/placeDetail.js';
+import { showFieldMessage, clearFieldMessages } from './components/fieldMessage.js';
 import { downloadIEC60909PDF } from '../reports/iec60909Report.mjs';
 import { drawnFrequencyHz } from '../analysis/systemFrequency.mjs';
 import { siteValue } from '../analysis/siteData.mjs';
@@ -43,7 +51,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ],
     benchmarkId: 'iec60909-short-circuit',
   });
-  initStudyApprovalPanel('shortCircuit');
+  initStudyApprovalPanel('iec60909');
 });
 
 const form           = document.getElementById('iec60909-form');
@@ -102,6 +110,40 @@ function buildModel() {
   return { buses: comps, components: comps, cables: getCables() };
 }
 
+let placeDetail = null;
+
+/** Everything else a row holds, closed until somebody asks for it. */
+function explainRow(id, r) {
+  const lines = [
+    ['Name on the One-Line', id], ['Voltage factor c', r.cFactor], ['Peak factor κ', r.kappa], ['Decay factor μ', r.mu],
+    ['Line to earth, I″k1 (kA)', r.lineToGroundKA], ['Line to line, I″k2 (kA)', r.lineToLineKA], ['Two lines to earth, I″k2E (kA)', r.doubleLineGroundKA],
+    ['Two lines to earth, phase B (kA)', r.doubleLineGroundPhaseBKA], ['Two lines to earth, phase C (kA)', r.doubleLineGroundPhaseCKA], ['Two lines to earth, through earth (kA)', r.doubleLineGroundEarthKA],
+    ['Checked', r.validity], ['Status', r.calculationStatus], ['Compared with the project', resultFreshness(r)],
+    ['Still needed', (r.requiredInputs || []).join('; ') || 'nothing'], ['Assumed', (r.warnings || []).join('; ') || 'nothing'],
+    ['Limits of the method', Object.values(r.modelLimits || {}).join(' ')],
+  ].filter(([, value]) => value !== null && value !== undefined && value !== '');
+  const row = document.createElement('tr');
+  const cell = document.createElement('td');
+  cell.colSpan = 7;
+  const details = document.createElement('details');
+  // What is missing should not have to be looked for.
+  details.open = Boolean(r.requiredInputs?.length);
+  const summary = document.createElement('summary');
+  summary.textContent = `Explain ${r.equipmentTag || id}`;
+  const list = document.createElement('dl');
+  list.className = 'quick-explain';
+  lines.forEach(([name, value]) => {
+    const [term, text] = ['dt', 'dd'].map(tag => document.createElement(tag));
+    term.textContent = name;
+    text.textContent = String(value);
+    list.append(term, text);
+  });
+  details.append(summary, list);
+  cell.appendChild(details);
+  row.appendChild(cell);
+  return row;
+}
+
 function renderResults(res) {
   tbody.innerHTML = '';
   const entries = Object.entries(res).filter(([id, value]) => !id.startsWith('_') && isFaultResult(value));
@@ -110,6 +152,8 @@ function renderResults(res) {
   pdfBtn.disabled = csvBtn.disabled = !entries.length;
   if (!entries.length) {
     document.getElementById('results-chart').innerHTML = '';
+    document.getElementById('iec60909-answer').innerHTML = '';
+    document.getElementById('iec60909-place').hidden = true;
     metaEl.textContent = 'Nothing to calculate yet. This study reads its network from the One-Line. Draw a source and a bus there, then run it again.';
     return;
   }
@@ -122,47 +166,37 @@ function renderResults(res) {
 
   for (const [id, r] of faultResultRows(entries)) {
     const tr = document.createElement('tr');
-    const values = [
-      id,
-      r.prefaultKV,
-      r.cFactor,
-      r.kappa,
-      r.threePhaseKA,
-      r.lineToGroundKA,
-      r.lineToLineKA,
-      r.doubleLineGroundKA,
-      r.doubleLineGroundPhaseBKA,
-      r.doubleLineGroundPhaseCKA,
-      r.doubleLineGroundEarthKA,
-      r.ip,
-      r.mu == null ? '' : r.mu,
-      r.Ib,
-      r.Ith,
-      r.validity,
-      r.calculationStatus,
-      resultFreshness(r),
-    ];
-    values.forEach(value => {
-      const td = document.createElement('td');
-      td.textContent = value == null ? '' : String(value);
-      tr.appendChild(td);
+    [r.equipmentTag || id, r.prefaultKV, r.threePhaseKA, r.ip, r.Ib, r.Ith, { fresh: r.calculationStatus, stale: 'out of date' }[resultFreshness(r)] || 'not confirmed'].forEach((value, index) => {
+      const cell = document.createElement(index ? 'td' : 'th');
+      if (!index) cell.scope = 'row';
+      cell.textContent = value == null ? '–' : String(value);
+      tr.appendChild(cell);
     });
     tbody.appendChild(tr);
-    const detail = document.createElement('tr');
-    const cell = document.createElement('td');
-    cell.colSpan = 18;
-    cell.textContent = `Details — required inputs: ${(r.requiredInputs || []).join('; ') || 'none'} | warnings: ${(r.warnings || []).join('; ') || 'none'} | provenance: ${JSON.stringify(r.provenance || r.inputSources || {})} | model limits: ${JSON.stringify(r.modelLimits || {})} | saved options: ${JSON.stringify(r.studyOptions || {})}`;
-    detail.appendChild(cell);
-    tbody.appendChild(detail);
+    tbody.appendChild(explainRow(id, r));
   }
+  const stale = entries.some(([, value]) => resultFreshness(value) === 'stale');
+  const components = buildModel().components;
+  renderAnswer(document.getElementById('iec60909-answer'), describeStudyAnswer('iec60909', res, { components, assessment: stale ? { ...getStudyAssessments().iec60909, freshness: 'stale' } : null }), { heading: 'h3' });
+  const minimum = sampleEntry.studyOptions?.cMode === 'min';
+  const rated = new Map(minimum ? [] : components.filter(component => enteredInterruptingRatingKA(component) !== null).map(component => [component.id, component]));
   const chart = document.getElementById('results-chart');
   if (chart) {
-    const rows = shortCircuitBarRows(entries).filter(Boolean);
+    const rows = shortCircuitBarRows(faultResultRows(entries), Object.fromEntries([...rated].map(([id, component]) => [id, enteredInterruptingRatingKA(component)])), {
+      readiness: (id, result) => (resultFreshness(result) === 'stale' ? { ready: false, badge: 'Out of date', reason: 'Run the study again before relying on it' } : { ready: true }),
+      duty: (id, result, ratingKA) => interruptingDuty(result, { component: rated.get(id), ratingKA }),
+    }).map(row => (minimum ? { ...row, note: '' } : row));
     chart.innerHTML = rows.length
       ? `<h3 class="study-chart__title">Initial symmetrical short-circuit current I″k3 by bus</h3>
         ${barChartHtml(rows, { unit: 'kA', ariaLabel: 'Initial symmetrical short-circuit current by bus' })}
-        <p class="field-hint">Bars are colored by magnitude. Each note shows the smallest standard interrupting rating that covers the fault current.</p>`
+        <p class="field-hint">${minimum ? 'These are minimum faults, so they aren’t held against a rating.' : 'A bar without an entered rating is blue, and its note gives the smallest standard interrupting rating that covers the fault. The upright line is the rating entered on the One-Line.'}</p>`
       : '';
+  }
+  const place = document.getElementById('iec60909-place');
+  if (place) {
+    placeDetail ??= mountPlaceDetail({ host: place, title: 'The four currents at one place', label: 'Place', draw: ([, result], body) => drawIecPlace(body, result, result.studyOptions) });
+    place.classList.toggle('is-outdated', stale);
+    placeDetail.show(faultResultRows(entries).filter(([, r]) => r.threePhaseKA > 0).sort((a, b) => b[1].threePhaseKA - a[1].threePhaseKA).map(entry => ({ value: entry[0], label: entry[1].equipmentTag || entry[0], entry })));
   }
   lastObservedFingerprint = buildInputFingerprint();
 }
@@ -171,11 +205,15 @@ form.addEventListener('submit', async ev => {
   ev.preventDefault();
   runBtn.disabled = true;
   try {
+    clearFieldMessages(form);
     const readRequiredNumber = key => {
-      const raw = String(form.elements.namedItem(key)?.value ?? '').trim();
+      const field = form.elements.namedItem(key);
+      const raw = String(field?.value ?? '').trim();
       const value = Number(raw);
-      if (!raw || !Number.isFinite(value)) throw new Error(`${key} is required and must be finite.`);
-      return value;
+      if (raw && Number.isFinite(value) && value > 0) return value;
+      // Only the duration is typed. The other options are lists.
+      if (field) showFieldMessage(field, 'Enter a number of seconds above 0.', { focus: true });
+      throw new Error('The fault duration must be a positive number of seconds.');
     };
     const opts = {
       method: 'IEC',
@@ -219,6 +257,8 @@ form.addEventListener('submit', async ev => {
     lastResults = null;
     tbody.replaceChildren();
     document.getElementById('results-chart').innerHTML = '';
+    document.getElementById('iec60909-answer').innerHTML = '';
+    document.getElementById('iec60909-place').hidden = true;
     tableArea.hidden = true;
     pdfBtn.disabled = csvBtn.disabled = true;
     metaEl.textContent = `IEC 60909 calculation failed: ${error instanceof Error ? error.message : String(error)}`;
