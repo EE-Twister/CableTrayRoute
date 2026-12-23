@@ -72,7 +72,7 @@ export function heatSourceBox(source) {
  * @param {object} options
  * @param {DrawnConduit[]} options.conduits
  * @param {HeatSource[]} options.heatSources
- * @param {{ top: number, right: number }} options.pads clear space added to the bank, inches
+ * @param {{ bottom: number, right: number }} options.pads inches; positions already include top and left
  * @param {ReturnType<typeof crossSectionContext>} options.context
  * @param {boolean} options.showFill whether the fill legend needs room
  */
@@ -85,7 +85,7 @@ export function crossSectionLayout({ conduits, heatSources, pads, context, showF
     ductWidth = Math.max(ductWidth, conduit.x + diameter);
     ductHeight = Math.max(ductHeight, conduit.y + diameter);
   });
-  ductHeight += pads.top;
+  ductHeight += pads.bottom;
   ductWidth += pads.right;
 
   let right = ductWidth;
