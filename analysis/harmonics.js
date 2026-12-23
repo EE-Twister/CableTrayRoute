@@ -1,11 +1,8 @@
-const d3 = globalThis.d3;
-import { getOneLine, getStudies, captureStudyRunContext, assertStudyRunContextCurrent, keepSavedState, saveStudyResult } from '../dataStore.mjs';
+import { getOneLine } from '../dataStore.mjs';
 import { resolveCtForComponent } from './ctMetadata.mjs';
-import { escapeHtml } from '../src/htmlSafety.mjs';
 import { loadPower } from './loadPower.mjs';
-import { drawToFit } from '../src/components/drawToFit.mjs';
-
-const loadNetworkHarmonics = () => import('../src/harmonicNetwork.lazy.js');
+import { voltageDistortionLimits } from './harmonicLimits.mjs';
+import { DRIVE_ORDERS, judgeResonance } from './resonanceRisk.mjs';
 
 // Convert spectrum description to a map of harmonic order to percent
 export function parseSpectrum(spec) {
@@ -60,15 +57,7 @@ export function spectrumWarnings(parsedSpectrum, rawSpectrum) {
   return warnings;
 }
 
-// IEEE 519-2022 Table 1 — voltage total harmonic distortion (THD) limits (%)
-// keyed by bus nominal voltage. Note the limits get TIGHTER (not looser) as
-// voltage rises, because distortion propagates further on transmission systems.
-function limitForVoltage(kv) {
-  if (kv <= 1.0) return 8.0;   // V ≤ 1 kV
-  if (kv <= 69) return 5.0;    // 1 kV < V ≤ 69 kV
-  if (kv <= 161) return 2.5;   // 69 kV < V ≤ 161 kV
-  return 1.5;                  // V > 161 kV
-}
+const limitForVoltage = kv => voltageDistortionLimits(kv).thd;
 
 function pickValue(comp, key) {
   if (!comp || !key) return undefined;
@@ -437,7 +426,7 @@ export function runHarmonicsUnbalanced(phaseData = {}) {
  * capacitor banks (untuned) or series-tuned LC filters (with quality factor Q).
  * Identifies parallel resonance peaks (impedance maxima) and series resonance
  * nulls (impedance minima from tuned filters), then classifies each by its
- * proximity to integer harmonic orders per IEEE 519 injection risk.
+ * distance from the harmonic orders that the loads make (resonanceRisk.mjs).
  *
  * Normalization: Z_pu = Z_abs × ySrc1, so Z_pu = 1 at h=1 with no capacitors
  * (source inductor base). Peak Z_pu ≈ h_res × Q_system at parallel resonance.
@@ -448,7 +437,7 @@ export function runHarmonicsUnbalanced(phaseData = {}) {
  * @param {{mvar:number, kv?:number, tuneOrder?:number, qFactor?:number}[]} [params.capacitorBanks=[]]
  * @param {number}  [params.hMax=25]       - Maximum harmonic order to sweep
  * @param {number}  [params.qSystem=20]    - System quality factor (source damping)
- * @param {number}  [params.step=0.1]      - Sweep step size
+ * @param {readonly number[]} [params.harmonicOrders] - Orders that the loads make; a peak is judged by its distance from them
  * @returns {{ sweep: {h:number,zPu:number}[], resonances: {hOrder:number,zPu:number,type:string,risk:string,nearestHarmonic:number,detuneRecommendation:string|null}[] }}
  */
 export function frequencyScan({
@@ -457,7 +446,7 @@ export function frequencyScan({
   capacitorBanks = [],
   hMax = 25,
   qSystem = 20,
-  step = 0.1
+  harmonicOrders = DRIVE_ORDERS
 } = {}) {
   const kv    = Number(busVoltageKv) || 1;
   const sc    = Number(scMVA)        || 1;
@@ -521,15 +510,15 @@ export function frequencyScan({
 
     if (hasCapacitors && curr > prev && curr > next && curr > 1.0) {
       // Parallel resonance (impedance peak)
-      const nearestHarmonic = Math.round(h);
-      const dist = Math.abs(h - nearestHarmonic);
-      const risk = dist <= 0.3 ? 'danger' : 'caution';
+      const { risk: judged, nearest } = judgeResonance(h, harmonicOrders);
+      const risk = judged === 'low' ? 'safe' : judged;
+      const nearestHarmonic = nearest ?? Math.round(h);
 
       let rec = null;
       if (risk === 'danger') {
-        rec = `Parallel resonance at h\u2248${h.toFixed(1)} coincides with the ${nearestHarmonic}th harmonic. Add a detuning reactor to shift the resonant frequency away from this order.`;
-      } else {
-        rec = `Resonance at h\u2248${h.toFixed(1)} is near the ${nearestHarmonic}th harmonic. Monitor harmonic injection levels; consider detuning if injection is significant.`;
+        rec = `Parallel resonance at order ${h.toFixed(1)} falls on the ${nearestHarmonic}th harmonic. Add a detuning reactor to move it away from this order.`;
+      } else if (risk === 'caution') {
+        rec = `Resonance at order ${h.toFixed(1)} is near the ${nearestHarmonic}th harmonic. Measure the harmonics, and consider detuning when that order is strong.`;
       }
 
       resonances.push({ hOrder: h, zPu: curr, type: 'parallel', risk, nearestHarmonic, detuneRecommendation: rec });
@@ -542,206 +531,4 @@ export function frequencyScan({
   }
 
   return { sweep, resonances };
-}
-
-async function ensureHarmonicResults() {
-  const sourceRunContext = captureStudyRunContext('harmonics', {
-    inputs: getOneLine(),
-    options: {},
-    assumptions: ['Harmonic source and impedance results are evaluated from the active One-Line model.'],
-  });
-  const networkRunContext = captureStudyRunContext('harmonicNetwork', {
-    inputs: getOneLine(),
-    options: {},
-    assumptions: ['Network harmonic results use the same active One-Line topology and source data.'],
-  });
-  const res = runHarmonics();
-  const { runNetworkHarmonics } = await loadNetworkHarmonics();
-  const network = runNetworkHarmonics();
-  assertStudyRunContextCurrent(sourceRunContext);
-  assertStudyRunContextCurrent(networkRunContext);
-  // The page runs these itself each time it opens, so they are not an edit.
-  keepSavedState(() => {
-    saveStudyResult('harmonics', res, sourceRunContext);
-    saveStudyResult('harmonicNetwork', network, networkRunContext);
-  });
-  return { sourceResults: res, network, runNetworkHarmonics };
-}
-
-function formatNetworkMetric(value, digits = 2, suffix = '') {
-  return Number.isFinite(value) ? `${Number(value).toFixed(digits)}${suffix}` : 'Not evaluated';
-}
-
-function renderNetworkHarmonicResults(network, runNetworkHarmonics) {
-  const summary = document.getElementById('harmonic-network-summary');
-  const filter = document.getElementById('harmonic-bus-filter');
-  const status = document.getElementById('harmonic-bus-status');
-  const tbody = document.getElementById('harmonic-bus-results');
-  const demandInput = document.getElementById('harmonic-max-demand');
-  const rerunButton = document.getElementById('harmonic-network-rerun');
-  if (!summary || !filter || !status || !tbody || !demandInput || !rerunButton) return;
-  rerunButton.onclick = () => {
-    const maximumDemandCurrentA = Number(demandInput.value);
-    const next = runNetworkHarmonics({
-      maximumDemandCurrentA: maximumDemandCurrentA > 0 ? maximumDemandCurrentA : undefined
-    });
-    try {
-      saveStudyResult('harmonicNetwork', next, captureStudyRunContext('harmonicNetwork', {
-        inputs: { maximumDemandCurrentA },
-        options: { maximumDemandCurrentA },
-      }));
-    } catch (error) {
-      console.warn('[harmonics] network result was not persisted:', error?.message || error);
-    }
-    renderNetworkHarmonicResults(next, runNetworkHarmonics);
-  };
-  if (!network || network.calculationStatus === 'unsupported') {
-    const reason = network?.requiredInputs?.[0] || 'Network harmonic results are unavailable.';
-    summary.className = 'result-card result-warn';
-    summary.innerHTML = `<strong>Network model requires review.</strong><p>${escapeHtml(reason)}</p>`;
-    tbody.innerHTML = '<tr><td colspan="8">No network bus results are available.</td></tr>';
-    status.textContent = '';
-    return;
-  }
-
-  const pcc = network.pcc || {};
-  if (!demandInput.value && Number.isFinite(pcc.maximumDemandCurrentA)) {
-    demandInput.value = pcc.maximumDemandCurrentA;
-  }
-  const tddText = pcc.currentTddEvaluated
-    ? formatNetworkMetric(pcc.currentTddPct, 2, '%')
-    : 'Maximum demand current required';
-  summary.className = pcc.voltageThdPct > pcc.voltageLimitPct
-    ? 'result-card result-warn'
-    : 'result-card result-ok';
-  summary.innerHTML = `<strong>PCC: ${escapeHtml(pcc.busId || 'Not selected')}</strong>
-    <p>${network.topology.busCount} buses, ${network.topology.branchCount} branches, and ${network.topology.sourceCount} harmonic sources.</p>
-    <p>Voltage THD: <strong>${formatNetworkMetric(pcc.voltageThdPct, 2, '%')}</strong>
-    / ${formatNetworkMetric(pcc.voltageLimitPct, 2, '%')} screening limit &middot;
-    Current THD: <strong>${formatNetworkMetric(pcc.currentThdPct, 2, '%')}</strong> &middot;
-    Current TDD: <strong>${escapeHtml(tddText)}</strong></p>`;
-
-  const branchByBus = new Map(Object.values(network.branches || {})
-    .map(branch => [branch.toBusId, branch]));
-  const buses = Object.values(network.buses || {})
-    .sort((a, b) => (b.voltageThdPct || 0) - (a.voltageThdPct || 0));
-  const renderRows = () => {
-    const query = filter.value.trim().toLowerCase();
-    const matches = buses.filter(bus => !query
-      || String(bus.id).toLowerCase().includes(query)
-      || String(bus.label || '').toLowerCase().includes(query));
-    const visible = matches.slice(0, 100);
-    status.textContent = `Showing ${visible.length} of ${matches.length} matching buses (${buses.length} total).`;
-    if (!visible.length) {
-      tbody.innerHTML = '<tr><td colspan="8">No buses match the current search.</td></tr>';
-      return;
-    }
-    tbody.innerHTML = visible.map(bus => {
-      const branch = branchByBus.get(bus.id);
-      const spectrumRows = Object.entries(bus.harmonics || {}).map(([order, harmonic]) => {
-        const branchCurrent = branch?.harmonics?.[order]?.currentA;
-        return `<tr><td>${escapeHtml(order)}</td><td>${formatNetworkMetric(harmonic.voltageV, 3, ' V')}</td><td>${formatNetworkMetric(harmonic.voltagePct, 3, '%')}</td><td>${formatNetworkMetric(harmonic.currentA, 3, ' A')}</td><td>${formatNetworkMetric(branchCurrent, 3, ' A')}</td></tr>`;
-      }).join('');
-      const spectrum = spectrumRows
-        ? `<details><summary>View</summary><table class="data-table"><thead><tr><th>Order</th><th>Bus V</th><th>Bus V%</th><th>Bus I</th><th>Feeder I</th></tr></thead><tbody>${spectrumRows}</tbody></table></details>`
-        : 'No injected orders';
-      return `<tr>
-        <td><strong>${escapeHtml(bus.label || bus.id)}</strong><br><small>${escapeHtml(bus.id)}</small></td>
-        <td>${formatNetworkMetric(bus.voltageThdPct, 2, '%')}</td>
-        <td>${formatNetworkMetric(bus.voltageLimitPct, 2, '%')}</td>
-        <td>${formatNetworkMetric(bus.harmonicCurrentRmsA, 2, ' A')}</td>
-        <td>${formatNetworkMetric(bus.currentThdPct, 2, '%')}</td>
-        <td>${bus.dominantOrder ? escapeHtml(bus.dominantOrder) : 'None'}</td>
-        <td>${escapeHtml((bus.localSourceIds || []).join(', ') || 'None')}</td>
-        <td>${spectrum}</td>
-      </tr>`;
-    }).join('');
-  };
-  filter.oninput = renderRows;
-  renderRows();
-}
-
-function renderChart(svgEl, data) {
-  const width = Number(svgEl.getAttribute('width')) || 800;
-  const height = Number(svgEl.getAttribute('height')) || 400;
-  const margin = { top: 20, right: 20, bottom: 60, left: 70 };
-  const svg = d3.select(svgEl);
-
-  const ids = data.map(d => d.id);
-  const x = d3.scaleBand().domain(ids).range([margin.left, width - margin.right]).padding(0.15);
-  const yMax = d3.max(data, d => Math.max(d.thd, d.limit)) || 1;
-  const y = d3.scaleLinear().domain([0, yMax]).nice().range([height - margin.bottom, margin.top]);
-
-  svg.append('g')
-    .attr('transform', `translate(0,${height - margin.bottom})`)
-    .call(d3.axisBottom(x))
-    .selectAll('text')
-    .attr('transform', 'rotate(-35)')
-    .style('text-anchor', 'end');
-
-  svg.append('g')
-    .attr('transform', `translate(${margin.left},0)`)
-    .call(d3.axisLeft(y).tickFormat(d => `${d}%`));
-
-  svg.append('text')
-    .attr('x', margin.left + (width - margin.left - margin.right) / 2)
-    .attr('y', height - 10)
-    .attr('text-anchor', 'middle')
-    .attr('fill', 'currentColor')
-    .text('Component ID');
-
-  svg.append('text')
-    .attr('transform', 'rotate(-90)')
-    .attr('x', -(margin.top + (height - margin.top - margin.bottom) / 2))
-    .attr('y', 20)
-    .attr('text-anchor', 'middle')
-    .attr('fill', 'currentColor')
-    .text('Voltage THD (%)');
-
-  const groups = svg.append('g');
-  groups.selectAll('rect').data(data).enter().append('rect')
-    .attr('x', d => x(d.id))
-    .attr('y', d => y(d.thd))
-    .attr('width', x.bandwidth())
-    .attr('height', d => y(0) - y(d.thd))
-    .attr('fill', d => d.thd > d.limit ? 'var(--chart-fail)' : 'var(--chart-1)');
-
-  groups.selectAll('line').data(data).enter().append('line')
-    .attr('x1', d => x(d.id))
-    .attr('x2', d => x(d.id) + x.bandwidth())
-    .attr('y1', d => y(d.limit))
-    .attr('y2', d => y(d.limit))
-    .attr('stroke', 'var(--chart-limit)')
-    .attr('stroke-width', 2)
-    .attr('stroke-dasharray', '4,2');
-}
-
-/** The chart, or one line that says where harmonic sources are entered. */
-function showHarmonicChart(chartEl, data) {
-  chartEl.toggleAttribute('hidden', !data.length);
-  let note = document.getElementById('harmonics-chart-empty');
-  if (!data.length) {
-    if (!note) {
-      note = document.createElement('p');
-      note.id = 'harmonics-chart-empty';
-      note.innerHTML = 'No harmonic sources were found in this project. Give a drive, UPS or other nonlinear load a harmonic spectrum on the <a href="oneline.html">One-Line</a>, then open this page again.';
-      chartEl.after(note);
-    }
-    return;
-  }
-  note?.remove();
-  drawToFit(chartEl, () => renderChart(chartEl, data), { min: Math.max(280, 90 + data.length * 26) });
-}
-
-if (typeof document !== 'undefined') {
-  const chartEl = document.getElementById('harmonics-chart');
-  if (chartEl) {
-    ensureHarmonicResults().then(({ sourceResults, network, runNetworkHarmonics }) => {
-      const data = Object.entries(sourceResults)
-        .filter(([, result]) => Number.isFinite(result.vthd))
-        .map(([id, result]) => ({ id, thd: result.vthd, limit: result.limit }));
-      showHarmonicChart(chartEl, data);
-      renderNetworkHarmonicResults(network, runNetworkHarmonics);
-    }).catch(error => console.warn('[harmonics] network initialization skipped:', error?.message || error));
-  }
 }

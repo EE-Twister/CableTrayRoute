@@ -71,7 +71,7 @@ const RESULT_SCOPES = Object.freeze({
   'harmonics.html': [
     { inputs: '#harmonic-max-demand', regions: ['harmonic-network-summary'], run: ['harmonic-network-rerun'] },
     { inputs: '#unbalanced-section', regions: ['unbalanced-results'], run: ['run-unbalanced-btn'], ignore: ['unbalanced-mode-toggle'] },
-    { inputs: '#freq-scan-section', regions: ['fs-results'], companions: ['freq-scan-chart'], run: ['fs-run-btn'] },
+    { inputs: '#freq-scan-section', regions: ['fs-results'], run: ['fs-run-btn'] },
   ],
 
   // Tools that are not studies.

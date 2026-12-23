@@ -89,9 +89,9 @@
       <details id="page-help" class="page-help" open>
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Source strength and X/R at the bus, and each capacitor bank, filter and series cable.</dd></div>
-          <div><dt>What you get</dt><dd>Impedance against harmonic order from the 1st to the 50th, with the resonant peaks marked.</dd></div>
-          <div><dt>What it means</dt><dd>A peak within 0.5 of an order that your drives make will raise the voltage distortion. Move it with a detuning reactor or a different bank size.</dd></div>
+          <div><dt>What to enter</dt><dd>Source strength and X/R at the bus, each capacitor bank, filter and series cable, and the harmonic orders that the loads make.</dd></div>
+          <div><dt>What you get</dt><dd>Impedance against harmonic order, with each resonance named and its distance from the nearest order that is present.</dd></div>
+          <div><dt>What it means</dt><dd>A resonance within 0.5 of an order that your loads make raises the voltage distortion. Move it with a detuned reactor or a different bank size.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
@@ -101,11 +101,14 @@
         <p>This study sweeps the Thevenin driving-point impedance Z(h) at the bus from the 1st to the 50th harmonic order (0.5-step increments). The single-bus model is:</p>
         <pre>Z_dp(h) = Z_source(h) ‖ ΣZ_cap(h) ‖ ΣZ_filter(h)</pre>
         <p>Source and cable impedances are combined in series. Capacitor banks and detuned filters are modelled as shunt elements. Reactive components scale linearly with harmonic order (X ∝ h); the source R/X ratio sets the fundamental reactance.</p>
-        <p>Parallel resonance (impedance peak) occurs where inductive and capacitive reactances cancel: h_r ≈ √(S_sc_kVA / Q_kVAR). Risk classification uses IEEE 519-2022 dominant harmonic orders (5, 7, 11, 13, …).</p>
+        <p>Parallel resonance (impedance peak) occurs where inductive and capacitive reactances cancel: h_r ≈ √(S_sc_kVA / Q_kVAR). Danger means within 0.5 of an order that the loads make, caution within 1. Capacitor Bank and Harmonics use the same rule.</p>
         <p>This model is appropriate for preliminary filter design screening and harmonic amplification assessment. Complex multi-bus systems require a full Y-bus frequency sweep.</p>
       </details>
 
-      <form id="freq-scan-form" novalidate>
+      <div id="site-strip-place"></div>
+
+      <div class="tool-columns">
+      <form id="freq-scan-form" class="tool-columns__inputs" novalidate>
         <div class="form-actions">
           <button type="button" id="import-frequency-project-btn" class="btn btn-sm">Import Project Source, Banks &amp; Cables</button>
         </div>
@@ -125,51 +128,63 @@
 
           <div class="field-row">
             <label for="system-kv">System voltage (kV, L-L)</label>
-            <input type="number" id="system-kv" min="0.1" step="0.01" value="4.16" required aria-describedby="system-kv-hint">
+            <input type="number" id="system-kv" min="0.001" step="any" value="4.16" required aria-describedby="system-kv-hint">
             <p id="system-kv-hint" class="field-hint">Nominal line-to-line voltage at the bus being scanned. Used to compute ohmic impedances from per-unit values.</p>
           </div>
 
           <div class="field-row">
             <label for="sc-mva">Short-circuit MVA at bus</label>
-            <input type="number" id="sc-mva" min="0.01" step="0.1" value="50" required aria-describedby="sc-mva-hint">
+            <input type="number" id="sc-mva" min="0.01" step="any" value="50" required aria-describedby="sc-mva-hint">
             <p id="sc-mva-hint" class="field-hint">Thevenin short-circuit MVA looking back toward the utility or generator from this bus. Sets the source impedance magnitude.</p>
           </div>
 
           <div class="field-row">
             <label for="xr-ratio">Source X/R ratio</label>
-            <input type="number" id="xr-ratio" min="0.1" max="100" step="0.5" value="10" required aria-describedby="xr-ratio-hint">
+            <input type="number" id="xr-ratio" min="0.1" max="100" step="any" value="10" required aria-describedby="xr-ratio-hint">
             <p id="xr-ratio-hint" class="field-hint">Ratio of source reactance to resistance at fundamental. Industrial systems typically range from 5 to 20. Higher X/R produces sharper resonance peaks.</p>
           </div>
 
           <div class="field-row">
             <label for="damping-kw">Damping load (kW, optional)</label>
-            <input type="number" id="damping-kw" min="0" step="10" value="0" aria-describedby="damping-kw-hint">
+            <input type="number" id="damping-kw" min="0" step="any" value="0" aria-describedby="damping-kw-hint">
             <p id="damping-kw-hint" class="field-hint">Resistive load (motors, heaters, lighting) connected at the bus. Real loads damp resonance: with 0 the parallel peaks are undamped and the peak impedance is overstated. Enter the connected kW to see a realistic peak height.</p>
           </div>
         </fieldset>
 
         <fieldset>
           <legend><strong>Capacitor Banks</strong> <span class="field-hint">(shunt, at the bus)</span></legend>
-          <div id="cap-banks-list" aria-label="Capacitor bank rows">
-            <!-- Rows added dynamically -->
-          </div>
+          <table class="data-table" aria-label="Capacitor bank rows">
+            <thead><tr><th scope="col">Name</th><th scope="col">Size (kVAR)</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
+            <tbody id="cap-banks-list"><!-- Rows added by the page --></tbody>
+          </table>
           <button type="button" id="add-cap-bank-btn" class="btn btn-sm">+ Add Capacitor Bank</button>
         </fieldset>
 
         <fieldset>
           <legend><strong>Detuned Filters</strong> <span class="field-hint">(series L-C, shunt at bus)</span></legend>
-          <div id="filters-list" aria-label="Filter rows">
-            <!-- Rows added dynamically -->
-          </div>
+          <table class="data-table" aria-label="Filter rows">
+            <thead><tr><th scope="col">Name</th><th scope="col">Reactor (%)</th><th scope="col">Size (kVAR)</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
+            <tbody id="filters-list"><!-- Rows added by the page --></tbody>
+          </table>
           <button type="button" id="add-filter-btn" class="btn btn-sm">+ Add Detuned Filter</button>
         </fieldset>
 
         <fieldset>
           <legend><strong>Series Cables</strong> <span class="field-hint">(between source and bus)</span></legend>
-          <div id="cables-list" aria-label="Cable rows">
-            <!-- Rows added dynamically -->
-          </div>
+          <table class="data-table" id="cables-table" aria-label="Cable rows">
+            <thead><tr><th scope="col">Name</th><th scope="col" data-base-unit="ohm/kft">R (Ω/kft)</th><th scope="col" data-base-unit="ohm/kft">X (Ω/kft)</th><th scope="col" data-base-unit="ft">Length (ft)</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
+            <tbody id="cables-list"><!-- Rows added by the page --></tbody>
+          </table>
           <button type="button" id="add-cable-btn" class="btn btn-sm">+ Add Cable</button>
+        </fieldset>
+
+        <fieldset>
+          <legend><strong>Harmonics That Are Present</strong></legend>
+          <div class="field-row">
+            <label for="present-orders">Harmonic orders that the loads make</label>
+            <input type="text" id="present-orders" value="5, 7, 11, 13, 17, 19, 23, 25" aria-describedby="present-orders-hint">
+            <p id="present-orders-hint" class="field-hint">A resonance only does harm near one of these. The page starts with the orders of 6 and 12-pulse drives. Add 3 and 9 for single-phase electronics.</p>
+          </div>
         </fieldset>
 
         <fieldset>
@@ -191,9 +206,10 @@
         </div>
       </form>
 
-      <div id="calc-errors" class="result-fail" hidden aria-live="polite"></div>
-
-      <div id="results" aria-live="polite"></div>
+      <div class="tool-columns__answer">
+        <div id="results" role="region" aria-live="polite" aria-label="Frequency scan results"></div>
+      </div>
+      </div>
 
     </main>
   </div>
@@ -211,7 +227,7 @@
       </ul>
       <h3>Risk classification</h3>
       <ul>
-        <li><strong>Danger</strong> — parallel resonance within ±0.5 harmonic orders of a dominant harmonic (5, 7, 11, 13, 17, 19, 23, 25).</li>
+        <li><strong>Danger</strong> — parallel resonance within ±0.5 of a harmonic order that is present. You enter these orders; the page starts with those of 6 and 12-pulse drives.</li>
         <li><strong>Caution</strong> — within ±1.0 harmonic orders.</li>
         <li><strong>Low</strong> — more than 1 harmonic order away from any dominant harmonic.</li>
       </ul>

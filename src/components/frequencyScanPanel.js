@@ -3,16 +3,19 @@ import { saveShownStudy } from '../saveShownStudy.mjs';
 import { frequencyScan } from '../../analysis/harmonics.js';
 import { savedFrequencyScans } from '../../analysis/savedFrequencyScans.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
-import { drawToFit } from './drawToFit.mjs';
+import { mountChart } from './chartKit.mjs';
+import { statusBadgeHtml } from './resultViz.mjs';
+import { scanOrders } from '../../analysis/answers/harmonicsAnswer.mjs';
+import { parseOrders } from '../../analysis/resonanceRisk.mjs';
+import { resonanceModel } from '../quality/resonanceChart.mjs';
+import { goToField, showStudyAnswer } from '../quality/studyAnswer.mjs';
 
 export function initFrequencyScanPanel() {
-    const d3 = globalThis.d3;
     const banksBody  = document.getElementById('fs-banks-tbody');
     const addBtn     = document.getElementById('fs-add-bank-btn');
     const runBtn     = document.getElementById('fs-run-btn');
     const resultsDiv = document.getElementById('fs-results');
     const resultsTbody = document.getElementById('fs-results-tbody');
-    const dangerBanner = document.getElementById('fs-danger-banner');
     const chartEl    = document.getElementById('freq-scan-chart');
     const inputError = document.createElement('div');
     inputError.id = 'fs-input-error';
@@ -31,13 +34,13 @@ export function initFrequencyScanPanel() {
       tr.dataset.row = rowCount;
       tr.innerHTML = `
         <td>${rowCount}</td>
-        <td><input type="number" class="fs-mvar" value="${escapeHtml(fieldValue(mvar))}" min="0" step="0.5"
+        <td><input type="number" class="fs-mvar" value="${escapeHtml(fieldValue(mvar))}" min="0" step="any"
              style="width:5rem" aria-label="MVAR for bank ${rowCount}"></td>
-        <td><input type="number" class="fs-kv" value="${escapeHtml(fieldValue(kv))}" min="0.1" step="0.1"
+        <td><input type="number" class="fs-kv" value="${escapeHtml(fieldValue(kv))}" min="0.1" step="any"
              style="width:5rem" aria-label="kV for bank ${rowCount}"></td>
-        <td><input type="number" class="fs-tune" value="${escapeHtml(fieldValue(tune))}" min="0" max="50" step="0.1"
+        <td><input type="number" class="fs-tune" value="${escapeHtml(fieldValue(tune))}" min="0" max="50" step="any"
              style="width:5rem" aria-label="Tune order for bank ${rowCount}"></td>
-        <td><input type="number" class="fs-q" value="${escapeHtml(fieldValue(qf))}" min="1" max="500" step="1"
+        <td><input type="number" class="fs-q" value="${escapeHtml(fieldValue(qf))}" min="1" max="500" step="any"
              style="width:5rem" aria-label="Q factor for bank ${rowCount}"></td>
         <td><button class="btn fs-remove-btn" aria-label="Remove bank ${rowCount}"
              style="padding:0.2rem 0.5rem;">&#x2715;</button></td>`;
@@ -93,18 +96,6 @@ export function initFrequencyScanPanel() {
       }));
     }
 
-    function riskColor(risk) {
-      if (risk === 'danger')  return 'var(--chart-fail)';
-      if (risk === 'caution') return 'var(--chart-warn)';
-      return 'var(--chart-1)';
-    }
-
-    function clampHMax(value) {
-      const n = Number(value);
-      if (!Number.isFinite(n)) return 25;
-      return Math.min(50, Math.max(5, Math.round(n)));
-    }
-
     function readRequiredNumber(id, label, { min = 0, max = Infinity, integer = false } = {}) {
       const raw = String(document.getElementById(id)?.value ?? '').trim();
       const value = Number(raw);
@@ -115,144 +106,38 @@ export function initFrequencyScanPanel() {
       return value;
     }
 
+    function readOrders() {
+      const orders = parseOrders(document.getElementById('fs-orders').value);
+      if (!orders) throw new Error('The orders the loads make must be whole numbers from 2 to 50, with commas between them.');
+      return orders;
+    }
+
     function clearFrequencyScanOutput(message) {
       inputError.textContent = message;
       inputError.hidden = false;
       resultsDiv.hidden = true;
       resultsTbody.replaceChildren();
-      dangerBanner.hidden = true;
-      d3.select(chartEl).selectAll('*').remove();
+      chartEl.replaceChildren();
     }
 
-    function isValidSweepPoint(point) {
-      return point && Number.isFinite(point.h) && Number.isFinite(point.zPu);
-    }
-
-    function isValidResonance(point) {
-      return point && Number.isFinite(point.hOrder) && Number.isFinite(point.zPu);
-    }
-
-    function renderFreqChart(sweep, resonances, hMax) {
-      const safeHMax = clampHMax(hMax);
-      const safeSweep = Array.isArray(sweep) ? sweep.filter(isValidSweepPoint) : [];
-      const safeResonances = Array.isArray(resonances) ? resonances.filter(isValidResonance) : [];
-      const width  = Number(chartEl.getAttribute('width'))  || 800;
-      const height = Number(chartEl.getAttribute('height')) || 350;
-      const m = { top: 20, right: 20, bottom: 50, left: 60 };
-      const svg = d3.select(chartEl);
-
-      if (!safeSweep.length) return;
-
-      const xScale = d3.scaleLinear()
-        .domain([1, safeHMax])
-        .range([m.left, width - m.right]);
-
-      const zMax  = Math.min(d3.max(safeSweep, d => d.zPu) || 1, 50);
-      const yScale = d3.scaleLinear()
-        .domain([0, zMax * 1.1])
-        .nice()
-        .range([height - m.bottom, m.top]);
-
-      // Axis
-      svg.append('g')
-        .attr('transform', `translate(0,${height - m.bottom})`)
-        .call(d3.axisBottom(xScale).ticks(Math.min(safeHMax, 25, Math.floor(width / 32))).tickFormat(d => `h${d}`))
-        .selectAll('text').attr('font-size', '11px');
-
-      svg.append('g')
-        .attr('transform', `translate(${m.left},0)`)
-        .call(d3.axisLeft(yScale).ticks(6).tickFormat(d => `${d}`));
-
-      svg.append('text')
-        .attr('x', m.left + (width - m.left - m.right) / 2)
-        .attr('y', height - 8)
-        .attr('text-anchor', 'middle').attr('fill', 'currentColor').attr('font-size', '12px')
-        .text('Harmonic Order');
-
-      svg.append('text')
-        .attr('transform', 'rotate(-90)')
-        .attr('x', -(m.top + (height - m.top - m.bottom) / 2))
-        .attr('y', 16)
-        .attr('text-anchor', 'middle').attr('fill', 'currentColor').attr('font-size', '12px')
-        .text('Impedance Z (pu)');
-
-      // Danger zone bands (±0.3 around each integer harmonic)
-      for (let h = 2; h <= safeHMax; h++) {
-        svg.append('rect')
-          .attr('x', xScale(h - 0.3))
-          .attr('width', xScale(h + 0.3) - xScale(h - 0.3))
-          .attr('y', m.top)
-          .attr('height', height - m.top - m.bottom)
-          .attr('fill', 'color-mix(in srgb, var(--chart-fail) 9%, transparent)');
-        svg.append('line')
-          .attr('x1', xScale(h)).attr('x2', xScale(h))
-          .attr('y1', m.top).attr('y2', height - m.bottom)
-          .attr('stroke', 'var(--chart-grid)').attr('stroke-dasharray', '3,3');
-      }
-
-      // Impedance curve
-      const line = d3.line()
-        .x(d => xScale(d.h))
-        .y(d => yScale(Math.min(d.zPu, zMax)))
-        .curve(d3.curveMonotoneX);
-
-      svg.append('path')
-        .datum(safeSweep)
-        .attr('fill', 'none')
-        .attr('stroke', 'var(--chart-1)')
-        .attr('stroke-width', 2)
-        .attr('d', line);
-
-      // Resonance peak markers
-      safeResonances.forEach(r => {
-        const cx = xScale(r.hOrder);
-        const cy = yScale(Math.min(r.zPu, zMax));
-        svg.append('circle')
-          .attr('cx', cx).attr('cy', cy).attr('r', 6)
-          .attr('fill', riskColor(r.risk))
-          .attr('stroke', 'var(--chart-surface)').attr('stroke-width', 1.5);
-        svg.append('text')
-          .attr('x', cx).attr('y', cy - 10)
-          .attr('text-anchor', 'middle')
-          .attr('fill', 'currentColor')
-          .attr('font-size', '11px')
-          .attr('font-weight', '600')
-          .text(`h=${r.hOrder.toFixed(1)}`);
-      });
-
-      // Legend
-      const legend = svg.append('g').attr('transform', `translate(${m.left + 10},${m.top + 10})`);
-      [['danger', 'var(--chart-fail)'], ['caution', 'var(--chart-warn)'], ['series resonance', 'var(--chart-1)']].forEach(([label, color], i) => {
-        legend.append('circle').attr('cx', 0).attr('cy', i * 18).attr('r', 5).attr('fill', color);
-        legend.append('text').attr('x', 10).attr('y', i * 18 + 4).attr('font-size', '11px').attr('fill', 'currentColor').text(label);
-      });
-    }
-
-    function showScan(sweep, resonances, hMax) {
-      drawToFit(chartEl, () => renderFreqChart(sweep, resonances, hMax));
-
-      // Populate results table
-      resultsTbody.innerHTML = '';
-      const safeResonances = Array.isArray(resonances) ? resonances.filter(isValidResonance) : [];
-      if (!safeResonances.length) {
-        resultsTbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--color-text-muted);">
-          No resonance peaks detected in the sweep range.</td></tr>`;
-      } else {
-        safeResonances.forEach(r => {
-          const riskBadge = { danger: 'fail', caution: 'warn' }[r.risk] || 'na';
-          const tr = document.createElement('tr');
-          tr.innerHTML = `
-            <td>${r.hOrder.toFixed(1)}</td>
-            <td>${r.zPu.toFixed(3)}</td>
-            <td>${escapeHtml(r.type)}</td>
-            <td><span class="viz-badge viz-badge--${riskBadge}">${escapeHtml(r.risk.toUpperCase())}</span></td>
-            <td style="max-width:30rem;">${r.detuneRecommendation || '—'}</td>`;
-          resultsTbody.appendChild(tr);
-        });
-      }
-
-      dangerBanner.hidden = !safeResonances.some(r => r.risk === 'danger');
+    /** @param {any} result what is saved: { params, results } @param {boolean} [restored] */
+    function showScan(result, restored = false) {
+      const sweep = (result.results?.sweep || []).filter(point => Number.isFinite(point?.h) && Number.isFinite(point?.zPu));
+      const resonances = (result.results?.resonances || []).filter(point => Number.isFinite(point?.hOrder) && Number.isFinite(point?.zPu));
+      const RISKS = { danger: ['fail', 'DANGER'], caution: ['warn', 'CAUTION'], safe: ['pass', 'LOW'] };
+      resultsTbody.innerHTML = resonances.map(item => `<tr>
+        <td>${item.hOrder.toFixed(1)}</td><td>${item.zPu.toFixed(3)}</td><td>${escapeHtml(item.type)}</td>
+        <td>${item.type === 'series' ? statusBadgeHtml('na', 'FILTER') : statusBadgeHtml(...(RISKS[item.risk] || ['na', 'NOT JUDGED']))}</td>
+        <td>${escapeHtml(item.detuneRecommendation || '–')}</td></tr>`).join('')
+        || '<tr><td colspan="5">No resonance peaks detected in the sweep range.</td></tr>';
       resultsDiv.hidden = false;
+      showStudyAnswer(document.getElementById('fs-answer'), 'harmonicScan', result, { restored, onAction: () => goToField('fs-orders') });
+      if (sweep.length > 1) {
+        mountChart(chartEl, resonanceModel({
+          points: sweep.map(point => ({ order: point.h, z: point.zPu })), present: scanOrders(result.params?.harmonicOrders), unit: 'pu',
+          resonances: resonances.map(item => ({ order: item.hOrder, z: item.zPu, parallel: item.type === 'parallel', risk: item.risk })),
+        }));
+      }
     }
 
     runBtn.addEventListener('click', () => {
@@ -265,6 +150,7 @@ export function initFrequencyScanPanel() {
           scMVA: readRequiredNumber('fs-sc-mva', 'Short-circuit MVA'),
           fBase: readRequiredNumber('fs-fbase', 'Fundamental frequency (Hz)'),
           hMax: readRequiredNumber('fs-hmax', 'Maximum harmonic order', { min: 4, max: 50, integer: true }),
+          harmonicOrders: readOrders(),
           capacitorBanks: collectBanks()
         };
         // Capture the source context before solving so async or downstream changes
@@ -289,8 +175,9 @@ export function initFrequencyScanPanel() {
       }
       inputError.hidden = true;
 
-      showScan(sweep, resonances, params.hMax);
-      saveShownStudy('harmonicScan', { params, results: { sweep, resonances }, timestamp: Date.now() }, runContext);
+      const result = { params, results: { sweep, resonances }, timestamp: Date.now() };
+      showScan(result);
+      saveShownStudy('harmonicScan', result, runContext);
     });
 
     // Restore the exact saved controls before showing the historical chart.
@@ -302,8 +189,7 @@ export function initFrequencyScanPanel() {
         }
       });
     }
-    if (saved?.results?.sweep?.length) {
-      showScan(saved.results.sweep, saved.results.resonances || [], clampHMax(saved.params?.hMax));
-    }
+    if (Array.isArray(saved?.params?.harmonicOrders)) document.getElementById('fs-orders').value = saved.params.harmonicOrders.join(', ');
+    if (saved?.results?.sweep?.length) showScan(saved, true);
   
 }

@@ -1,8 +1,9 @@
 import '../site.js';
-import '../analysis/harmonics.js';
 import './workflowStatus.js';
 import { initStudyApprovalPanel } from './components/studyApproval.js';
 import { initFrequencyScanPanel } from './components/frequencyScanPanel.js';
+import './harmonics/networkPanel.js';
+import './harmonics/quickPanel.js';
 import './harmonics/unbalancedPanel.js';
 
 export {

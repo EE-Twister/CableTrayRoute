@@ -7,5 +7,13 @@ export default {
     // 24 in = 609.6 mm, 2 in = 50.8 mm, 40 in = 1016 mm, 30 in = 762 mm; the curve reaches 120 in = 3048 mm
     shows: [/at 1016 mm from the tray/, /609\.6 mm wide, cables of 50\.8 mm/, /1016\.0 mm from the tray edge, 762\.0 mm above the tray floor/, /Distance from the tray edge \(mm\)/],
     neverShows: [/\d in\b/, /\(in\)/]
+  },
+  frequencyscan: {
+    press: '#freq-scan-form',
+    start: page => page.byId('add-cable-btn').click(),
+    type: { '.cable-r': ['0.05', '0.164041994751'], '.cable-x': ['0.04', '0.131233595801'], '.cable-length': ['1000', '304.8'] },
+    regions: ['cables-table', 'results'],
+    // 1000 ft = 304.8 m; 0.05 Ω per 1000 ft is 0.164 Ω per km. The results are orders, Hz and Ω.
+    shows: [/R \(Ω\/km\)X \(Ω\/km\)Length \(m\)/]
   }
 };

@@ -1,3 +1,4 @@
+import { voltageDistortionLimits } from './harmonicLimits.mjs';
 import { getCables, getOneLine } from '../dataStore.mjs';
 import { buildLoadFlowModel, busesFromSupply, isBusComponent } from './loadFlowModel.js';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
@@ -242,13 +243,6 @@ function readSourceImpedance(pccBus, options) {
   return { r: sourceR, x: sourceR * xrRatio };
 }
 
-function voltageLimit(baseKV) {
-  if (baseKV <= 1) return 8;
-  if (baseKV <= 69) return 5;
-  if (baseKV <= 161) return 2.5;
-  return 1.5;
-}
-
 function unsupported(reason, topology = {}) {
   return {
     calculationStatus: 'unsupported',
@@ -365,7 +359,7 @@ export function runNetworkHarmonics(options = {}) {
 
   const busResults = {};
   const branchResults = {};
-  const limit = voltageLimit(topology.baseKV);
+  const limit = voltageDistortionLimits(topology.baseKV).thd;
   const phaseVoltageV = topology.baseKV * 1000 / Math.sqrt(3);
   buses.forEach((bus, index) => {
     const harmonics = {};

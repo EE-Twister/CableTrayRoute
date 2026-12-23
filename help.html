@@ -717,9 +717,9 @@
       <details class="page-help page-help--index">
         <summary>Harmonics</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Loads with a harmonic spectrum on the One-Line, and the maximum demand current at the point of common coupling.</dd></div>
-          <div><dt>What you get</dt><dd>Voltage and current distortion for each bus and branch, with the IEEE 519 limit beside it.</dd></div>
-          <div><dt>What it means</dt><dd>IEEE 519 limits apply at the point of common coupling, not at each machine. If a bus is over its limit, look at the dominant order and at its local sources first.</dd></div>
+          <div><dt>What to enter</dt><dd>For one load: voltage, fault level, current and the kind of drive. For a project: give loads a harmonic spectrum on the One-Line, and enter the maximum demand current here.</dd></div>
+          <div><dt>What you get</dt><dd>Voltage distortion against the IEEE 519 limit, in total and for each order, at one bus or at every bus of the drawing.</dd></div>
+          <div><dt>What it means</dt><dd>IEEE 519 limits apply at the supply point, not at each machine. If a bus is over its limit, start with its strongest order.</dd></div>
         </dl>
         <p><a href="harmonics.html">Open Harmonics</a></p>
       </details>
@@ -735,9 +735,9 @@
       <details class="page-help page-help--index">
         <summary>Frequency Scan</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Source strength and X/R at the bus, and each capacitor bank, filter and series cable.</dd></div>
-          <div><dt>What you get</dt><dd>Impedance against harmonic order from the 1st to the 50th, with the resonant peaks marked.</dd></div>
-          <div><dt>What it means</dt><dd>A peak within 0.5 of an order that your drives make will raise the voltage distortion. Move it with a detuning reactor or a different bank size.</dd></div>
+          <div><dt>What to enter</dt><dd>Source strength and X/R at the bus, each capacitor bank, filter and series cable, and the harmonic orders that the loads make.</dd></div>
+          <div><dt>What you get</dt><dd>Impedance against harmonic order, with each resonance named and its distance from the nearest order that is present.</dd></div>
+          <div><dt>What it means</dt><dd>A resonance within 0.5 of an order that your loads make raises the voltage distortion. Move it with a detuned reactor or a different bank size.</dd></div>
         </dl>
         <p><a href="frequencyscan.html">Open Frequency Scan</a></p>
       </details>
@@ -745,8 +745,8 @@
         <summary>Voltage Flicker</summary>
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>Short-circuit strength at the point of common coupling, and each load step with its size and how often it repeats.</dd></div>
-          <div><dt>What you get</dt><dd>Short-term flicker (Pst) for the steps together, and long-term flicker (Plt) when you enter a measured series.</dd></div>
-          <div><dt>What it means</dt><dd>Up to 0.8 is comfortable, up to 1.0 is marginal, and above 1.0 people will see the light flicker. Fewer or softer starts lower it.</dd></div>
+          <div><dt>What you get</dt><dd>Short-term flicker (Pst) for the steps together, long-term flicker (Plt), and each step on the flicker curve.</dd></div>
+          <div><dt>What it means</dt><dd>Up to 0.8 is comfortable, up to 1.0 is marginal, and above 1.0 people will see the light flicker. Smaller or rarer steps lower it.</dd></div>
         </dl>
         <p><a href="voltageflicker.html">Open Voltage Flicker</a></p>
       </details>

@@ -4,6 +4,8 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { runFrequencyScan } from '../analysis/frequencyScan.mjs';
+import { DRIVE_ORDERS } from '../analysis/resonanceRisk.mjs';
 import { buildThreePhaseConductors, distanceBelowField, fieldProfile } from '../analysis/emf.mjs';
 import { chartNode } from '../src/components/chartKit.mjs';
 import { readSketchField, sketchNode } from '../src/components/inputSketch.mjs';
@@ -11,6 +13,8 @@ import { findLayoutProblems } from '../src/components/svgLayoutCheck.mjs';
 import * as capacitor from '../src/quality/capacitorDrawing.mjs';
 import * as emf from '../src/quality/emfDrawing.mjs';
 import { flickerCurveModel } from '../src/quality/flickerCurve.mjs';
+import { resonanceModel } from '../src/quality/resonanceChart.mjs';
+import { spectrumModel } from '../src/quality/spectrumChart.mjs';
 import { orderScaleNode } from '../src/quality/orderScale.mjs';
 
 const WIDTHS = [280, 320, 500, 640];
@@ -82,5 +86,28 @@ describe('voltage flicker', () => {
     const step = (label, repetitionsPerHour, deltaVPercent, pst) => ({ label, repetitionsPerHour, deltaVPercent, pst });
     assert.match(checkChart(flickerCurveModel([step('Pump 1', 10, 1.163, 0.243)])), /Pump 1: 0\.24/);
     checkChart(flickerCurveModel([step('Arc furnace with a very long name', 3600, 30, 39), step('B', 0.01, 0.001, 0.001), step('C', 60, 2.7, 0.99), step('D', 61, 2.71, 0.99)]));
+  });
+});
+
+describe('harmonics and frequency scan', () => {
+  const scan = (kvars, present = DRIVE_ORDERS) => {
+    const result = runFrequencyScan({ systemKv: 4.16, scMva: 50, capacitorBanks: kvars.map(kvar => ({ kvar })), harmonicOrders: present });
+    return resonanceModel({
+      points: result.points.map(point => ({ order: point.h, z: point.zMagOhm })), present, unit: 'Ω',
+      resonances: result.resonances.map(item => ({ order: item.h, z: item.zMagOhm, parallel: item.type === 'parallel', risk: item.risk }))
+    });
+  };
+  it('names each resonance and draws its full height', () => {
+    const model = scan([600]);
+    assert.match(checkChart(model), /9\.2, clear of 7 and 11/);
+    const peak = model.points[0];
+    assert.equal(Math.max(...model.series[0].points.map(([, z]) => z)), peak.y, 'the peak is on the curve');
+    assert.match(checkChart(scan([1900])), /on the 5th/);
+    checkChart(scan([30]));
+    checkChart(scan([], []));
+  });
+  it('charts the orders at a bus against the limit for one order', () => {
+    assert.match(checkChart(spectrumModel([{ order: 5, pct: 2.17 }, { order: 7, pct: 2.1 }, { order: 11, pct: 1.6 }, { order: 13, pct: 1.3 }], 5, 'Voltage distortion by order')), /One order 5%/);
+    checkChart(spectrumModel(DRIVE_ORDERS.map(order => ({ order, pct: 100 / order })), 1, 'Voltage distortion by order at SWBD-101'));
   });
 });

@@ -29,6 +29,21 @@ async function coreSample(store, { studies = false } = {}) {
   if (!studies) store.setStudies({});
 }
 
+/** The app's own Short Circuit run, saved as its page saves it. */
+async function runShortCircuit(store) {
+  const { runShortCircuit: run } = await import('../analysis/shortCircuit.mjs');
+  const context = store.captureStudyRunContext('shortCircuit', { inputs: {}, options: {} });
+  store.saveStudyResult('shortCircuit', run(), context);
+}
+
+/** Makes the drive or motor nearest the end of the drawing a harmonic source. */
+async function giveSpectrum(store) {
+  const oneLine = store.getOneLine();
+  const [load] = oneLine.sheets.flatMap(sheet => sheet.components).filter(comp => /motor|load|vfd/i.test(`${comp.type} ${comp.subtype}`));
+  Object.assign(load, { harmonicSource: true, harmonics: '5:35, 7:25, 11:12, 13:8' });
+  store.setOneLine(oneLine);
+}
+
 const cases = {
   async 'emf alone'() {
     const page = await open('emf.html');
@@ -147,6 +162,72 @@ const cases = {
     page.byId('flicker-form').requestSubmit();
     await page.wait(40);
     assert.match(page.text('load-steps-list'), /Enter a step above 0 kW\./);
+    assert.deepEqual(page.problems, []);
+  },
+  async 'frequencyscan alone'() {
+    const page = await open('frequencyscan.html');
+    assert.match(page.tag('sc-mva'), /^Default/);
+    const run = async () => { page.byId('freq-scan-form').requestSubmit(); await page.wait(60); };
+    await run();
+    // sqrt(50,000 / 600) = 9.13; the resistance and the 0.01 grid make it 9.15. The 7th is 2.15 away, the 11th 1.85.
+    assert.equal(page.answer().headline, 'The resonance at order 9.2 is clear of 7 and 11.');
+    // With the 9th present the same bank is dangerous.
+    page.type('present-orders', '3, 5, 7, 9');
+    await run();
+    assert.match(page.answer().badge, /Resonance danger$/);
+    page.type('present-orders', '');
+    await run();
+    assert.match(page.answer().badge, /Not checked$/);
+    page.type('present-orders', '5, x');
+    await run();
+    assert.match(page.text('main-content'), /Enter whole orders from 2 to 50/);
+    page.type('present-orders', '5');
+    page.document.querySelector('#cap-banks-list .remove-row-btn').click();
+    await run();
+    assert.match(page.answer().headline, /^Nothing can resonate here/);
+    assert.deepEqual(page.problems, []);
+  },
+  async 'harmonics alone'() {
+    const page = await open('harmonics.html');
+    await page.wait(200);
+    assert.match(page.answer().headline, /The network was not checked/);
+    page.byId('qh-run').click();
+    await page.wait(40);
+    // 0.48 kV, 20 MVA: Z1 = 0.23/20 = 0.01152 ohm. Order 5 at 35% of 300 A = 105 A through 5 x 0.01146 = 0.0573 ohm: 6.02 V
+    // of 277 V = 2.17%. Orders 5, 7, 11, 13 give 2.17, 2.17, 1.64, 1.29: root of the sum of squares 3.71%.
+    const quick = () => text(page.document.querySelector('#qh-answer .answer__headline'));
+    assert.equal(quick(), 'This load distorts the voltage by 3.71%. The limit is 8%.');
+    page.type('qh-amps', '900');
+    await page.wait(40);
+    assert.match(quick(), /by 11\.\d+%, above the limit of 8%/);
+    page.type('qh-preset', 'eighteen_pulse_drive');
+    await page.wait(40);
+    assert.equal(page.byId('qh-spectrum').value, '17:8, 19:7, 35:3, 37:3');
+    assert.equal((await import('../src/unsavedStudies.mjs')).copyUnsavedStudies()?.harmonicScan, undefined, 'the quick check saves nothing');
+    page.byId('fs-run-btn').click();
+    await page.wait(60);
+    assert.match(text(page.document.querySelector('#fs-answer .viz-badge')), /Resonance danger$/);
+    assert.deepEqual(page.problems, []);
+  },
+  async 'harmonics project'() {
+    const page = await open('harmonics.html', {
+      project: 'Core sample',
+      fill: async store => {
+        await coreSample(store);
+        await giveSpectrum(store);
+        await runShortCircuit(store);
+      }
+    });
+    await page.wait(400);
+    // The answer, the bars and the table say the same.
+    const network = page.store.getStudies().harmonicNetwork;
+    assert.equal(network.faultLevel.source, 'Short Circuit');
+    assert.equal(page.answer().headline, 'Voltage distortion is within the limit at the supply and at all 9 buses.');
+    assert.match(page.answer().badge, /Partly checked$/, 'the demand current is missing');
+    assert.match(page.answer().all, /The supply is 20 MVA from Short Circuit/);
+    assert.match(page.text('harmonics-chart'), /worst first PMP-101 terminals 0\.69 %/);
+    assert.match(page.text('harmonic-spectrum-chart'), /One order 5%/);
+    assert.equal(page.store.getStudyAssessments().harmonicNetwork.freshness, 'current');
     assert.deepEqual(page.problems, []);
   },
 };

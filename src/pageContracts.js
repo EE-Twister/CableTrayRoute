@@ -721,7 +721,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'harmonics.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Harmonic source data, impedance assumptions, bus selections, and chart settings.'],
-    projectInputs: [oneLine, networkCables, equipment, projectInput('studyResults.loadFlow', 'study-result', false, 'Operating bus values used for harmonic context.'), projectInput('studyResults.harmonicScan', 'study-result', false, 'Previously saved resonance sweep restored by the embedded frequency-scan panel.'), projectInput('studyResults.frequencyScan', 'study-result', false, 'Resonance sweep of an older project, where both scan pages shared one record.'), designBasis, approvals],
+    projectInputs: [oneLine, networkCables, equipment, projectInput('studyResults.loadFlow', 'study-result', false, 'Operating bus values used for harmonic context.'), projectInput('studyResults.harmonicScan', 'study-result', false, 'Previously saved resonance sweep restored by the embedded frequency-scan panel.'), projectInput('studyResults.frequencyScan', 'study-result', false, 'Resonance sweep of an older project, where both scan pages shared one record.'), designBasis, approvals, ...optionalUnless(sharedValueInputs, [oneLine, networkCables, equipment, designBasis])],
     outputs: [
       output('studyResults.harmonics', 'study-result', 'Saved harmonic distortion results and source contributions.', ['designcoach.html', 'projectreport.html']),
       output('studyResults.harmonicNetwork', 'study-result', 'Saved per-source, per-bus, per-branch, and PCC radial network screening results.', ['oneline.html', 'projectreport.html']),
@@ -1179,7 +1179,6 @@ export const PAGE_CONTRACTS_BY_HREF = {
     standaloneInputs: ['Conductor geometry, current, phase arrangement, exposure criteria, and profile settings.'],
     projectInputs: [siteData, cables, trays, conduits, projectInput('studyResults.loadFlow', 'study-result', false, 'Operating current context for routed conductors.'), designBasis, ...optionalUnless(sharedValueInputs, [cables, trays, conduits, designBasis])],
     outputs: [
-      output('settings.siteData', 'setting', 'Site values saved from the strip on this page.', ['frequencyscan.html', 'cablethermalenv.html', 'directburial.html']),
       exportOnly('EMF profile plots, exposure checks, and reports.', ['projectreport.html'])
     ],
     readiness: ready('Ready when conductor geometry and current inputs are valid.', ['Missing conductor coordinates, invalid current, or unsupported phase arrangement.']),

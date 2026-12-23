@@ -18,6 +18,8 @@
  *   NEMA CP 1-2000  — Shunt Capacitors (application guidelines)
  */
 
+import { judgeResonance, RESONANCE_CAUTION, RESONANCE_DANGER } from './resonanceRisk.mjs';
+
 /** Standard fixed capacitor bank kVAR ratings per NEMA CP 1 / manufacturer standard. */
 export const STANDARD_KVAR_SIZES = [25, 50, 100, 150, 200, 300, 400, 600, 900, 1200, 1800, 2400];
 
@@ -27,9 +29,9 @@ export const STANDARD_KVAR_SIZES = [25, 50, 100, 150, 200, 300, 400, 600, 900, 1
  */
 const DOMINANT_HARMONICS = [5, 7, 11, 13];
 
-/** Resonance proximity threshold (in harmonic orders) for danger / caution classification. */
-export const DANGER_BAND = 0.5;
-export const CAUTION_BAND = 1.0;
+/** How near, in harmonic orders, a resonance may come. The rule is shared with Frequency Scan and Harmonics. */
+export const DANGER_BAND = RESONANCE_DANGER;
+export const CAUTION_BAND = RESONANCE_CAUTION;
 
 /**
  * Compute the capacitor kVAR required to correct from an existing power factor
@@ -89,15 +91,10 @@ export function resonanceOrder({ kvaScMva, kvarCap, dominantHarmonics = DOMINANT
   const kvaScKva = kvaScMva * 1000;
   const hr = Math.sqrt(kvaScKva / kvarCap);
 
-  let riskLevel = 'safe';
-  let nearestDominant = null;
-
-  const nearest = [...dominantHarmonics].sort((a, b) => Math.abs(hr - a) - Math.abs(hr - b))[0];
-  const dist = Math.abs(hr - nearest);
-  if (dist <= CAUTION_BAND) {
-    riskLevel = dist <= DANGER_BAND ? 'danger' : 'caution';
-    nearestDominant = nearest;
-  }
+  const { risk, nearest } = judgeResonance(hr, dominantHarmonics);
+  const near = risk === 'danger' || risk === 'caution';
+  const riskLevel = near ? risk : 'safe';
+  const nearestDominant = near ? nearest : null;
 
   return {
     harmonicOrder: Math.round(hr * 100) / 100,

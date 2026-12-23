@@ -233,9 +233,9 @@ export const PAGE_HELP = Object.freeze({
     open: false
   },
   'harmonics.html': {
-    enter: 'Loads with a harmonic spectrum on the One-Line, and the maximum demand current at the point of common coupling.',
-    get: 'Voltage and current distortion for each bus and branch, with the IEEE 519 limit beside it.',
-    means: 'IEEE 519 limits apply at the point of common coupling, not at each machine. If a bus is over its limit, look at the dominant order and at its local sources first.'
+    enter: 'For one load: voltage, fault level, current and the kind of drive. For a project: give loads a harmonic spectrum on the One-Line, and enter the maximum demand current here.',
+    get: 'Voltage distortion against the IEEE 519 limit, in total and for each order, at one bus or at every bus of the drawing.',
+    means: 'IEEE 519 limits apply at the supply point, not at each machine. If a bus is over its limit, start with its strongest order.'
   },
   'capacitorbank.html': {
     enter: 'Real power, present and target power factor, voltage, and the short-circuit MVA at the bus. Tick the harmonic orders that are present.',
@@ -243,9 +243,9 @@ export const PAGE_HELP = Object.freeze({
     means: 'Danger means that resonance is within 0.5 of an order that is present: use a detuned reactor. Too large a bank gives a leading power factor at light load.'
   },
   'frequencyscan.html': {
-    enter: 'Source strength and X/R at the bus, and each capacitor bank, filter and series cable.',
-    get: 'Impedance against harmonic order from the 1st to the 50th, with the resonant peaks marked.',
-    means: 'A peak within 0.5 of an order that your drives make will raise the voltage distortion. Move it with a detuning reactor or a different bank size.'
+    enter: 'Source strength and X/R at the bus, each capacitor bank, filter and series cable, and the harmonic orders that the loads make.',
+    get: 'Impedance against harmonic order, with each resonance named and its distance from the nearest order that is present.',
+    means: 'A resonance within 0.5 of an order that your loads make raises the voltage distortion. Move it with a detuned reactor or a different bank size.'
   },
   'voltageflicker.html': {
     enter: 'Short-circuit strength at the point of common coupling, and each load step with its size and how often it repeats.',
