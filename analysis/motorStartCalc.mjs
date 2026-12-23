@@ -12,12 +12,22 @@
  */
 
 import { getOneLine } from '../dataStore.mjs';
-import { enteredPowerFactor } from './loadPower.mjs';
+import { KW_PER_HP, enteredPowerFactor } from './loadPower.mjs';
 
 function parseNum(val) {
   if (typeof val === 'number') return val;
   const m = String(val || '').match(/([0-9.]+)/);
   return m ? Number(m[1]) : 0;
+}
+
+/** Horsepower of a rating: 100, "100 HP", or "75 kW" at 0.746 kW per hp. A bare number is horsepower. */
+export function ratedHorsepower(value) {
+  const text = String(value ?? '').replace(/,(?=\d{3}(?!\d))/g, '');
+  const horsepower = text.match(/([\d.]+)\s*(?:hp|bhp|horsepower)\b/i);
+  if (horsepower) return Number(horsepower[1]);
+  const watts = text.match(/([\d.]+)\s*([mk]?)w\b/i);
+  if (watts) return Number((Number(watts[1]) * { m: 1000, k: 1, '': 0.001 }[watts[2].toLowerCase()] / KW_PER_HP).toFixed(2));
+  return parseNum(value);
 }
 
 export const MOTOR_START_LIMITS = Object.freeze({ motors: 128, curvePoints: 256, totalCurvePoints: 4096, curveCharacters: 16384, totalCurveCharacters: 65536 });
@@ -196,7 +206,7 @@ export function normalizeMotorStartInput(component = {}, overrides = {}) {
   return {
     id: merged.id,
     label: merged.tag || merged.name || merged.label || merged.id || 'Motor',
-    hp: parseNum(merged.rating || merged.hp || props.rated_hp || props.hp),
+    hp: ratedHorsepower(merged.rating || merged.hp || props.rated_hp || props.hp),
     volts: Number(merged.voltage ?? merged.volts ?? props.voltage ?? props.volts) || (voltageKv ? voltageKv * 1000 : 0),
     // `pf` is what this page's own field writes, so it comes before the Load List's `powerFactor`.
     powerFactor: enteredPowerFactor(merged.pf ? { pf: merged.pf } : merged) ?? NaN,
@@ -313,7 +323,7 @@ export function runMotorStart(input = {}) {
       || subtype.includes('starter') || !!c.motor;
     if (!isMotor) return;
 
-    const hp = parseNum(
+    const hp = ratedHorsepower(
       c.rating || c.hp || c.props?.rated_hp || c.props?.hp
     );
     const voltageKv = Number(
