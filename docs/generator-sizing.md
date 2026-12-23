@@ -11,6 +11,17 @@
 
 ---
 
+
+## Reading the result
+
+The answer comes first: the set to use, whether the running load or a motor start decides it, and how much of
+the set the load takes on your site. The chart **What decides the size** goes from the running load to the set
+chosen, with the next smaller set as a line. The steps of the calculation are under **The working, step by step**.
+
+In a project the load table comes from the Load List. Under **Loads on this generator**, tick only the loads it
+feeds. The largest motor is then taken from those loads. Altitude and ambient come from the site data. When nobody
+entered them, the answer says that it rests on the page's starting values.
+
 ## What generator sizing is and why it matters
 
 Facilities with life-safety, legally required standby, or optional standby systems must include a generator (or other on-site power source) sized to serve all connected loads without overloading or stalling. Undersizing causes voltage collapse or generator shutdown when critical loads are energized; oversizing wastes capital and results in wet-stacking (unburned fuel fouling) at light load.

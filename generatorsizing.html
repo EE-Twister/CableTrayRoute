@@ -99,8 +99,6 @@
       </details>
       <!-- /page-help -->
 
-      <div class="alert warning"><strong>Preliminary screening only.</strong> Generic derating, motor-start, and fuel-consumption assumptions must be replaced with selected-manufacturer data before procurement or final design.</div>
-
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
         <p>This preliminary workflow is informed by <strong>NFPA 110-2022</strong> (Emergency and Standby Power Systems),
@@ -157,6 +155,7 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
             for loads that are unlikely to all operate simultaneously. Obtain load kW from the
             <a href="loadFlow.html">Load Flow</a> study or equipment nameplates.
           </p>
+          <div id="generator-loads" hidden></div>
           <table class="data-table" id="load-table" aria-label="Continuous loads">
             <thead>
               <tr>
@@ -173,18 +172,20 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
           <button type="button" id="add-load-btn" class="btn">+ Add Load</button>
         </fieldset>
 
+        <div id="site-strip-place"></div>
+
         <!-- Site Conditions -->
         <fieldset>
           <legend><strong>Site Conditions</strong></legend>
 
           <div class="field-row">
             <label for="altitude-ft">
-              Site altitude (ft MSL)
+              Site altitude above sea level (ft)
               <button type="button" class="helpBtn" aria-label="Help — altitude">?</button>
             </label>
-            <input type="number" id="altitude-ft" min="0" step="100" value="0"
+            <input type="number" id="altitude-ft" data-base-unit="ft" min="0" step="100" value="0"
                    aria-describedby="altitude-ft-hint">
-            <p id="altitude-ft-hint" class="field-hint">
+            <p id="altitude-ft-hint" class="field-hint" data-units-text="ft">
               Installation altitude above mean sea level. Derating begins above 500 ft.
               Generator output decreases by 3% per 1,000 ft (naturally-aspirated) or 1% per 1,000 ft
               (turbocharged) above 500 ft per NFPA 110 Annex B.
@@ -310,10 +311,10 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
 
           <div class="field-row">
             <label for="fuel-cap-gal">
-              Fuel tank capacity (US gallons)
+              Fuel tank capacity (gal)
               <button type="button" class="helpBtn" aria-label="Help — fuel capacity">?</button>
             </label>
-            <input type="number" id="fuel-cap-gal" min="0" step="10" value="0"
+            <input type="number" id="fuel-cap-gal" data-base-unit="gal" min="0" step="10" value="0"
                    aria-describedby="fuel-hint">
             <p id="fuel-hint" class="field-hint">
               Usable capacity of the base tank or day tank. Leave at 0 to skip the fuel runtime
@@ -337,7 +338,7 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
           </div>
         </fieldset>
 
-        <button type="submit" class="primary-btn">Run Analysis</button>
+        <div class="main-actions"><button type="submit" class="primary-btn">Run Analysis</button></div>
 
       </form>
 

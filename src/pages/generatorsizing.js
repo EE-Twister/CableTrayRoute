@@ -1,12 +1,12 @@
-import { showModal } from '../components/modal.js';
-import { runGeneratorSizingAnalysis, NFPA110_TYPES } from '../../analysis/generatorSizing.mjs';
-import { getStudies, getStudyAssessments, getLoads, getEquipment, getSiteProjectMeta, captureStudyRunContext } from '../../dataStore.mjs';
+import { runGeneratorSizingAnalysis } from '../../analysis/generatorSizing.mjs';
+import { getStudies, getStudyAssessments, getLoads, getEquipment, getSiteProjectMeta, captureStudyRunContext, hasNamedProjectContext } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import {
   buildGeneratorProjectInputs,
   createStudyInputSnapshot,
   getStudyStaleness,
+  projectLoadRows,
   withStudyProvenance,
 } from '../../analysis/projectIntegration.mjs';
 import {
@@ -15,7 +15,17 @@ import {
   renderProjectInputPanel,
   renderStudyStaleBanner,
 } from '../components/projectInputBinding.js';
-import { showInputError } from '../components/fieldMessage.js';
+import { clearFieldMessages, showInputError } from '../components/fieldMessage.js';
+import { mountChart } from '../components/chartKit.mjs';
+import { mountLoadPicker } from '../components/projectLoadPicker.js';
+import { mountSiteDataStrip } from '../components/siteDataStrip.js';
+import { siteFieldsFor } from '../siteFieldMap.mjs';
+import { generatorSizeChart } from '../sizing/generatorChart.mjs';
+import { followSiteStrip, siteStartingValues } from '../sizing/siteBindings.mjs';
+import { showStudyAnswer } from '../sizing/studyAnswerView.mjs';
+import { measureHtml } from '../units/unitLayer.mjs';
+
+const SITE_INPUTS = { altitudeFt: 'elevationFt', ambientC: 'ambientMaxC' };
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -33,8 +43,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
   initStudyApprovalPanel('generatorSizing');
 
+  const site = mountSiteDataStrip({ before: document.getElementById('site-strip-place'), fields: siteFieldsFor('generatorsizing.html') });
+  const saved = getStudies().generatorSizing;
+  const picker = mountLoadPicker({
+    host: document.getElementById('generator-loads'), name: 'generator', what: 'this generator',
+    loads: projectLoadRows(getLoads()), chosen: saved?.servedLoads?.ids || null,
+    onChange: () => {
+      projectOverrides.delete('loads');
+      applyProjectInputs();
+      if (!projectInputModel.inputs.loads.length) { loadTableBody.innerHTML = ''; addLoadRow(); }
+    },
+  });
+
   function readProjectInputModel() {
+    picker.update(projectLoadRows(getLoads()));
     return buildGeneratorProjectInputs({
+      servedLoadIds: picker.chosen(),
       loads: getLoads(),
       equipment: getEquipment(),
       studies: getStudies(),
@@ -53,12 +77,12 @@ document.addEventListener('DOMContentLoaded', () => {
     projectInputModel = readProjectInputModel();
     const fieldIds = {
       projectLabel: 'project-label',
-      altitudeFt: 'altitude-ft',
-      ambientC: 'ambient-c',
       motorHp: 'motor-hp',
       motorPf: 'motor-pf',
       motorEff: 'motor-eff',
     };
+    if (force) site.refresh();
+    followSiteStrip(site, SITE_INPUTS, projectInputModel.bindings, projectOverrides);
     Object.entries(fieldIds).forEach(([fieldName, id]) => {
       const element = document.getElementById(id);
       const binding = projectInputModel.bindings[fieldName];
@@ -73,7 +97,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   projectInputModel = readProjectInputModel();
-  renderProjectInputPanel({
+  if (hasNamedProjectContext()) renderProjectInputPanel({
     container: form,
     title: 'Generator inputs linked to this project',
     bindings: projectInputModel.bindings,
@@ -82,12 +106,12 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // --- Restore previous results ---
-  const saved = getStudies().generatorSizing;
   if (saved) {
     (saved.projectLink?.overrides || []).forEach(field => projectOverrides.add(field));
     restoreForm(saved);
+    site.restored();
     applyProjectInputs(false);
-    renderResults(saved);
+    renderResults(saved, { saved: true });
     const currentInputs = readFormInputs();
     if (currentInputs) {
       const currentSnapshot = createStudyInputSnapshot('generatorSizing', currentInputs, projectInputModel.bindings, projectOverrides);
@@ -107,6 +131,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const row = e.target.closest('tr');
       if (loadTableBody.querySelectorAll('tr').length > 1) {
         row.remove();
+        // Without this the next run would bring the row back from the Load List.
+        if (projectInputModel.inputs.loads.length) projectOverrides.add('loads');
+        form.dispatchEvent(new Event('change', { bubbles: true }));
       }
     }
   });
@@ -119,6 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // --- Form submission ---
   form.addEventListener('submit', e => {
     e.preventDefault();
+    clearFieldMessages(form);
     applyProjectInputs(false);
     const inputs = readFormInputs();
     if (!inputs) return;
@@ -129,6 +157,8 @@ document.addEventListener('DOMContentLoaded', () => {
       result.motorHp = inputs.motorHp;
       result.motorPf = inputs.motorPf;
       result.motorEff = inputs.motorEff;
+      result.servedLoads = servedLoads();
+      result.startingValues = siteStartingValues(site, Object.values(SITE_INPUTS));
       const snapshot = createStudyInputSnapshot('generatorSizing', inputs, projectInputModel.bindings, projectOverrides);
       result = withStudyProvenance(result, snapshot);
     } catch (err) {
@@ -148,6 +178,14 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // --------------------------------------------------------------------------
+
+  /** Which loads the table holds, when it comes from the Load List. */
+  function servedLoads() {
+    const total = projectLoadRows(getLoads()).length;
+    if (projectOverrides.has('loads') || !total) return undefined;
+    const ids = picker.chosen();
+    return { ids, count: ids ? ids.length : total, total };
+  }
 
   function addLoadRow(label = '', kw = '', demandFactor = '1') {
     const tr = document.createElement('tr');
@@ -232,8 +270,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (el && val != null) el.value = val;
     };
     set('project-label', r.projectLabel);
-    set('altitude-ft', r.altitudeFt);
-    set('ambient-c', r.ambientC);
+    // Values that came from the site data follow it. Only what was typed on this page comes from the saved result.
+    const typedHere = field => projectOverrides.has(field) || !String(r.projectLink?.bindings?.[field]?.sourcePath || '').startsWith('siteData.');
+    if (typedHere('altitudeFt')) set('altitude-ft', r.altitudeFt);
+    if (typedHere('ambientC')) set('ambient-c', r.ambientC);
     set('aspiration', r.aspiration);
     set('nfpa110-type', r.nfpa110Type);
     set('motor-hp', r.motorHp);
@@ -252,7 +292,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function renderResults(r) {
+  function renderResults(r, options = {}) {
+    drawResults(r);
+    showStudyAnswer(document.getElementById('generator-answer'), 'generatorSizing', r, options);
+    const chart = generatorSizeChart(r);
+    if (chart) mountChart(document.getElementById('generator-chart'), chart);
+  }
+
+  function drawResults(r) {
     resultsDiv.innerHTML = '';
 
     const safe = value => escHtml(String(value ?? '—'));
@@ -270,10 +317,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const fuelHtml = r.fuelRuntime
       ? `<div class="result-row">
            <span class="result-label">Fuel consumption rate</span>
-           <span class="result-value">${safe(num(r.fuelRuntime.fuelRateGalPerHr))} gal/hr</span>
+           <span class="result-value">${measureHtml(r.fuelRuntime.fuelRateGalPerHr, 'gal', { digits: 1 })} an hour</span>
          </div>
          <div class="result-row">
-           <span class="result-label">Estimated runtime (${safe(num(r.fuelCapGal))} gal tank)</span>
+           <span class="result-label">Estimated runtime (${measureHtml(r.fuelCapGal, 'gal', { digits: 0 })} tank)</span>
            <span class="result-value">${safe(num(r.fuelRuntime.runtimeHours))} hours</span>
          </div>`
       : `<p class="field-hint">Enter fuel tank capacity to calculate runtime.</p>`;
@@ -312,13 +359,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     resultsDiv.innerHTML = `
       <section class="results-panel" aria-labelledby="results-heading">
-        <h2 id="results-heading">Generator Sizing Results</h2>
-        <div class="alert warning"><strong>Preliminary screening only.</strong> Confirm the selected package with manufacturer performance data and the project design basis.</div>
+        <h2 id="results-heading" class="sr-only">Generator size</h2>
+        <div id="generator-answer"></div>
+        ${warningsHtml}
+        <div id="generator-chart"></div>
+        <details class="sizing-details">
+        <summary>The working, step by step</summary>
         ${r.projectLabel ? `<p class="field-hint">Project / Location: <strong>${escHtml(r.projectLabel)}</strong></p>` : ''}
         ${typeBadge ? `<p class="field-hint">${typeBadge}</p>` : ''}
 
         <div class="result-group">
-          <h3>Load Summary</h3>
+          <h3>Loads</h3>
           <table class="data-table" aria-label="Continuous load details">
             <thead>
               <tr><th>Load</th><th>Installed kW</th><th>Demand Factor</th><th>Contribution</th></tr>
@@ -332,12 +383,12 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
 
         <div class="result-group">
-          <h3>Site Derating</h3>
+          <h3>What altitude and heat take away</h3>
           <div class="result-row">
-            <span class="result-label">Altitude factor (${safe(num(r.altitudeFt))} ft, ${safe(r.aspiration)})</span>
+            <span class="result-label">Altitude factor (${measureHtml(r.altitudeFt, 'ft', { digits: 0 })}, ${safe(r.aspiration)})</span>
             <span class="result-value">${(r.altitudeFactor * 100).toFixed(1)}%</span>
           </div>
-          <p class="field-hint">${escHtml(r.altitudeNote)}</p>
+          <p class="field-hint" data-units-text="ft">${escHtml(r.altitudeNote.replace(/Excess altitude: \S+ kft\. /, ''))}</p>
           <div class="result-row">
             <span class="result-label">Temperature factor (${safe(num(r.ambientC))} °C ambient)</span>
             <span class="result-value">${(r.tempFactor * 100).toFixed(1)}%</span>
@@ -351,7 +402,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         ${r.stepLoad ? `
         <div class="result-group">
-          <h3>Largest Motor Step Load</h3>
+          <h3>Starting the largest motor</h3>
           <div class="result-row">
             <span class="result-label">Motor starting demand</span>
             <span class="result-value">${safe(num(r.stepLoad.startingKva))} kVA / ${safe(num(r.stepLoad.startingKw))} kW</span>
@@ -368,7 +419,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>` : ''}
 
         <div class="result-group">
-          <h3>Selected Generator Size</h3>
+          <h3>Standard sizes</h3>
           <div class="result-row result-row--total">
             <span class="result-label">Minimum required</span>
             <span class="result-value">${safe(num(r.requiredKw))} kW</span>
@@ -381,11 +432,11 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
 
         <div class="result-group">
-          <h3>Fuel Runtime</h3>
+          <h3>Fuel</h3>
           ${fuelHtml}
         </div>
 
-        ${warningsHtml}
+        </details>
         ${requiredInputsHtml}
 
         <p class="field-hint result-timestamp">Analysis run: ${safe(new Date(r.timestamp).toLocaleString())}</p>

@@ -6,5 +6,13 @@ export default {
     type: { 'rack-width-ft': ['2.5', '0.762'], 'rack-depth-ft': ['3', '0.9144'], 'rack-front-aisle-ft': ['3', '0.9144'] },
     shows: [/Front aisle 0\.914 m/, /Use a 250 kWh battery bank/],
     neverShows: [/\d ft\b/]
+  },
+  generatorsizing: {
+    press: '#gen-sizing-form',
+    start: page => { page.document.querySelector('.load-kw').value = '200'; },
+    // 5000 ft = 1524 m. 100 gal = 378.541 L. Ratings stay in kW and hp.
+    type: { 'altitude-ft': ['5000', '1524'], 'fuel-cap-gal': ['100', '378.5411784'], 'motor-hp': '50' },
+    shows: [/Altitude factor \(1524 m/, /\(379 L tank\)/],
+    neverShows: [/\d ft\b/, /\d gal\b/]
   }
 };

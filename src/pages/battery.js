@@ -22,7 +22,7 @@ import { siteFieldsFor } from '../siteFieldMap.mjs';
 import { mountChart } from '../components/chartKit.mjs';
 import { mountLoadPicker } from '../components/projectLoadPicker.js';
 import { batteryBuildUp, batteryRuntimeChart, dutySectionChart } from '../sizing/batteryCharts.mjs';
-import { followSiteStrip } from '../sizing/siteBindings.mjs';
+import { followSiteStrip, siteStartingValues } from '../sizing/siteBindings.mjs';
 import { showStudyAnswer } from '../sizing/studyAnswerView.mjs';
 import { formatMeasure, onUnitsChange } from '../units/unitLayer.mjs';
 
@@ -203,6 +203,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const rackLayout = buildBatteryRackLayoutModel(result, inputs.rackLayoutInputs);
       result.sizingMethod = inputs.sizingMethod;
       result.servedLoads = servedLoads();
+      result.startingValues = siteStartingValues(site, Object.values(SITE_INPUTS));
       result.rackLayoutInputs = rackLayout.inputs;
       result.rackLayoutSummary = rackLayout.summary;
       const snapshot = createStudyInputSnapshot('batterySizing', inputs, projectInputModel.bindings, projectOverrides);
