@@ -504,7 +504,8 @@ function renderMccProjectDataPanel(lineup) {
   if (!container) return null;
   container.innerHTML = '';
   const suggestions = mccProjectSuggestions(lineup);
-  renderProjectInputPanel({
+  // Without a project there is nothing to miss.
+  if (suggestions.sources.length || dataStore.hasNamedProjectContext()) renderProjectInputPanel({
     container,
     title: 'Project-linked MCC inputs',
     summary: suggestions.sources.length
