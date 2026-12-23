@@ -1,7 +1,7 @@
 // @ts-check
 /** Tension along a pull, from the reel to the puller, with every bend and the limit, for the chart kit. */
 import { pullProfile } from '../../analysis/pullProfile.mjs';
-import { formatMeasure, measure, unitLabel } from '../units/unitLayer.mjs';
+import { measure, unitLabel } from '../units/unitLayer.mjs';
 
 const NAMED_BENDS = 6;
 
@@ -15,7 +15,7 @@ export function tensionChart(card) {
   const pull = pounds => measure(pounds, 'lbf').value;
   return {
     type: 'line', title: 'Tension along the pull',
-    description: `From the reel to the puller, ${formatMeasure(profile.length, 'ft', { digits: 0 })} with ${profile.bends.length} ${profile.bends.length === 1 ? 'bend' : 'bends'}.`,
+    description: `From the reel to the puller, ${Math.round(along(profile.length))} ${unitLabel('ft')} with ${profile.bends.length} ${profile.bends.length === 1 ? 'bend' : 'bends'}.`,
     x: { label: 'Distance from the reel', unit: unitLabel('ft'), min: 0 }, y: { label: 'Tension', unit: unitLabel('lbf'), min: 0 },
     series: [{ name: 'Tension', points: profile.points.map(([x, y]) => [along(x), pull(y)]) }],
     limits: limit ? [{ value: pull(limit), label: `Limit ${Math.round(pull(limit)).toLocaleString('en-US')} ${unitLabel('lbf')}` }] : [],

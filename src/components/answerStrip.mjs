@@ -107,7 +107,7 @@ export function answerStripHtml(answer, { heading = 'h2' } = {}) {
 export function renderAnswer(host, answer, { heading, onAction } = {}) {
   if (!host) return;
   // A next step often draws the answer again. The one who pressed it by keyboard stays here, and not at the top of the page.
-  const focused = globalThis.document?.activeElement;
+  const focused = /** @type {any} */ (globalThis.document?.activeElement);
   const pressed = focused && focused !== host && host.contains?.(focused) ? focused.dataset?.answerAction || ' ' : '';
   host.innerHTML = answer ? answerStripHtml(answer, { heading }) : '';
   if (onAction) {
