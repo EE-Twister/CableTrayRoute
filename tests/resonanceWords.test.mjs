@@ -40,4 +40,6 @@ it('reads a spectrum typed with spaces around the colon', async () => {
   for (const parse of [parseSpectrum, parseHarmonicSpectrum]) assert.deepEqual(parse('5: 20, 7 : 14; 11=9%'), { 5: 20, 7: 14, 11: 9 });
   assert.deepEqual(unreadSpectrumParts('5: 20, 7;14 1:3 9:-2'), ['7', '14', '1:3', '9:-2']);
   assert.deepEqual(unreadSpectrumParts(''), []);
+  // A spectrum table starts with the fundamental.
+  assert.deepEqual(unreadSpectrumParts('1:100, 5:20, 7=14%'), []);
 });
