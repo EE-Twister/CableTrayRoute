@@ -93,7 +93,7 @@
 
       <header class="page-header">
         <h1>Cost Estimate</h1>
-        <p class="page-subtitle">Price the material and labor for the project’s trays, conduit and cables.</p>
+        <p class="page-subtitle">Price the material and labor of cable, tray and conduit, for quantities you type here or for the whole project.</p>
       </header>
       <!-- page-help -->
       <details id="page-help" class="page-help" open>
@@ -129,8 +129,50 @@
         taxes, freight, contractor markup, dewatering, rock excavation, or unmodeled field conditions.</p>
       </details>
 
-      <section class="field-group" aria-labelledby="estimate-basis-title">
-        <h2 id="estimate-basis-title">Estimate Basis &amp; Escalation</h2>
+      <div id="page-view-switch" class="view-switch" role="group" aria-label="What to price" hidden data-study-lifecycle-ignore>
+        <button type="button" class="btn" data-show-view="quick" aria-pressed="false">Typed quantities</button>
+        <button type="button" class="btn" data-show-view="project" aria-pressed="false">Project estimate</button>
+      </div>
+
+      <!-- Prices, for both the typed quantities and the project -->
+      <div id="cost-settings" class="cost-settings">
+        <div class="form-row">
+          <label for="contingency-pct">Contingency (%)</label>
+          <input type="number" id="contingency-pct" min="0" max="100" step="1" value="15"
+                 aria-describedby="contingency-hint">
+          <p id="contingency-hint" class="field-hint">Added to the total for what is not known yet. 15% is typical early on.</p>
+        </div>
+      <!-- Price override inputs -->
+      <details id="price-overrides">
+        <summary><strong>Prices and labor rates</strong></summary>
+        <p class="field-hint">Leave a field empty to use the price list. The numbers in grey are the built-in ones.</p>
+        <div class="form-row">
+          <label for="labor-cable-rate">Cable pull labor ($/hr)</label>
+          <input type="number" id="labor-cable-rate" min="0" step="0.5" placeholder="75">
+        </div>
+        <div class="form-row">
+          <label for="labor-tray-rate">Tray install labor ($/hr)</label>
+          <input type="number" id="labor-tray-rate" min="0" step="0.5" placeholder="90">
+        </div>
+        <div class="form-row">
+          <label for="labor-conduit-rate">Conduit install labor ($/hr)</label>
+          <input type="number" id="labor-conduit-rate" min="0" step="0.5" placeholder="85">
+        </div>
+        <div class="form-row">
+          <label for="fitting-price">Tray fitting unit price ($)</label>
+          <input type="number" id="fitting-price" min="0" step="1" placeholder="35">
+        </div>
+        <div class="form-row">
+          <button type="button" id="import-pricing-btn">Import Pricing CSV</button>
+          <input type="file" id="pricing-csv-input" accept=".csv" class="hidden" title="Select a pricing CSV file">
+          <button type="button" id="export-pricing-btn">Export Current Pricing</button>
+          <button type="button" id="reset-pricing-btn">Reset to Built-in Defaults</button>
+        </div>
+        <div id="pricing-basis" class="field-hint" aria-live="polite"></div>
+      </details>
+
+      <details id="estimate-basis">
+        <summary><strong>Advanced: dates, region and price indexes</strong></summary>
         <p class="field-hint">Normalize a pricing book to the project region and estimate date. Index values are stored with the estimate so a later reviewer can reproduce the adjustment without a live data connection.</p>
 
         <div class="form-row">
@@ -189,51 +231,21 @@
           <input type="text" id="labor-series-name" value="BLS ECI — user-selected non-seasonally adjusted construction series">
         </div>
         <div id="escalation-preview" class="field-hint" aria-live="polite"></div>
-      </section>
-
-      <!-- Price override inputs -->
-      <details id="price-overrides">
-        <summary><strong>Price Overrides (optional)</strong></summary>
-        <div class="form-row">
-          <label for="labor-cable-rate">Cable pull labor ($/hr)</label>
-          <input type="number" id="labor-cable-rate" min="0" step="0.5" placeholder="75">
-        </div>
-        <div class="form-row">
-          <label for="labor-tray-rate">Tray install labor ($/hr)</label>
-          <input type="number" id="labor-tray-rate" min="0" step="0.5" placeholder="90">
-        </div>
-        <div class="form-row">
-          <label for="labor-conduit-rate">Conduit install labor ($/hr)</label>
-          <input type="number" id="labor-conduit-rate" min="0" step="0.5" placeholder="85">
-        </div>
-        <div class="form-row">
-          <label for="fitting-price">Tray fitting unit price ($)</label>
-          <input type="number" id="fitting-price" min="0" step="1" placeholder="35">
-        </div>
-        <div class="form-row">
-          <label for="contingency-pct">Contingency (%)</label>
-          <input type="number" id="contingency-pct" min="0" max="100" step="1" value="15"
-                 aria-describedby="contingency-hint">
-          <p id="contingency-hint" class="field-hint">Added to the grand total as a percentage allowance.</p>
-        </div>
-        <div class="form-row" style="margin-top:1rem; gap:0.5rem; flex-wrap:wrap;">
-          <button type="button" id="import-pricing-btn">Import Pricing CSV</button>
-          <input type="file" id="pricing-csv-input" accept=".csv" class="hidden" title="Select a pricing CSV file">
-          <button type="button" id="export-pricing-btn">Export Current Pricing</button>
-          <button type="button" id="reset-pricing-btn">Reset to Built-in Defaults</button>
-        </div>
-        <div id="pricing-basis" class="field-hint" aria-live="polite" style="margin-top:0.25rem"></div>
       </details>
 
+      </div>
+
+      <section id="typed-quantities" class="card quick-network" aria-label="Typed quantities" data-study-lifecycle-ignore hidden></section>
+
       <!-- Actions -->
-      <div id="controls" class="controls-row">
+      <div id="controls" class="controls-row" data-page-view="project">
         <button class="btn primary-btn" id="estimate-btn" type="button">Generate Estimate</button>
         <button id="export-xlsx-btn" type="button">Export XLSX</button>
       </div>
 
       <!-- Results -->
-      <div id="results" role="region" aria-live="polite" aria-label="Cost estimate results">
-        <p class="field-hint" data-no-result>Click <strong>Generate Estimate</strong> to compute project costs from your schedules.</p>
+      <div id="results" role="region" aria-live="polite" aria-label="Cost estimate results" data-page-view="project">
+        <p class="field-hint" data-no-result>Press <strong>Generate Estimate</strong> to price the cables and raceways of your schedules.</p>
       </div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
@@ -248,14 +260,16 @@
     <div class="modal-content">
       <button id="close-help-btn" class="close-btn" aria-label="Close Help">&times;</button>
       <h2 id="help-title">Cost Estimate Help</h2>
-      <p>This tool estimates project material and labor costs from your cable, tray, and conduit schedules.</p>
+      <p><strong>Typed quantities</strong> prices lines you type or paste, such as 400 ft of 24 in tray. Nothing is saved.
+      <strong>Project estimate</strong> prices the cable, tray and conduit schedules, and is saved with the project.</p>
       <p><strong>For best results:</strong></p>
       <ul>
         <li>Run <a href="optimalRoute.html">Optimal Route</a> first — cable lengths from routing are used when available.</li>
         <li>Without routing, the Cable Schedule length is used. Every parallel run is counted.</li>
         <li>Tray lengths come from the start and end points in the <a href="racewayschedule.html">Raceway Schedule</a>.</li>
         <li>Sizes with no listed price use a general figure and are flagged at the top of the results.</li>
-        <li>Override unit prices in the Price Overrides section to match your region.</li>
+        <li>Enter your own rates under Prices and labor rates, or import a price book there.</li>
+        <li>Tray supports and ductbank are counted from routes. Until every cable is routed they are named as not included.</li>
       </ul>
       <p><strong>Regional labor:</strong> Enter a comparable local BLS OEWS electrician wage. The tool scales the loaded contractor labor rate by local ÷ national wage; it does not substitute the employee wage for a contractor bill rate.</p>
       <p><strong>Escalation:</strong> Enter base and current values from the same BLS PPI material series and the same non-seasonally adjusted BLS ECI labor series. A value pair of 100/100 leaves that cost component unchanged.</p>

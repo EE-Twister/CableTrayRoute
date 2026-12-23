@@ -133,6 +133,72 @@ const cases = {
     assert.equal(saved.find(pull => pull.cableTags[0] === 'A').results.tensionStatus, 'fail');
     assert.deepEqual(page.problems, []);
   },
+
+  async typedCost() {
+    let store;
+    const page = await open({ html: 'costestimate.html', scripts: ['src/costestimate.js'], before: dataStore => { store = dataStore; } });
+    const { byId, document } = page;
+    assert.ok(isShown(byId('typed-quantities')), 'with empty schedules the typed table is what opens');
+    assert.match(text(byId('cost-typed-answer')), /Type an item, a size and a length/);
+    // "400 ft of 24 in tray and 2,000 ft of 3/C 4/0", pasted with headings.
+    byId('ct-paste-text').value = 'Type\tTag\tWidth\tNo. of conductors\tFootage\ncable\tFDR-1\t4/0\t3\t2,000\nladder tray\tT-1\t24\t\t400\n';
+    await press(page, 'typed-quantities', 'use-paste');
+    // Cable 3 x $6.00 x 2,000 = $36,000 and 2,000 / 150 h x $75 = $1,000. Tray $11 x 400 = $4,400 and 400 / 30 h x $90
+    // = $1,200. Together $42,600, with 15% $48,990.
+    assert.match(text(byId('cost-typed-answer')), /The estimate is \$48,990, with 15% contingency\./);
+    assert.match(text(byId('cost-typed-answer')), /Material is \$40,400 and labor \$2,200\./);
+    assert.match(text(byId('cost-typed-detail')), /Cable \$37,000, 76%.*Tray \$5,600, 11%.*Contingency \$6,390, 13%/);
+    page.type('contingency-pct', '0');
+    await page.wait(250);
+    assert.match(text(byId('cost-typed-answer')), /The estimate is \$42,600\./);
+    page.type('ct-size-2', '23');
+    await page.wait(250);
+    assert.match(text(byId('ct-messages')), /Row 2: no price is listed for 23, so a general figure is used\./);
+    assert.doesNotMatch(page.stored(), /FDR-1|costEstimate/, 'nothing is stored');
+    assert.equal(store.getItem('costEstimateArtifact', null), null);
+    assert.ok(document.querySelector('.cost-split__bar'));
+    assert.deepEqual(page.problems, []);
+  },
+
+  async projectCost() {
+    let store;
+    const { default: fs } = await import('node:fs');
+    const start = async before => open({ html: 'costestimate.html', scripts: ['src/costestimate.js'], project: 'Core sample', before });
+    const page = await start(async dataStore => {
+      store = dataStore;
+      const { migrateSampleProject, sampleProjectToImportPayload } = await import('../analysis/sampleGallery.mjs');
+      dataStore.importProject(sampleProjectToImportPayload(migrateSampleProject(JSON.parse(fs.readFileSync(new URL('../samples/project-workflow-core.json', import.meta.url), 'utf8')))));
+      dataStore.removeItem('costEstimateArtifact');
+      dataStore.setItem('latestRouteResults', { batchResults: [{ cable: 'CBL-MCC-PMP-101', status: 'Routed', total_length: 95, route_segments: [] }], inputFingerprint: 'older' });
+    });
+    const { byId, document } = page;
+    assert.ok(isShown(byId('estimate-btn')));
+    byId('estimate-btn').click();
+    await page.wait(60);
+    const answer = () => text(byId('cost-answer'));
+    assert.match(answer(), /Incomplete The estimate is \$[\d,]+, with 15% contingency\. Not included: tray supports and ductbank\./);
+    assert.match(answer(), /The routes are older than the schedules/);
+    assert.ok(byId('results').innerHTML.indexOf('cost-answer') < byId('results').innerHTML.indexOf('<table'), 'the total comes first');
+    byId('cost-answer').querySelector('[data-answer-action="schedule-lengths"]').click();
+    await page.wait(60);
+    assert.match(answer(), /The lengths come from the schedules, not from routes\./);
+    const saved = store.getItem('costEstimateArtifact', null);
+    assert.equal(saved.lengthsFrom.usesSchedule, true);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async savedCost() {
+    const page = await open({ html: 'costestimate.html', scripts: ['src/costestimate.js'], project: 'Plant', before: async dataStore => {
+      dataStore.setCables([{ tag: 'A', conductor_size: '4/0 AWG', conductors: 3, length: 100 }]);
+      const { runCostEstimate } = await import('../analysis/costEstimateRun.mjs');
+      dataStore.setItem('costEstimateArtifact', { generatedAt: '2026-01-05T10:00:00.000Z', inputFingerprint: 'older', basis: {}, summary: { contingencyPct: 20, contingency: 370, total: 2220 }, rows: runCostEstimate({ cables: dataStore.getCables() }).lineItems });
+    } });
+    // $1,800 of cable and 100 / 150 h x $75 = $50: $1,850, with 20% $2,220.
+    assert.match(text(page.byId('cost-answer')), /Out of date The project changed after this estimate\. .*Jan 5, 2026.*The estimate is \$2,220, with 20% contingency/);
+    assert.match(text(page.byId('results')), /Saved estimate of/);
+    assert.equal(page.byId('contingency-pct').value, '20');
+    assert.deepEqual(page.problems, []);
+  },
 };
 
 if (process.argv[2] in cases) {
@@ -147,3 +213,6 @@ const inOwnProcess = name => new Promise((resolve, reject) => {
 it('voltage drop of typed cables', () => inOwnProcess('voltageDrop'));
 it('tension of one typed pull', () => inOwnProcess('typedPull'));
 it('pulls of a project against their limits', () => inOwnProcess('projectPulls'));
+it('price of typed quantities', () => inOwnProcess('typedCost'));
+it('price of a project, total first', () => inOwnProcess('projectCost'));
+it('the last estimate on opening', () => inOwnProcess('savedCost'));

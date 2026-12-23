@@ -67,11 +67,11 @@ test.describe('next features integration: cost estimator scenarios and exports',
 
     await runCEEstimate(page);
     const assurance = page.locator('[aria-label="Route quantity and cost assurance"]');
-    await expect(assurance).toContainText('Evidence incomplete');
+    await expect(assurance).toContainText('Some checks are open');
     await expect(assurance).toContainText('Screening only');
     await expect(assurance).toContainText('160.0 ft');
     await expect(assurance).toContainText('560.0 ft');
-    await expect(assurance).toContainText('80.0 / 0.0 / 0.0 ft');
+    await expect(assurance.locator('tr:has(th:text-is("Tray")) td')).toHaveText('80.0 ft');
     await expect(assurance).toContainText('ROUTE-COST-PRICE-BOOK-MISSING');
     await expect(page.locator('[aria-label="Line item cost detail"]')).toContainText('RQ-T1');
     await expect(page.locator('[aria-label="Line item cost detail"]')).toContainText('Tray Support');

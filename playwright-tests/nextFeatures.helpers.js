@@ -161,6 +161,8 @@ export async function fillEmfForm(page, overrides = {}) {
 
 export async function setupCEPage(page, fixture = null) {
   await navigateForE2E(page, 'costestimate.html');
+  // With empty schedules the page opens on the typed quantities.
+  await page.click('#page-view-switch [data-show-view="project"]');
   if (fixture) {
     await applyCostEstimatorFixture(page, fixture);
   }

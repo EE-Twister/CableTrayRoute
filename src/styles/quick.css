@@ -73,3 +73,16 @@
   .stack-on-phone td:not([data-label]) { display: block; }
   .stack-on-phone td:not([data-label])::before { content: none; }
 }
+
+/* Cost Estimate: the total as one split bar. The numbers in the bar are those of the list, so color is never the only sign. */
+.cost-split { margin: 1rem 0 1.5rem; }
+.cost-split__bar { display: flex; gap: 2px; height: 2.5rem; border-radius: var(--radius-sm); overflow: hidden; }
+.cost-split__part { flex: 0 1 0; min-width: 4px; display: flex; align-items: center; justify-content: center; background: var(--part); }
+.cost-split__number { padding: 0 0.35rem; border-radius: 999px; background: var(--color-surface-strong); color: var(--color-text); font-size: 0.75rem; font-weight: 700; line-height: 1.3; }
+.cost-split__number:empty { display: none; }
+.cost-split__part--missing { background: repeating-linear-gradient(135deg, var(--color-border) 0 4px, var(--color-surface-strong) 4px 9px); outline: 1px dashed var(--color-text-muted); outline-offset: -1px; }
+.cost-split__bar .cost-split__part--missing { flex-basis: 2.5rem; }
+.cost-split__legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 0.35rem 1.5rem; margin: 0.75rem 0 0; padding-left: 1.4rem; }
+.cost-split__swatch { display: inline-block; width: 0.9rem; height: 0.9rem; margin-right: 0.35rem; vertical-align: -0.1rem; background: var(--part); }
+.cost-settings { display: grid; gap: 0.5rem; margin: 1rem 0; }
+.cost-settings > details { margin: 0; }

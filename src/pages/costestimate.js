@@ -1,9 +1,4 @@
 import {
-  estimateCableCosts,
-  estimateTrayCosts,
-  estimateConduitCosts,
-  estimateTraySupportCosts,
-  estimateDuctbankCosts,
   summarizeCosts,
   DEFAULT_PRICES,
   DEFAULT_ESTIMATE_BASIS,
@@ -14,9 +9,11 @@ import {
   exportPricingCSV,
   buildCostEstimateWorkbookSheets,
   listChangedEstimateInputs,
-  fallbackPricedItems,
   fallbackPriceNote,
 } from '../../analysis/costEstimate.mjs';
+import { costSplit, partName, runCostEstimate } from '../../analysis/costEstimateRun.mjs';
+import { costCheckSentences, describeCost } from '../../analysis/answers/costAnswers.mjs';
+import { outdatedAnswer } from '../../analysis/answerModel.mjs';
 import {
   getCables,
   getConduits,
@@ -32,9 +29,11 @@ import {
 } from '../../dataStore.mjs';
 import { showAlertModal } from '../components/modal.js';
 import { normalizeDeliverableArtifact } from '../../analysis/deliverableArtifacts.mjs';
-import { listEveryConduit } from '../../analysis/projectConduits.mjs';
 import { normalizeRouteResults } from '../../analysis/routeResults.mjs';
-import { buildRouteCostAssurance, buildRouteQuantityLedger } from '../../analysis/routeCostAssurance.mjs';
+import { buildRouteCostAssurance } from '../../analysis/routeCostAssurance.mjs';
+import { renderAnswer } from '../components/answerStrip.mjs';
+import { splitBarHtml } from '../cost-estimate/splitBar.mjs';
+import { mountTypedQuantities } from '../cost-estimate/typedQuantities.js';
 
 const CUSTOM_PRICING_KEY = 'customPricing';
 const COST_ESTIMATE_BASIS_KEY = 'costEstimateBasis';
@@ -73,7 +72,7 @@ document.addEventListener('DOMContentLoaded', () => {
   updateEscalationPreview();
 
   // ── Button wiring ────────────────────────────────────────────────────────
-  document.getElementById('estimate-btn').addEventListener('click', runEstimate);
+  document.getElementById('estimate-btn').addEventListener('click', () => runEstimate());
   document.getElementById('export-xlsx-btn').addEventListener('click', exportXlsx);
 
   document.getElementById('import-pricing-btn').addEventListener('click', () => {
@@ -180,8 +179,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── Price building ───────────────────────────────────────────────────────
 
-  /** Build the merged prices object used for the estimate. */
-  function buildMergedPrices(applyBasis = true) {
+  /** Build the merged prices object used for the estimate. `keep` saves the basis in the project. */
+  function buildMergedPrices(applyBasis = true, keep = true) {
     // Start from custom prices (if loaded) or defaults
     const base = customPrices
       ? {
@@ -209,7 +208,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const estimateBasis = buildEstimateBasis(readEstimateBasis());
     const adjusted = applyBasis ? applyEstimateBasis(base, estimateBasis) : base;
-    if (applyBasis) {
+    if (applyBasis && keep) {
       lastEstimateBasis = estimateBasis;
       try {
         setItem(COST_ESTIMATE_BASIS_KEY, estimateBasis);
@@ -328,54 +327,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── Estimate execution ───────────────────────────────────────────────────
 
-  function runEstimate() {
+  /** @param {{ fromSchedules?: boolean }} [options] `fromSchedules` leaves the saved routes aside */
+  function runEstimate({ fromSchedules = false } = {}) {
     const cables = getCables();
     const trays  = getTrays();
     const conduits = getConduits();
     const ductbanks = getDuctbanks();
-    const studies  = getStudies();
-    const latestRouteResults = normalizeRouteResults(getItem('latestRouteResults', null));
-    const routeResults = latestRouteResults.length
-      ? latestRouteResults
-      : normalizeRouteResults(studies.routeResults || []);
+    const savedRoutes = getItem('latestRouteResults', null);
+    const latestRouteResults = normalizeRouteResults(savedRoutes);
+    const availableRoutes = latestRouteResults.length ? latestRouteResults : normalizeRouteResults(getStudies().routeResults || []);
+    const routeResults = fromSchedules ? [] : availableRoutes;
+    const routeFingerprint = latestRouteResults.length ? savedRoutes?.inputFingerprint : '';
+    const context = {
+      routesAreOld: Boolean(routeFingerprint) && routeFingerprint !== getProjectInputFingerprint(),
+      usesSchedule: fromSchedules,
+    };
 
-    const prices = buildMergedPrices();
-    const quantityLedger = buildRouteQuantityLedger({ routeResults, cables, trays, conduits, ductbanks });
-    const cableIds = new Set(quantityLedger.rows.filter(row => row.type === 'cable').map(row => row.id.toLowerCase()));
-    const trayQuantities = new Map(quantityLedger.rows.filter(row => row.type === 'tray').map(row => [row.id.toLowerCase(), row.quantity]));
-    const conduitQuantities = new Map(quantityLedger.rows.filter(row => row.type === 'conduit').map(row => [row.id.toLowerCase(), row.quantity]));
-    const allConduits = listEveryConduit({ conduits, ductbanks });
-    const routeScoped = quantityLedger.status === 'pass' && quantityLedger.summary.routes > 0;
-    const scopedCables = routeScoped
-      ? cables.filter(cable => cableIds.has(String(cable.cable_tag || cable.tag || cable.name || cable.id || '').toLowerCase()))
-      : cables;
-    const scopedTrays = routeScoped
-      ? trays.filter(tray => trayQuantities.has(String(tray.tray_id || tray.id || tray.tag || '').toLowerCase()))
-        .map(tray => {
-          const trayId = String(tray.tray_id || tray.id || tray.tag || '').toLowerCase();
-          const ledgerRow = quantityLedger.rows.find(row => row.type === 'tray' && row.id.toLowerCase() === trayId);
-          return {
-            ...tray,
-            length_ft: trayQuantities.get(trayId),
-            support_quantity: ledgerRow?.supportQuantity || 0,
-          };
-        })
-      : trays;
-    const scopedConduits = routeScoped
-      ? allConduits.filter(conduit => conduitQuantities.has(String(conduit.conduit_id || conduit.id || conduit.tag || '').toLowerCase()))
-        .map(conduit => ({ ...conduit, length_ft: conduitQuantities.get(String(conduit.conduit_id || conduit.id || conduit.tag || '').toLowerCase()) }))
-      : allConduits;
-
-    const cableItems   = estimateCableCosts(scopedCables, routeResults, prices);
-    const trayItems    = estimateTrayCosts(scopedTrays, prices);
-    const conduitItems = estimateConduitCosts(scopedConduits, prices);
-    const supportItems = routeScoped ? estimateTraySupportCosts(scopedTrays, prices) : [];
-    const ductbankEstimate = routeScoped
-      ? estimateDuctbankCosts(ductbanks, quantityLedger.rows, prices)
-      : { lineItems: [], assemblies: [] };
-    lastDuctbankAssemblies = ductbankEstimate.assemblies;
-
-    lastLineItems = [...cableItems, ...trayItems, ...conduitItems, ...supportItems, ...ductbankEstimate.lineItems];
+    const run = runCostEstimate({ cables, trays, conduits, ductbanks, routeResults, prices: buildMergedPrices() });
+    lastDuctbankAssemblies = run.ductbankAssemblies;
+    lastLineItems = run.lineItems;
+    Object.assign(context, { routeScoped: run.routeScoped, leftOut: run.leftOut });
 
     if (!lastLineItems.length) {
       lastEstimateSnapshot = null;
@@ -418,6 +389,7 @@ document.addEventListener('DOMContentLoaded', () => {
         contingency: contingencyAmt,
         total: totalWithContingency,
       },
+      lengthsFrom: context,
       rows: lastLineItems,
       routeCostAssurance: lastRouteCostAssurance,
     };
@@ -454,7 +426,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ductbankAssemblies: lastDuctbankAssemblies,
     });
 
-    renderResults(summary, lastLineItems, contingencyPct, contingencyAmt, totalWithContingency, lastEstimateBasis);
+    renderResults(summary, lastLineItems, contingencyPct, contingencyAmt, totalWithContingency, lastEstimateBasis, { context });
   }
 
   function getContingencyPct() {
@@ -483,51 +455,34 @@ document.addEventListener('DOMContentLoaded', () => {
   function routeCostAssuranceMarkup(assurance) {
     if (!assurance) return '';
     const ledger = assurance.quantityLedger;
-    const status = assurance.status === 'pass' ? 'Ready for qualified commercial review' : 'Evidence incomplete';
-    const issueRows = [...assurance.blockingIssues, ...assurance.warnings].map(item =>
-      `<li><strong>${esc(item.code)}</strong> — ${esc(item.message)}</li>`
-    ).join('');
+    const status = assurance.status === 'pass' ? 'Ready for commercial review' : 'Some checks are open';
+    const issues = [...assurance.blockingIssues, ...assurance.warnings];
+    const issueRows = issues.map(item => `<li>${esc(item.message)} <code>${esc(item.code)}</code></li>`).join('');
+    const sentences = costCheckSentences(assurance).map(sentence => `<li>${esc(sentence)}</li>`).join('');
     const ledgerRows = ledger.rows.map(row => `
       <tr><td>${esc(row.category)}</td><td>${esc(row.id)}</td><td>${Number(row.quantity || 0).toFixed(1)}</td><td>${esc(row.unit)}</td><td>${esc(row.basis)}</td></tr>`
     ).join('');
     return `
-      <section class="field-group" aria-label="Route quantity and cost assurance" style="margin-bottom:1.5rem">
-        <h3>Route Quantity &amp; Cost Assurance</h3>
-        <p class="${assurance.status === 'pass' ? 'result-ok' : 'result-warn'}"><strong>${status}</strong> — ${esc(assurance.classification)}</p>
-        <p class="field-hint">Cost signature <code>${esc(assurance.signature)}</code>; quantity signature <code>${esc(ledger.signature)}</code>. This evidence is conceptual and is not a bid or issued estimate.</p>
-        <table class="result-table" aria-label="Route quantity summary"><tbody>
-          <tr><td>Cable-run footage</td><td>${ledger.summary.cableRunFt.toFixed(1)} ft</td></tr>
-          <tr><td>Conductor footage</td><td>${ledger.summary.conductorFt.toFixed(1)} ft</td></tr>
-          <tr><td>Unique used tray / conduit / ductbank</td><td>${ledger.summary.uniqueTrayFt.toFixed(1)} / ${ledger.summary.uniqueConduitFt.toFixed(1)} / ${ledger.summary.uniqueDuctbankFt.toFixed(1)} ft</td></tr>
-          <tr><td>Tray supports / route bends / pull setups</td><td>${ledger.summary.traySupports} / ${ledger.summary.routeBends} / ${ledger.summary.pullSetups}</td></tr>
+      <section class="field-group" aria-label="Route quantity and cost assurance">
+        <h3>What this estimate rests on</h3>
+        <p><strong>${status}.</strong> ${esc(assurance.classification)}.</p>
+        ${sentences ? `<ul>${sentences}</ul>` : '<p class="field-hint">Every quantity, price and labor check passed.</p>'}
+        <p class="field-hint">Quantities on the routes. Shared tray and conduit count once.</p>
+        <table class="result-table" aria-label="Route quantity summary" data-units-text="ft"><tbody>
+          ${[['Cable, every run', ledger.summary.cableRunFt], ['Conductor', ledger.summary.conductorFt], ['Tray', ledger.summary.uniqueTrayFt], ['Conduit', ledger.summary.uniqueConduitFt], ['Ductbank', ledger.summary.uniqueDuctbankFt]].map(([name, feet]) => `<tr><th scope="row">${name}</th><td>${feet.toFixed(1)} ft</td></tr>`).join('')}
+          ${[['Tray supports', ledger.summary.traySupports], ['Bends', ledger.summary.routeBends], ['Pull setups', ledger.summary.pullSetups]].map(([name, count]) => `<tr><th scope="row">${name}</th><td>${count}</td></tr>`).join('')}
         </tbody></table>
-        ${issueRows ? `<ul class="field-hint">${issueRows}</ul>` : '<p class="field-hint">All governed quantity, price, labor, and extension checks passed.</p>'}
-        <details><summary>Route quantity ledger (${ledger.rows.length} rows)</summary>
+        ${issueRows ? `<details><summary>Every open check (${issues.length})</summary><ul class="field-hint">${issueRows}</ul><p class="field-hint">Cost signature <code>${esc(assurance.signature)}</code>, quantity signature <code>${esc(ledger.signature)}</code>.</p></details>` : ''}
+        <details><summary>Quantities by route (${ledger.rows.length} rows)</summary>
           <table class="result-table" aria-label="Route quantity ledger"><thead><tr><th>Category</th><th>ID</th><th>Quantity</th><th>Unit</th><th>Basis</th></tr></thead><tbody>${ledgerRows}</tbody></table>
         </details>
       </section>`;
   }
 
-  function fallbackPriceWarning(lineItems) {
-    const named = items => `${items.slice(0, 5).map(item => `${esc(item.id)} (${esc(item.description)})`).join(', ')}${items.length > 5 ? ` and ${items.length - 5} more` : ''}`;
-    const count = items => `${items.length} line item${items.length === 1 ? ' has' : 's have'}`;
-    const items = fallbackPricedItems(lineItems);
-    const general = items.filter(item => item.unitPrice > 0);
-    const unpriced = items.filter(item => !(item.unitPrice > 0));
-    const parts = [];
-    if (general.length) {
-      const material = general.reduce((sum, item) => sum + (item.materialCost || 0), 0);
-      parts.push(`${count(general)} no price listed for ${general.length === 1 ? 'its' : 'their'} size, so a general figure is used (${fmt(material)} of material): ${named(general)}.`);
-    }
-    if (unpriced.length) parts.push(`${count(unpriced)} no price at all and ${unpriced.length === 1 ? 'is' : 'are'} counted at $0, so the total is too low: ${named(unpriced)}.`);
-    if (!parts.length) return '';
-    return `<p class="result-warn" role="status"><strong>Check these prices:</strong> ${parts.join(' ')} Add them to a pricing book to replace these figures.</p>`;
-  }
-
-  function renderResults(summary, lineItems, contingencyPct, contingencyAmt, totalWithContingency, basis) {
+  function renderResults(summary, lineItems, contingencyPct, contingencyAmt, totalWithContingency, basis, { context = {}, outdated = null } = {}) {
     const catRows = Object.entries(summary.categories).map(([cat, s]) => `
       <tr>
-        <td><strong>${esc(cat)}</strong></td>
+        <td><strong>${esc(partName(cat))}</strong></td>
         <td>${fmt(s.materialCost)}</td>
         <td>${fmt(s.laborCost)}</td>
         <td><strong>${fmt(s.totalCost)}</strong></td>
@@ -551,25 +506,9 @@ document.addEventListener('DOMContentLoaded', () => {
       </tr>`).join('');
 
     document.getElementById('results').innerHTML = `
-      <h2>Cost Summary</h2>
-      ${fallbackPriceWarning(lineItems)}
-      ${routeCostAssuranceMarkup(lastRouteCostAssurance)}
-      <section class="field-group" aria-label="Estimate basis summary" style="margin-bottom:1.5rem">
-        <h3>Estimate Basis</h3>
-        <table class="result-table" aria-label="Estimate escalation basis">
-          <tbody>
-            <tr><td>Classification</td><td><strong>${esc(basis.estimateClass)}</strong></td></tr>
-            <tr><td>Pricing period</td><td>${esc(basis.baseDate || 'not recorded')} → ${esc(basis.estimateDate || 'estimate date not recorded')}</td></tr>
-            <tr><td>Material escalation</td><td>×${basis.materialFactor.toFixed(3)} from ${esc(basis.materialSeriesId || 'undocumented PPI series')} (${basis.materialBaseIndex} → ${basis.materialCurrentIndex}) — <a href="${COST_SOURCE_URLS.ppiData}" target="_blank" rel="noopener">BLS PPI data</a></td></tr>
-            <tr><td>Regional labor</td><td>×${basis.regionalLaborFactor.toFixed(3)} for ${esc(basis.laborRegion)} (${basis.localElectricianHourlyWage.toFixed(2)} ÷ ${basis.nationalElectricianHourlyWage.toFixed(2)}) — <a href="${COST_SOURCE_URLS.oewsElectricians}" target="_blank" rel="noopener">BLS OEWS basis</a></td></tr>
-            <tr><td>Labor escalation</td><td>×${basis.laborEscalationFactor.toFixed(3)} from ${esc(basis.laborSeriesId || 'undocumented ECI series')} (${basis.laborBaseIndex} → ${basis.laborCurrentIndex}) — <a href="${COST_SOURCE_URLS.eciEscalation}" target="_blank" rel="noopener">BLS escalation guidance</a></td></tr>
-            <tr><td>Combined labor adjustment</td><td><strong>×${basis.combinedLaborFactor.toFixed(3)}</strong></td></tr>
-          </tbody>
-        </table>
-        ${!basis.materialIndexDocumented || !basis.laborIndexDocumented
-          ? '<p class="field-hint"><strong>Source gap:</strong> add the selected BLS series IDs before treating this as a traceable escalated estimate.</p>'
-          : ''}
-      </section>
+      <div id="cost-answer"></div>
+      ${splitBarHtml(costSplit(lineItems, contingencyAmt, context.leftOut))}
+      <div class="table-scroll-x">
       <table class="result-table" aria-label="Cost summary by category">
         <thead>
           <tr>
@@ -599,10 +538,10 @@ document.addEventListener('DOMContentLoaded', () => {
           </tr>
         </tfoot>
       </table>
-
-      <details style="margin-top:1.5rem">
-        <summary>Line Item Detail (${lineItems.length} items)</summary>
-        <table class="result-table" aria-label="Line item cost detail">
+      </div>
+      <details>
+        <summary>Every line (${lineItems.length} items)</summary>
+        <div class="table-scroll-x"><table class="result-table" aria-label="Line item cost detail">
           <thead>
             <tr>
               <th scope="col">Category</th>
@@ -621,15 +560,69 @@ document.addEventListener('DOMContentLoaded', () => {
             </tr>
           </thead>
           <tbody>${detailRows}</tbody>
-        </table>
+        </table></div>
       </details>
+      ${routeCostAssuranceMarkup(lastRouteCostAssurance)}
+      <details class="cost-basis" aria-label="Estimate basis summary">
+        <summary>Dates, region and price indexes used</summary>
+        <table class="result-table" aria-label="Estimate escalation basis">
+          <tbody>
+            <tr><td>Classification</td><td><strong>${esc(basis.estimateClass)}</strong></td></tr>
+            <tr><td>Pricing period</td><td>${esc(basis.baseDate || 'not recorded')} → ${esc(basis.estimateDate || 'estimate date not recorded')}</td></tr>
+            <tr><td>Material escalation</td><td>×${basis.materialFactor.toFixed(3)} from ${esc(basis.materialSeriesId || 'undocumented PPI series')} (${basis.materialBaseIndex} → ${basis.materialCurrentIndex}) — <a href="${COST_SOURCE_URLS.ppiData}" target="_blank" rel="noopener">BLS PPI data</a></td></tr>
+            <tr><td>Regional labor</td><td>×${basis.regionalLaborFactor.toFixed(3)} for ${esc(basis.laborRegion)} (${basis.localElectricianHourlyWage.toFixed(2)} ÷ ${basis.nationalElectricianHourlyWage.toFixed(2)}) — <a href="${COST_SOURCE_URLS.oewsElectricians}" target="_blank" rel="noopener">BLS OEWS basis</a></td></tr>
+            <tr><td>Labor escalation</td><td>×${basis.laborEscalationFactor.toFixed(3)} from ${esc(basis.laborSeriesId || 'undocumented ECI series')} (${basis.laborBaseIndex} → ${basis.laborCurrentIndex}) — <a href="${COST_SOURCE_URLS.eciEscalation}" target="_blank" rel="noopener">BLS escalation guidance</a></td></tr>
+            <tr><td>Combined labor adjustment</td><td><strong>×${basis.combinedLaborFactor.toFixed(3)}</strong></td></tr>
+          </tbody>
+        </table>
+        ${!basis.materialIndexDocumented || !basis.laborIndexDocumented
+          ? '<p class="field-hint">The price indexes have no series ID. Add them before you pass this estimate on.</p>'
+          : ''}
+      </details>
+
 
       <p class="field-hint" style="margin-top:1rem">
         ${pricingSourceNote()}
         Regional and labor-index factors scale contractor labor rates; employee wage data is used only as a geographic index.
         Contingency covers design changes, site conditions, and minor scope additions.
       </p>`;
+    const answer = describeCost(lineItems, { ...context, contingencyPct, builtInPrices: !lastRouteCostAssurance?.pricing?.source && !customPrices });
+    renderAnswer(document.getElementById('cost-answer'), outdated ? outdatedAnswer(answer, outdated) : answer, { onAction: onAnswerAction });
   }
+
+  function openPrices() {
+    const panel = document.getElementById('price-overrides');
+    panel.open = true;
+    document.getElementById('import-pricing-btn').focus();
+  }
+
+  function onAnswerAction(action) {
+    if (action === 'schedule-lengths') runEstimate({ fromSchedules: true });
+    if (action === 'prices') openPrices();
+  }
+
+  /** The last estimate of the project, with its date. It says when the project changed after it. */
+  function showSavedEstimate() {
+    const saved = getItem('costEstimateArtifact', null);
+    if (!saved?.rows?.length || !saved.basis || !saved.summary) return false;
+    lastRouteCostAssurance = saved.routeCostAssurance?.quantityLedger ? saved.routeCostAssurance : null;
+    if (Number.isFinite(saved.summary.contingencyPct)) document.getElementById('contingency-pct').value = String(Math.round(saved.summary.contingencyPct * 100) / 100);
+    const changed = saved.inputFingerprint !== getProjectInputFingerprint();
+    const share = (Number(saved.summary.contingencyPct) || 0) / 100;
+    renderResults(summarizeCosts(saved.rows), saved.rows, share, saved.summary.contingency || 0, saved.summary.total || 0, buildEstimateBasis(saved.basis), {
+      context: saved.lengthsFrom || {}, outdated: changed ? { savedAt: saved.generatedAt, reason: 'The project changed after this estimate. Press Generate Estimate again.' } : null,
+    });
+    const made = new Date(saved.generatedAt);
+    document.getElementById('cost-answer').insertAdjacentHTML('afterend', `<p class="field-hint" id="cost-saved-line">Saved estimate${Number.isNaN(made.getTime()) ? '' : ` of ${esc(made.toLocaleString())}`}.</p>`);
+    return true;
+  }
+
+  const hasSaved = showSavedEstimate();
+  mountTypedQuantities({
+    host: document.getElementById('typed-quantities'), settings: document.getElementById('cost-settings'),
+    startTyped: !hasSaved && ![getCables(), getTrays(), getConduits(), getDuctbanks()].some(rows => rows.length),
+    prices: () => buildMergedPrices(true, false), contingencyPct: getContingencyPct, builtInPrices: () => !customPrices, openPrices,
+  });
 
   // ── XLSX export ──────────────────────────────────────────────────────────
 
