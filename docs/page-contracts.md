@@ -323,7 +323,7 @@ Coverage: 80 contracts for 80 navigation routes.
 
 **Readiness**
 - Ready when: At least one one-line component exists and its shared project-record links are current.
-- Blockers: Diagram is empty or shared-record identities remain unresolved.
+- Blockers: The One-Line is empty, or some of its equipment has no matching schedule record yet.
 
 **Downstream Pages**
 - `cableschedule.html`

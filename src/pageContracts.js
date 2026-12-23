@@ -283,7 +283,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
       output('settings.oneLineScheduleReconcilePending', 'setting', 'Legacy reconcile flag retained as false for compatibility.', ['workflowdashboard.html']),
       output('settings.liveTelemetryConfig', 'setting', 'Read-only live telemetry endpoint and component/tag mapping configuration.', ['oneline.html'])
     ],
-    readiness: ready('At least one one-line component exists and its shared project-record links are current.', ['Diagram is empty or shared-record identities remain unresolved.']),
+    readiness: ready('At least one one-line component exists and its shared project-record links are current.', ['The One-Line is empty, or some of its equipment has no matching schedule record yet.']),
     downstream: ['cableschedule.html', 'loadFlow.html', 'shortCircuit.html', 'arcFlash.html', 'tcc.html']
   }),
   'datamanager.html': contract({
