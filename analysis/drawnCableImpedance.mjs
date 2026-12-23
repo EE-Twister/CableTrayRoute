@@ -9,6 +9,7 @@ import { cableLengthFt, drawnSymbolLengthFt } from '../utils/cableLength.mjs';
 import { awgSizeProblem, conductorMaterialOf, parseConductorSize } from '../utils/conductorSize.mjs';
 import { table9Impedance } from '../src/necTable9.mjs';
 import { isAluminumName } from './conductorData.mjs';
+import { CONNECTIONS_AS_DRAWN, DRAWN_THE_OTHER_WAY } from './feedDirection.mjs';
 
 /**
  * @typedef {{
@@ -283,7 +284,7 @@ const withoutBlanks = source => (source && typeof source === 'object'
   : {});
 
 /** @param {any} comp */
-const outboundConnection = comp => (comp?.connections || []).find(connection => connection?.target) || null;
+const outboundConnection = comp => (comp?.[CONNECTIONS_AS_DRAWN] || comp?.connections || []).find(connection => connection?.target) || null;
 
 /**
  * True when the chooser record's length is the length of the line on the drawing, which the One-Line fills
@@ -461,6 +462,8 @@ export function createCableScheduleResolver(cables = [], { temperatureC = null }
     let matches = [];
     if (!scheduledCable) {
       matches = endpointMatches(upstream, downstream);
+      // A wire drawn from the load up to its supply can have a row that names its ends in that order.
+      if (!matches.length && connection?.[DRAWN_THE_OTHER_WAY]) matches = endpointMatches(downstream, upstream);
       if (matches.length === 1) scheduledCable = matches[0];
     }
     return { inlineCable, requestedIdentity, scheduledCable, matches };
@@ -468,7 +471,7 @@ export function createCableScheduleResolver(cables = [], { temperatureC = null }
 
   function resolve(connection, upstream, downstream) {
     // The chooser writes a drawn cable's data to its outgoing connection as well.
-    if (isCableOrBusway(upstream)) return NOTHING;
+    if (isCableOrBusway(connection?.[DRAWN_THE_OTHER_WAY] ? downstream : upstream)) return NOTHING;
     const { inlineCable, requestedIdentity, scheduledCable, matches } = matchConnection(connection, upstream, downstream);
 
     if (matches.length > 1 && !requestedIdentity) {
@@ -557,7 +560,7 @@ export function createCableScheduleResolver(cables = [], { temperatureC = null }
     resolve,
     segment,
     rowOfSegment: comp => rowForSegment(comp).row,
-    rowOfConnection: (connection, upstream, downstream) => (isCableOrBusway(upstream)
+    rowOfConnection: (connection, upstream, downstream) => (isCableOrBusway(connection?.[DRAWN_THE_OTHER_WAY] ? downstream : upstream)
       ? null
       : matchConnection(connection, upstream, downstream).scheduledCable || null)
   };

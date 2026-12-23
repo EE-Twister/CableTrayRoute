@@ -35,6 +35,14 @@ counting open devices as present, so a plain radial tree keeps the radial walk (
 the radial result exactly on a tree; the tests check this). Set `solver: 'radial'` to force the old
 walk, or `solver: 'network'` to solve every part as a network.
 
+A wire may be drawn from either end. Before a drawing is studied, `analysis/feedDirection.mjs` finds the wires
+with no source beyond them, where current has only one way to go, and reads the ones drawn from the load up to the
+supply the other way round. A board wired up to its transformer then gets the same result as one wired down from
+it, on a drawing of any size. Until this step was added such a board had no result, or the result of another path.
+The chain a result lists, the feeding voltage and the nearest protective device are read the same way. A Cable
+Schedule row that names the two ends in the drawn order is found too. Wires inside a loop or between two sources
+have no one direction; the network solver does not need one. The drawing itself is not changed.
+
 Some networks cannot be built: a source with no voltage or impedance, a transformer with no winding voltage,
 a winding or source more than 1.2 times above or below the voltage it is wired to (read as a wrong entry; the
 limit is the app's own), a three-winding transformer with missing data, more than 700 nodes, or a singular

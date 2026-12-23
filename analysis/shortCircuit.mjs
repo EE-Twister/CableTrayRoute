@@ -35,6 +35,7 @@ import {
 import { ibrFaultContribution, IBR_DEFAULTS } from './ibrModeling.mjs';
 import { MAX_VOLTAGE_RATIO, solveShortCircuitNetwork } from './shortCircuitNetwork.mjs';
 import { createFaultCurrentSplit } from './faultCurrentSplit.mjs';
+import { drawFromTheSources } from './feedDirection.mjs';
 import { explicitSwitchState, isSwitchOpen } from './switchState.mjs';
 import { solveZeroSequenceNetwork } from './zeroSequenceNetwork.mjs';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
@@ -1601,23 +1602,31 @@ function reportTransformerSides(results, comps, cables, opts) {
 }
 
 /**
- * @param {any[]} comps
+ * @param {any[]} drawn
  * @param {any[]} cables
  * @param {any} opts
  * @param {Set<string> | null} [only] ids to report; every component when null
  */
-function solveFaults(comps, cables, opts, only = null) {
+function solveFaults(drawn, cables, opts, only = null) {
+  // The one-path walk reads a wire as running from the supply to the load, whichever end it was drawn from.
+  const comps = drawFromTheSources(drawn, {
+    isSource: comp => isSourceComponent(comp) || Boolean(getConverterMetadata(comp)),
+    isOpen: comp => OPENABLE_TYPES.has(`${comp?.type || ''}`.toLowerCase()) && isSwitchOpen(comp, opts.operatingState || 'normal')
+  });
   const isBusStudyNode = comp => comp?.subtype === 'Bus' || comp?.type === 'bus';
   const busNodes = comps.filter(isBusStudyNode);
   const hasBusNodes = busNodes.length > 0;
-  const compMap = new Map();
-  comps.forEach(comp => {
-    if (!comp?.id) return;
-    const existing = compMap.get(comp.id);
-    if (!existing || (isBusStudyNode(comp) && !isBusStudyNode(existing))) {
-      compMap.set(comp.id, comp);
-    }
-  });
+  const byId = list => {
+    const map = new Map();
+    list.forEach(comp => {
+      if (!comp?.id) return;
+      const existing = map.get(comp.id);
+      if (!existing || (isBusStudyNode(comp) && !isBusStudyNode(existing))) map.set(comp.id, comp);
+    });
+    return map;
+  };
+  const compMap = byId(comps);
+  const drawnMap = comps === drawn ? compMap : byId(drawn);
   const impedanceCache = new Map();
   const iecCorrections = createIecCorrectionContext(opts);
   const cableResolver = createCableScheduleResolver(cables, { temperatureC: iecCorrections?.cable?.temperatureC ?? null });
@@ -2235,9 +2244,10 @@ function solveFaults(comps, cables, opts, only = null) {
       protectiveDeviceMap,
       networkNode ? throughDeviceKA(entry.threePhaseKA, networkNode, comp) : null
     );
-    const ct = resolveCtForComponent(comp, comps, compMap);
+    // A CT or VT names what it measures by the wire drawn from it, so these read the drawing as it is.
+    const ct = resolveCtForComponent(drawnMap.get(comp.id) || comp, drawn, drawnMap);
     if (ct) entry.ct = ct;
-    const ptVt = resolvePtVtForComponent(comp, comps, compMap);
+    const ptVt = resolvePtVtForComponent(drawnMap.get(comp.id) || comp, drawn, drawnMap);
     if (ptVt) entry.pt_vt = ptVt;
     if (ct || ptVt) {
       entry.instrument_transformers = {
