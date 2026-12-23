@@ -37,4 +37,11 @@ describe('DER interconnection limits', () => {
     const rangeB = v => der.checkPCCVoltage({ v_pcc_pu: v, der_rated_kW: 1, sc_MVA: 100 }).rangeB_pass;
     assert.deepEqual([1.05, 1.058, 1.06, 1.07, 1.083].map(rangeB), [true, true, false, false, false]);
   });
+
+  it('an inverter that meets the even limits of IEEE 1547-2018 passes (AEP requirements, Table 20; EPRI 3002010422)', () => {
+    const check = (order, pct) => der.checkHarmonicsCompliance({ thd_pct: 3, individual_harmonics: [{ order, pct }] }).pass;
+    // The older 25% rule allowed 1.0% for each of these.
+    assert.deepEqual([check(4, 1.5), check(6, 2), check(8, 1.2)], [true, true, true]);
+    assert.deepEqual([check(2, 1.1), check(4, 2.1), check(6, 3.1), check(12, 2.1)], [false, false, false, false]);
+  });
 });

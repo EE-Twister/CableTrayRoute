@@ -102,15 +102,16 @@ For 50 Hz systems, limits are scaled proportionally.
 
 DER harmonic current injection at the PCC must not exceed the limits in IEEE 1547-2018 Tables 26 and 27, expressed as a percentage of the DER rated fundamental current.
 
-**Limits (odd harmonics, % of rated current capability):**
+**Limits (% of rated current capability):**
 | Harmonic order h | Limit |
 |---|---|
-| h < 11 (3rd–9th) | 4.0% |
+| h < 11 (3rd, 5th, 7th, 8th, 9th, 10th) | 4.0% |
 | 11 ≤ h < 17 | 2.0% |
 | 17 ≤ h < 23 | 1.5% |
 | 23 ≤ h < 35 | 0.6% |
 | 35 ≤ h ≤ 50 | 0.3% |
-| Even harmonics | 25% of the limit of their band |
+| 2nd, 4th, 6th | 1.0%, 2.0%, 3.0% |
+| Even harmonics from the 8th | The limit of their band |
 | **THD (TDD)** | **5.0%** |
 
 **Pass criterion:** THD ≤ 5% AND all individual harmonics within limits.
