@@ -14,6 +14,7 @@ const { sizeToArea } = ampacity;
 const PHASE_NOTES = {
   conductors: 'Phases not entered: single-phase, because the cable has two conductors.',
   voltage: 'Phases not entered: single-phase, because the operating voltage is line to neutral.',
+  control: 'Phases not entered: single-phase, because it is a control or signal cable.',
   assumed: 'Phases not entered: three-phase assumed. Enter Phases for a single-phase circuit; its drop is 15% higher.',
   invalid: 'Phases is not a phase count: enter labels such as A,B,C or a number from 1 to 3.'
 };
@@ -166,8 +167,10 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
       );
     }
     if (codeRefIn) codeRefIn.value = recommendation.codeRef || '';
-    const sizeViolation = recommendation.violation
-      || (recommendation.size && sizeSel.value && sizeToArea(sizeSel.value) < sizeToArea(recommendation.size));
+    // A row without a current or a voltage can't be sized. That is a gap, which its chip names, and no fault of the size.
+    const notSized = !(load.current > 0) || !(load.voltage > 0);
+    const sizeViolation = !notSized && (recommendation.violation
+      || (recommendation.size && sizeSel.value && sizeToArea(sizeSel.value) < sizeToArea(recommendation.size)));
     const selectedDropWarning = Number.isFinite(selectedVoltageDrop) && selectedVoltageDrop > limit
       ? `; selected cable voltage drop ${selectedVoltageDrop.toFixed(2)}% exceeds ${limit}%`
       : '';
@@ -183,6 +186,7 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
       warnIn.value = `${sizingWarning}${selectedDropWarning}`.replace(/^; /, '');
     }
     sizeSel.classList.toggle('sizing-violation', !!sizeViolation);
+    sizeSel.title = sizeViolation ? warnIn?.value || '' : '';
   });
 }
 

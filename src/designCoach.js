@@ -12,11 +12,14 @@ import { getCoachAuditTrail, setCoachAuditTrail } from '../dataStore.mjs';
 import { readCoachProject } from './coachProject.js';
 import { createProtectiveDeviceCatalogLoader } from './protectiveDevices/catalogLoader.mjs';
 import { loadReferencedProtectiveDevices } from './protectiveDevices/calculationCatalog.mjs';
+import { studyName } from '../analysis/studyNames.mjs';
 import { changeText, decidedOn, decisionState, describeCoach } from '../analysis/coachDecisions.mjs';
 import { renderAnswer } from './components/answerStrip.mjs';
 import { openModal } from './components/modal.js';
 import { statusBadgeHtml } from './components/resultViz.mjs';
 import { buildOneLineProbeUrl } from './crossProbe.js';
+
+const SOURCE_PAGES = { trayFill: 'Tray Fill', designRuleChecker: 'Design Rule Checker' };
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -268,7 +271,7 @@ document.addEventListener('DOMContentLoaded', () => {
       article.innerHTML = `
         <div class="coach-rec-header">
           <span class="result-badge result-badge--${rec.severity === 'missing_data' ? 'info' : rec.severity === 'efficiency' ? 'warn' : rec.severity}">${severityLabels[rec.severity] ?? rec.severity}</span>
-          <span class="coach-rec-source">Study: <a href="${escHtml(rec.studyPage)}">${escHtml(rec.sourceStudy)}</a></span>
+          <span class="coach-rec-source">From <a href="${escHtml(rec.studyPage)}">${escHtml(SOURCE_PAGES[rec.sourceStudy] || studyName(rec.sourceStudy))}</a></span>
           <span class="coach-rec-location">${escHtml(rec.location)}</span>
         </div>
         <h3 class="coach-rec-title">${escHtml(rec.title)}</h3>

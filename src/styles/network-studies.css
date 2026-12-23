@@ -30,6 +30,7 @@
 .study-picture { margin: 1rem 0; }
 .study-more { margin: 1rem 0; }
 .study-more > summary { cursor: pointer; font-weight: 650; }
+@media print { .study-more::details-content { content-visibility: visible; block-size: auto; } }
 .study-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 1.25rem; align-items: start; }
 @media (max-width: 900px) {
   .study-split, .network-typed__columns { grid-template-columns: minmax(0, 1fr); }

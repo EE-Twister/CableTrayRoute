@@ -556,11 +556,12 @@ function unknownReason(provenance) {
  * @param {string} studyKey
  * @param {any} provenance of the run
  * @param {any} currentContext
+ * @param {any} [recordStore] the project's `studyInputRecords`
  * @returns {{ reasons: string[], missing: string[], compared: boolean }} `missing`: fields of the run that have nothing
  *   to compare with; `compared`: the data the study reads was compared part by part
  */
-export function listRunDifferences(studyKey, provenance, currentContext) {
-  const parts = changedInputParts(studyKey, provenance.inputRecord, currentContext.inputRecord);
+export function listRunDifferences(studyKey, provenance, currentContext, recordStore = null) {
+  const parts = changedInputParts(studyKey, provenance.inputRecord, currentContext.inputRecord, recordStore);
   /** @type {Record<string, boolean | undefined>} fields for which there is a closer look than the fingerprint */
   const differs = {
     ...(parts ? { projectSnapshotHash: parts.length > 0 } : {}),
@@ -598,8 +599,9 @@ const withAnswer = changes => (changes ? changes.length > 0 : undefined);
  * @param {any} [provenance] saved provenance record; its shape varies by project revision
  * @param {any} [currentContext]
  * @param {Object<string, any>} [dependencyAssessments]
+ * @param {any} [recordStore] the project's `studyInputRecords`
  */
-export function assessStudyResult(studyKey, result, provenance = null, currentContext = null, dependencyAssessments = {}) {
+export function assessStudyResult(studyKey, result, provenance = null, currentContext = null, dependencyAssessments = {}, recordStore = null) {
   const validity = assessStudyValidity(result, provenance);
   const evaluation = provenance?.evaluation?.state || collectEvaluation(result);
   let freshness = 'unknown';
@@ -613,7 +615,7 @@ export function assessStudyResult(studyKey, result, provenance = null, currentCo
   } else if (!currentContext?.projectSnapshotHash || !currentContext.modelRevision) {
     reasons.push('current_context_unavailable');
   } else {
-    const { reasons: differences, missing, compared } = listRunDifferences(studyKey, provenance, currentContext);
+    const { reasons: differences, missing, compared } = listRunDifferences(studyKey, provenance, currentContext, recordStore);
     const savedIdentity = provenance.projectIdentity;
     const currentIdentity = currentContext.projectIdentity;
     const identityMissing = !currentIdentity
@@ -704,7 +706,7 @@ export function assessUsedStudies(studyKey, provenance, chain, assess) {
  * @param {any} [recordStore] the project's `studyInputRecords`
  */
 export function assessStudyRun(studyKey, result, provenance, currentContext, dependencyAssessments = {}, recordStore = null) {
-  const assessment = assessStudyResult(studyKey, result, provenance, currentContext, dependencyAssessments);
+  const assessment = assessStudyResult(studyKey, result, provenance, currentContext, dependencyAssessments, recordStore);
   if (assessment.freshness !== 'stale') return assessment;
   return { ...assessment, changes: nameStudyChanges(assessment, currentContext, { store: recordStore, dependencies: dependencyAssessments }) };
 }

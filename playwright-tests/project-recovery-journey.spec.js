@@ -271,7 +271,7 @@ test('backend-unavailable browser recovery preserves two scenarios, unknown fiel
       Cable: 'FUTURE-ONLY',
       From: 'SOURCE',
       To: 'MOTOR-2',
-      Conductor: '#10 AWG CU',
+      Conductor: '#10 AWG copper',
       'Length (ft)': '100',
       'Current (A)': '20',
       'Current Source': 'Cable Schedule',

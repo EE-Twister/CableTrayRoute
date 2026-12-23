@@ -23,6 +23,8 @@ const cases = {
         const { migrateSampleProject, sampleProjectToImportPayload } = await import('../analysis/sampleGallery.mjs');
         dataStore.importProject(sampleProjectToImportPayload(migrateSampleProject(JSON.parse(fs.readFileSync(new URL('../samples/project-workflow-core.json', import.meta.url), 'utf8')))));
         dataStore.setStudies({});
+        // Without the power of the second pump, its two cables and their feeder have no current.
+        dataStore.setLoads(dataStore.getLoads().map(load => (load.tag === 'PMP-102' ? { ...load, kw: '' } : load)));
       },
     });
     const { document, byId } = opened;
@@ -30,22 +32,22 @@ const cases = {
     byId('run-btn').click();
     await opened.wait(30);
     // The answer, in words, with what was left out.
-    assert.equal(text(document.querySelector('.answer__headline')), 'The 7 cables that were checked are within the limit. The highest drop is 1.71%, limit 3%.');
+    assert.equal(text(document.querySelector('.answer__headline')), 'The 11 cables that were checked are within the limit. The highest drop of a power cable is 0.82%, limit 3%.');
     assert.match(text(document.querySelector('.answer .viz-badge')), /Partly checked$/);
-    assert.match(text(byId('summary')), /7 of 14 cables were checked\. 7 were not\./);
+    assert.match(text(byId('summary')), /11 of 14 cables were checked\. 3 were not\./);
     assert.match(text(byId('summary')), /Limit for one cable: 3% From the design basis/, 'the sample has one');
     // A path was never checked as a whole, which used to read 0.00%.
     assert.doesNotMatch(text(byId('summary')), /0\.00 ?%/);
-    assert.match(text(byId('summary')), /Highest drop from the source to the end Not checked/);
+    assert.match(text(byId('summary')), /Highest drop in a control cable 1\.97% CTL-MCC2-FAN-101/);
     // Partial results are kept and can be exported.
     const saved = store.getStudies().voltageDropStudy;
-    assert.equal(saved.summary.evaluated, 7);
+    assert.equal(saved.summary.evaluated, 11);
     assert.equal(store.getStudyAssessments().voltageDropStudy.eligible, false, 'reports still hold it back');
     assert.equal(byId('export-btn').disabled, false);
-    assert.match(text(byId('voltage-drop-readiness')), /Partial result: 7 of 14 cables/);
+    assert.match(text(byId('voltage-drop-readiness')), /Partial result: 11 of 14 cables/);
     // Every cable has a bar, the unchecked ones an empty one with the reason.
     assert.equal(document.querySelectorAll('.viz-bars > li').length, 14);
-    assert.equal(document.querySelectorAll('.viz-bar__track--missing').length, 7);
+    assert.equal(document.querySelectorAll('.viz-bar__track--missing').length, 3);
     assert.match(text(document.querySelector('.viz-bars')), /Not checked: no current/);
     // The verdict and the size stand beside the name.
     assert.deepEqual([...document.querySelectorAll('.results-table thead th')].slice(0, 5).map(text), ['Cable', 'Cable status', 'Drop (%)', 'Limit (%)', 'Larger size']);
@@ -140,4 +142,12 @@ it('adds the drops along a path', async () => {
   assert.deepEqual([open.complete, open.status, open.points[2].volts], [false, 'na', null], 'after a cable that was not checked nothing is known');
   const unclear = voltagePath([row('F', 'SWBD', 'MCC', 1), row('B', 'MCC', 'M', 2, { topologyStatus: 'ambiguous-parent', topologyWarning: 'Two cables arrive.' })], 'B');
   assert.deepEqual([unclear.legs.length, unclear.problem], [1, 'Two cables arrive.']);
+});
+
+it('links the cables of the drawing only where they are in the Cable Schedule', async () => {
+  const { pathNode, voltagePath } = await import('../src/voltage-drop/pathView.mjs');
+  const { toMarkup } = await import('../src/components/svgKit.mjs');
+  const shown = voltagePath([{ tag: 'BR-1', from: 'MCC', to: 'P-1', dropPct: 2, evaluated: true, voltageV: 480, status: 'pass', limitPct: 3, topologyStatus: 'radial', pathTags: ['BR-1'] }], 'BR-1');
+  assert.match(toMarkup(pathNode(shown, { width: 700 })), /<a href="cableschedule\.html\?highlight=BR-1/);
+  assert.doesNotMatch(toMarkup(pathNode(shown, { width: 700, linked: false })), /cableschedule/);
 });

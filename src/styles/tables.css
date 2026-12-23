@@ -248,10 +248,16 @@ body.dark-mode .table-row-focusable:focus-within::after {
     font-size: 0.9rem;
 }
 
+/* A search box looks like every other field. */
 .table-search {
     width: 100%;
+    min-height: var(--control-height);
     margin-bottom: 0;
+    padding: var(--control-padding-block) var(--control-padding-inline);
+    border: 1px solid var(--color-control-border);
+    border-radius: var(--control-radius);
     box-sizing: border-box;
+    font: inherit;
 }
 
 .table-search-container {
@@ -840,11 +846,14 @@ body.dark-mode .table-row-focusable:focus-within::after {
         width: 7rem;
     }
 
+    /* The end of a tag tells one cable from the next, so all of it shows. */
     #cableScheduleTable [data-column-key="tag"] input {
-        width: 6.5rem;
+        width: 10.5rem;
     }
 
+    /* It would cover half of the narrow table. It stands at the end of the row instead. */
     #cableScheduleTable .sticky-action-col {
+        position: static;
         width: 2.8rem !important;
         min-width: 2.8rem;
         max-width: 2.8rem;

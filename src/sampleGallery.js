@@ -497,7 +497,7 @@ function showChecklist(sample) {
   });
 
   checklistPanel.hidden = false;
-  checklistPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  checklistPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 // ── Event wiring ──────────────────────────────────────────────────────────────

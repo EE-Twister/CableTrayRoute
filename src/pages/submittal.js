@@ -15,6 +15,8 @@ import {
   getEveryConduit,
   setProjectMeta,
   upsertDeliverableArtifact,
+  getStudies,
+  getStudyAssessments
 } from '../../dataStore.mjs';
 import { buildCatalogTraceabilityReport, buildCatalogWarnings } from '../../analysis/manufacturerCatalog.mjs';
 import { buildArtifactRegisterRows, normalizeDeliverableArtifact } from '../../analysis/deliverableArtifacts.mjs';
@@ -492,6 +494,8 @@ function currentCompliance(info) {
     equipment: getEquipment(),
     routeResults: getItem('latestRouteResults', null),
     designBasis: getDesignBasis(),
+    studies: getStudies(),
+    studyAssessments: getStudyAssessments(),
   }, { acceptedFindings: getDrcAcceptedFindings(), necEdition: info.necEdition });
 }
 

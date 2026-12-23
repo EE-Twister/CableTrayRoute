@@ -257,3 +257,8 @@ body.dark-mode .toast { background: var(--secondary-color); color: var(--text-co
 .warning-panel a {
     color: inherit;
 }
+
+/* With entries of no project, the line under the heading already says that they are kept and saves the result with them. */
+main:has([data-workspace-action="save"]) .unsaved-result-line.is-kept {
+    display: none !important;
+}

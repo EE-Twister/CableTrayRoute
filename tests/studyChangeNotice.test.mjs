@@ -36,6 +36,10 @@ function contentTests() {
   ]);
   assert.deepEqual(two.items, ['Short Circuit: L-1 was removed from the Load List.']);
 
+  // Nobody ran it yet: it said "Not confirmed. Run it again before you use or issue it."
+  const none = studyNoticeContent('unknown', [{ studyKey: 'batterySizing', assessment: { present: false } }]);
+  assert.deepEqual([none.headline, none.next, none.run], ['', 'No result yet. Run the study to see one.', 'Run']);
+
   const typed = studyNoticeContent('stale', [{ studyKey: 'batterySizing', dirty: true, assessment: assessment('current') }]);
   assert.deepEqual(typed.items, ['An input on this page changed after the run.']);
 

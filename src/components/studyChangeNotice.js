@@ -26,7 +26,7 @@ const HEADLINES = {
 const NEXT_STEP = {
   stale: 'The old result below is kept for reference. Do not issue it.',
   unknown: 'Run it again before you use or issue it.',
-  incomplete: 'Fill in what the page asks for and run it again before you use or issue it.',
+  incomplete: 'The answer below says what is missing. Add it and run the study again before you issue the result.',
 };
 
 /**
@@ -34,10 +34,12 @@ const NEXT_STEP = {
  * @param {string} state 'current' | 'stale' | 'unknown' | 'incomplete'
  * @param {Array<{ studyKey: string, assessment: any, dirty?: boolean }>} assessments the page's saved studies
  * @param {{ inProject?: boolean, single?: boolean }} [options] `single`: the page has one study, so it isn't named
- * @returns {{ headline: string, items: string[], shown: number, next: string }}
+ * @returns {{ headline: string, items: string[], shown: number, next: string, run?: string }} `run`: the words of the button
  */
 export function studyNoticeContent(state, assessments, { inProject = true, single = assessments.length < 2 } = {}) {
   const present = assessments.filter(item => item.assessment?.present);
+  // A first visit has nothing to confirm, and nothing to run again.
+  if (state === 'unknown' && !present.length) return { headline: '', items: [], shown: 0, next: 'No result yet. Run the study to see one.', run: 'Run' };
   const dates = [...new Set(present.map(item => runDate(item.assessment?.provenance?.capturedAt)).filter(Boolean))];
   if (state === 'current') {
     const run = dates.length ? ` (run ${dates[0]})` : '';
@@ -95,7 +97,7 @@ export function drawStudyNotice(notice, content, runControl = null) {
   }
   notice.appendChild(element('p', 'study-change-next', content.next));
   if (runControl) {
-    const button = element('button', 'btn secondary-btn study-change-run', 'Run again');
+    const button = element('button', 'btn secondary-btn study-change-run', content.run || 'Run again');
     button.type = 'button';
     button.addEventListener('click', () => {
       runControl.scrollIntoView?.({ block: 'nearest' });

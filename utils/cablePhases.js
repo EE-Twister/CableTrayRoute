@@ -101,11 +101,12 @@ export function phaseConductorLabels(source) {
  * - 'entered': the row's phase labels or count.
  * - 'conductors': two conductors can only be a single-phase (or DC) circuit.
  * - 'voltage': 110-120 V, 277 V and 347 V are line-to-neutral voltages.
+ * - 'control': a control or signal cable, whose circuit is a single-phase one.
  * - 'assumed': nothing says, so three phases are taken; callers should show it.
  * - 'invalid': something was entered that is not a phase count (0 phases).
  *
  * @param {Record<string, any>} cable
- * @returns {{ count: number, source: 'entered'|'conductors'|'voltage'|'assumed'|'invalid' }}
+ * @returns {{ count: number, source: 'entered'|'conductors'|'voltage'|'control'|'assumed'|'invalid' }}
  */
 export function resolvePhaseCount(cable = {}) {
   const raw = [cable.phases, cable.num_phases]
@@ -117,5 +118,6 @@ export function resolvePhaseCount(cable = {}) {
   if (Number(cable.conductors) === 2) return { count: 1, source: 'conductors' };
   const voltage = Number(cable.operating_voltage);
   if ((voltage >= 110 && voltage <= 120) || voltage === 277 || voltage === 347) return { count: 1, source: 'voltage' };
+  if (/control|signal|instrument|comm|data/i.test(String(cable.cable_type ?? ''))) return { count: 1, source: 'control' };
   return { count: 3, source: 'assumed' };
 }

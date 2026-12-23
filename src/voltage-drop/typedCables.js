@@ -90,7 +90,7 @@ export function mountTypedCables({ host, startTyped }) {
     if (picture.hidden) return;
     picture.innerHTML = `<h3 class="study-chart__title">Where the voltage goes</h3><div class="vd-path-picture" tabindex="0" role="region" aria-label="Voltage along the path"></div><p>${escapeHtml(describePath(shown))}.</p>`;
     const frame = picture.querySelector('.vd-path-picture');
-    sized = drawAtWidth(frame, width => { frame.innerHTML = toMarkup(pathNode(shown, { width })); }, { min: narrowestPath(shown), max: 900, usual: 760 });
+    sized = drawAtWidth(frame, width => { frame.innerHTML = toMarkup(pathNode(shown, { width, linked: false })); }, { min: narrowestPath(shown), max: 900, usual: 760 });
   }
 
   const table = mountQuickTable({

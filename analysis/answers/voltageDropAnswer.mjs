@@ -54,6 +54,18 @@ export const aboutFeet = feet => { const step = 10 ** Math.max(0, Math.floor(Mat
 
 /** @param {any[]} results @param {(result: any) => number | null} shareOf */
 const highest = (results, shareOf) => results.reduce((worst, result) => ((shareOf(result) ?? -1) > (worst ? shareOf(worst) ?? -1 : -1) ? result : worst), null);
+/** @param {number | null} share as statusForDrop() of the study */
+const rankOf = share => ((share ?? 0) > 1 ? 2 : (share ?? 0) > 0.8 ? 1 : 0);
+
+/**
+ * The worst power cable. A control circuit at 120 V drops more percent on a few amperes than any feeder, so it leads
+ * only where it is the one near or above its limit.
+ * @param {any[]} results @param {(result: any) => number | null} shareOf
+ */
+export function leading(results, shareOf) {
+  const [power, control] = [highest(results.filter(result => !result.control), shareOf), highest(results.filter(result => result.control), shareOf)];
+  return !power || (control && rankOf(shareOf(control)) > rankOf(shareOf(power))) ? control : power;
+}
 
 /** @param {any} study a saved voltageDropStudy result @param {import('../studyAnswers.mjs').AnswerContext} [_context] @returns {import('../answerModel.mjs').AnswerInput | null} */
 export function describeVoltageDrop(study, _context = {}) {
@@ -64,10 +76,14 @@ export function describeVoltageDrop(study, _context = {}) {
   const paths = results.filter(result => result.pathEvaluated && (result.pathTags?.length || 0) > 1);
   const share = result => { const limit = limitOf(result); return limit ? result.dropPct / limit : null; };
   const pathShare = result => { const limit = positive(result.combinedLimitPct); return limit ? result.combinedDropPct / limit : null; };
-  const cable = highest(checked, share);
-  const path = highest(paths, pathShare);
+  const cable = leading(checked, share);
+  const path = leading(paths, pathShare);
   const failed = checked.filter(result => (share(result) ?? 0) > 1 || (result.pathEvaluated && (pathShare(result) ?? 0) > 1));
-  const pathGoverns = path && cable && (pathShare(path) ?? 0) > (share(cable) ?? 0);
+  const pathGoverns = path && cable && (Boolean(path.control) === Boolean(cable.control) ? (pathShare(path) ?? 0) > (share(cable) ?? 0) : rankOf(pathShare(path)) > rankOf(share(cable)));
+  const controls = checked.filter(result => result.control);
+  // Control cables get a bar of their own, so that neither kind hides the other.
+  const both = controls.length > 0 && controls.length < checked.length;
+  const control = both && cable && !cable.control ? highest(controls, share) : null;
   const worst = pathGoverns ? path : cable;
   const worstDrop = worst ? (pathGoverns ? worst.combinedDropPct : worst.dropPct) : null;
   const worstLimit = worst ? (pathGoverns ? worst.combinedLimitPct : limitOf(worst)) : null;
@@ -77,9 +93,9 @@ export function describeVoltageDrop(study, _context = {}) {
   const sizes = results.filter(result => result.recommendation).length;
 
   const headline = !checked.length ? `No cable could be checked. ${gaps.map(gap => `${countOf(gap.cables.length, 'cables')} ${gap.cables.length === 1 ? 'needs' : 'need'} ${gap.need}`).join(', ')}.`
-    : failed.length ? `${countOf(failed.length, 'cables')} of ${tidyNumber(checked.length, 0)} checked ${failed.length === 1 ? 'drops' : 'drop'} more than the limit. The worst is ${sayDrop}.`
+    : failed.length ? `${countOf(failed.length, 'cables')} of ${tidyNumber(checked.length, 0)} checked ${failed.length === 1 ? 'drops' : 'drop'} more than the limit. The worst ${both && !worst.control ? 'power cable ' : ''}is ${sayDrop}.`
       : checked.length === 1 ? `${sayDrop.replace(',', ' drop,')}.`
-        : `${open.length ? `The ${tidyNumber(checked.length, 0)} cables that were checked are` : 'Every cable is'} within the limit. The highest drop is ${sayDrop}.`;
+        : `${open.length ? `The ${tidyNumber(checked.length, 0)} cables that were checked are` : 'Every cable is'} within the limit. The highest drop ${both && !worst.control ? 'of a power cable ' : ''}is ${sayDrop}.`;
 
   const volts = worst && positive(worst.voltageV);
   const atLoad = volts && worstDrop !== null ? volts * (1 - worstDrop / 100) : null;
@@ -87,7 +103,7 @@ export function describeVoltageDrop(study, _context = {}) {
   // With a gap before it, the voltage at the end of a cable can't be known, only what the cable itself takes.
   const atEnd = !worst ? '' : worst.pathEvaluated === false
     ? `${tagOf(worst)} alone takes about ${withUnit(volts && worstDrop !== null ? volts * worstDrop / 100 : null, 'V', 1)}. The voltage at ${worst.to || 'its far end'} isn’t known, because the way from the source to it wasn’t checked in full.`
-    : `${worst.to || 'The far end'} gets about ${withUnit(atLoad, 'V', 0)} of ${withUnit(volts, 'V', 0)}.`;
+    : `${worst.control ? `The control circuit at ${worst.to || 'the far end'}` : worst.to || 'The far end'} gets about ${withUnit(atLoad, 'V', 0)} of ${withUnit(volts, 'V', 0)}.`;
   const meaning = !worst ? ''
     : failed.length ? `${atEnd} The NEC gives these limits as advice, not as a rule. Motors and electronics may still need them.`
       : `${atEnd}${longest ? ` At ${withUnit(cable.currentA, 'A', 1)} the same cable ${tagOf(cable)} could be about ${aboutFeet(longest)} long.` : ''}`;
@@ -96,17 +112,18 @@ export function describeVoltageDrop(study, _context = {}) {
     ...(checked.length ? {} : { status: /** @type {'na'} */ ('na') }),
     headline,
     measures: checked.length ? [
-      { label: 'Highest drop in one cable', value: cable.dropPct, unit: '%', digits: 2, max: limitOf(cable), item: tagOf(cable) },
+      { label: control ? 'Highest drop in one power cable' : 'Highest drop in one cable', value: cable.dropPct, unit: '%', digits: 2, max: limitOf(cable), item: tagOf(cable) },
       ...(results.some(result => (result.pathTags?.length || 0) > 1)
         ? [{ label: 'Highest drop from the source to the end', value: path ? path.combinedDropPct : null, unit: '%', digits: 2, max: path ? positive(path.combinedLimitPct) : null, item: path ? path.pathTags.join(' and ') : '' }]
         : []),
+      ...(control ? [{ label: 'Highest drop in a control cable', value: control.dropPct, unit: '%', digits: 2, max: limitOf(control), item: tagOf(control) }] : []),
     ] : [],
     worst: worst ? { item: tagOf(worst), text: `${pathGoverns ? 'whole path ' : ''}${sayDrop}`, href: cableScheduleLink([tagOf(worst)]) } : null,
     coverage: { done: checked.length, total: results.length, unit: 'cables', missed: open.map(result => ({ label: tagOf(result), reason: cableGaps(result).join(', '), href: cableScheduleLink([tagOf(result)]) })) },
     meaning,
     next: [
       ...(sizes ? [{ label: `Look at the ${countOf(sizes, 'larger sizes')}`, action: 'sizes' }] : []),
-      ...(needsCurrent ? [{ label: 'Run Load Flow for the missing currents', href: 'loadFlow.html' }] : []),
+      ...(needsCurrent && !results.some(result => result.inputSource?.current === 'Load Flow') ? [{ label: 'Run Load Flow for the missing currents', href: 'loadFlow.html' }] : []),
       ...(open.length ? [{ label: `Fill in ${countOf(open.length, 'cables')}`, href: cableScheduleLink(open.map(tagOf)) }] : []),
     ],
   };

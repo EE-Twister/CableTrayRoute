@@ -14,18 +14,19 @@ const MOST_LIVE = 1500;
 const key = value => String(value ?? '').trim().toLowerCase();
 
 function readChecks() {
-  const { result: loadFlow } = savedLoadFlow(dataStore.getStudies(), { loadFlow: dataStore.getStudyAssessment('loadFlow') });
-  return checkCables(dataStore.getCables(), {
+  const { result: loadFlow, reason } = savedLoadFlow(dataStore.getStudies(), { loadFlow: dataStore.getStudyAssessment('loadFlow') });
+  const checked = checkCables(dataStore.getCables(), {
     loads: dataStore.getLoads(), equipment: dataStore.getEquipment(), loadFlow, limits: voltageDropLimits(dataStore.getDesignBasis()),
     conduitIds: collectRacewayOptions({ conduits: dataStore.getConduits(), ductbanks: dataStore.getDuctbanks() }),
   });
+  return { checked, noLoadFlow: reason };
 }
 
 function barHtml(check, name) {
   if (!check) return `<span class="cable-check__bar cable-check__bar--none">${name}: not checked</span>`;
   const digits = check.unit === '%' ? 2 : 1;
   return `<span class="cable-check__bar viz-bar--${check.status}"><span class="cable-check__track" aria-hidden="true"><span class="viz-bar__fill" style="width:${Math.min(100, check.share * 80).toFixed(1)}%"></span><span class="cable-check__limit"></span></span>
-    <span class="cable-check__value">${escapeText(check.name)} ${withUnit(check.value, check.unit, digits)} of ${withUnit(check.limit, check.unit, check.unit === '%' ? undefined : 0)}</span></span>`;
+    <span class="cable-check__value">${escapeText(check.name)} ${withUnit(check.value, check.unit, digits)}, limit ${withUnit(check.limit, check.unit, check.unit === '%' ? undefined : 0)}</span></span>`;
 }
 
 function rowHtml(cable) {
@@ -39,6 +40,8 @@ function rowHtml(cable) {
 }
 
 const rowsOf = body => [...body.querySelectorAll('tr')];
+/** Why the schedule marks the size of a row, or ''. @param {any} row */
+const sizeProblem = row => (row.querySelector('[name="conductor_size"]')?.classList.contains('sizing-violation') ? (row.querySelector('[name="sizing_warning"]')?.value || 'smaller than the sizing rules ask for').split('; selected cable')[0] : '');
 const tagOf = row => key(row.querySelector('[name="tag"]')?.value);
 
 /** The chip stands in the tag cell, which stays in view while the table scrolls. */
@@ -55,13 +58,14 @@ function drawChips(body, checked) {
       chip = document.createElement('span');
       cell.append(chip);
     }
-    const text = [cable.size, cable.lengthFt ? withUnit(cable.lengthFt, 'ft') : '', chipText(cable)].filter(Boolean).join(' · ');
+    const problem = sizeProblem(row);
+    const text = [cable.size, cable.lengthFt ? withUnit(cable.lengthFt, 'ft') : '', chipText(cable), problem.replace(/ \(.*\)$/, '')].filter(Boolean).join(' · ');
     // Compared as written, because in metric the shown text differs.
-    const title = cableInWords(cable);
+    const title = `${cableInWords(cable)}${problem ? ` ${problem}.` : ''}`;
     if (chip.dataset.says === `${text} ${title}`) return;
     chip.dataset.says = `${text} ${title}`;
     chip.textContent = text;
-    chip.className = `cable-chip cable-chip--${cable.status}`;
+    chip.className = `cable-chip cable-chip--${problem && cable.status !== 'fail' ? 'warn' : cable.status}`;
     chip.dataset.unitsText = 'ft';
     chip.title = title;
   });
@@ -94,8 +98,9 @@ export function mountCableChecks() {
       return;
     }
     asked = false;
-    checked = readChecks();
-    const says = describeCableChecks(checked);
+    const read = readChecks();
+    ({ checked } = read);
+    const says = describeCableChecks(checked, rowsOf(body).map(row => ({ tag: row.querySelector('[name="tag"]')?.value || 'A row without a tag', text: sizeProblem(row) })).filter(({ text }) => text), read.noLoadFlow);
     renderAnswer(answerHost, says ? buildAnswer(says) : null);
     draw();
     drawChips(body, checked);
