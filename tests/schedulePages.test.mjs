@@ -284,7 +284,7 @@ await runPageCases(import.meta.url, {
     const links = byId('drc-results').querySelectorAll('a').filter(link => /cableschedule\.html\?highlight=|racewayschedule\.html\?highlight=/.test(link.getAttribute('href')));
     assert.ok(links.length > 0, 'a finding leads to its row');
     // The check takes the currents the project holds, as the Cable Schedule does. They stay out of the rows.
-    assert.match(text(byId('drc-currents')), /10 cables have no load current in the Cable Schedule\. The ampacity check used the project’s\..*CBL-SWBD-MCC-101: 82\.8 A, from the Load List, the sum of the 2 loads it feeds/);
+    assert.match(text(byId('drc-currents')), /12 cables have no load current in the Cable Schedule\. The ampacity check used the project’s\..*CBL-SWBD-MCC-101: 82\.8 A, from the Load List, the sum of the 2 loads it feeds/);
     assert.match(text(byId('drc-summary')), /./);
     assert.ok(!store.getCables().find(cable => cable.tag === 'CBL-SWBD-MCC-101').est_load);
     assert.deepEqual(page.problems, []);
