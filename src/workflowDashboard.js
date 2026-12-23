@@ -139,7 +139,7 @@ function studiesKpi() {
   return {
     label: 'Studies run',
     value: run,
-    helper: `${run} of ${total} studies have a saved result.${needAttention ? ` ${needAttention} need another look, because a result or one of its cases is not current.` : ''}`,
+    helper: `${run} of ${total} studies have a saved result.${needAttention ? ` ${needAttention} need another look.` : ''}`,
     href: '#studies-summary',
     warn: needAttention > 0,
   };

@@ -41,8 +41,8 @@
     font-size: var(--font-size-xs);
     font-weight: 600;
 }
-/* The right edge fades while there is more to see. */
-.table-box.is-wide:not(.is-at-end) {
+/* The right edge fades while there is more to see, but not over the buttons of a row that stay in view there. */
+.table-box.is-wide:not(.is-at-end):not(:has(.sticky-action-col)) {
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), rgba(0, 0, 0, 0.35));
     mask-image: linear-gradient(to right, #000 calc(100% - 2rem), rgba(0, 0, 0, 0.35));
 }

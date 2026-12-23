@@ -143,3 +143,11 @@ it('adds the drops along a path', async () => {
   const unclear = voltagePath([row('F', 'SWBD', 'MCC', 1), row('B', 'MCC', 'M', 2, { topologyStatus: 'ambiguous-parent', topologyWarning: 'Two cables arrive.' })], 'B');
   assert.deepEqual([unclear.legs.length, unclear.problem], [1, 'Two cables arrive.']);
 });
+
+it('links the cables of the drawing only where they are in the Cable Schedule', async () => {
+  const { pathNode, voltagePath } = await import('../src/voltage-drop/pathView.mjs');
+  const { toMarkup } = await import('../src/components/svgKit.mjs');
+  const shown = voltagePath([{ tag: 'BR-1', from: 'MCC', to: 'P-1', dropPct: 2, evaluated: true, voltageV: 480, status: 'pass', limitPct: 3, topologyStatus: 'radial', pathTags: ['BR-1'] }], 'BR-1');
+  assert.match(toMarkup(pathNode(shown, { width: 700 })), /<a href="cableschedule\.html\?highlight=BR-1/);
+  assert.doesNotMatch(toMarkup(pathNode(shown, { width: 700, linked: false })), /cableschedule/);
+});
