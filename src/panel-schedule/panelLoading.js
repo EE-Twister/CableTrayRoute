@@ -7,7 +7,7 @@ import { readSystemVoltage } from "../../analysis/systemVoltage.mjs";
 import { numberOrNull, tidyNumber, withUnit } from "../../analysis/answerModel.mjs";
 import { calculatePhaseSummary, getDetailPhaseLoad, getPhaseLabel, getPhaseLoadKey } from "./phaseLoadModel.js";
 import { getBlockCircuits, getBreakerBlock, getBreakerDetail, getLoadBreakerSpan, getLoadPoleCount } from "./breakerLayoutModel.js";
-import { getPanelIdentifierCandidates } from "./panelModel.js";
+import { getPanelIdentifierCandidates, isOnPanel } from "./panelModel.js";
 import { getPanelCircuitCount, getPanelSystem } from "./phaseModel.js";
 import { loadKva } from "./loadKva.js";
 
@@ -58,7 +58,7 @@ export function wantedCircuit(load, panel) {
 /** Loads on this panel whose Load List source is something else. */
 export function disagreeingLoads(panel, panelId, loads) {
   const names = new Set(getPanelIdentifierCandidates(panel).map(key));
-  return loads.filter(load => load?.panelId === panelId && key(load.source) && !names.has(key(load.source)))
+  return loads.filter(load => isOnPanel(load, panelId) && key(load.source) && !names.has(key(load.source)))
     .map(load => ({ tag: loadName(load), source: String(load.source) }));
 }
 
@@ -73,7 +73,7 @@ function breakerChecks(panel, panelId, loads, volts) {
     seen.add(block.start);
     const slots = getBlockCircuits(panel, block, count);
     const detail = getBreakerDetail(panel, block.start);
-    const load = loads.find(entry => entry?.panelId === panelId && getLoadBreakerSpan(entry, panel, count).some(slot => slots.includes(slot)));
+    const load = loads.find(entry => isOnPanel(entry, panelId) && getLoadBreakerSpan(entry, panel, count).some(slot => slots.includes(slot)));
     const share = load ? loadKva(load).connected : null;
     const perPhase = slots.map(slot => getDetailPhaseLoad(detail, getPhaseLoadKey(getPhaseLabel(panel, slot), getBreakerBlock(panel, slot)))
       ?? (share === null ? null : (share * 1000) / slots.length)).filter(value => value !== null);

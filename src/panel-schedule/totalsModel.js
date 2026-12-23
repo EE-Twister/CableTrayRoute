@@ -16,7 +16,7 @@ export function calculatePanelTotalsFromData(panel, loads) {
     const cKva = kva.connected || 0;
       const cKw = parseFloat(l.kw) || 0;
       const dKva = numberOr(kva.demand, cKva);
-      const dKw = numberOr(l.demandKw, cKw);
+      const dKw = numberOr(kva.demandKw, cKw);
       acc.connectedKva += cKva;
       acc.connectedKw += cKw;
       acc.demandKva += dKva;
@@ -44,7 +44,7 @@ export function calculatePanelTotalsFromData(panel, loads) {
     const cKva = kva.connected || 0;
     const cKw = parseFloat(l.kw) || 0;
     const dKva = numberOr(kva.demand, cKva);
-    const dKw = numberOr(l.demandKw, cKw);
+    const dKw = numberOr(kva.demandKw, cKw);
     acc.connectedKva += cKva;
     acc.connectedKw += cKw;
     acc.demandKva += dKva;

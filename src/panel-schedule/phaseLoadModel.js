@@ -10,6 +10,7 @@ import {
   getLoadBreakerSpan
 } from "./breakerLayoutModel.js";
 import { loadKva } from "./loadKva.js";
+import { isOnPanel } from "./panelModel.js";
 
 export function getPhaseLabel(panel, breaker) {
   const sequence = getPanelPhaseSequence(panel);
@@ -29,17 +30,16 @@ export function getPhasePowerValue(load, system) {
   if (!load) return null;
   const candidates = system === "dc"
     ? [
-        { value: load.demandKw, scale: 1000 },
+        { value: loadKva(load).demandKw, scale: 1000 },
         { value: load.kw, scale: 1000 },
         { value: load.demandKva, scale: 1000 },
         { value: load.kva, scale: 1000 },
         { value: load.watts, scale: 1 }
       ]
     : [
-        // Apparent power. A load with only its kW counts as on the Load List (loadKva.js).
-        { value: load.demandKva, scale: 1000 },
-        { value: load.kva, scale: 1000 },
+        // Apparent power, counted as on the Load List (loadKva.js).
         { value: loadKva(load).demand, scale: 1000 },
+        { value: loadKva(load).connected, scale: 1000 },
         { value: load.va, scale: 1 }
       ];
   let zeroFound = false;
@@ -136,7 +136,7 @@ export function calculatePhaseSummary(panel, panelId, loads, circuitCount) {
   }
 
   loads.forEach(load => {
-    if (load.panelId !== panelId) return;
+    if (!isOnPanel(load, panelId)) return;
     const id = load?.ref || load?.id || load?.tag || `idx-${loads.indexOf(load)}`;
     if (seenLoads.has(id)) return;
     seenLoads.add(id);

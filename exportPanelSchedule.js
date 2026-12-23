@@ -5,8 +5,10 @@ import { preliminaryMotorNotice } from './src/design-synthesis/preliminaryProjec
 import { getPanelCircuitCount, getPanelSystem, parsePositiveInt } from './src/panel-schedule/phaseModel.js';
 import { getBreakerBlock, getLoadBreakerSpan, getLoadPoleCount } from './src/panel-schedule/breakerLayoutModel.js';
 import { getPhaseLabel, getPhaseLoadKey, getDetailPhaseLoad, getPhasePowerValue } from './src/panel-schedule/phaseLoadModel.js';
-import { findPanelByIdentifier } from './src/panel-schedule/panelModel.js';
+import { findPanelByIdentifier, isOnPanel } from './src/panel-schedule/panelModel.js';
 import { calculatePanelTotalsFromData } from './src/panel-schedule/totalsModel.js';
+import { loadKva } from './src/panel-schedule/loadKva.js';
+import { ASSUMED_POWER_FACTOR, loadPower } from './analysis/loadPower.mjs';
 
 function getLoadLabel(load) {
   const tag = load?.ref || load?.id || load?.tag;
@@ -22,34 +24,16 @@ function roundTo(value, digits) {
   return Number(value.toFixed(digits));
 }
 
-function firstNonZeroNumber(values) {
-  let zeroFound = false;
-  for (const value of values) {
-    const parsed = Number.parseFloat(value);
-    if (!Number.isFinite(parsed)) continue;
-    if (parsed === 0) {
-      zeroFound = true;
-      continue;
-    }
-    return parsed;
-  }
-  return zeroFound ? 0 : null;
-}
-
 /**
- * Demand kVA for the "Demand (kVA)" column. Mirrors the panel totals, which
- * use demand kVA and then connected kVA; kW is never relabelled as kVA.
+ * Demand kVA for the "Demand (kVA)" column: the figure that the panel totals and the Load List use. A load with a kW
+ * and no power factor counts with 0.90, and a note under the schedule says so.
  * @param {object} load
  * @returns {number|null}
  */
 export function getDemandKva(load) {
   if (!load) return null;
-  return firstNonZeroNumber([load.demandKva, load.kva]);
-}
-
-function getRecordedKw(load) {
-  if (!load) return null;
-  return firstNonZeroNumber([load.demandKw, load.kw]);
+  const { connected, demand } = loadKva(load);
+  return demand || connected || demand;
 }
 
 /**
@@ -91,10 +75,10 @@ export function exportPanelSchedule(panelId) {
   }
   const panels = dataStore.getPanels();
   const panel = findPanelByIdentifier(panels, panelId) || {};
-  const loads = dataStore.getLoads().filter(l => l.panelId === panelId);
+  const loads = dataStore.getLoads().filter(l => isOnPanel(l, panelId));
 
   const circuitCount = getPanelCircuitCount(panel);
-  const panelLabel = panel.ref || panel.panel_id || panel.tag || panel.id || panelId;
+  const panelLabel = panel.ref || panel.panel_id || panel.tag || panelId || panel.id;
   const systemType = getPanelSystem(panel);
 
   const data = [];
@@ -138,7 +122,7 @@ export function exportPanelSchedule(panelId) {
   }
 
   const rows = [];
-  const kwOnlyNotes = [];
+  const powerFactorNotes = [];
   for (let circuit = 1; circuit <= circuitCount; circuit++) {
     const info = assignments.get(circuit);
     const phase = getPhaseLabel(panel, circuit) || '';
@@ -154,9 +138,9 @@ export function exportPanelSchedule(panelId) {
         description = getLoadLabel(load);
         const demandKva = getDemandKva(load);
         demandVal = demandKva != null ? roundTo(demandKva, 2) : '';
-        const recordedKw = demandKva == null ? getRecordedKw(load) : null;
-        if (recordedKw != null) {
-          kwOnlyNotes.push(`Circuit ${circuit}${description ? ` (${description})` : ''}: the load records ${recordedKw.toFixed(2)} kW but no kVA, so Demand (kVA) is blank; no power factor conversion is assumed. Panel kVA totals likewise do not convert kW.`);
+        const power = loadPower({ ...load, kva: '' });
+        if (power.inputKw > 0 && power.powerFactor === null) {
+          powerFactorNotes.push(`Circuit ${circuit}${description ? ` (${description})` : ''}: no power factor is entered, so its kVA is worked out with ${ASSUMED_POWER_FACTOR.toFixed(2)}.`);
         }
       } else {
         const startRef = parsePositiveInt(load.breaker) || startCircuit || (circuit - position);
@@ -173,8 +157,8 @@ export function exportPanelSchedule(panelId) {
     }
     if (block && circuit === start) poles = String(block.size);
     const customPower = getDetailPhaseLoad(detail, getPhaseLoadKey(phase, block));
-    const loadPower = info ? getPhasePowerValue(info.load, systemType) : null;
-    const phasePower = customPower ?? (loadPower == null ? '' : loadPower / info.spanLength);
+    const servedPower = info ? getPhasePowerValue(info.load, systemType) : null;
+    const phasePower = customPower ?? (servedPower == null ? '' : roundTo(servedPower / info.spanLength, 2));
     rows.push({
       rating: circuit === start ? (detail.rating ?? '') : '',
       deviceType: circuit === start && (block || info) ? (detail.deviceType || panel.branchDeviceType || 'breaker') : '',
@@ -219,10 +203,10 @@ export function exportPanelSchedule(panelId) {
   data.push([]);
   data.push(['Connected Load (kVA)', roundTo(totals.connectedKva, 2), '', '', '', '', 'Demand Load (kVA)', roundTo(totals.demandKva, 2)]);
   data.push(['Connected Load (kW)', roundTo(totals.connectedKw, 2), '', '', '', '', 'Demand Load (kW)', roundTo(totals.demandKw, 2)]);
-  if (kwOnlyNotes.length) {
+  if (powerFactorNotes.length) {
     data.push([]);
     data.push(['Notes']);
-    kwOnlyNotes.forEach(note => data.push([note]));
+    powerFactorNotes.forEach(note => data.push([note]));
   }
 
   try {
