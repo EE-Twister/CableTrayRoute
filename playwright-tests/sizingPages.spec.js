@@ -32,7 +32,7 @@ test.describe('at 500 px', () => {
 test('the drawing of a duct bank shows the whole bank', async ({ page }) => {
   await open(page, 'ductbankroute.html');
   await page.locator('#loadDuctbankExample').click();
-  await expect(page.locator('#ductbank-answer .answer__headline')).toContainText('All 30 cables are within their limits');
+  await expect(page.locator('#ductbank-answer .answer__headline')).toContainText('the tightest cable is CBL29');
   const hidden = () => page.evaluate(() => {
     const [frame, drawing] = ['gridWrapper', 'grid'].map(id => document.getElementById(id).getBoundingClientRect());
     return Math.max(drawing.right - frame.right, drawing.bottom - frame.bottom);

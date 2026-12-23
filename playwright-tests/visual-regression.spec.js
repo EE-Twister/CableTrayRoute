@@ -53,7 +53,7 @@ test.describe('critical desktop visual contracts', () => {
   });
 
   test('ductbank route engineering workspace', async ({ page }) => {
-    await openStablePage(page, 'ductbankroute.html?e2e=1&e2e_reset=1', '#gridWrapper');
+    await openStablePage(page, 'ductbankroute.html?e2e=1&e2e_reset=1', '#loadDuctbankExample');
     await page.locator('#loadDuctbankExample').click();
     await expect(page.locator('#conduitTable tbody tr')).not.toHaveCount(0);
     await settleVisualState(page);

@@ -4184,7 +4184,7 @@ async function loadCompleteDuctbankExample(){
  await loadSampleCables({silent:true});
  validateDuctbankInputs({scrollToWarnings:false});
  saveDuctbankSession();
- showToast('Example loaded. CBL29 is over its limit on purpose.');
+ showToast('Example loaded. Press Thermal: one cable is over its limit on purpose.');
 }
 
 document.getElementById('addConduit').addEventListener('click',openConduitEntryModal);
