@@ -33,7 +33,7 @@ const cases = {
     assert.equal(text(document.querySelector('.answer__headline')), 'The 7 cables that were checked are within the limit. The highest drop is 1.71%, limit 3%.');
     assert.match(text(document.querySelector('.answer .viz-badge')), /Partly checked$/);
     assert.match(text(byId('summary')), /7 of 14 cables were checked\. 7 were not\./);
-    assert.match(text(byId('summary')), /Limit for one cable: 3% ↳ From the design basis/, 'the sample has one');
+    assert.match(text(byId('summary')), /Limit for one cable: 3% From the design basis/, 'the sample has one');
     // A path was never checked as a whole, which used to read 0.00%.
     assert.doesNotMatch(text(byId('summary')), /0\.00 ?%/);
     assert.match(text(byId('summary')), /Highest drop from the source to the end Not checked/);

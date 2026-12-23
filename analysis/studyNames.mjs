@@ -51,6 +51,9 @@ export const STUDY_LABELS = /** @type {Record<string, string>} */ (Object.freeze
   voltageFlicker: 'Voltage Flicker',
   voltageStability: 'Voltage Stability',
   windLoad: 'Wind Load',
+  seismicBracing: 'Seismic Bracing',
+  supportSpan: 'Support Span',
+  structuralCombinations: 'Load Combinations',
 }));
 
 /** @param {string} studyKey */

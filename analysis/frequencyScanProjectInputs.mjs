@@ -1,5 +1,6 @@
 import { buildLoadFlowModel, busesFromSupply } from './loadFlowModel.js';
 import { fingerprintStudySource } from './studyResultReadiness.mjs';
+import { resolveSystemFrequencyHz } from './systemFrequency.mjs';
 import { cableLengthFt, drawnSymbolLengthFt } from '../utils/cableLength.mjs';
 
 function finite(...values) {
@@ -105,7 +106,7 @@ export function buildFrequencyScanProjectInputs(oneLine = {}, studies = {}, cabl
 
   return {
     inputs: {
-      baseFreqHz: 60,
+      baseFreqHz: resolveSystemFrequencyHz(components, options),
       systemKv,
       scMva,
       xrRatio,

@@ -1,9 +1,14 @@
 import { showAlertModal } from '../components/modal.js';
 import { recalculateOnInput } from '../components/resultFreshness.js';
-import { calcBraceForces, calcSeismicDesignCategory, maxBraceSpacing } from '../../analysis/seismicBracing.mjs';
-import { getTrays, getCables } from '../../dataStore.mjs';
-import { estimateTraySelfWeight, missingWeightMessage, trayCableLoad } from '../../analysis/supportSpan.mjs';
-import { cablesAssignedToTray } from '../../analysis/trayFill.mjs';
+import { calcBraceForces, calcComponentForceFactor, calcSeismicDesignCategory, maxBraceSpacing } from '../../analysis/seismicBracing.mjs';
+import { getTrays, getCables, getStudies } from '../../dataStore.mjs';
+import { missingWeightMessage } from '../../analysis/supportSpan.mjs';
+import { projectTrayLoads, trayCountSentence } from '../../analysis/projectTrayLoads.mjs';
+import { describeSeismicBracing } from '../../analysis/structuralAnswers.mjs';
+import { mountSiteDataStrip } from '../components/siteDataStrip.js';
+import { answerBoxHtml } from '../components/structuralAnswerBox.mjs';
+import { createStructuralSaver } from '../structuralSave.mjs';
+import { siteFieldsFor } from '../siteFieldMap.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -27,10 +32,19 @@ document.addEventListener('DOMContentLoaded', () => {
   const scheduleSection    = document.getElementById('scheduleSection');
   const scheduleResultsDiv = document.getElementById('scheduleResults');
 
-  // Mode toggle
+  const site = mountSiteDataStrip({
+    before: document.getElementById('site-strip-place'),
+    fields: siteFieldsFor('seismicBracing.html'),
+    extra: ['siteClass'],
+  });
+  const saver = createStructuralSaver('seismicBracing');
+
+  // Mode toggle. Each mode has its own button, and the typed weight is for a single tray only.
   function updateMode() {
     const isSingle = singleModeRadio.checked;
     scheduleSection.hidden = isSingle;
+    calcBtn.hidden = !isSingle;
+    wpPerFtInput.closest('.field-row').hidden = !isSingle;
     resultsDiv.innerHTML = '';
     scheduleResultsDiv.innerHTML = '';
   }
@@ -68,7 +82,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---- Single-tray mode ----
 
-  function calculate(fail = showAlertModal) {
+  function calculate(fail = showAlertModal, { save = 'later' } = {}) {
     const sds = parseFloat(sdsInput.value);
     const sd1 = parseFloat(sd1Input.value);
     const rc  = riskCatSel.value;
@@ -110,13 +124,31 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    renderSingleResult(result, { sds, sd1, rc, z, h, wp });
+    const inputs = { mode: 'single', sds, sd1, riskCategory: rc, ip, z, h, wp };
+    const saved = { mode: 'single', inputs, ...result };
+    renderSingleResult(saved, inputs);
+    saver[save](saved, inputs);
   }
-  calcBtn.addEventListener('click', () => calculate());
+  calcBtn.addEventListener('click', () => calculate(showAlertModal, { save: 'now' }));
   recalculateOnInput({ regions: ['results'], run: ['calcBtn'], recalculate: calculate });
 
+  /** The equation, its limits and which of them governs. */
+  function forceWorking(params) {
+    const { sds, ip, z, h } = params;
+    const { fpMin, fpMax, heightFactor } = calcComponentForceFactor({ sds, z, h, ip });
+    const equation = (0.4 * sds) / (2.5 / ip) * (1 + (2 * z) / h);
+    const governs = equation < fpMin ? 'The minimum governs.' : equation > fpMax ? 'The maximum governs.' : 'The equation governs.';
+    return `Fp = (0.4 × ap × SDS × Wp) / (Rp / Ip) × (1 + 2z/h)
+   = (0.4 × 1.0 × ${sds.toFixed(3)} × Wp) / (2.5 / ${ip}) × (1 + 2×${z}/${h}), height factor ${heightFactor}
+   = ${(equation * 100).toFixed(3)}% × Wp
+Minimum 0.3 × SDS × Ip × Wp = ${(fpMin * 100).toFixed(3)}% × Wp
+Maximum 1.6 × SDS × Ip × Wp = ${(fpMax * 100).toFixed(3)}% × Wp
+${governs}`;
+  }
+
   function renderSingleResult(r, params) {
-    const sdcBadgeClass = r.bracingRequired ? 'result-fail' : 'result-ok';
+    // Bracing is work to do, not a check that failed.
+    const sdcBadgeClass = r.bracingRequired ? 'result-na' : 'result-ok';
     const bracingLabel  = r.bracingRequired ? 'Required' : 'Not Required';
 
     const lateralRow = r.bracingRequired
@@ -131,6 +163,7 @@ document.addEventListener('DOMContentLoaded', () => {
       : '';
 
     resultsDiv.innerHTML = `
+      ${answerBoxHtml(describeSeismicBracing(r))}
       <div class="result-card ${sdcBadgeClass}" role="status" aria-live="polite">
         <h2>Result — SDC ${esc(r.sdc)}</h2>
         <table class="result-table" aria-label="Seismic bracing results">
@@ -153,10 +186,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <details class="method-note">
           <summary>How this was calculated</summary>
           <p>Per the implemented ASCE 7-16 §13.3.1 method, the design seismic force is:</p>
-          <pre>Fp = (0.4 × ap × SDS × Wp) / (Rp / Ip) × (1 + 2z/h)
-   = (0.4 × 1.0 × ${params.sds.toFixed(3)} × Wp) / (2.5 / ${params.ip ?? 1.0}) × (1 + 2×${params.z}/${params.h})
-   = ${(r.fpFactor * 100).toFixed(3)}% × Wp lbs</pre>
-          <p>Subject to: Fp_min = 0.3 × SDS × Ip × Wp, Fp_max = 1.6 × SDS × Ip × Wp</p>
+          <pre>${esc(forceWorking(params))}</pre>
           <p>Lateral force = Fp × Wp = ${r.lateralForce.toFixed(2)} lbs/ft</p>
           <p>Longitudinal force = Fp × Wp = ${r.longitudinalForce.toFixed(2)} lbs/ft (ASCE 7 §13.3.1 applies the full Fp in each horizontal direction)</p>
           <p>These are forces per foot. Multiply by the length of tray each brace restrains to get the brace load:
@@ -169,9 +199,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---- Schedule mode ----
 
-  function evaluateSchedule(fail = showAlertModal) {
-    const trays  = getTrays();
-    const cables = getCables();
+  function evaluateSchedule(fail = showAlertModal, { save = 'later' } = {}) {
+    const trays = projectTrayLoads(getTrays(), getCables());
 
     if (!trays.length) {
       fail('No trays found in the Raceway Schedule. Please add trays first.');
@@ -194,9 +223,8 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const rows = trays.map(tray => {
-      const load = trayCableLoad(cablesAssignedToTray(tray, cables));
-      const wp = load.loadPerFt + estimateTraySelfWeight(tray);
+    const rows = trays.map(({ tray, load, trayWeight_lbs_ft, cableWeight_lbs_ft }) => {
+      const wp = cableWeight_lbs_ft + trayWeight_lbs_ft;
       let result;
       try {
         result = calcBraceForces({ sds, sd1, riskCategory: rc, wp, z, h, ip });
@@ -207,8 +235,23 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     renderScheduleResults(rows);
+    const done = rows.filter(row => row.result);
+    if (!done.length) return;
+    const inputs = { mode: 'schedule', sds, sd1, riskCategory: rc, ip, z, h };
+    const { sdc, bracingRequired, maxLateralSpacing, maxLongSpacing } = done[0].result;
+    const saved = {
+      mode: 'schedule', inputs, sdc, bracingRequired, maxLateralSpacing, maxLongSpacing,
+      trays: done.map(({ tray, wp, load, result }) => ({
+        tray_id: `${tray.tray_id ?? tray.id ?? '?'}`, weight_lbs_ft: Number(wp.toFixed(2)), cableCount: load.cableCount, weightMissing: load.missing.length > 0,
+        lateralForce: result.lateralForce, longitudinalForce: result.longitudinalForce, verticalForce: result.verticalForce,
+      })),
+    };
+    scheduleResultsDiv.insertAdjacentHTML('afterbegin', answerBoxHtml(describeSeismicBracing(saved)));
+    const empty = trayCountSentence(trays);
+    if (empty) scheduleResultsDiv.insertAdjacentHTML('beforeend', `<p class="alert warning">${esc(empty)}</p>`);
+    saver[save](saved, inputs);
   }
-  loadScheduleBtn.addEventListener('click', () => evaluateSchedule());
+  loadScheduleBtn.addEventListener('click', () => evaluateSchedule(showAlertModal, { save: 'now' }));
   recalculateOnInput({ regions: ['scheduleResults'], run: ['loadScheduleBtn'], recalculate: evaluateSchedule });
 
   function renderScheduleResults(rows) {
@@ -226,7 +269,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <td>—</td><td>—</td><td>—</td><td>—</td>
         </tr>`;
       }
-      const rowClass = result.bracingRequired ? 'result-fail' : 'result-ok';
+      const rowClass = result.bracingRequired ? 'result-na' : 'result-ok';
       // Forces are proportional to weight, so a missing cable weight makes them too low.
       const incomplete = load.missing.length > 0;
       const force = value => (!result.bracingRequired ? '—' : `${incomplete ? 'over ' : ''}${value.toFixed(2)}`);
@@ -262,6 +305,26 @@ document.addEventListener('DOMContentLoaded', () => {
       an estimated ladder tray self-weight (add solid bottoms and covers yourself). Cable weights are the entered weights,
       or published 600 V copper cable weights by conductor count and size.</p>
       ${missingWeights.length ? `<h3>Cable weights to enter</h3><ul>${missingWeights.join('')}</ul>` : ''}`;
+  }
+
+  // ---- The saved result ----
+  const stored = getStudies().seismicBracing;
+  if (stored?.inputs?.sds !== undefined) {
+    const { sds, sd1, riskCategory, ip, z, h, wp } = stored.inputs;
+    sdsInput.value = sds;
+    sd1Input.value = sd1;
+    riskCatSel.value = riskCategory;
+    ipSel.value = Number(ip).toFixed(1);
+    trayHeightInput.value = z;
+    buildingHeightInput.value = h;
+    if (wp !== undefined) wpPerFtInput.value = wp;
+    site.restored();
+    scheduleModeRadio.checked = stored.mode === 'schedule';
+    singleModeRadio.checked = stored.mode !== 'schedule';
+    updateMode();
+    updateSdcPreview();
+    if (stored.mode !== 'schedule') renderSingleResult(stored, stored.inputs);
+    else scheduleResultsDiv.innerHTML = `${answerBoxHtml(describeSeismicBracing(stored))}<p class="field-hint">This is the saved answer. Press Evaluate Trays from Schedule for the full table.</p>`;
   }
 
   function esc(s) {

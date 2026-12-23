@@ -1,0 +1,191 @@
+// @ts-check
+/**
+ * What the saved results of the structural pages say, for the page, the Dashboard and the report: a headline, each
+ * value against its limit, the worst item, how much was checked, what it means and what to do next.
+ *
+ * Plain objects in the shape of AnswerInput (analysis/answerModel.mjs), so analysis/answers/structural.mjs can register
+ * them as they are.
+ *
+ * @typedef {{ label: string, value: number | null, unit?: string, digits?: number, max?: number | null, limitName?: string, item?: string, status?: string, note?: string }} Measure
+ * @typedef {{ headline: string, status?: 'pass' | 'warn' | 'fail' | 'info' | 'na', label?: string, measures?: Measure[],
+ *   worst?: { item: string, text?: string } | null, coverage?: { done: number, total: number, unit?: string, missed?: Array<{ label: string, reason?: string }> } | null,
+ *   meaning?: string, next?: Array<{ label: string, href?: string }>, notes?: string[] }} StructuralAnswer
+ */
+
+/** @param {number | null | undefined} value @param {number} [digits] */
+const n = (value, digits = 1) => (Number.isFinite(value) ? Number(Number(value).toFixed(digits)).toLocaleString('en-US') : '–');
+/** @param {number} count @param {string} one @param {string} many */
+const count = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+/** @param {any[]} rows */
+const missedWeights = rows => rows.filter(row => row.weightMissing).map(row => ({ label: row.tray_id, reason: 'A cable weight is missing.' }));
+
+const LOAD_LEVEL = 'It is strength level: use all of it in strength design (LRFD) and 0.6 of it in allowable stress design (ASD).';
+
+/** @param {any} result @returns {StructuralAnswer | null} */
+export function describeWindLoad(result) {
+  if (!result?.inputs) return null;
+  const { V, exposure, z_ft, spanLength_ft } = result.inputs;
+  const where = `Wind of ${n(V)} mph, exposure ${exposure}, ${n(z_ft)} ft above grade.`;
+  const next = [{ label: 'Combine it with weight and earthquake', href: 'structuralcombinations.html' }];
+  if (result.mode === 'schedule') {
+    const rows = result.trays || [];
+    const worst = [...rows].sort((a, b) => b.windForce_per_ft - a.windForce_per_ft)[0];
+    if (!worst) return null;
+    return {
+      status: 'info', headline: `The most wind is ${n(worst.windForce_per_ft)} lb/ft, on ${worst.tray_id}.`,
+      measures: rows.map((/** @type {any} */ row) => ({ label: row.tray_id, value: row.windForce_per_ft, unit: 'lb/ft', digits: 1 })),
+      worst: { item: worst.tray_id, text: `${n(worst.windForce_per_ft * spanLength_ft, 0)} lb sideways on each ${n(spanLength_ft)} ft span.` },
+      coverage: { done: rows.length, total: result.trayCount ?? rows.length, unit: 'trays' }, meaning: `${where} ${LOAD_LEVEL}`, next,
+    };
+  }
+  return {
+    status: 'info', headline: `The wind pushes ${n(result.windForce_lbs, 0)} lb sideways on each ${n(spanLength_ft)} ft span (${n(result.windForce_per_ft)} lb/ft).`,
+    measures: [{ label: 'Sideways load', value: result.windForce_per_ft, unit: 'lb/ft', digits: 1 }],
+    meaning: `${where} ${LOAD_LEVEL} The supports must take it: this page has no limit for it.`, next,
+  };
+}
+
+/** @param {any} result @returns {StructuralAnswer | null} */
+export function describeSeismicBracing(result) {
+  if (!result?.inputs) return null;
+  const next = [{ label: 'Combine it with weight and wind', href: 'structuralcombinations.html' }];
+  const category = `Seismic Design Category ${result.sdc}`;
+  if (!result.bracingRequired) {
+    return { status: 'info', headline: `No seismic bracing is required in ${category}.`, meaning: 'ASCE 7 exempts cable tray in categories A and B. Check with the authority that approves the project.', next };
+  }
+  const perBrace = (/** @type {any} */ row) => `Lateral: ${n(row.lateralForce * result.maxLateralSpacing, 0)} lb each, every ${result.maxLateralSpacing} ft. Longitudinal: ${n(row.longitudinalForce * result.maxLongSpacing, 0)} lb each, every ${result.maxLongSpacing} ft.`;
+  const rule = `Force from the ASCE 7-16 equation, ${category}. The spacing is NEMA VE 2 guidance.`;
+  if (result.mode === 'schedule') {
+    const rows = result.trays || [];
+    const worst = [...rows].sort((a, b) => b.lateralForce - a.lateralForce)[0];
+    if (!worst) return null;
+    const missed = missedWeights(rows);
+    return {
+      status: 'info', label: 'Bracing required', headline: `Brace every tray. The heaviest, ${worst.tray_id}, needs braces for ${n(worst.lateralForce * result.maxLateralSpacing, 0)} lb sideways.`,
+      measures: rows.map((/** @type {any} */ row) => ({ label: row.tray_id, value: row.lateralForce, unit: 'lb/ft', digits: 2, note: row.weightMissing ? 'Too low: a cable weight is missing.' : '' })),
+      worst: { item: worst.tray_id, text: perBrace(worst) }, coverage: { done: rows.length - missed.length, total: rows.length, unit: 'trays', missed }, meaning: rule, next,
+    };
+  }
+  return {
+    status: 'info', label: 'Bracing required', headline: perBrace(result),
+    measures: [{ label: 'Sideways load', value: result.lateralForce, unit: 'lb/ft', digits: 2 }, { label: 'Vertical load, up or down', value: result.verticalForce, unit: 'lb/ft', digits: 2 }],
+    meaning: rule, next,
+  };
+}
+
+/** @param {any} result @returns {StructuralAnswer | null} */
+export function describeSupportSpan(result) {
+  if (!result?.inputs) return null;
+  const { loadClass, plannedSpan_ft: planned } = result.inputs;
+  const meaning = `The class ${loadClass} rating is cable load only. Add the tray's own weight, wind and earthquake when you size the supports.`;
+  const next = [{ label: 'Check the supports with every load', href: 'structuralcombinations.html' }];
+  if (result.mode === 'schedule') {
+    const rows = result.trays || [];
+    const checked = rows.filter((/** @type {any} */ row) => Number.isFinite(row.maxSpan));
+    const missed = rows.filter((/** @type {any} */ row) => !Number.isFinite(row.maxSpan)).map((/** @type {any} */ row) => ({ label: row.tray_id, reason: row.reason }));
+    const worst = [...checked].sort((a, b) => a.maxSpan - b.maxSpan || b.utilizationRatio - a.utilizationRatio)[0];
+    const coverage = { done: checked.length, total: rows.length, unit: 'trays', missed };
+    if (!worst) return { status: 'na', headline: 'No tray could be checked.', coverage, meaning, next };
+    const tooFar = planned ? checked.filter((/** @type {any} */ row) => planned > row.maxSpan) : [];
+    const overloaded = checked.filter((/** @type {any} */ row) => row.utilizationRatio > 1);
+    const fails = planned ? tooFar.length : overloaded.length;
+    return {
+      status: fails ? 'fail' : 'pass',
+      headline: fails
+        ? planned ? `${count(tooFar.length, 'tray needs', 'trays need')} supports closer than the ${n(planned)} ft you plan.` : `${count(overloaded.length, 'tray carries', 'trays carry')} more than a class ${loadClass} tray is rated for.`
+        : planned ? `Supports every ${n(planned)} ft hold every tray that was checked.` : `Every tray that was checked is within the class ${loadClass} rating.`,
+      measures: checked.map((/** @type {any} */ row) => ({ label: row.tray_id, value: row.utilizationRatio * 100, unit: '%', digits: 1, max: 100, limitName: 'rating', note: `Longest span ${n(row.maxSpan, 2)} ft` })),
+      worst: { item: worst.tray_id, text: `Longest span ${n(worst.maxSpan, 2)} ft, at ${n(worst.utilizationRatio * 100)}% of the rating.` },
+      coverage, meaning: `Every tray was checked as class ${loadClass}, because the Raceway Schedule has no class. ${meaning}`, next,
+    };
+  }
+  const load = { label: 'Cable load against the rating', value: result.utilizationRatio * 100, unit: '%', digits: 1, max: 100, limitName: 'rating' };
+  if (planned) {
+    const fits = planned <= result.maxSpan;
+    return {
+      status: fits ? 'pass' : 'fail', headline: fits ? `Supports every ${n(planned)} ft are close enough. The longest allowed span is ${n(result.maxSpan, 2)} ft.` : `Supports every ${n(planned)} ft are too far apart. The longest allowed span is ${n(result.maxSpan, 2)} ft.`,
+      measures: [{ label: 'Planned span', value: planned, unit: 'ft', max: result.maxSpan, limitName: 'longest' }, load], meaning, next,
+    };
+  }
+  const over = result.utilizationRatio > 1;
+  return {
+    status: over ? 'fail' : 'pass',
+    headline: over ? `This load is more than class ${loadClass} is rated for. Supports would have to be ${n(result.maxSpan, 2)} ft apart or less.` : `Supports can be up to ${n(result.maxSpan, 2)} ft apart.`,
+    measures: [load], meaning, next,
+  };
+}
+
+/** @param {any} result one tray @param {number} span */
+function loadsInWords(result, span) {
+  const { governingVertical: down, governingLateral: side } = result;
+  return `${n(down.demand_lbs_ft, 2)} lb/ft down in ${down.id} and ${n(side.demand_lbs_ft, 2)} lb/ft sideways in ${side.id}. On ${n(span)} ft spans that is ${n(down.demand_lbs_ft * span, 0)} lb down and ${n(side.demand_lbs_ft * span, 0)} lb sideways on each support.`;
+}
+
+/** Whether what governs is gravity, wind, an earthquake or snow. @param {string} label */
+export function governingLoadName(label = '') {
+  if (/seismic/i.test(label)) return 'the earthquake';
+  if (/wind/i.test(label)) return 'the wind';
+  if (/snow/i.test(label)) return 'the snow';
+  return 'the weight';
+}
+
+/** @param {any} result @returns {StructuralAnswer | null} */
+export function describeStructuralCombinations(result) {
+  if (!result?.inputs) return null;
+  const span = result.inputs.spanLength_ft;
+  const method = result.designMethod === 'ASD' ? 'allowable stress design (ASD)' : 'strength design (LRFD)';
+  const editions = `Every ASCE 7-22 combination for ${method}, with the earthquake force of ASCE 7-16.`;
+  if (result.mode === 'schedule') {
+    const rows = result.trays || [];
+    if (!rows.length) return null;
+    const missed = missedWeights(rows);
+    const coverage = { done: rows.length - missed.length, total: rows.length, unit: 'trays', missed };
+    const limited = rows.filter((/** @type {any} */ row) => Number.isFinite(row.utilization));
+    if (!limited.length) {
+      const worst = [...rows].sort((a, b) => b.resultant_lbs_ft - a.resultant_lbs_ft)[0];
+      return {
+        status: 'info', headline: `The largest load is ${n(worst.resultant_lbs_ft, 2)} lb/ft on ${worst.tray_id}. No capacity was entered, so nothing was checked.`,
+        measures: rows.map((/** @type {any} */ row) => ({ label: row.tray_id, value: row.resultant_lbs_ft, unit: 'lb/ft', digits: 2, note: row.governingResultant })),
+        worst: { item: worst.tray_id, text: `${governingLoadName(worst.governingLabel)} governs, in ${worst.governingResultant}.` }, coverage, meaning: editions, next: [],
+      };
+    }
+    const worst = [...limited].sort((a, b) => b.utilization - a.utilization)[0];
+    const over = limited.filter((/** @type {any} */ row) => row.utilization > 1);
+    return {
+      status: over.length ? 'fail' : 'pass',
+      headline: over.length ? `${count(over.length, 'tray loads', 'trays load')} the supports beyond their capacity.` : `The supports hold every tray that was checked. The worst is at ${n(worst.utilization * 100)}%.`,
+      measures: rows.map((/** @type {any} */ row) => ({ label: row.tray_id, value: Number.isFinite(row.utilization) ? row.utilization * 100 : null, unit: '%', digits: 1, max: 100, limitName: 'capacity' })),
+      worst: { item: worst.tray_id, text: `${n(worst.utilization * 100)}% ${worst.utilizationSide}, in ${worst.utilizationCombination}.` }, coverage, meaning: editions, next: [{ label: 'Shorten the spans', href: 'supportspan.html' }],
+    };
+  }
+  const { capacityCheck: check, governingVertical: down, governingLateral: side } = result;
+  const words = loadsInWords(result, span);
+  if (check.verticalUtilization === null && check.lateralUtilization === null) {
+    return {
+      status: 'info', headline: `Design the supports for ${n(down.demand_lbs_ft, 2)} lb/ft down and ${n(side.demand_lbs_ft, 2)} lb/ft sideways.`,
+      measures: [{ label: 'Down', value: down.demand_lbs_ft, unit: 'lb/ft', digits: 2, note: down.id }, { label: 'Sideways', value: side.demand_lbs_ft, unit: 'lb/ft', digits: 2, note: side.id }],
+      meaning: `${words} No capacity was entered, so nothing was checked. ${editions}`, next: [],
+    };
+  }
+  const measures = [
+    { label: 'Down', value: down.demand_lbs_ft, unit: 'lb/ft', digits: 2, max: result.inputs.verticalCapacity_lbs_ft ?? null, limitName: 'capacity', note: down.id },
+    { label: 'Sideways', value: side.demand_lbs_ft, unit: 'lb/ft', digits: 2, max: result.inputs.lateralCapacity_lbs_ft ?? null, limitName: 'capacity', note: side.id },
+  ];
+  const sides = [
+    { name: 'down', use: check.verticalUtilization, ok: check.verticalAdequate, row: down },
+    { name: 'sideways', use: check.lateralUtilization, ok: check.lateralAdequate, row: side },
+  ];
+  const known = sides.filter(item => item.use !== null);
+  const worst = known.reduce((best, item) => (item.use > best.use ? item : best));
+  const open = sides.filter(item => item.use === null).map(item => item.name);
+  const failed = known.filter(item => !item.ok);
+  return {
+    status: failed.length ? 'fail' : open.length ? 'warn' : 'pass', ...(open.length && !failed.length ? { label: 'Partly checked' } : {}),
+    headline: failed.length
+      ? `The support is overloaded ${failed.map(item => item.name).join(' and ')}: ${n(worst.use * 100)}% of its capacity, in ${worst.row.id}.`
+      : `The support holds${open.length ? ` ${known.map(item => item.name).join(' and ')}` : ''}, at ${n(worst.use * 100)}% of its capacity ${worst.name}.${open.length ? ` The capacity ${open.join(' and ')} was not entered.` : ''}`,
+    measures, worst: { item: worst.row.id, text: `${governingLoadName(worst.row.label)} governs ${worst.name}.` },
+    meaning: `${words} Down and sideways are checked one at a time: ask the maker how the two add up. ${editions}`,
+    next: failed.length ? [{ label: 'Shorten the span', href: 'supportspan.html' }] : [],
+  };
+}

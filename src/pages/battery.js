@@ -1,7 +1,7 @@
 import { showModal } from '../components/modal.js';
 import { runBatterySizingAnalysis, runtimeCurve } from '../../analysis/batterySizing.mjs';
 import { buildBatteryRackLayoutModel } from '../../analysis/batteryRackLayout.mjs';
-import { getStudies, getStudyAssessments, getLoads, getDesignBasis, getProjectMeta, captureStudyRunContext } from '../../dataStore.mjs';
+import { getStudies, getStudyAssessments, getLoads, getDesignBasis, getSiteProjectMeta, captureStudyRunContext } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import {
@@ -82,7 +82,7 @@ document.addEventListener('DOMContentLoaded', () => {
       studies: getStudies(),
       studyAssessments: getStudyAssessments(),
       designBasis: getDesignBasis(),
-      projectMeta: getProjectMeta(),
+      projectMeta: getSiteProjectMeta(),
     });
   }
 

@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="ASCE 7-22 combined seismic and wind load combinations for cable tray supports. Evaluate LRFD and ASD demand against support capacity per ASCE 7-22 §2.3 and §2.4." />
-  <title>Structural Load Combinations — CableTrayRoute</title>
+  <meta name="description" content="Load combinations for cable tray supports: dead load, snow, wind and seismic, strength (LRFD) or allowable stress (ASD) design per ASCE 7-22, checked against the support capacity." />
+  <title>Load Combinations — CableTrayRoute</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/favicon.svg">
   <!-- Open Graph / Social sharing -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Structural Load Combinations — CableTrayRoute">
-  <meta property="og:description" content="Combine seismic and wind loads per ASCE 7-22 §2.3 for cable tray support design.">
+  <meta property="og:title" content="Load Combinations — CableTrayRoute">
+  <meta property="og:description" content="Combine weight, snow, wind and seismic loads on cable tray supports per ASCE 7-22 and see which one governs.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
   <meta property="og:url" content="structuralcombinations.html">
@@ -22,7 +22,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/structuralcombinations.js" defer></script>
 </head>
-<body class="structuralcombinations-page" data-report-title="Structural Load Combinations">
+<body class="structuralcombinations-page" data-report-title="Load Combinations">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -87,54 +87,78 @@
         <ol class="breadcrumb-trail">
           <li><a href="index.html">Home</a></li>
           <li>Workflow</li>
-          <li aria-current="page">Structural Load Combinations</li>
+          <li aria-current="page">Load Combinations</li>
         </ol>
       </nav>
 
       <header class="page-header">
-        <h1>Structural Load Combinations</h1>
-        <p class="page-subtitle">Combine seismic and wind loads on tray supports, LRFD and ASD, per ASCE 7-22 §2.3 and §2.4.</p>
+        <h1>Load Combinations</h1>
+        <p class="page-subtitle">Combine weight, snow, wind and earthquake on tray supports, and check them against the support capacity.</p>
       </header>
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
-        <p>This tool combines seismic and wind load effects per <strong>ASCE 7-22</strong>
-        to determine the governing structural demand on cable tray supports.
-        It wraps the individual
-        <a href="seismicBracing.html">Seismic Bracing</a> and
-        <a href="windload.html">Wind Load</a> calculators.</p>
+        <p>This page combines the loads on cable tray supports per <strong>ASCE 7-22</strong> and names the
+        combination that governs. It replaces Structural Load Combinations, Seismic + Wind and
+        LRFD Load Combinations, which used the same list.</p>
 
-        <p><strong>Dead load D</strong> = tray self-weight + cable load (lbs/ft)</p>
-        <p><strong>Wind lateral W</strong> per ASCE 7-22 Chapter 27/30 using velocity
-        pressure q<sub>z</sub> = 0.00256 × K<sub>z</sub> × K<sub>zt</sub> × K<sub>e</sub> × V²
-        and force coefficient C<sub>f</sub> (1.3 empty / 1.6 partial / 2.0 full).</p>
-        <p><strong>Seismic lateral E<sub>h</sub></strong> with the ASCE 7-16 §13.3.1 equation
-        (the revised ASCE 7-22 equation is not implemented):
-        F<sub>p</sub> = (0.4·a<sub>p</sub>·S<sub>DS</sub>·W<sub>p</sub>) / (R<sub>p</sub>/I<sub>p</sub>)
-        × (1 + 2z/h).</p>
-        <p><strong>Vertical seismic effect E<sub>v</sub></strong> per ASCE 7-22 §12.4.2.2:
-        E<sub>v</sub> = 0.2·S<sub>DS</sub>·D.</p>
+        <p><strong>D</strong> = tray + cable weight. <strong>S</strong> = snow on the tray.
+        <strong>W</strong> = wind, with q<sub>z</sub> = 0.00256 × K<sub>z</sub> × K<sub>zt</sub> × K<sub>e</sub> × V²
+        and the same force coefficient C<sub>f</sub> as <a href="windload.html">Wind Load</a>.
+        <strong>Eh</strong> = earthquake sideways and <strong>Ev</strong> = 0.2 × S<sub>DS</sub> × weight, up or down.
+        Live, roof live and rain loads are zero for a cable tray.</p>
 
-        <p><strong>LRFD combinations</strong> per §2.3.1 (gravity) and §2.3.6 (seismic):</p>
+        <p class="alert warning"><strong>Edition notice:</strong> The sideways earthquake force uses the
+        ASCE 7-16 §13.3.1 equation, F<sub>p</sub> = (0.4·a<sub>p</sub>·S<sub>DS</sub>·W<sub>p</sub>) / (R<sub>p</sub>/I<sub>p</sub>)
+        × (1 + 2z/h). The revised ASCE 7-22 seismic equation is not implemented, so do not treat this as an
+        ASCE 7-22 seismic design.</p>
+
+        <p><strong>Strength design (LRFD)</strong> per §2.3.1 and §2.3.6:</p>
         <ul>
           <li>LC-D1: 1.4D</li>
-          <li>LC-D2: 1.2D</li>
+          <li>LC-D2: 1.2D + 0.3S</li>
+          <li>LC-G1: 1.2D + 1.0S + 0.5W</li>
           <li>LC-W1: 1.2D + 1.0W</li>
           <li>LC-W2: 0.9D + 1.0W</li>
-          <li>LC-S1: 1.2D + Ev + Eh</li>
-          <li>LC-S2: 0.9D − Ev + Eh (uplift check)</li>
+          <li>LC-W3: 1.2D + 1.0W + 0.3S</li>
+          <li>LC-S1: 1.2D + Ev + Eh + 0.15S</li>
+          <li>LC-S2: 0.9D − Ev + Eh</li>
         </ul>
-        <p>Seismic + Wind and LRFD Load Combinations use the same list.</p>
-        <p><strong>Snow is not included on this page.</strong> For trays that can carry snow, use
-        <a href="loadcombinations.html">LRFD Load Combinations</a>.</p>
-        <p><strong>ASD combinations</strong> per §2.4.1 (gravity) and §2.4.5 (seismic).</p>
-        <p>Citations: ASCE 7-22 §2.3, §2.4, §12.4.2, §13.5.6; ASCE 7-16 §13.3.1; NEMA VE 2.</p>
-        <p>See also:
-          <a href="seismicBracing.html">Seismic Bracing</a>,
-          <a href="windload.html">Wind Load</a>,
-          <a href="supportspan.html">Support Span</a>.
-        </p>
+        <p><strong>Allowable stress design (ASD)</strong> per §2.4.1 and §2.4.5:</p>
+        <ul>
+          <li>ASD-1: D</li>
+          <li>ASD-2: D + 0.6W</li>
+          <li>ASD-3: 0.6D + 0.6W</li>
+          <li>ASD-4: D + 0.7Ev + 0.7Eh</li>
+          <li>ASD-5: 0.6D − 0.7Ev + 0.7Eh</li>
+          <li>ASD-6: D + 0.7S</li>
+          <li>ASD-7: D + 0.45W + 0.525S</li>
+          <li>ASD-8: D + 0.525Ev + 0.525Eh + 0.1S</li>
+        </ul>
+        <p>A combination whose own load is zero (snow, wind or earthquake) does not apply and never governs.
+        For an indoor or sheltered tray, enter 0 for the wind speed.</p>
+        <p>Sources: ASCE 7-22 §2.3, §2.4, §12.4.2; ASCE 7-16 §13.3.1; NEMA VE 2.
+          See also <a href="seismicBracing.html">Seismic Bracing</a>,
+          <a href="windload.html">Wind Load</a> and
+          <a href="supportspan.html">Support Span</a>.</p>
       </details>
+
+      <div id="site-strip-place"></div>
+
+      <!-- ---- What to run ---- -->
+      <fieldset id="eval-mode-fieldset">
+        <legend><strong>What to check</strong></legend>
+        <label>
+          <input type="radio" name="eval-mode" id="mode-single" value="single" checked>
+          One tray, with the weights below
+        </label>
+        <label>
+          <input type="radio" name="eval-mode" id="mode-schedule" value="schedule">
+          From Project: every tray in the Raceway Schedule, with its own weight and width
+        </label>
+      </fieldset>
+
+      <section id="project-pull" class="project-input-panel structural-pull" aria-label="Values from this project" hidden></section>
 
       <!-- ---- Design method ---- -->
       <fieldset>
@@ -142,60 +166,65 @@
         <div class="field-row">
           <label class="radio-label">
             <input type="radio" name="design-method" id="method-lrfd" value="LRFD" checked>
-            LRFD (Strength Design) — ASCE 7-22 §2.3
+            LRFD (Strength Design), ASCE 7-22 §2.3
           </label>
           <label class="radio-label">
             <input type="radio" name="design-method" id="method-asd" value="ASD">
-            ASD (Allowable Stress Design) — ASCE 7-22 §2.4
+            ASD (Allowable Stress Design), ASCE 7-22 §2.4
           </label>
         </div>
       </fieldset>
 
-      <!-- ---- Dead Load ---- -->
-      <fieldset>
-        <legend><strong>Dead Load</strong></legend>
-
+      <!-- ---- Weights ---- -->
+      <fieldset id="weights-fieldset">
+        <legend><strong>Weight (D)</strong></legend>
         <div class="field-row">
-          <label for="tray-weight">
-            Tray self-weight (lbs/ft)
-          </label>
-          <input type="number" id="tray-weight" min="0" step="0.1" value="2.0"
+          <label for="tray-weight">Tray self-weight (lbs/ft)</label>
+          <input type="number" id="tray-weight" min="0" step="any" value="2.0"
                  aria-describedby="trayWeightHint" aria-required="true">
           <p id="trayWeightHint" class="field-hint">
-            Tray structural weight per linear foot. Refer to manufacturer data
-            (typically 1–5 lbs/ft depending on width and material).
+            From the maker's data. An empty ladder tray is typically 2 to 6 lbs/ft.
           </p>
         </div>
-
         <div class="field-row">
-          <label for="cable-weight">
-            Cable load (lbs/ft)
-          </label>
-          <input type="number" id="cable-weight" min="0" step="0.1" value="12.0"
+          <label for="cable-weight">Cable load (lbs/ft)</label>
+          <input type="number" id="cable-weight" min="0" step="any" value="12.0"
                  aria-describedby="cableWeightHint" aria-required="true">
           <p id="cableWeightHint" class="field-hint">
-            Total cable weight per linear foot of tray. Use the
-            <a href="supportspan.html">Support Span</a> to derive
-            this value from your cable schedule.
+            All cables, per foot of tray. Choose a tray above, or use
+            <a href="supportspan.html">Support Span</a> to add them up.
           </p>
+        </div>
+      </fieldset>
+
+      <!-- ---- Snow ---- -->
+      <fieldset>
+        <legend><strong>Snow (S)</strong></legend>
+        <div class="field-row">
+          <label for="snow-load">Snow load on the tray (lbs/ft)</label>
+          <input type="number" id="snow-load" min="0" step="any" value="0" aria-describedby="snowHint snow-suggestion">
+          <p id="snowHint" class="field-hint">
+            0 indoors and where it does not snow. Use strength-level loads: ASCE 7-22 ground snow loads are.
+            If your ground snow load comes from ASCE 7-16 or earlier, multiply it by 1.6 first.
+          </p>
+          <p id="snow-suggestion" class="field-hint" hidden></p>
         </div>
       </fieldset>
 
       <!-- ---- Wind Parameters ---- -->
       <fieldset>
-        <legend><strong>Wind Parameters (ASCE 7-22 Chapter 27/30)</strong></legend>
+        <legend><strong>Wind (W)</strong></legend>
 
         <div class="field-row">
           <label for="wind-speed">
             Basic wind speed V (mph)
             <button class="helpBtn" data-doc="docs/standards.html#wind-load"
-                    aria-label="Help — basic wind speed">?</button>
+                    aria-label="Help, basic wind speed">?</button>
           </label>
-          <input type="number" id="wind-speed" min="0" max="250" step="1"
+          <input type="number" id="wind-speed" min="0" max="300" step="any"
                  value="115" aria-describedby="windSpeedHint" aria-required="true">
           <p id="windSpeedHint" class="field-hint">
-            ASCE 7-22 Figure 26.5-1 3-second gust speed for Risk Category II.
-            Typical range: 90–200 mph.
+            3-second gust from the ASCE 7-22 map for your risk category. Enter 0 for an indoor or sheltered tray.
             ASCE 7-10 and later speeds are strength level and take a 1.0 factor. If your speed comes
             from ASCE 7-05 or earlier, multiply it by 1.26 (√1.6) first.
           </p>
@@ -204,131 +233,155 @@
         <div class="field-row">
           <label for="wind-exposure">Exposure category</label>
           <select id="wind-exposure" aria-required="true">
-            <option value="B">B — Urban/suburban, wooded terrain</option>
-            <option value="C" selected>C — Open terrain with scattered obstructions</option>
-            <option value="D">D — Open water, flat coastal areas</option>
+            <option value="B">B: Urban/suburban, wooded terrain</option>
+            <option value="C" selected>C: Open terrain with scattered obstructions</option>
+            <option value="D">D: Open water, flat coastal areas</option>
           </select>
         </div>
 
         <div class="field-row">
-          <label for="wind-kzt">
-            Topographic factor K<sub>zt</sub>
-          </label>
-          <input type="number" id="wind-kzt" min="1.0" max="3.0" step="0.01"
+          <label for="wind-kzt">Topographic factor K<sub>zt</sub></label>
+          <input type="number" id="wind-kzt" min="1.0" max="3.0" step="any"
                  value="1.00" aria-describedby="kztHint">
           <p id="kztHint" class="field-hint">
-            Per ASCE 7-22 §26.8. Use 1.0 for flat terrain; &gt;1.0 for
-            hilltops and escarpments.
+            ASCE 7-22 §26.8. 1.0 on flat ground, more on hilltops and escarpments.
           </p>
         </div>
 
         <div class="field-row">
-          <label for="fill-level">Tray fill level (affects C<sub>f</sub>)</label>
+          <label for="fill-level">Tray fill level</label>
           <select id="fill-level">
-            <option value="empty">Empty — C<sub>f</sub> = 1.3</option>
-            <option value="partial" selected>Partial — C<sub>f</sub> = 1.6</option>
-            <option value="full">Full — C<sub>f</sub> = 2.0</option>
+            <option value="empty">Empty: C<sub>f</sub> = 1.3</option>
+            <option value="partial" selected>Partial: C<sub>f</sub> = 1.6</option>
+            <option value="full">Full: C<sub>f</sub> = 2.0</option>
           </select>
         </div>
+
+        <div class="field-row">
+          <label for="tray-construction">Tray construction</label>
+          <select id="tray-construction" aria-describedby="constructionHint">
+            <option value="ladder" selected>Ladder / open rung</option>
+            <option value="ventilated">Ventilated / wire basket</option>
+            <option value="solid-bottom">Solid bottom</option>
+          </select>
+          <p id="constructionHint" class="field-hint">A solid bottom or a solid cover raises C<sub>f</sub> to 2.0.</p>
+        </div>
+
+        <div class="field-row">
+          <label for="cover-condition">Cover condition</label>
+          <select id="cover-condition">
+            <option value="none" selected>No cover</option>
+            <option value="ventilated">Ventilated cover</option>
+            <option value="solid">Solid cover / hood</option>
+          </select>
+        </div>
+
+        <details class="structural-more">
+          <summary>More wind options</summary>
+          <div class="field-row">
+            <label for="wind-height">Height for the wind, if not the tray height below (ft)</label>
+            <input type="number" id="wind-height" min="0" step="any" placeholder="Same as the tray height" aria-describedby="windHeightHint">
+            <p id="windHeightHint" class="field-hint">Use it when the building does not stand at grade. Heights under 15 ft count as 15 ft.</p>
+          </div>
+          <div class="field-row">
+            <label for="force-coefficient-override">C<sub>f</sub> override (optional)</label>
+            <input type="number" id="force-coefficient-override" min="0.1" max="5" step="any" placeholder="Auto">
+          </div>
+          <div class="field-row">
+            <label for="projected-area-factor">Projected area factor</label>
+            <input type="number" id="projected-area-factor" min="0.1" max="5" step="any" value="1.00">
+          </div>
+        </details>
       </fieldset>
 
       <!-- ---- Seismic Parameters ---- -->
       <fieldset>
-        <legend><strong>Seismic Parameters (ASCE 7-16 §13.3.1)</strong></legend>
+        <legend><strong>Earthquake (E)</strong></legend>
+        <p class="field-hint">Enter 0 for S<sub>DS</sub> to leave the earthquake out.</p>
 
         <div class="field-row">
           <label for="sds">
-            S<sub>DS</sub> — Design spectral acceleration, short period (g)
+            S<sub>DS</sub>: design spectral acceleration, short period (g)
             <button class="helpBtn" data-doc="docs/standards.html#seismic-parameters"
-                    aria-label="Help — SDS parameter">?</button>
+                    aria-label="Help, SDS parameter">?</button>
           </label>
-          <input type="number" id="sds" min="0" max="4" step="0.001"
+          <input type="number" id="sds" min="0" max="4" step="any"
                  value="0.500" aria-describedby="sdsHint" aria-required="true">
           <p id="sdsHint" class="field-hint">
-            From ASCE 7-22 ground motion maps or USGS Seismic Design Maps
-            (S<sub>S</sub> × F<sub>a</sub>). Typical range: 0.1–2.5 g.
+            From an ASCE 7 hazard tool for the site class. Typical range: 0.1 to 2.5 g.
           </p>
         </div>
 
         <div class="field-row">
-          <label for="sd1">
-            S<sub>D1</sub> — Design spectral acceleration, 1-second period (g)
-          </label>
-          <input type="number" id="sd1" min="0" max="4" step="0.001"
+          <label for="sd1">S<sub>D1</sub>: design spectral acceleration, 1-second period (g)</label>
+          <input type="number" id="sd1" min="0" max="4" step="any"
                  value="0.200" aria-describedby="sd1Hint" aria-required="true">
-          <p id="sd1Hint" class="field-hint">
-            From ASCE 7-22 ground motion maps (S<sub>1</sub> × F<sub>v</sub>).
-            Used to determine Seismic Design Category.
-          </p>
+          <p id="sd1Hint" class="field-hint">Used with S<sub>DS</sub> to find the Seismic Design Category.</p>
         </div>
 
         <div class="field-row">
-          <label for="risk-category">Risk Category (Occupancy Category)</label>
+          <label for="risk-category">Risk Category</label>
           <select id="risk-category" aria-required="true">
-            <option value="I">I — Low hazard (storage, minor facilities)</option>
-            <option value="II" selected>II — Normal hazard (typical industrial)</option>
-            <option value="III">III — Substantial hazard (large assembly, utilities)</option>
-            <option value="IV">IV — Essential facilities (hospitals, emergency)</option>
+            <option value="I">I: Low hazard (storage, minor facilities)</option>
+            <option value="II" selected>II: Normal hazard (typical industrial)</option>
+            <option value="III">III: Substantial hazard (large assembly, utilities)</option>
+            <option value="IV">IV: Essential facilities (hospitals, emergency)</option>
           </select>
         </div>
 
         <div class="field-row">
-          <label for="ip">
-            I<sub>p</sub> — Component importance factor
-          </label>
+          <label for="ip">I<sub>p</sub>: component importance factor</label>
           <select id="ip">
-            <option value="1.0" selected>1.0 — Standard (Risk Cat I, II, III)</option>
-            <option value="1.5">1.5 — Essential/hazardous (Risk Cat IV, or seismic life-safety)</option>
+            <option value="1.0" selected>1.0: Standard</option>
+            <option value="1.5">1.5: Life safety, hazardous contents or needed in Risk Category IV</option>
           </select>
         </div>
+
+        <details class="structural-more">
+          <summary>More seismic options</summary>
+          <div class="field-row">
+            <label for="seismic-weight">Weight the earthquake moves, if not the dead load (lbs/ft)</label>
+            <input type="number" id="seismic-weight" min="0" step="any" placeholder="Same as the dead load">
+          </div>
+          <div class="field-row">
+            <label for="ap-factor">a<sub>p</sub>: component amplification factor</label>
+            <input type="number" id="ap-factor" min="1" max="2.5" step="any" value="1.0" aria-describedby="apHint">
+            <p id="apHint" class="field-hint">ASCE 7-16 Table 13.6-1: 1.0 is the page's value for cable tray, with R<sub>p</sub> 2.5.</p>
+          </div>
+          <div class="field-row">
+            <label for="rp-factor">R<sub>p</sub>: component response modification factor</label>
+            <input type="number" id="rp-factor" min="1" max="12" step="any" value="2.5">
+          </div>
+        </details>
       </fieldset>
 
       <!-- ---- Geometry ---- -->
       <fieldset>
         <legend><strong>Installation Geometry</strong></legend>
-
         <div class="field-row">
-          <label for="height">
-            Tray height above grade z (ft)
-          </label>
-          <input type="number" id="height" min="0.1" step="0.5"
+          <label for="height">Tray height z (ft)</label>
+          <input type="number" id="height" min="0" step="any"
                  value="20" aria-describedby="heightHint" aria-required="true">
           <p id="heightHint" class="field-hint">
-            Height of the cable tray attachment point above the base of the
-            structure. Used for both wind velocity pressure and seismic height factor.
+            Where the tray is attached, above the base of the building. Used for the wind and the earthquake.
           </p>
         </div>
-
         <div class="field-row">
-          <label for="building-height">
-            Average roof height h (ft)
-          </label>
-          <input type="number" id="building-height" min="0.1" step="1"
+          <label for="building-height">Average roof height h (ft)</label>
+          <input type="number" id="building-height" min="0" step="any"
                  value="30" aria-describedby="buildingHtHint" aria-required="true">
-          <p id="buildingHtHint" class="field-hint">
-            Average height of the roof above the base of the structure.
-            Used in the ASCE 7-16 §13.3.1 height factor (1 + 2z/h).
-          </p>
+          <p id="buildingHtHint" class="field-hint">Above the same base. The tray cannot be higher.</p>
         </div>
-
         <div class="field-row">
-          <label for="tray-width">
-            Tray inside width (in)
-          </label>
-          <input type="number" id="tray-width" min="1" max="48" step="1"
-                 value="12" aria-required="true">
+          <label for="tray-width">Tray inside width (in)</label>
+          <input type="number" id="tray-width" min="1" max="60" step="any" value="12" aria-required="true">
         </div>
-
         <div class="field-row">
-          <label for="span-length">
-            Support span length (ft)
-          </label>
-          <input type="number" id="span-length" min="0.5" max="30" step="0.5"
+          <label for="span-length">Support span length (ft)</label>
+          <input type="number" id="span-length" min="0.5" max="60" step="any"
                  value="12" aria-describedby="spanHint" aria-required="true">
           <p id="spanHint" class="field-hint">
-            Distance between support points. Wind force per foot is
-            calculated as total wind force per span divided by span length.
-            See <a href="supportspan.html">Support Span</a>.
+            Distance between supports. It turns the load per foot into the load on each support.
           </p>
         </div>
       </fieldset>
@@ -337,41 +390,31 @@
       <fieldset>
         <legend><strong>Support Capacity (optional)</strong></legend>
         <p class="field-hint">
-          Enter the allowable support capacity to calculate utilization ratios.
-          Leave blank to skip the capacity check.
-          Use <strong>LRFD factored</strong> capacity for LRFD method;
-          <strong>allowable</strong> capacity for ASD.
+          Enter what the support can carry to get a pass or a fail. Use the <strong>factored</strong>
+          capacity for LRFD and the <strong>allowable</strong> capacity for ASD.
         </p>
-
         <div class="field-row">
-          <label for="vert-capacity">
-            Vertical capacity (lbs/ft)
-          </label>
-          <input type="number" id="vert-capacity" min="0" step="1"
+          <label for="vert-capacity">Vertical capacity (lbs/ft)</label>
+          <input type="number" id="vert-capacity" min="0" step="any"
                  placeholder="Optional" aria-describedby="vertCapHint">
           <p id="vertCapHint" class="field-hint">
-            Tray + support vertical load rating per linear foot (from
-            NEMA VE 1 load class or manufacturer tables).
+            Tray and support, per foot of tray. A capacity per support, divided by the span, gives it.
           </p>
         </div>
-
         <div class="field-row">
-          <label for="lat-capacity">
-            Lateral capacity (lbs/ft)
-          </label>
-          <input type="number" id="lat-capacity" min="0" step="1"
-                 placeholder="Optional">
+          <label for="lat-capacity">Lateral capacity (lbs/ft)</label>
+          <input type="number" id="lat-capacity" min="0" step="any" placeholder="Optional">
         </div>
       </fieldset>
 
       <div class="action-row">
-        <button id="calc-btn" class="btn btn-primary" type="button">
-          Calculate Combined Loads
-        </button>
+        <button id="calc-btn" class="btn btn-primary primary-btn" type="button">Calculate Combined Loads</button>
+        <button id="schedule-btn" class="btn btn-primary primary-btn" type="button" hidden>Evaluate Trays from Schedule</button>
       </div>
 
       <!-- Results -->
-      <div id="results" role="region" aria-live="polite" aria-label="Load combination results"></div>
+      <div id="results" role="region" aria-live="polite" aria-label="Load combination results" data-study-result="structuralCombinations"></div>
+      <div id="schedule-results" role="region" aria-live="polite" aria-label="Load combination results for every tray" data-study-result="structuralCombinations"></div>
 
     </main>
   </div>
@@ -380,27 +423,23 @@
   <div id="help-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="help-modal-title" hidden>
     <div class="modal-content">
       <div class="modal-header">
-        <h2 id="help-modal-title">Help — Structural Load Combinations</h2>
+        <h2 id="help-modal-title">Help: Load Combinations</h2>
         <button id="close-help-btn" class="modal-close" aria-label="Close help">×</button>
       </div>
       <div class="modal-body">
-        <p>This tool evaluates ASCE 7-22 load combinations for cable tray support
-        design, combining dead load (D), wind lateral force (W), and seismic forces
-        (E<sub>h</sub>, E<sub>v</sub>).</p>
-        <h3>Required inputs</h3>
+        <p>This page combines the weight, snow, wind and earthquake loads on cable tray supports and finds the
+        combination that governs down and sideways.</p>
+        <h3>What to enter</h3>
         <ul>
-          <li><strong>Dead load</strong>: tray self-weight + cable load (lbs/ft)</li>
-          <li><strong>Wind</strong>: wind speed (mph), exposure category, tray fill level</li>
-          <li><strong>Seismic</strong>: S<sub>DS</sub>, S<sub>D1</sub>, risk category</li>
-          <li><strong>Geometry</strong>: height above grade, building height, tray width, span</li>
+          <li><strong>Site data</strong>: wind speed, exposure and seismic values. In a project they are entered once.</li>
+          <li><strong>Weight</strong>: the tray and its cables, typed or taken from a tray of the Raceway Schedule.</li>
+          <li><strong>Geometry</strong>: tray height, roof height, tray width and support span.</li>
+          <li><strong>Capacity</strong>: what the support can carry. Without it nothing is checked.</li>
         </ul>
-        <h3>Result interpretation</h3>
-        <p>The <strong>governing combination</strong> produces the highest demand in
-        each direction. Compare against your support capacity (NEMA VE 1 class or
-        manufacturer load tables) to verify adequacy.</p>
-        <p>For supports subject to both significant wind and seismic loading, the
-        governing combination may differ by direction — a support could be
-        controlled by wind laterally but by gravity (LC-D1) vertically.</p>
+        <h3>What the result means</h3>
+        <p>Down and sideways can be governed by different combinations: gravity may govern down while the wind
+        governs sideways. The load on each support is the load per foot times the span.</p>
+        <p><strong>From Project</strong> runs every tray of the Raceway Schedule with its own weight and width.</p>
         <p>See also:
           <a href="seismicBracing.html">Seismic Bracing</a>,
           <a href="windload.html">Wind Load</a>,
@@ -410,5 +449,6 @@
     </div>
   </div>
 
+  <script type="module" src="dist/projectManager.js"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@ import {
 } from '../../analysis/iec60287.mjs';
 import {
   captureStudyRunContext, getStudies, getStudyAssessments, getCables, getEquipment, getLoads, getTrays, getConduits, getDuctbanks, getItem,
-  getDesignBasis, getProjectMeta,
+  getDesignBasis, getOneLine, getSiteData, getSiteProjectMeta,
 } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
@@ -55,7 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const projectOverrides = new Set();
   const projectData = () => ({
     cables: getCables(), equipment: getEquipment(), loads: getLoads(), trays: getTrays(), conduits: getConduits(), ductbanks: getDuctbanks(),
-    designBasis: getDesignBasis(), projectMeta: getProjectMeta(), studies: getStudies(), studyAssessments: getStudyAssessments(), sampleStudyInputs: getItem('sampleStudyInputs', {}),
+    designBasis: getDesignBasis(), projectMeta: getSiteProjectMeta(), siteData: getSiteData(), components: getOneLine().sheets?.flatMap(sheet => sheet.components || []) || [], studies: getStudies(), studyAssessments: getStudyAssessments(), sampleStudyInputs: getItem('sampleStudyInputs', {}),
   });
   const scopeOptions = buildProjectScopeOptions(projectData(), ['circuit']);
   const saved = getStudies().iec60287;
