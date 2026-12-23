@@ -88,7 +88,8 @@ await runPageCases(import.meta.url, {
     const choice = byId('panel-select').querySelectorAll('option').find(option => /^LP-102/.test(text(option)));
     page.type('panel-select', choice.value);
     assert.equal(JSON.stringify([store.getPanels(), store.getLoads()]), before, 'and neither does choosing another panel');
-    assert.match(text(byId('panel-answer')), /No load yet ?LP-102 has no load/);
+    assert.match(text(byId('panel-answer')), /Loads to place ?LP-102 feeds 3 loads in the Load List, and none is on a circuit here yet/);
+    assert.match(text(byId('panel-answer')), /The Load List names a circuit for them: LTG-102 on 3, REC-102 on 5/);
     assert.match(text(byId('panel-answer')), /LTG-102, REC-102, DOOR-101 are fed from this panel in the Load List/);
     assert.match(text(byId('panel-validation-hints')), /2 values still needed: main rating, short-circuit rating\./, 'Fed From comes from the One-Line');
     document.querySelector('[data-answer-action="place"]').click();
