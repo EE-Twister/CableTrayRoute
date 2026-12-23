@@ -269,8 +269,8 @@ export const PAGE_HELP = Object.freeze({
   },
   'generatorsizing.html': {
     enter: 'Loads with demand factors, altitude, ambient temperature, the largest motor and how it starts, and the fuel tank.',
-    get: 'The smallest standard set after site derating, the voltage dip when the motor starts and the runtime.',
-    means: 'Either the running load or the motor start can set the size. If the dip is over your limit, use a softer start or a larger alternator.'
+    get: 'The smallest standard set after site derating, the voltage dip and engine power when the motor starts, and the runtime.',
+    means: 'The running load, the voltage dip or the engine power during the motor start can set the size. If the dip is over your limit, use a softer start or a larger alternator.'
   },
   'ibr.html': {
     enter: 'PV array or battery ratings with irradiance, temperature or state of charge, and the inverter’s rating and current limit.',

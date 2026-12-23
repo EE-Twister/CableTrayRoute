@@ -34,7 +34,9 @@ import {
   stepLoadGeneratorKw,
   STANDARD_GEN_SIZES_KW,
   NFPA110_TYPES,
+  engineStartPower,
 } from '../analysis/generatorSizing.mjs';
+import { describeGeneratorSizing, generatorGovernor } from '../analysis/answers/generatorAnswer.mjs';
 
 function describe(name, fn) {
   console.log(name);
@@ -487,6 +489,43 @@ describe('runGeneratorSizingAnalysis — full integration', () => {
     assert.strictEqual(result.altitudeFactor, 1.0);
     assert.strictEqual(result.tempFactor, 1.0);
     assert.strictEqual(result.continuousKw, result.siteDeratedKw);
+  });
+});
+
+describe('engine power during the motor start', () => {
+  // Generac GPS-300 guide, https://goemc.com/wp-content/uploads/2022/04/GPS_300_Learners_Guide.pdf : 0.85 running kW, 6
+  // starting kVA and 2 starting kW per hp. "Start 50hp x 2 = 100 skW + 255 rkW = 355 pkW (400 kW engine)".
+  const generac = { motorHp: 50, motorPf: 0.85, motorEff: 0.746 / 0.85, lrcMultiplier: 6, motorStartPf: 1 / 3 };
+  it('gives the published 355 kW and the 400 kW set, where the running load alone took 300 kW', () => {
+    const r = runGeneratorSizingAnalysis({ ...generac, loads: [{ kw: 255 }, { kw: 42.5 }], motorLoadKw: 42.5 });
+    assert.deepStrictEqual([r.engineStart.otherLoadKw, r.engineStart.startingKw, r.engineStart.peakKw, r.selectedSizeKw], [255, 100, 355, 400]);
+    assert.ok(Math.max(r.siteDeratedKw, r.stepRequiredKw) < 300, 'neither the load nor the dip asks for more than 300 kW');
+    assert.strictEqual(generatorGovernor(r), 'engine');
+    // The same with the motor left out of the table.
+    assert.strictEqual(runGeneratorSizingAnalysis({ ...generac, loads: [{ kw: 255 }] }).engineStart.peakKw, 355);
+  });
+  it('counts the start on top of the whole table while nobody says that the motor is in it', () => {
+    assert.strictEqual(runGeneratorSizingAnalysis({ ...generac, loads: [{ kw: 297.5 }] }).engineStart.peakKw, 397.5);
+  });
+  it('takes no more out of the table than the motor runs on, and never starts it for less', () => {
+    // A whole MCC of 200 kW holds the 42.5 kW motor. The rest of it keeps running.
+    assert.strictEqual(engineStartPower({ continuousKw: 297.5, startingKw: 100, motorRunningKw: 42.5, motorLoadKw: 200 }).peakKw, 355);
+    // On a drive at 1.1 times its current: 0.3 x 1.1 / 0.85 of the running kW would be less than it runs on.
+    const drive = runGeneratorSizingAnalysis({ ...generac, lrcMultiplier: 1.1, motorStartPf: 0.3, loads: [{ kw: 255 }] });
+    assert.strictEqual(drive.engineStart.peakKw, 297.5);
+  });
+  it('divides by what the site leaves of the rating', () => {
+    // docs/generator-sizing.md: (245 - 75 + 171.7) / (0.865 x 0.95) = 415.9 kW
+    const r = runGeneratorSizingAnalysis({ loads: [{ kw: 50 }, { kw: 150, demandFactor: 0.8 }, { kw: 75 }], altitudeFt: 5000, ambientC: 45, motorHp: 100, motorLoadKw: 75 });
+    approx(r.stepRequiredKw, 399.1, 0.001);
+    approx(r.engineStart.requiredKw, 415.9, 0.001);
+    assert.strictEqual(r.selectedSizeKw, 500);
+  });
+  it('says so in the answer, and a result from before says that it was not checked', () => {
+    const r = runGeneratorSizingAnalysis({ ...generac, loads: [{ kw: 297.5 }], motorLoadKw: 42.5 });
+    assert.strictEqual(describeGeneratorSizing(r).headline, 'Use a 400 kW set. The engine power while the 50 hp motor starts decides the size.');
+    const { engineStart, ...old } = r;
+    assert.match(describeGeneratorSizing(old).meaning, /The engine power during the start was not checked\./);
   });
 });
 

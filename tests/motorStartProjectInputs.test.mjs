@@ -83,5 +83,12 @@ const ups = runBatterySizingAnalysis({ ...battery.inputs, averageLoadKw: 100, ru
 assert.ok(Math.abs(ups.kvaRequired - 1180) < 0.1 && ups.standardKva === null, `${ups.kvaRequired} kVA`);
 assert.equal(runBatterySizingAnalysis({ averageLoadKw: 45, peakLoadKw: 45, runtimeHours: 1, chemistry: 'lead-acid-agm', upsPowerFactor: 0.9 }).kvaRequired, 50, 'as before with no motor start');
 assert.equal(buildGeneratorProjectInputs({ studies: { motorStart: ecm }, allowUnassessedStudies: true }).inputs.motorStartPf, 0.25);
+// On a drive the running power factor is no starting power factor: 6 times the current at 0.91 would be five times the engine power.
+const driven = summarizeMotorStartDemand([published], [{ id: 'M', inrushKA: 0.26, starterType: 'vfd' }]);
+assert.equal(buildGeneratorProjectInputs({ studies: { motorStart: driven }, allowUnassessedStudies: true }).inputs.motorStartPf, null);
+const inTable = loads => buildGeneratorProjectInputs({ loads, studies: { motorStart: ecm }, allowUnassessedStudies: true }).inputs.motorLoadKw;
+assert.equal(inTable([{ id: 'M', hp: 200, kw: 149.2, efficiency: 92, demandFactor: 0.5 }, { id: 'L', kw: 10 }]), Number((149.2 / 0.92 / 2).toFixed(3)));
+assert.equal(inTable([{ id: 'L', kw: 10 }]), null, 'the motor is not in the Load List');
+assert.equal(inTable([{ id: 'A', tag: 'M', kw: 10 }, { id: 'B', description: 'M', kw: 20 }]), null, 'two loads could be it');
 
 console.log('motor start project input tests passed');

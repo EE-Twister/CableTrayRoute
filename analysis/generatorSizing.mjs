@@ -11,9 +11,10 @@
  *   4. Evaluate largest motor step load (IEEE 446 §5.3):
  *        startingKva = (HP × 0.746 / (PF × eff)) × LRC_multiplier
  *        Transient voltage dip: dip% = stepLoadKva / (genKva / X'd%)
- *   5. Divide the required site load by the combined capacity factor and
- *      select the nearest standard generator nameplate size
- *   6. Calculate fuel runtime from tank capacity and specific fuel consumption
+ *   5. Check the engine: the running load of everything else plus the kW of the motor start
+ *   6. Divide the largest of the running load, the dip and the engine power by the combined
+ *      capacity factor and select the nearest standard generator nameplate size
+ *   7. Calculate fuel runtime from tank capacity and specific fuel consumption
  *
  * References:
  *   NFPA 110-2022  — Standard for Emergency and Standby Power Systems
@@ -21,7 +22,7 @@
  *   IEEE 446-1995  — Recommended Practice for Emergency Power Systems in Commercial Buildings
  */
 
-import { ASSUMED_STARTING_POWER_FACTOR } from './loadPower.mjs';
+import { ASSUMED_STARTING_POWER_FACTOR, KW_PER_HP } from './loadPower.mjs';
 
 /** Standard generator nameplate kW ratings per EGSA / ISO 8528 commercial availability. */
 export const STANDARD_GEN_SIZES_KW = [
@@ -198,6 +199,29 @@ export function stepLoadGeneratorKw({ startingKva, xdPrimePct = 25, limitPct = 3
 }
 
 /**
+ * The kW the engine has to give while the largest motor starts last, with everything else running. The voltage dip is the
+ * alternator's limit and says nothing about this one.
+ * Generac GPS-300 guide, https://goemc.com/wp-content/uploads/2022/04/GPS_300_Learners_Guide.pdf : "Start 50hp x 2 = 100
+ * skW + 255 rkW = 355 pkW (400 kW engine)", with 0.85 running kW and 2 starting kW per hp.
+ *
+ * @param {object} params
+ * @param {number} params.continuousKw      Running load of the load table
+ * @param {number} params.startingKw        Starting kW of the motor
+ * @param {number} params.motorRunningKw    Its running kW. A start never counts for less, on a drive for example.
+ * @param {number|null} [params.motorLoadKw] What the load table already counts for this motor. Null counts it on top.
+ * @returns {{ otherLoadKw: number, motorLoadKw: number, motorRunningKw: number, startingKw: number, peakKw: number }}
+ */
+export function engineStartPower({ continuousKw, startingKw, motorRunningKw, motorLoadKw = null }) {
+  if (motorLoadKw !== null && !(motorLoadKw >= 0)) throw new Error('The kW of this motor in the load table must be 0 or more.');
+  // More than the motor takes would be other loads, and those keep running.
+  const inTable = Math.min(motorLoadKw ?? 0, motorRunningKw, continuousKw);
+  const otherLoadKw = continuousKw - inTable;
+  const start = Math.max(startingKw, motorRunningKw);
+  const tidy = value => Math.round(value * 10) / 10;
+  return { otherLoadKw: tidy(otherLoadKw), motorLoadKw: tidy(inTable), motorRunningKw: tidy(motorRunningKw), startingKw: tidy(start), peakKw: tidy(otherLoadKw + start) };
+}
+
+/**
  * Estimate the transient voltage dip caused by a step kVA load on a finite generator.
  *
  * Simplified model per IEEE 446 §5.4 and generator manufacturer application guides:
@@ -332,6 +356,7 @@ export function selectStandardSize(requiredKw) {
  * @param {number}  [inputs.motorEff=0.92]        Largest motor full-load efficiency
  * @param {number}  [inputs.lrcMultiplier=6]      Motor locked-rotor current multiplier
  * @param {number}  [inputs.motorStartPf=0.3]     Largest motor power factor at standstill
+ * @param {number|null} [inputs.motorLoadKw]      What the loads already count for that motor (kW), null when they don't or nobody said
  * @param {number}  [inputs.xdPrimePct=25]        Generator transient reactance X'd (%)
  * @param {number}  [inputs.voltageDipLimitPct=35] Project-specific voltage-dip screening limit (%)
  * @param {number}  [inputs.fuelCapGal=0]         Fuel tank capacity (gal), 0 = skip
@@ -353,6 +378,7 @@ export function runGeneratorSizingAnalysis(inputs) {
     motorEff = 0.92,
     lrcMultiplier = 6,
     motorStartPf = ASSUMED_STARTING_POWER_FACTOR,
+    motorLoadKw = null,
     xdPrimePct = 25,
     voltageDipLimitPct = 35,
     fuelCapGal = 0,
@@ -379,6 +405,7 @@ export function runGeneratorSizingAnalysis(inputs) {
   // Step 4 — Motor step load
   let stepLoad = null;
   let voltageDip = null;
+  let engineStart = null;
 
   if (motorHp > 0) {
     requiredInputs.push(
@@ -401,8 +428,13 @@ export function runGeneratorSizingAnalysis(inputs) {
     });
     const requiredFromStep = stepLoad.dipLimitedGenKw / siteCapacityFactor;
 
+    const power = engineStartPower({
+      continuousKw, startingKw: stepLoad.startingKw, motorRunningKw: motorHp * KW_PER_HP / motorEff, motorLoadKw,
+    });
+    engineStart = { ...power, requiredKw: Math.ceil(Number((power.peakKw / siteCapacityFactor * 10).toFixed(6))) / 10 };
+
     // Select a tentative standard size for voltage dip calculation
-    const tentativeRequiredKw = Math.max(siteDeratedKw, requiredFromStep);
+    const tentativeRequiredKw = Math.max(siteDeratedKw, requiredFromStep, engineStart.requiredKw);
     const tentativeSize = selectStandardSize(tentativeRequiredKw);
     const tentativeNameplateKw = tentativeSize.selectedKw ?? tentativeRequiredKw;
     const siteAvailableKva = tentativeNameplateKw * siteCapacityFactor / 0.8;
@@ -423,12 +455,12 @@ export function runGeneratorSizingAnalysis(inputs) {
     }
   }
 
-  // Step 5 — Required standard-condition nameplate kW. Both the continuous
-  // load and the step-load screen must be supported after site derating.
+  // Step 5 — Required standard-condition nameplate kW. The continuous load, the
+  // step-load screen and the engine power of the start must be supported after site derating.
   const stepRequiredKw = stepLoad
     ? Math.round((stepLoad.dipLimitedGenKw / siteCapacityFactor) * 10) / 10
     : 0;
-  const requiredKw = Math.max(siteDeratedKw, stepRequiredKw);
+  const requiredKw = Math.max(siteDeratedKw, stepRequiredKw, engineStart?.requiredKw ?? 0);
 
   // Step 6 — Standard size selection
   const sizeResult = selectStandardSize(requiredKw);
@@ -499,8 +531,10 @@ export function runGeneratorSizingAnalysis(inputs) {
     motorEff,
     lrcMultiplier,
     motorStartPf,
+    motorLoadKw,
     xdPrimePct,
     stepLoad,
+    engineStart,
     stepRequiredKw,
     voltageDip,
     requiredKw: Math.round(requiredKw * 10) / 10,

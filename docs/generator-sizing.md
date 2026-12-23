@@ -14,7 +14,7 @@
 
 ## Reading the result
 
-The answer comes first: the set to use, whether the running load or a motor start decides it, and how much of
+The answer comes first: the set to use, whether the running load, the voltage dip or the engine power of a motor start decides it, and how much of
 the set the load takes on your site. The chart **What decides the size** goes from the running load to the set
 chosen, with the next smaller set as a line. The steps of the calculation are under **The working, step by step**.
 
@@ -142,20 +142,43 @@ exceeds that project threshold, either:
 - Install a soft-starter or VFD on the motor (reduces `LRC_multiplier`)
 - Specify a generator with a lower X'd (higher short-circuit capacity)
 
-### Step 5 — Select a standard generator size
+### Step 5 — Check the engine during the motor start
+
+The dip is the alternator's limit. The engine has its own: it has to give the starting kW on top of everything that
+already runs. The largest motor is taken to start last:
+
+```
+peakKw          = continuousKw − motor kW in the load table + startingKW
+engineRequiredKw = peakKw / combinedFactor
+```
+
+[Generac's GPS-300 guide](https://goemc.com/wp-content/uploads/2022/04/GPS_300_Learners_Guide.pdf) starts a 50 hp motor
+with 300 hp running: 100 kW for the start and 255 kW running is 355 kW, and it picks a 400 kW engine. The running load
+of all 350 hp is only 297.5 kW, which would fit a 300 kW set.
+
+Enter in **kW of this motor in the load table** what the table counts for the motor. In a project it comes from the Load
+List when one of the served loads is that motor. Left blank, the start counts on top of the whole table, which can give a
+larger set than you need. A start never counts for less than the motor's running kW.
+
+A motor's kW rises while it speeds up, to about three times its rated power at full voltage
+([EC&M](https://www.ecmweb.com/basics/article/20885994/sizing-gen-sets-for-large-motor-starting)). This check takes the kW at
+standstill, as the published examples do. For a load with high inertia, have the maker check the whole start.
+
+### Step 6 — Select a standard generator size
 
 The tool selects the smallest standard nameplate kW that is ≥ the site-derated required kW:
 
 ```
 dipLimitedKw  = ceil(startingKVA × X'd% / dipLimit% × 0.80)
 requiredKw    = max(continuousKw / combinedFactor,
-                    dipLimitedKw / combinedFactor)
+                    dipLimitedKw / combinedFactor,
+                    engineRequiredKw)
 selectedKw = smallest standard size ≥ requiredKw
 ```
 
 Standard generator nameplate sizes (kW): 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 175, 200, 250, 300, 350, 400, 500, 600, 750, 1000, 1250, 1500, 1750, 2000. Requirements above 2,000 kW return no selection instead of silently selecting an undersized unit.
 
-### Step 6 — Calculate fuel runtime
+### Step 7 — Calculate fuel runtime
 
 ```
 fuelRate (gal/hr) = loadKw × 1.341 [hp/kW] × SFC [lb/hp-hr] / 6.791 [lb/gal]
@@ -180,10 +203,11 @@ runtime.
 | Continuous loads | Emergency lighting: 50 kW × 1.0 = 50 kW<br>HVAC critical: 150 kW × 0.80 = 120 kW<br>Fire pump: 75 kW × 1.0 = 75 kW<br>**Total: 245 kW** |
 | Environmental factors | altitude = **0.865**, temperature = **0.95**, combined = **0.82175** |
 | Continuous-load nameplate requirement | 245 / 0.82175 = **298.1 kW** |
-| Largest motor step load | 100 HP, LRC ×6, PF 0.85, eff 0.92: startingKVA ≈ 572 kVA → base recommendation 458 kW |
-| Site-adjusted motor screen | 458 / 0.82175 = **557.3 kW** |
-| Required kW | max(298.1, 557.3) = **557.3 kW** |
-| Selected standard size | **600 kW** |
+| Largest motor step load | 100 HP, LRC ×6, PF 0.85, eff 0.92: X'd 25%, dip limit 35%: startingKVA ≈ 572 kVA → 572.4 × 25/35 × 0.8 = 328 kW |
+| Site-adjusted motor screen | 328 / 0.82175 = **399.1 kW** |
+| Engine during the start | The motor is the fire pump, 75 kW in the table: 245 − 75 + 171.7 = 341.7 kW, / 0.82175 = **415.9 kW** |
+| Required kW | max(298.1, 399.1, 415.9) = **415.9 kW** |
+| Selected standard size | **500 kW** |
 | Fuel runtime (500 gal, SFC 0.38) | fuelRate ≈ 30 gal/hr → runtime ≈ **16.7 hours** |
 
 ---
@@ -215,6 +239,7 @@ runtime.
 | `estimateVoltageDip({ stepLoadKva, genKva, xdPrimePct })` | Transient voltage dip check (IEEE 446 §5.4) |
 | `continuousLoad(loads)` | Sum all loads with demand factors |
 | `fuelRuntime({ loadKw, fuelCapGal, sfcLbPerHpHr })` | Fuel consumption rate and runtime |
+| `engineStartPower({ continuousKw, startingKw, motorRunningKw, motorLoadKw })` | Engine kW while the largest motor starts last |
 | `selectStandardSize(requiredKw)` | Select nearest standard kW rating |
 | `runGeneratorSizingAnalysis(inputs)` | Run complete analysis and return unified result object |
 
