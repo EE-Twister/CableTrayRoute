@@ -118,6 +118,55 @@ function lockedRotorMultiple(record) {
   return fullLoadA > 0 ? Number((lockedRotorA / fullLoadA).toFixed(2)) : null;
 }
 
+const CONTROLLER = /motor_controller|motor_starter|vfd|soft_starter|starter/;
+const isController = component => CONTROLLER.test(`${component?.type || ''} ${component?.subtype || ''}`.toLowerCase())
+  && !/motor_load/.test(`${component?.type || ''} ${component?.subtype || ''}`.toLowerCase());
+
+/** How a drive or starter drawn on the One-Line starts its motor, in this study's words, or '' when the drawing doesn't say. */
+function starterTypeOf(controller) {
+  const words = `${controller.starter_type || ''} ${controller.props?.starter_type || ''} ${controller.subtype || ''} ${controller.type || ''}`.toLowerCase().replace(/[-\s]+/g, '_');
+  if (/vfd|variable_frequency|adjustable_speed/.test(words)) return 'vfd';
+  if (/soft/.test(words)) return 'soft_starter';
+  if (/wye_delta|star_delta/.test(words)) return 'wye_delta';
+  if (/autotransformer/.test(words)) return 'autotransformer';
+  return /dol|across_the_line|full_voltage|fvnr/.test(words) ? 'dol' : '';
+}
+
+/**
+ * The drives and starters drawn above a motor. Such a symbol is how its motor starts and not a second motor. One that
+ * feeds no drawn motor stays in the list, because it is then the only sign of its motor.
+ * @param {any[]} components
+ */
+function controllersOfMotors(components) {
+  const byId = new Map(components.map(component => [component?.id, component]));
+  /** @type {Map<any, any>} */
+  const byMotor = new Map();
+  components.filter(isController).forEach(controller => {
+    const seen = new Set([controller.id]);
+    const queue = [controller];
+    while (queue.length) {
+      (queue.shift().connections || []).forEach(({ target }) => {
+        const next = byId.get(target);
+        if (!next || seen.has(target)) return;
+        seen.add(target);
+        if (motorLike(next) && !isController(next)) byMotor.set(next, controller);
+        // Only through cables, disconnects and the like: past a bus the motors are not this starter's.
+        else if (!isController(next) && !/bus|panel|mcc|switchboard|transformer|load/.test(`${next.type || ''} ${next.subtype || ''}`.toLowerCase())) queue.push(next);
+      });
+    }
+  });
+  return byMotor;
+}
+
+/** What the motor takes from its drive or starter: how it starts, and the settings entered there. */
+function starterFields(controller) {
+  const type = controller ? starterTypeOf(controller) : '';
+  if (!type) return {};
+  const names = ['vfd_current_limit_pu', 'current_limit_pu', 'initial_voltage_pu', 'autotransformer_tap', 'ramp_time_s', 'wye_delta_switch_time_s'];
+  const read = name => controller[name] ?? controller.props?.[name];
+  return { starter_type: type, ...Object.fromEntries(names.filter(name => finite(read(name)) > 0).map(name => [name, read(name)])) };
+}
+
 /** The path from the source to the motor, in ohms, from the saved Short Circuit study. */
 function supplyImpedance(record, studies, assessments) {
   const fault = savedFaultAt(studies, [record.id, record.tag, record.ref, record.label], { assessments, allowUnassessed: !assessments });
@@ -140,7 +189,10 @@ function describeMissingSupply(motors) {
  * electrical fields. Schedule-only motors remain available for study setup.
  */
 export function buildMotorStartProjectInputs({ oneLine = {}, equipment = [], loads = [], studies = {}, studyAssessments = null } = {}) {
-  const oneLineMotors = flattenOneLine(oneLine).filter(motorLike);
+  const drawn = flattenOneLine(oneLine);
+  const controllers = controllersOfMotors(drawn);
+  const starters = new Set(controllers.values());
+  const oneLineMotors = drawn.filter(component => motorLike(component) && !starters.has(component));
   const equipmentRecords = Array.isArray(equipment) ? equipment : [];
   const loadRecords = Array.isArray(loads) ? loads : [];
   const equipmentMotors = equipmentRecords.filter(motorLike);
@@ -182,6 +234,13 @@ export function buildMotorStartProjectInputs({ oneLine = {}, equipment = [], loa
     bindingsById[id] = sourceBinding(id, used);
   };
 
+  // The schedule row of a drive or starter is the same thing once more, so it isn't a motor either.
+  const starterRows = new Set();
+  starters.forEach(controller => {
+    const row = firstMatchingRecord(equipmentRecords, recordTokens(controller), claimedEquipment);
+    if (row) { claimedEquipment.add(row); starterRows.add(row); }
+  });
+
   oneLineMotors.forEach(component => {
     const tokens = recordTokens(component);
     const equipmentRecord = firstMatchingRecord(equipmentRecords, tokens, claimedEquipment);
@@ -196,7 +255,9 @@ export function buildMotorStartProjectInputs({ oneLine = {}, equipment = [], loa
       ...(loadRecord ? [{ path: `loadList.${text(loadRecord.id || loadRecord.tag || 'motor')}`, label: 'Load List' }] : []),
       { path: `oneLineDiagram.${text(component.id || 'motor')}`, label: 'One-Line' },
     ];
-    appendMotor(mergeMotorRecords(loadRecord, equipmentRecord, component), sources, loadRecord);
+    const controller = controllers.get(component);
+    const starting = component.starter_type || component.props?.starter_type ? {} : starterFields(controller);
+    appendMotor({ ...mergeMotorRecords(loadRecord, equipmentRecord, component), ...starting, ...(starting.starter_type ? { startedBy: text(controller.tag || controller.ref || controller.label || controller.id) } : {}) }, sources, loadRecord);
   });
 
   equipmentMotors.forEach(equipmentRecord => {
@@ -225,7 +286,7 @@ export function buildMotorStartProjectInputs({ oneLine = {}, equipment = [], loa
   const loadFlow = studies && typeof studies === 'object' ? studies.loadFlow : null;
   const sourceCounts = {
     oneLine: oneLineMotors.length,
-    equipment: equipmentMotors.length,
+    equipment: equipmentMotors.filter(record => !starterRows.has(record)).length,
     loads: loadMotors.length,
     loadFlow: loadFlow?.persisted || loadFlow?.converged ? 1 : 0,
   };

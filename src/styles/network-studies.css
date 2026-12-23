@@ -35,3 +35,11 @@
   .study-split, .network-typed__columns { grid-template-columns: minmax(0, 1fr); }
   .network-typed__columns > .sketch { position: static; }
 }
+
+/* ---- motor starting ---- */
+.motor-start-input-table :is(input[type="number"], select) { min-width: 6rem; }
+.motor-start-input-table .motor-tag { min-width: 8rem; }
+.motor-start-input-table td { vertical-align: top; }
+.motor-start-input-table .value-source { display: flex; max-width: 8rem; }
+.motor-starter-label { display: block; font-size: 0.8rem; color: var(--color-text-muted); }
+.motor-name { min-width: 9rem; text-align: left; }

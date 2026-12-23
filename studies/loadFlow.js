@@ -7,15 +7,15 @@ import { downloadPDF } from '../reports/reporting.mjs';
 import { studyLifecycleMetadataRows } from '../analysis/studyExportMetadata.mjs';
 import { isStudyResultCurrent } from '../analysis/studyResultContext.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
-import { answerCoverage, studyCoverage } from '../analysis/studyCoverage.mjs';
+import { answerCoverage } from '../analysis/studyCoverage.mjs';
 import { describeStudyAnswer } from '../analysis/studyAnswers.mjs';
 import '../analysis/answers/network.mjs';
 import { renderAnswer } from '../src/components/answerStrip.mjs';
 import { clearFieldMessages, showFieldMessage } from '../src/components/fieldMessage.js';
-import { readValueProject } from '../src/projectValues.js';
 import { branchLoadings, loadFlowPicture } from '../src/network-studies/loadFlowView.mjs';
 import { mountNetworkPicture } from '../src/network-studies/networkPicture.mjs';
 import { mountNetworkSource, TYPED_NOTE } from '../src/network-studies/networkSource.mjs';
+import { drawnComponents, loadCoverage } from '../src/network-studies/shownProject.mjs';
 
 export function buildModel() {
   return buildLoadFlowModel(getOneLine(), { cables: getCables() });
@@ -204,15 +204,14 @@ if (typeof document !== 'undefined') {
     output.innerHTML = `<div id="loadflow-answer"></div>${usable ? '<section class="study-picture"><h3>Where in the network</h3><div id="loadflow-picture"></div><p class="field-hint">Each bus shows its voltage, and the line that feeds it shows the current and the share of the rating. ✓ is within 3% of normal, ! is 3 to 5% off, ✕ is more than 5% off.</p></section>' : ''}
       ${renderLoadFlowResultsHtml(result, { stale, cables, typed })}`;
     if (!usable) return;
-    const project = typed ? {} : readValueProject();
-    const load = typed ? null : studyCoverage('loadFlow', project, result).find(row => row.what === 'load');
+    const load = typed ? null : loadCoverage('loadFlow', result);
     const complete = !result.buses.some(isUnsolvedBus);
     const branches = branchLoadings(result, { cables, typed });
     const answer = describeStudyAnswer('loadFlow', result, { assessment, ...(load && complete ? { coverage: { ...answerCoverage(load), text: load.sentence } } : {}) });
     if (answer && typed) answer.notes.push(TYPED_NOTE);
     if (answer && branches.length && !branches.some(branch => branch.checked)) answer.notes.push('No branch has a rating on the One-Line, so loading isn’t part of this verdict. The bars below compare the currents with the NEC table instead.');
     renderAnswer(document.getElementById('loadflow-answer'), answer);
-    mountNetworkPicture(document.getElementById('loadflow-picture'), loadFlowPicture(result, { components: project.components, branches, stale }));
+    mountNetworkPicture(document.getElementById('loadflow-picture'), loadFlowPicture(result, { components: typed ? [] : drawnComponents(), branches, stale }));
   }
 
   if (form && output) {

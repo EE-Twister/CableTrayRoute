@@ -36,6 +36,10 @@ export const PAGES = {
   insulationcoordination: { press: '#inscoord-form', key: 'insulationCoordination' },
   lighting: { press: '#calculate-btn', key: 'lighting' },
   lightningprotection: { press: '#lp-form', key: 'lightningProtection' },
+  motorStart: {
+    press: '#run-motors-btn', key: 'motorStart',
+    start: page => { [['.motor-hp', '100'], ['.motor-volts', '480'], ['.motor-r', '0.01'], ['.motor-x', '0.05'], ['.motor-inertia', '3']].forEach(([field, value]) => rows(page, `#motor-inputs ${field}`, [value])); }
+  },
   optimalpowerflow: { press: '#opf-form', key: 'optimalPowerFlow' },
   sagtension: { press: '#st-form', key: 'sagTension' },
   seismicBracing: { press: '#calcBtn', key: 'seismicBracing', type: { sds: '1.0', sd1: '0.6', wpPerFt: '30' } },

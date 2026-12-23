@@ -71,7 +71,7 @@ export function typedNetworkModel({ sourceName = '', sourceKV, circuits }) {
       if (above(circuit.lengthFt) === null) miss(row, 'lengthFt', 'Enter a length above 0.');
       const sets = above(circuit.sets);
       if (sets === null || !Number.isInteger(sets)) miss(row, 'sets', 'Enter 1 or more sets.');
-      if (!table9Impedance(circuit.size, circuit.material, '')) miss(row, 'size', 'Choose a size that NEC Table 9 has for this material.');
+      if (!table9Impedance(circuit.size || '', circuit.material || '', '')) miss(row, 'size', 'Choose a size that NEC Table 9 has for this material.');
     }
     const kw = read(circuit.loadKw);
     if (kw !== null && !(kw >= 0)) miss(row, 'loadKw', 'Enter a load of 0 kW or more.');
@@ -120,10 +120,10 @@ export function typedNetworkModel({ sourceName = '', sourceKV, circuits }) {
       branches.push({ ...base, type: 'transformer', impedance: transformerOhms(Number(circuit.impedancePct), Number(circuit.xr), Number(circuit.kva), start.baseKV), ratingKva: Number(circuit.kva) });
       return;
     }
-    const perMeter = /** @type {{ R: number, X: number }} */ (table9Impedance(circuit.size, circuit.material, ''));
+    const perMeter = /** @type {{ R: number, X: number }} */ (table9Impedance(circuit.size || '', circuit.material || '', ''));
     const sets = Number(circuit.sets);
     const metres = Number(circuit.lengthFt) * M_PER_FT;
-    const ampacity = tableAmpacity(circuit.size, circuit.material, 75);
+    const ampacity = tableAmpacity(circuit.size || '', circuit.material, 75);
     branches.push({ ...base, type: 'cable', impedance: { r: (perMeter.R * metres) / sets, x: (perMeter.X * metres) / sets }, ...(ampacity ? { rating: ampacity * sets } : {}) });
   });
   return { model: { buses: [...buses.values()], branches }, problems };

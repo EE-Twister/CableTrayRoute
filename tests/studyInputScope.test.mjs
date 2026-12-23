@@ -22,7 +22,7 @@ const PART_OF_KEY = {
 const MORE_KEYS = { 'demandschedule.html': ['demandSchedule'], 'groundgrid.html': ['groundGrid'], 'equipmentevaluation.html': ['equipmentEvaluation'], 'conduitbend.html': ['conduitBendSchedule'], 'tcc.html': ['tcc'], 'oneline.html': ['transformerTapOptimization'] };
 
 /** Scripts that read project data only to show it or to mark a row. */
-const SHOWN_ONLY = ['src/components/studyBasis.js', 'src/crossProbe.js'];
+const SHOWN_ONLY = ['src/components/studyBasis.js', 'src/crossProbe.js', 'src/network-studies/shownProject.mjs'];
 /** One page with several studies, or a value that never reaches the study: why each is not on its list. */
 const EXCEPTIONS = {
   frequencyScan: { projectMeta: 'only the project\'s name, in the snapshot kept at import' },

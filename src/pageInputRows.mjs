@@ -28,6 +28,7 @@ const PAGE_ROWS = Object.freeze([
   { add: '#add-unit-btn', row: '.u-a', remove: '.remove-unit' },
   { add: '#add-row-btn', row: '.e-tag', remove: '.remove-row' },
   { add: '#add-load-step-btn', row: '.load-rph', remove: '.remove-row-btn' },
+  { add: '#add-motor-btn', row: '.motor-tag', remove: '.motor-remove-btn' },
   { add: '#add-bus-btn', row: '.bus-id', remove: '.remove-row-btn' },
   { add: '#add-branch-btn', row: '.branch-from', remove: '.remove-row-btn' }
 ]);

@@ -9,14 +9,13 @@
 import { hasNamedProjectContext } from '../../dataStore.mjs';
 import { exampleNetwork, typedNetworkModel } from '../../analysis/typedNetwork.mjs';
 import { NEC_AMPACITY_TABLE } from '../../analysis/autoSize.mjs';
-import { studyCoverage } from '../../analysis/studyCoverage.mjs';
 import { validatePowerFlowStudyModel } from '../../analysis/studyResultReadiness.mjs';
 import { createInputSketch } from '../components/inputSketch.mjs';
 import { clearFieldMessages, showFieldMessages } from '../components/fieldMessage.js';
 import { escapeHtml } from '../htmlSafety.mjs';
-import { readValueProject } from '../projectValues.js';
-import { formatMeasure } from '../units/unitLayer.mjs';
+import { formatMeasure, onUnitsChange } from '../units/unitLayer.mjs';
 import { networkPictureParts } from './networkPicture.mjs';
+import { loadCoverage } from './shownProject.mjs';
 
 export const TYPED_NOTE = 'This answer is for the network you typed. It isn’t saved in a project. To keep it, draw the network on the One-Line.';
 
@@ -135,6 +134,7 @@ export function mountNetworkSource({ host, readProject, studyKey = 'loadFlow', o
       sourceName: { input: '#net-source-name', label: 'Source name', choice: true }, sourceKV: { input: '#net-source-kv', label: 'Source voltage', unit: 'kV' },
       ...Object.fromEntries(typed.circuits.flatMap((circuit, row) => [...FIELDS.common, ...FIELDS[circuit.kind], ...FIELDS.load].map(([name, label]) => [`${name}-${row}`, {
         input: `#net-${row}-${name}`, label: `Circuit ${row + 1}: ${label.replace(/ \((ft|kVA|%|kV|kW)\)$/, '')}`, choice: ['from', 'to'].includes(name), optional: name === 'loadKw' || name === 'powerFactor',
+        ...(name === 'lengthFt' ? { text: value => formatMeasure(value, 'ft', { digits: 0 }) } : {}),
       }]))),
     };
     sketch = createInputSketch({
@@ -152,7 +152,7 @@ export function mountNetworkSource({ host, readProject, studyKey = 'loadFlow', o
         <p>This study needs at least two buses with a source and a cable or transformer between them. <a href="oneline.html">Open the One-Line</a> to draw one, <a href="samplegallery.html">open a sample project</a>, or choose “A small network typed here” above.</p></div>`;
       return;
     }
-    const [load] = ready ? studyCoverage(studyKey, readValueProject(), null) : [];
+    const load = ready ? loadCoverage(studyKey) : null;
     const list = items => (items.length ? `<ul>${items.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : '');
     box.innerHTML = `<div class="result-card ${ready ? 'result-ok' : 'result-warn'}"><strong>${ready ? 'The network is complete' : 'The network needs attention'}</strong>
       <p>${count(counts.buses || 0, 'bus', 'buses')}, ${count(counts.branches || 0, 'branch', 'branches')} and ${count(counts.slackBuses || 0, 'source', 'sources')} on the <a href="oneline.html">One-Line</a>.
@@ -202,6 +202,8 @@ export function mountNetworkSource({ host, readProject, studyKey = 'loadFlow', o
     } else return;
     onChange({ typed: true, switched: false });
   });
+
+  onUnitsChange(() => sketch?.refresh());
 
   result = readProject();
   // With nothing drawn and no project open, the typed network is what this page can do.

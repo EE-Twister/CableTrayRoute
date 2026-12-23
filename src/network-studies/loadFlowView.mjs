@@ -48,7 +48,7 @@ export function branchLoadings(result, { cables = [], typed = false } = {}) {
     }
     const sets = positive(row?.parallel_count) || 1;
     const entered = positive(row?.ampacity) || positive(row?.thermal_rating_ampacity);
-    const table = row?.conductor_size ? tableAmpacity(row.conductor_size, conductorMaterialOf(row.conductor_material) || 'copper', 75) : null;
+    const table = row?.conductor_size ? tableAmpacity(row.conductor_size, conductorMaterialOf(row.conductor_material, row.conductor_size) || 'copper', 75) : null;
     const each = entered || table;
     if (each && amps !== null) {
       const ratingA = entered || each * sets;

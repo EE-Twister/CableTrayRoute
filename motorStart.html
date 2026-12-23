@@ -96,7 +96,7 @@
 
       <header class="page-header">
         <h1>Motor Starting</h1>
-        <p>Screen motor inrush, voltage sag, and acceleration time against project criteria.</p>
+        <p>Checks how far the voltage dips and how long each motor takes to reach speed. It uses the motors of your project, or one you type here.</p>
       </header>
       <!-- page-help -->
       <details id="page-help" class="page-help" open>
@@ -109,71 +109,48 @@
       </details>
       <!-- /page-help -->
       <section class="card">
-        <h2>1. Study Criteria</h2>
+        <h2>1. What you accept</h2>
         <div class="controls-row">
-          <label for="max-sag-pct">Maximum voltage sag (%)
-            <input id="max-sag-pct" type="number" min="0.1" step="0.1" value="15">
+          <label for="max-sag-pct">Largest voltage dip (%)
+            <input id="max-sag-pct" type="number" min="0.1" step="0.1" value="15" aria-describedby="max-sag-hint">
           </label>
-          <label for="max-accel-sec">Maximum acceleration time (s)
+          <label for="max-accel-sec">Longest time to reach speed (s)
             <input id="max-accel-sec" type="number" min="0.1" step="0.1" value="10">
           </label>
         </div>
+        <p id="max-sag-hint" class="field-hint">15% and 10 s are where this page starts, not a rule. Use what your utility and your equipment allow.</p>
+      </section>
+      <section class="card" aria-labelledby="motor-inputs-heading">
+        <h2 id="motor-inputs-heading">2. The motors</h2>
+        <div id="motor-inputs"><p class="field-hint">Project motors load automatically.</p></div>
         <div class="controls-row">
-          <button id="load-motors-btn" type="button">Refresh Motors from Project</button>
+          <button id="add-motor-btn" type="button">Add a motor</button>
+          <button id="load-motors-btn" type="button">Read the motors from the project again</button>
+        </div>
+        <p class="field-hint">A value with no tag comes from the schedules named beside the motor. A tag marks a default, a missing value and what comes from another study. R and X are the supply at the motor’s terminals, so with its own cable. Run <a href="shortCircuit.html">Short Circuit</a> to fill them, or work them out from a fault current here. Inertia is for the motor and the driven machine together, from their data sheets.</p>
+        <div id="motor-detail"></div>
+        <div class="controls-row">
           <button class="btn primary-btn" id="run-motors-btn" type="button" disabled>Run Selected Motors</button>
           <button id="export-motors-btn" type="button" disabled>Export Results</button>
         </div>
         <div id="motorstart-readiness" class="study-readiness" aria-live="polite"></div>
       </section>
-      <section class="card" aria-labelledby="motor-inputs-heading">
-        <h2 id="motor-inputs-heading">2. Motor Inputs</h2>
-        <p class="field-hint">Select motors and complete all highlighted study inputs. Values are linked across the One-Line, Equipment List, and Load List; edits remain local to this study run.</p>
-        <div id="motor-inputs"><p class="field-hint">Project motors load automatically.</p></div>
-      </section>
       <section class="card" aria-labelledby="motor-results-heading">
         <h2 id="motor-results-heading">3. Results</h2>
-        <div id="motorstart-results" aria-live="polite"><p class="field-hint" data-no-result>No study has been run.</p></div>
-        <div class="chart-scroll">
-          <svg id="motorstart-chart" width="800" height="360" role="img" aria-label="Motor starting voltage sag chart"></svg>
-        </div>
+        <div id="motorstart-results" data-study-result="motorStart" aria-live="polite"><p class="field-hint" data-no-result>Not run yet.</p></div>
+        <div id="motorstart-chart"></div>
       </section>
       <section class="card" aria-labelledby="starter-types-heading">
-        <h2 id="starter-types-heading">Supported Starter Types</h2>
-        <p>Choose a starting method for each motor above. The study applies these screening models:</p>
+        <h2 id="starter-types-heading">Starting methods</h2>
+        <p>What this study takes for each method. The settings are in the Starter columns above.</p>
         <table class="data-table" aria-label="Starter type reference">
-          <thead>
-            <tr>
-              <th scope="col">Starting Method</th>
-              <th scope="col">Inrush Model</th>
-              <th scope="col">Key Parameters</th>
-            </tr>
-          </thead>
+          <thead><tr><th scope="col">Method</th><th scope="col">Starting current taken</th><th scope="col">Settings, with the usual value</th></tr></thead>
           <tbody>
-            <tr>
-              <td><code>dol</code> (default)</td>
-              <td>Full locked-rotor current (6× FLC typical)</td>
-              <td><code>inrushMultiple</code></td>
-            </tr>
-            <tr>
-              <td><code>vfd</code></td>
-              <td>Current limited to <code>vfd_current_limit_pu</code> × FLC (default 1.1×)</td>
-              <td><code>vfd_current_limit_pu</code>, <code>ramp_time_s</code></td>
-            </tr>
-            <tr>
-              <td><code>soft_starter</code></td>
-              <td>Voltage ramps from <code>initial_voltage_pu</code> to 1.0, held to the current limit. Checked at the lower of the limit and the locked-rotor current</td>
-              <td><code>current_limit_pu</code> (× FLC), <code>initial_voltage_pu</code> (0.3), <code>ramp_time_s</code> (10)</td>
-            </tr>
-            <tr>
-              <td><code>wye_delta</code></td>
-              <td>Inrush = Ilr ÷ 3 during wye phase; full inrush after switch</td>
-              <td><code>wye_delta_switch_time_s</code> (5)</td>
-            </tr>
-            <tr>
-              <td><code>autotransformer</code></td>
-              <td>Inrush × tap²; typical tap 0.65</td>
-              <td><code>autotransformer_tap</code> (0.65)</td>
-            </tr>
+            <tr><td>Direct-on-line</td><td>Full locked-rotor current, about 6 times full-load current</td><td>None</td></tr>
+            <tr><td>Variable-frequency drive</td><td>The current limit of the drive</td><td>Current limit 1.1 × FLA, ramp 10 s</td></tr>
+            <tr><td>Soft starter</td><td>The current limit, or the locked-rotor current when it is lower or no limit is set</td><td>Starting voltage 0.3 pu, current limit, ramp 10 s</td></tr>
+            <tr><td>Wye-delta</td><td>A third of the locked-rotor current while in wye</td><td>Change to delta after 5 s</td></tr>
+            <tr><td>Autotransformer</td><td>Locked-rotor current times the square of the tap</td><td>Tap 0.65 pu</td></tr>
           </tbody>
         </table>
       </section>

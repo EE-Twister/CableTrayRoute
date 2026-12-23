@@ -73,6 +73,7 @@ pair('pressures', ['psf', LBF / (FT * FT), 'psf', ['lbs/ft²', 'lb/ft²', 'lbf/f
 pair('pressures', ['psi', LBF / (IN * IN), 'psi', ['lbf/in²', 'lb/in²']], ['kPa', 1000, 'kPa', []]);
 pair('densities', ['lb/ft3', LB / FT ** 3, 'lb/ft³', ['lbs/ft³', 'pcf', 'lb/ft^3']], ['kg/m3', 1, 'kg/m³', ['kg/m^3']]);
 pair('moments', ['lbf-ft', LBF * FT, 'lbf·ft', ['ft-lb', 'lb-ft', 'ft·lb', 'lb·ft', 'ft-lbf']], ['N-m', 1, 'N·m', ['N-m', 'Nm']]);
+pair('moments of inertia', ['lb-ft2', LB * FT * FT, 'lb·ft²', ['lb-ft²', 'lb-ft2', 'WK²']], ['kg-m2', 1, 'kg·m²', ['kg-m²', 'kg-m2']]);
 pair('wind speeds', ['mph', MI / 3600, 'mph', []], ['m/s', 1, 'm/s', []]);
 pair('wind speeds', ['mph', MI / 3600, 'mph', []], ['km/h', 1000 / 3600, 'km/h', ['kph']]);
 pair('speeds', ['ft/s', FT, 'ft/s', ['fps']], ['m/s', 1, 'm/s', []]);

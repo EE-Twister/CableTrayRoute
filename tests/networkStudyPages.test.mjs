@@ -62,9 +62,76 @@ const cases = {
     assert.doesNotMatch(page.stored(), /loadFlow/);
     assert.deepEqual(page.problems, []);
   },
+
+  async motorStart() {
+    const page = await openSample({ html: 'motorStart.html', scripts: ['src/motorStart.js'] });
+    const rows = () => [...page.document.querySelectorAll('#motor-inputs tbody tr')];
+    const cell = (id, field) => page.document.querySelector(`tr[data-id="${id}"] .motor-${field}`);
+    const put = (field, value, type = 'input') => { field.value = value; field.dispatchEvent(new Event(type, { bubbles: true })); };
+    // VFD-101 is how PMP-102 starts, not a motor of its own.
+    assert.deepEqual(rows().map(row => row.querySelector('.motor-name strong').textContent), ['PMP-101', 'PMP-102', 'FAN-101', 'AHU-101', 'CMP-101', 'DOOR-101']);
+    assert.equal(cell('comp-pmp-102', 'starter').value, 'vfd');
+    assert.match(textOf(rows()[1]), /Fed by VFD-101/);
+    assert.equal(cell('comp-pmp-101', 'pf').value, '0.85', 'from the Load List');
+    assert.match(textOf(cell('comp-pmp-101', 'inrush').closest('td')), /Default/);
+    assert.match(textOf(cell('comp-pmp-101', 'inertia').closest('td')), /Missing/);
+    // Each method names its own settings and brings its own defaults.
+    put(cell('comp-pmp-101', 'starter'), 'autotransformer', 'change');
+    assert.equal(cell('comp-pmp-101', 'setting').value, '0.65');
+    assert.match(textOf(rows()[0]), /Tap \(pu\)/);
+    put(cell('comp-pmp-101', 'starter'), 'soft_starter', 'change');
+    assert.deepEqual([cell('comp-pmp-101', 'setting').value, cell('comp-pmp-101', 'time').value], ['0.3', '10']);
+    put(cell('comp-pmp-101', 'starter'), 'dol', 'change');
+    assert.equal(cell('comp-pmp-101', 'setting').disabled, true);
+    // One motor is complete, the other five are named and not passed over.
+    put(cell('comp-pmp-101', 'hp'), '100');
+    put(cell('comp-pmp-101', 'pf'), '0.9');
+    put(cell('comp-pmp-101', 'eff'), '0.9');
+    put(cell('comp-pmp-101', 'inertia'), '2.107');
+    page.byId('motor-detail-pick').value = 'comp-pmp-101';
+    page.type('motor-fault-ka', '10');
+    page.type('motor-fault-xr', '4');
+    page.byId('motor-fault-use').click();
+    // Z = 480 / (1.732 x 10000) = 0.02771 ohm; R = Z / sqrt(17) = 0.006721; X = 0.02688.
+    assert.deepEqual([cell('comp-pmp-101', 'r').value, cell('comp-pmp-101', 'x').value], ['0.0067213', '0.026885']);
+    page.byId('run-motors-btn').click();
+    await page.wait(30);
+    // FLA = 100 x 746 / (1.732 x 480 x 0.81) = 110.8 A; start 664.7 A; dip = 664.7 / 10000 = 6.65%.
+    assert.match(answer(page), /Partly checked.*PMP-101 pulls the voltage down by 6\.7%.*1 of 6 motors was checked.*PMP-102: needs supply R or X/);
+    assert.match(textOf(page.byId('motorstart-results')), /6\.7%.*Limit 15%/);
+    assert.match(textOf(page.byId('motorstart-chart')), /Voltage at PMP-101 while it starts.*Lowest allowed 85%/);
+    assert.match(textOf(page.byId('motorstart-readiness')), /1 of 6 motors studied/);
+    const saved = page.store.getStudies().motorStart;
+    assert.equal(saved.results.length, 1);
+    assert.equal(saved.notChecked.length, 5);
+    assert.ok(saved.projectLink.overrides.includes('comp-pmp-101.motor-hp'));
+    assert.deepEqual(page.problems, []);
+  },
+
+  async motorStartBlank() {
+    const page = await openBlank({ html: 'motorStart.html', scripts: ['src/motorStart.js'] });
+    const cell = field => page.document.querySelector(`#motor-inputs tbody .motor-${field}`);
+    assert.equal(page.document.querySelectorAll('#motor-inputs tbody tr').length, 1, 'one blank motor to start with');
+    page.byId('run-motors-btn').click();
+    assert.match(textOf(page.byId('motor-inputs')), /Enter the horsepower\..*Enter the voltage\..*Enter R and X.*Enter the inertia\./);
+    [['hp', '100'], ['volts', '480'], ['r', '0.01'], ['x', '0.05'], ['inertia', '50']].forEach(([field, value]) => { cell(field).value = value; cell(field).dispatchEvent(new Event('input', { bubbles: true })); });
+    page.byId('run-motors-btn').click();
+    await page.wait(60);
+    // 664.7 A x 0.05099 ohm x 1.732 / 480 = 12.2%. 50 kg·m² x 188.5 / 395.8 N·m = 23.8 s.
+    assert.match(answer(page), /Fails.*12\.2%.*23\.8 s/);
+    assert.match(page.line().textContent, /Not saved/i);
+    page.byId('add-motor-btn').click();
+    assert.equal(page.document.querySelectorAll('.motor-tag').length, 2);
+    page.document.querySelectorAll('.motor-remove-btn')[1].click();
+    assert.equal(page.document.querySelectorAll('.motor-tag').length, 1);
+    assert.deepEqual(page.fired('ctr:project-required'), []);
+    assert.deepEqual(page.problems, []);
+  },
 };
 
 const inOwnProcess = await runCases(import.meta.url, cases);
 
 it('Load Flow answers first, shows loading and the network, and keeps a typed one apart', () => inOwnProcess('loadFlow'));
 it('Load Flow works on a typed network with no project', () => inOwnProcess('loadFlowBlank'));
+it('Motor Starting reads the starters off the drawing, marks each value and names what is left out', () => inOwnProcess('motorStart'));
+it('Motor Starting takes one typed motor with no project', () => inOwnProcess('motorStartBlank'));

@@ -123,7 +123,7 @@ function firstPositive(...values) {
 // Design B slip at rated load is below 5 %: https://online.flippingbook.com/view/954046886/1341/
 const DEFAULT_LOCKED_ROTOR_TORQUE_PU = 0.8;
 const DEFAULT_BREAKDOWN_TORQUE_PU = 2;
-const RATED_SLIP = 0.05;
+export const RATED_SLIP = 0.05;
 
 /**
  * Torque (per unit of rated) and current (per unit of locked rotor) of a squirrel-cage motor against slip, at
@@ -131,7 +131,7 @@ const RATED_SLIP = 0.05;
  * Tb at slip sb and rated torque at rated slip, plus a term in s that brings it to the locked-rotor torque at
  * standstill. Current is that of the same circuit, |I| = V / |R/s + jX| with sb = R/X.
  */
-function motorSpeedCurve(component) {
+export function motorSpeedCurve(component) {
   const read = key => firstPositive(component?.[key], component?.props?.[key]);
   const lockedRotor = (read('locked_rotor_torque_pct') ?? DEFAULT_LOCKED_ROTOR_TORQUE_PU * 100) / 100;
   const entered = (read('breakdown_torque_pct') ?? 0) / 100;
