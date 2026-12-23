@@ -450,15 +450,10 @@ body.theme-high-contrast .mcc-spec-details {
   font-size:.8rem;
 }
 .mcc-bucket-table th {
-  background:#1f2937;
-  color:#f8fafc;
+  background:var(--color-surface);
+  color:var(--color-text);
   font-weight:700;
   text-align:left;
-  border-color:#334155;
-}
-/* The pinned first column has a light ground of its own, which hid these white words. */
-table.mcc-bucket-table.is-first-column-pinned > thead > tr > :first-child:not([colspan]) {
-  background-color:#1f2937;
 }
 .mcc-table-header-with-help {
   display:inline-flex;
@@ -474,7 +469,7 @@ table.mcc-bucket-table.is-first-column-pinned > thead > tr > :first-child:not([c
   width:18px;
   height:18px;
   min-width:18px;
-  border:1px solid rgba(248,250,252,.75);
+  border:1px solid var(--color-border);
   border-radius:999px;
   background:#0369a1;
   color:#ffffff;
