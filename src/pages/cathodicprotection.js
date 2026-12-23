@@ -45,6 +45,9 @@ import {
 import { initCpLayoutCanvas } from '../cpLayoutCanvas.js';
 import { initCpProfiles } from '../cpProfiles.js';
 import { escapeHtml } from '../htmlSafety.mjs';
+import { getUnitSystem } from '../../units.js';
+import { convert } from '../units/unitTable.mjs';
+import { onUnitsChange } from '../units/unitLayer.mjs';
 
 export {
   CP_STANDARD_BASIS,
@@ -58,7 +61,6 @@ export {
 const SQFT_TO_SQM = 0.09290304;
 const LB_TO_KG = 0.45359237;
 const IN_TO_M = 0.0254;
-const MM_TO_M = 0.001;
 const FT_TO_M = 0.3048;
 const SQM_TO_SQFT = 10.76391041671;
 const COMMISSIONING_CHECKLIST_ITEMS = [];
@@ -124,17 +126,18 @@ const CP_CALCULATION_INPUT_KEYS = Object.freeze([
   'mitigationActions',
   'verificationTestDate'
 ]);
-const CP_CONVERTIBLE_FIELDS = Object.freeze([
-  { id: 'surface-area', imperialToMetric: SQFT_TO_SQM },
-  { id: 'pipe-od', imperialToMetric: IN_TO_M / MM_TO_M },
-  { id: 'pipe-length', imperialToMetric: FT_TO_M },
-  { id: 'anode-spacing', imperialToMetric: FT_TO_M },
-  { id: 'anode-distance-to-structure', imperialToMetric: FT_TO_M },
-  { id: 'anode-burial-depth', imperialToMetric: FT_TO_M },
-  { id: 'installed-mass', imperialToMetric: LB_TO_KG },
-  { id: 'foreign-structure-separation', imperialToMetric: FT_TO_M },
-  { id: 'parallel-exposure-length', imperialToMetric: FT_TO_M }
-]);
+// Drafts and studies saved by earlier versions in metric hold these in the second unit.
+const CP_METRIC_FIELDS = Object.freeze({
+  'surface-area': ['ft2', 'm2'],
+  'pipe-od': ['in', 'mm'],
+  'pipe-length': ['ft', 'm'],
+  'anode-spacing': ['ft', 'm'],
+  'anode-distance-to-structure': ['ft', 'm'],
+  'anode-burial-depth': ['ft', 'm'],
+  'installed-mass': ['lb', 'kg'],
+  'foreign-structure-separation': ['ft', 'm'],
+  'parallel-exposure-length': ['ft', 'm']
+});
 const VALIDATION_FIELD_IDS = Object.freeze({
   soilResistivityOhmM: 'soil-resistivity',
   soilPh: 'soil-ph',
@@ -362,41 +365,6 @@ function normalizeUnitSystem(value) {
   return value === 'metric' ? 'metric' : 'imperial';
 }
 
-function updateCpUnitLabels(unitSystem) {
-  const isMetric = normalizeUnitSystem(unitSystem) === 'metric';
-  document.querySelectorAll('.unit-label-ft').forEach((label) => {
-    label.hidden = isMetric;
-  });
-  document.querySelectorAll('.unit-label-m').forEach((label) => {
-    label.hidden = !isMetric;
-  });
-}
-
-function convertCpDisplayUnits(fromUnitSystem, toUnitSystem) {
-  const from = normalizeUnitSystem(fromUnitSystem);
-  const to = normalizeUnitSystem(toUnitSystem);
-  if (from === to) {
-    updateCpUnitLabels(to);
-    return;
-  }
-
-  CP_CONVERTIBLE_FIELDS.forEach(({ id, imperialToMetric }) => {
-    const field = document.getElementById(id);
-    if (!field) {
-      return;
-    }
-    const value = Number.parseFloat(field.value);
-    if (!Number.isFinite(value)) {
-      return;
-    }
-    const converted = to === 'metric'
-      ? value * imperialToMetric
-      : value / imperialToMetric;
-    field.value = String(roundTo(converted, 6));
-  });
-  updateCpUnitLabels(to);
-}
-
 function captureCpFormValues(form) {
   if (!form) {
     return {};
@@ -414,10 +382,11 @@ function captureCpFormValues(form) {
   }, {});
 }
 
-function applyCpFormValues(form, draft, displayUnitSystem) {
+function applyCpFormValues(form, draft) {
   if (!form || !draft || typeof draft !== 'object' || !draft.values || typeof draft.values !== 'object') {
     return false;
   }
+  const savedInMetric = normalizeUnitSystem(draft.unitSystem) === 'metric';
   Object.entries(draft.values).forEach(([id, value]) => {
     const field = document.getElementById(id);
     if (!field || field.form !== form || field.type === 'file') {
@@ -425,17 +394,13 @@ function applyCpFormValues(form, draft, displayUnitSystem) {
     }
     if (field.type === 'checkbox' || field.type === 'radio') {
       field.checked = Boolean(value);
+    } else if (savedInMetric && CP_METRIC_FIELDS[id] && Number.isFinite(Number.parseFloat(value))) {
+      const [base, metric] = CP_METRIC_FIELDS[id];
+      field.value = String(convert(Number.parseFloat(value), metric, base));
     } else {
       field.value = String(value ?? '');
     }
   });
-  const draftUnits = normalizeUnitSystem(draft.unitSystem);
-  const displayUnits = normalizeUnitSystem(displayUnitSystem);
-  if (draftUnits !== displayUnits) {
-    convertCpDisplayUnits(draftUnits, displayUnits);
-  } else {
-    updateCpUnitLabels(displayUnits);
-  }
   return true;
 }
 
@@ -507,55 +472,24 @@ function summarizeModeledProfile(profileData = {}) {
   };
 }
 
-function applySavedCpInputs(study, displayUnitSystem = 'imperial') {
+function applySavedCpInputs(study) {
   if (!study || typeof study !== 'object') {
     return;
   }
 
-  const displayUnits = normalizeUnitSystem(displayUnitSystem);
-  const savedUnits = normalizeUnitSystem(study.units);
-  const displayDistance = (value) => {
-    if (!Number.isFinite(value)) {
-      return undefined;
-    }
-    return displayUnits === 'metric' ? value : (value / FT_TO_M);
-  };
-  const displayArea = (value) => {
-    if (!Number.isFinite(value)) {
-      return undefined;
-    }
-    return displayUnits === 'metric' ? value : (value * SQM_TO_SQFT);
-  };
-  const displayMass = (value) => {
-    if (!Number.isFinite(value)) {
-      return undefined;
-    }
-    return displayUnits === 'metric' ? value : (value / LB_TO_KG);
-  };
-  const displaySavedLength = (value) => {
-    if (!Number.isFinite(value)) {
-      return undefined;
-    }
-    const meters = savedUnits === 'metric' ? value : value * FT_TO_M;
-    return displayUnits === 'metric' ? meters : meters / FT_TO_M;
-  };
-  const displaySavedDiameter = (value) => {
-    if (!Number.isFinite(value)) {
-      return undefined;
-    }
-    const meters = savedUnits === 'metric' ? value * MM_TO_M : value * IN_TO_M;
-    return displayUnits === 'metric' ? meters / MM_TO_M : meters / IN_TO_M;
-  };
+  // The form holds US units. The Units setting only changes what is on screen.
+  const savedInMetric = normalizeUnitSystem(study.units) === 'metric';
+  const inBase = (value, from, base) => (Number.isFinite(value) ? convert(value, from, base) : undefined);
   const valueMap = {
-    'surface-area': displayArea(study.surfaceAreaM2),
+    'surface-area': inBase(study.surfaceAreaM2, 'm2', 'ft2'),
     'modeled-reference-potential': study.modeledReferencePotentialMv,
-    'pipe-od': displaySavedDiameter(study.pipeOdInput),
-    'pipe-length': displaySavedLength(study.pipeLengthInput),
+    'pipe-od': inBase(study.pipeOdInput, savedInMetric ? 'mm' : 'in', 'in'),
+    'pipe-length': inBase(study.pipeLengthInput, savedInMetric ? 'm' : 'ft', 'ft'),
     'number-of-anodes': study.numberOfAnodes,
-    'anode-spacing': displayDistance(study.anodeSpacingM),
-    'anode-distance-to-structure': displayDistance(study.anodeDistanceToStructureM),
-    'anode-burial-depth': displayDistance(study.anodeBurialDepthM),
-    'installed-mass': displayMass(study.installedMassKg),
+    'anode-spacing': inBase(study.anodeSpacingM, 'm', 'ft'),
+    'anode-distance-to-structure': inBase(study.anodeDistanceToStructureM, 'm', 'ft'),
+    'anode-burial-depth': inBase(study.anodeBurialDepthM, 'm', 'ft'),
+    'installed-mass': inBase(study.installedMassKg, 'kg', 'lb'),
     'criteria-evidence-enabled': study.criteriaEvidenceEnabled === true,
     'iccp-rated-current': study.iccpRatedCurrentA,
     'iccp-rated-voltage': study.iccpRatedVoltageV,
@@ -567,8 +501,8 @@ function applySavedCpInputs(study, displayUnitSystem = 'imperial') {
     'reference-electrode-location': study.referenceElectrodeLocation,
     'interference-geometry': study.interferenceGeometry,
     'interference-source-type': study.interferenceSourceType,
-    'foreign-structure-separation': displayDistance(study.foreignStructureSeparationM),
-    'parallel-exposure-length': displayDistance(study.parallelExposureLengthM),
+    'foreign-structure-separation': inBase(study.foreignStructureSeparationM, 'm', 'ft'),
+    'parallel-exposure-length': inBase(study.parallelExposureLengthM, 'm', 'ft'),
     'crossing-angle': study.crossingAngleDeg,
     'measured-potential-gradient': study.measuredPotentialGradientMvPerM,
     'bonding-strategy': study.bondingStrategy
@@ -904,8 +838,6 @@ bootstrapPage({
   const coatingCurveRows = document.querySelectorAll('[data-coating-curve-row]');
   const coatingSegmentRow = document.getElementById('coating-segment-row');
   const timelinePanelEl = document.getElementById('cp-decision-timeline-content');
-  const unitSelectEl = document.getElementById('unit-select');
-  const currentUnitSystem = normalizeUnitSystem(unitSelectEl?.value);
 
   const saved = normalizeSavedStudy(getStudies().cathodicProtection);
   const savedDraft = getCathodicProtectionDraft();
@@ -915,14 +847,8 @@ bootstrapPage({
   let lastCalculatedFingerprint = saved?.inputFingerprint || buildCalculationInputFingerprint(saved);
   let calculationInProgress = false;
   let draftSaveTimer = null;
-  applySavedCpInputs(saved, currentUnitSystem);
-  const restoredDraft = applyCpFormValues(form, savedDraft, currentUnitSystem);
-  if (!saved && !restoredDraft && currentUnitSystem === 'metric') {
-    convertCpDisplayUnits('imperial', 'metric');
-  } else if (!restoredDraft) {
-    updateCpUnitLabels(currentUnitSystem);
-  }
-  let displayedUnitSystem = currentUnitSystem;
+  applySavedCpInputs(saved);
+  applyCpFormValues(form, savedDraft);
   renderCalculationBasis(basisPanel, CP_STANDARD_BASIS);
   renderComplianceStatusPanel(compliancePanelEl, saved?.compliance?.requiredChecks, saved?.compliance?.lastEvaluatedAt, saved?.compliance);
   renderTimelinePanel(timelinePanelEl, saved, cpTimelineState);
@@ -1026,16 +952,10 @@ bootstrapPage({
   }
 
   function calculatePipeSurfaceAreaM2() {
-    const isMetric = document.getElementById('unit-select')?.value === 'metric';
-    const outsideDiameterInput = Number.parseFloat(document.getElementById('pipe-od').value);
-    const lengthInput = Number.parseFloat(document.getElementById('pipe-length').value);
-    if (!Number.isFinite(outsideDiameterInput) || !Number.isFinite(lengthInput) || outsideDiameterInput <= 0 || lengthInput <= 0) {
-      return null;
-    }
-
-    const outsideDiameterM = isMetric ? outsideDiameterInput * MM_TO_M : outsideDiameterInput * IN_TO_M;
-    const lengthM = isMetric ? lengthInput : lengthInput * FT_TO_M;
-    return Math.PI * outsideDiameterM * lengthM;
+    return calculatePipeSurfaceAreaFromInputs(
+      Number.parseFloat(document.getElementById('pipe-od').value),
+      Number.parseFloat(document.getElementById('pipe-length').value)
+    );
   }
 
   function refreshSurfaceAreaMode() {
@@ -1058,9 +978,7 @@ bootstrapPage({
       return;
     }
 
-    const isMetric = document.getElementById('unit-select')?.value === 'metric';
-    const displayArea = isMetric ? calculatedAreaM2 : (calculatedAreaM2 * SQM_TO_SQFT);
-    calculatedSurfaceAreaEl.value = roundTo(displayArea, 3);
+    calculatedSurfaceAreaEl.value = roundTo(calculatedAreaM2 * SQM_TO_SQFT, 3);
   }
 
   function refreshCpSourceFields() {
@@ -1258,7 +1176,7 @@ bootstrapPage({
     }
     setCathodicProtectionDraft({
       schemaVersion: CP_DRAFT_SCHEMA_VERSION,
-      unitSystem: displayedUnitSystem,
+      unitSystem: 'imperial',
       values: captureCpFormValues(form),
       dirty: pendingDraftDirty,
       updatedAt: new Date().toISOString()
@@ -1305,9 +1223,9 @@ bootstrapPage({
     const restored = applyCpFormValues(form, {
       values: study.formValues,
       unitSystem: study.formUnitSystem || study.units
-    }, displayedUnitSystem);
+    });
     if (!restored) {
-      applySavedCpInputs(study, displayedUnitSystem);
+      applySavedCpInputs(study);
     }
     refreshFormPresentation();
     lastCalculatedFingerprint = study.inputFingerprint || buildCalculationInputFingerprint(study);
@@ -1327,16 +1245,15 @@ bootstrapPage({
   enhanceFormGuidance();
   setResultsStaleState(Boolean(lastCalculatedFingerprint && currentInputFingerprint() !== lastCalculatedFingerprint));
 
-  unitSelectEl?.addEventListener('change', () => {
-    const nextUnitSystem = normalizeUnitSystem(unitSelectEl.value);
-    convertCpDisplayUnits(displayedUnitSystem, nextUnitSystem);
-    displayedUnitSystem = nextUnitSystem;
-    refreshSurfaceAreaMode();
+  onUnitsChange(() => {
     cpLayoutCanvasController?.syncFromInputs();
-    updateDraftAndStaleState();
+    const shown = resultsDiv.querySelector('.results-panel') && normalizeSavedStudy(getStudies().cathodicProtection);
+    if (!shown) return;
+    renderResults(shown, resultsDiv);
+    setResultsStaleState(resultsAreStale);
   });
 
-  ['asset-type', 'soil-resistivity', 'soil-ph', 'moisture-category', 'density-method', 'pipe-material', 'surface-area-mode', 'pipe-od', 'pipe-length', 'unit-select', 'coating-model-type'].forEach(id => {
+  ['asset-type', 'soil-resistivity', 'soil-ph', 'moisture-category', 'density-method', 'pipe-material', 'surface-area-mode', 'pipe-od', 'pipe-length', 'coating-model-type'].forEach(id => {
     document.getElementById(id).addEventListener('input', () => {
       refreshCoatingModelInputs();
       updatePipeVisibility();
@@ -1355,7 +1272,7 @@ bootstrapPage({
     });
   });
 
-  ['number-of-anodes', 'anode-spacing', 'anode-distance-to-structure', 'test-point-count', 'reference-electrode-location', 'unit-select'].forEach((id) => {
+  ['number-of-anodes', 'anode-spacing', 'anode-distance-to-structure', 'test-point-count', 'reference-electrode-location'].forEach((id) => {
     const field = document.getElementById(id);
     if (!field) return;
     field.addEventListener('input', () => cpLayoutCanvasController?.syncFromInputs());
@@ -1672,7 +1589,6 @@ bootstrapPage({
     const formValues = captureCpFormValues(form);
     const runContext = captureStudyRunContext('cathodicProtection', {
       inputs: input,
-      options: { unitSystem: displayedUnitSystem },
     });
     const result = await runCathodicProtectionAnalysisOffMain(input);
     errorsDiv.hidden = true;
@@ -1688,7 +1604,7 @@ bootstrapPage({
       timelineState: cpTimelineState,
       inputFingerprint,
       formValues,
-      formUnitSystem: displayedUnitSystem,
+      formUnitSystem: 'imperial',
       designHistory: appendDesignHistory(result, previousStudy),
       comparisonBaseline: previousStudy?.comparisonBaseline || cpComparisonState.baselineStudy || null,
       compliance: complianceRecord.compliance,
@@ -1719,13 +1635,12 @@ function readFormInputs() {
   const getValue = id => document.getElementById(id).value;
   const getNumber = id => Number.parseFloat(getValue(id));
   const isVisible = id => !document.getElementById(id)?.hidden;
-  const isMetric = document.getElementById('unit-select')?.value === 'metric';
   const assetType = getValue('asset-type');
   const surfaceAreaMode = getValue('surface-area-mode');
-  const calculatedAreaM2 = calculatePipeSurfaceAreaFromInputs(isMetric, getNumber('pipe-od'), getNumber('pipe-length'));
+  const calculatedAreaM2 = calculatePipeSurfaceAreaFromInputs(getNumber('pipe-od'), getNumber('pipe-length'));
   const useCalculatedArea = assetType === 'pipe' && surfaceAreaMode === 'pipe-dimensions' && Number.isFinite(calculatedAreaM2);
   const surfaceAreaInput = useCalculatedArea
-    ? (isMetric ? calculatedAreaM2 : calculatedAreaM2 * SQM_TO_SQFT)
+    ? calculatedAreaM2 * SQM_TO_SQFT
     : getNumber('surface-area');
   const installedMassInput = getNumber('installed-mass');
   const anodeSpacingInput = getNumber('anode-spacing');
@@ -1758,7 +1673,7 @@ function readFormInputs() {
     coatingDegradationExponent: getNumber('coating-degradation-exponent'),
     segmentConditionFactors: parsedSegmentConditionFactors,
     segmentConditionFactorsText: segmentConditionFactorsRaw,
-    surfaceAreaM2: isMetric ? surfaceAreaInput : surfaceAreaInput * SQFT_TO_SQM,
+    surfaceAreaM2: surfaceAreaInput * SQFT_TO_SQM,
     currentDensityMethod: getValue('density-method'),
     surfaceAreaMode,
     pipeOdInput: getNumber('pipe-od'),
@@ -1770,7 +1685,7 @@ function readFormInputs() {
     designFactor: getNumber('design-factor'),
     availabilityFactor: getNumber('availability-factor'),
     targetLifeYears: getNumber('design-life-years'),
-    installedMassKg: isMetric ? installedMassInput : installedMassInput * LB_TO_KG,
+    installedMassKg: installedMassInput * LB_TO_KG,
     anodeTypeSystem: getValue('anode-system-type'),
     iccpRatedCurrentA: getNumber('iccp-rated-current'),
     iccpRatedVoltageV: getNumber('iccp-rated-voltage'),
@@ -1778,9 +1693,9 @@ function readFormInputs() {
     iccpVoltageAllowanceV: getNumber('iccp-voltage-allowance'),
     iccpReserveFactor: getNumber('iccp-reserve-factor'),
     numberOfAnodes: Math.round(getNumber('number-of-anodes')),
-    anodeSpacingM: isMetric ? anodeSpacingInput : anodeSpacingInput * FT_TO_M,
-    anodeDistanceToStructureM: isMetric ? anodeDistanceInput : anodeDistanceInput * FT_TO_M,
-    anodeBurialDepthM: isMetric ? anodeBurialDepthInput : anodeBurialDepthInput * FT_TO_M,
+    anodeSpacingM: anodeSpacingInput * FT_TO_M,
+    anodeDistanceToStructureM: anodeDistanceInput * FT_TO_M,
+    anodeBurialDepthM: anodeBurialDepthInput * FT_TO_M,
     zoneResistivityOhmM: parsedZoneResistivityValues,
     zoneResistivityInputValid,
     criteriaEvidenceEnabled,
@@ -1800,10 +1715,10 @@ function readFormInputs() {
     interferenceGeometry: getValue('interference-geometry'),
     interferenceSourceType: getValue('interference-source-type'),
     foreignStructureSeparationM: isVisible('foreign-structure-separation-row')
-      ? (isMetric ? foreignStructureSeparationInput : foreignStructureSeparationInput * FT_TO_M)
+      ? foreignStructureSeparationInput * FT_TO_M
       : undefined,
     parallelExposureLengthM: isVisible('parallel-exposure-length-row')
-      ? (isMetric ? parallelExposureLengthInput : parallelExposureLengthInput * FT_TO_M)
+      ? parallelExposureLengthInput * FT_TO_M
       : undefined,
     crossingAngleDeg: isVisible('crossing-angle-row') ? getNumber('crossing-angle') : undefined,
     measuredPotentialGradientMvPerM: isVisible('measured-potential-gradient-row') ? getNumber('measured-potential-gradient') : undefined,
@@ -1813,13 +1728,13 @@ function readFormInputs() {
     mitigationActionsText: getValue('mitigation-actions'),
     verificationTestDate: getValue('verification-test-date'),
     designChangeNote: getValue('design-change-note').trim(),
-    units: isMetric ? 'metric' : 'imperial'
+    units: 'imperial'
   };
 }
 
 function renderResults(result, root) {
   const isIccp = result.anodeTypeSystem === 'iccp';
-  const useMetricUnits = normalizeUnitSystem(result.units) === 'metric';
+  const useMetricUnits = getUnitSystem() === 'metric';
   const massUnit = useMetricUnits ? 'kg' : 'lb';
   const distanceUnit = useMetricUnits ? 'm' : 'ft';
   const areaUnit = useMetricUnits ? 'm²' : 'ft²';
@@ -2237,7 +2152,7 @@ function renderResults(result, root) {
     cpProfilesController = initCpProfiles({
       root: profileRoot,
       profileData,
-      unitSystem: normalizeUnitSystem(result.units),
+      unitSystem: getUnitSystem(),
       onSegmentHover: (segmentIndex) => {
         cpLayoutCanvasController?.setExternalHoverSegment(segmentIndex);
       }
@@ -2569,13 +2484,11 @@ function buildDesignAdvisories(result, sensitivityRows, modeledProfileSummary = 
   return notes;
 }
 
-function calculatePipeSurfaceAreaFromInputs(isMetric, outsideDiameterInput, lengthInput) {
+function calculatePipeSurfaceAreaFromInputs(outsideDiameterInput, lengthInput) {
   if (!Number.isFinite(outsideDiameterInput) || !Number.isFinite(lengthInput) || outsideDiameterInput <= 0 || lengthInput <= 0) {
     return null;
   }
-  const outsideDiameterM = isMetric ? outsideDiameterInput * MM_TO_M : outsideDiameterInput * IN_TO_M;
-  const lengthM = isMetric ? lengthInput : lengthInput * FT_TO_M;
-  return Math.PI * outsideDiameterM * lengthM;
+  return Math.PI * outsideDiameterInput * IN_TO_M * lengthInput * FT_TO_M;
 }
 
 function renderCalculationBasis(root, basis) {

@@ -5,6 +5,7 @@ import './sizing.mjs';
 import './raceway.mjs';
 import './structural.mjs';
 import './power.mjs';
+import './quality.mjs';
 import './equipment.mjs';
 import './planning.mjs';
 

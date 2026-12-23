@@ -42,8 +42,9 @@ for the missing value.
 
 ### Units and Ground Rods
 
-Switching between imperial and metric converts the lengths already entered (100 ft becomes
-30.48 m). Resistivity, current and time are the same in both.
+Imperial and Metric here are the same choice as Units in Settings. Lengths already entered show in
+the units you pick (100 ft shows as 30.48 m), and so does the result; nothing has to be run again.
+Resistivity, current and time are the same in both.
 
 With ground rods on, enter the length of each rod. The analysis won't run with a blank rod
 length, because rods lower the calculated voltages.
