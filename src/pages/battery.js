@@ -50,6 +50,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const form = document.getElementById('battery-form');
   const resultsDiv = document.getElementById('results');
+  const racksDiv = document.getElementById('battery-racks');
   const chemistrySelect = document.getElementById('chemistry');
   const cellVoltageInput = document.getElementById('rack-cell-voltage-v');
   const sizingMethodSelect = document.getElementById('sizing-method');
@@ -411,6 +412,10 @@ document.addEventListener('DOMContentLoaded', () => {
       rackLayoutError = err.message;
     }
 
+    // The rack drawings take the whole width of the page, under the inputs and the answer.
+    racksDiv.innerHTML = rackLayoutModel ? renderRackLayoutSection(rackLayoutModel)
+      : `<div class="alert-warn" role="note"><strong>Rack layout unavailable.</strong> ${escHtml(rackLayoutError)}</div>`;
+
     const warnings = Array.isArray(r.warnings) ? r.warnings : [];
     const warningsHtml = warnings.length
       ? `<ul class="drc-findings">${warnings.map(w =>
@@ -580,9 +585,6 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
         </details>
 
-        ${rackLayoutModel
-          ? renderRackLayoutSection(rackLayoutModel)
-          : `<div class="alert-warn" role="note"><strong>Rack layout unavailable.</strong> ${escHtml(rackLayoutError)}</div>`}
 
         <p class="field-hint result-timestamp">Analysis run: ${new Date(r.timestamp).toLocaleString()}</p>
       </section>`;
@@ -694,9 +696,6 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
         </div>
 
-        ${rackLayoutModel
-          ? renderRackLayoutSection(rackLayoutModel)
-          : `<div class="alert-warn" role="note"><strong>Rack layout unavailable.</strong> ${escHtml(rackLayoutError)}</div>`}
 
         <p class="field-hint result-timestamp">Analysis run: ${new Date(r.timestamp).toLocaleString()}</p>
       </section>`;

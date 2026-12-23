@@ -175,7 +175,7 @@ test.describe('shared project data integration', () => {
 
   test('specialized studies bind to selected loads, circuits, and upstream results', async ({ page }) => {
     await seedProject(page, 'busdust.html');
-    await expect(page.getByRole('combobox', { name: 'Bus duct project scope' })).toContainText('Cooling water pump motor');
+    await expect(page.getByRole('combobox', { name: 'Which load or cable is this busway for?' })).toContainText('Cooling water pump motor');
     await expect(page.locator('#system-voltage')).toHaveValue('480');
     await expect(page.locator('#length-ft')).toHaveValue('95');
     await expect(page.locator('#ambient-c')).toHaveValue('46');
@@ -190,7 +190,7 @@ test.describe('shared project data integration', () => {
     await expect(page.locator('#load-steps-list .load-label')).toHaveValue('Cooling water pump motor');
 
     await page.goto(pageUrl('iec60287.html'));
-    await expect(page.getByRole('combobox', { name: 'Cable project scope' })).toContainText('CBL-MCC-PMP-101');
+    await expect(page.getByRole('combobox', { name: 'Which cable is this for?' })).toContainText('CBL-MCC-PMP-101');
     // #4 AWG is 21.2 mm2: the link uses the actual area instead of rounding up to 25 mm2
     await expect(page.locator('#size-mm2')).toHaveValue('21.2');
     await expect(page.locator('#n-cables-project-note')).toContainText('assigned to');

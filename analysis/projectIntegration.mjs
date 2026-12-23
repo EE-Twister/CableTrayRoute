@@ -660,6 +660,7 @@ export function resolveProjectScope(scopeValue, { equipment = [], loads = [], ca
 export function buildBusDuctProjectInputs(scope, projectMeta = {}) {
   const meta = normalizeProjectMeta(projectMeta);
   const faultCurrentLinked = Number.isFinite(scope.faultCurrentKA) && scope.faultCurrentKA > 0;
+  const from = { load: 'Load List', circuit: 'Cable Schedule', equipment: 'Equipment List' }[String(scope.scopeValue || '').split(':')[0]] || 'Selected project scope';
   return {
     inputs: {
       label: scope.label,
@@ -673,9 +674,9 @@ export function buildBusDuctProjectInputs(scope, projectMeta = {}) {
       faultCurrentKA: scope.faultCurrentKA,
     },
     bindings: {
-      label: { sourcePath: scope.scopeValue, sourceLabel: 'Selected project scope' },
-      phases: { sourcePath: `${scope.scopeValue}.phases`, sourceLabel: 'Selected project scope' },
-      systemVoltageV: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: scope.sources?.voltage || 'Selected project scope', detail: scope.voltageV ? '' : `${scope.label} has no voltage. Enter it there or type it here.` },
+      label: { sourcePath: scope.scopeValue, sourceLabel: from },
+      phases: { sourcePath: `${scope.scopeValue}.phases`, sourceLabel: from },
+      systemVoltageV: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: scope.sources?.voltage || from, detail: scope.voltageV ? '' : `${scope.label} has no voltage. Enter it there or type it here.` },
       currentA: { sourcePath: `${scope.scopeValue}.load`, sourceLabel: scope.sources?.current || 'Load List', detail: scope.currentA ? '' : `${scope.label} has no current, or no power and voltage to work it out from.` },
       lengthFt: { sourcePath: `${scope.scopeValue}.length`, sourceLabel: 'Cable Schedule', detail: scope.lengthFt ? '' : `${scope.label} has no cable with a length. Type the length of the busway.` },
       powerFactor: { sourcePath: `${scope.scopeValue}.powerFactor`, sourceLabel: scope.sources?.powerFactor || 'Load List', detail: scope.sources?.powerFactor ? '' : `${scope.label} has no power factor.` },

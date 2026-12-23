@@ -131,7 +131,9 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
         <a href="shortCircuit.html">Short Circuit</a>.</p>
       </details>
 
-      <div id="iec60287-sketch"></div>
+      <div class="tool-columns">
+        <div class="tool-columns__sketch"><div id="iec60287-sketch"></div></div>
+        <div class="tool-columns__inputs">
       <form id="iec60287-form" novalidate>
 
         <!-- Conductor -->
@@ -440,8 +442,11 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
         <div class="main-actions"><button type="submit" class="primary-btn">Calculate Ampacity</button></div>
 
       </form>
-
+        </div>
+        <div class="tool-columns__answer">
       <div id="results" role="region" aria-live="polite" aria-label="Cable ampacity results"></div>
+        </div>
+      </div>
 
       <section id="cable-thermal-detailed" class="card" aria-labelledby="cable-thermal-detailed-heading">
         <h2 id="cable-thermal-detailed-heading">Detailed direct-burial cable thermal screen</h2>

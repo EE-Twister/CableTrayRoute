@@ -143,6 +143,8 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
         <a href="capacitorbank.html">Capacitor Bank Sizing</a>.</p>
       </details>
 
+      <div class="tool-columns">
+        <div class="tool-columns__inputs">
       <form id="battery-form" novalidate>
 
         <!-- System / UPS Identification (Optional) -->
@@ -484,8 +486,12 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
 
 
       </form>
-
+        </div>
+        <div class="tool-columns__answer">
       <div id="results" role="region" aria-live="polite" aria-label="Battery and UPS sizing results"></div>
+        </div>
+      </div>
+      <div id="battery-racks"></div>
 
       <!-- Engineer Review / Approval Panel -->
       <section class="card" aria-labelledby="study-review-panel-heading">
