@@ -155,7 +155,7 @@ describe('cases travel with the project', () => {
     assert.deepEqual(names(), ['GEN-2:500*', 'GEN-1:350']);
     store.saveProject('Plant');
     assert.equal(store.deleteLocalProject('Plant'), true);
-    assert.equal([...localStorage.values.values()].some(text => /GEN-1/.test(text)), false);
+    assert.equal([...disk.values.values()].some(text => /GEN-1/.test(text)), false);
   });
 
   it('into a copy of a scenario, and stay apart there', async () => {

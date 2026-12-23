@@ -209,6 +209,7 @@ async function checkPage(name) {
   assert.match(second.opened.status, /Showing GEN-2\. Case 1 is kept as it was\./);
   if (!NO_FIELDS.has(name)) assert.notDeepEqual(asTyped(second.ran.fields), asTyped(first.ran.fields), 'the second case has other inputs');
   assert.notEqual(second.ran.result, first.ran.result, 'and another result');
+  assert.doesNotMatch(second.ran.picker, /GEN-2No result/, 'whose main number is on the button of the case');
 
   const back = await open(name, 'back', second.storage);
   assert.deepEqual(back.opened.problems, []);
