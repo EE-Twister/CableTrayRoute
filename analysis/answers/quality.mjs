@@ -2,12 +2,14 @@
 /** Answers of the power quality, protection check and inverter pages. Each study gets its function in a file beside this one. */
 import { registerStudyAnswers } from '../studyAnswers.mjs';
 import { describeCapacitorBank } from './capacitorBankAnswer.mjs';
+import { describeDcShortCircuit } from './dcShortCircuitAnswer.mjs';
 import { describeFrequencyScan, describeHarmonicNetwork, describeHarmonicScan, describeHarmonicSources } from './harmonicsAnswer.mjs';
 import { describeInsulationCoordination } from './insulationCoordinationAnswer.mjs';
 import { describeVoltageFlicker } from './voltageFlickerAnswer.mjs';
 
 registerStudyAnswers({
   capacitorBank: { describe: describeCapacitorBank, page: 'capacitorbank.html' },
+  dcShortCircuit: { describe: describeDcShortCircuit, page: 'dcshortcircuit.html' },
   frequencyScan: { describe: describeFrequencyScan, page: 'frequencyscan.html' },
   harmonicNetwork: { describe: describeHarmonicNetwork, page: 'harmonics.html' },
   harmonics: { describe: describeHarmonicSources, page: 'harmonics.html' },

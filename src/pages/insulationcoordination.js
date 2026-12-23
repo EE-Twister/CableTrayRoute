@@ -16,6 +16,7 @@ import { readProjectValues } from '../projectValues.js';
 import { draw, fields, title } from '../quality/insulationDrawing.mjs';
 import { placeOptions } from '../quality/placeOptions.mjs';
 import { goToField, showStudyAnswer } from '../quality/studyAnswer.mjs';
+import { usedStudies } from '../quality/usedStudies.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { siteFieldsFor } from '../siteFieldMap.mjs';
 
@@ -123,7 +124,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     renderResults(result);
-    saveShownStudy('insulationCoordination', result, captureStudyRunContext('insulationCoordination', { inputs, options: inputs }));
+    saveShownStudy('insulationCoordination', result, captureStudyRunContext('insulationCoordination', { inputs, options: inputs, dependencies: usedStudies(link.records()) }));
   });
 
   function projectFields(place) {
@@ -277,7 +278,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <div id="inscoord-answer"></div>
       <section class="results-panel" aria-labelledby="results-heading">
         <h2 id="results-heading">The numbers</h2>
-        <div class="table-scroll">
+        <div class="table-scroll-x">
           <table class="data-table" aria-label="Insulation checks">
             <caption class="sr-only">${checks.done} of ${checks.total} checks were made</caption>
             <thead><tr><th scope="col">Check</th><th scope="col">Stress</th><th scope="col">Needed</th><th scope="col">Rating</th><th scope="col">Margin</th><th scope="col">Result</th></tr></thead>
@@ -286,7 +287,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
         <p class="field-hint">Impulse voltages are peak values. Safety factor ${safetyFactor} (${result.approach === 'deterministic' ? 'deterministic' : 'statistical'}). Altitude correction at ${tidyNumber(air.altitudeM, 0)} m: ${air.kaLI} for impulses, ${air.kaPF} for power frequency.</p>
         <h3>Standard levels at Um ${standardRow.um} kV</h3>
-        <div class="table-scroll">
+        <div class="table-scroll-x">
           <table class="data-table" aria-label="Standard insulation levels">
             <thead><tr><th scope="col">Lightning, BIL (kV peak)</th><th scope="col">Switching, SIL (kV peak)</th><th scope="col">Power frequency (kV rms)</th></tr></thead>
             <tbody><tr><td>${list(standardRow.liwv)}</td><td>${list(standardRow.siwv)}</td><td>${list(standardRow.pfwv)}</td></tr></tbody>

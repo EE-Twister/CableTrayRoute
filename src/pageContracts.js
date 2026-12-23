@@ -1008,7 +1008,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'dcshortcircuit.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['DC source, battery/string data, cable impedance, protection, and arc-flash inputs.'],
-    projectInputs: [equipment, cables, projectInput('studyResults.batterySizing', 'study-result', false, 'Battery model context for DC fault contribution.'), designBasis, approvals],
+    projectInputs: [equipment, cables, projectInput('studyResults.batterySizing', 'study-result', false, 'Battery model context for DC fault contribution.'), designBasis, approvals, ...optionalUnless(sharedValueInputs, [equipment, cables, designBasis])],
     outputs: [
       output('studyResults.dcShortCircuit', 'study-result', 'Saved DC short-circuit and DC arc-flash screening result.', ['projectreport.html']),
       studyApprovalOutput,

@@ -11,6 +11,7 @@ import { readProjectValues } from '../projectValues.js';
 import { draw, fields, title } from '../quality/capacitorDrawing.mjs';
 import { mountOrderScale } from '../quality/orderScale.mjs';
 import { goToField, showStudyAnswer } from '../quality/studyAnswer.mjs';
+import { usedStudies } from '../quality/usedStudies.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { showInputError } from '../components/fieldMessage.js';
@@ -60,7 +61,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let result;
     let runContext;
     try {
-      runContext = captureStudyRunContext('capacitorBank', { inputs, options: inputs });
+      runContext = captureStudyRunContext('capacitorBank', { inputs, options: inputs, dependencies: usedStudies(link.records()) });
       result = runCapacitorBankAnalysis(inputs);
     } catch (err) {
       showInputError(err, { title: 'Study not run', form });

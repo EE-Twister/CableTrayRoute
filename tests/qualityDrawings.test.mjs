@@ -11,6 +11,7 @@ import { chartNode } from '../src/components/chartKit.mjs';
 import { readSketchField, sketchNode } from '../src/components/inputSketch.mjs';
 import { findLayoutProblems } from '../src/components/svgLayoutCheck.mjs';
 import * as capacitor from '../src/quality/capacitorDrawing.mjs';
+import * as dc from '../src/quality/dcDrawing.mjs';
 import * as emf from '../src/quality/emfDrawing.mjs';
 import * as insulation from '../src/quality/insulationDrawing.mjs';
 import { flickerCurveModel } from '../src/quality/flickerCurve.mjs';
@@ -24,9 +25,12 @@ const texts = node => (typeof node === 'string' ? node : node ? (node.children |
 function valuesOf(fields, given) {
   return Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, readSketchField(key, { ...field, input: undefined, value: given[key] })]));
 }
-function checkSketch({ title, draw, fields }, given) {
-  for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(sketchNode({ title, draw, width }, valuesOf(fields, given))), [], `${width} px, ${JSON.stringify(given)}`);
-  return texts(sketchNode({ title, draw, width: 640 }, valuesOf(fields, given)));
+/** `ticks` are the fields that are a box to tick, not a number. */
+function checkSketch({ title, draw, fields }, given, ticks = []) {
+  const values = valuesOf(fields, given);
+  ticks.forEach(key => { values[key] = { ...values[key], value: given[key] === true, state: 'ok' }; });
+  for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(sketchNode({ title, draw, width }, values)), [], `${width} px, ${JSON.stringify(given)}`);
+  return texts(sketchNode({ title, draw, width: 640 }, values));
 }
 function checkChart(model) {
   for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(chartNode(model, { width })), [], `${model.title} at ${width} px`);
@@ -115,12 +119,7 @@ describe('harmonics and frequency scan', () => {
 
 describe('insulation coordination', () => {
   const usual = { um: 145, altitude: 0, approach: 'deterministic', li: true, liSurge: 550, liArrester: 416, si: false, siSurge: 850, siArrester: '' };
-  // The sketch reads a box that is ticked, not a number.
-  const ticks = given => ({ ...valuesOf(insulation.fields, given), li: { ...valuesOf(insulation.fields, given).li, value: given.li === true, state: 'ok' }, si: { ...valuesOf(insulation.fields, given).si, value: given.si === true, state: 'ok' } });
-  const check = given => {
-    for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(sketchNode({ ...insulation, width }, ticks(given))), [], `${width} px, ${JSON.stringify(given)}`);
-    return texts(sketchNode({ ...insulation, width: 640 }, ticks(given)));
-  };
+  const check = given => checkSketch(insulation, given, ['li', 'si']);
   it('puts the arrester, the surge, the need and the chosen level on one ladder', () => {
     // 550 x 1.15 = 632.5 kV, so 650 kV: 650 / 416 = 1.5625, 56% above the arrester.
     const words = check(usual);
@@ -137,5 +136,23 @@ describe('insulation coordination', () => {
     check({ ...usual, um: 1200, altitude: 4000, liSurge: 1, liArrester: 12345, si: true, siSurge: 99999, siArrester: 0.1 });
     check({ ...usual, um: 3.6, liSurge: 17, liArrester: 17 });
     check({ ...usual, um: 245, liSurge: 739, liArrester: 849 });
+  });
+});
+
+describe('DC short circuit', () => {
+  const usual = { voltage: 48, battery: 10, strings: 1, cable: 5, bus: 1, arc: false, gap: 25, distance: 455, duration: 50 };
+  const check = given => checkSketch(dc, given, ['arc']);
+  it('draws the loop with the share of each resistance', () => {
+    // 10 + 2 x 5 + 1 = 21 mohm, 48 V / 0.021 ohm = 2286 A; 10 / 21 = 48%
+    const words = check(usual);
+    ['2,286 A', '10 mΩ  48%', '2 × 5 mΩ  48%', '1 mΩ  5%', '1 string'].forEach(text => assert.ok(words.includes(text), `${text} in ${words}`));
+    // Two strings halve the battery's part: 5 + 10 + 1 = 16 mohm, 3000 A
+    assert.match(check({ ...usual, strings: 2 }), /3,000 A[^]*Battery ÷ 2/);
+  });
+  it('draws the arc and the worker, and stays readable with anything entered', () => {
+    assert.match(check({ ...usual, arc: true }), /Arc across[^]*for 50 ms/);
+    assert.match(check({ arc: true }), /\? A/);
+    check({ voltage: 1500, battery: 1234.567, strings: 48, cable: 0.0123, bus: 1234.5, arc: true, gap: 2500, distance: 12345, duration: 1000000 });
+    check({ ...usual, strings: 1.5, cable: -4 });
   });
 });

@@ -1,20 +1,21 @@
-import { showModal } from '../components/modal.js';
-import {
-  calcDcFaultCurrent,
-  calcDcArcFlash,
-  selectDcProtection,
-  runDcShortCircuitStudy,
-  dcDeviceStatus,
-  openCircuitVoltage,
-  ppeCategoryForEnergy,
-  CELL_VOLTAGE,
-} from '../../analysis/dcShortCircuit.mjs';
-import { getStudies, captureStudyRunContext } from '../../dataStore.mjs';
-import { saveShownStudy } from '../saveShownStudy.mjs';
-import { initStudyApprovalPanel } from '../components/studyApproval.js';
-import { statusBadgeHtml } from '../components/resultViz.mjs';
-import { escapeHtml as escHtml } from '../htmlUtils.mjs';
+import { dcDevices } from '../../analysis/answers/dcShortCircuitAnswer.mjs';
+import { CELL_VOLTAGE, runDcShortCircuitStudy } from '../../analysis/dcShortCircuit.mjs';
+import { captureStudyRunContext, getStudies } from '../../dataStore.mjs';
 import { showInputError } from '../components/fieldMessage.js';
+import { createInputSketch } from '../components/inputSketch.mjs';
+import { needNumber, readNumber, reportProblems } from '../components/numberFields.js';
+import { mountProjectPicker } from '../components/projectPicker.js';
+import { statusBadgeHtml } from '../components/resultViz.mjs';
+import { initStudyApprovalPanel } from '../components/studyApproval.js';
+import { linkFieldsToProject } from '../components/valueSourceTag.js';
+import { escapeHtml as escHtml } from '../htmlUtils.mjs';
+import { readProjectValues } from '../projectValues.js';
+import { draw, fields, title } from '../quality/dcDrawing.mjs';
+import { batteryFields, cableField } from '../quality/dcProject.mjs';
+import { goToField, showStudyAnswer } from '../quality/studyAnswer.mjs';
+import { usedStudies } from '../quality/usedStudies.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
+import { inUnits, measureHtml, onUnitsChange } from '../units/unitLayer.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -39,8 +40,25 @@ document.addEventListener('DOMContentLoaded', () => {
   const saved = getStudies().dcShortCircuit;
   if (saved) {
     restoreForm(saved);
-    renderResults(saved);
+    renderResults(saved, { restored: true });
   }
+
+  // --- The bank of Battery Sizing, and the resistance of a cable of the Cable Schedule ---
+  const values = readProjectValues();
+  const cables = values.options(['circuit']);
+  const savedCable = cables.some(option => option.value === saved?.inputs?.cableItem) ? saved.inputs.cableItem : '';
+  let filling = false;
+  const link = linkFieldsToProject({ fields: { ...batteryFields(values), 'cable-resistance': cableField(values, savedCable) }, keep: saved ? 'all' : [] });
+  const cablePicker = mountProjectPicker({
+    host: document.getElementById('dc-cable'), id: 'dc-cable-item', label: 'Fill the resistance from a cable', options: cables, value: savedCable,
+    hint: 'Takes the size, material and length from the Cable Schedule.',
+    onPick: picked => {
+      filling = true;
+      link.update({ 'cable-resistance': cableField(values, picked) }, { force: true });
+      filling = false;
+      sketch.refresh();
+    },
+  });
 
   // --- Toggle arc flash section visibility ---
   arcFlashToggle.addEventListener('change', () => {
@@ -49,15 +67,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- Auto-compute voltage from cells × chemistry ---
   function updateVoltageFromCells() {
-    const cells = parseInt(cellCountInput.value, 10);
+    const cells = Number(cellCountInput.value);
     const chem = chemistrySelect.value;
     const vPerCell = CELL_VOLTAGE[chem] || 2.0;
-    if (Number.isFinite(cells) && cells > 0) {
-      voltageInput.value = String(Math.round(cells * vPerCell * 10) / 10);
-    }
+    if (filling || !Number.isFinite(cells) || cells <= 0) return;
+    voltageInput.value = String(Math.round(cells * vPerCell * 10) / 10);
+    voltageInput.dispatchEvent(new Event('input', { bubbles: true }));
   }
   cellCountInput.addEventListener('input', updateVoltageFromCells);
   chemistrySelect.addEventListener('change', updateVoltageFromCells);
+
+  const sketch = createInputSketch({ host: document.getElementById('dc-sketch'), title, fields, draw });
+  onUnitsChange(() => sketch.refresh());
 
   // --- Add/remove protection device rows ---
   addDeviceBtn.addEventListener('click', () => addDeviceRow());
@@ -77,7 +98,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let result;
     let runContext;
     try {
-      runContext = captureStudyRunContext('dcShortCircuit', { inputs, options: inputs });
+      runContext = captureStudyRunContext('dcShortCircuit', { inputs, options: inputs, dependencies: usedStudies(link.records()) });
       result = runDcShortCircuitStudy(inputs);
     } catch (err) {
       showInputError(err, { title: 'Study not run', form });
@@ -102,16 +123,16 @@ document.addEventListener('DOMContentLoaded', () => {
           <option value="disconnect"${type === 'disconnect' ? ' selected' : ''}>Disconnect</option>
         </select>
       </td>
-      <td><input type="number" class="dev-rated" min="1" step="1"
-          value="${escHtml(String(ratedA ?? ''))}" placeholder="100" aria-label="Rated current A"></td>
-      <td><input type="number" class="dev-interrupt" min="1" step="100"
-          value="${escHtml(String(interruptA ?? ''))}" placeholder="10000" aria-label="Interrupt rating A"></td>
-      <td><input type="number" class="dev-vrating" min="1" step="1"
-          value="${escHtml(String(voltRatingV ?? ''))}" placeholder="125" aria-label="DC voltage rating V"></td>
+      <td><input type="number" class="dev-rated" min="0.1" step="any"
+          value="${escHtml(String(ratedA ?? ''))}" aria-label="Rated current A"></td>
+      <td><input type="number" class="dev-interrupt" min="0.1" step="any"
+          value="${escHtml(String(interruptA ?? ''))}" aria-label="Interrupt rating A"></td>
+      <td><input type="number" class="dev-vrating" min="0.1" step="any"
+          value="${escHtml(String(voltRatingV ?? ''))}" aria-label="DC voltage rating V"></td>
       <td><input type="number" class="dev-lr" min="0.1" step="any"
-          value="${escHtml(String(ratedLrMs ?? ''))}" placeholder="10" aria-label="Rated L/R ms"></td>
-      <td><input type="number" class="dev-clear" min="1" step="1"
-          value="${escHtml(String(clearMs ?? ''))}" placeholder="50" aria-label="Clearing time ms"></td>
+          value="${escHtml(String(ratedLrMs ?? ''))}" aria-label="Rated L/R ms"></td>
+      <td><input type="number" class="dev-clear" min="0.1" step="any"
+          value="${escHtml(String(clearMs ?? ''))}" aria-label="Clearing time ms"></td>
       <td><button type="button" class="remove-device-btn btn-icon"
           aria-label="Remove device" title="Remove">×</button></td>`;
     deviceTableBody.appendChild(tr);
@@ -119,69 +140,45 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function readFormInputs() {
     const getEl = id => document.getElementById(id);
-    const getFloat = id => parseFloat(getEl(id).value);
-
-    const batteryVoltageV = getFloat('battery-voltage');
-    const batteryInternalResistanceOhm = getFloat('battery-resistance') / 1000; // mΩ → Ω
-    const cableResistanceOhm = (getFloat('cable-resistance') || 0) / 1000;
-    const busbarResistanceOhm = (getFloat('bus-resistance') || 0) / 1000;
-    const inductanceMH = getFloat('inductance') || 0;
-    const parallelStrings = Math.max(1, Math.round(getFloat('parallel-strings') || 1));
-    const studyLabel = getEl('study-label').value.trim();
-
-    if (!Number.isFinite(batteryVoltageV) || batteryVoltageV <= 0) {
-      showInputError('DC system voltage must be a positive number.', { field: 'battery-voltage' });
-      return null;
-    }
-    if (!Number.isFinite(batteryInternalResistanceOhm) || batteryInternalResistanceOhm <= 0) {
-      showInputError('Battery internal resistance must be a positive number.');
-      return null;
-    }
-
-    const runArcFlash = arcFlashToggle.checked;
-    let arcDurationMs, gapMm, workingDistanceMm, enclosureType;
-    if (runArcFlash) {
-      arcDurationMs = getFloat('arc-duration');
-      gapMm = getFloat('gap-mm') || 25;
-      workingDistanceMm = getFloat('working-distance') || 455;
-      enclosureType = getEl('enclosure-type').value;
-      if (!Number.isFinite(arcDurationMs) || arcDurationMs <= 0) {
-        showInputError('Arc duration (clearing time) must be a positive number.', { field: 'arc-duration' });
-        return null;
-      }
-    }
-
-    // Collect protection devices
-    const devices = [];
-    deviceTableBody.querySelectorAll('tr').forEach(row => {
-      const tag = row.querySelector('.dev-tag').value.trim();
-      const type = row.querySelector('.dev-type').value;
-      const ratedCurrentA = parseFloat(row.querySelector('.dev-rated').value) || null;
-      const interruptRatingA = parseFloat(row.querySelector('.dev-interrupt').value) || null;
-      const clearingTimeMs = parseFloat(row.querySelector('.dev-clear').value) || null;
-      const voltageRatingV = parseFloat(row.querySelector('.dev-vrating').value) || null;
-      const ratedTimeConstantMs = parseFloat(row.querySelector('.dev-lr').value) || null;
-      // A row left blank is not a device. One with a missing rating is, and its result says what to enter.
-      if (tag || ratedCurrentA || interruptRatingA || clearingTimeMs || voltageRatingV || ratedTimeConstantMs) {
-        devices.push({ tag: tag || type, type, ratedCurrentA, interruptRatingA, clearingTimeMs, voltageRatingV, ratedTimeConstantMs });
-      }
-    });
-
-    return {
-      batteryVoltageV,
-      batteryInternalResistanceOhm,
-      cableResistanceOhm,
-      busbarResistanceOhm,
-      inductanceMH,
-      parallelStrings,
-      runArcFlash,
-      arcDurationMs,
-      gapMm,
-      workingDistanceMm,
-      enclosureType,
-      devices,
-      studyLabel,
+    const problems = [];
+    const orZero = id => (readNumber(id) === null ? 0 : needNumber(id, problems, 'Enter 0 or more.', value => value >= 0));
+    const inputs = {
+      chemistry: chemistrySelect.value,
+      cellCount: readNumber('cell-count'),
+      batteryVoltageV: needNumber('battery-voltage', problems, 'Enter a voltage above 0 V.', value => value > 0),
+      batteryInternalResistanceOhm: needNumber('battery-resistance', problems, 'Enter the resistance of one string, above 0 mΩ.', value => value > 0) / 1000, // mΩ to Ω
+      cableResistanceOhm: orZero('cable-resistance') / 1000,
+      busbarResistanceOhm: orZero('bus-resistance') / 1000,
+      inductanceMH: orZero('inductance'),
+      parallelStrings: needNumber('parallel-strings', problems, 'Enter a whole number of strings, 1 or more.', value => Number.isInteger(value) && value >= 1),
+      cableItem: cablePicker.value,
+      runArcFlash: arcFlashToggle.checked,
     };
+    if (inputs.runArcFlash) {
+      Object.assign(inputs, {
+        arcDurationMs: needNumber('arc-duration', problems, 'Enter an arc time above 0 ms.', value => value > 0),
+        gapMm: needNumber('gap-mm', problems, inUnits('Enter a gap of 1 mm or more.', 'mm'), value => value >= 1),
+        workingDistanceMm: needNumber('working-distance', problems, inUnits('Enter a distance above 0 mm.', 'mm'), value => value > 0),
+        enclosureType: getEl('enclosure-type').value,
+      });
+    }
+
+    // A row left blank is not a device. One with a missing rating is, and its result says what to enter.
+    inputs.devices = [...deviceTableBody.querySelectorAll('tr')].map(row => {
+      const number = name => parseFloat(row.querySelector(name).value) || null;
+      const type = row.querySelector('.dev-type').value;
+      return {
+        tag: row.querySelector('.dev-tag').value.trim(), type, ratedCurrentA: number('.dev-rated'), interruptRatingA: number('.dev-interrupt'),
+        clearingTimeMs: number('.dev-clear'), voltageRatingV: number('.dev-vrating'), ratedTimeConstantMs: number('.dev-lr'),
+      };
+    }).filter(({ type: _type, ...entered }) => Object.values(entered).some(Boolean)).map(device => ({ ...device, tag: device.tag || device.type }));
+    inputs.studyLabel = getEl('study-label').value.trim();
+    return reportProblems(problems) ? null : inputs;
+  }
+
+  /** As typed: 0.012 mΩ stays 0.012. */
+  function milliohms(ohms) {
+    return Number(((Number(ohms) || 0) * 1000).toPrecision(10));
   }
 
   function restoreForm(saved) {
@@ -192,10 +189,13 @@ document.addEventListener('DOMContentLoaded', () => {
       if (el && val !== undefined && val !== null) el.value = val;
     };
     set('study-label', inputs.studyLabel);
+    // Older studies didn't keep these two. A blank count can't be taken for the one that was calculated.
+    set('chemistry', inputs.chemistry);
+    set('cell-count', inputs.cellCount ?? (inputs.chemistry ? null : ''));
     set('battery-voltage', inputs.batteryVoltageV);
-    set('battery-resistance', (inputs.batteryInternalResistanceOhm * 1000).toFixed(2));
-    set('cable-resistance', ((inputs.cableResistanceOhm || 0) * 1000).toFixed(2));
-    set('bus-resistance', ((inputs.busbarResistanceOhm || 0) * 1000).toFixed(2));
+    set('battery-resistance', milliohms(inputs.batteryInternalResistanceOhm));
+    set('cable-resistance', milliohms(inputs.cableResistanceOhm));
+    set('bus-resistance', milliohms(inputs.busbarResistanceOhm));
     set('inductance', inputs.inductanceMH || 0);
     set('parallel-strings', inputs.parallelStrings || 1);
     if (inputs.runArcFlash) {
@@ -211,77 +211,66 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function renderResults(saved) {
+  /** @param {{ restored?: boolean }} [options] `restored` for the result that was saved earlier */
+  function renderResults(saved, { restored = false } = {}) {
     const { inputs, result } = saved;
     if (!result) return;
-
     const fc = result.faultCurrent;
     const af = result.arcFlash;
-    const pc = result.protectionCheck;
+    const amount = value => (value === null || value === undefined ? '–' : escHtml(Number(value).toLocaleString('en-US')));
+    const badges = { true: ['pass', 'Pass'], false: ['fail', 'Fail'], null: ['na', 'Not checked'] };
+    const devices = dcDevices(result);
+    const share = device => (device.interruptRatingA > 0 ? `${((fc.boltedFaultCurrentA / device.interruptRatingA) * 100).toFixed(0)}%` : '–');
 
-    let html = `<section class="results-card" aria-label="DC short-circuit results">`;
-    html += `<h2>Results${inputs?.studyLabel ? ` — ${escHtml(inputs.studyLabel)}` : ''}</h2>`;
-
-    // Fault current
-    html += `<h3>Fault Current (IEEE 946 / IEC 61660)</h3>`;
-    html += `<table class="results-table">
-      <tbody>
-        <tr><th>DC System Voltage</th><td>${fc.openCircuitVoltageV.toFixed(0)} V</td></tr>
-        <tr><th>Total Circuit Resistance</th><td>${(fc.totalResistanceOhm * 1000).toFixed(2)} mΩ</td></tr>
-        <tr><th>Bolted Fault Current (I<sub>bf</sub>)</th><td><strong>${escHtml(fc.boltedFaultCurrentA.toLocaleString())} A</strong></td></tr>
-        ${fc.timeConstantMs > 0 ? `<tr><th>L/R Time Constant</th><td>${fc.timeConstantMs.toFixed(1)} ms</td></tr>` : ''}
-      </tbody>
-    </table>`;
-
-    // Arc flash
-    if (af) {
-      const ppeBadgeClass = af.incidentEnergyCalCm2 > 40 ? 'ppe-danger' : af.incidentEnergyCalCm2 > 1.2 ? 'ppe-high' : 'ppe-none';
-      html += `<h3>DC Arc Flash (NFPA 70E Annex D.8.1 — Ammerman Method)</h3>`;
-      html += `<table class="results-table">
-        <tbody>
-          <tr><th>Arcing Current (I<sub>arc</sub>)</th><td>${escHtml(af.arcCurrentA.toLocaleString())} A</td></tr>
-          <tr><th>Arc Voltage</th><td>${af.arcVoltageV.toFixed(1)} V</td></tr>
-          <tr><th>Arc Power</th><td>${(af.arcPowerW / 1000).toFixed(1)} kW</td></tr>
-          <tr><th>Arc Duration</th><td>${af.arcDurationMs.toFixed(0)} ms</td></tr>
-          <tr><th>Working Distance</th><td>${escHtml(af.workingDistanceMm)} mm (${(af.workingDistanceMm / 25.4).toFixed(1)} in)</td></tr>
-          <tr><th>Incident Energy</th><td><strong>${af.incidentEnergyCalCm2.toFixed(2)} cal/cm²</strong></td></tr>
-          <tr><th>Arc Flash Boundary</th><td>${af.arcFlashBoundaryMm.toFixed(0)} mm (${(af.arcFlashBoundaryMm / 25.4).toFixed(1)} in)</td></tr>
-          <tr><th>PPE Selection Method</th><td><span class="ppe-badge ${ppeBadgeClass}">Incident Energy</span></td></tr>
-          <tr><th>Minimum Arc Rating</th><td>${af.minimumArcRatingCalCm2 > 0 ? `&ge; ${af.minimumArcRatingCalCm2.toFixed(2)} cal/cm&sup2;` : 'Below 1.2 cal/cm&sup2; threshold'}</td></tr>
-          <tr><th>PPE Requirement</th><td>${escHtml(af.ppeCategoryLabel)}</td></tr>
-        </tbody>
-      </table>`;
-      if (af.notes && af.notes.length) {
-        html += `<ul class="notes-list">${af.notes.map(n => `<li class="note-warning">${escHtml(n)}</li>`).join('')}</ul>`;
-      }
-    }
-
-    // Protection check
-    if (pc && pc.length) {
-      html += `<h3>Protection Device Assessment</h3>`;
-      html += `<table class="results-table data-table">
-        <thead>
-          <tr><th>Tag</th><th>Type</th><th>Rated (A)</th><th>Interrupt Rating (A)</th><th>DC Rating (V)</th><th>Rated L/R (ms)</th><th>Status</th><th>Notes</th></tr>
-        </thead>
-        <tbody>`;
-      pc.forEach(dev => {
-        const { pass, note } = dcDeviceStatus(dev, fc.timeConstantMs);
-        const badge = pass === true ? statusBadgeHtml('pass', 'Pass') : pass === false ? statusBadgeHtml('fail', 'Fail') : statusBadgeHtml('na', 'Not checked');
-        html += `<tr>
-          <td>${escHtml(dev.tag)}</td>
-          <td>${escHtml(dev.type)}</td>
-          <td>${dev.ratedCurrentA != null ? escHtml(dev.ratedCurrentA.toLocaleString()) : '—'}</td>
-          <td>${dev.interruptRatingA != null ? escHtml(dev.interruptRatingA.toLocaleString()) : '—'}</td>
-          <td>${dev.voltageRatingV != null ? escHtml(dev.voltageRatingV.toLocaleString()) : '—'}</td>
-          <td>${dev.ratedTimeConstantMs != null ? escHtml(dev.ratedTimeConstantMs.toLocaleString()) : '—'}</td>
-          <td>${badge}</td>
-          <td>${note ? escHtml(note) : '—'}</td>
-        </tr>`;
-      });
-      html += `</tbody></table>`;
-    }
-
-    html += `</section>`;
-    resultsDiv.innerHTML = html;
+    resultsDiv.innerHTML = `
+      <div id="dc-answer"></div>
+      <section class="results-card" aria-label="DC short-circuit numbers">
+        <h2>The numbers${inputs?.studyLabel ? `: ${escHtml(inputs.studyLabel)}` : ''}</h2>
+        <h3>Fault current (IEEE 946, IEC 61660)</h3>
+        <table class="results-table">
+          <tbody>
+            <tr><th scope="row">DC system voltage</th><td>${Number(fc.openCircuitVoltageV.toFixed(1))} V</td></tr>
+            <tr><th scope="row">Total circuit resistance</th><td>${(fc.totalResistanceOhm * 1000).toFixed(2)} mΩ</td></tr>
+            <tr><th scope="row">Bolted fault current (I<sub>bf</sub>)</th><td><strong>${amount(fc.boltedFaultCurrentA)} A</strong></td></tr>
+            ${fc.timeConstantMs > 0 ? `<tr><th scope="row">Time constant L/R</th><td>${fc.timeConstantMs.toFixed(1)} ms</td></tr>` : ''}
+          </tbody>
+        </table>
+        ${devices.length ? `<h3>Protection devices</h3>
+        <div class="table-scroll-x"><table class="results-table data-table">
+          <thead>
+            <tr><th scope="col">Tag</th><th scope="col">Result</th><th scope="col">Fault current of its rating</th><th scope="col">Interrupts (A)</th><th scope="col">DC rating (V)</th><th scope="col">Rated L/R (ms)</th><th scope="col">Rated current (A)</th><th scope="col">Type</th><th scope="col">Why</th></tr>
+          </thead>
+          <tbody>${devices.map(({ device, pass, note }) => `<tr>
+            <th scope="row">${escHtml(device.tag)}</th>
+            <td>${statusBadgeHtml(...badges[pass])}</td>
+            <td>${share(device)}</td><td>${amount(device.interruptRatingA)}</td><td>${amount(device.voltageRatingV)}</td>
+            <td>${amount(device.ratedTimeConstantMs)}</td><td>${amount(device.ratedCurrentA)}</td><td>${escHtml(device.type)}</td><td>${note ? escHtml(note) : '–'}</td>
+          </tr>`).join('')}</tbody>
+        </table></div>` : ''}
+        ${af ? `<h3>Arc flash (NFPA 70E Annex D.8.1, Ammerman method)</h3>
+        <table class="results-table">
+          <tbody>
+            <tr><th scope="row">Incident energy</th><td><strong>${af.incidentEnergyCalCm2.toFixed(2)} cal/cm²</strong></td></tr>
+            <tr><th scope="row">Arc rating of the clothing</th><td>${af.minimumArcRatingCalCm2 > 0 ? `at least ${af.minimumArcRatingCalCm2.toFixed(2)} cal/cm²` : 'Below the 1.2 cal/cm² threshold'}</td></tr>
+            <tr><th scope="row">Arc flash boundary</th><td>${measureHtml(af.arcFlashBoundaryMm, 'mm', { digits: 0 })}</td></tr>
+            <tr><th scope="row">Working distance</th><td>${measureHtml(af.workingDistanceMm, 'mm', { digits: 0 })}</td></tr>
+            <tr><th scope="row">Arc time</th><td>${af.arcDurationMs.toFixed(0)} ms</td></tr>
+            <tr><th scope="row">Arc current</th><td>${amount(af.arcCurrentA)} A</td></tr>
+            <tr><th scope="row">Arc voltage</th><td>${af.arcVoltageV.toFixed(1)} V</td></tr>
+            <tr><th scope="row">Arc power</th><td>${(af.arcPowerW / 1000).toFixed(1)} kW</td></tr>
+            <tr><th scope="row">How to choose clothing</th><td>${escHtml(af.ppeCategoryLabel)}</td></tr>
+          </tbody>
+        </table>
+        ${af.notes?.length ? `<ul class="notes-list">${af.notes.map(note => `<li class="note-warning">${escHtml(note)}</li>`).join('')}</ul>` : ''}` : ''}
+      </section>`;
+    showStudyAnswer(document.getElementById('dc-answer'), 'dcShortCircuit', saved, {
+      restored,
+      onAction: action => {
+        if (action === 'arc') return goToField('run-arc-flash');
+        if (!deviceTableBody.querySelector('tr')) addDeviceRow();
+        const blank = [...deviceTableBody.querySelectorAll('input')].find(input => !input.value);
+        return (blank || deviceTableBody.querySelector('input'))?.focus();
+      },
+    });
   }
 });

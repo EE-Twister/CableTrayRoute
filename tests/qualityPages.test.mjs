@@ -230,6 +230,71 @@ const cases = {
     assert.equal(page.store.getStudyAssessments().harmonicNetwork.freshness, 'current');
     assert.deepEqual(page.problems, []);
   },
+  async 'dcshortcircuit alone'() {
+    const page = await open('dcshortcircuit.html');
+    const run = async () => { page.byId('dc-sc-form').requestSubmit(); await page.wait(60); };
+    assert.equal(page.byId('dc-cable').hidden, true, 'no project, no cables');
+    await run();
+    // 48 V over 10 + 2 x 5 + 1 = 21 mohm is 2286 A.
+    assert.equal(page.answer().headline, 'A short circuit gives 2,286 A. No device was entered to compare it with.');
+    // The answer's button brings the row, and its blank rating reads as not checked.
+    [...page.document.querySelectorAll('.answer button')].find(button => /Add the fuse/.test(button.textContent)).click();
+    const cell = name => page.document.querySelector(`#device-table-body ${name}`);
+    cell('.dev-tag').value = 'F1';
+    cell('.dev-interrupt').value = '20000';
+    await run();
+    assert.match(page.answer().headline, /F1 was not fully checked/);
+    assert.match(page.answer().badge, /Not checked$/);
+    // 125 V on a 250 V system fails for the voltage alone. Cells x 2.0 V: 125 cells make 250 V.
+    cell('.dev-vrating').value = '125';
+    page.type('cell-count', '125');
+    assert.equal(page.byId('battery-voltage').value, '250');
+    await run();
+    assert.match(page.answer().headline, /F1 can’t interrupt it safely/);
+    assert.match(page.answer().all, /System voltage 250 V F1 rated for 125 V/);
+    assert.doesNotMatch(page.text('results'), /Interrupt rating 20000 A is insufficient/);
+    cell('.dev-vrating').value = '250';
+    await run();
+    assert.match(page.answer().badge, /Passes$/);
+    page.type('battery-resistance', '');
+    await run();
+    assert.match(page.text('dc-sc-form'), /Enter the resistance of one string/);
+    assert.deepEqual(page.problems, []);
+  },
+  async 'dcshortcircuit project'() {
+    const { runDcShortCircuitStudy } = await import('../analysis/dcShortCircuit.mjs');
+    const inputs = { chemistry: 'nickel-cadmium', cellCount: 92, batteryVoltageV: 110.4, batteryInternalResistanceOhm: 0.03, cableResistanceOhm: 0.005, parallelStrings: 1, devices: [{ tag: 'F9', type: 'fuse', ratedCurrentA: 100 }] };
+    const page = await open('dcshortcircuit.html', {
+      project: 'Plant',
+      fill: store => {
+        store.setCables([{ tag: 'DC-1', conductor_size: '4/0 AWG', conductor_material: 'Copper', length: 100 }, { tag: 'DC-2', length: 40 }]);
+        store.saveStudyResult('dcShortCircuit', { inputs, result: runDcShortCircuitStudy(inputs) }, store.captureStudyRunContext('dcShortCircuit', { inputs, options: inputs }));
+      }
+    });
+    // What was calculated is what the form shows, and a device without an interrupting rating is still there.
+    assert.deepEqual([page.byId('chemistry').value, page.byId('cell-count').value, page.byId('battery-voltage').value], ['nickel-cadmium', '92', '110.4']);
+    assert.match(page.text('results'), /F9.*Not checked/);
+    // #4/0 copper at 20 °C is 0.164 mohm per metre: 30.48 m is 4.999 mohm.
+    const pick = tag => page.type('dc-cable-item', [...page.byId('dc-cable-item').options].find(option => option.textContent.includes(tag)).value);
+    pick('DC-1');
+    assert.equal(page.byId('cable-resistance').value, '4.999');
+    assert.match(page.tag('cable-resistance'), /^From Cable Schedule/);
+    pick('DC-2');
+    assert.equal(page.byId('cable-resistance').value, '');
+    assert.match(page.tag('cable-resistance'), /^Missing/);
+    assert.deepEqual(page.problems, []);
+  },
+  async 'dcshortcircuit battery'() {
+    const { batteryFields, chemistryKey } = await import('../src/quality/dcProject.mjs');
+    const { studyValue } = await import('../analysis/valueRecord.mjs');
+    const own = value => studyValue(value, '', 'Battery Sizing');
+    const filled = batteryFields({ battery: () => ({ chemistry: own('lead-acid-flooded'), cellsInSeries: own(240), parallelStrings: own(3) }) });
+    // 240 cells x 2.0 V = 480 V. The resistance of the new bank is not the page's 10 mohm.
+    assert.deepEqual([filled.chemistry.value, filled['cell-count'].value, filled['parallel-strings'].value, filled['battery-voltage'].value], ['lead-acid', 240, 3, 480]);
+    assert.equal(filled['battery-resistance'].whenMissing, 'blank');
+    const { CHEMISTRY } = await import('../analysis/batterySizing.mjs');
+    Object.keys(CHEMISTRY).forEach(key => assert.ok(chemistryKey(key), `${key} has no entry on the DC page`));
+  },
   async 'insulationcoordination alone'() {
     const page = await open('insulationcoordination.html');
     const run = async () => { page.byId('inscoord-form').requestSubmit(); await page.wait(60); };

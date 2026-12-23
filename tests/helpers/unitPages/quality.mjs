@@ -8,6 +8,15 @@ export default {
     shows: [/at 1016 mm from the tray/, /609\.6 mm wide, cables of 50\.8 mm/, /1016\.0 mm from the tray edge, 762\.0 mm above the tray floor/, /Distance from the tray edge \(mm\)/],
     neverShows: [/\d in\b/, /\(in\)/]
   },
+  dcshortcircuit: {
+    press: '#dc-sc-form',
+    start: page => { page.byId('run-arc-flash').checked = true; page.byId('run-arc-flash').dispatchEvent(new Event('change', { bubbles: true })); },
+    type: { 'battery-resistance': '12', 'gap-mm': ['0.5', '12.7'], 'working-distance': ['24', '609.6'] },
+    regions: ['results', 'arc-flash-section'],
+    // 24 in = 609.6 mm; the hints give 610 mm as 24.02 in
+    shows: [/Working distance610 mm/, /Electrode gap \(mm\)/],
+    neverShows: [/\d in\b/]
+  },
   frequencyscan: {
     press: '#freq-scan-form',
     start: page => page.byId('add-cable-btn').click(),

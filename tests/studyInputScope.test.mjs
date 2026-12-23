@@ -23,12 +23,20 @@ const MORE_KEYS = { 'demandschedule.html': ['demandSchedule'], 'groundgrid.html'
 
 /** Scripts that read project data only to show it or to mark a row. */
 const SHOWN_ONLY = ['src/components/studyBasis.js', 'src/crossProbe.js'];
+/** Pages that fill fields with src/projectValues.js, which reads the whole project at once: the parts that no field of the page comes from. */
+const NOT_USED = parts => Object.fromEntries(parts.map(part => [part, 'read with the rest of the project; no field of the page comes from it']));
+const RACEWAYS = ['trays', 'conduits', 'ductbanks', 'designBasis'];
 /** One page with several studies, or a value that never reaches the study: why each is not on its list. */
 const EXCEPTIONS = {
   frequencyScan: { projectMeta: 'only the project\'s name, in the snapshot kept at import' },
   transientStability: { projectMeta: 'only the project\'s name, in the snapshot kept at import' },
   voltageDropStudy: { oneLine: 'only to draw the path, with the names and symbols of what it passes' },
-  harmonicScan: { oneLine: 'the panel scans the network typed in it' },
+  harmonicScan: Object.fromEntries(ALL_PARTS.map(part => [part, 'the panel scans the network typed in it'])),
+  harmonics: NOT_USED(['equipment', 'loads', ...RACEWAYS]),
+  harmonicNetwork: NOT_USED(['equipment', 'loads', ...RACEWAYS]),
+  capacitorBank: NOT_USED(['cables', ...RACEWAYS]),
+  insulationCoordination: NOT_USED(['cables', 'loads', ...RACEWAYS]),
+  dcShortCircuit: NOT_USED(['equipment', 'loads', 'oneLine', ...RACEWAYS]),
   cableThermalDetailed: Object.fromEntries(ALL_PARTS.map(part => [part, 'the panel runs on its own typed form; the page\'s other study reads the project'])),
   transformerTapOptimization: Object.fromEntries(['equipment', 'loads', 'panels', 'projectMeta', 'designBasis', 'trays', 'conduits', 'ductbanks'].map(part => [part, 'the One-Line page edits these; the review runs on the drawing and its cables'])),
 };
