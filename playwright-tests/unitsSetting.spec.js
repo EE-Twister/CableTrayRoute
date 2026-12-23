@@ -14,6 +14,7 @@ test('a page shows metric while its script reads US units', async ({ page }) => 
   await page.goto('windload.html');
   await page.waitForFunction(() => Boolean(window.dataStore));
   await page.locator('#tray-height').fill('30');
+  await page.locator('#wind-speed').fill('115');
   await chooseUnits(page, 'metric');
 
   const height = page.locator('#tray-height');
