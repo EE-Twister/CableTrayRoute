@@ -131,7 +131,11 @@ Done in the Phase 0 pull request:
   - Making a source's voltage fields agree (volts, voltage, kV, base kV and prefault voltage, from the field just edited) is now `alignSourceVoltageFields` in `src/one-line/voltageModel.mjs`; `oneline.js` keeps the check that the component is a source.
   - The ductbank-network sample's fixed layout is now `src/one-line/ductbankSampleLayoutModel.mjs` (DOM-free and type-checked), moved to make room for the subsystem commands (`src/one-line/subsystemCommands.mjs`, see [one-line-subsystems.md](one-line-subsystems.md)), which left `oneline.js` 28 lines shorter.
 - **Next slice:** `oneline.js` is under 8,000 lines. Most of what remains is wiring that would not get shorter by moving: `render` (about 220 lines, mostly the inputs passed to the connection and node renderers), `init` (about 200 lines handing the editor's functions to the event bindings), `selectComponent` (wiring into the property editor) and the event-state adapter. The larger pieces that could still move are the datablock and badge drawing (about 150 lines), the zoom, pan and viewport functions (about 400 lines, which share the most state) and the step of Auto-Build that adds components and provisional cables (`runAutoBuildWorkflow`, about 100 lines).
-- **Then the other entry files:** apply the same pattern to `ductbankroute.js`, `app.mjs`, `analysis/tcc.js` and `cableschedule.js`.
+- **`ductbankroute.js`:** started; 5,167 to 4,702 lines in the first slice, with a lowered budget.
+  - The main-thread temperature solver, which runs when the thermal worker can't start, is now `src/ductbank-route/thermalSolver.mjs`, and the content of the calculation report and analysis export is `src/ductbank-route/calcReportModel.mjs` (both DOM-free and type-checked). The Word document is `src/ductbank-route/calcReportView.mjs`. A test now holds the solver to the same answers as `thermalWorker.js`.
+  - Removed `buildCalcReport`, an old plain-text version of the report with no callers.
+  - Next: the cross-section drawing (`drawGrid` and its soil and grade layers, about 700 lines) and the bill of materials (about 200 lines).
+- **Then the other entry files:** apply the same pattern to `app.mjs`, `analysis/tcc.js` and `cableschedule.js`.
 - **Success:** each entry file under its budget, lowered every slice; target `oneline.js` under 8,000 lines.
 
 **C2. One page shell.** M, medium risk.

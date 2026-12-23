@@ -1,5 +1,5 @@
 import { withBusXRField } from '../../utils/busXR.mjs';
-import { DUTY_RATING_FIELDS } from './dutyRatingFields.mjs';
+import { DUTY_RATING_FIELDS, withWithstandFields } from './dutyRatingFields.mjs';
 const RESERVED_TOP_LEVEL_FIELD_NAMES = new Set([
   'id', 'type', 'subtype', 'x', 'y', 'width', 'height', 'rotation', 'rotationManual', 'flipped', 'label',
   'ports', 'connections', 'meta', 'svg', 'icon', 'scheduleLinks', 'props'
@@ -253,5 +253,5 @@ export function normalizePropertySchema({
   if (isMotorStudyComponent) {
     schema = schema.filter(field => !['conductor_type', 'cable_assembly', 'breaker_frame', 'conductor_assembly'].includes(field.name));
   }
-  return withBusXRField(schema, targetComponent);
+  return withWithstandFields(withBusXRField(schema, targetComponent), targetComponent);
 }
