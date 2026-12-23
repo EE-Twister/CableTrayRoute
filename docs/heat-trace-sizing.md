@@ -4,20 +4,25 @@ This note summarizes a practical hand-calculation workflow for electric heat tra
 
 ## Calculation model and limits
 
-A steady-state line-loss approach is used to estimate required heat output per linear foot of pipe:
+A steady-state line-loss approach is used to estimate required heat output per linear foot of pipe. The heat passes the insulation and then the air film outside it:
 
 \[
-q_{\text{req}} = U_{\text{overall}} \times A_{\text{surface}} \times \Delta T \times M_{\text{env}} \times M_{\text{design}}
+q_{\text{req}} = \frac{\Delta T}{R_{\text{ins}} + R_{\text{film}}} \times F_{\text{mat}} \times M_{\text{design}}
+\]
+
+\[
+R_{\text{ins}} = \frac{\ln(r_o / r_i)}{2\pi k}, \qquad R_{\text{film}} = \frac{1}{2\pi r_o h}
 \]
 
 Where:
 
-- \(q_{\text{req}}\): required tracing power (W/ft)
-- \(U_{\text{overall}}\): overall heat-transfer coefficient through insulation and external film
-- \(A_{\text{surface}}\): exposed outer area per foot of run
-- \(\Delta T\): maintain temperature minus minimum ambient design temperature
-- \(M_{\text{env}}\): environment class multiplier
-- \(M_{\text{design}}\): design margin multiplier
+- \(q_{\text{req}}\): required tracing power (W/m; × 0.3048 for W/ft)
+- \(\Delta T\): maintain temperature minus minimum ambient design temperature (K)
+- \(r_i, r_o\): outside radius of the pipe and of the insulation (m)
+- \(k\): conductivity of the insulation (W/m·K)
+- \(h\): heat transfer of the air film (W/m²·K), which holds the environment and the wind
+- \(F_{\text{mat}}\): pipe material factor
+- \(M_{\text{design}}\): design margin multiplier, 1.10 for a 10% margin
 
 Typical scope limits for this simplified method:
 
@@ -64,22 +69,16 @@ These allowances are screening assumptions. Replace them with project details, v
 
 ## Pipe material assumptions and correction factors
 
-Pipe wall conductivity has secondary influence compared with insulation, but material assumptions still affect conservatism at high temperature or large diameters.
+The heat lost in steady state hardly depends on the pipe wall. The calculator still adds an allowance for steel pipe:
 
-Use baseline carbon steel line-loss values unless project standards require otherwise, then apply a material correction factor:
+| Pipe material | Factor \(F_{\text{mat}}\) |
+| --- | ---: |
+| Carbon steel | 1.10 |
+| Stainless steel | 1.05 |
+| Copper, aluminum | 1.00 |
+| PVC, HDPE | 1.00 |
 
-| Pipe material | Suggested factor \(F_{\text{mat}}\) | Notes |
-| --- | ---: | --- |
-| Carbon steel | 1.00 | Baseline for most utility/process runs |
-| Stainless steel | 1.02 | Slightly higher conservatism for lower conductivity |
-| Copper | 0.98 | Higher conductivity; may slightly reduce local gradients |
-| Plastic/composite | 1.05-1.15 | Validate temperature limits and support spacing |
-
-Apply as:
-
-\[
-q_{\text{req,mat}} = q_{\text{req}} \times F_{\text{mat}}
-\]
+Plastic pipe gets no reduction, because heat passes from the trace into plastic less readily than into metal. Check its temperature limits and the spacing of its supports.
 
 If heat trace is controlled by thermostats or line-sensing controllers, verify both **minimum output at design cold** and **maximum sheath/jacket temperature** at reduced load.
 
@@ -97,61 +96,65 @@ Insulation thermal conductivity is a first-order driver of line losses. The calc
 
 These are screening-level values. Use project or manufacturer data sheets for final design and hot-service verification.
 
-## Environment classes and multipliers
+## Environment and wind
 
-Use environment multipliers to account for exposure severity beyond nominal still-air assumptions.
+The environment changes the air film and not the insulation, so on an insulated pipe it moves the result by a few percent. The calculator takes \(h = (7 + w) \times M_{\text{env}}\) in W/m²·K, and never less than 2, with the wind speed \(v\) in mph:
 
-| Environment class | Description | Multiplier \(M_{\text{env}}\) |
-| --- | --- | ---: |
-| E1 | Indoor, sheltered, no washdown | 1.00 |
-| E2 | Outdoor, low wind, weather-protected | 1.10 |
-| E3 | Outdoor, wind-exposed process areas | 1.20 |
-| E4 | High wind/coastal or frequent wetting | 1.30 |
-| E5 | Severe cyclic wet/freezing service | 1.40 |
+| Environment | Wind term \(w\) | Multiplier \(M_{\text{env}}\) |
+| --- | ---: | ---: |
+| Indoor, still air | 0 | 0.85 |
+| Outdoor, sheltered | 0.2 v | 1.00 |
+| Outdoor, windy | 0.5 v | 1.25 |
+| Hazardous area | 0.15 v | 1.10 |
+| Freezer | 0 | 1.35 |
 
-Project teams may replace these with corporate or site climatology factors. Keep one documented source of truth for consistency across all line classes. For outdoor runs, include measured or design wind speed (including values above 20 mph) to avoid understating convective losses.
+A buried pipe has no air film. The soil around it takes its place, from the burial depth and the conductivity of the soil.
+
+These are screening values. For outdoor runs, enter the measured or design wind speed, also above 20 mph.
 
 ## Example hand-check calculation
 
 Given:
 
-- 2 in NPS carbon steel pipe, 1 ft calculation length
-- Maintain temperature: 50 °C (122 °F)
-- Minimum ambient: -10 °C (14 °F)
-- Insulated OD area per foot: \(A_{\text{surface}} = 0.86\,\text{ft}^2/\text{ft}\)
-- Overall U-value estimate: \(U_{\text{overall}} = 0.55\,\text{W}/(\text{ft}^2\cdot\!^\circ\text{F})\)
-- Environment class E3: \(M_{\text{env}} = 1.20\)
-- Design margin: \(M_{\text{design}} = 1.15\)
-- Material factor (carbon steel): \(F_{\text{mat}} = 1.00\)
+- 2 in NPS carbon steel pipe (2.375 in outside) with 1 in of fiberglass, \(k = 0.042\) W/m·K
+- Maintain temperature 100 °F, minimum ambient 0 °F, so \(\Delta T\) is 100 °F or 55.6 K
+- Outdoor, windy, 20 mph
+- Design margin 10%
 
-Step 1: Temperature difference
+Step 1: Insulation
 
 \[
-\Delta T = 122 - 14 = 108\,^\circ\text{F}
+R_{\text{ins}} = \frac{\ln(0.05556 / 0.03016)}{2\pi \times 0.042} = 2.315\,\text{K·m/W}
 \]
 
-Step 2: Base line loss
+Step 2: Air film
 
 \[
-q_{\text{base}} = U \times A \times \Delta T
-= 0.55 \times 0.86 \times 108
-= 51.1\,\text{W/ft}
+h = (7 + 0.5 \times 20) \times 1.25 = 21.25\,\text{W/m²·K}, \qquad R_{\text{film}} = \frac{1}{2\pi \times 0.05556 \times 21.25} = 0.135\,\text{K·m/W}
 \]
 
-Step 3: Apply environment and design margin
+Step 3: Base line loss
 
 \[
-q_{\text{req}} = 51.1 \times 1.20 \times 1.15
-= 70.5\,\text{W/ft}
+q_{\text{base}} = \frac{55.6}{2.315 + 0.135} = 22.7\,\text{W/m} = 6.9\,\text{W/ft}
 \]
 
-Step 4: Apply material factor
+Step 4: Material factor and design margin
 
 \[
-q_{\text{req,mat}} = 70.5 \times 1.00 = 70.5\,\text{W/ft}
+q_{\text{req}} = 6.9 \times 1.10 \times 1.10 = 8.4\,\text{W/ft}
 \]
 
-Preliminary selection would therefore target the next available trace-circuit capacity at or above **70.5 W/ft**, then confirm circuit length, breaker sizing, controller strategy, and startup behavior.
+The next standard output at or above that is 10 W/ft. Then confirm circuit length, breaker sizing, controller strategy, and startup behavior.
+
+Compare it with a maker's table: the [nVent RAYCHEM design guide H56882](https://origin-nvent.nvent.com/sites/default/files/acquiadam_assets/2023-01/Raychem-DG-H56882-SelfRegulating-EN.pdf), Table 1, gives 6.8 W/ft for this pipe, insulation, temperature difference and wind, with 10% safety in it. Without the factor for steel the calculator gives 7.6 W/ft.
+
+The same guide works an example for a 6 in steel pipe with 2½ in of cellular glass, held at 40 °F at an ambient of -40 °F:
+
+- \(\Delta T\) is 80 °F. Table 1 gives 3.6 W/ft at 50 °F and 7.4 W/ft at 100 °F, so 5.9 W/ft at 80 °F.
+- Cellular glass has an insulation multiplier of 1.36: 5.9 × 1.36 = **8.02 W/ft**.
+
+Earlier versions of this guide had an example of 70.5 W/ft for a 2 in pipe. Its overall U-value was about seven times too high. The calculator was not affected.
 
 ## Notes on standards references and design margins
 

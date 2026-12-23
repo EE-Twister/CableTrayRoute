@@ -17,15 +17,15 @@ export default {
       await page.run('#calculate-btn');
       // 10 kW x 8760 h x 25 years x 0.35 kg/kWh = 766 500 kg.
       assert.equal(page.headline(), 'Materials and 25 years of losses add up to 767 t CO₂e.');
-      // 4/0 copper: 2.43 kg/m for each of 3 conductors x 304.8 m = 2222 kg.
+      // 4/0 copper: 120 mm² x 8890 kg/m³ x 3.965 kg CO2e/kg = 4.23 kg/m for each of 3 conductors x 304.8 m = 3868 kg.
       page.type('losses-source', 'none');
       page.type('typed-items-length-1', '1000');
       page.type('alt-mode', 'typed');
       page.type('alt-items-length-1', '500');
       await page.run('#calculate-btn');
-      assert.equal(page.headline(), 'The materials add up to 2.22 t CO₂e.');
-      assert.match(page.answer(), /The other design saves 1\.11 t CO₂e, 50\.0%/);
-      assert.match(text(page.byId('footprint-chart')), /This design, 2\.2 t CO₂e/);
+      assert.equal(page.headline(), 'The materials add up to 3.87 t CO₂e.');
+      assert.match(page.answer(), /The other design saves 1\.93 t CO₂e, 50\.0%/);
+      assert.match(text(page.byId('footprint-chart')), /This design, 3\.9 t CO₂e/);
       page.type('alt-mode', 'json');
       page.type('alt-bom-json', '{oops');
       await page.run('#calculate-btn');
@@ -52,7 +52,9 @@ export default {
       // 3 x 100² x 0.0002 Ω/m x 304.8 m = 1828.8 W.
       assert.equal(saved._inputs.lossesKw, 1.8288);
       assert.match(page.answer(), /1 of 2 items counted/);
-      assert.match(page.answer(), /The other design saves/);
+      // 120 mm² of copper is 4.230 kg/m and the 185 mm² of aluminum in its place 4.255, so 3 x 304.8 m x 0.025 = 23 kg more.
+      assert.match(page.answer(), /The other design adds 0\.023 t CO₂e/);
+      assert.match(page.answer(), /the origin of the metal can turn a comparison with copper around/);
       assert.match(text(page.byId('footprint-chart')), /With aluminum cables/);
       assert.equal(saved._result.alternativeComparison.skippedItems.length, 1);
       page.clean();

@@ -1,7 +1,7 @@
 /**
  * Tests for analysis/demandSchedule.mjs
  *
- * Covers: NEC 220 per-category demand factors, IEC 60439-1 diversity,
+ * Covers: NEC 220 per-category demand factors, IEC mode diversity,
  * largest-motor adder (NEC 430.24), and schedule rendering correctness.
  */
 import assert from 'assert';
@@ -127,6 +127,15 @@ describe('iecDiversityFactor()', () => {
   it('returns 0.7 for 11–40 consumers', () => {
     assert.strictEqual(iecDiversityFactor(11), 0.7);
     assert.strictEqual(iecDiversityFactor(40), 0.7);
+  });
+
+  it('is never below IEC 61439-2 Table 101, and is not called a table of a standard', () => {
+    // Table 101: 0.9 for 2 and 3 circuits, 0.8 for 4 and 5, 0.7 for 6 to 9, 0.6 for 10 or more. It multiplies breaker
+    // ratings where the loads are not known (BEAMA guide, section 4.7, address in the module), not the known loads here.
+    const table101 = n => (n < 2 ? 1 : n <= 3 ? 0.9 : n <= 5 ? 0.8 : n <= 9 ? 0.7 : 0.6);
+    for (let n = 1; n <= 60; n += 1) assert.ok(iecDiversityFactor(n) >= table101(n), String(n));
+    const { rows } = buildDemandSchedule([{ kw: '10', loadType: 'general' }], { mode: 'iec' });
+    assert.doesNotMatch(`${rows[0].standard} ${rows[0].note}`, /Table|60439/);
   });
 
   it('returns 0.6 for > 40 consumers', () => {
@@ -333,7 +342,7 @@ describe('buildDemandSchedule() — NEC 625.42 EV charging', () => {
 });
 
 // ---------------------------------------------------------------------------
-describe('buildDemandSchedule() — IEC 60439-1 mode', () => {
+describe('buildDemandSchedule() — IEC mode', () => {
   it('applies diversity factor 0.9 for 4-load list', () => {
     const loads = Array.from({ length: 4 }, (_, i) => ({
       tag: `L${i}`, kw: '10', quantity: '1', loadType: 'general', powerFactor: '1'

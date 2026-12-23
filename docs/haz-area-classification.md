@@ -143,7 +143,7 @@ Zones checked against the [protection concept table of the Health and Safety Aut
 
 Ex d, e, o, p and t with no level letter do not say which zone they were made for. In Zone 1, or Zone 20 or 21 for p and t, the check reads Incomplete and asks for the level on the nameplate. Ex ec is the common marking on new Zone 2 motors, and it may not stand in Zone 1. A nameplate from before the levels shows EPL Gb or ATEX category 2G instead: choose db, eb or ob. Projects saved with `d`, `e` or `o` keep that value.
 
-Levels of d, e and o: [R. Stahl](https://backend.r-stahl.com/fileadmin/user_upload/mitarbeiter/02_EN/01_Home/04_Services_and_Seminars/02_Explosion_Protection_Knowledge/02_Technical_Principles/ex-marking-electrical-equipment-rstahl.pdf) and [Beckhoff](https://download.beckhoff.com/download/Document/Catalog/Beckhoff_Explosion_protection_e.pdf).
+Levels of d, e and o: [R. Stahl](https://backend.r-stahl.com/fileadmin/user_upload/mitarbeiter/02_EN/01_Home/04_Services_and_Seminars/02_Explosion_Protection_Knowledge/02_Technical_Principles/ex-marking-electrical-equipment-rstahl.pdf) and [WEG](https://static.weg.net/medias/downloadcenter/h83/h31/WEG-guide-to-explosive-atmospheres-50042119-brochure-english-web.pdf), which lists db, eb and ec.
 
 ---
 

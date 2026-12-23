@@ -72,7 +72,7 @@ For 240 mm² of copper that is 2.13 kg/m × 3.965 = 8.46 kg CO₂e/m. The earlie
 
 This is the metal alone, so it is a lower bound. Declarations for whole 1 × 240 mm² copper cables read [17.0](https://materials.oneclicklca.com/en/material/power-cable-with-copper-conductor-and-xlpe-insulation/688d0b0555a7de15631eb3e4) and [23.4 kg CO₂e/m](https://www.aenor.com/documents/d/guest/globalepd-en-50693-042-bruno-baldassari-n1vv-k-unipolar). Use the maker's figure as `co2eKgPerUnit` where you have it. In 2.5 and 4 mm² cables the insulation outweighs the metal, so 2.5 mm² (both metals) and 4 mm² copper keep the earlier, higher figures. A conductor above 630 mm² counts by its own area.
 
-The [world average for primary aluminum](https://international-aluminium.org/landing/aluminium-carbon-footprint-faqs/) is 14.8 kg CO₂e per kg (2023). With it, the aluminum design in the comparison comes out higher than the copper one.
+The [world average for primary aluminum](https://international-aluminium.org/landing/aluminium-carbon-footprint-faqs/) is 14.8 kg CO₂e per kg (2023). With the North American figure used here, copper cables and the larger aluminum cables in their place come out about the same. With the world average, the aluminum design in the comparison comes out higher than the copper one.
 
 ---
 

@@ -145,7 +145,7 @@ export const T_RATINGS = Object.freeze([
  * those of the lowest level, and `bestLevel` holds those of the highest, for which the level has to be known.
  * Ex d, e and o got levels too: da is for Zone 0, db, eb and ob for Zone 1, and dc, ec and oc for Zone 2 only.
  *   https://backend.r-stahl.com/fileadmin/user_upload/mitarbeiter/02_EN/01_Home/04_Services_and_Seminars/02_Explosion_Protection_Knowledge/02_Technical_Principles/ex-marking-electrical-equipment-rstahl.pdf
- *   https://download.beckhoff.com/download/Document/Catalog/Beckhoff_Explosion_protection_e.pdf
+ *   https://static.weg.net/medias/downloadcenter/h83/h31/WEG-guide-to-explosive-atmospheres-50042119-brochure-english-web.pdf
  * An older nameplate with only the letter shows the level as its EPL (Gb) or ATEX category (2G).
  */
 export const EX_PROTECTION_TYPES = Object.freeze([
@@ -744,7 +744,7 @@ export function checkEquipmentCompatibility(equip, area) {
     missing.push(`${equip.label}: Incomplete — the area's gas/dust group is not specified`);
   }
 
-  if (oneHazard && exGroup && (areaGroup || !areaNeedsGroup)) {
+  if (oneHazard && exGroup && (area.gasGroup || area.dustGroup || !areaNeedsGroup)) {
 
     // IEC group hierarchy: IIC covers IIB and IIA; IIIC covers IIIB and IIIA
     if (['IIA','IIB','IIC'].includes(exGroup) &&

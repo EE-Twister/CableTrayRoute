@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Demand Schedule study applies NEC 220 demand factors (US) or IEC 60439-1 diversity (international) to the project's Load List to compute coincident demand — the actual simultaneous load expected on the system rather than the sum of nameplate ratings.
+The Demand Schedule study applies NEC 220 demand factors (US) or a screening diversity factor by number of loads (IEC mode) to the project's Load List to compute coincident demand — the actual simultaneous load expected on the system rather than the sum of nameplate ratings.
 
 Use the demand schedule to size service entrances, main switchboards, and utility coordination submissions.
 
@@ -105,9 +105,9 @@ The 75% factor for four or more appliances applies to dwelling units only. Non-d
 
 The study applies 100% to all HVAC loads and flags the note "verify non-coincident loads per NEC 220.60". If both heating and cooling loads are present and truly non-coincident, remove the smaller load from the schedule manually before running the study.
 
-## IEC 60439-1 Mode
+## IEC Mode
 
-A single diversity factor is applied to all loads based on total consumer count (Table B.1). In the per-panel summary the count is that panel's own consumers:
+A single diversity factor is applied to all loads based on the number of loads. In the per-panel summary the count is that panel's own consumers:
 
 | Consumers | Diversity Factor |
 |---|---|
@@ -116,6 +116,17 @@ A single diversity factor is applied to all loads based on total consumer count 
 | 6–10 | 0.8 |
 | 11–40 | 0.7 |
 | > 40 | 0.6 |
+
+These are screening factors of this app, not the table of a standard. Earlier versions named IEC 60439-1 Table B.1 as their source. IEC 61439-2, which replaced that standard for power assemblies, gives this in Table 101:
+
+| Outgoing circuits of one board | Assumed loading factor |
+|---|---|
+| 2 and 3 | 0.9 |
+| 4 and 5 | 0.8 |
+| 6 to 9 | 0.7 |
+| 10 or more | 0.6 |
+
+Table 101 is for circuits whose loads have not been given, and multiplies the rated current of their protective devices ([BEAMA guide, section 4.7](https://www.beama.org.uk/static/96dda8d4-b006-4878-95a3e1712c8824d9/BEAMA-Guide-Coordination-between-Installation-Design-Current-and-Assembly-Rated-Currents-BS-EN-IEC-61439-2.pdf), and [Schneider Electric, Fig. A12](https://www.electrical-installation.org/enwiki/Diversity_factor)). This page starts from the running kW of known loads, so those lower figures could take diversity off twice. The factors used here are never below Table 101. For boards that mainly feed lighting, use a factor close to 1.
 
 ## Overriding the Category
 
@@ -158,4 +169,4 @@ Click **Export CSV** to download the complete demand schedule. Use the CSV in:
 - NEC 2023, Article 220 — Branch-Circuit, Feeder, and Service Load Calculations
 - NEC 2023, Article 430 — Motors, Motor Circuits, and Controllers (§ 430.24)
 - NEC 2023, Article 625 — Electric Vehicle Power Transfer System (§ 625.42)
-- IEC 60439-1:1999 — Low-voltage switchgear and controlgear assemblies (Annex B, Table B.1)
+- IEC 61439-2 — Power switchgear and controlgear assemblies (Table 101), for comparison only
