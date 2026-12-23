@@ -191,6 +191,20 @@ const approx = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg} (go
 })();
 
 // ---------------------------------------------------------------------------
+// A blank cost is not a cost of 0
+// ---------------------------------------------------------------------------
+(function testBlankCost() {
+  // Read as $0 a MWh, the generator without a cost took all of the load.
+  assert.throws(() => runOptimalPowerFlow([{ id: 'A', pmin: 0, pmax: 100, b: null, c: 0 }, { id: 'B', pmin: 0, pmax: 100, b: 20, c: 0 }], 80), /Unit "A": enter the cost of each MWh/);
+  // Two commas side by side were one, so 20 $/MWh became the fixed cost and 0.01 the cost of each MWh.
+  const [shifted, blank] = parseFleetCsv('G1,Gen 1,10,100,,20,0.01\nG2,Gen 2,10,100,5,,0.01');
+  assert.deepEqual([shifted.a, shifted.b, shifted.c], [0, 20, 0.01]);
+  assert.deepEqual([blank.a, blank.b, blank.c], [5, null, 0.01]);
+  assert.equal(parseFleetCsv(fleetToCsv([blank]))[0].b, null, 'and stays blank in the file');
+  assert.equal(runOptimalPowerFlow([{ id: 'F', pmin: 0, pmax: 100, b: 0, c: 0 }], 50).totalCostPerHr, 0, 'a typed 0 is a cost');
+})();
+
+// ---------------------------------------------------------------------------
 // Linear-cost (c = 0) units: the marginal unit must take the partial load
 // ---------------------------------------------------------------------------
 (function testLinearCostMarginalUnit() {
