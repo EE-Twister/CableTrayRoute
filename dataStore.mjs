@@ -656,9 +656,11 @@ export const setStudyApproval = (studyKey, approval) => {
     reviewedBy: typeof approval?.reviewedBy === 'string' ? approval.reviewedBy : (all[studyKey]?.reviewedBy || ''),
     approvedAt: typeof approval?.approvedAt === 'string' ? approval.approvedAt : (all[studyKey]?.approvedAt || ''),
     note: typeof approval?.note === 'string' ? approval.note : (all[studyKey]?.note || ''),
-    // The run this review is about. A later run needs a review of its own (analysis/studyReview.mjs).
-    reviewedRun: getStudyProvenance()?.[studyKey]?.capturedAt || null,
   };
+  // The run this review is about. A later run needs a review of its own (analysis/studyReview.mjs).
+  const reviewedRun = getStudyProvenance()?.[studyKey]?.capturedAt;
+  if (reviewedRun) all[studyKey].reviewedRun = reviewedRun;
+  else delete all[studyKey].reviewedRun;
   write(EXTRA_KEYS.studyApprovals, all);
 };
 

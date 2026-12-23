@@ -2147,8 +2147,7 @@
           "unit": "%"
         }
       },
-      "reference": "Sunde (1968) Earth Conduction Effects §3-3; ASTM G57 §7; IEEE 80-2013 §12.4",
-      "sampleFile": "samples/benchmark-ground-grid-advanced.json"
+      "reference": "Sunde (1968) Earth Conduction Effects §3-3; ASTM G57 §7; IEEE 80-2013 §12.4"
     },
     {
       "id": "ieee3002-2",

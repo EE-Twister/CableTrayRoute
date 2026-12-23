@@ -30,6 +30,8 @@ describe('links to the pages of the studies', () => {
     const files = new Set(fs.readdirSync(root));
     assert.ok(pages.length > 40);
     assert.deepEqual([...new Set(pages)].filter(page => !files.has(page)), []);
+    const fixtures = [...read('data/validationBenchmarks.json').matchAll(/"sampleFile": "([^"]+)"/g)].map(match => match[1]);
+    assert.deepEqual(fixtures.filter(file => !fs.existsSync(new URL(file, root))), [], 'every "Download fixture project" has its file');
   });
 });
 
