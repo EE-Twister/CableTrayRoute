@@ -21,6 +21,9 @@ export function judgeResonance(order, present = DRIVE_ORDERS) {
   return { risk: distance <= RESONANCE_DANGER ? 'danger' : distance <= RESONANCE_CAUTION ? 'caution' : 'low', nearest, distance };
 }
 
+/** 5th, 23rd. @param {number} order */
+export const orderName = order => `${order}${{ 1: 'st', 2: 'nd', 3: 'rd' }[order % 100 > 10 && order % 100 < 14 ? 0 : order % 10] || 'th'}`;
+
 /** "5, 7; 11" as numbers, without repeats and in order. Null when something in it isn't an order above 1. @param {any} text */
 export function parseOrders(text) {
   const parts = String(text ?? '').split(/[,;\s]+/).filter(Boolean).map(Number);

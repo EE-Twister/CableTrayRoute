@@ -110,3 +110,15 @@ it('keeps the focus in the answer when a next step draws it again', async () => 
   draw([]);
   assert.equal(document.activeElement.id, 'run', 'and nothing is taken from anywhere else');
 });
+
+it('never shows a value that is past its limit as the limit itself', () => {
+  const measure = input => { const [{ status, valueText, limitText }] = buildAnswer({ headline: '', measures: [{ label: '', ...input }] }).measures; return [status, valueText, limitText]; };
+  // 0.496 is short of 0.5, but two decimals make 0.50 of it.
+  assert.deepEqual(measure({ value: 0.496, digits: 2, unit: 'orders', min: 0.5 }), ['fail', '0.496 orders', 'limit at least 0.5 orders']);
+  assert.deepEqual(measure({ value: 5.0004, digits: 2, unit: '%', max: 5 }), ['fail', '5.0004%', 'limit 5%']);
+  assert.deepEqual(measure({ value: 100.3, unit: 'A', max: 100 }), ['fail', '100.3 A', 'limit 100 A']);
+  assert.deepEqual(measure({ value: 4.998, digits: 2, unit: '%', max: 5, warnAt: 1 }), ['pass', '5.00%', 'limit 5%'], 'inside the limit it stays short');
+  assert.deepEqual(measure({ value: 5.6, digits: 2, unit: '%', max: 5 }), ['fail', '5.60%', 'limit 5%']);
+  // A resonance exactly half an order away is in the danger band.
+  assert.deepEqual(measure({ value: 0.5, digits: 2, unit: 'orders', min: 0.5, above: true, limitName: 'needed' }), ['fail', '0.50 orders', 'needed more than 0.5 orders']);
+});

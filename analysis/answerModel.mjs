@@ -10,11 +10,11 @@
  * One value against its limit.
  * @typedef {{
  *   label: string, value: number | null, unit?: string, digits?: number,
- *   min?: number | null, max?: number | null, limitName?: string, warnAt?: number,
+ *   min?: number | null, max?: number | null, above?: boolean, limitName?: string, warnAt?: number,
  *   scale?: 'linear' | 'log', from?: number, to?: number, item?: string, status?: AnswerStatus, note?: string
  * }} MeasureInput
  * `min` and `max` are the limits, one or both. `warnAt` is the share of a limit from which it reads "near the
- * limit", 0.8 unless given, 1 for never. `from` and `to` fix the ends of the bar. `item` names what the value belongs to.
+ * limit", 0.8 unless given, 1 for never. With `above` the value has to be more than `min`: `min` itself is too little. `from` and `to` fix the ends of the bar. `item` names what the value belongs to.
  */
 /** @typedef {MeasureInput & { status: AnswerStatus, valueText: string, limitText: string }} Measure */
 /** @typedef {{ label: string, reason?: string, href?: string }} MissedItem */
@@ -78,10 +78,10 @@ const singularOf = plural => (/ies$/.test(plural) ? plural.replace(/ies$/, 'y') 
 export const countOf = (count, plural, singular = singularOf(plural)) => `${tidyNumber(count, 0)} ${count === 1 ? singular : plural}`;
 
 /** @param {MeasureInput} measure @returns {AnswerStatus} */
-export function measureStatus({ value, min = null, max = null, warnAt = NEAR_THE_LIMIT }) {
+export function measureStatus({ value, min = null, max = null, above = false, warnAt = NEAR_THE_LIMIT }) {
   if (!isNumber(value)) return 'na';
   if (!isNumber(min) && !isNumber(max)) return 'info';
-  if ((isNumber(max) && value > max) || (isNumber(min) && value < min)) return 'fail';
+  if ((isNumber(max) && value > max) || (isNumber(min) && (value < min || (above && value === min)))) return 'fail';
   if (warnAt >= 1) return 'pass';
   if (isNumber(min) && isNumber(max)) {
     // Between two limits the middle is safest. Near means the outer part of the half that is left.
@@ -92,14 +92,33 @@ export function measureStatus({ value, min = null, max = null, warnAt = NEAR_THE
   return isNumber(min) && min > 0 && value * warnAt < min ? 'warn' : 'pass';
 }
 
+const readBack = text => Number(text.replace(/,/g, ''));
+/**
+ * The value as text. One that is past its limit gets more decimals where rounding would show it as the limit itself:
+ * 0.496 orders with at least 0.5 needed read "0.50", and that looks like enough.
+ * @param {number} value @param {string} unit @param {number | undefined} digits @param {number | null | undefined} limit the one it is past
+ */
+function valueText(value, unit, digits, limit) {
+  let shown = digits;
+  if (isNumber(limit) && value !== limit) {
+    const start = digits ?? (tidyNumber(value).split('.')[1] || '').length;
+    if (readBack(tidyNumber(value, start)) === readBack(tidyNumber(limit))) {
+      const more = [1, 2, 3, 4].map(extra => start + extra).find(count => readBack(tidyNumber(value, count)) !== readBack(tidyNumber(limit)));
+      shown = more ?? digits;
+    }
+  }
+  return withUnit(value, unit, shown);
+}
+
 /** @param {MeasureInput} input @returns {Measure} */
 export function buildMeasure(input) {
-  const { value, unit = '', digits, min = null, max = null, limitName = 'limit' } = input;
+  const { value, unit = '', digits, min = null, max = null, above = false, limitName = 'limit' } = input;
   const limits = isNumber(min) && isNumber(max) ? `${withUnit(min)} to ${withUnit(max, unit)}`
-    : isNumber(max) ? withUnit(max, unit) : isNumber(min) ? `at least ${withUnit(min, unit)}` : '';
+    : isNumber(max) ? withUnit(max, unit) : isNumber(min) ? `${above ? 'more than' : 'at least'} ${withUnit(min, unit)}` : '';
+  const passed = !isNumber(value) ? null : isNumber(max) && value > max ? max : isNumber(min) && value < min ? min : null;
   return {
     ...input, value: isNumber(value) ? value : null, min, max, status: input.status || measureStatus(input),
-    valueText: isNumber(value) ? withUnit(value, unit, digits) : 'Not checked', limitText: limits ? `${limitName} ${limits}` : '',
+    valueText: isNumber(value) ? valueText(value, unit, digits, passed) : 'Not checked', limitText: limits ? `${limitName} ${limits}` : '',
   };
 }
 
