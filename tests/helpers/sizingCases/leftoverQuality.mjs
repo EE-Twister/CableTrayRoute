@@ -106,4 +106,68 @@ export default {
       page.clean();
     },
   },
+  harmonicsOddInputs: {
+    title: 'Harmonics says which part of a typed spectrum it can’t read, for one load and for the phases',
+    async run() {
+      const page = await openPage('harmonics', store => {
+        const oneLine = { sheets: [{ components: [{ id: 'V1', type: 'load', subtype: 'vfd', harmonicSource: true, harmonics: '5:20', voltage: 480, kw: 50 }] }] };
+        store.setOneLine(oneLine);
+      });
+      await page.wait(300);
+      const quick = () => text(page.document.querySelector('#qh-answer .answer__headline'));
+      const check = async (field, value, says) => {
+        const right = page.byId(field).value;
+        page.type(field, value);
+        await page.run('#qh-run');
+        assert.match(messagesOf(page), says, value);
+        assert.equal(quick(), '');
+        page.type(field, right);
+      };
+      await check('qh-spectrum', '5:20, 7;14', /This can't be read: 7, 14\. Enter each order/);
+      await check('qh-spectrum', '5:20, 7:x', /This can't be read: 7:x\./);
+      await check('qh-cap', '-100', /Enter a bank of 0 kvar or more/);
+      page.type('qh-spectrum', '5: 35%, 7 : 25, 11=12, 13:8');
+      await page.run('#qh-run');
+      // The same spectrum without spaces gives 3.71% (see qualityPages.test.mjs, 'harmonics alone').
+      assert.match(quick(), /distorts the voltage by 3\.71%/);
+      page.type('harmonic-max-demand', '-5');
+      await page.run('#harmonic-network-rerun');
+      assert.match(messagesOf(page), /Enter the demand current in A/);
+      page.type('unbalanced-mode-toggle', true);
+      const phase = page.all('.phase-input')[0];
+      phase.value = '3-20';
+      await page.run('#run-unbalanced-btn');
+      assert.match(messagesOf(page), /This can't be read: 3-20\. .*3:20, 5:14/);
+      assert.doesNotMatch(text(page.byId('unbalanced-results')), /OK/);
+      phase.value = '3:20';
+      await page.run('#run-unbalanced-btn');
+      assert.match(text(page.byId('unbalanced-results')), /V1/);
+      page.clean();
+    },
+  },
+  harmonicsDemandKept: {
+    title: 'Harmonics keeps the demand current typed earlier when it runs the network on opening',
+    async run() {
+      const page = await openPage('harmonics', async store => {
+        const oneLine = { sheets: [{ components: [
+          { id: 'U1', type: 'utility_source', subtype: 'utility', voltage: 480, thevenin_mva: 20, xr_ratio: 10, connections: [{ target: 'B1' }] },
+          { id: 'B1', type: 'bus', subtype: 'Bus', voltage: 480, scMVA: 20, xrRatio: 10, connections: [{ target: 'V1' }] },
+          { id: 'V1', type: 'load', subtype: 'vfd', harmonicSource: true, harmonics: '5:20', voltage: 480, kw: 100 },
+        ] }] };
+        store.setOneLine(oneLine);
+        store.saveStudyResult('harmonicNetwork', { calculationStatus: 'evaluated', buses: {}, pcc: { maximumDemandCurrentA: 500 } }, store.captureStudyRunContext('harmonicNetwork', { inputs: oneLine, options: { maximumDemandCurrentA: 500 } }));
+      });
+      await page.wait(400);
+      const { pcc } = page.store.getStudies().harmonicNetwork;
+      assert.equal(pcc.maximumDemandCurrentA, 500);
+      assert.equal(pcc.currentTddEvaluated, true);
+      assert.equal(page.byId('harmonic-max-demand').value, '500');
+      assert.equal(page.store.getStudyAssessment('harmonicNetwork').freshness, 'current');
+      // A blank takes it away again.
+      page.type('harmonic-max-demand', '');
+      await page.run('#harmonic-network-rerun');
+      assert.equal(page.store.getStudies().harmonicNetwork.pcc.currentTddEvaluated, false);
+      page.clean();
+    },
+  },
 };

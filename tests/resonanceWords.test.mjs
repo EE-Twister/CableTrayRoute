@@ -32,3 +32,12 @@ it('names the 23rd harmonic', () => {
   assert.match(scanAt(23.2, [5, 23]).headline, /falls on the 23rd harmonic/);
   assert.match(scanAt(11.8, [5, 11]).headline, /near the 11th harmonic/);
 });
+
+it('reads a spectrum typed with spaces around the colon', async () => {
+  const { parseSpectrum, unreadSpectrumParts } = await import('../analysis/harmonics.js');
+  const { parseHarmonicSpectrum } = await import('../analysis/harmonicNetwork.mjs');
+  // "5: 20, 7 : 14" was read as order 20 at 20% and order 14 at 14%.
+  for (const parse of [parseSpectrum, parseHarmonicSpectrum]) assert.deepEqual(parse('5: 20, 7 : 14; 11=9%'), { 5: 20, 7: 14, 11: 9 });
+  assert.deepEqual(unreadSpectrumParts('5: 20, 7;14 1:3 9:-2'), ['7', '14', '1:3', '9:-2']);
+  assert.deepEqual(unreadSpectrumParts(''), []);
+});

@@ -6,6 +6,7 @@ import { runHarmonics } from '../../analysis/harmonics.js';
 import { hasValue } from '../../analysis/valueRecord.mjs';
 import { assertStudyRunContextCurrent, captureStudyRunContext, getOneLine, getStudies, getStudyDependencySnapshots, getStudyProvenance, keepSavedState, saveStudyResult } from '../../dataStore.mjs';
 import { mountChart } from '../components/chartKit.mjs';
+import { clearFieldMessage, showFieldMessage } from '../components/fieldMessage.js';
 import { barChartHtml, statusLegendHtml } from '../components/resultViz.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
 import { readProjectValues } from '../projectValues.js';
@@ -43,9 +44,12 @@ async function runBoth() {
   });
   const sources = runHarmonics();
   const { runNetworkHarmonics } = await loadNetworkHarmonics();
-  const network = runNetwork(runNetworkHarmonics);
+  // The demand current typed here earlier still counts. Without it this run would put "not evaluated" over a saved TDD.
+  const typedDemand = Number(getStudyProvenance().harmonicNetwork?.optionsSnapshot?.maximumDemandCurrentA);
+  const options = typedDemand > 0 ? { maximumDemandCurrentA: typedDemand } : {};
+  const network = runNetwork(runNetworkHarmonics, options);
   const networkRunContext = captureStudyRunContext('harmonicNetwork', {
-    inputs: getOneLine(), options: {}, ...dependenciesOf(network),
+    inputs: getOneLine(), options, ...dependenciesOf(network),
     assumptions: ['Network harmonic results use the same active One-Line topology and source data.'],
   });
   assertStudyRunContextCurrent(sourceRunContext);
@@ -139,7 +143,9 @@ function showNetwork(network, sources, runNetworkHarmonics) {
   showSpectrum(network);
   showTable(network || {});
   byId('harmonic-network-rerun').onclick = () => {
+    clearFieldMessage(demand);
     const maximumDemandCurrentA = Number(demand.value);
+    if (!(maximumDemandCurrentA >= 0)) { showFieldMessage(demand, 'Enter the demand current in A, or leave it blank.', { focus: true }); return; }
     const next = runNetwork(runNetworkHarmonics, { maximumDemandCurrentA: maximumDemandCurrentA > 0 ? maximumDemandCurrentA : undefined });
     try {
       saveStudyResult('harmonicNetwork', next, captureStudyRunContext('harmonicNetwork', { inputs: { maximumDemandCurrentA }, options: { maximumDemandCurrentA }, ...dependenciesOf(next) }));

@@ -25,7 +25,8 @@ export function parseSpectrum(spec) {
     return parsed;
   }
   // Accept the notations people naturally type: "5:20%", "5=20", "5:20; 7:14".
-  String(spec).replace(/%/g, '').split(/[,;\s]+/).forEach(token => {
+  // A space around the colon belongs to the pair: "5: 20" was read as order 20 at 20%.
+  String(spec).replace(/%/g, '').replace(/\s*([:=])\s*/g, '$1').split(/[,;\s]+/).forEach(token => {
     if (!token) return;
     const [orderValue, percentValue] = token.split(/[:=]/);
     const order = Number(orderValue);
@@ -55,6 +56,18 @@ export function spectrumWarnings(parsedSpectrum, rawSpectrum) {
     warnings.push('Every harmonic magnitude is 1% or less. Spectrum values are percent of the fundamental (20 means 20%, not 0.2).');
   }
   return warnings;
+}
+
+/**
+ * The parts of a typed spectrum that parseSpectrum() leaves out, so that a page can ask for them.
+ * @param {any} text such as "5:20, 7;14" @returns {string[]} here "7" and "14"
+ */
+export function unreadSpectrumParts(text) {
+  return String(text ?? '').replace(/%/g, '').replace(/\s*([:=])\s*/g, '$1').split(/[,;\s]+/).filter(Boolean)
+    .filter(part => {
+      const [order, percent, ...more] = part.split(/[:=]/);
+      return more.length > 0 || !Number.isInteger(Number(order)) || Number(order) < 2 || !percent || !(Number(percent) >= 0);
+    });
 }
 
 const limitForVoltage = kv => voltageDistortionLimits(kv).thd;
