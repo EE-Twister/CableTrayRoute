@@ -2,8 +2,6 @@ import { showAlertModal } from '../components/modal.js';
 import { analyzeGroundGrid, analyzeIrregularGrid } from '../workers/groundGridClient.js';
 import { twoLayerEffectiveRho } from '../../analysis/groundGrid.mjs';
 import {
-  convertGroundGridField,
-  GROUND_GRID_LENGTH_FIELDS,
   normalizePreviewGeometry,
 } from '../groundgridPreviewGeometry.js';
 import {
@@ -31,6 +29,8 @@ import {
   buildStudyProvenance,
 } from '../../analysis/studyLifecycle.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
+import { getUnitSystem } from '../../units.js';
+import { chooseUnits, measure, measureHtml, onUnitsChange, unitLabel } from '../units/unitLayer.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initStudyBasisPanel('groundGrid', {
@@ -89,14 +89,15 @@ document.addEventListener('DOMContentLoaded', () => {
   function ftToM(ft) { return ft * 0.3048; }
   function inToM(in_) { return in_ * 0.0254; }
 
-  function getUnits() {
-    const sel = document.getElementById('unit-select');
-    return sel ? sel.value : 'imperial';
+  /** "12.5 ft", or "3.81 m" when the page shows metric. The fields always read in feet and inches. */
+  function formatFeet(feet, digits = null) {
+    const { value, label } = measure(feet, 'ft');
+    return `${value.toFixed(digits ?? (value < 10 ? 2 : 1))} ${label}`;
   }
 
-  function updateUnitLabels(imperial) {
-    document.querySelectorAll('.unit-label-ft').forEach(el => { el.hidden = !imperial; });
-    document.querySelectorAll('.unit-label-m').forEach(el => { el.hidden = imperial; });
+  function formatSurfaceDepth(inches) {
+    const { value, label } = measure(inches, 'in', { other: 'm' });
+    return `${value.toFixed(value < 10 ? 2 : 1)} ${label}`;
   }
 
   function renderResult(label, value, unit, safe) {
@@ -123,7 +124,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let runSequence = 0;
 
   const rectangularRunInputIds = [
-    'unit-select', 'soil-rho', 'grid-lx', 'grid-ly', 'nx', 'ny',
+    'soil-rho', 'grid-lx', 'grid-ly', 'nx', 'ny',
     'burial-depth', 'conductor-diameter', 'has-rods', 'rod-length', 'rod-spacing-x',
     'rod-spacing-y', 'grid-current', 'fault-duration', 'body-weight',
     'surface-rho', 'surface-hs',
@@ -159,7 +160,7 @@ document.addEventListener('DOMContentLoaded', () => {
       inputs: getGroundRunInputs(mode),
       options: {
         analysisMode: mode,
-        units: getUnits(),
+        units: 'imperial', // what the fields hold, whatever unit is on screen
       },
       inputSources: {
         page: 'groundgrid.html',
@@ -191,10 +192,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const node = document.createElementNS(SVG_NS, name);
     Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, String(value)));
     return node;
-  }
-
-  function formatDim(value, unit) {
-    return `${value.toFixed(value < 10 ? 2 : 1)} ${unit}`;
   }
 
   function formatVolts(value) {
@@ -242,20 +239,17 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function getPreviewParams() {
-    const imperial = getUnits() === 'imperial';
-    const unit = imperial ? 'ft' : 'm';
     const gridLxInput = getNum('grid-lx');
     const gridLyInput = getNum('grid-ly');
     const burialDepthInput = getNum('burial-depth');
     const hsRaw = getNum('surface-hs') || 0;
-    const hsInput = imperial ? hsRaw / 12 : hsRaw; // convert in→ft so hs is same unit as burialDepth
+    const hsInput = hsRaw / 12; // in to ft, as the burial depth
     const conductorInput = getNum('conductor-diameter');
     const nxInput = getInt('nx');
     const nyInput = getInt('ny');
     const hasRods = document.getElementById('has-rods').checked;
     const rodSpacingXInput = getNum('rod-spacing-x');
     const rodSpacingYInput = getNum('rod-spacing-y');
-    const diameterUnit = imperial ? 'in' : 'mm';
 
     const normalized = normalizePreviewGeometry({
       gridLxInput,
@@ -271,7 +265,7 @@ document.addEventListener('DOMContentLoaded', () => {
       rodSpacingYInput,
     });
 
-    return { unit, diameterUnit, hasRods, ...normalized, hsDisplay: hsRaw, hsDisplayUnit: imperial ? 'in' : 'm' };
+    return { hasRods, ...normalized, hsDisplay: hsRaw };
   }
 
   function hasSurfaceLayerInput() {
@@ -292,9 +286,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (kpiGrid) {
-      const lengthDisplay = getUnits() === 'imperial'
-        ? formatDim(result?.effectiveLength / 0.3048 || 0, 'ft')
-        : formatDim(result?.effectiveLength || 0, 'm');
+      const lengthDisplay = formatFeet(result?.effectiveLength / 0.3048 || 0);
       kpiGrid.innerHTML = metrics.hasAnalysis ? `
         <article class="${getKpiClass(metrics.touchStatus)}">
           <span>Touch Voltage</span>
@@ -394,7 +386,7 @@ document.addEventListener('DOMContentLoaded', () => {
       hint.textContent = `Current layout: ${params.rodLayout.count} rods total (${params.rodLayout.intermediateCount} interstitial)`;
       return;
     }
-    hint.textContent = `Current layout: ${params.rodLayout.count} corner/perimeter rods (set interstitial spacing above 0 ${params.unit} to add interior rods).`;
+    hint.textContent = `Current layout: ${params.rodLayout.count} corner/perimeter rods (set interstitial spacing above 0 ${unitLabel('ft')} to add interior rods).`;
   }
 
   function clearAndPrimeSvg(svgEl, titleText) {
@@ -646,10 +638,10 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
-    drawDimension(svgEl, startX, endY + 24, endX, endY + 24, `Lx = ${formatDim(params.gridLx, params.unit)}`);
-    drawDimension(svgEl, startX - 24, endY, startX - 24, startY, `Ly = ${formatDim(params.gridLy, params.unit)}`, -10);
-    drawDimension(svgEl, startX, startY - 18, Math.min(endX, startX + dx), startY - 18, `Sx = ${formatDim(params.spacingX, params.unit)}`);
-    drawDimension(svgEl, endX + 18, startY, endX + 18, Math.min(endY, startY + dy), `Sy = ${formatDim(params.spacingY, params.unit)}`, -10);
+    drawDimension(svgEl, startX, endY + 24, endX, endY + 24, `Lx = ${formatFeet(params.gridLx)}`);
+    drawDimension(svgEl, startX - 24, endY, startX - 24, startY, `Ly = ${formatFeet(params.gridLy)}`, -10);
+    drawDimension(svgEl, startX, startY - 18, Math.min(endX, startX + dx), startY - 18, `Sx = ${formatFeet(params.spacingX)}`);
+    drawDimension(svgEl, endX + 18, startY, endX + 18, Math.min(endY, startY + dy), `Sy = ${formatFeet(params.spacingY)}`, -10);
 
     const legend = makeSvg('g', { class: 'grid-legend' });
     legend.appendChild(makeSvg('rect', { x: 16, y: 14, width: 190, height: 66, rx: 6, class: 'grid-legend-box' }));
@@ -689,7 +681,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const depthScale = (svgHeight - 96 - gradeY) / maxDepth;
     const surfaceBottom = gradeY + (params.hs * depthScale);
     const conductorY = gradeY + (params.burialDepth * depthScale);
-    const conductorBand = Math.max(4, Math.min(10, (params.conductorDiameter / (params.unit === 'ft' ? 12 : 1000)) * depthScale * 6));
+    const conductorBand = Math.max(4, Math.min(10, (params.conductorDiameter / 12) * depthScale * 6));
 
     svgEl.appendChild(makeSvg('line', { x1: left, y1: gradeY, x2: right, y2: gradeY, class: 'grid-grade-line' }));
     if (params.hs > 0) {
@@ -709,19 +701,19 @@ document.addEventListener('DOMContentLoaded', () => {
         svgEl.appendChild(makeSvg('line', { x1: rodX, y1: conductorY, x2: rodX, y2: rodBottom, class: 'grid-rod' }));
       }
       const dimX = firstRodX + ((rodCount - 1) * rodGap) + 16;
-      drawDimension(svgEl, dimX, conductorY, dimX, rodBottom, `Rod = ${formatDim(params.rodLength, params.unit)}`, -10);
+      drawDimension(svgEl, dimX, conductorY, dimX, rodBottom, `Rod = ${formatFeet(params.rodLength)}`, -10);
     }
 
-    drawDimension(svgEl, left - 24, gradeY, left - 24, conductorY, `h = ${formatDim(params.burialDepth, params.unit)}`, -10);
+    drawDimension(svgEl, left - 24, gradeY, left - 24, conductorY, `h = ${formatFeet(params.burialDepth)}`, -10);
     if (params.hs > 0) {
-      drawDimension(svgEl, right + 20, gradeY, right + 20, surfaceBottom, `hs = ${formatDim(params.hsDisplay, params.hsDisplayUnit)}`, -10);
+      drawDimension(svgEl, right + 20, gradeY, right + 20, surfaceBottom, `hs = ${formatSurfaceDepth(params.hsDisplay)}`, -10);
     }
 
     const gradeLabel = makeSvg('text', { x: left + 4, y: gradeY - 8, class: 'grid-legend-text' });
     gradeLabel.textContent = 'Grade line';
     svgEl.appendChild(gradeLabel);
     const conductorLabel = makeSvg('text', { x: left + 24, y: conductorY - 10, class: 'grid-legend-text' });
-    conductorLabel.textContent = `Conductor depth @ ${formatDim(params.burialDepth, params.unit)}`;
+    conductorLabel.textContent = `Conductor depth @ ${formatFeet(params.burialDepth)}`;
     svgEl.appendChild(conductorLabel);
 
     const legend = makeSvg('g', { class: 'grid-legend' });
@@ -745,14 +737,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const params = getPreviewParams();
     renderTopView(params, previewTopSvg);
     renderElevationView(params, previewElevationSvg);
-    const summaryText = `Lx: ${params.gridLx.toFixed(1)} ${params.unit} • Ly: ${params.gridLy.toFixed(1)} ${params.unit} • `
+    const summaryText = `Lx: ${formatFeet(params.gridLx, 1)} • Ly: ${formatFeet(params.gridLy, 1)} • `
       + `${params.nx} horizontal runs • ${params.ny} vertical runs • `
-      + `Spacing: ${params.spacingX.toFixed(1)} ${params.unit} (x), ${params.spacingY.toFixed(1)} ${params.unit} (y)`
-      + ` • h: ${params.burialDepth.toFixed(2)} ${params.unit}`
-      + (params.hs > 0 ? ` • hs: ${params.hsDisplay.toFixed(2)} ${params.hsDisplayUnit}` : '')
+      + `Spacing: ${formatFeet(params.spacingX, 1)} (x), ${formatFeet(params.spacingY, 1)} (y)`
+      + ` • h: ${formatFeet(params.burialDepth, 2)}`
+      + (params.hs > 0 ? ` • hs: ${formatSurfaceDepth(params.hsDisplay)}` : '')
       + (params.hasRods ? ` • Ground rods: ${params.rodLayout.count} (${params.rodLayout.intermediateCount} intermediate)` : '')
-      + (params.hasRods && params.rodLayout.axisSpacingX > 0 ? ` • Rod spacing x ≈ ${params.rodLayout.axisSpacingX.toFixed(1)} ${params.unit}` : '')
-      + (params.hasRods && params.rodLayout.axisSpacingY > 0 ? ` • Rod spacing y ≈ ${params.rodLayout.axisSpacingY.toFixed(1)} ${params.unit}` : '');
+      + (params.hasRods && params.rodLayout.axisSpacingX > 0 ? ` • Rod spacing x ≈ ${formatFeet(params.rodLayout.axisSpacingX, 1)}` : '')
+      + (params.hasRods && params.rodLayout.axisSpacingY > 0 ? ` • Rod spacing y ≈ ${formatFeet(params.rodLayout.axisSpacingY, 1)}` : '');
     const showStepOverlay = document.getElementById('show-step-overlay')?.checked ?? false;
     const metrics = getGroundGridSafetyMetrics(latestAnalysisResult);
     const overlaySafety = metrics.hasAnalysis
@@ -777,27 +769,14 @@ document.addEventListener('DOMContentLoaded', () => {
   async function calculate() {
     resultsDiv.innerHTML = '';
 
-    const imperial = getUnits() === 'imperial';
-
-    let rho, gridLx, gridLy, h, d, rhoS, hs;
-
-    rho = getNum('soil-rho');
-    if (imperial) {
-      // Convert from US customary
-      gridLx = ftToM(getNum('grid-lx'));
-      gridLy = ftToM(getNum('grid-ly'));
-      h = ftToM(getNum('burial-depth'));
-      d = inToM(getNum('conductor-diameter'));
-      rhoS = getNum('surface-rho') || 0;
-      hs = inToM(getNum('surface-hs') || 0);
-    } else {
-      gridLx = getNum('grid-lx');
-      gridLy = getNum('grid-ly');
-      h = getNum('burial-depth');
-      d = getNum('conductor-diameter') / 1000; // mm → m
-      rhoS = getNum('surface-rho') || 0;
-      hs = getNum('surface-hs') || 0;
-    }
+    // The fields hold feet and inches; IEEE 80 works in metres.
+    const rho = getNum('soil-rho');
+    const gridLx = ftToM(getNum('grid-lx'));
+    const gridLy = ftToM(getNum('grid-ly'));
+    const h = ftToM(getNum('burial-depth'));
+    const d = inToM(getNum('conductor-diameter'));
+    const rhoS = getNum('surface-rho') || 0;
+    const hs = inToM(getNum('surface-hs') || 0);
 
     const nx = getInt('nx');
     const ny = getInt('ny');
@@ -807,7 +786,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const hasRods = document.getElementById('has-rods').checked;
     const rodCount = hasRods ? previewParams.rodLayout.count : 0;
     const rodLength = hasRods
-      ? (imperial ? ftToM(getNum('rod-length')) : getNum('rod-length'))
+      ? ftToM(getNum('rod-length'))
       : 0;
     const bw = parseInt(document.getElementById('body-weight').value, 10);
     const runContext = captureGroundRunContext('rectangular');
@@ -879,31 +858,18 @@ document.addEventListener('DOMContentLoaded', () => {
     gridPara.textContent = 'Grid Parameters';
     section.appendChild(gridPara);
 
-    const areaDisplay = imperial
-      ? `${(r.A / 0.0929).toFixed(1)} ft²`
-      : `${r.A.toFixed(1)} m²`;
-    const lDisplay = imperial
-      ? `${(r.conductorLength / 0.3048).toFixed(1)} ft`
-      : `${r.conductorLength.toFixed(1)} m`;
-
-    section.appendChild(renderResult('Grid Area (A)', areaDisplay, '', null));
-    section.appendChild(renderResult('Total Conductor Length (L)', lDisplay, '', null));
+    const showLength = metres => measureHtml(metres, 'm', { digits: 1 });
+    section.appendChild(renderResult('Grid Area (A)', measureHtml(r.A, 'm2', { digits: 1 }), '', null));
+    section.appendChild(renderResult('Total Conductor Length (L)', showLength(r.conductorLength), '', null));
     if (r.totalRodLength > 0) {
-      const rodLengthDisplay = imperial
-        ? `${(r.totalRodLength / 0.3048).toFixed(1)} ft`
-        : `${r.totalRodLength.toFixed(1)} m`;
-      const effectiveLengthDisplay = imperial
-        ? `${(r.effectiveLength / 0.3048).toFixed(1)} ft`
-        : `${r.effectiveLength.toFixed(1)} m`;
-      section.appendChild(renderResult('Total Rod Length (ΣLr)', rodLengthDisplay, '', null));
-      section.appendChild(renderResult('Effective Buried Length (L + ΣLr)', effectiveLengthDisplay, '', null));
+      section.appendChild(renderResult('Total Rod Length (ΣLr)', showLength(r.totalRodLength), '', null));
+      section.appendChild(renderResult('Effective Buried Length (L + ΣLr)', showLength(r.effectiveLength), '', null));
       section.appendChild(renderResult('Rod Count', String(r.rodCount), '', null));
     }
     section.appendChild(renderResult('Effective n', r.n.toFixed(2), '', null));
     if (Number.isFinite(r.Lm) && Number.isFinite(r.Ls)) {
-      const fmtLen = (v) => (imperial ? `${(v / 0.3048).toFixed(1)} ft` : `${v.toFixed(1)} m`);
-      section.appendChild(renderResult('Mesh Length Lm', fmtLen(r.Lm), '', null));
-      section.appendChild(renderResult('Step Length Ls (0.75 L + 0.85 ΣLr)', fmtLen(r.Ls), '', null));
+      section.appendChild(renderResult('Mesh Length Lm', showLength(r.Lm), '', null));
+      section.appendChild(renderResult('Step Length Ls (0.75 L + 0.85 ΣLr)', showLength(r.Ls), '', null));
     }
     section.appendChild(renderResult('Mesh Spacing Km', r.Km.toFixed(3), '', null));
     section.appendChild(renderResult('Step Factor Ks', r.Ks.toFixed(3), '', null));
@@ -1018,45 +984,23 @@ document.addEventListener('DOMContentLoaded', () => {
     hasRodsCheckbox.addEventListener('change', handleFormStateChange);
   }
 
-  // Unit system the numbers in the length fields are in.
-  let fieldUnits = 'imperial';
-
-  function convertLengthFields(toUnits, { onlyDefaults = false } = {}) {
-    if (toUnits === fieldUnits) return;
-    Object.keys(GROUND_GRID_LENGTH_FIELDS).forEach(id => {
-      const input = document.getElementById(id);
-      if (!input || (onlyDefaults && input.value !== input.defaultValue)) return;
-      input.value = convertGroundGridField(id, input.value, toUnits);
-    });
-    fieldUnits = toUnits;
-  }
-
   function showActiveUnits() {
-    const imperial = getUnits() === 'imperial';
-    updateUnitLabels(imperial);
     document.querySelectorAll('[data-unit]').forEach(btn => {
-      btn.classList.toggle('is-active', btn.dataset.unit === (imperial ? 'imperial' : 'metric'));
+      const active = btn.dataset.unit === getUnitSystem();
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
     });
-  }
-
-  function onUnitChange() {
-    convertLengthFields(getUnits());
-    showActiveUnits();
-    handleFormStateChange();
   }
 
   document.querySelectorAll('[data-unit]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const unitSel = document.getElementById('unit-select');
-      if (unitSel) unitSel.value = btn.dataset.unit;
-      onUnitChange();
-    });
+    btn.addEventListener('click', () => chooseUnits(btn.dataset.unit));
   });
-
-  const unitSelect = document.getElementById('unit-select');
-  if (unitSelect) {
-    unitSelect.addEventListener('change', onUnitChange);
-  }
+  // The result belongs to the same grid in either unit, so it stays.
+  onUnitsChange(() => {
+    showActiveUnits();
+    renderSafetyDashboard(latestAnalysisResult);
+    renderGridPreview();
+  });
 
   const watchedProjectKeys = [
     STORAGE_KEYS.equipment,
@@ -1081,9 +1025,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // The example values in the page are imperial; a project set to metric needs
-  // them converted, but not values the browser put back after a reload.
-  convertLengthFields(getUnits(), { onlyDefaults: true });
   showActiveUnits();
   renderSafetyDashboard(null);
   renderGridPreview();
@@ -1198,9 +1139,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (rhoInput) {
       // Use the conservative effective resistivity for the entered grid size rather than ρ1 alone:
       // a more resistive lower layer raises the grid resistance and GPR.
-      const imperial = getUnits() === 'imperial';
-      const lx = imperial ? ftToM(getNum('grid-lx')) : getNum('grid-lx');
-      const ly = imperial ? ftToM(getNum('grid-ly')) : getNum('grid-ly');
+      const lx = ftToM(getNum('grid-lx'));
+      const ly = ftToM(getNum('grid-ly'));
       const area = lx > 0 && ly > 0 ? lx * ly : NaN;
       const effective = Number.isFinite(area) ? twoLayerEffectiveRho(soilFitResult, area) : soilFitResult.rho1;
       rhoInput.value = effective.toFixed(1);
@@ -1505,11 +1445,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const depth = parseFloat(document.getElementById('irr-depth')?.value) || 0.5;
       geom = buildPolygonGeometry(polygonVertices, { x: spacingX, y: spacingY }, depth);
     } else {
-      const imperial = getUnits() === 'imperial';
-      const lx = imperial ? ftToM(getNum('grid-lx')) : getNum('grid-lx');
-      const ly = imperial ? ftToM(getNum('grid-ly')) : getNum('grid-ly');
+      const lx = ftToM(getNum('grid-lx'));
+      const ly = ftToM(getNum('grid-ly'));
       const nx = getInt('nx'), ny = getInt('ny');
-      const depth = imperial ? ftToM(getNum('burial-depth')) : getNum('burial-depth');
+      const depth = ftToM(getNum('burial-depth'));
       geom = buildRectangularGeometry(lx, ly, nx, ny, depth);
     }
 
@@ -1543,10 +1482,10 @@ document.addEventListener('DOMContentLoaded', () => {
             y: parseFloat(document.getElementById('irr-spacing-y')?.value) || 3,
           }, parseFloat(document.getElementById('irr-depth')?.value) || 0.5)
         : buildRectangularGeometry(
-            getNum('grid-lx') * (getUnits() === 'imperial' ? 0.3048 : 1),
-            getNum('grid-ly') * (getUnits() === 'imperial' ? 0.3048 : 1),
+            ftToM(getNum('grid-lx')),
+            ftToM(getNum('grid-ly')),
             getInt('nx'), getInt('ny'),
-            getNum('burial-depth') * (getUnits() === 'imperial' ? 0.3048 : 1));
+            ftToM(getNum('burial-depth')));
       renderHazardMapSVG(hazardMapData, geom.bounds, document.getElementById('hazard-voltage-type').value);
     }
   });
@@ -1698,7 +1637,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const tbody = document.getElementById('risk-points-body');
     if (!tbody) return;
     const rows = Array.from(tbody.querySelectorAll('tr:not(.table-empty-state tr)'));
-    const lines = ['Label,X (m),Y (m),Touch V,Step V,Touch Margin %,Step Margin %,Risk Class'];
+    const lines = [`Label,X (${unitLabel('m')}),Y (${unitLabel('m')}),Touch V,Step V,Touch Margin %,Step Margin %,Risk Class`];
     rows.forEach(tr => {
       const cells = Array.from(tr.querySelectorAll('td'));
       if (cells.length >= 8) {

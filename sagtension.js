@@ -11,6 +11,7 @@ import { initStudyBasisPanel } from './src/components/studyBasis.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
 import { studyLifecycleMetadataLines } from './analysis/studyExportMetadata.mjs';
 import { explainInputError, showInputError } from './src/components/fieldMessage.js';
+import { inUnits } from './src/units/unitLayer.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -71,7 +72,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const conductor = CONDUCTOR_LIBRARY[parseInt(conductorSel.value, 10)] || CONDUCTOR_LIBRARY[0];
       const spans = (document.getElementById('spans').value || '')
         .split(/[,\s]+/).map(Number).filter(n => Number.isFinite(n) && n > 0);
-      if (spans.length === 0) throw new Error('Enter one or more positive span lengths (ft).');
+      if (spans.length === 0) throw new Error(inUnits('Enter one or more positive span lengths (ft).', 'ft'));
       const config = {
         conductor,
         spans,
@@ -160,7 +161,7 @@ document.addEventListener('DOMContentLoaded', () => {
       </tr>`).join('');
 
     const warningHtml = warnings.length
-      ? `<ul class="drc-findings">${warnings.map(w =>
+      ? `<ul class="drc-findings" data-units-text="degF ft">${warnings.map(w =>
           `<li class="drc-finding drc-warn"><span class="drc-msg">${escapeHtml(w)}</span></li>`).join('')}</ul>`
       : '<p class="field-hint">No warnings — tensions and sag are within typical screening limits.</p>';
 
@@ -173,23 +174,23 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="result-cards">
             <div class="result-card">
               <div class="result-card-label">Ruling span</div>
-              <div class="result-card-value">${f(rulingSpan, 1)}</div>
-              <div class="result-card-sub">ft</div>
+              <div class="result-card-value" data-base-unit="ft">${f(rulingSpan, 1)}</div>
+              <div class="result-card-sub" data-base-unit="ft">ft</div>
             </div>
             <div class="result-card">
               <div class="result-card-label">Design tension</div>
-              <div class="result-card-value">${f(designTensionLb, 0)}</div>
-              <div class="result-card-sub">lb · ${f(designTensionPctUts, 1)}% UTS @ ${escapeHtml(district.label)}</div>
+              <div class="result-card-value" data-base-unit="lbf&gt;kN">${f(designTensionLb, 0)}</div>
+              <div class="result-card-sub"><span data-base-unit="lbf&gt;kN">lb</span> · ${f(designTensionPctUts, 1)}% UTS @ ${escapeHtml(district.label)}</div>
             </div>
             <div class="result-card">
               <div class="result-card-label">Design sag</div>
-              <div class="result-card-value">${f(designSagFt, 2)}</div>
-              <div class="result-card-sub">ft (loaded, ${escapeHtml(district.label)})</div>
+              <div class="result-card-value" data-base-unit="ft">${f(designSagFt, 2)}</div>
+              <div class="result-card-sub"><span data-base-unit="ft">ft</span> (loaded, ${escapeHtml(district.label)})</div>
             </div>
             <div class="result-card">
               <div class="result-card-label">Loaded unit weight</div>
-              <div class="result-card-value">${f(loading.wResultant, 3)}</div>
-              <div class="result-card-sub">lb/ft · support ${f(designSupportTensionLb, 0)} lb</div>
+              <div class="result-card-value" data-base-unit="lbf/ft">${f(loading.wResultant, 3)}</div>
+              <div class="result-card-sub"><span data-base-unit="lbf/ft">lb/ft</span> · support <span data-base-unit="lbf&gt;kN">${f(designSupportTensionLb, 0)} lb</span></div>
             </div>
           </div>
         </div>
@@ -198,7 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <h3>NESC Loading Cases</h3>
           <div class="table-scroll">
             <table class="data-table" aria-label="NESC loading cases">
-              <thead><tr><th>District</th><th>Temp (°F)</th><th>Unit load (lb/ft)</th><th>Tension (lb)</th><th>% UTS</th><th>Sag (ft)</th></tr></thead>
+              <thead><tr><th>District</th><th data-base-unit="degF">Temp (°F)</th><th data-base-unit="lbf/ft">Unit load (lb/ft)</th><th data-base-unit="lbf&gt;kN">Tension (lb)</th><th>% UTS</th><th data-base-unit="ft">Sag (ft)</th></tr></thead>
               <tbody>${caseRows}</tbody>
             </table>
           </div>
@@ -209,7 +210,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <div id="st-chart-container">${sagChartSvg(stringingTable)}</div>
           <div class="table-scroll">
             <table class="data-table" aria-label="Stringing table">
-              <thead><tr><th>Temp (°F)</th><th>Horiz. tension (lb)</th><th>Support tension (lb)</th><th>Sag (ft)</th></tr></thead>
+              <thead><tr><th data-base-unit="degF">Temp (°F)</th><th data-base-unit="lbf&gt;kN">Horiz. tension (lb)</th><th data-base-unit="lbf&gt;kN">Support tension (lb)</th><th data-base-unit="ft">Sag (ft)</th></tr></thead>
               <tbody>${stringRows}</tbody>
             </table>
           </div>
@@ -241,10 +242,10 @@ document.addEventListener('DOMContentLoaded', () => {
         ${dots}
         <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="currentColor"></line>
         <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="currentColor"></line>
-        <text x="${padL}" y="${H - 10}" font-size="11" fill="currentColor">${tMin.toFixed(0)}°F</text>
-        <text x="${W - padR}" y="${H - 10}" text-anchor="end" font-size="11" fill="currentColor">${tMax.toFixed(0)}°F</text>
-        <text x="${padL - 6}" y="${sy(sMax).toFixed(1)}" text-anchor="end" font-size="11" fill="currentColor">${sMax.toFixed(1)} ft</text>
-        <text x="${padL - 6}" y="${sy(sMin).toFixed(1)}" text-anchor="end" font-size="11" fill="currentColor">${sMin.toFixed(1)} ft</text>
+        <text x="${padL}" y="${H - 10}" font-size="11" data-base-unit="degF" fill="currentColor">${tMin.toFixed(0)}°F</text>
+        <text x="${W - padR}" y="${H - 10}" text-anchor="end" font-size="11" data-base-unit="degF" fill="currentColor">${tMax.toFixed(0)}°F</text>
+        <text x="${padL - 6}" y="${sy(sMax).toFixed(1)}" text-anchor="end" font-size="11" data-base-unit="ft" fill="currentColor">${sMax.toFixed(1)} ft</text>
+        <text x="${padL - 6}" y="${sy(sMin).toFixed(1)}" text-anchor="end" font-size="11" data-base-unit="ft" fill="currentColor">${sMin.toFixed(1)} ft</text>
       </svg>`;
   }
 

@@ -274,8 +274,7 @@ test.describe('Cathodic protection desktop buildout', () => {
     await page.selectOption('#unit-select', 'metric');
     await page.keyboard.press('Escape');
     await expect(page.locator('#settings-menu')).toHaveAttribute('aria-hidden', 'true');
-    await expect(page.locator('label[for="surface-area"] .unit-label-ft')).toBeHidden();
-    await expect(page.locator('label[for="surface-area"] .unit-label-m')).toBeVisible();
+    await expect(page.locator('label[for="surface-area"]')).toHaveText('Total metallic surface area (m²)');
     await expect.poll(async () => Number(await page.locator('#surface-area').inputValue())).toBeCloseTo(46.45152, 5);
     await expect.poll(async () => Number(await page.locator('#pipe-od').inputValue())).toBeCloseTo(304.8, 5);
     await expect.poll(async () => Number(await page.locator('#anode-spacing').inputValue())).toBeCloseTo(30.48, 5);

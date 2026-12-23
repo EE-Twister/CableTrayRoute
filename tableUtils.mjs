@@ -1,6 +1,7 @@
 import { getItem, setItem, STORAGE_KEYS } from './dataStore.mjs';
 import { showAlertModal, trapFocus } from './src/components/modal.js';
 import { readAppSetting, writeAppSetting } from './projectStorage.js';
+import { shownValueOf, titleWithUnit } from './src/units/unitLayer.mjs';
 
 const TABLE_VIEW_SETTING_PREFIX = 'ctr:table:view:';
 
@@ -485,6 +486,9 @@ class TableManager {
       th.draggable = true;
       th.dataset.index = idx;
       th.dataset.columnKey = col.key;
+      // A column with a base unit is shown in the units the person chose. Files and saved rows keep col.label and the base unit.
+      if (col.baseUnit) th.dataset.baseUnit = col.baseUnit;
+      const title = titleWithUnit(col.label, col.baseUnit);
       if (col.sticky === 'left') {
         th.classList.add('sticky-col');
         th.dataset.stickyKey = col.key;
@@ -492,10 +496,10 @@ class TableManager {
       const sortBtn=document.createElement('button');
       sortBtn.type='button';
       sortBtn.className='header-sort';
-      sortBtn.setAttribute('aria-label',`Sort ${col.label}`);
+      sortBtn.setAttribute('aria-label',`Sort ${title}`);
       sortBtn.draggable=false;
       const labelSpan=document.createElement('span');
-      labelSpan.textContent=col.label;
+      labelSpan.textContent=title;
       labelSpan.className='header-label';
       sortBtn.appendChild(labelSpan);
       const sortIndicator=document.createElement('span');
@@ -508,7 +512,7 @@ class TableManager {
       const btn=document.createElement('button');
       btn.className='filter-btn';
       btn.innerHTML=FILTER_ICON_SVG;
-      btn.setAttribute('aria-label',`Filter ${col.label || col.key || 'column'}`);
+      btn.setAttribute('aria-label',`Filter ${title || col.key || 'column'}`);
       btn.addEventListener('click',e=>{e.stopPropagation();this.showFilterPopup(btn,idx);});
       th.appendChild(btn);
       const resizer=document.createElement('span');
@@ -1476,7 +1480,7 @@ class TableManager {
         }
       }
       el.name = col.key;
-      el.setAttribute('aria-label', `${col.label || col.key || 'Field'}, ${rowLabel}`);
+      el.setAttribute('aria-label', `${titleWithUnit(col.label, col.baseUnit) || col.key || 'Field'}, ${rowLabel}`);
       if (col.readOnly && 'readOnly' in el) {
         el.readOnly = true;
         el.setAttribute('aria-readonly', 'true');
@@ -1869,7 +1873,10 @@ class TableManager {
       let visible = true;
       this.filters.forEach((val,i) => {
         const v = val.toLowerCase();
-        if (v && !String(row.cells[i + offset].firstChild.value).toLowerCase().includes(v)) visible = false;
+        if (!v) return;
+        const field = row.cells[i + offset].firstChild;
+        // What is on screen, or the value in the unit it is stored in.
+        if (![field.value, shownValueOf(field)].some(text => String(text).toLowerCase().includes(v))) visible = false;
       });
       if (visible && this.globalFilter) {
         const term = this.globalFilter.toLowerCase();

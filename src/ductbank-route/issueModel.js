@@ -105,7 +105,7 @@ export function buildDuctbankIssueContext({ conduits=[], cables=[], fillMap={}, 
    const conduitId=normalizeDuctbankId(cable.conduit_id);
    if(!tag) addDuctbankIssue(context,{table:'cable',row,code:'missing',field:'tag',message:'Cable is missing a tag',fix:'Enter a unique cable tag.'});
    if(tag && duplicateCables.has(tag)) addDuctbankIssue(context,{table:'cable',row,code:'duplicate',field:'tag',message:`Duplicate cable tag "${tag}"`,fix:'Rename this cable so every cable tag is unique.'});
-   if(!(parseFloat(cable.diameter)>0)) addDuctbankIssue(context,{table:'cable',row,code:'missing',field:'diameter',message:`Cable ${tag || row + 1} needs a diameter`,fix:'Enter the outside diameter in inches.'});
+   if(!(parseFloat(cable.diameter)>0)) addDuctbankIssue(context,{table:'cable',row,code:'missing',field:'diameter',message:`Cable ${tag || row + 1} needs a diameter`,fix:'Enter the cable outside diameter.'});
    if(!conduitId) addDuctbankIssue(context,{table:'cable',row,code:'assignment',field:'conduit_id',message:`Cable ${tag || row + 1} is not assigned to a conduit`,fix:'Choose the conduit this cable will be installed in.'});
    else if(!context.conduitIds.has(conduitId)) addDuctbankIssue(context,{table:'cable',row,code:'assignment',field:'conduit_id',message:`Cable ${tag || row + 1} references missing conduit ${conduitId}`,fix:'Choose an existing conduit or add the missing conduit.'});
    if(!(parseFloat(cable.insulation_thickness)>0)) addDuctbankIssue(context,{table:'cable',row,code:'missing',field:'insulation_thickness',message:`Cable ${tag || row + 1} needs insulation thickness`,fix:'Enter insulation thickness or select a conductor size with known defaults.'});

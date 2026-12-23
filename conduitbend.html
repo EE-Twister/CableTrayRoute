@@ -134,8 +134,8 @@
           <div id="conduit-iso-status" class="conduit-iso-status" aria-live="polite"></div>
         </div>
         <div class="conduit-iso-grid">
-          <div id="conduit-iso-canvas" class="iso-canvas" role="img" aria-label="Conduit bend isometric layout"></div>
-          <aside id="conduit-iso-inspector" class="iso-inspector" aria-live="polite">
+          <div id="conduit-iso-canvas" data-units-text="ft in" class="iso-canvas" role="img" aria-label="Conduit bend isometric layout"></div>
+          <aside id="conduit-iso-inspector" data-units-text="ft in" class="iso-inspector" aria-live="polite">
             <strong>Layout Inspector</strong>
             <p class="field-hint">Select a bend, endpoint, or pull box in the visual to inspect it.</p>
           </aside>
@@ -174,8 +174,8 @@
       <!-- Results                                                             -->
       <!-- ------------------------------------------------------------------ -->
       <div id="violation-summary" hidden role="alert" aria-live="assertive" aria-label="NEC violations"></div>
-      <div id="results" hidden role="region" aria-live="polite" aria-label="Bend schedule results"></div>
-      <div id="pullbox-results" hidden role="region" aria-live="polite" aria-label="Pull-box sizing results"></div>
+      <div id="results" data-units-text="ft in" hidden role="region" aria-live="polite" aria-label="Bend schedule results"></div>
+      <div id="pullbox-results" data-units-text="ft in" hidden role="region" aria-live="polite" aria-label="Pull-box sizing results"></div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="conduitfill.html" class="step-nav-prev">&#8592; Conduit Fill</a>
