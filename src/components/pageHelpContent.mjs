@@ -177,9 +177,9 @@ export const PAGE_HELP = Object.freeze({
     open: false
   },
   'pullcards.html': {
-    enter: 'Routes from Optimal Route, loaded from the project or imported. Add the cable maker’s limits for tension and sidewall pressure.',
-    get: 'Cables grouped into pulls, with length, weight, estimated tension, the better pulling direction and a card for the crew.',
-    means: 'There is no pass or fail until the maker’s limits are entered. If the tension is over the limit, pull from the other end or add a pull point.'
+    enter: 'For one pull: each straight run and bend, the cable’s weight and the cable maker’s limits, typed on the page. For a project: the routes from Optimal Route.',
+    get: 'The tension along the pull against its limit, the better end to pull from, and for a project a card for each pull.',
+    means: 'There is no pass until the cable maker’s limits for tension and sidewall pressure are entered. Over a limit, add a pull point or use fewer or larger bends.'
   },
   'procurementschedule.html': {
     enter: 'Routed cables from the project, the trim allowance and the reel sizes that your supplier offers.',
@@ -187,9 +187,9 @@ export const PAGE_HELP = Object.freeze({
     means: 'Check the coverage list first: a cable with no route or no specification is not in the totals.'
   },
   'costestimate.html': {
-    enter: 'Labor rates, prices, contingency and the dates and indexes used for escalation. Quantities come from the schedules and the routes.',
-    get: 'Material and labor cost by group, the contingency and the total, with what each quantity is based on.',
-    means: 'The class at the top says how exact the estimate is. The built-in prices are only a start: import your own before you share the total.'
+    enter: 'Quantities typed or pasted on the page, or the schedules and routes of the project. Then the contingency and, if you have them, your own prices.',
+    get: 'The total first, what it is made of, what has no price, and every line with material and labor.',
+    means: 'It is a rough estimate to plan with, not a bid. The built-in prices are from 2024: import your own before you share the total.'
   },
   'submittal.html': {
     enter: 'Project name, number, client, engineer, date and code edition, and the sections to include.',
@@ -323,18 +323,18 @@ export const PAGE_HELP = Object.freeze({
     means: 'The distance between today’s load and the last solved point is the margin. A steep curve near today’s load means that a little more load can pull the voltage down fast.'
   },
   'shortCircuit.html': {
-    enter: 'A One-Line with source fault MVA, transformer impedance, cable lengths and motors. Here you choose the scope and the method.',
-    get: 'Three-phase, line-to-ground and line-to-line fault current at each bus.',
-    means: 'Each device must have an interrupting rating above the current at its bus. Rows marked with weak input quality use assumed values, so settle those before you rely on them.'
+    enter: 'For one place: the supply, the transformer and the cable, typed on the page. For a project: a One-Line, then the scope and the method.',
+    get: 'The fault current at each place, the rating the equipment needs, and which part of the path sets the current.',
+    means: 'Every device needs an interrupting rating above the fault current where it stands. Without a rating the page can’t say pass. Rows with weak input quality rest on assumed values.'
   },
   'iec60909.html': {
-    enter: 'The One-Line as the network, maximum or minimum fault, voltage tolerance, fault duration and frequency.',
-    get: 'Initial, peak, breaking and thermal equivalent current for each bus.',
-    means: 'Use the maximum fault for breaking and peak ratings, and the minimum fault to check that protection operates. The edition used is IEC 60909-0:2016.'
+    enter: 'For one place: the supply, the transformer and the cable, typed on the page. For a project: the One-Line, maximum or minimum fault, voltage tolerance, duration and frequency.',
+    get: 'The initial, peak, breaking and thermal current at each bus, the current over time, and what each one is compared with.',
+    means: 'Use the maximum fault for equipment ratings, and the minimum fault to check that protection operates. The edition used is IEC 60909-0:2016.'
   },
   'arcFlash.html': {
-    enter: 'Short Circuit results and protective devices with settings, and for each location the gap, the enclosure and the working distance.',
-    get: 'Incident energy, the arc flash boundary, the arc rating needed and a draft label for each location.',
+    enter: 'For one place: the fault current, the gap, the enclosure, the working distance and the clearing time, typed on the page. For a project: Short Circuit results and devices with settings.',
+    get: 'The energy at the worker, the arc flash boundary, the arc rating the clothing needs, how the energy grows with the clearing time, and a draft label.',
     means: 'The clearing time drives the energy, so check where it came from. A label is a draft until its data is complete and an engineer has approved it.'
   },
   'dcshortcircuit.html': {
@@ -423,9 +423,9 @@ export const PAGE_HELP = Object.freeze({
     means: 'A violation shows what the system cannot lose. A case that does not converge is reported as such and needs a closer look: it is not a pass.'
   },
   'voltagedropstudy.html': {
-    enter: 'Cables with size, length and voltage. The current comes from the Cable Schedule, from Load Flow or from the Load List.',
+    enter: 'Cables with a size, length, current and voltage, typed or pasted on the page or taken from the Cable Schedule. A project’s current can also come from Load Flow or the Load List.',
     get: 'The drop in each cable and along each path from the source, with a larger size where one helps.',
-    means: 'The NEC recommends no more than 3 percent for a feeder or a branch and 5 percent together. Warn starts at 80 percent of that. Not evaluated means that data is missing.'
+    means: 'The NEC recommends no more than 3 percent for a feeder or a branch and 5 percent together. Warn starts at 80 percent of that. Not checked means that a value is missing.'
   },
   'custom-components.html': {
     enter: 'A name, the kind of component, its symbol, where it connects and its default properties.',

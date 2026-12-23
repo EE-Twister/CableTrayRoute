@@ -86,7 +86,7 @@ describe('the pulls of a project', () => {
     const answer = describePulls(pulls, { leftOut: ['D'] });
     assert.equal(answer.status, 'fail');
     assert.equal(answer.headline, '1 of 3 pulls is over a limit.');
-    assert.match(answer.worst.text, /140% of its tension limit/);
+    assert.match(`${answer.worst.item} ${answer.worst.text}`, /Pull \d, B 140% of its tension limit/);
     assert.match(answer.coverage.text, /1 of 3 pulls was checked\. 2 were not\./);
     assert.match(answer.notes[0], /1 routed cable is in no pull: D\./);
     assert.deepEqual(answer.next.map(step => step.action), ['limits', 'routing-limits', 'weights']);

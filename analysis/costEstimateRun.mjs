@@ -17,7 +17,7 @@ const conduitTag = (/** @type {any} */ conduit) => conduit.conduit_id || conduit
  * @param {{ cables?: any[], trays?: any[], conduits?: any[], ductbanks?: any[], routeResults?: any[], prices?: any }} project
  */
 export function runCostEstimate({ cables = [], trays = [], conduits = [], ductbanks = [], routeResults = [], prices = {} }) {
-  const ledger = buildRouteQuantityLedger({ routeResults, cables, trays, conduits, ductbanks });
+  const ledger = buildRouteQuantityLedger(/** @type {any} */ ({ routeResults, cables, trays, conduits, ductbanks }));
   const rowsOf = (/** @type {string} */ type) => new Map(ledger.rows.filter((/** @type {any} */ row) => row.type === type).map((/** @type {any} */ row) => [key(row.id), row]));
   const [cableRows, trayRows, conduitRows] = ['cable', 'tray', 'conduit'].map(rowsOf);
   const allConduits = listEveryConduit({ conduits, ductbanks });

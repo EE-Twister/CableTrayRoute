@@ -7,6 +7,18 @@ crews can install each pull as a coordinated work package. Each pull card includ
 the cable bundle, route steps, combined cable weight, estimated pull tension, and
 sidewall pressure.
 
+## One typed pull
+
+Without routes the page opens on **One typed pull**. Type each straight run and the bend after it, the weight of the cable and the number of cables. Diameter, conduit, friction and limits are optional. Each bend has its own angle and radius (3 ft when the radius is blank), and a run can rise or fall. The calculation is the one described below. Nothing is saved. See [Quick network and typed tables](quick-network.md).
+
+Example: 100 ft, a 90° bend of 3 ft radius, then 50 ft, with 2 lb/ft and a friction of 0.35. Pulled from the start: 100 × 2 × 0.35 = 70 lbf, plus 3.3 lbf in the bend, times e^(0.35 × 1.571) = 127 lbf, plus 35 = 162 lbf. Pulled from the far end it is 136 lbf, so the page picks that end.
+
+## Project pulls
+
+The project's routes load on opening. The answer on top counts the pulls that are over a limit, within the limits, or not checked, and names cables that have a route but are in no pull. Each pull has a bar for the share of its limit it uses, whichever of tension and sidewall pressure is nearer. The chart shows the tension from the reel to the puller, with each bend and the limit.
+
+Two steps are offered and never taken unasked. **Use the limits set in Optimal Route** fills in the limits that the routes were checked with. **Estimate the missing weights** takes the weight from the published table for 600 V cable that Support Span uses. An estimated weight is marked, and the pull keeps a warning.
+
 ## Cable Data Coverage
 
 The pull plan in Optimal Route reads the outside diameter, weight and conductor material from the same columns as Pull Cards.
@@ -26,7 +38,7 @@ Missing values are not silently replaced with zero:
 - A route cable without a matching Cable Schedule record is identified in the
   pull's warning list.
 
-The Pull Summary reports how many pull groups still require input.
+The answer on top says how many pulls were not checked, and why.
 
 Ductbank route segments use the shared scope-qualified `ductbank:conduit` identity. An explicit Cable Schedule conduit assignment can complete a parent-only ductbank route when that conduit exists in the named ductbank. If multiple internal conduits remain possible, the Pull Card retains the ductbank step, reports the unresolved assignment, and marks input coverage incomplete instead of selecting a conduit.
 
@@ -51,7 +63,7 @@ Sources: [Southwire Power Cable Installation Guide](https://www.southwire.com/me
 
 ## Per-Pull Engineering Inputs
 
-Open a pull and use **Pull Engineering Inputs** to edit the following values for
+Open a card and use **Limits and assumptions** to edit the following values for
 that pull:
 
 | Input | Use |

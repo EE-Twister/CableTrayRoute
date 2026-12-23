@@ -101,9 +101,9 @@
       <details id="page-help" class="page-help" open>
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>A One-Line with source fault MVA, transformer impedance, cable lengths and motors. Here you choose the scope and the method.</dd></div>
-          <div><dt>What you get</dt><dd>Three-phase, line-to-ground and line-to-line fault current at each bus.</dd></div>
-          <div><dt>What it means</dt><dd>Each device must have an interrupting rating above the current at its bus. Rows marked with weak input quality use assumed values, so settle those before you rely on them.</dd></div>
+          <div><dt>What to enter</dt><dd>For one place: the supply, the transformer and the cable, typed on the page. For a project: a One-Line, then the scope and the method.</dd></div>
+          <div><dt>What you get</dt><dd>The fault current at each place, the rating the equipment needs, and which part of the path sets the current.</dd></div>
+          <div><dt>What it means</dt><dd>Every device needs an interrupting rating above the fault current where it stands. Without a rating the page can’t say pass. Rows with weak input quality rest on assumed values.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
@@ -165,7 +165,7 @@
           <pre id="shortcircuit-output"></pre>
         </details>
       </section>
-      <section data-page-view="project" class="card"><div id="study-basis-panel"></div></section>
+      <section class="card"><div id="study-basis-panel"></div></section>
       <section data-page-view="project" class="card" aria-labelledby="study-review-panel-heading">
         <div id="study-review-panel"></div>
       </section>

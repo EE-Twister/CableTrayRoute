@@ -2,6 +2,8 @@
 
 The Voltage Drop page connects Cable Schedule geometry and conductor data to operating values from the Cable Schedule, a converged Load Flow result, or the Load List.
 
+With an empty Cable Schedule the page opens on **Typed cables**: type or paste cables and the same study runs on them, with the limits of the design basis. Nothing is saved. See [Quick network and typed tables](quick-network.md).
+
 ## Input precedence
 
 For each cable, the study resolves current and voltage in this order:

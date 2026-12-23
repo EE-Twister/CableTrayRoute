@@ -574,9 +574,10 @@ export const PAGE_CONTRACTS_BY_HREF = {
   }),
   'pullcards.html': contract({
     workflowStep: 'deliverables',
-    standaloneInputs: ['Imported route workbook, manual route rows, QR options, and pull grouping controls.'],
+    standaloneInputs: ['One pull typed on the page: runs and bends, cable weight and diameter, conduit, friction, and limits. Not saved.', 'Imported route workbook and QR options.'],
     projectInputs: [cables, trays, conduits, ductbanks, studies, latestRouteResults, pullPlanArtifact, reportSnapshots, lifecyclePackages, designBasis],
     outputs: [
+      output('cableSchedule', 'schedule', 'The cable of a typed pull, added on request.', ['cableschedule.html']),
       output('settings.pullPlanArtifact', 'setting', 'Saved per-pull physical inputs, limits, direction comparison, jam screening, results, and coverage warnings.', ['projectreport.html', 'submittal.html', 'fieldview.html']),
       output('settings.deliverableArtifacts', 'setting', 'Source-fingerprinted current pull-plan record.', ['projectreport.html', 'submittal.html']),
       exportOnly('Pull cards, QR payloads, pull tables, and route visual exports.', ['projectreport.html'])
@@ -598,9 +599,10 @@ export const PAGE_CONTRACTS_BY_HREF = {
   }),
   'costestimate.html': contract({
     workflowStep: 'deliverables',
-    standaloneInputs: ['Manual quantities, electrical/civil labor rates, mixed-unit productivity, regional wage basis, escalation indexes, custom price book imports, and estimate assumptions.'],
+    standaloneInputs: ['Quantities typed or pasted into the page, not saved.', 'Electrical/civil labor rates, mixed-unit productivity, regional wage basis, escalation indexes, custom price book imports, and estimate assumptions.'],
     projectInputs: [cables, trays, conduits, ductbanks, studies, routeResultsStudy, latestRouteResults, costEstimateArtifact, projectInput('settings.customPricing', 'setting', false, 'Saved custom pricing book used to override default estimator unit prices.'), projectInput('settings.costEstimateBasis', 'setting', false, 'Saved regional labor and material/labor escalation basis.'), designBasis],
     outputs: [
+      output('cableSchedule', 'schedule', 'Typed cable quantities added on request.', ['cableschedule.html']),
       output('settings.customPricing', 'setting', 'Custom electrical, support, fitting, and civil assembly pricing/productivity book.', ['costestimate.html']),
       output('settings.costEstimateBasis', 'setting', 'Regional wage and index escalation basis with source metadata.', ['costestimate.html', 'projectreport.html']),
       output('settings.costEstimateArtifact', 'setting', 'Latest estimate summary, governed pricing basis, signed route quantity and cost assurance, blockers, and line-item rows persisted for report and lifecycle packages.', ['projectreport.html', 'submittal.html']),
@@ -963,7 +965,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   }),
   'shortCircuit.html': contract({
     workflowStep: 'studies',
-    standaloneInputs: ['Manual source impedance, fault location, equipment ratings, and device settings.'],
+    standaloneInputs: ['Quick network typed on the page: supply, transformer, cable, motors, and equipment rating. Not saved.'],
     projectInputs: [siteData, oneLine, equipment, cables, tccSettings, designBasis, approvals],
     outputs: [
       output('studyResults.shortCircuit', 'study-result', 'Saved short-circuit duty result by bus or device.', ['arcFlash.html', 'tcc.html', 'equipmentevaluation.html', 'projectreport.html']),
@@ -982,7 +984,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   }),
   'iec60909.html': contract({
     workflowStep: 'studies',
-    standaloneInputs: ['IEC network source data, transformer/cable impedance, voltage factor, and fault location inputs.'],
+    standaloneInputs: ['Quick network typed on the page: supply, transformer, cable, motors, and equipment rating. Not saved.'],
     projectInputs: [siteData, oneLine, equipment, cables, tccSettings, designBasis, approvals],
     outputs: [
       output('studyResults.iec60909', 'study-result', 'Saved IEC 60909 short-circuit current result.', ['projectreport.html']),
@@ -994,7 +996,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   }),
   'arcFlash.html': contract({
     workflowStep: 'studies',
-    standaloneInputs: ['Manual equipment data, working distance, clearing time, enclosure, and label options.'],
+    standaloneInputs: ['Quick network typed on the page: known fault current or supply, transformer and cable, gap, electrodes, enclosure, working distance, and clearing time or device. Not saved.'],
     projectInputs: [siteData, oneLine, equipment, cables, projectInput('studyResults.shortCircuit', 'study-result', true, 'Fault current results required for arc flash calculations.'), arcFlashStudySettings, tccSettings, designBasis, approvals],
     outputs: [
       output('studyResults.arcFlash', 'study-result', 'Saved incident energy, boundary, PPE, and label data.', ['tcc.html', 'designcoach.html', 'projectreport.html']),
@@ -1209,10 +1211,10 @@ export const PAGE_CONTRACTS_BY_HREF = {
   }),
   'voltagedropstudy.html': contract({
     workflowStep: 'studies',
-    standaloneInputs: ['Manual cable length/load rows, circuit classification, voltage, and conductor settings.'],
+    standaloneInputs: ['Cables typed or pasted into the page: size, material, sets, length, current, voltage, phases, power factor, and raceway. Not saved.'],
     projectInputs: [cables, loads, projectInput('oneLineDiagram', 'model', false, 'Symbols for the equipment along a cable path.'), projectInput('studyResults.loadFlow', 'study-result', false, 'Operating current or voltage context when available.'), projectInput('settings.studyProvenance', 'setting', false, 'Input hash and source provenance used to reject stale study context.'), designBasis],
     outputs: [
-      output('cableSchedule', 'schedule', 'Selected conductor-size recommendations applied through the governed cable schedule.', ['cableschedule.html', 'scenarios.html', 'projectreport.html']),
+      output('cableSchedule', 'schedule', 'Selected conductor-size recommendations applied through the governed cable schedule, and typed cables added on request.', ['cableschedule.html', 'scenarios.html', 'projectreport.html']),
       output('studyResults.voltageDropStudy', 'study-result', 'Saved individual and feeder-plus-branch voltage-drop result with source traceability and sizing recommendations.', ['scenarios.html', 'projectreport.html']),
       exportOnly('Voltage drop reports and CSV exports.', ['projectreport.html'])
     ],

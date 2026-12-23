@@ -31,7 +31,7 @@ const noSidewaysScroll = page => page.locator('#parts').evaluate(parts => parts.
 /** Puts a sketch with two fields, a chart with a marker and an answer into the page. */
 async function openParts(page) {
   await page.goto(`${base}/voltagedropstudy.html`);
-  await expect(page.locator('.answer')).toContainText('There are no cables to check.');
+  await expect(page.locator('#summary .answer')).toContainText('There are no cables to check.');
   await page.evaluate(async () => {
     const main = document.getElementById('main-content');
     main.insertAdjacentHTML('beforeend', `<div id="parts"><label>Span <input id="t-span" type="number" min="1" max="40" value="12"></label>

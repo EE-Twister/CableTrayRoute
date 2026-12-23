@@ -247,7 +247,7 @@ function renderPlace(entries, stale) {
     host, title: 'What sets the fault current at one place', label: 'Place',
     draw: ([, result], body) => {
       const model = shareChart(result, { named: true });
-      body.innerHTML = '<p class="quick-place__words"></p><div></div>';
+      body.innerHTML = '<p class="quick-place__words"></p><div data-units-text="ft"></div>';
       body.querySelector('p').textContent = model ? whatSetsTheFault(result, { named: true }) : 'The path to this place has no single chain of impedances, so there is nothing to divide up.';
       if (model) mountChart(body.querySelector('div'), model, { heading: 'h4' });
     },

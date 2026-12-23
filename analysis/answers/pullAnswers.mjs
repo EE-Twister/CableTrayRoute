@@ -72,7 +72,7 @@ export function describePulls(cards, { leftOut = [] } = {}) {
         : known.length ? `${known.length === 1 ? 'The one pull that could be checked is' : `The ${known.length} pulls that could be checked are`} within the limits.`
           : highest ? `The highest tension is ${lbf(highest.max_tension_lbs)}, in pull ${highest.pull_number}. No pull can pass until the cable maker’s limits are entered.` : 'No tension could be worked out, because the cables have no weight.',
     measures: top ? measures(top) : [],
-    worst: worst ? { label: `Pull ${worst.card.pull_number}, ${worst.card.cable_tags.join(', ')}`, text: `${Math.round(Number(worst.share))}% of its ${LIMIT_NAMES[worst.by]}` } : undefined,
+    worst: worst ? { item: `Pull ${worst.card.pull_number}, ${worst.card.cable_tags.join(', ')}`, text: `${Math.round(Number(worst.share))}% of its ${LIMIT_NAMES[worst.by]}` } : undefined,
     coverage: { done: known.length, total: cards.length, unit: 'pulls', missed: [
       ...noTension.map(card => ({ label: `Pull ${card.pull_number}`, reason: card.weight_correction?.factor === null ? 'cables too large for the conduit' : 'no cable weight' })),
       ...noLimits.map(({ card }) => ({ label: `Pull ${card.pull_number}`, reason: !card.allowable_tension_lbs && !card.allowable_sidewall_pressure ? 'no limits' : !card.allowable_tension_lbs ? 'no tension limit' : 'no sidewall pressure limit' })),

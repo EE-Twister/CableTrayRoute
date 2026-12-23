@@ -395,9 +395,9 @@
       <details class="page-help page-help--index">
         <summary>Voltage Drop</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Cables with size, length and voltage. The current comes from the Cable Schedule, from Load Flow or from the Load List.</dd></div>
+          <div><dt>What to enter</dt><dd>Cables with a size, length, current and voltage, typed or pasted on the page or taken from the Cable Schedule. A project’s current can also come from Load Flow or the Load List.</dd></div>
           <div><dt>What you get</dt><dd>The drop in each cable and along each path from the source, with a larger size where one helps.</dd></div>
-          <div><dt>What it means</dt><dd>The NEC recommends no more than 3 percent for a feeder or a branch and 5 percent together. Warn starts at 80 percent of that. Not evaluated means that data is missing.</dd></div>
+          <div><dt>What it means</dt><dd>The NEC recommends no more than 3 percent for a feeder or a branch and 5 percent together. Warn starts at 80 percent of that. Not checked means that a value is missing.</dd></div>
         </dl>
         <p><a href="voltagedropstudy.html">Open Voltage Drop</a></p>
       </details>
@@ -552,9 +552,9 @@
       <details class="page-help page-help--index">
         <summary>Pull Cards</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Routes from Optimal Route, loaded from the project or imported. Add the cable maker’s limits for tension and sidewall pressure.</dd></div>
-          <div><dt>What you get</dt><dd>Cables grouped into pulls, with length, weight, estimated tension, the better pulling direction and a card for the crew.</dd></div>
-          <div><dt>What it means</dt><dd>There is no pass or fail until the maker’s limits are entered. If the tension is over the limit, pull from the other end or add a pull point.</dd></div>
+          <div><dt>What to enter</dt><dd>For one pull: each straight run and bend, the cable’s weight and the cable maker’s limits, typed on the page. For a project: the routes from Optimal Route.</dd></div>
+          <div><dt>What you get</dt><dd>The tension along the pull against its limit, the better end to pull from, and for a project a card for each pull.</dd></div>
+          <div><dt>What it means</dt><dd>There is no pass until the cable maker’s limits for tension and sidewall pressure are entered. Over a limit, add a pull point or use fewer or larger bends.</dd></div>
         </dl>
         <p><a href="pullcards.html">Open Pull Cards</a></p>
       </details>
@@ -570,9 +570,9 @@
       <details class="page-help page-help--index">
         <summary>Cost Estimate</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Labor rates, prices, contingency and the dates and indexes used for escalation. Quantities come from the schedules and the routes.</dd></div>
-          <div><dt>What you get</dt><dd>Material and labor cost by group, the contingency and the total, with what each quantity is based on.</dd></div>
-          <div><dt>What it means</dt><dd>The class at the top says how exact the estimate is. The built-in prices are only a start: import your own before you share the total.</dd></div>
+          <div><dt>What to enter</dt><dd>Quantities typed or pasted on the page, or the schedules and routes of the project. Then the contingency and, if you have them, your own prices.</dd></div>
+          <div><dt>What you get</dt><dd>The total first, what it is made of, what has no price, and every line with material and labor.</dd></div>
+          <div><dt>What it means</dt><dd>It is a rough estimate to plan with, not a bid. The built-in prices are from 2024: import your own before you share the total.</dd></div>
         </dl>
         <p><a href="costestimate.html">Open Cost Estimate</a></p>
       </details>
@@ -626,26 +626,26 @@
       <details class="page-help page-help--index">
         <summary>Short Circuit</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>A One-Line with source fault MVA, transformer impedance, cable lengths and motors. Here you choose the scope and the method.</dd></div>
-          <div><dt>What you get</dt><dd>Three-phase, line-to-ground and line-to-line fault current at each bus.</dd></div>
-          <div><dt>What it means</dt><dd>Each device must have an interrupting rating above the current at its bus. Rows marked with weak input quality use assumed values, so settle those before you rely on them.</dd></div>
+          <div><dt>What to enter</dt><dd>For one place: the supply, the transformer and the cable, typed on the page. For a project: a One-Line, then the scope and the method.</dd></div>
+          <div><dt>What you get</dt><dd>The fault current at each place, the rating the equipment needs, and which part of the path sets the current.</dd></div>
+          <div><dt>What it means</dt><dd>Every device needs an interrupting rating above the fault current where it stands. Without a rating the page can’t say pass. Rows with weak input quality rest on assumed values.</dd></div>
         </dl>
         <p><a href="shortCircuit.html">Open Short Circuit</a></p>
       </details>
       <details class="page-help page-help--index">
         <summary>IEC 60909 Short-Circuit</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The One-Line as the network, maximum or minimum fault, voltage tolerance, fault duration and frequency.</dd></div>
-          <div><dt>What you get</dt><dd>Initial, peak, breaking and thermal equivalent current for each bus.</dd></div>
-          <div><dt>What it means</dt><dd>Use the maximum fault for breaking and peak ratings, and the minimum fault to check that protection operates. The edition used is IEC 60909-0:2016.</dd></div>
+          <div><dt>What to enter</dt><dd>For one place: the supply, the transformer and the cable, typed on the page. For a project: the One-Line, maximum or minimum fault, voltage tolerance, duration and frequency.</dd></div>
+          <div><dt>What you get</dt><dd>The initial, peak, breaking and thermal current at each bus, the current over time, and what each one is compared with.</dd></div>
+          <div><dt>What it means</dt><dd>Use the maximum fault for equipment ratings, and the minimum fault to check that protection operates. The edition used is IEC 60909-0:2016.</dd></div>
         </dl>
         <p><a href="iec60909.html">Open IEC 60909 Short-Circuit</a></p>
       </details>
       <details class="page-help page-help--index">
         <summary>Arc Flash</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Short Circuit results and protective devices with settings, and for each location the gap, the enclosure and the working distance.</dd></div>
-          <div><dt>What you get</dt><dd>Incident energy, the arc flash boundary, the arc rating needed and a draft label for each location.</dd></div>
+          <div><dt>What to enter</dt><dd>For one place: the fault current, the gap, the enclosure, the working distance and the clearing time, typed on the page. For a project: Short Circuit results and devices with settings.</dd></div>
+          <div><dt>What you get</dt><dd>The energy at the worker, the arc flash boundary, the arc rating the clothing needs, how the energy grows with the clearing time, and a draft label.</dd></div>
           <div><dt>What it means</dt><dd>The clearing time drives the energy, so check where it came from. A label is a draft until its data is complete and an engineer has approved it.</dd></div>
         </dl>
         <p><a href="arcFlash.html">Open Arc Flash</a></p>
