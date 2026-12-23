@@ -1,5 +1,5 @@
 import { CMIL_TO_MM2, cableDamageConstant } from '../cableDamage.mjs';
-import { transformerDamageNameplate, transformerDamagePoints } from './transformerDamageModel.mjs';
+import { transformerDamageNameplate, transformerDamagePoints, transformerSourcePercentZ } from './transformerDamageModel.mjs';
 import { primaryDamageShift } from './transformerPhaseShift.mjs';
 import { conductorSizeLabel, parseConductorSize } from '../../utils/conductorSize.mjs';
 
@@ -224,12 +224,18 @@ export function buildCableCurve(cable, phases = 3) {
  * Through-fault damage curve in amps of the winding nearest the reference voltage, by IEEE C57.109
  * category and percent Z. It is drawn for the device on the primary side: on a delta winding that device
  * carries less than the full fault current, so the curve moves left by primaryDamageShift().
+ * `shortCircuit` is the transformer's own Short Circuit result: above 5 MVA the source impedance counts too.
  */
-export function buildTransformerDamageCurve(transformer, referenceVoltage, refPhases = 3) {
+export function buildTransformerDamageCurve(transformer, referenceVoltage, refPhases = 3, shortCircuit = null) {
   const operating = resolveTransformerOperatingPoint(transformer, referenceVoltage, refPhases);
   if (!operating) return null;
   const nameplate = transformerDamageNameplate(transformer, operating.side, getTransformerVoltageCandidates(transformer));
-  const damage = transformerDamagePoints({ kva: operating.kva, phases: operating.phases, ...nameplate });
+  const damage = transformerDamagePoints({
+    kva: operating.kva,
+    phases: operating.phases,
+    sourcePercentZ: operating.phases < 3 ? null : transformerSourcePercentZ(shortCircuit, operating.kva),
+    ...nameplate
+  });
   const shift = operating.phases < 3 ? { factor: 1, reason: '' } : primaryDamageShift(transformer);
   return {
     curve: damage.points.map(({ multiple, time }) => ({ time, current: operating.fla * multiple * shift.factor })).sort((a, b) => a.time - b.time),
@@ -237,7 +243,7 @@ export function buildTransformerDamageCurve(transformer, referenceVoltage, refPh
     operating,
     category: damage.category,
     basis: [damage.note, shift.reason].filter(Boolean).join('; '),
-    estimated: nameplate.percentZ === null && damage.category !== 'I'
+    estimated: damage.sourceMissing || (nameplate.percentZ === null && damage.category !== 'I')
   };
 }
 

@@ -2167,6 +2167,9 @@ async function refreshFaultStudy() {
   });
   faultStudy = next;
   faultStudyBasis = basis;
+  // The damage curve of a large transformer includes the source impedance, which these currents give.
+  const damageCurves = new Map(buildTransformerDamageEntries(getActiveComponentId()).map(entry => [entry.uid, entry]));
+  deviceEntries.forEach(entry => { Object.assign(entry, damageCurves.get(entry.uid)); });
   showFaultSource(document.getElementById('tcc-fault-source'), next);
 }
 function refreshProjectCatalogDevices() {
@@ -2942,7 +2945,7 @@ function buildTransformerDamageEntries(targetId) {
     if (!transformers.has(component.id)) transformers.set(component.id, component);
   });
   transformers.forEach(transformer => {
-    const damage = buildTransformerDamageCurve(transformer, refVoltage, refPhases);
+    const damage = buildTransformerDamageCurve(transformer, refVoltage, refPhases, faultStudy.results?.[transformer.id]);
     if (!damage) return;
     overlays.push({
       uid: `transformer-damage:${transformer.id}:${targetId}`,

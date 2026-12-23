@@ -5,10 +5,13 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { transformerDamageCategory, transformerDamageNameplate, transformerDamagePoints } from '../../analysis/tcc/transformerDamageModel.mjs';
+import { transformerDamageCategory, transformerDamageNameplate, transformerDamagePoints, transformerSourcePercentZ } from '../../analysis/tcc/transformerDamageModel.mjs';
 import { deltaWyeCountToSource, isDeltaWye, primaryDamageShift, transformerConnections } from '../../analysis/tcc/transformerPhaseShift.mjs';
 import { checkCoordination, greedyCoordinate } from '../../analysis/tccAutoCoord.mjs';
 import { buildCTIRows } from '../../reports/coordinationReport.mjs';
+import { runShortCircuit } from '../../analysis/shortCircuit.mjs';
+import { buildTransformerDamageCurve } from '../../analysis/tcc/equipmentOverlayModel.mjs';
+import { placeBus, placeTransformer, placeUtility } from '../helpers/oneLinePlacementFixture.mjs';
 
 const near = (actual, expected, tolerance = 1e-6) => assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} vs ${expected}`);
 
@@ -35,6 +38,43 @@ describe('damage categories', () => {
     near(thermal.at(-1).time, 8.14, 0.05);
     // Category I at 2%: I²t = 1250 to 50 x, 0.5 s.
     assert.deepEqual(transformerDamagePoints({ kva: 300, percentZ: 2 }).points.at(-1), { multiple: 50, time: 0.5 });
+  });
+
+  // The largest through-fault of Categories III and IV is limited by the transformer plus the system:
+  // https://selinc.com/api/download/3193/?lang=en, and Imax = 1/(XS + XT) above 5 MVA in the Siemens PTI paper
+  // https://assets.new.siemens.com/siemens/assets/api/uuid:1ee58faa-74d0-45ad-946b-e82898acf77d/AdvancedProtectionAssessmentDamageCurvesWhitePaperAugust2024_original.pdf
+  it('includes the source impedance above 5 MVA', () => {
+    // 7% + 1%: 1 / 0.08 = 12.5 x at 2 s, and half of it, 6.25 x, at 2 / 0.5² = 8 s.
+    const large = transformerDamagePoints({ kva: 30000, percentZ: 7, sourcePercentZ: 1 });
+    assert.deepEqual(large.points.slice(-2).map(point => [point.multiple, Number(point.time.toFixed(6))]), [[6.25, 8], [12.5, 2]]);
+    assert.match(large.note, /with 1% source impedance/);
+    assert.equal(large.sourceMissing, false);
+    const alone = transformerDamagePoints({ kva: 30000, percentZ: 7 });
+    near(alone.points.at(-1).multiple, 14.2857, 1e-4);
+    assert.match(alone.note, /source impedance is not included/);
+    assert.equal(alone.sourceMissing, true);
+    // Category II uses the transformer alone.
+    const small = transformerDamagePoints({ kva: 5000, percentZ: 5, sourcePercentZ: 1 });
+    assert.equal(small.points.at(-1).multiple, 20);
+    assert.doesNotMatch(small.note, /source/);
+  });
+
+  it('takes the source impedance from Short Circuit', () => {
+    // 30 MVA on a 3000 MVA source: 30 / 3000 = 1%, whichever method and voltage factor the study used.
+    const rating = { kva: 30000, z: 7, xr: 20, primaryKV: 230, secondaryKV: 34.5 };
+    const drawing = [placeUtility('U', 230, 3000, ['HV']), placeBus('HV', 230, ['T']), placeTransformer('T', rating, 'LV'), placeBus('LV', 34.5)];
+    for (const method of ['ANSI', 'IEC']) {
+      const study = runShortCircuit(drawing, { method });
+      near(transformerSourcePercentZ(study.T, 30000), 1, 0.002);
+      const curve = buildTransformerDamageCurve(drawing[2], 230000, 3, study.T);
+      // the placed unit is delta-wye with a solidly grounded wye, so its primary device carries 1/sqrt(3)
+      near(Math.max(...curve.curve.map(point => point.current)) / curve.fla, 12.5 / Math.sqrt(3), 0.005);
+      assert.equal(curve.estimated, false);
+    }
+    assert.equal(transformerSourcePercentZ(undefined, 30000), null);
+    const alone = buildTransformerDamageCurve(drawing[2], 230000, 3);
+    assert.equal(alone.estimated, true);
+    assert.match(alone.basis, /source impedance is not included/);
   });
 
   it('knows dry type and asks for the impedance', () => {

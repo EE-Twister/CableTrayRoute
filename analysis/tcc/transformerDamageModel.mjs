@@ -3,11 +3,13 @@
 // (dry type), in multiples of full-load current.
 //
 //   https://skm.com/applicationguides11.html (categories, thermal points and mechanical limits)
+//   https://selinc.com/api/download/3193/?lang=en (largest through-fault of Categories III and IV)
 //
 // The thermal limit is a list of points; from 25 times full load it follows I²t = 1250. From Category II
 // up, frequent faults also stress the windings mechanically: from 70% (Category II) or 50% (III and IV)
 // of the largest through-fault, 1/Z, the limit is I²t = K with K taken at 2 s of that largest fault, so
-// K = 2/Z². The curve ends at 1/Z, which no through-fault exceeds.
+// K = 2/Z². The curve ends at 1/Z, which no through-fault exceeds. Z is the impedance of the transformer in
+// Categories I and II, and that of the transformer plus the source in III and IV.
 
 /** Upper kVA of Categories I to III; Category IV has none. */
 const CATEGORY_LIMITS_KVA = Object.freeze({ three: [500, 5000, 30000], single: [500, 1667, 10000] });
@@ -16,6 +18,8 @@ const LIQUID_THERMAL = Object.freeze([[2, 1800], [3, 300], [4.75, 60], [6.3, 30]
 const DRY_THERMAL = Object.freeze([[3.5, 100], [11.2, 10], [25, 2]]);
 const THERMAL_I2T = 1250;
 const MECHANICAL_SECONDS = 2;
+/** Prefault voltage factor of an ANSI Short Circuit result; an IEC result carries its own c factor. */
+const ANSI_PREFAULT_FACTOR = 1.05;
 
 /** @param {number} kva @param {number} phases */
 export function transformerDamageCategory(kva, phases = 3) {
@@ -62,33 +66,59 @@ export function transformerDamageNameplate(transformer, side, windingVolts = [])
 }
 
 /**
- * @param {{ kva: number, phases?: number, percentZ?: number | null, dry?: boolean, frequentFaults?: boolean }} input
- * @returns {{ points: { multiple: number, time: number }[], category: string, mechanical: boolean, note: string }}
+ * Source impedance in percent on the transformer's kVA, from the Short Circuit result of the transformer:
+ * the three-phase fault level of the winding it is fed at. Null where there is none.
+ *
+ * @param {any} result Short Circuit result of a three-phase transformer
+ * @param {number} kva
+ * @returns {number | null}
+ */
+export function transformerSourcePercentZ(result, kva) {
+  const windings = Array.isArray(result?.windings) ? result.windings : [];
+  // The result itself is the side away from the source, so the feed is the first of the others.
+  const feed = windings.find((/** @type {any} */ winding) => winding.side !== result.reportedSide);
+  const kv = Number(feed?.prefaultKV);
+  const kA = Number(feed?.threePhaseKA);
+  if (!(kv > 0 && kA > 0 && kva > 0)) return null;
+  const voltageFactor = Number(feed.cFactor) > 0 ? Number(feed.cFactor) : ANSI_PREFAULT_FACTOR;
+  return (100 * voltageFactor * kva) / (Math.sqrt(3) * kv * kA * 1000);
+}
+
+/**
+ * @param {{ kva: number, phases?: number, percentZ?: number | null, sourcePercentZ?: number | null, dry?: boolean, frequentFaults?: boolean }} input
+ *   `sourcePercentZ` is on the same kVA as `percentZ` and counts in Categories III and IV only
+ * @returns {{ points: { multiple: number, time: number }[], category: string, mechanical: boolean, sourceMissing: boolean, note: string }}
  *   points in order of rising current; two points at one current are a step
  */
-export function transformerDamagePoints({ kva, phases = 3, percentZ = null, dry = false, frequentFaults = true }) {
+export function transformerDamagePoints({ kva, phases = 3, percentZ = null, sourcePercentZ = null, dry = false, frequentFaults = true }) {
   const category = transformerDamageCategory(kva, phases);
   const thermal = dry ? DRY_THERMAL : LIQUID_THERMAL;
-  const z = percentZ !== null && percentZ > 0 ? percentZ / 100 : null;
+  const withSource = category === 'III' || category === 'IV';
+  const source = withSource && sourcePercentZ !== null && sourcePercentZ > 0 ? sourcePercentZ : null;
+  const z = percentZ !== null && percentZ > 0 ? (percentZ + (source ?? 0)) / 100 : null;
   const standard = dry ? 'IEEE C57.12.59 dry type' : 'IEEE C57.109';
+  const sourceNote = !withSource || z === null ? '' : source === null
+    ? '. The source impedance is not included, because Short Circuit gives no fault current on the supply side. The real limit is lower'
+    : `, with ${Number(source.toPrecision(3))}% source impedance from Short Circuit`;
+  const sourceMissing = withSource && source === null;
   const maximum = z === null ? thermal[thermal.length - 1][0] : 1 / z;
   // An impedance so high that no through-fault reaches the first point leaves nothing to draw but that point.
   const end = Math.max(maximum, thermal[0][0]);
   const points = thermal.filter(point => point[0] < end).map(([multiple, time]) => ({ multiple, time }));
   points.push({ multiple: end, time: thermalTime(end, thermal) });
   if (category === 'I' || !frequentFaults) {
-    return { points, category, mechanical: false, note: `${standard} Category ${category}${category === 'I' ? '' : ', infrequent faults (thermal limit only)'}` };
+    return { points, category, mechanical: false, sourceMissing, note: `${standard} Category ${category}${category === 'I' ? '' : ', infrequent faults (thermal limit only)'}${sourceNote}` };
   }
   if (z === null) {
-    return { points, category, mechanical: false, note: `${standard} Category ${category}, thermal limit only: enter the impedance (percent Z) for the mechanical limit` };
+    return { points, category, mechanical: false, sourceMissing, note: `${standard} Category ${category}, thermal limit only: enter the impedance (percent Z) for the mechanical limit` };
   }
   const start = (category === 'II' ? 0.7 : 0.5) / z;
   const k = MECHANICAL_SECONDS / z ** 2;
   const mechanicalTime = (/** @type {number} */ multiple) => k / multiple ** 2;
   if (start < thermal[0][0] || mechanicalTime(start) >= thermalTime(start, thermal)) {
-    return { points, category, mechanical: false, note: `${standard} Category ${category}; at this impedance the thermal limit governs` };
+    return { points, category, mechanical: false, sourceMissing, note: `${standard} Category ${category}; at this impedance the thermal limit governs${sourceNote}` };
   }
   const below = points.filter(point => point.multiple < start);
   below.push({ multiple: start, time: thermalTime(start, thermal) }, { multiple: start, time: mechanicalTime(start) }, { multiple: end, time: MECHANICAL_SECONDS });
-  return { points: below, category, mechanical: true, note: `${standard} Category ${category}, frequent faults` };
+  return { points: below, category, mechanical: true, sourceMissing, note: `${standard} Category ${category}, frequent faults${sourceNote}` };
 }
