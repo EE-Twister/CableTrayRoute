@@ -153,6 +153,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const xrRatio = needNumber('xr-ratio', problems, 'Enter an X/R ratio above 0.', value => value > 0);
     const loadPowerFactor = needNumber('load-pf', problems, 'Enter a power factor above 0 and up to 1.', value => value > 0 && value <= 1);
 
+    const nominal = document.getElementById('nominal-kv');
+    if (nominal.value.trim() && !(Number(nominal.value) > 0)) problems.push(['nominal-kv', 'Enter a voltage above 0 kV, or leave it blank.']);
+
     const rows = [...document.querySelectorAll('#load-steps-list .dynamic-row')];
     // A row where nothing is typed is no step.
     const used = rows.filter(row => ['.load-label', '.load-kw'].some(selector => row.querySelector(selector).value.trim()));
@@ -227,7 +230,8 @@ document.addEventListener('DOMContentLoaded', () => {
     set('system-kva', inputs.systemKva);
     set('xr-ratio', inputs.xrRatio);
     set('load-pf', inputs.loadPowerFactor);
-    set('nominal-kv', inputs.nominalVoltageKv);
+    // A blank stays blank. The page's 0.48 would look like something they entered.
+    if ('nominalVoltageKv' in inputs) document.getElementById('nominal-kv').value = inputs.nominalVoltageKv ?? '';
     if (Array.isArray(inputs.pstSeriesForPlt) && inputs.pstSeriesForPlt.length > 0) {
       set('pst-series', inputs.pstSeriesForPlt.join(', '));
     }
