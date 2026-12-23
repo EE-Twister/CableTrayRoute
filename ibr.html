@@ -113,7 +113,8 @@ P<sub>AC</sub> = P<sub>DC</sub> &times; &eta;<sub>inv</sub>   (clamped to S<sub>
 
         <p><strong>2. P-Q Capability &amp; Volt-VAR Droop (IEEE 1547-2018 Table 8):</strong></p>
         <pre>Q<sub>max</sub> = &radic;(S<sub>rated</sub>&sup2; &minus; P<sub>out</sub>&sup2;)   [kvar]
-Q<sub>droop</sub> = interp(V<sub>bus</sub>, Volt&ndash;VAR curve, category A or B)</pre>
+Q<sub>droop</sub> = interp(V<sub>bus</sub>, Volt&ndash;VAR curve, category A or B) &times; S<sub>rated</sub>
+P = min(P<sub>out</sub>, &radic;(S<sub>rated</sub>&sup2; &minus; Q<sub>droop</sub>&sup2;))   (reactive power goes first)</pre>
 
         <p><strong>3. Current-Limited Fault Contribution (IEEE 1547-2018 §6.4 / IEEE 2800-2022 §6.7.1):</strong></p>
         <pre>I<sub>rated</sub> = S<sub>rated</sub> / (&radic;3 &times; V<sub>LL</sub>)
@@ -413,7 +414,7 @@ Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 H
                 <button type="button" class="helpBtn" aria-label="Help — inverter rating">?</button>
               </label>
               <input type="number" id="vv-srated" min="1" step="any" value="1000" required aria-describedby="vv-srated-hint">
-              <p id="vv-srated-hint" class="field-hint">The kVA rating on the inverter nameplate. It limits how much reactive power is left beside the active power.</p>
+              <p id="vv-srated-hint" class="field-hint">The kVA rating on the inverter nameplate. It limits the active and the reactive power together.</p>
             </div>
 
             <div class="field-row">
@@ -421,7 +422,7 @@ Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 H
                 <button type="button" class="helpBtn" aria-label="Help — active power">?</button>
               </label>
               <input type="number" id="vv-pout" min="0" step="any" value="800" required aria-describedby="vv-pout-hint">
-              <p id="vv-pout-hint" class="field-hint">The active power the inverter makes at that moment. The closer it is to the kVA rating, the less reactive power is left.</p>
+              <p id="vv-pout-hint" class="field-hint">The active power the inverter makes at that moment. When the curve asks for more reactive power than is left beside it, the inverter gives up active power.</p>
             </div>
 
             <div class="field-row">

@@ -75,7 +75,7 @@ const TABS = {
     ],
   },
   voltVar: {
-    name: 'Volt-VAR', button: 'btn-voltvar', form: 'voltvar-form', region: 'voltvar-results', cards: 'vv-result-cards', reset: 'vv-reset-btn', inputs: 'voltVarInputs', result: 'voltVarResult', run: ibrPQCapability, model: voltVarModel,
+    name: 'Volt-VAR', button: 'btn-voltvar', form: 'voltvar-form', region: 'voltvar-results', cards: 'vv-result-cards', reset: 'vv-reset-btn', inputs: 'voltVarInputs', result: 'voltVarResult', run: inputs => ibrPQCapability({ ...inputs, reactivePriority: true }), model: voltVarModel,
     read: problems => ({
       sRated_kVA: above('vv-srated', problems, 'Enter the rating of the inverter, above 0 kVA.'),
       pOutput_kW: needNumber('vv-pout', problems, 'Enter the active power, 0 kW or more.', value => value >= 0),
@@ -85,8 +85,9 @@ const TABS = {
     }),
     restore: inputs => ({ 'vv-srated': inputs.sRated_kVA, 'vv-pout': inputs.pOutput_kW, 'vv-vbus': inputs.vBus_pu, 'vv-category': inputs.voltVarCategory }),
     rows: result => [
-      ['Most it can supply beside the active power', `${fmt(result.qMax_kvar)} kvar`], ['Most it can absorb', `${fmt(result.qMin_kvar)} kvar`],
+      ['Most it can supply beside the full active power', `${fmt(result.qMax_kvar)} kvar`], ['Most it can absorb beside it', `${fmt(result.qMin_kvar)} kvar`],
       ['Asked by the Volt-VAR curve', `${fmt(result.qDroop_kvar)} kvar${result.qDroop_kvar > 0 ? ', supplied' : result.qDroop_kvar < 0 ? ', absorbed' : ''}`],
+      ['Active power then', `${fmt(result.operatingPoint.pOutput_kW)} kW${result.pCut_kW > 0 ? `, ${fmt(result.pCut_kW)} kW given up for the reactive power` : ''}`],
       ['Apparent power', `${fmt(result.operatingPoint.sApparent_kVA)} kVA`], ['Power factor', fmt(result.operatingPoint.pf, 3)],
     ],
   },
@@ -353,6 +354,8 @@ function exportCSV() {
     rows.push(['Volt-VAR', 'Q_max', fmt(r.qMax_kvar, 2), 'kvar']);
     rows.push(['Volt-VAR', 'Q_min', fmt(r.qMin_kvar, 2), 'kvar']);
     rows.push(['Volt-VAR', 'Q_droop', fmt(r.qDroop_kvar, 2), 'kvar']);
+    rows.push(['Volt-VAR', 'Active Power', fmt(r.operatingPoint.pOutput_kW, 2), 'kW']);
+    rows.push(['Volt-VAR', 'Active Power Given Up', fmt(r.pCut_kW, 2), 'kW']);
     rows.push(['Volt-VAR', 'Power Factor', fmt(r.operatingPoint.pf, 3), '']);
   }
 

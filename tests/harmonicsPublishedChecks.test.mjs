@@ -45,3 +45,34 @@ describe('DER interconnection limits', () => {
     assert.deepEqual([check(2, 1.1), check(4, 2.1), check(6, 3.1), check(12, 2.1)], [false, false, false, false]);
   });
 });
+
+const ibr = await import('../analysis/ibrModeling.mjs');
+const { describeIbr } = await import('../analysis/answers/ibrAnswer.mjs');
+
+describe('Volt-VAR near full output', () => {
+  // NREL 72701: "the IEEE Standard 1547-2018 revision requires reactive power priority", up to 44% of the kVA rating.
+  const inputs = pOutput_kW => ({ sRated_kVA: 1000, pOutput_kW, vBus_pu: 1.08, voltVarCategory: 'B' });
+  const at = kw => ibr.ibrPQCapability({ ...inputs(kw), reactivePriority: true });
+
+  it('follows the curve and gives up active power: sqrt(1000² - 440²) = 898 kW', () => {
+    for (const kw of [1000, 950]) {
+      const result = at(kw);
+      assert.ok(Math.abs(result.qDroop_kvar + 440) < 1e-6);
+      assert.ok(Math.abs(result.operatingPoint.pOutput_kW - 897.998) < 0.001);
+      assert.ok(Math.abs(result.pCut_kW - (kw - 897.998)) < 0.001);
+      assert.ok(Math.abs(result.operatingPoint.sApparent_kVA - 1000) < 1e-6);
+    }
+    assert.equal(at(800).pCut_kW, 0);
+  });
+
+  it('says so in the answer', () => {
+    const answer = describeIbr({ voltVarInputs: inputs(1000), voltVarResult: at(1000) }, { tab: 'voltVar' });
+    assert.match(answer.headline, /absorbs 440 kvar to lower the voltage, and gives up 102 kW of active power/);
+  });
+
+  it('cuts the output of an array the same way in the combined study', () => {
+    const study = ibr.runIBRStudy({ resourceType: 'pv', sRated_kVA: 1000, vLL_kV: 12.47, Pstc_kW: 1200, vBus_pu: 1.08 });
+    assert.ok(Math.abs(study.pvOutput.qAC_kvar + 440) < 1e-6);
+    assert.ok(Math.abs(study.pvOutput.pAC_kW - 897.998) < 0.001);
+  });
+});
