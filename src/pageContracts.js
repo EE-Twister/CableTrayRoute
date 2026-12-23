@@ -1226,7 +1226,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'contingency.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Manual contingency cases, outage selections, and pass/fail criteria.'],
-    projectInputs: [oneLine, equipment, cables, loads, projectInput('studyResults.loadFlow', 'study-result', false, 'Base flow result for contingency checks.'), projectInput('studyResults.reliability', 'study-result', false, 'Reliability context for outage prioritization.'), designBasis, approvals],
+    projectInputs: [siteData, oneLine, equipment, cables, loads, projectInput('studyResults.loadFlow', 'study-result', false, 'Base flow result for contingency checks.'), projectInput('studyResults.reliability', 'study-result', false, 'Reliability context for outage prioritization.'), designBasis, approvals],
     outputs: [
       output('studyResults.contingency', 'study-result', 'Saved N-1 contingency screening result.', ['projectreport.html']),
       studyApprovalOutput,

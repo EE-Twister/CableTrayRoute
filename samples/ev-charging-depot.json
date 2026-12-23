@@ -925,7 +925,7 @@
       },
       "voltageDrop": {
         "status": "Run",
-        "maxDropPercent": 0.6,
+        "maxDropPercent": 0.7,
         "updatedAt": "2026-05-01T15:15:00.000Z"
       }
     },

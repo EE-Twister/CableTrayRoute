@@ -5,6 +5,7 @@ import { applyCableScheduleToSheets, sheetConnectionWithRow } from './drawnCable
 import { createEntityOwnership } from './scheduleRowOwners.mjs';
 import { KW_PER_HP, enteredCableCurrent, enteredPowerFactor, loadCurrent, loadPower } from './loadPower.mjs';
 import { firstVoltage, readSystemVoltage } from './systemVoltage.mjs';
+import { createFeederLoadReader } from './feederLoad.mjs';
 import { cableLoadFlow } from './loadFlowPlaces.mjs';
 import { savedFaultAt, savedStudyResult } from './savedStudyValues.mjs';
 import { cableRacewayPlaces } from './racewayAssignments.mjs';
@@ -631,8 +632,11 @@ export function resolveProjectScope(scopeValue, { equipment = [], loads = [], ca
   // A feeder has no load of its own. What it carries is in the saved Load Flow, as Voltage Drop reads it.
   const flow = loadAmps || !cable || !isPowerCable(cable) || studies?.loadFlow?.converged !== true ? null
     : cableLoadFlow(cable, savedStudyResult('loadFlow', studies, studyAssessments, { allowUnassessed: allowUnassessedStudies }).result, { volts: voltage, phases });
-  const current = loadAmps || flow?.amps || 0;
-  const kw = ownKw || flow?.kw || 0;
+  // Without that, it is the sum of the loads it feeds, where the Load List has the power of all of them.
+  const sum = loadAmps || flow || !cable || !isPowerCable(cable) || !voltage ? null : createFeederLoadReader(normalized.cables, normalized.loads)(cable);
+  const fed = sum?.complete ? { count: sum.count, kw: sum.kw, powerFactor: sum.kw / Math.hypot(sum.kw, sum.kvar), amps: Math.hypot(sum.kw, sum.kvar) * 1000 / ((phases === 3 ? Math.sqrt(3) : 1) * voltage) } : null;
+  const current = loadAmps || flow?.amps || fed?.amps || 0;
+  const kw = ownKw || flow?.kw || fed?.kw || 0;
   // A run is braced for the fault where it is fed from, which is higher than at its far end. That bus is also
   // where a load's starts are felt by the others.
   const supply = [cable ? cableFrom(cable) : '', load?.source, cable?.sourceEquipmentId].map(value => text(value)).filter(Boolean);
@@ -653,15 +657,17 @@ export function resolveProjectScope(scopeValue, { equipment = [], loads = [], ca
     /** The schedule each value came from, '' where nothing is entered. */
     sources: {
       voltage: circuit.source,
-      current: cableCurrent ? 'Cable Schedule' : !current ? '' : flow ? 'Load Flow' : loadRow ? 'Load List' : 'Equipment List',
-      powerFactor: enteredPowerFactor(load) ? 'Load List' : enteredPf ? 'Equipment List' : flow ? 'Load Flow' : '',
+      current: cableCurrent ? 'Cable Schedule' : !current ? '' : flow ? 'Load Flow' : loadRow || fed ? 'Load List' : 'Equipment List',
+      powerFactor: enteredPowerFactor(load) ? 'Load List' : enteredPf ? 'Equipment List' : flow ? 'Load Flow' : fed ? 'Load List' : '',
       length: cable ? 'Cable Schedule' : '',
     },
     phases,
-    powerFactor: enteredPf ?? flow?.powerFactor ?? 0.9,
+    powerFactor: enteredPf ?? flow?.powerFactor ?? fed?.powerFactor ?? 0.9,
     loadKw: kw,
     /** Where in the Load Flow the current was read, '' when it came from a schedule. */
     flowAt: flow?.at || '',
+    /** How many rows of the Load List were added up for a feeder. */
+    fedLoads: fed?.count || 0,
     currentA: Number(current.toFixed(2)),
     lengthFt: cableLengthFt(cable),
     faultCurrentKA: fault.highestKA,

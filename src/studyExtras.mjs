@@ -18,10 +18,10 @@ export function saveStudyExtras(studyKey, extras) {
   const next = JSON.parse(JSON.stringify({ ...saved, ...extras }));
   if (JSON.stringify(next) === JSON.stringify(saved)) return true;
   const record = getStudyProvenance()?.[studyKey];
-  // A result that had already parted from its run keeps saying so.
   const belongs = Boolean(record?.resultHash) && record.resultHash === fingerprintStudyValue(saved);
-  const provenance = { [studyKey]: { ...record, resultHash: fingerprintStudyValue(next) } };
+  // A result that had already parted from its run keeps its old record, which says so.
+  const kept = belongs ? { ...record, resultHash: fingerprintStudyValue(next) } : record;
   const all = { ...studies, [studyKey]: next };
-  setStudies(all, belongs ? { provenance } : undefined);
+  setStudies(all, record ? { provenance: { [studyKey]: kept } } : undefined);
   return true;
 }

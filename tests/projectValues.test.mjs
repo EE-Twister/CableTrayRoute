@@ -45,13 +45,19 @@ assert.deepEqual([feeder.powerFactor.value, feeder.powerFactor.source], [0.871, 
   store.getCables().forEach((row, index) => {
     const same = values.cable(row.tag).currentA;
     const used = rows[index]._voltageDropInputSource.current;
-    assert.deepEqual([Number(same.value || 0).toFixed(1), used === 'missing' ? 'Cable Schedule' : used], [Number(rows[index].est_load || 0).toFixed(1), same.source], row.tag);
+    near(Number(same.value || 0), Number(rows[index].est_load || 0), 0.006, row.tag);
+    assert.equal(used === 'missing' ? 'Cable Schedule' : used, same.source, row.tag);
   });
 }
-// The same project without a Load Flow says what to run, and makes nothing up.
-const noFlow = createProjectValues({ cables: store.getCables(), loads: store.getLoads(), equipment: store.getEquipment() }).cable('CBL-SWBD-MCC-101');
-assert.deepEqual([noFlow.currentA.value, noFlow.currentA.state], [null, 'missing']);
-assert.match(noFlow.currentA.detail, /Run Load Flow to get the current of a feeder/);
+// Without a Load Flow it is the sum of the loads behind MCC-101, a little lower because the cables' own losses are not in it.
+const withoutFlow = loads => createProjectValues({ cables: store.getCables(), loads, equipment: store.getEquipment() }).cable('CBL-SWBD-MCC-101').currentA;
+const summed = withoutFlow(store.getLoads());
+assert.deepEqual([summed.value, summed.state, summed.source], [82.81, 'project', 'Load List']);
+assert.match(summed.detail, /^Sum of the \d+ loads it feeds\. Run Load Flow/);
+// With no loads either, it says what to run and makes nothing up.
+const nothing = withoutFlow([]);
+assert.deepEqual([nothing.value, nothing.state], [null, 'missing']);
+assert.match(nothing.detail, /Run Load Flow to get the current of a feeder/);
 
 // What a sizing page needs beside the load: 18.6 kW is a 25 hp motor, and the pump cable is alone in its conduit.
 const motor = values.load('PMP-101');

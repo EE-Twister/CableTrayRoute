@@ -5,7 +5,8 @@ import { runShortCircuit } from '../analysis/shortCircuit.mjs';
 import { getCables, getOneLine, getStudies, getStudyAssessments, captureStudyRunContext, getProjectInputFingerprint, getSiteData } from '../dataStore.mjs';
 import { isStudyResultStale, staleResultWords } from '../analysis/studyResultReadiness.mjs';
 import { saveShownStudy } from './saveShownStudy.mjs';
-import { barChartHtml, oldBarsLineHtml, shortCircuitBarRows } from './components/resultViz.mjs';
+import { escapeHtml } from './htmlSafety.mjs';
+import { barChartHtml, shareReason, shortCircuitBarRows } from './components/resultViz.mjs';
 import { describeStudyAnswer } from '../analysis/studyAnswers.mjs';
 import '../analysis/answers/network.mjs';
 import { enteredInterruptingRatingKA } from '../analysis/equipmentRatings.mjs';
@@ -196,13 +197,14 @@ function renderResults(res) {
   const chart = document.getElementById('results-chart');
   if (chart) {
     const rows = shortCircuitBarRows(faultResultRows(entries), Object.fromEntries([...rated].map(([id, component]) => [id, enteredInterruptingRatingKA(component)])), {
-      readiness: (id, result) => (resultFreshness(result) === 'stale' ? { ready: false, old: true } : { ready: true }),
+      readiness: (id, result) => (resultFreshness(result) === 'stale' ? { ready: false, badge: 'Out of date', reason: 'Run the study again before relying on it' } : { ready: true }),
       duty: (id, result, ratingKA) => interruptingDuty(result, { component: rated.get(id), ratingKA }),
     }).map(row => (minimum ? { ...row, note: '' } : row));
+    const shown = shareReason(rows);
     chart.innerHTML = rows.length
       ? `<h3 class="study-chart__title">Initial symmetrical short-circuit current I″k3 by bus</h3>
-        ${stale ? oldBarsLineHtml('Out of date') : ''}
-        ${barChartHtml(rows, { unit: 'kA', ariaLabel: 'Initial symmetrical short-circuit current by bus' })}
+        ${shown.why && !minimum ? `<p>${escapeHtml(shown.why)}</p>` : ''}
+        ${barChartHtml(minimum ? rows : shown.rows, { unit: 'kA', ariaLabel: 'Initial symmetrical short-circuit current by bus' })}
         <p class="field-hint">${minimum ? 'These are minimum faults, so they aren’t held against a rating.' : 'A bar without an entered rating is blue, and its note gives the smallest standard interrupting rating that covers the fault. The upright line is the rating entered on the One-Line.'}</p>`
       : '';
   }

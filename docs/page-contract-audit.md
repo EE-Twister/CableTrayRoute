@@ -13,7 +13,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - Missing contracts: 0
 - Extra contracts: 0
 - Routes without source files: 0
-- Routes with undocumented reads: 1
+- Routes with undocumented reads: 0
 - Routes with undocumented writes: 0
 - Routes with declared inputs not statically read: 31
 - Routes with explicitly indirect project inputs: 43
@@ -21,7 +21,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - Direct browser storage hits: 2
 - Unclassified direct browser storage hits: 0
 - Direct browser storage classifications: session-handoff=2
-- Actionable failures: 1
+- Actionable failures: 0
 - Warnings: 41
 
 ## Findings
@@ -1498,67 +1498,67 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/pages/submittal.js:140 getCables()
-  - src/pages/submittal.js:204 getCables()
-  - src/pages/submittal.js:212 getCables()
-  - src/pages/submittal.js:291 getCables()
-  - src/pages/submittal.js:499 getCables()
+  - src/pages/submittal.js:138 getCables()
+  - src/pages/submittal.js:202 getCables()
+  - src/pages/submittal.js:210 getCables()
+  - src/pages/submittal.js:289 getCables()
+  - src/pages/submittal.js:497 getCables()
   - ... 1 more
 - `conduitSchedule`
-  - src/pages/submittal.js:142 getEveryConduit()
-  - src/pages/submittal.js:213 getEveryConduit()
-  - src/pages/submittal.js:292 getEveryConduit()
-  - src/pages/submittal.js:497 getEveryConduit()
-  - src/pages/submittal.js:559 getEveryConduit()
+  - src/pages/submittal.js:140 getEveryConduit()
+  - src/pages/submittal.js:211 getEveryConduit()
+  - src/pages/submittal.js:290 getEveryConduit()
+  - src/pages/submittal.js:495 getEveryConduit()
+  - src/pages/submittal.js:557 getEveryConduit()
 - `ductbankSchedule`
-  - src/pages/submittal.js:142 getEveryConduit()
-  - src/pages/submittal.js:144 getDuctbanks()
-  - src/pages/submittal.js:213 getEveryConduit()
-  - src/pages/submittal.js:292 getDuctbanks()
-  - src/pages/submittal.js:292 getEveryConduit()
+  - src/pages/submittal.js:140 getEveryConduit()
+  - src/pages/submittal.js:142 getDuctbanks()
+  - src/pages/submittal.js:211 getEveryConduit()
+  - src/pages/submittal.js:290 getDuctbanks()
+  - src/pages/submittal.js:290 getEveryConduit()
   - ... 3 more
 - `equipment`
-  - src/pages/submittal.js:143 getEquipment()
-  - src/pages/submittal.js:214 getEquipment()
-  - src/pages/submittal.js:290 getEquipment()
-  - src/pages/submittal.js:501 getEquipment()
-  - src/pages/submittal.js:560 getEquipment()
+  - src/pages/submittal.js:141 getEquipment()
+  - src/pages/submittal.js:212 getEquipment()
+  - src/pages/submittal.js:288 getEquipment()
+  - src/pages/submittal.js:499 getEquipment()
+  - src/pages/submittal.js:558 getEquipment()
 - `loadList`
-  - src/pages/submittal.js:200 getLoads()
-  - src/pages/submittal.js:500 getLoads()
+  - src/pages/submittal.js:198 getLoads()
+  - src/pages/submittal.js:498 getLoads()
 - `oneLineDiagram`
   - analysis/motorStartCalc.mjs:299 getOneLine()
-  - src/pages/submittal.js:200 getOneLine()
+  - src/pages/submittal.js:198 getOneLine()
 - `settings.deliverableArtifacts`
-  - src/pages/submittal.js:179 getDeliverableArtifacts()
-  - src/pages/submittal.js:274 getDeliverableArtifacts()
-  - src/pages/submittal.js:646 getDeliverableArtifacts()
+  - src/pages/submittal.js:177 getDeliverableArtifacts()
+  - src/pages/submittal.js:272 getDeliverableArtifacts()
+  - src/pages/submittal.js:644 getDeliverableArtifacts()
 - `settings.designBasis`
-  - src/pages/submittal.js:503 getDesignBasis()
+  - src/pages/submittal.js:501 getDesignBasis()
 - `settings.drcAcceptedFindings`
-  - src/pages/submittal.js:506 getDrcAcceptedFindings()
+  - src/pages/submittal.js:504 getDrcAcceptedFindings()
 - `settings.fieldExecutionRecords`
-  - src/pages/submittal.js:183 getFieldExecutionRecords()
-  - src/pages/submittal.js:293 getFieldExecutionRecords()
-  - src/pages/submittal.js:657 getFieldExecutionRecords()
+  - src/pages/submittal.js:181 getFieldExecutionRecords()
+  - src/pages/submittal.js:291 getFieldExecutionRecords()
+  - src/pages/submittal.js:655 getFieldExecutionRecords()
 - `settings.latestRouteResults`
-  - src/pages/submittal.js:204 getItem(latestRouteResults)
-  - src/pages/submittal.js:502 getItem(latestRouteResults)
+  - src/pages/submittal.js:202 getItem(latestRouteResults)
+  - src/pages/submittal.js:500 getItem(latestRouteResults)
 - `settings.projectMeta`
-  - src/pages/submittal.js:75 getProjectMeta()
-  - src/pages/submittal.js:91 getProjectMeta()
+  - src/pages/submittal.js:73 getProjectMeta()
+  - src/pages/submittal.js:89 getProjectMeta()
 - `settings.studyApprovals`
   - src/studyCaseStore.mjs:26 getStudyApprovals()
   - src/studyCaseStore.mjs:42 getStudyApprovals()
 - `settings.studyProvenance`
   - analysis/studyLifecycle.mjs:284 captureStudyRunContext()
   - analysis/studyLifecycle.mjs:512 captureStudyRunContext()
-  - src/pages/submittal.js:505 getStudyAssessments()
+  - src/pages/submittal.js:503 getStudyAssessments()
   - src/studyCaseStore.mjs:25 getStudyProvenance()
   - src/studyCaseStore.mjs:42 getStudyProvenance()
 - `studyResults`
-  - src/pages/submittal.js:504 getStudies()
-  - src/pages/submittal.js:505 getStudyAssessments()
+  - src/pages/submittal.js:502 getStudies()
+  - src/pages/submittal.js:503 getStudyAssessments()
   - src/studyCaseStore.mjs:24 getStudies()
   - src/studyCaseStore.mjs:42 getStudies()
 - `studyResults.arcFlash`
@@ -1624,17 +1624,17 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults.voltageStability`
   - analysis/projectReport.mjs:1191 studies.voltageStability
 - `traySchedule`
-  - src/pages/submittal.js:141 getTrays()
-  - src/pages/submittal.js:211 getTrays()
-  - src/pages/submittal.js:292 getTrays()
-  - src/pages/submittal.js:496 getTrays()
-  - src/pages/submittal.js:558 getTrays()
+  - src/pages/submittal.js:139 getTrays()
+  - src/pages/submittal.js:209 getTrays()
+  - src/pages/submittal.js:290 getTrays()
+  - src/pages/submittal.js:494 getTrays()
+  - src/pages/submittal.js:556 getTrays()
 
 **Detected Writes**
 - `settings.deliverableArtifacts`
-  - src/pages/submittal.js:296 upsertDeliverableArtifact()
+  - src/pages/submittal.js:294 upsertDeliverableArtifact()
 - `settings.projectMeta`
-  - src/pages/submittal.js:93 setProjectMeta()
+  - src/pages/submittal.js:91 setProjectMeta()
 
 ### Project Report (`projectreport.html`)
 
@@ -1968,26 +1968,26 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/pages/iec60287.js:64 getCables()
+  - src/pages/iec60287.js:63 getCables()
 - `conduitSchedule`
-  - src/pages/iec60287.js:64 getConduits()
+  - src/pages/iec60287.js:63 getConduits()
 - `ductbankSchedule`
-  - src/pages/iec60287.js:64 getDuctbanks()
+  - src/pages/iec60287.js:63 getDuctbanks()
 - `equipment`
-  - src/pages/iec60287.js:64 getEquipment()
+  - src/pages/iec60287.js:63 getEquipment()
 - `loadList`
-  - src/pages/iec60287.js:64 getLoads()
+  - src/pages/iec60287.js:63 getLoads()
 - `oneLineDiagram`
-  - src/pages/iec60287.js:65 getOneLine()
+  - src/pages/iec60287.js:64 getOneLine()
 - `settings.designBasis`
   - src/components/studyBasis.js:37 getDesignBasis()
-  - src/pages/iec60287.js:65 getDesignBasis()
+  - src/pages/iec60287.js:64 getDesignBasis()
 - `settings.sampleStudyInputs`
-  - src/pages/iec60287.js:65 getItem(sampleStudyInputs)
+  - src/pages/iec60287.js:64 getItem(sampleStudyInputs)
 - `settings.siteData`
-  - src/pages/iec60287.js:177 getSiteData()
-  - src/pages/iec60287.js:65 getSiteData()
-  - src/pages/iec60287.js:65 getSiteProjectMeta()
+  - src/pages/iec60287.js:176 getSiteData()
+  - src/pages/iec60287.js:64 getSiteData()
+  - src/pages/iec60287.js:64 getSiteProjectMeta()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:201 getStudyApprovals()
   - src/components/studyApproval.js:232 getStudyApprovals()
@@ -1996,20 +1996,20 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/cableThermalPanel.js:110 captureStudyRunContext()
   - src/components/cableThermalPanel.js:128 getStudyAssessment()
   - src/components/studyApproval.js:196 getStudyProvenance()
-  - src/pages/iec60287.js:277 captureStudyRunContext()
-  - src/pages/iec60287.js:65 getStudyAssessments()
+  - src/pages/iec60287.js:276 captureStudyRunContext()
+  - src/pages/iec60287.js:64 getStudyAssessments()
   - ... 2 more
 - `studyResults`
   - src/components/cableThermalPanel.js:124 getStudies()
   - src/components/cableThermalPanel.js:128 getStudies()
   - src/components/cableThermalPanel.js:128 getStudyAssessment()
   - src/components/cableThermalPanel.js:66 getStudies()
-  - src/pages/iec60287.js:65 getStudies()
+  - src/pages/iec60287.js:64 getStudies()
   - ... 4 more
 - `studyResults.iec60287`
-  - src/pages/iec60287.js:68 getStudies().iec60287
+  - src/pages/iec60287.js:67 getStudies().iec60287
 - `traySchedule`
-  - src/pages/iec60287.js:64 getTrays()
+  - src/pages/iec60287.js:63 getTrays()
 
 **Detected Writes**
 - `settings.studyApprovals`
@@ -2017,12 +2017,12 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/studyApproval.js:264 clearStudyApproval()
 - `settings.studyProvenance`
   - src/components/cableThermalPanel.js:118 saveShownStudy()
-  - src/pages/iec60287.js:296 saveShownStudy()
+  - src/pages/iec60287.js:295 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 - `studyResults`
   - src/components/cableThermalPanel.js:118 saveShownStudy()
-  - src/pages/iec60287.js:296 saveShownStudy()
+  - src/pages/iec60287.js:295 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 
@@ -2071,13 +2071,13 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/studyApproval.js:232 getStudyApprovals()
   - src/components/studyApproval.js:257 getStudyApprovals()
 - `settings.studyProvenance`
-  - src/cableThermalEnvironment.js:111 captureStudyRunContext()
+  - src/cableThermalEnvironment.js:110 captureStudyRunContext()
   - src/components/studyApproval.js:196 getStudyProvenance()
   - src/projectValues.js:25 getStudyAssessments()
   - src/quality/usedStudies.mjs:12 getStudyProvenance()
   - src/sizing/studyAnswerView.mjs:17 getStudyAssessment()
 - `studyResults`
-  - src/cableThermalEnvironment.js:87 getStudies()
+  - src/cableThermalEnvironment.js:86 getStudies()
   - src/projectValues.js:24 getStudies()
   - src/projectValues.js:25 getStudyAssessments()
   - src/quality/usedStudies.mjs:12 getStudies()
@@ -2094,11 +2094,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/studyApproval.js:256 setStudyApproval()
   - src/components/studyApproval.js:264 clearStudyApproval()
 - `settings.studyProvenance`
-  - src/cableThermalEnvironment.js:122 saveShownStudy()
+  - src/cableThermalEnvironment.js:121 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 - `studyResults`
-  - src/cableThermalEnvironment.js:122 saveShownStudy()
+  - src/cableThermalEnvironment.js:121 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 
@@ -2341,49 +2341,49 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - busdust.js:55 getCables()
+  - busdust.js:54 getCables()
 - `equipment`
-  - busdust.js:55 getEquipment()
+  - busdust.js:54 getEquipment()
 - `loadList`
-  - busdust.js:55 getLoads()
+  - busdust.js:54 getLoads()
 - `settings.designBasis`
-  - busdust.js:151 getDesignBasis()
+  - busdust.js:150 getDesignBasis()
 - `settings.siteData`
-  - busdust.js:111 getSiteProjectMeta()
-  - busdust.js:80 getSiteProjectMeta()
+  - busdust.js:110 getSiteProjectMeta()
+  - busdust.js:79 getSiteProjectMeta()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:201 getStudyApprovals()
   - src/components/studyApproval.js:232 getStudyApprovals()
   - src/components/studyApproval.js:257 getStudyApprovals()
 - `settings.studyProvenance`
-  - busdust.js:152 captureStudyRunContext()
-  - busdust.js:420 getStudyAssessments()
-  - busdust.js:55 getStudyAssessments()
+  - busdust.js:151 captureStudyRunContext()
+  - busdust.js:419 getStudyAssessments()
+  - busdust.js:54 getStudyAssessments()
   - src/components/studyApproval.js:196 getStudyProvenance()
   - src/quality/usedStudies.mjs:12 getStudyProvenance()
   - ... 1 more
 - `studyResults`
-  - busdust.js:106 getStudies()
-  - busdust.js:369 getStudies()
-  - busdust.js:420 getStudyAssessments()
-  - busdust.js:55 getStudies()
-  - busdust.js:55 getStudyAssessments()
+  - busdust.js:105 getStudies()
+  - busdust.js:368 getStudies()
+  - busdust.js:419 getStudyAssessments()
+  - busdust.js:54 getStudies()
+  - busdust.js:54 getStudyAssessments()
   - ... 3 more
 - `studyResults.busDuctSizing`
-  - busdust.js:106 getStudies().busDuctSizing
-  - busdust.js:369 getStudies().busDuctSizing
-  - busdust.js:59 getStudies().busDuctSizing
+  - busdust.js:105 getStudies().busDuctSizing
+  - busdust.js:368 getStudies().busDuctSizing
+  - busdust.js:58 getStudies().busDuctSizing
 
 **Detected Writes**
 - `settings.studyApprovals`
   - src/components/studyApproval.js:256 setStudyApproval()
   - src/components/studyApproval.js:264 clearStudyApproval()
 - `settings.studyProvenance`
-  - busdust.js:165 saveShownStudy()
+  - busdust.js:164 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 - `studyResults`
-  - busdust.js:165 saveShownStudy()
+  - busdust.js:164 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 
@@ -3043,45 +3043,45 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Reads**
 - `cableSchedule`
   - analysis/shortCircuit.mjs:1532 getCables()
-  - src/iec60909Page.js:111 getCables()
+  - src/iec60909Page.js:112 getCables()
 - `oneLineDiagram`
   - analysis/shortCircuit.mjs:1526 getOneLine()
-  - src/iec60909Page.js:105 getOneLine()
-  - src/iec60909Page.js:297 getOneLine()
+  - src/iec60909Page.js:106 getOneLine()
+  - src/iec60909Page.js:299 getOneLine()
   - src/quick-network/drawnNetwork.js:5 getOneLine()
 - `settings.designBasis`
   - src/components/studyBasis.js:37 getDesignBasis()
 - `settings.siteData`
   - analysis/shortCircuit.mjs:1523 getSiteData()
-  - src/iec60909Page.js:299 getSiteData()
+  - src/iec60909Page.js:301 getSiteData()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:201 getStudyApprovals()
   - src/components/studyApproval.js:232 getStudyApprovals()
   - src/components/studyApproval.js:257 getStudyApprovals()
 - `settings.studyProvenance`
   - src/components/studyApproval.js:196 getStudyProvenance()
-  - src/iec60909Page.js:245 captureStudyRunContext()
-  - src/iec60909Page.js:93 getStudyAssessments()
+  - src/iec60909Page.js:247 captureStudyRunContext()
+  - src/iec60909Page.js:94 getStudyAssessments()
 - `settings.tccSettings`
   - analysis/shortCircuit.mjs:682 getItem(tccSettings)
 - `studyResults`
-  - src/iec60909Page.js:285 getStudies()
-  - src/iec60909Page.js:93 getStudyAssessments()
-  - src/iec60909Page.js:94 getStudies()
+  - src/iec60909Page.js:287 getStudies()
+  - src/iec60909Page.js:94 getStudyAssessments()
+  - src/iec60909Page.js:95 getStudies()
 - `studyResults.iec60909`
-  - src/iec60909Page.js:285 getStudies().iec60909
-  - src/iec60909Page.js:94 getStudies().iec60909
+  - src/iec60909Page.js:287 getStudies().iec60909
+  - src/iec60909Page.js:95 getStudies().iec60909
 
 **Detected Writes**
 - `settings.studyApprovals`
   - src/components/studyApproval.js:256 setStudyApproval()
   - src/components/studyApproval.js:264 clearStudyApproval()
 - `settings.studyProvenance`
-  - src/iec60909Page.js:268 saveShownStudy()
+  - src/iec60909Page.js:270 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 - `studyResults`
-  - src/iec60909Page.js:268 saveShownStudy()
+  - src/iec60909Page.js:270 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 
@@ -3901,7 +3901,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - Source files: `analysis/answerModel.mjs`, `analysis/answers/contingencyAnswer.mjs`, `analysis/answers/dispatchAnswer.mjs`, `analysis/answers/loadVariationAnswers.mjs`, `analysis/answers/motorStartAnswer.mjs`, `analysis/answers/networkAnswers.mjs`, `analysis/answers/power.mjs`, `analysis/answers/reliabilityAnswer.mjs`, `analysis/answers/transientStabilityAnswer.mjs`, `analysis/answers/voltageStabilityAnswer.mjs`, `analysis/arcFlashResultUnits.mjs`, `analysis/autoSize.mjs`, `analysis/cableGroups.mjs`, `analysis/cableScheduleFields.mjs`, `analysis/conductorData.mjs`, `analysis/conduitCableAssignments.mjs`, `analysis/conduitFill.mjs`, `analysis/contingency.mjs`, `analysis/designRuleChecker.mjs`, `analysis/designRuleCoverage.mjs`, `analysis/designSynthesisMotorClassification.mjs`, `analysis/drawnCableImpedance.mjs`, `analysis/drawnCableSchedule.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/egcSizing.mjs`, `analysis/equipmentRatings.mjs`, `analysis/governingFault.mjs`, `analysis/ibrModeling.mjs`, `analysis/idealCableTieContraction.mjs`, `analysis/iec60228.mjs`, `analysis/interruptingDuty.mjs`, `analysis/loadFlow.js`, `analysis/loadFlowBusStatus.mjs`, `analysis/loadFlowModel.js`, `analysis/loadFlowSeriesPaths.mjs`, `analysis/loadPower.mjs`, `analysis/motorCircuit.mjs`, `analysis/motorStartCalc.mjs`, `analysis/motorStartProfile.mjs`, `analysis/openDevicePlaces.mjs`, `analysis/projectConduits.mjs`, `analysis/racewayAssignments.mjs`, `analysis/racewayIdentity.mjs`, `analysis/roundApart.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/sheetLinkJoin.mjs`, `analysis/siteData.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyCoverage.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/studyReview.mjs`, `analysis/switchState.mjs`, `analysis/systemFrequency.mjs`, `analysis/systemVoltage.mjs`, `analysis/transientStability.mjs`, `analysis/trayFill.mjs`, `analysis/typedNetwork.mjs`, `analysis/unusedSources.mjs`, `analysis/voltageRange.mjs`, `componentLibrary.json`, `data/conductor_properties.js`, `src/components/answerStrip.mjs`, `src/components/fieldMessage.js`, `src/components/inputSketch.mjs`, `src/components/resultViz.mjs`, `src/components/sketchParts.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/components/svgKit.mjs`, `src/contingency.js`, `src/htmlSafety.mjs`, `src/necTable9.mjs`, `src/network-studies/contingencyView.mjs`, `src/network-studies/networkPicture.mjs`, `src/network-studies/networkSource.mjs`, `src/network-studies/networkStudyForm.mjs`, `src/network-studies/numberField.mjs`, `src/network-studies/runProgress.mjs`, `src/network-studies/shownProject.mjs`, `src/quickCalculation.mjs`, `src/routing/cableOdEstimate.mjs`, `src/routing/racewayGeometry.mjs`, `src/saveShownStudy.mjs`, `src/studyCases.mjs`, `src/units/longNumbers.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `studies/arcFlashReadiness.mjs`, `studies/contingency.js`, `units.js`, `utils/cableImpedance.js`, `utils/cableLength.mjs`, `utils/cablePhases.js`, `utils/conductorSize.mjs`, `utils/finiteNumber.mjs`, `utils/numberText.mjs`, `utils/transformerImpedance.js`, `utils/voltage.js`
 
 **Undocumented Reads**
-- `settings.siteData`
+- None
 
 **Undocumented Writes**
 - None

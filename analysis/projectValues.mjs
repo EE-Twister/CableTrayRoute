@@ -117,8 +117,8 @@ export function createProjectValues(project = {}) {
       lineToGroundV: projectValue(rounded(scope.lineToGroundV, 1), 'V', sources.voltage || where, 'Line to ground.'),
       phases: projectValue(scope.phases, '', sources.voltage || where),
       powerFactor: pf,
-      currentA: flowed ? byFlow(scope.currentA, 'A', 'Current that flows into the bus') : projectValue(positive(scope.currentA), 'A', sources.current || where, sources.current ? 'Full-load current.' : `No load current or kW is entered for ${scope.label}.${scope.kind === 'circuit' ? feederHint() : ''}`),
-      loadKw: flowed && !scope.load ? byFlow(positive(rounded(scope.loadKw)), 'kW', 'Power that flows into the bus') : projectValue(positive(rounded(scope.loadKw)), 'kW', scope.load ? 'Load List' : where, 'Electrical input at full load.'),
+      currentA: flowed ? byFlow(scope.currentA, 'A', 'Current that flows into the bus') : projectValue(positive(scope.currentA), 'A', sources.current || where, scope.fedLoads ? `Sum of ${scope.fedLoads === 1 ? 'the load' : `the ${scope.fedLoads} loads`} it feeds. Run Load Flow for the current with losses.` : sources.current ? 'Full-load current.' : `No load current or kW is entered for ${scope.label}.${scope.kind === 'circuit' ? feederHint() : ''}`),
+      loadKw: flowed && !scope.load ? byFlow(positive(rounded(scope.loadKw)), 'kW', 'Power that flows into the bus') : projectValue(positive(rounded(scope.loadKw)), 'kW', scope.load || scope.fedLoads ? 'Load List' : where, 'Electrical input at full load.'),
       continuous: continuousRecord(scope.load),
     };
   }

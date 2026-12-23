@@ -35,7 +35,7 @@ const cases = {
       const main = text(page.document.querySelector('main'));
       assert.match(text(page.document.querySelector('.study-global-freshness')), new RegExp(`^${word}`));
       assert.match(text(byId('shortcircuit-answer')), new RegExp(`${word} `));
-      assert.match(text(byId('shortcircuit-chart')), new RegExp(`${word}\\. The striped gray bars show the last run`));
+      assert.match(text(byId('shortcircuit-chart')), new RegExp(`${word}\\. Run the study again before`));
       others.forEach(other => assert.ok(!main.includes(other), `the page also says "${other}"`));
       assert.ok(byId('shortcircuit-freshness').hidden, 'and no second box says it again');
       assert.equal(byId('shortcircuit-chart').querySelectorAll('.viz-badge').length, 0, 'nor each bar');
