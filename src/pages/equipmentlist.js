@@ -14,6 +14,7 @@ import {
 } from '../../analysis/equipmentWorkflow.mjs';
 import { openOneLineProbe } from '../crossProbe.js';
 import { cellNote, issuesInWords, mountEquipmentInsights } from '../equipment-list/insights.js';
+import { fieldForMeasure, rowsInBaseUnits } from '../equipment-list/importUnits.mjs';
 import { openMotorReferencePicker } from '../equipment-list/motorReferencePicker.js';
 import { openMotorDesignCurrentPicker } from '../equipment-list/motorDesignCurrentPicker.js';
 import { escapeHtml } from '../htmlSafety.mjs';
@@ -572,7 +573,8 @@ if (typeof window !== 'undefined') {
       const fields = ['id', 'ref', 'tag', 'description', 'voltage', 'kw', 'powerFactor', 'duty', 'ratingsBasis', 'motorRatedVoltageV', 'motorFullLoadCurrentA', 'motorFullLoadCurrentReference', 'motorNameplateCurrentA', 'motorNameplateHorsepower', 'motorNameplateFrequencyHz', 'motorServiceFactor', 'motorTemperatureRiseC', 'motorLockedRotorCurrentA', 'motorLockedRotorPowerFactor', 'motorDataReference', 'motorStarterType', 'motorRotorType', 'motorInstantaneousPickupA', 'motorBreakerAmbientTemperatureC', 'motorBreakerAmbientReference', 'category', 'subCategory', 'arrangement', 'width', 'depth', 'height', 'baseElevation', 'lineup', 'manufacturer', 'model', 'phases', 'notes', 'x', 'y', 'z'];
       const inferred = inferEquipmentMapping(headers);
       headers.forEach(header => {
-        if (!inferred[header] && fieldMap[header]) inferred[header] = fieldMap[header];
+        const known = fieldMap[header] || fieldForMeasure(header, fieldMap, table.columns);
+        if (!inferred[header] && known) inferred[header] = known;
       });
       return openModal({
         title: 'Map Equipment Import',
@@ -653,7 +655,7 @@ if (typeof window !== 'undefined') {
       }
       const mapping = await openImportMappingModal(headers);
       if (!mapping) return;
-      const incomingRows = mapRowsToEquipment(rows, headers, mapping).map(row => readSheetRow(row, table.columns));
+      const incomingRows = mapRowsToEquipment(rowsInBaseUnits(rows, headers, mapping, table.columns), headers, mapping).map(row => readSheetRow(row, table.columns));
       if (!incomingRows.length) {
         await showAlertModal('No Equipment Records', 'The selected mapping did not produce any equipment records.');
         return;

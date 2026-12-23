@@ -9,6 +9,7 @@ import {
   summarizeEquipment,
   validateEquipmentRows
 } from '../analysis/equipmentWorkflow.mjs';
+import { fieldForMeasure, rowsInBaseUnits } from '../src/equipment-list/importUnits.mjs';
 
 const equipment = [
   { tag: 'SWBD-101', voltage: '480', manufacturer: 'Square D', arrangement: 'Room A' },
@@ -138,5 +139,16 @@ assert.deepEqual(legacyCleanup.equipment, [intentionalEndpointEquipment]);
 const bulk = applyBulkEquipmentUpdate([{ tag: 'A' }, { tag: 'B' }], [1], 'arrangement', 'Room B');
 assert.equal(bulk[0].arrangement, undefined);
 assert.equal(bulk[1].arrangement, 'Room B');
+
+// Sizes in metres become the feet that the list stores: 1.524 m = 5 ft, 3.048 m = 10 ft. A heading in feet or with no unit stays.
+const columns = [{ key: 'width', baseUnit: 'ft' }, { key: 'height', baseUnit: 'ft' }, { key: 'depth', baseUnit: 'ft' }, { key: 'x', baseUnit: 'ft' }, { key: 'notes' }];
+const known = { Width: 'width', 'Plan X (ft)': 'x', Notes: 'notes' };
+assert.equal(fieldForMeasure('Width (m)', known, columns), 'width');
+assert.equal(fieldForMeasure('Plan X (m)', known, columns), 'x');
+assert.equal(fieldForMeasure('Notes (m)', known, columns), '');
+const headings = ['Tag', 'Width (m)', 'Height (ft)', 'Depth', 'Plan X (m)'];
+const fields = { Tag: 'tag', 'Width (m)': 'width', 'Height (ft)': 'height', Depth: 'depth', 'Plan X (m)': 'x' };
+const round = row => row.map(value => (typeof value === 'number' ? Number(value.toFixed(6)) : value));
+assert.deepEqual(rowsInBaseUnits([['A', '1.524', '7.5', '2', '3.048'], ['B', '', '', '', 'n/a']], headings, fields, columns).map(round), [['A', 5, '7.5', '2', 10], ['B', '', '', '', 'n/a']]);
 
 console.log('✓ equipment workflow core');

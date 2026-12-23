@@ -19,6 +19,8 @@ Select rows and use the bulk actions to update category, arrangement, or lineup 
 
 ## Import Behavior
 
+A size or position under a heading in another unit, such as "Width (m)", is stored in feet. A heading with no unit means feet.
+
 CSV, XLSX, and XML imports show a mapping preview before applying data. After mapping, the import preview shows replace and merge counts. Merge matches existing records by `ref`, `id`, or `tag` and does not delete rows that are absent from the import.
 
 Electrical input kW, power factor, duty, and power rating basis can be mapped during import and edited in the schedule. Enter electrical input kW rather than assuming a motor's mechanical output rating is electrical input. The [project equipment handoff](design-synthesis-project-equipment.md) explains the additional basis confirmations and design checks.
