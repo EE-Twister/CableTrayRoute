@@ -52,3 +52,20 @@ describe('Transient stability', () => {
     assert.equal(describeStudyAnswer('transientStability', { inputs: {}, simulation: {} }).status, 'na');
   });
 });
+
+describe('Reliability', () => {
+  const point = (label, kw, expectedOutageHours) => ({ id: label.toLowerCase(), label, kw, expectedOutageHours });
+  const impact = (failed, loads, hours) => ({ failed, impacted: loads.map(load => load.id), impactedServicePoints: loads, impactedKw: loads.reduce((sum, load) => sum + load.kw, 0), probability: hours / 8760 });
+  const [a, b] = [point('A', 30, 5), point('B', 10, 1)];
+  const study = { ready: true, sourceCoveragePct: 100, servicePoints: [a, b], serviceInterruptionHours: 4, expectedInterruptionsPerYear: 0.2, eensKwh: 160, componentStats: {}, n1Impacts: [impact(['id-1'], [a], 4), impact(['id-2'], [a, b], 1)], n2Impacts: [] };
+
+  it('ranks the failures by their part of the average outage, under their tags', () => {
+    const answer = describeStudyAnswer('reliability', study, { nameOf: id => ({ 'id-1': 'XF-1', 'id-2': 'UTIL' })[id] });
+    assert.match(answer.headline, /The average load is without power for about 4\.0 hours a year, from one outage every 5 years/);
+    // 4 h x 30 of 40 kW is 3 h, and 1 h for both is 1 h.
+    assert.deepEqual([answer.worst.item, answer.worst.text], ['XF-1', '75% of the outage']);
+    assert.equal(answer.measures.find(measure => measure.item).item, 'A');
+    assert.equal(answer.status, 'info', 'no limit is made up');
+    assert.equal(describeStudyAnswer('reliability', { ready: false, missingData: [{}] }).status, 'na');
+  });
+});

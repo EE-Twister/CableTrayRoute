@@ -4,6 +4,7 @@ import { registerStudyAnswers } from '../studyAnswers.mjs';
 import { describeContingency } from './contingencyAnswer.mjs';
 import { describeProbabilistic, describeQuasiDynamic } from './loadVariationAnswers.mjs';
 import { describeMotorStart } from './motorStartAnswer.mjs';
+import { describeReliability } from './reliabilityAnswer.mjs';
 import { describeTransientStability } from './transientStabilityAnswer.mjs';
 import { describeVoltageStability } from './voltageStabilityAnswer.mjs';
 
@@ -13,5 +14,6 @@ registerStudyAnswers({
   probabilisticLoadFlow: { describe: describeProbabilistic, page: 'probabilisticloadflow.html' },
   voltageStability: { describe: describeVoltageStability, page: 'voltagestability.html' },
   transientStability: { describe: describeTransientStability, page: 'transientstability.html' },
+  reliability: { describe: describeReliability, page: 'reliability.html' },
   motorStart: { describe: describeMotorStart, page: 'motorStart.html' },
 });

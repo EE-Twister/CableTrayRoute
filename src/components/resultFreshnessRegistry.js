@@ -49,7 +49,7 @@ const RESULT_SCOPES = Object.freeze({
   'busdust.html': page(['calculate-btn'], { companions: ['warnings-panel'] }),
   'lighting.html': page(['calculate-btn'], { companions: ['warnings-panel'] }),
   'sustainability.html': page(['calculate-btn']),
-  'reliability.html': page(['run-btn'], { companions: ['chart-container'], ignore: ['reliability-notes'] }),
+  'reliability.html': page(['run-btn'], { ignore: ['reliability-notes', 'reliability-from-project', 'reliability-from-typed'], changedBy: ['fill-by-type-btn', 'apply-source-btn', 'add-item-btn'] }),
   'transientstability.html': page(['calc-btn']),
   'motorStart.html': page(['run-motors-btn'], {
     regions: ['motorstart-results'], companions: ['motorstart-chart', 'motorstart-readiness'],

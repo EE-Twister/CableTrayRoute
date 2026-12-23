@@ -334,6 +334,58 @@ const cases = {
     assert.match(textOf(page.document.querySelector('.field-message')), /not above the most that reaches the grid before the fault/);
     assert.deepEqual(page.problems, []);
   },
+  async reliabilityTyped() {
+    const page = await openBlank({ html: 'reliability.html', scripts: ['src/reliability.js'] });
+    const all = selector => page.document.querySelectorAll(selector);
+    const type = (node, value) => { node.value = value; node.dispatchEvent(new Event('input', { bubbles: true })); };
+    page.byId('run-btn').click();
+    assert.equal(all('.field-message').length, 8, 'no failure data is made up');
+    assert.equal(textOf(page.byId('results')), '');
+    [['4000', '4'], ['1500000', '132'], ['900000', '8'], ['500000', '24']].forEach(([mtbf, mttr], index) => { type(all('.item-mtbf')[index], mtbf); type(all('.item-mttr')[index], mttr); });
+    page.byId('run-btn').click();
+    await page.wait(50);
+    // 8,760 x (4/4000 + 132/1500000 + 8/900000 + 24/500000) = 10.03 hours, less what falls together: 10.0.
+    assert.match(answer(page), /The load is without power for about 10\.0 hours a year, from about 2 outages a year/);
+    assert.match(answer(page), /Utility costs the most hours/);
+    assert.match(textOf(page.byId('results')), /Utility 8\.75 h a year 87% of the outage/);
+    // A second breaker beside the first takes its part away.
+    page.byId('add-item-btn').click();
+    assert.equal(textOf(page.byId('results')), '', 'a missing number is not taken as one that never fails');
+    type(all('.item-mtbf')[4], '500000'); type(all('.item-mttr')[4], '24'); type(all('.item-name')[4], 'Second switchboard');
+    const before = textOf(page.byId('results'));
+    assert.match(before, /Second switchboard 0\.42 h a year/);
+    type(all('.item-beside')[3], 'beside');
+    assert.match(textOf(page.byId('results')), /Switchboard and Second switchboard 0\.000\d+ h a year/);
+    assert.deepEqual(page.problems, []);
+    assert.equal(page.byId('reliability-export-btn').disabled, true);
+  },
+  async reliabilityProject() {
+    const page = await openSample({ html: 'reliability.html', scripts: ['src/reliability.js'] });
+    const all = selector => [...page.document.querySelectorAll(selector)];
+    const boxes = all('.ov-mtbf').length;
+    assert.ok(boxes > 5);
+    assert.ok(!all('tbody tr').some(row => /motor load/i.test(textOf(row))), 'a load at the end of a line needs no failure data');
+    page.byId('run-btn').click();
+    assert.match(textOf(page.byId('reliability-readiness')), new RegExp(`0 of ${boxes} items have both times`));
+    all('.fill-mtbf').forEach(box => { box.value = '100000'; });
+    all('.fill-mttr').forEach(box => { box.value = '10'; });
+    page.byId('fill-by-type-btn').click();
+    assert.ok(all('.ov-mtbf').every(box => box.value === '100000'));
+    page.byId('run-btn').click();
+    await page.wait(50);
+    assert.match(textOf(page.byId('reliability-readiness')), /Screening only, not saved/);
+    assert.ok(!page.store.getStudies().reliability);
+    assert.equal(textOf(page.byId('results')).match(/(comp-|xfmr-1)\S*/)?.[0], undefined, 'tags, not internal names');
+    page.byId('reliability-source').value = 'Plant records';
+    page.byId('reliability-source-date').value = '2026-05-01';
+    page.byId('run-btn').click();
+    await page.wait(50);
+    const saved = page.store.getStudies().reliability;
+    assert.equal(saved.runMetadata.valid, true);
+    assert.match(textOf(page.byId('reliability-readiness')), /Complete.*Saved to this project/);
+    assert.equal(page.byId('reliability-export-btn').disabled, false);
+    assert.deepEqual(page.problems, []);
+  },
 };
 
 const inOwnProcess = await runCases(import.meta.url, cases);
@@ -353,3 +405,5 @@ it('Probabilistic brings the inputs of the saved run back', () => inOwnProcess('
 it('Voltage Stability starts from the One-Line under its tags, with a range that suits the load', () => inOwnProcess('voltageStability'));
 it('Voltage Stability opens a result with internal names and the old range', () => inOwnProcess('voltageStabilityOld'));
 it('Transient Stability fills in only what the project has and works the limits out from reactances', () => inOwnProcess('transientStability'));
+it('Reliability works on a typed supply with no project, and makes no failure data up', () => inOwnProcess('reliabilityTyped'));
+it('Reliability fills by type, screens without sources, and saves with them', () => inOwnProcess('reliabilityProject'));

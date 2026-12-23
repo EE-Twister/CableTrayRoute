@@ -14,8 +14,10 @@ import { networkPictureNode } from '../src/network-studies/networkPicture.mjs';
 import { enteredPicture, loadCurve, reactiveCurve, reactiveRange } from '../src/network-studies/voltageStabilityView.mjs';
 
 import { equalAreaCriterion, initialRotorAngle, simulateSwingEquation } from '../analysis/transientStability.mjs';
+import { runReliability } from '../analysis/reliability.js';
 import { transferLimits } from '../analysis/transferLimits.mjs';
 import { drawPowerAngle, drawTransferPath, swingAngles } from '../src/network-studies/powerAngle.mjs';
+import { causeBars, chainNetwork, drawChain, hoursText } from '../src/network-studies/reliabilityView.mjs';
 import { angleChart, savedSwing } from '../src/network-studies/swingChart.mjs';
 import { readSketchField, sketchNode } from '../src/components/inputSketch.mjs';
 
@@ -143,4 +145,21 @@ it('draws the swing again from a result that storage turned into an object', () 
   const away = angleChart({ inputs: lost, equalArea: equalAreaCriterion(lost), simulation: savedSwing(simulateSwingEquation({ ...lost, delta0: initialRotorAngle(0.8, 2.1), t_fault: 0 })) });
   assert.ok(Math.max(...away.series[0].points.map(point => point[1])) < 230, 'it stops once it is out of step');
   clean(away, 'out of step');
+});
+
+it('draws a typed supply and works it out as series and parallel', () => {
+  const item = (name, mtbf, mttr, beside = false) => ({ name, mtbf, mttr, beside });
+  const load = { name: 'Pump house', kw: 120 };
+  const rows = [item('Utility', 4000, 4), item('Transformer 1', 500000, 200), item('Transformer 2', 500000, 200, true), item('Switchboard', 300000, 24)];
+  const { components, loads } = chainNetwork(rows, load);
+  const result = runReliability(components, { loads });
+  // In line: 4/4004 + 24/300024. Beside each other: (200/500200) squared. Together 0.0010791, and 9.453 h of 8,760.
+  const exact = 8760 * (1 - (4000 / 4004) * (300000 / 300024) * (1 - (200 / 500200) ** 2));
+  assert.ok(Math.abs(result.serviceInterruptionHours - exact) < 0.01, `${result.serviceInterruptionHours} against ${exact}`);
+  assert.equal(result.componentStats['typed-load-end'], undefined, 'the end of the chain never fails');
+  assert.match(causeBars(result), /Transformer 1 and Transformer 2/);
+  assert.ok(!/typed-/.test(causeBars(result)));
+  assert.deepEqual([hoursText(0.000123), hoursText(8.7512), hoursText(1234.5)], ['0.00012 h a year', '8.75 h a year', '1,235 h a year']);
+  const many = [item('A very long name for the incoming utility supply', '', ''), ...Array.from({ length: 4 }, (_, index) => item(`Transformer with a long name ${index}`, 1, 99999, index > 0))];
+  for (const chain of [rows, [item('', '', '')], many]) for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(drawChain(chain, load, { width })), [], `${chain.length} items at ${width} px`);
 });

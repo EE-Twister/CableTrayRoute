@@ -617,9 +617,9 @@
       <details class="page-help page-help--index">
         <summary>Time-Current Curves (TCC)</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Pick devices from the One-Line or the library, set their trips, and pick the cable or transformer to protect.</dd></div>
-          <div><dt>What you get</dt><dd>Their time-current curves on one chart, with the margin between each pair.</dd></div>
-          <div><dt>What it means</dt><dd>The curve nearest the load must lie below and to the left of the next one up to the available fault current. Where bands touch, both devices may open.</dd></div>
+          <div><dt>What to enter</dt><dd>Pick devices from the One-Line or the library, set their trips, pick the cable or transformer to protect, and enter the fault current. In a project the fault current comes from Short Circuit.</dd></div>
+          <div><dt>What you get</dt><dd>Their time-current curves on one chart, and at your fault current the time each device takes and the gap to the next one.</dd></div>
+          <div><dt>What it means</dt><dd>The device nearest the load should trip first, with a gap to the next one up. Where the curves touch, both may open. Move the fault line along the chart to check other currents.</dd></div>
         </dl>
         <p><a href="tcc.html">Open Time-Current Curves (TCC)</a></p>
       </details>
@@ -773,9 +773,9 @@
       <details class="page-help page-help--index">
         <summary>Motor Starting</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The largest voltage sag and acceleration time you accept, then for each motor its size, locked-rotor current, inertia, load torque and starter.</dd></div>
-          <div><dt>What you get</dt><dd>Inrush current, the lowest voltage while it starts, and the time to reach speed.</dd></div>
-          <div><dt>What it means</dt><dd>Too deep a sag can drop out contactors and dim lights. Too long a start can trip or overheat the motor. A softer starter lowers the sag but also the torque.</dd></div>
+          <div><dt>What to enter</dt><dd>The largest voltage dip and the longest start you accept, then for each motor its size, locked-rotor current, inertia, load torque and starter.</dd></div>
+          <div><dt>What you get</dt><dd>The voltage dip and the time to reach speed of each motor, worst first, each against what you accept.</dd></div>
+          <div><dt>What it means</dt><dd>Too deep a dip can drop out contactors and dim lights. Too long a start can trip or overheat the motor. A softer starter lowers the dip but also the torque.</dd></div>
         </dl>
         <p><a href="motorStart.html">Open Motor Starting</a></p>
       </details>
@@ -783,8 +783,8 @@
       <details class="page-help page-help--index">
         <summary>Load Flow</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>A connected One-Line with a source, loads and impedances. Here you set only the base MVA and whether the system is balanced.</dd></div>
-          <div><dt>What you get</dt><dd>Voltage at each bus, and power, current and voltage drop in each branch, also shown on the One-Line.</dd></div>
+          <div><dt>What to enter</dt><dd>The network from the One-Line, or a small one typed here. The base MVA and the kind of system have starting values.</dd></div>
+          <div><dt>What you get</dt><dd>Voltage at each bus, and power, current and voltage drop in each branch, worst first, with a picture of the network.</dd></div>
           <div><dt>What it means</dt><dd>Look for buses below 0.95 or above 1.05 per unit and for branches above their rating. A bus shown as de-energized has no closed path to a source.</dd></div>
         </dl>
         <p><a href="loadFlow.html">Open Load Flow</a></p>
@@ -792,8 +792,8 @@
       <details class="page-help page-help--index">
         <summary>Quasi-Dynamic Load Flow</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The One-Line as the base case, and a load profile: a built-in one or your own as CSV.</dd></div>
-          <div><dt>What you get</dt><dd>The highest and lowest voltage at each bus through the period, the peak and the lightest hour, and the energy lost.</dd></div>
+          <div><dt>What to enter</dt><dd>The network from the One-Line, or a small one typed here, and a load profile. Pick a built-in one or paste your own as CSV.</dd></div>
+          <div><dt>What you get</dt><dd>The lowest and highest voltage through the period against the limits, a map of the year by hour, and the energy lost.</dd></div>
           <div><dt>What it means</dt><dd>Low voltage shows at the peak and high voltage at the lightest load, often with solar. All loads move together, so one unusual feeder is not seen.</dd></div>
         </dl>
         <p><a href="quasidynamic.html">Open Quasi-Dynamic Load Flow</a></p>
@@ -810,27 +810,27 @@
       <details class="page-help page-help--index">
         <summary>Probabilistic Load Flow</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The One-Line as the base case, how load and generation vary, and the number of scenarios.</dd></div>
-          <div><dt>What you get</dt><dd>The chance that a bus leaves 0.95 to 1.05 per unit, with the spread of voltages and losses.</dd></div>
-          <div><dt>What it means</dt><dd>Read it as risk: 5 percent is about one hour in twenty at the conditions you described. Run more scenarios if the answer moves when you change the seed.</dd></div>
+          <div><dt>What to enter</dt><dd>The network from the One-Line, or a small one typed here, how much load and generation vary, and the number of runs.</dd></div>
+          <div><dt>What you get</dt><dd>How many of the runs have a bus outside 0.95 to 1.05 per unit, with the spread of the voltages.</dd></div>
+          <div><dt>What it means</dt><dd>Read it as risk: 5 percent is about one hour in twenty at the conditions you described. Do more runs if the answer moves when you change the seed.</dd></div>
         </dl>
         <p><a href="probabilisticloadflow.html">Open Probabilistic Load Flow</a></p>
       </details>
       <details class="page-help page-help--index">
         <summary>Voltage Stability</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Buses with load, generation and shunts, branches with impedance, and how far to raise the load.</dd></div>
-          <div><dt>What you get</dt><dd>Bus voltage against load up to the last point that solves, and voltage against reactive power at one bus.</dd></div>
-          <div><dt>What it means</dt><dd>The distance between today’s load and the last solved point is the margin. A steep curve near today’s load means that a little more load can pull the voltage down fast.</dd></div>
+          <div><dt>What to enter</dt><dd>Buses with load and generation, and branches with resistance and reactance. In a project they come from the One-Line. Then how far to raise the load and the lowest voltage you accept.</dd></div>
+          <div><dt>What you get</dt><dd>Bus voltage against load with your limit on it, and voltage against reactive power at one bus.</dd></div>
+          <div><dt>What it means</dt><dd>The distance from today’s load to your voltage limit is the room to grow. The last solved point is where the calculation stops, not proof of a voltage collapse.</dd></div>
         </dl>
         <p><a href="voltagestability.html">Open Voltage Stability</a></p>
       </details>
       <details class="page-help page-help--index">
         <summary>Reliability</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Time between failures and time to repair for each One-Line component. Defaults are filled in and can be replaced.</dd></div>
-          <div><dt>What you get</dt><dd>Availability for each load, the single and double failures that cut it off, and the outage hours in a year.</dd></div>
-          <div><dt>What it means</dt><dd>A single failure at the top of the list is where redundancy helps most. The figures are only as good as the failure data, so record its source.</dd></div>
+          <div><dt>What to enter</dt><dd>The hours between failures and the hours to repair of each item on the One-Line, one by one or by type. Or type a short supply here. No values are filled in for you.</dd></div>
+          <div><dt>What you get</dt><dd>How many hours a year each load is without power, and which failures cause most of them.</dd></div>
+          <div><dt>What it means</dt><dd>The longest bar is where a second path or a quicker repair helps most. The figures are only as good as the failure data, so record where it is from.</dd></div>
         </dl>
         <p><a href="reliability.html">Open Reliability</a></p>
       </details>
@@ -846,18 +846,18 @@
       <details class="page-help page-help--index">
         <summary>Transient Stability</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Inertia, mechanical power, the largest power transfer before, during and after the fault, and the clearing time.</dd></div>
-          <div><dt>What you get</dt><dd>Rotor angle against time, and the longest clearing time that stays stable.</dd></div>
-          <div><dt>What it means</dt><dd>The generator stays in step when the first swing turns back. Keep the real clearing time, with breaker time, well below the critical one. The model is one machine on a strong grid.</dd></div>
+          <div><dt>What to enter</dt><dd>Inertia, turbine power, the clearing time, and the most power that reaches the grid before, during and after the fault. If you know the reactances instead, enter those and the three limits follow.</dd></div>
+          <div><dt>What you get</dt><dd>Power against rotor angle as you type, then the swing in time, the largest angle and the longest clearing time that stays stable.</dd></div>
+          <div><dt>What it means</dt><dd>The generator stays in step when the area where it slows down can cover the area where it speeds up. Keep the real clearing time, with breaker time, well below the critical one. The model is one machine on a strong grid.</dd></div>
         </dl>
         <p><a href="transientstability.html">Open Transient Stability</a></p>
       </details>
       <details class="page-help page-help--index">
         <summary>N-1 Contingency</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The One-Line as the network, the voltage range you accept and the loading that counts as an overload.</dd></div>
-          <div><dt>What you get</dt><dd>One load flow for each branch taken out, with the voltages and overloads that follow.</dd></div>
-          <div><dt>What it means</dt><dd>A violation shows what the system cannot lose. A case that does not converge is reported as such and needs a closer look: it is not a pass.</dd></div>
+          <div><dt>What to enter</dt><dd>The network from the One-Line, or a small one typed here, the voltage range you accept and the loading that counts as an overload.</dd></div>
+          <div><dt>What you get</dt><dd>One load flow for each branch taken out, as a grid of what happens to each load, worst outage first.</dd></div>
+          <div><dt>What it means</dt><dd>A cell marked as lost, low or overloaded shows what the system can’t do without. An outage that has no solution needs a closer look. It is not a pass.</dd></div>
         </dl>
         <p><a href="contingency.html">Open N-1 Contingency</a></p>
       </details>
