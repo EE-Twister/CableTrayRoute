@@ -240,3 +240,29 @@ body.dark-mode .job-tile img { filter: invert(0.92); }
 .fv-progress { margin: 0 0 1rem; color: var(--color-text); }
 .fv-progress h2 { margin: 0 0 0.4rem; font-size: 1.05rem; }
 .fv-back { margin: 0 0 0.5rem; }
+
+.spool-try {
+  margin: 0 0 1rem;
+}
+
+.spool-try__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  align-items: end;
+}
+
+.spool-try__fields label {
+  display: grid;
+  gap: .25rem;
+}
+
+.spool-split-choice {
+  display: flex;
+  gap: .5rem;
+  align-items: center;
+}
+
+.spool-split-choice input {
+  width: auto;
+}

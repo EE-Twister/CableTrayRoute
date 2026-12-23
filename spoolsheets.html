@@ -91,9 +91,9 @@
       <details id="page-help" class="page-help" open>
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Trays with coordinates in the Raceway Schedule, then the section length, the size of a group and the shipping and handling limits.</dd></div>
+          <div><dt>What to enter</dt><dd>Trays with coordinates in the Raceway Schedule, or one run typed here. Then the section length, the support spacing, the size of a group and the shipping and handling limits.</dd></div>
           <div><dt>What you get</dt><dd>Spools of tray to build in the shop, each with its cuts, hardware, weight and cables.</dd></div>
-          <div><dt>What it means</dt><dd>A spool that is over the shipping length or the handling weight has to be split. The groups come from position only, so check access and field welds yourself.</dd></div>
+          <div><dt>What it means</dt><dd>A spool that is over the shipping length or the handling weight has to be split, and the page can split long runs for you. The groups come from position only, so check access and field welds yourself.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
@@ -113,7 +113,7 @@
         <p><strong>Material quantities per spool:</strong></p>
         <ul>
           <li><strong>Straight sections</strong> - Total run length divided by section length (rounded up).</li>
-          <li><strong>Support brackets</strong> - One per 10 ft span plus one at each end (minimum 2 per segment).</li>
+          <li><strong>Support brackets</strong> - One at each support spacing plus one at the end (minimum 2 per segment). The spacing starts at 10 ft.</li>
           <li><strong>Estimated weight</strong> - Tray self-weight based on width. Does not include cable weight.</li>
           <li><strong>Cable assignments</strong> - Cables whose <em>Route Preference</em> matches a tray in the spool.</li>
         </ul>
@@ -138,6 +138,17 @@
 
       <section id="spool-deliverable-handoff" class="workflow-next-action" aria-label="Spool sheet workflow status"></section>
 
+      <section id="spool-try" class="spool-try" aria-labelledby="spool-try-heading" hidden>
+        <h2 id="spool-try-heading">Try it without a project</h2>
+        <p class="field-hint">Type one straight run, or show a small example. Nothing here is saved.</p>
+        <div class="spool-try__fields">
+          <label for="tryLengthFt">Run length (ft)<input type="number" id="tryLengthFt" min="0" step="any" value=""></label>
+          <label for="tryWidthIn">Inside width of the tray (in)<input type="number" id="tryWidthIn" min="0" step="any" value=""></label>
+          <button type="button" class="btn primary-btn" id="trySpoolRun">Show this run</button>
+          <button type="button" class="btn secondary-btn" id="trySpoolExample">Show an example</button>
+        </div>
+      </section>
+
       <section class="spool-planner" aria-labelledby="spool-planner-heading">
         <aside class="spool-config-panel" aria-labelledby="spool-planner-heading">
           <div class="spool-section-heading">
@@ -153,10 +164,10 @@
                 <span>Standard section length</span>
                 <strong id="sectionLengthValue">12 ft</strong>
               </label>
-              <input type="number" id="sectionLength" min="1" max="24" step="1"
+              <input type="number" id="sectionLength" min="1" max="24" step="any"
                      value="12" aria-describedby="sectionLenHint">
               <p id="sectionLenHint" class="field-hint">
-                Drives the straight-section count and selected-spool cut bar.
+                Sets the number of straight sections and the cuts of each spool.
               </p>
             </div>
 
@@ -212,6 +223,18 @@
                        value="1" aria-describedby="splicePlatePairsPerJointHint">
                 <p id="splicePlatePairsPerJointHint" class="field-hint">
                   Applied to section joints created by straight tray cuts.
+                </p>
+              </div>
+
+              <div class="field-row spool-parameter-row">
+                <label for="supportSpacingFt">
+                  <span>Support spacing</span>
+                  <strong id="supportSpacingFtValue">10 ft</strong>
+                </label>
+                <input type="number" id="supportSpacingFt" min="1" max="40" step="any"
+                       value="10" aria-describedby="supportSpacingFtHint">
+                <p id="supportSpacingFtHint" class="field-hint">
+                  Sets how many brackets each spool gets. The <a href="trayhardwarebom.html">Tray Hardware BOM</a> uses its own support span, so type the same number here to get the same brackets.
                 </p>
               </div>
 
@@ -285,6 +308,10 @@
                 <p id="maxShippingLengthFtHint" class="field-hint">
                   Flags spools that may be too long to transport.
                 </p>
+                <label class="spool-split-choice" for="splitLongRuns">
+                  <input type="checkbox" id="splitLongRuns">
+                  <span>Split longer runs at this length</span>
+                </label>
               </div>
 
               <div class="field-row spool-parameter-row">
@@ -292,7 +319,7 @@
                   <span>Handling weight target</span>
                   <strong id="maxHandlingWeightLbValue">250 lb</strong>
                 </label>
-                <input type="number" id="maxHandlingWeightLb" min="1" max="5000" step="25"
+                <input type="number" id="maxHandlingWeightLb" min="1" max="5000" step="1"
                        value="250" aria-describedby="maxHandlingWeightLbHint">
                 <p id="maxHandlingWeightLbHint" class="field-hint">
                   Flags assemblies that may need smaller spool breaks.
@@ -350,6 +377,7 @@
             <div id="spoolImpact" class="spool-impact-panel" aria-live="polite"></div>
           </div>
 
+          <div id="spoolAnswer"></div>
           <div id="spoolKpis" class="spool-kpi-grid" aria-label="Spool preview metrics"></div>
           <div id="spoolConstraintSummary" class="spool-constraint-summary" aria-live="polite"></div>
 
@@ -388,6 +416,7 @@
             <button type="button" id="generateProcurementBtn">Generate Procurement Schedule</button>
             <button type="button" id="exportProcurementBtn" disabled>Export (XLSX)</button>
           </div>
+          <div id="spoolRouteAge" hidden></div>
           <div id="procurementResults" role="region" aria-live="polite"
                aria-label="Procurement schedule results"></div>
         </section>

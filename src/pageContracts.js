@@ -528,9 +528,10 @@ export const PAGE_CONTRACTS_BY_HREF = {
   }),
   'spoolsheets.html': contract({
     workflowStep: 'deliverables',
-    standaloneInputs: ['Manual route geometry, spool grouping choices, and imported route data.'],
+    standaloneInputs: ['One typed tray run or the built-in example, with the grouping choices. Neither is saved.'],
     projectInputs: [trays, cables, conduits, ductbanks, studies, latestRouteResults, reportSnapshots, lifecyclePackages, designBasis],
     outputs: [
+      output('settings.spoolSheetSettings', 'setting', 'Section length, support spacing, group sizes, limits and allowances.', []),
       exportOnly('Spool sheets and geometry handoff packages.', ['projectreport.html'])
     ],
     readiness: ready('Ready when route geometry or saved route results are available for spool grouping.', ['No route geometry, no tray path coordinates, or no route results.']),

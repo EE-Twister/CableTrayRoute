@@ -156,9 +156,9 @@ export const PAGE_HELP = Object.freeze({
     means: 'Look first at which studies it is based on: one that is left out or not run gives no advice. A finding that you accept or dismiss comes back when it gets worse.'
   },
   'spoolsheets.html': {
-    enter: 'Trays with coordinates in the Raceway Schedule, then the section length, the size of a group and the shipping and handling limits.',
+    enter: 'Trays with coordinates in the Raceway Schedule, or one run typed here. Then the section length, the support spacing, the size of a group and the shipping and handling limits.',
     get: 'Spools of tray to build in the shop, each with its cuts, hardware, weight and cables.',
-    means: 'A spool that is over the shipping length or the handling weight has to be split. The groups come from position only, so check access and field welds yourself.'
+    means: 'A spool that is over the shipping length or the handling weight has to be split, and the page can split long runs for you. The groups come from position only, so check access and field welds yourself.'
   },
   'windload.html': {
     enter: 'Basic wind speed from the ASCE 7 Hazard Tool, the exposure category, the height, the tray width, its covers and the support span.',

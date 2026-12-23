@@ -1000,7 +1000,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - Workflow step: deliverables
 
 **Standalone Inputs**
-- Manual route geometry, spool grouping choices, and imported route data.
+- One typed tray run or the built-in example, with the grouping choices. Neither is saved.
 
 **Project Inputs**
 - `traySchedule` (schedule, required): Tray IDs, dimensions, fill limits, material, and route geometry.
@@ -1015,6 +1015,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
+- `settings.spoolSheetSettings` (setting): Section length, support spacing, group sizes, limits and allowances.
 - `export-only` (export): Spool sheets and geometry handoff packages. Consumers: `projectreport.html`.
 
 **Readiness**

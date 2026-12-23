@@ -453,4 +453,50 @@ await runPageCases(import.meta.url, {
     assert.ok(document.querySelector('[data-save-field-record]'));
     assert.deepEqual(page.problems, []);
   },
+
+  async 'spool sheets'() {
+    const page = await openOnSample({ html: 'spoolsheets.html', scripts: ['src/spoolsheets.js'], change: store => {
+      store.setItem('latestRouteResults', { batchResults: [{ cable: 'CBL-MCC-PMP-101', total_length: 120 }] });
+    } });
+    const { byId, store } = page;
+    await page.wait(200);
+    // A 160 ft run against a 40 ft shipping length.
+    assert.match(text(byId('spoolAnswer')), /over the shipping length.*Longest spool 220 ft/);
+    const listed = byId('spoolConstraintSummary').querySelectorAll('.is-warning').length;
+    assert.match(text(byId('spoolConstraintSummary')), new RegExp(`^${listed} constraint warnings`));
+    assert.ok(listed > 5);
+    assert.equal(store.getItem('spoolSheetSettings', null), null, 'opening the page stores nothing');
+    const brackets = () => /(\d+) ?brackets/i.exec(text(byId('spoolKpis')))?.[1] ?? /Brackets ?(\d+)/.exec(text(byId('spoolKpis')))[1];
+    const before = brackets();
+    [...byId('spoolAnswer').querySelectorAll('button')].find(button => /Split at 40 ft/.test(text(button))).click();
+    await page.wait(200);
+    assert.doesNotMatch(text(byId('spoolAnswer')), /Split at 40 ft/);
+    assert.match(text(byId('spoolAnswer')), /Longest spool ?(3[0-9]|40)/);
+    assert.equal(brackets(), before, 'the pieces hold the brackets of their run');
+    assert.equal(store.getItem('spoolSheetSettings', {}).splitLongRuns, true);
+    byId('generateProcurementBtn').click();
+    assert.match(text(byId('procurementResults')), /Lengths come from the saved routes.*CBL-MCC-PMP-101.*120 ft/);
+    assert.match(text(byId('spoolRouteAge')), /routes/i);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'spool sheets alone'() {
+    const page = await openAlone({ html: 'spoolsheets.html', scripts: ['src/spoolsheets.js'] });
+    const { byId, store } = page;
+    await page.wait(200);
+    assert.equal(byId('spool-try').hidden, false);
+    byId('trySpoolRun').click();
+    assert.match(text(byId('spool-try')), /Type the length of the run in feet/);
+    byId('tryLengthFt').value = '30';
+    byId('tryWidthIn').value = '12';
+    byId('trySpoolRun').click();
+    await page.wait(200);
+    assert.match(text(byId('spoolAnswer')), /1 spool holds 30 ft of tray, and it is within/);
+    byId('sectionLength').value = '10';
+    byId('sectionLength').dispatchEvent(new Event('change', { bubbles: true }));
+    await page.wait(200);
+    assert.equal(store.getItem('spoolSheetSettings', null), null);
+    assert.equal(store.getTrays().length, 0);
+    assert.deepEqual(page.problems, []);
+  },
 });
