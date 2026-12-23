@@ -152,7 +152,7 @@ Acceptance checks evaluate **corrected** values and retain raw values in output 
 - For `coupon` tests the reading stays as it is: it is taken right after the coupon is disconnected, so it holds no IR drop. This reading is the base from which the decay is measured (49 CFR 192, Appendix D, section III)
 - For `coupon` tests without an entered polarization shift, the shift is the decay `|ΔV_coupon|`
 
-When required metadata is missing (unknown context/location, no compensation value for the ON method, or compensation explicitly set to `none`), the study reports validation warnings so acceptance decisions can be reviewed with caution. In addition, `on-potential` requires `ΔV_IR > 0` and `coupon` requires `ΔV_coupon > 0` at validation time so default/zero correction values cannot be treated as corrected evidence.
+When required metadata is missing (unknown context/location, no compensation value for the ON method, or compensation explicitly set to `none`), the study reports validation warnings so acceptance decisions can be reviewed with caution. In addition, a potential measured with `on-potential` requires `ΔV_IR > 0` at validation time, so a zero correction cannot be treated as corrected evidence.
 
 ### 10) Design-stage interference screening
 
@@ -282,6 +282,10 @@ These tolerances are validated using deterministic fixtures under `tests/cp/fixt
 - Corrected instant-off potential passes when `≤ -850 mV (CSE)`.
 - Corrected polarization shift passes when `≥ 100 mV`.
 - Test-point coverage passes only when `passingTestPointCount === testPointCount`.
+- For steel, cast iron and ductile iron one of the two potential criteria is enough, together with full test-point coverage. 49 CFR 192.463(a) asks for "one or more of the applicable criteria" of Appendix D, and NACE SP0169-2007, 6.2.2.1, says the same.
+- For copper only the 100 mV polarization counts (Appendix D, section I.C). For stainless steel and other metals both are asked for, to be on the safe side.
+- A criterion without its reading is **Not evaluated**. The −850 mV criterion needs an instant-off reading, a coupon reading or an on-potential with its IR drop. The 100 mV criterion needs the measured shift or, for a coupon, its decay.
+- When no criterion is met and a reading is missing, the evidence is **Incomplete**. It is never a pass.
 
 ### Compliance matrix transition expectations
 
