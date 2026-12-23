@@ -8,7 +8,7 @@ import {
 import {
   assessStudyResult,
   captureStudyRunContext,
-  fingerprintStudyValue,
+  dependencySnapshot,
   getStudyDefinition,
   getStudyDependencies,
   normalizeStudySourceSnapshot,
@@ -141,17 +141,10 @@ function getCanonicalDependencyProvenance(project, studyKey) {
   const dependencies = Array.isArray(provenance?.dependencies) ? provenance.dependencies : [];
   return Object.fromEntries(dependencies
     .filter(entry => entry?.studyKey)
-    .map(entry => [entry.studyKey, {
-      // Recompute against the canonical project's current saved payload. A
-      // server assessment must detect a changed valid upstream result rather
-      // than copying the dependent run's historical hashes.
-      resultHash: Object.prototype.hasOwnProperty.call(studies, entry.studyKey)
-        ? fingerprintStudyValue(studies[entry.studyKey])
-        : null,
-      provenanceHash: Object.prototype.hasOwnProperty.call(allProvenance, entry.studyKey)
-        ? fingerprintStudyValue(allProvenance[entry.studyKey])
-        : null,
-    }]));
+    // Recompute against the canonical project's current saved payload. A
+    // server assessment must detect a changed valid upstream result rather
+    // than copying the dependent run's historical hashes.
+    .map(entry => [entry.studyKey, dependencySnapshot(studies[entry.studyKey], allProvenance[entry.studyKey])]));
 }
 
 /**

@@ -67,6 +67,7 @@ import {
   assessStudyRun,
   buildStudyProvenance,
   captureStudyRunContext as captureLifecycleRunContext,
+  dependencySnapshot,
   fingerprintStudyValue,
   isFailedRunOverSavedResult,
   listRunDifferences,
@@ -215,12 +216,8 @@ function getScenarioStudyLifecycleContext(scenario, snapshot) {
     const dependencyKeys = Array.isArray(savedDependencies)
       ? savedDependencies.map(entry => entry.studyKey).filter(Boolean)
       : getStudyDependencies(studyKey).filter(dependency => Object.prototype.hasOwnProperty.call(studies, dependency));
-    return Object.fromEntries([...new Set(dependencyKeys)].map(dependency => [dependency, {
-      resultHash: Object.prototype.hasOwnProperty.call(studies, dependency)
-        ? fingerprintStudyValue(studies[dependency]) : null,
-      provenanceHash: studyProvenance?.[dependency]
-        ? fingerprintStudyValue(studyProvenance[dependency]) : null,
-    }]));
+    return Object.fromEntries([...new Set(dependencyKeys)]
+      .map(dependency => [dependency, dependencySnapshot(studies[dependency], studyProvenance?.[dependency])]));
   };
   const visit = studyKey => {
     if (assessments[studyKey] || visiting.has(studyKey)) return assessments[studyKey] || null;
@@ -1298,14 +1295,7 @@ export function getStudyDependencySnapshots(studyKey, studies = getStudies(), pr
   const keys = Array.isArray(dependencyKeys) ? dependencyKeys : getStudyDependencies(studyKey);
   return Object.fromEntries(keys
     .filter(dependency => Object.prototype.hasOwnProperty.call(studies || {}, dependency))
-    .map(dependency => [dependency, {
-    resultHash: Object.prototype.hasOwnProperty.call(studies || {}, dependency)
-      ? fingerprintStudyValue(studies[dependency])
-      : null,
-    provenanceHash: provenance?.[dependency]
-      ? fingerprintStudyValue(provenance[dependency])
-      : null,
-    }]));
+    .map(dependency => [dependency, dependencySnapshot(studies[dependency], provenance?.[dependency])]));
 }
 
 function getStudySettingsSnapshot(studyKey) {

@@ -176,6 +176,24 @@ export function fingerprintStudyValue(value) {
   return fnv1a(JSON.stringify(stableValue(value)));
 }
 
+/** What a saved result says about its run and not about the answer: another run on the same inputs differs only here. */
+const RUN_NOTES = new Set([
+  '_meta', '_runMetadata', 'runAt', 'calculatedAt', 'generatedAt', 'capturedAt', 'updatedAt', 'timestamp', 'studyDate',
+]);
+
+/**
+ * How one study notes the result of another that it uses. `valueHash` leaves the date and the run history out, so that
+ * running that study again with the same answer does not put this one out of date.
+ * @param {any} result undefined when there is none
+ * @param {any} provenance
+ */
+export const dependencySnapshot = (result, provenance) => ({
+  resultHash: result === undefined ? null : fingerprintStudyValue(result),
+  provenanceHash: provenance ? fingerprintStudyValue(provenance) : null,
+  valueHash: result === undefined ? null
+    : fnv1a(JSON.stringify(stableValue(result), (key, value) => (RUN_NOTES.has(key) ? undefined : value))),
+});
+
 export function normalizeStudySourceSnapshot(value) {
   if (Array.isArray(value)) return value.map(normalizeStudySourceSnapshot);
   if (!isObject(value)) return value;
@@ -239,6 +257,7 @@ function normalizeDependencies(dependencies = {}) {
       studyKey: entry?.studyKey,
       resultHash: entry?.resultHash || null,
       provenanceHash: entry?.provenanceHash || null,
+      ...(entry?.valueHash ? { valueHash: entry.valueHash } : {}),
       status: entry?.status || null,
     })).filter(entry => entry.studyKey);
   }
@@ -246,9 +265,14 @@ function normalizeDependencies(dependencies = {}) {
     studyKey,
     resultHash: dependencies[studyKey]?.resultHash || null,
     provenanceHash: dependencies[studyKey]?.provenanceHash || null,
+    ...(dependencies[studyKey]?.valueHash ? { valueHash: dependencies[studyKey].valueHash } : {}),
     status: dependencies[studyKey]?.status || null,
   }));
 }
+
+/** Leaves valueHash out, which records saved earlier don't have. @param {any[]} dependencies */
+export const fingerprintDependencies = dependencies => fingerprintStudyValue(dependencies
+  .map(({ studyKey, resultHash, provenanceHash, status }) => ({ studyKey, resultHash, provenanceHash, status })));
 
 export function captureStudyRunContext(studyKey, options = {}) {
   const definition = getStudyDefinition(studyKey);
@@ -286,7 +310,7 @@ export function captureStudyRunContext(studyKey, options = {}) {
     inputSourcesSnapshot: options.inputSources === undefined ? null : cloneJsonValue(options.inputSources),
     settingsSnapshot: options.settings === undefined ? null : cloneJsonValue(options.settings),
     settingsFingerprint: options.settings === undefined ? null : fingerprintStudyValue(options.settings),
-    dependencyFingerprint: fingerprintStudyValue(dependencies),
+    dependencyFingerprint: fingerprintDependencies(dependencies),
     dependencies,
     calculationRevision,
     modelRevision,

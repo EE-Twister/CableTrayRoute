@@ -29,11 +29,16 @@ function listNames(names, limit = 3) {
   return shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}` : shown.join('');
 }
 
+const shownNumber = (/** @type {number} */ value) => String(Number(value.toPrecision(7)));
+
+/** The fields that hold a record's own name. On another record, such as a cable, a conduit's name says where it lies. @type {Record<string, string[]>} */
+const OWN_NAME = { trays: ['tray_id'], conduits: ['conduit_id'] };
+
 /** @param {FieldValue} value */
 function shownValue(value) {
   if (typeof value === 'boolean') return value ? 'yes' : 'no';
-  if (typeof value === 'number') return String(Number(value.toPrecision(7)));
-  const words = (Array.isArray(value) ? value.map(item => (typeof item === 'object' ? '…' : String(item))).join(', ') : String(value)).trim();
+  if (typeof value === 'number') return shownNumber(value);
+  const words = (Array.isArray(value) ? value.map(item => (item !== null && typeof item === 'object' ? '…' : typeof item === 'number' ? shownNumber(item) : String(item))).join(', ') : String(value)).trim();
   return words.length > 60 ? `${words.slice(0, 57)}...` : words;
 }
 
@@ -84,7 +89,7 @@ function nameChange(change) {
   if (isLinkField(field)) return named(`${capital(name)} is linked to another schedule row.`, 'link');
   if (field.endsWith('manual_length')) return named(`${capital(name)} length is ${after ? 'typed now, not taken from the drawing' : 'taken from the drawing now, not typed'}.`, 'length');
   if (field === 'line_on_drawing') return named(`${capital(name)} ${after ? 'has a drawn line now' : 'has no drawn line now'}, which decides how its length is read.`, 'drawn line');
-  if (['tag', 'ref', 'name', 'cable.tag', 'tray_id', 'conduit_id'].includes(field) && before !== null && after !== null) {
+  if (['tag', 'ref', 'name', 'cable.tag', ...(OWN_NAME[change.part] || [])].includes(field) && before !== null && after !== null) {
     return named(`${shownValue(before)} is now called ${shownValue(after)}.`, 'name');
   }
   return named(valueSentence(`${capital(name)} ${label}`, before, after, unit), label, unit);
@@ -202,8 +207,11 @@ export function namedSettingChanges(studyKey, saved, current) {
  */
 export function changedDependencies(saved, current) {
   if (!Array.isArray(saved) || !Array.isArray(current) || saved.some(entry => !entry?.studyKey || !entry.resultHash)) return null;
-  const now = new Map(current.map(entry => [entry?.studyKey, entry?.resultHash]));
-  return saved.filter(entry => now.get(entry.studyKey) !== entry.resultHash).map(entry => ({ studyKey: entry.studyKey, gone: !now.get(entry.studyKey) }));
+  const now = new Map(current.map(entry => [entry?.studyKey, entry]));
+  return saved.filter(entry => {
+    const other = now.get(entry.studyKey);
+    return entry.valueHash && other?.valueHash ? entry.valueHash !== other.valueHash : entry.resultHash !== other?.resultHash;
+  }).map(entry => ({ studyKey: entry.studyKey, gone: !now.get(entry.studyKey)?.resultHash }));
 }
 
 /**
