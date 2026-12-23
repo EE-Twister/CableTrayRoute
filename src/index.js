@@ -112,6 +112,24 @@ function renderHomeState() {
   body.dataset.homeState = state;
   const saveButton = document.getElementById("home-save-project-btn");
   if (saveButton) saveButton.hidden = !canSave;
+  showProjectState(state === "active");
+}
+
+let projectStateModulePromise = null;
+
+// The step strip and the headline numbers need the studies and the design rules, so they load only for a project.
+function showProjectState(active) {
+  const section = document.getElementById("home-project-state");
+  if (!section) return;
+  section.hidden = !active;
+  if (!active || projectStateModulePromise) return;
+  projectStateModulePromise = import("./homeProjectState.js")
+    .then(module => module.showHomeProjectState())
+    .catch(err => {
+      projectStateModulePromise = null;
+      section.hidden = true;
+      console.error("Home project state could not load", err);
+    });
 }
 
 function initHomeState() {

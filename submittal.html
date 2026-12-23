@@ -33,7 +33,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -53,8 +53,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -95,6 +95,16 @@
         <h1>Submittal Package</h1>
         <p class="page-subtitle">Build a printable package of equipment, cable and raceway schedules for issue.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Project name, number, client, engineer, date and code edition, and the sections to include.</dd></div>
+          <div><dt>What you get</dt><dd>A package of schedules, study answers and tray fill with a cover, a compliance statement and a signature block, to print or export. Above it, a list of what is blank or fails.</dd></div>
+          <div><dt>What it means</dt><dd>Send it when the list above it is clear. Study results that are out of date are withheld, and a subject nobody checked says so.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>About Submittals</summary>
@@ -188,6 +198,7 @@
         <label><input type="checkbox" id="sec-cables" checked> Cable Schedule</label>
         <label><input type="checkbox" id="sec-raceways" checked> Raceway Schedule</label>
         <label><input type="checkbox" id="sec-tray-fill" checked> Tray Fill Summary</label>
+        <label><input type="checkbox" id="sec-study-cases" checked> Study Results by Case</label>
         <label><input type="checkbox" id="sec-artifact-register" checked> Deliverable Register</label>
         <label><input type="checkbox" id="sec-field-execution" checked> Field Execution Register</label>
         <label><input type="checkbox" id="sec-compliance" checked> Code Compliance Statement</label>
@@ -196,12 +207,15 @@
 
       <!-- Actions -->
       <div id="controls" class="controls-row">
-        <button id="preview-btn" type="button">Preview Submittal</button>
-        <button id="save-package-record-btn" type="button">Save Package Record</button>
-        <button id="print-btn" type="button">Print / Save as PDF</button>
-        <button id="export-xlsx-btn" type="button">Export XLSX</button>
+        <button class="btn primary-btn" id="preview-btn" type="button">Preview Submittal</button>
+        <button class="btn" id="save-package-record-btn" type="button">Save Package Record</button>
+        <button class="btn" id="print-btn" type="button">Print / Save as PDF</button>
+        <button class="btn" id="export-xlsx-btn" type="button">Export XLSX</button>
         <span id="sub-package-save-status" role="status" aria-live="polite"></span>
       </div>
+
+      <!-- Is it ready to send? On the page only, never printed. -->
+      <div id="submittal-readiness" class="no-print" role="region" aria-live="polite" aria-label="Is the package ready to send"></div>
 
       <!-- Preview area -->
       <div id="submittal-preview" role="region" aria-live="polite" aria-label="Submittal preview">

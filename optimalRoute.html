@@ -27,7 +27,7 @@
     <script type="module" src="dirtyTracker.js"></script>
     <script type="module" src="tableUtils.mjs"></script>
     <script type="module" src="e2e-helpers.js"></script>
-    <script type="module" src="app.mjs?v=optimal-route-one-engine-46"></script>
+    <script type="module" src="app.mjs?v=optimal-route-one-engine-47"></script>
     <script type="module" src="./dist/optimalRoute.js"></script>
 </head>
 <body class="optimal-route-page" data-page-visual="routing" data-report-title="Optimal Route">
@@ -47,7 +47,7 @@
         <!-- Populated dynamically by navigation.js -->
       </div>
       <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-        <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+        <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       </button>
     </nav>
 
@@ -67,8 +67,8 @@
           <option value="metric">Metric</option>
         </select>
       </label>
-      <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-        <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+        <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
         <span>Site Help</span>
       </button>
       <button id="new-project-btn" title="Start a new project">
@@ -124,7 +124,7 @@
                     </span>
                  </label>
                  <div class="range-field">
-                    <input type="range" id="fill-limit" min="20" max="80" value="40" step="5">
+                    <input type="range" id="fill-limit" min="20" max="80" value="40" step="1">
                     <span id="fill-limit-value">40%</span>
                  </div>
 
@@ -286,6 +286,16 @@
                 <p>Validate routing inputs, calculate cable paths, and review why each route was selected.</p>
                 <button id="route-mode-toggle" class="btn route-mode-toggle" type="button" hidden>Edit setup</button>
             </header>
+            <!-- page-help -->
+            <details id="page-help" class="page-help">
+              <summary>How to use this page</summary>
+              <dl class="page-help__lines">
+                <div><dt>What to enter</dt><dd>Trays, conduits and ductbanks with coordinates, and cables with a start and an end point. All of them can come from the project.</dd></div>
+                <div><dt>What you get</dt><dd>The path of each cable, its length, the raceways it uses and how full they become, in a table and in 3D.</dd></div>
+                <div><dt>What it means</dt><dd>Failed means that no raceway with room and the right cable group reaches the end. A field length is the part outside any raceway: add a raceway if it is long.</dd></div>
+              </dl>
+            </details>
+            <!-- /page-help -->
             <details class="method-panel">
                 <summary>Method &amp; Assumptions</summary>
                 <p>Each cable, largest first, takes the path with the lowest cost C = &Sigma; w_i (Dijkstra), given the room left by the cables before it.</p>
@@ -345,7 +355,8 @@
           <span>Source Data</span>
           <small>Raceway network, cable list, imports, and manual overrides</small>
         </summary>
-        <p id="route-units-note" class="field-hint" hidden>Enter distances here in feet and sizes in inches. Routing results show distances in metres.</p>
+        <p id="route-units-note" class="field-hint" data-units-used="distances in the routing results" hidden>Enter distances here in feet and sizes in inches. Routing results show distances in metres.</p>
+        <p id="route-edit-scope" class="field-hint"></p>
         <div class="table-controls route-cad-controls">
             <div class="table-import-export">
                 <button id="import-cad-btn">Import CAD</button>
@@ -609,6 +620,7 @@
 
                 <details id="updated-utilization-details">
                     <summary>Updated Raceway Utilization</summary>
+                    <p class="field-hint">Before and After show the routing capacity used: the filled cross-section as a share of the fill limit set above. At 100% no more cables are sent here. It is not the NEC 392.22 allowance that Tray Fill shows.</p>
                     <div id="updated-utilization-container"></div>
                 </details>
 
@@ -618,6 +630,10 @@
                 </details>
 
                 <div class="route-action-groups" aria-label="Post-route actions">
+                    <div class="route-action-group">
+                        <h3>Use the Results</h3>
+                        <button id="send-routed-lengths-btn">Send Lengths to Cable Schedule</button>
+                    </div>
                     <div class="route-action-group">
                         <h3>Export</h3>
                         <button id="export-csv-btn">Download Route Data (XLSX)</button>

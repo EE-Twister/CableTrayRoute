@@ -53,7 +53,7 @@ export function renderConnections({
   dataStateOverlayMode,
   formatOverlayMetric,
   getStudyProvenance,
-  resolveConnectionLabelPosition
+  resolveConnectionLabelPosition, dropLimitPct = 3
 }) {
   const inboundCounts = countInboundConnections(components);
   const junctions = new Map();
@@ -94,7 +94,7 @@ export function renderConnections({
       if (filtered) polyline.classList.add('diagram-filter-dimmed');
       polyline.dataset.comp = source.id;
       polyline.dataset.index = index;
-      const voltageDropLimit = parseFloat(target.maxVoltageDrop) || 3;
+      const voltageDropLimit = parseFloat(target.maxVoltageDrop) || dropLimitPct;
       if (cable?.sizing_warning) polyline.classList.add('sizing-violation');
       if (parseFloat(cable?.voltage_drop_pct) > voltageDropLimit) polyline.classList.add('voltage-exceed');
       polyline.addEventListener('click', event => {
@@ -196,8 +196,8 @@ export function renderConnections({
             : null;
         if (overlays.length && provenanceKey) {
           const provenance = getStudyProvenance(provenanceKey);
-          if (provenance.status === 'stale') overlays.push('[stale]');
-          if (provenance.status === 'unknown') overlays.push('[freshness unknown]');
+          if (provenance.status === 'stale') overlays.push('[out of date]');
+          if (provenance.status === 'unknown') overlays.push('[not confirmed]');
         }
         if (overlays.length) labelText += ` ${overlays.join(' / ')}`;
       }

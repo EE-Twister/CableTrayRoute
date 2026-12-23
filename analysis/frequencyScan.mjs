@@ -16,8 +16,10 @@
  *   IEC 61000-3-6 — Harmonic Emission Assessment in HV/MV/LV power systems
  */
 
+import { DRIVE_ORDERS, judgeResonance } from './resonanceRisk.mjs';
+
 /** Dominant harmonic orders produced by 6-pulse and 12-pulse non-linear loads (IEEE 519-2022). */
-export const DOMINANT_HARMONICS = [5, 7, 11, 13, 17, 19, 23, 25];
+export const DOMINANT_HARMONICS = DRIVE_ORDERS;
 
 /** Step size for the harmonic sweep (0.5 = half harmonic steps). */
 export const SCAN_STEP = 0.5;
@@ -150,6 +152,7 @@ export function runFrequencyScan(inputs) {
     cables = [],
     filters = [],
     harmonicRange = { min: 1, max: SCAN_MAX_DEFAULT },
+    harmonicOrders = DOMINANT_HARMONICS,
   } = inputs;
 
   const hMin = Math.max(1, harmonicRange.min ?? 1);
@@ -203,14 +206,14 @@ export function runFrequencyScan(inputs) {
   // The 0.5-order grid can miss a sharp resonance by up to 0.25 orders, which
   // matters when deciding whether it sits on a characteristic harmonic. Refine
   // each extremum on the true impedance curve at 0.01-order resolution.
-  const resonances = identifyResonances(points).map(res => {
+  const resonances = identifyResonances(points, harmonicOrders).map(res => {
     const wantPeak = res.type === 'parallel';
     let best = toPoint(res.h);
     for (let hh = Math.max(hMin, res.h - 0.5); hh <= Math.min(hMax, res.h + 0.5) + 1e-9; hh += 0.01) {
       const cand = toPoint(hh);
       if (wantPeak ? cand.zMagOhm > best.zMagOhm : cand.zMagOhm < best.zMagOhm) best = cand;
     }
-    const risk = wantPeak ? classifyParallelResonanceRisk(best.h) : 'info';
+    const risk = wantPeak ? judgeResonance(best.h, harmonicOrders).risk : 'info';
     return {
       ...res,
       h: best.h,
@@ -233,9 +236,10 @@ export function runFrequencyScan(inputs) {
  * Uses local extrema detection on the impedance magnitude curve.
  *
  * @param {Array<{h, zMagOhm}>} points
+ * @param {readonly number[]} [orders] harmonic orders that the loads make
  * @returns {Array<{h, freqHz, zMagOhm, type, risk, description}>}
  */
-export function identifyResonances(points) {
+export function identifyResonances(points, orders = DOMINANT_HARMONICS) {
   const resonances = [];
   if (points.length < 3) return resonances;
 
@@ -250,7 +254,7 @@ export function identifyResonances(points) {
     if (!isPeak && !isTrough) continue;
 
     const { h, freqHz, zMagOhm } = points[i];
-    const risk = isPeak ? classifyParallelResonanceRisk(h) : 'info';
+    const risk = isPeak ? judgeResonance(h, orders).risk : 'info';
 
     resonances.push({
       h,
@@ -265,13 +269,6 @@ export function identifyResonances(points) {
   }
 
   return resonances;
-}
-
-function classifyParallelResonanceRisk(h) {
-  const dist = Math.min(...DOMINANT_HARMONICS.map(dh => Math.abs(dh - h)));
-  if (dist <= 0.5) return 'danger';
-  if (dist <= 1.0) return 'caution';
-  return 'low';
 }
 
 function buildWarnings({ capacitorBanks = [], filters = [], scMva, xrRatio = 10 }) {

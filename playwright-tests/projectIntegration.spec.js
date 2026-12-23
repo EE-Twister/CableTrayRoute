@@ -166,7 +166,7 @@ test.describe('shared project data integration', () => {
 
     await page.goto(pageUrl('busdust.html'));
     await expect(page.locator('#ambient-c')).toHaveValue('46');
-    await expect(page.getByLabel('Linked source: Maximum ambient')).toBeVisible();
+    await expect(page.locator('#ambient-c ~ .value-source, .unit-field:has(#ambient-c) + .value-source').first()).toContainText('From site data');
 
     await page.goto(pageUrl('submittal.html'));
     await expect(page.locator('#sub-project-name')).toHaveValue('Project Alpha');
@@ -219,10 +219,13 @@ test.describe('shared project data integration', () => {
     await expect(page.locator('#chemistry')).toHaveValue('lead-acid');
     await expect(page.locator('#cells-per-module')).toHaveValue('12');
     await expect(page.locator('#modules-per-rack')).toHaveValue('40');
-    await expect(page.locator('#ambient-c')).toHaveValue('46');
+    // 46 °C, shown in the browser's US units.
+    await expect(page.locator('#ambient-c')).toHaveValue('114.8');
 
     await page.goto(pageUrl('insulationcoordination.html'));
-    await expect(page.getByRole('combobox', { name: 'Insulation coordination project scope' })).toContainText('MCC-101');
+    const place = page.getByLabel('Bus or equipment to protect');
+    await expect(place).toContainText('MCC-101');
+    await place.selectOption({ label: await place.locator('option', { hasText: 'MCC-101' }).first().textContent() });
     await expect(page.locator('#nominal-kv')).toHaveValue('0.48');
     await expect(page.locator('#um-select')).toHaveValue('3.6');
     await expect(page.locator('#altitude-m')).toHaveValue('381');

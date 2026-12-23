@@ -140,7 +140,8 @@ test('reopened DC results escape every imported numeric-display string', async (
   }, payload);
   await page.reload();
   await expect(page.locator('#results')).toContainText(payload);
-  expect((await page.locator('#results').textContent()).split(payload)).toHaveLength(6);
+  // Fault current, arc current, and the two ratings. The distance follows the Units setting, which shows numbers only.
+  expect((await page.locator('#results').textContent()).split(payload)).toHaveLength(5);
   await expect(page.locator('#results img')).toHaveCount(0);
   expect(await page.evaluate(() => window.__importExecuted)).toBeUndefined();
 });

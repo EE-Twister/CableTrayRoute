@@ -63,17 +63,17 @@ test('IEC 60909 exposes physical 2LG values, provenance, escaped CSV, and stale 
   await expect(page.locator('#results-tbody')).toContainText('evaluated');
   await expect(page.locator('.study-global-freshness')).toHaveCount(1);
   await page.locator('[name="freqHz"]').selectOption('60');
-  await expect(page.locator('#study-meta')).toContainText('STALE INPUTS');
+  await expect(page.locator('#study-meta')).toContainText('Out of date');
   await page.locator('[name="freqHz"]').selectOption('50');
   await page.locator('[name="faultDurationS"]').fill('2');
   await page.locator('#run-btn').click();
-  await expect(page.locator('#study-meta')).toContainText('fresh');
+  await expect(page.locator('#study-meta')).toContainText('Up to date');
   await page.reload();
   await page.waitForFunction(() => Boolean(window.dataStore));
   await expect(page.locator('[name="faultDurationS"]')).toHaveValue('2');
   await expect(page.locator('#results-tbody')).toContainText('evaluated');
   await page.evaluate(() => window.dataStore.setOneLine({ activeSheet: 0, sheets: [{ id: 'S', name: 'Main', components: [{ id: 'BUS', subtype: 'Bus', kV: 11 }] }] }));
-  await expect(page.locator('#study-meta')).toContainText('STALE INPUTS');
+  await expect(page.locator('#study-meta')).toContainText('Out of date');
   const csvDownloadPromise = page.waitForEvent('download');
   await page.locator('#download-csv-btn').click();
   const csvDownload = await csvDownloadPromise;
@@ -143,7 +143,7 @@ test('IEC 60909 missing impedance is explicitly incomplete', async ({ page }) =>
   await expect(page.locator('#results-tbody')).toContainText('unknown');
   await expect(page.locator('.study-global-freshness')).toHaveCount(1);
   await expect(page.locator('.study-global-freshness')).toHaveAttribute('data-study-lifecycle-state', 'incomplete');
-  await expect(page.locator('.study-global-freshness')).toContainText('incomplete');
+  await expect(page.locator('.study-global-freshness')).toContainText('Not complete');
 });
 
 test('IEC 60909 restores saved row options, excludes metadata from exports, and preserves saved data on invalid options', async ({ page }) => {

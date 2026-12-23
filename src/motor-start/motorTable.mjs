@@ -1,0 +1,156 @@
+/** The rows of the Motor Starting page: what each motor's fields hold, where each value is from, and how they are read back. */
+import { escapeHtml } from '../htmlSafety.mjs';
+import { enteredPowerFactor } from '../../analysis/loadPower.mjs';
+import { getStarterProfile, normalizeMotorStartInput } from '../../analysis/motorStartCalc.mjs';
+import { defaultValue, missingValue, projectValue, studyValue, typedValue } from '../../analysis/valueRecord.mjs';
+import { showValueSource } from '../components/valueSourceTag.js';
+
+export const STARTERS = [
+  ['dol', 'Direct-on-line'],
+  ['vfd', 'Variable-frequency drive'],
+  ['soft_starter', 'Soft starter'],
+  ['wye_delta', 'Wye-delta'],
+  ['autotransformer', 'Autotransformer'],
+];
+
+/** What the three starter fields mean for each method. A field that a method doesn't use is switched off. */
+const STARTER_FIELDS = {
+  dol: {},
+  vfd: { setting: ['Current limit (× FLA)', 'vfdCurrentLimitPu'], time: ['Ramp (s)', 'rampTimeSec'] },
+  soft_starter: { setting: ['Starting voltage (pu)', 'initialVoltagePu'], limit: ['Current limit (× FLA)', 'softStartCurrentLimitPu'], time: ['Ramp (s)', 'rampTimeSec'] },
+  wye_delta: { time: ['Change to delta (s)', 'wyeDeltaSwitchTimeSec'] },
+  autotransformer: { setting: ['Tap (pu)', 'autotransformerTap'] },
+};
+
+/** The columns: field, heading, unit note, smallest value, step. */
+const NUMBERS = [
+  ['hp', 'Horsepower', 0.1, 0.1], ['volts', 'Voltage', 1, 1], ['pf', 'Power factor', 0.01, 0.01], ['eff', 'Efficiency', 0.01, 0.01],
+  ['inrush', 'Locked rotor current multiple', 0.1, 0.1], ['r', 'Source resistance', 0, 0.001], ['x', 'Source reactance', 0, 0.001], ['inertia', 'Inertia of motor and load', 0, 0.01],
+];
+const known = value => (Number.isFinite(value) && value !== 0 ? value : '');
+
+/** A motor typed on the page. @param {number} index */
+export const typedMotor = index => ({ id: `typed-motor-${index}`, tag: `MTR-${index}`, projectSources: [], typed: true });
+
+/** Each field's value with where it is from. */
+function motorValues(component) {
+  const input = normalizeMotorStartInput(component);
+  const label = (component.projectSources || []).filter(source => source.label !== 'Short Circuit').map(source => source.label).join(' + ');
+  const own = value => projectValue(value, '', label);
+  const hasEfficiency = input.efficiency > 0;
+  const supply = (component.projectSources || []).find(source => source.path?.startsWith('studyResults.'));
+  const ohms = value => (value > 0 ? (supply ? studyValue(value, 'Ω', supply.label) : own(value))
+    : missingValue('Ω', '', '', 'shortCircuit.html'));
+  return {
+    input,
+    records: {
+      hp: input.hp > 0 ? own(input.hp) : missingValue('hp'),
+      volts: input.volts > 0 ? own(input.volts) : missingValue('V'),
+      pf: enteredPowerFactor(component) ? own(input.powerFactor) : defaultValue(0.9, ''),
+      eff: hasEfficiency ? own(input.efficiency) : defaultValue(0.9, ''),
+      inrush: input.inrushMultiple > 0 ? own(input.inrushMultiple) : defaultValue(6, ''),
+      r: ohms(input.theveninR), x: ohms(input.theveninX),
+      inertia: input.inertia > 0 ? own(input.inertia) : missingValue(''),
+    },
+  };
+}
+
+const numberCell = (id, field, name, min, step, value, tag) => `<td><input class="motor-${field}" type="number" min="${min}" step="any" data-step="${step}"${['pf', 'eff'].includes(field) ? ' max="1"' : ''} value="${escapeHtml(value)}" aria-label="${escapeHtml(name)} for ${escapeHtml(tag)}"></td>`;
+
+/** @param {any[]} components */
+export function motorRowsHtml(components) {
+  return components.map(component => {
+    const { input, records } = motorValues(component);
+    const starters = STARTERS.map(([value, label]) => `<option value="${value}"${input.type === value ? ' selected' : ''}>${label}</option>`).join('');
+    const tag = component.typed ? component.tag : input.label;
+    const name = component.typed
+      ? `<input class="motor-tag" type="text" value="${escapeHtml(tag)}" aria-label="Name of the motor"> <button type="button" class="btn motor-remove-btn" aria-label="Remove this motor">Remove</button>`
+      : `<strong>${escapeHtml(tag)}</strong>${component.startedBy ? `<br><small>Fed by ${escapeHtml(component.startedBy)}</small>` : ''}<br>${(component.projectSources || []).map(source => `<span class="project-input-chip">${escapeHtml(source.label)}</span>`).join(' ')}`;
+    return `<tr data-id="${escapeHtml(component.id)}">
+      <td><input class="motor-selected" type="checkbox" checked aria-label="Include ${escapeHtml(tag)}"></td>
+      <th scope="row" class="motor-name">${name}</th>
+      ${NUMBERS.map(([field, label, min, step]) => numberCell(component.id, field, label, min, step, known(records[field].value), tag)).join('')}
+      <td><select class="motor-starter" aria-label="Starting method for ${escapeHtml(tag)}">${starters}</select></td>
+      ${['setting', 'limit', 'time'].map(field => `<td><span class="motor-starter-label" data-for="${field}"></span><input class="motor-${field}" type="number" min="0.01" step="any"></td>`).join('')}
+    </tr>`;
+  }).join('');
+}
+
+export const MOTOR_TABLE_HEAD = `<thead>
+  <tr><td colspan="2"></td><th colspan="5" scope="colgroup">Motor</th><th colspan="2" scope="colgroup">Supply at the motor, per phase</th><td></td><th colspan="4" scope="colgroup">Starter</th></tr>
+  <tr><th>Use</th><th>Name</th><th>Power (hp)</th><th>Voltage (V)</th><th>Power factor</th><th>Efficiency</th><th>Locked-rotor current (× FLA)</th><th>R (Ω)</th><th>X (Ω)</th><th data-base-unit="kg-m2">Inertia, motor and load (kg·m²)</th><th>Method</th><th>Setting</th><th>Limit</th><th>Time</th></tr></thead>`;
+
+/** Names the starter fields for the chosen method, and fills in that method's own settings when `fill` is set. */
+export function showStarterFields(row, component, { fill = false } = {}) {
+  const type = row.querySelector('.motor-starter').value;
+  // The settings of another method say nothing about this one, so only the project's own method keeps them.
+  const own = getStarterProfile(component || {});
+  const profile = own.type === type ? own : getStarterProfile({ starter_type: type });
+  const tag = row.querySelector('.motor-tag')?.value || row.querySelector('.motor-name strong')?.textContent || 'the motor';
+  ['setting', 'limit', 'time'].forEach(field => {
+    const input = row.querySelector(`.motor-${field}`);
+    const [label, key] = STARTER_FIELDS[type]?.[field] || [];
+    row.querySelector(`.motor-starter-label[data-for="${field}"]`).textContent = label || 'Not used';
+    input.disabled = !label;
+    input.setAttribute('aria-label', `${label || 'Not used'} for ${tag}`);
+    if (fill) input.value = label ? profile[key] ?? '' : '';
+  });
+}
+
+/**
+ * Tags the fields that need a word: a default, a missing value and what comes from another study. A value of the schedules
+ * is named once, beside the motor. @param {any} row @param {any} component @param {Set<string>} overrides
+ */
+export function tagMotorRow(row, component, overrides) {
+  const { records } = motorValues(component);
+  Object.entries(records).forEach(([field, record]) => {
+    const input = row.querySelector(`.motor-${field}`);
+    const fromProject = record.state === 'project' || record.state === 'study';
+    if (fromProject) input.dataset.projectInputState = 'linked';
+    if (record.state !== 'project') showValueSource(input, record);
+    input.addEventListener('input', () => {
+      if (input.dataset.motorFilling) return;
+      if (fromProject) input.dataset.projectInputState = 'override';
+      showValueSource(input, typedValue(input.value, '', fromProject ? `The project has ${record.value}, from ${record.source}.` : ''));
+    });
+  });
+  row.querySelectorAll('input,select').forEach(input => input.addEventListener('input', () => {
+    if (!input.dataset.motorFilling && !component.typed) overrides.add(`${component.id}.${String(input.className).split(' ')[0]}`);
+  }));
+}
+
+/** The motor of a row as the study takes it. */
+export function readMotorRow(row, source) {
+  const number = field => Number(row.querySelector(`.motor-${field}`)?.value);
+  const setting = number('setting');
+  const time = number('time');
+  const name = row.querySelector('.motor-tag')?.value.trim();
+  const type = row.querySelector('.motor-starter').value;
+  // Only what the row shows counts. From the project comes what the row has no field for.
+  const speeds = ['speed', 'synchronous_speed_rpm', 'locked_rotor_torque_pct', 'breakdown_torque_pct'];
+  const pick = (record, names) => Object.fromEntries(names.filter(key => record?.[key] !== undefined).map(key => [key, record[key]]));
+  const motor = { ...pick(source, ['id', 'tag', 'name', 'label', ...speeds]), props: pick(source?.props, speeds) };
+  return normalizeMotorStartInput(motor, {
+    ...(name ? { tag: name } : {}),
+    hp: number('hp'),
+    voltage: number('volts'), pf: number('pf'), efficiency: number('eff'), inrushMultiple: number('inrush'),
+    thevenin_r: number('r'), thevenin_x: number('x'), inertia: number('inertia'), starter_type: type,
+    vfd_current_limit_pu: type === 'vfd' ? setting : undefined,
+    current_limit_pu: type === 'soft_starter' ? row.querySelector('.motor-limit').value : undefined,
+    initial_voltage_pu: type === 'soft_starter' ? setting : undefined,
+    autotransformer_tap: type === 'autotransformer' ? setting : undefined,
+    ramp_time_s: ['vfd', 'soft_starter'].includes(type) ? time : undefined,
+    wye_delta_switch_time_s: type === 'wye_delta' ? time : undefined,
+  });
+}
+
+/** The fields a row still lacks, with the words for beside them. @returns {Array<[Element, string]>} */
+export function missingInRow(row, input) {
+  const say = [
+    ['hp', input.hp > 0, 'Enter the horsepower.'], ['volts', input.volts > 0, 'Enter the voltage.'],
+    ['pf', input.powerFactor > 0 && input.powerFactor <= 1, 'Enter a power factor above 0 and up to 1.'], ['eff', input.efficiency > 0 && input.efficiency <= 1, 'Enter an efficiency above 0 and up to 1.'],
+    ['inrush', input.inrushMultiple > 0, 'Enter the locked-rotor current.'], ['r', Math.hypot(input.theveninR, input.theveninX) > 0, 'Enter R and X, or use a fault current below.'],
+    ['inertia', input.type === 'vfd' || input.inertia > 0, 'Enter the inertia.'],
+  ];
+  return say.filter(([, fine]) => !fine).map(([field, , words]) => [row.querySelector(`.motor-${field}`), words]);
+}

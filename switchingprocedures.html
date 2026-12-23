@@ -15,21 +15,21 @@
     .procedure-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .75rem; }
     .procedure-form label { display: grid; gap: .25rem; }
     .procedure-form .wide { grid-column: 1 / -1; }
-    .procedure-validation { border-left: 4px solid #b45309; padding: .7rem .9rem; background: #fffbeb; margin: 1rem 0 .5rem; }
-    .procedure-validation.ready { border-left-color: #15803d; background: #f0fdf4; }
-    .procedure-validation.blocked { border-left-color: #b91c1c; background: #fef2f2; }
-    #procedure-issues .error { color: #b91c1c; } #procedure-issues .warning { color: #92400e; }
+    .procedure-validation { border-left: 4px solid var(--warning-text); padding: .7rem .9rem; background: var(--warning-bg); margin: 1rem 0 .5rem; }
+    .procedure-validation.ready { border-left-color: var(--success-text); background: var(--success-bg); }
+    .procedure-validation.blocked { border-left-color: var(--error-text); background: var(--error-bg); }
+    #procedure-issues .error { color: var(--error-text); } #procedure-issues .warning { color: var(--warning-text); }
     .procedure-table-wrap { overflow-x: auto; }
     .procedure-table { width: 100%; border-collapse: collapse; }
     .procedure-table th, .procedure-table td { border: 1px solid var(--color-border, #d1d5db); padding: .55rem; vertical-align: top; text-align: left; }
     .procedure-table th { background: var(--surface-2, #f3f4f6); }
-    .safety-notice { border: 1px solid #b91c1c; background: #fef2f2; padding: 1rem; border-radius: 6px; }
+    .safety-notice { border: 1px solid var(--error-text); background: var(--error-bg); padding: 1rem; border-radius: 6px; }
     @media (max-width: 680px) { .procedure-page { padding: .75rem; } }
   </style>
 </head>
 <body data-report-title="Switching Procedures">
   <a href="#main-content" class="skip-link">Skip to main content</a>
-  <!-- page-shell {"settings":false} -->
+  <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
     <button id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation" aria-controls="nav-links" aria-expanded="false" title="Toggle navigation">
       <img src="icons/toolbar/grid.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
@@ -37,20 +37,83 @@
     <div id="nav-links" class="nav-links" role="list">
       <!-- Populated dynamically by navigation.js -->
     </div>
+    <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    </button>
   </nav>
+
+  <div id="settings-menu" class="settings-menu">
+    <label for="theme-select">Theme
+      <select id="theme-select">
+        <option value="system">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+        <option value="high-contrast">High Contrast</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="compact-toggle" aria-label="Enable compact table mode"> Compact Mode</label>
+    <label for="unit-select">Units
+      <select id="unit-select">
+        <option value="imperial">Imperial</option>
+        <option value="metric">Metric</option>
+      </select>
+    </label>
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>Site Help</span>
+    </button>
+    <button id="new-project-btn" title="Start a new project">
+      <img src="icons/toolbar/copy.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>New Project</span>
+    </button>
+    <button id="save-project-btn" title="Save current project">
+      <img src="icons/toolbar/export.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>Save Project</span>
+    </button>
+    <button id="load-project-btn" title="Load an existing project">
+      <img src="icons/toolbar/import.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>Load Project</span>
+    </button>
+    <button id="export-project-btn" title="Export project data">
+      <img src="icons/toolbar/export.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>Export Project</span>
+    </button>
+    <button id="import-project-btn" title="Import project data">
+      <img src="icons/toolbar/import.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>Import Project</span>
+    </button>
+    <input type="file" id="import-project-input" accept=".ctr.json" class="hidden" title="Select project file">
+  </div>
   <!-- /page-shell -->
   <main id="main-content" class="procedure-page">
     <nav aria-label="Breadcrumb"><ol class="breadcrumb-trail"><li><a href="index.html">Home</a></li><li>Workflow</li><li aria-current="page">Switching Procedures</li></ol></nav>
     <header class="page-header"><h1>Switching Procedures</h1><p>Document proposed switching steps and review hold points from the project One-Line.</p></header>
+    <!-- page-help -->
+    <details id="page-help" class="page-help" open>
+      <summary>How to use this page</summary>
+      <dl class="page-help__lines">
+        <div><dt>What to enter</dt><dd>A title, who prepares and who reviews, then one step at a time: the kind of step, the device from the One-Line or a tag you type, and what is done to it.</dd></div>
+        <div><dt>What you get</dt><dd>A numbered procedure to review, print and record, and a chart of what is open, closed or grounded after each step.</dd></div>
+        <div><dt>What it means</dt><dd>The checks look at the order of steps and at devices that are missing. This is a planning record: it does not confirm that anything is de-energized or safe to work on.</dd></div>
+      </dl>
+    </details>
+    <!-- /page-help -->
     <section class="safety-notice" aria-label="Safety limitation"><strong>Planning record only.</strong> This page does not operate equipment, prove isolation, or replace the site’s authorized switching program, lockout/tagout process, qualified-person verification, or work permit.</section>
     <section class="card" aria-label="Procedure editor">
-      <div class="procedure-toolbar"><label>Procedure <select id="procedure-select" aria-label="Select procedure"></select></label><button id="new-procedure" type="button" class="btn primary-btn">New Procedure</button><button id="export-procedure" type="button" class="btn">Export CSV</button></div>
-      <p id="procedure-empty">Create a procedure to begin planning. Add devices to the One-Line first to select them here.</p>
+      <div class="procedure-toolbar"><label>Procedure <select id="procedure-select" aria-label="Select procedure"></select></label><button id="new-procedure" type="button" class="btn primary-btn">New Procedure</button><button id="export-procedure" type="button" class="btn">Export CSV</button><button id="print-procedure" type="button" class="btn">Print</button></div>
+      <p id="procedure-empty">Create a procedure to begin planning. Devices can come from the One-Line, or you type their tags.</p>
       <div id="procedure-editor" hidden>
+        <div id="procedure-answer" aria-live="polite"></div>
         <div class="procedure-form"><label>Title<input id="procedure-title" data-procedure-field="title" type="text" required></label><label>Status<select id="procedure-status" data-procedure-field="status"><option value="draft">Draft</option><option value="reviewed">Reviewed</option></select></label><label>Prepared by<input id="procedure-prepared-by" data-procedure-field="preparedBy" type="text"></label><label>Reviewed by<input id="procedure-reviewed-by" data-procedure-field="reviewedBy" type="text"></label><label class="wide">Planning notes<textarea id="procedure-notes" data-procedure-field="notes" rows="3"></textarea></label></div>
         <p id="procedure-validation" aria-live="polite"></p><ul id="procedure-issues" aria-live="polite"></ul>
+        <figure id="procedure-states" class="procedure-states" hidden>
+          <figcaption><strong>State after each step.</strong> A blade in line is closed and a raised blade is open. A ring marks the device that moves. Devices start as they are drawn on the One-Line.</figcaption>
+          <div id="procedure-states-picture" class="procedure-states__picture" tabindex="0" role="region" aria-label="State after each step"></div>
+        </figure>
         <h2>Procedure Steps</h2><div class="procedure-table-wrap"><table class="procedure-table"><thead><tr><th>#</th><th>Type</th><th>Device</th><th>Action</th><th>Instruction</th><th>Record</th><th></th></tr></thead><tbody id="procedure-steps-body"></tbody></table></div>
-        <div class="step-controls"><label>Step type<select id="step-type"><option value="operate">Operate device</option><option value="verify">Verify absence of voltage</option><option value="ground">Apply protective grounds</option><option value="remove_ground">Remove protective grounds</option><option value="hold">Independent hold point</option></select></label><label>One-Line device<select id="step-device"></select></label><label>Operation<select id="step-action"><option value="open">Open</option><option value="close">Close</option></select></label><label>Instruction override<input id="step-instruction" type="text" placeholder="Optional procedure-specific instruction"></label><button id="add-step" type="button" class="btn">Add Step</button></div>
+        <h3 id="step-form-title" data-no-print>New step at the end</h3>
+        <div class="step-controls" data-no-print><label>Step type<select id="step-type"><option value="operate">Operate device</option><option value="verify">Verify absence of voltage</option><option value="ground">Apply protective grounds</option><option value="remove_ground">Remove protective grounds</option><option value="hold">Independent hold point</option></select></label><label>One-Line device<select id="step-device"></select></label><label>Or type a tag<input id="step-device-typed" type="text" placeholder="52-1, or MCC-1 for a ground"></label><label>Operation<select id="step-action"><option value="open">Open</option><option value="close">Close</option></select></label><label>Instruction override<input id="step-instruction" type="text" placeholder="Optional procedure-specific instruction"></label><button id="add-step" type="button" class="btn">Add Step</button><button id="cancel-step" type="button" class="btn" hidden>Cancel</button></div>
+        <div class="print-only procedure-signoff"><p>Prepared by: ______________________ Date: ____________</p><p>Reviewed by: ______________________ Date: ____________</p><p>Authorized by: ____________________ Date: ____________</p></div>
       </div>
     </section>
   </main>

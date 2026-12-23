@@ -161,6 +161,8 @@ export async function fillEmfForm(page, overrides = {}) {
 
 export async function setupCEPage(page, fixture = null) {
   await navigateForE2E(page, 'costestimate.html');
+  // With empty schedules the page opens on the typed quantities.
+  await page.click('#page-view-switch [data-show-view="project"]');
   if (fixture) {
     await applyCostEstimatorFixture(page, fixture);
   }
@@ -245,14 +247,10 @@ export async function runEMFCalculate(page) {
   await page.getByRole('button', { name: 'Calculate Field' }).click();
 }
 
-export async function runEMFProfile(page) {
-  await page.getByRole('button', { name: /Field Profile/ }).click();
-}
-
 export async function assertEMFSmokeControls(page) {
   await expect(page.getByRole('heading', { level: 1, name: /EMF/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Calculate Field' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Field Profile/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Tray seen end-on/ })).toBeVisible();
 }
 
 export async function getResultText(page, selector = '#results') {

@@ -20,13 +20,11 @@ const OUTDATED = 'Inputs changed. Run again.';
 // Pages that calculate again on every change: [page, script, button, result, input, new value, first fill].
 const LIVE = [
   ['emf.html', 'src/pages/emf.js', 'calc-btn', 'results', 'load-current', '20000'],
-  ['structuralcombinations.html', 'src/pages/structuralcombinations.js', 'calc-btn', 'results', 'wind-speed', '180'],
-  ['seismicwindcombined.html', 'src/seismicwindcombined.js', 'calc-btn', 'results', 'wind-speed', '180'],
-  ['loadcombinations.html', 'loadcombinations.js', 'calcBtn', 'results', 'windSpeed', '180'],
-  ['windload.html', 'src/pages/windload.js', 'calc-btn', 'results', 'wind-speed', '180'],
-  ['seismicBracing.html', 'src/pages/seismicBracing.js', 'calcBtn', 'results', 'sds', '1.2'],
-  ['supportspan.html', 'src/pages/supportspan.js', 'calcBtn', 'results', 'cableWeightPerFt', '180'],
-  ['cableFaultBracing.html', 'src/pages/cableFaultBracing.js', 'calcBtn', 'results', 'faultCurrent', '80'],
+  ['structuralcombinations.html', 'src/pages/structuralcombinations.js', 'calc-btn', 'results', 'wind-speed', '180', { 'wind-speed': '115', sds: '0.5', sd1: '0.2' }],
+  ['windload.html', 'src/pages/windload.js', 'calc-btn', 'results', 'wind-speed', '180', { 'wind-speed': '115' }],
+  ['seismicBracing.html', 'src/pages/seismicBracing.js', 'calcBtn', 'results', 'sds', '1.2', { sds: '0.5', sd1: '0.2' }],
+  ['supportspan.html', 'src/pages/supportspan.js', 'calcBtn', 'results', 'cableWeightPerFt', '180', { cableWeightPerFt: '30' }],
+  ['cableFaultBracing.html', 'src/pages/cableFaultBracing.js', 'calcBtn', 'results', 'faultCurrent', '80', { faultCurrent: '25', xrRatio: '10', spacing: '50' }],
   ['intlCableSize.html', 'src/pages/intlCableSize.js', 'calcBtn', 'results', 'loadAmps', '300', { loadAmps: '60' }],
   ['productconfig.html', 'src/pages/productconfig.js', 'configure-btn', 'results-section', 'span', '20', { 'cable-weight': '20', 'cable-csa': '10' }],
   ['autosize.html', 'src/pages/autosize.js', '#feeder-form [type="submit"]', 'feeder-results', 'feeder-amps', '300', { 'feeder-amps': '60' }],
@@ -49,7 +47,7 @@ const HELD = [
   ['sagtension.html', 'sagtension.js', 'run-btn', 'results', 'temp-max', '90'],
   ['lightningprotection.html', 'lightningprotection.js', 'run-btn', 'results', 'height', '26'],
   ['optimalpowerflow.html', 'optimalpowerflow.js', 'run-btn', 'results', 'demand-mw', '90'],
-  ['substationlayout.html', 'substationlayout.js', 'run-btn', 'results', null, null],
+  ['substationlayout.html', 'substationlayout.js', 'run-btn', 'results', null, null, { '.e-kv': '138' }],
   ['voltagestability.html', 'voltagestability.js', 'run-btn', 'results', 'lambda-max', '3'],
   ['lighting.html', 'src/pages/lighting.js', 'calculate-btn', 'results', 'room-length', '80'],
   ['busdust.html', 'busdust.js', 'calculate-btn', 'results', 'current-a', '2000'],
@@ -57,7 +55,7 @@ const HELD = [
   ['sustainability.html', 'src/pages/sustainability.js', 'calculate-btn', 'results', 'project-life', '10'],
   ['transientstability.html', 'src/pages/transientstability.js', 'calc-btn', 'results', 't-clear', '0.8'],
   ['ibr.html', 'src/pages/ibr.js', 'pv-run-btn', 'pv-results', 'pv-temp', '50'],
-  ['hazareaclassification.html', 'src/pages/hazareaclassification.js', 'run-study-btn', 'area-results', 'haz-layout-width', '90'],
+  ['hazareaclassification.html', 'src/pages/hazareaclassification.js', 'run-study-btn', 'area-results', 'haz-layout-width', '90', { 'haz-example-btn': 'click' }],
 ];
 
 async function inPage([html, script, button, result, input, value, fill], live) {
@@ -109,24 +107,24 @@ const EXTRA = {
     await page.click('calc-btn');
     // 12 in tray, one cable set: 100 A gives 0.589 uT, and 20,000 A gives 200 times that, 117.8 uT.
     assert.match(page.shown('results'), /0\.589 µT/);
-    await page.click('profile-btn');
-    const curve = () => page.document.querySelector('polyline').getAttribute('points');
+    const curve = () => page.document.querySelector('#emf-profile .ck-line').getAttribute('d');
     const first = curve();
     await page.set('load-current', '20000');
     assert.match(page.shown('results'), /117\.\d+ µT/);
     assert.notEqual(curve(), first, 'the profile follows the inputs too');
     await page.set('load-current', '0');
-    assert.equal(page.shown('results') + page.shown('emf-chart'), '');
+    assert.equal(page.shown('results'), '');
     assert.equal(page.notes().length, 1);
-    assert.match(page.notes()[0], /Load current must be greater than zero/);
+    assert.match(page.notes()[0], /Enter a load current above 0 A/);
   },
   async schedules() {
     const { openPage } = await import('./helpers/calculatorPage.mjs');
     const store = await import('../dataStore.mjs');
-    const page = await openPage('seismicwindcombined.html', 'src/seismicwindcombined.js');
+    const page = await openPage('structuralcombinations.html', 'src/pages/structuralcombinations.js');
     store.setTrays([{ tray_id: 'TR-1', inside_width: 12, tray_depth: 4 }]);
     page.byId('mode-schedule').checked = true;
     await page.set('mode-schedule', true);
+    for (const [id, value] of [['wind-speed', '115'], ['sds', '0.5'], ['sd1', '0.2']]) await page.set(id, value);
     await page.click('schedule-btn');
     const first = page.shown('schedule-results');
     assert.match(first, /TR-1/);
@@ -134,47 +132,51 @@ const EXTRA = {
     assert.notEqual(page.shown('schedule-results'), first);
     await page.set('wind-speed', '');
     assert.equal(page.shown('schedule-results'), '', 'a blank wind speed is not zero wind');
-    assert.match(page.notes()[0], /Enter a basic wind speed/);
+    assert.match(page.notes()[0], /Enter the basic wind speed/);
   },
   async exportsAndRows() {
     const { openPage } = await import('./helpers/calculatorPage.mjs');
     const page = await openPage('conduitbend.html', 'src/pages/conduitbend.js', { registry: true });
-    if (!page.document.querySelector('#runs-container input')) await page.click('add-run-btn');
+    const height = page.document.querySelector('.bend-dim');
+    await page.set(height, '6');
     await page.click('run-btn');
-    assert.ok(page.shown('results'));
+    const first = page.shown('results');
+    assert.match(first, /8\.48/);
     assert.equal(page.byId('export-btn').disabled, false);
-    await page.set(page.document.querySelector('#runs-container input[type="number"]') || page.document.querySelector('#runs-container select'), '45');
+    await page.set(height, '10');
+    assert.match(page.shown('results'), /14\.1/, 'the list follows the drawing');
+    await page.set(height, '');
     assert.equal(page.shown('results'), '');
+    assert.match(page.notes()[0], /Enter the offset height/);
     assert.equal(page.byId('export-btn').disabled, true, 'the CSV of the old list is blocked');
-    await page.click('run-btn');
+    await page.set(height, '6');
     assert.equal(page.byId('export-btn').disabled, false);
-    // Removing a row is a change without an input event.
+    // Adding a row is a change without an input event, and the new run has no height yet.
     await page.click('add-run-btn');
     assert.equal(page.shown('results'), '');
   },
   async hazardousArea() {
     const { openPage } = await import('./helpers/calculatorPage.mjs');
     const page = await openPage('hazareaclassification.html', 'src/pages/hazareaclassification.js', { registry: true });
+    await page.click('haz-example-btn');
     await page.click('run-study-btn');
-    assert.match(page.shown('area-results'), /PASS/);
+    // The example has no certificate number, so its one status is "To check", in both tables.
+    assert.match(page.shown('area-results'), /To check/);
+    assert.match(page.shown('equipment-results'), /Suitable, see the note.*To check/s);
     // The review's case: the junction box turns into a type that zone 1 doesn't allow.
     const protection = page.document.querySelector('.equip-protection');
     const first = protection.value;
     await page.set(protection, 'nA');
     assert.equal(page.shown('area-results') + page.shown('equipment-results'), '');
-    await page.click('tab-equipment');
-    await page.click('check-equip-btn');
-    assert.match(page.shown('equipment-results'), /FAIL/);
-    await page.click('tab-areas');
-    assert.equal(page.shown('area-results'), '', 'the area list was not drawn again');
     await page.click('run-study-btn');
-    assert.match(page.shown('area-results'), /FAIL/);
+    assert.match(page.shown('equipment-results'), /Junction Box may not stand in Pump Room.*Here, not allowed/s);
+    assert.match(page.shown('area-results'), /Fail/);
     assert.deepEqual(page.notes(), []);
     await page.set(protection, first);
     // A run without an area is refused. It draws no result, and the old one stays hidden.
     page.document.querySelector('.area-remove-btn').click();
     await page.click('run-study-btn');
-    assert.match(page.shown('warnings-panel'), /Input errors/);
+    assert.match(page.shown('warnings-panel'), /Not checked.*Add a classified area first/s);
     assert.equal(page.shown('area-results') + page.shown('equipment-results'), '');
   },
   async harmonicDemand() {
@@ -192,13 +194,13 @@ const EXTRA = {
     const { openPage, settle } = await import('./helpers/calculatorPage.mjs');
     const page = await openPage('derinterconnect.html', 'src/pages/derinterconnect.js', { registry: true });
     await page.click('run-study-btn');
-    assert.match(page.shown('overall-badge'), /pass/);
+    assert.match(page.shown('der-answer'), /pass/);
     await page.set('der-label', 'Roof PV');
-    assert.match(page.shown('overall-badge'), /pass/, 'a label changes no result');
+    assert.match(page.shown('der-answer'), /pass/, 'a label changes no result');
     await page.set('ai-trip-time', '3');
     assert.equal(page.shown('study-results'), '');
     // A result drawn now belongs to the inputs from before this edit.
-    page.byId('overall-badge').textContent = 'late';
+    page.byId('der-answer').textContent = 'late';
     await settle();
     assert.equal(page.shown('study-results'), '');
     await page.click('run-study-btn');
@@ -211,15 +213,15 @@ const EXTRA = {
     const { openPage } = await import('./helpers/calculatorPage.mjs');
     const page = await openPage('directburial.html', 'src/directBurial.js');
     await page.set('db-current', '500');
-    assert.equal(page.shown('kpi-size'), '—', 'nothing is calculated before the first run');
+    assert.match(page.shown('db-result'), /Press Calculate/, 'nothing is calculated before the first run');
     await page.click('db-run-btn');
-    const first = page.shown('kpi-size');
-    assert.notEqual(first, '—');
+    const first = page.shown('db-result');
+    assert.match(first, /The cheapest that work/);
     assert.equal(page.byId('db-export-btn').disabled, false, 'a fresh result can be exported');
     await page.set('db-current', '0');
-    assert.deepEqual(['kpi-size', 'kpi-max', 'kpi-cost'].map(page.shown), ['—', '—', '—'], 'no recommendation for an earlier current');
+    assert.match(page.shown('db-result'), /^No result until/, 'no recommendation for an earlier current');
     await page.set('db-current', '500');
-    assert.equal(page.shown('kpi-size'), first);
+    assert.equal(page.shown('db-result'), first);
     assert.equal(page.byId('db-export-btn').disabled, false);
   },
 };
@@ -268,13 +270,13 @@ if (process.send) {
   // A new study page has to choose: be in the registry, calculate live, or mark its old result itself.
   const OWN = {
     'demandschedule.html': 'clears its result on every change',
-    'equipmentevaluation.html': 'has no inputs of its own, only filters',
+    'equipmentevaluation.html': 'has filters, and a form for one item that answers as you type',
     'groundgrid.html': 'clears its result on every change',
     'cathodicprotection.html': 'marks its result and offers to calculate again',
     'heattracesizing.html': 'draws a live preview',
     'iec60287.html': 'marks its result as outdated',
     'tcc.html': 'draws the curves live',
-    'voltagedropstudy.html': 'has no inputs of its own',
+    'voltagedropstudy.html': 'its typed table is worked out at once, and the project study has no inputs of its own',
   };
   const covered = new Set([...RESULT_SCOPE_PAGES, ...LIVE.map(item => item[0]), 'directburial.html', ...Object.keys(OWN)]);
   const missing = STUDY_ROUTE_METADATA.map(route => route.href).filter(href => !covered.has(href));

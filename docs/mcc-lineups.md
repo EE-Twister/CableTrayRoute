@@ -32,6 +32,12 @@ The MCC Lineups tool (`mcclineup.html`) builds motor control center lineup layou
 - Previewed Load List reconciliation that builds and refreshes preliminary MCC buckets from loads whose Source / Panel matches the active lineup Equipment Tag or Tag.
 - Direct placement on Equipment Arrangements as a one-off MCC lineup without creating an Equipment List row first.
 
+## Room in each section
+
+One bar for each section shows the height its buckets take against the height that is there. The checks stand in two groups: what matters for the layout and the ratings, and what a buyer still needs. Each one links to its field.
+
+An example lineup opens on an empty page. It is not in the project until you change it or press **Keep it**. A short circuit rating that nobody confirmed is not written to the Equipment List. The page follows the Units setting, and the project keeps inches.
+
 ## Build or refresh from the Load List
 
 Use **Build / Refresh from Load List** to preview loads whose **Source / Panel** matches the active lineup's **Equipment Tag**, or its **Tag** when no Equipment Tag is provided. Source matching ignores capitalization and surrounding spaces. Confirming the preview creates one Load List-managed bucket per matching load and packs those buckets into dedicated `Load List` sections. Existing manual buckets and sections are preserved.

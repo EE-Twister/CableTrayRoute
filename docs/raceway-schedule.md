@@ -27,6 +27,10 @@ The Raceway Schedule manages ductbanks, cable trays, and standalone conduits.
 
 Use the **View** menu to switch between Basic Entry, Geometry, Fill / Grouping, BIM Export, and Full Detail. The choice is saved with the project settings. A view hides a heading and its cells together, also when the product catalog finishes loading after the table is drawn.
 
+## Plan of the raceways
+
+A plan above the table draws every raceway from its coordinates. Ends within 0.1 ft are joined, as in Optimal Route. A gap of up to 6 ft between two ends is marked, because it is often a typing slip. **Go to** opens the row that a point is about. The Add form shows the length while you type the coordinates.
+
 ## Renaming and deleting raceways
 
 - When you change a tray, conduit or ductbank ID and leave the cell, the cables follow: their raceway assignment, manual path and saved route take the new ID, and a message says how many changed. Two raceways can exchange IDs. While two raceways have the same ID, or the ID is blank, the cables stay with the old one; they follow once the ID is unique again.

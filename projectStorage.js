@@ -4,7 +4,9 @@ import { browserStorage } from './src/storage/browserStorage.mjs';
 import { repairMojibakeDeep } from './src/textEncoding.js';
 import { COMPACT_SYNTHESIS_KEYS, isCompactSynthesisKey, isDeviceEvidenceEnvelope, packProjectDeviceEvidence, unpackDeviceEvidence, unpackProjectDeviceEvidence } from './utils/designSynthesisDeviceEvidenceCodec.mjs';
 import { isProjectSettingKey, isProjectStorageKey, sanitizeProjectSettings } from './src/projectSettingKeys.js';
+import { migrateStudyCases } from './src/studyCases.mjs';
 import { normalizeStudyResultsArcFlashUnits } from './analysis/arcFlashResultUnits.mjs';
+import { withMigratedSiteData } from './analysis/siteData.mjs';
 import { normalizeCableOperatingVoltage } from './analysis/cableOperatingVoltage.mjs';
 import {
   PROJECT_SCHEMA_VERSION,
@@ -24,6 +26,8 @@ const TAB_SCENARIO_KEY = 'ctr_tab_scenario_v1';
 const PROJECT_SCENARIO_KEY = 'ctr_project_scenario_v1';
 const SAVED_PROJECTS_KEY = 'CTR_SAVED_PROJECTS_V1';
 const CONDUIT_CACHE_KEY = 'CTR_CONDUITS';
+// Work typed with no project open, kept aside while a project is (src/scratchWorkspace.mjs).
+const KEPT_SCRATCH_KEY = 'CTR_SCRATCH_V1';
 const AUTH_TOKEN_KEY = 'authToken';
 const AUTH_CSRF_KEY = 'authCsrfToken';
 const AUTH_EXPIRES_KEY = 'authExpiresAt';
@@ -292,6 +296,7 @@ function migrateSettingsPayload(settings = {}) {
   if (legacyStudies && typeof legacyStudies === 'object' && !Array.isArray(legacyStudies)) {
     next.studies = normalizeStudyResultsArcFlashUnits(legacyStudies);
   }
+  if (next.studyCases !== undefined) next.studyCases = migrateStudyCases(next.studyCases);
   return next;
 }
 
@@ -360,7 +365,7 @@ function migrateProject(old = {}) {
       ...projectDocument,
       // Opening another project used to remove `session`, which left a store
       // that no page could open again. Such a store is made whole here.
-      settings: withRequiredSettings(migrateSettingsPayload(projectDocument.settings)),
+      settings: withMigratedSiteData(withRequiredSettings(migrateSettingsPayload(projectDocument.settings))),
     };
   }
   return assertValidStoredProject(projectDocument);
@@ -563,8 +568,9 @@ function createChangeSet(changes = []) {
 /** The message shown while this tab is out of date, or '' when it is not. */
 export function getOutOfDateTabMessage() {
   if (workingCopy.otherTabProject === null) return '';
-  const other = workingCopy.otherTabProject ? `Project "${workingCopy.otherTabProject}"` : 'Another project';
-  return `${other} was opened or renamed in another tab, so this tab is out of date and changes made here are not saved. `
+  // No name means that the other tab closed the project.
+  const change = workingCopy.otherTabProject ? `Project "${workingCopy.otherTabProject}" was opened or renamed` : 'The project was closed';
+  return `${change} in another tab, so this tab is out of date and changes made here are not saved. `
     + 'Save your work in the other tab, then reload this tab.';
 }
 
@@ -1001,7 +1007,7 @@ function warnAboutScenarioLeft(scenario) {
 // one atomic history unit without changing any established result shape.
 function syncCurrentScenarioStudyStorage(previousProject) {
   const settings = project.settings && typeof project.settings === 'object' ? project.settings : {};
-  for (const key of ['studyResults', 'studyProvenance']) {
+  for (const key of ['studyResults', 'studyProvenance', 'studyInputRecords']) {
     const value = settings[key];
     if (sameStoredValue(value, previousProject.settings?.[key])) continue;
     writeScenarioRaw(currentScenarioName, key, value === undefined ? null : JSON.stringify(value));
@@ -1181,6 +1187,16 @@ export function readScenarioValue(key, fallback, scenario = currentScenarioName)
   if (raw === null || raw === undefined) return fallback;
   return safeParse(raw, fallback);
 }
+
+/**
+ * The stored text of several entries, for a cache that must notice every change whoever made it.
+ * @param {string[]} keys
+ * @returns {(string | null)[]}
+ */
+export const readScenarioTexts = (keys, scenario = currentScenarioName) => {
+  const target = sanitizeScenarioName(scenario) || currentScenarioName;
+  return keys.map(key => readScenarioRaw(target, key) ?? null);
+};
 
 // Apply a scoped browser storage event to this module instance before its
 // consumers are notified. Separate page bundles can initialize their own
@@ -1739,6 +1755,41 @@ export function clearWorkingCopy() {
   persistScenarioState();
   clearProjectHistory();
   if (storageWriteBlocked) throw new Error('The browser refused to clear the open project from its storage.');
+}
+
+/**
+ * @typedef {{id: string, keptAt: string, snapshot: Record<string, any>}} KeptScratch
+ * Read from storage itself: another tab may have changed the list a moment ago.
+ * @returns {KeptScratch[]|null} null when the stored list cannot be read, so it must not be written over.
+ */
+export function readKeptScratch() {
+  const raw = safeGet(getStorage(), KEPT_SCRATCH_KEY);
+  if (raw === null) return [];
+  const list = safeParse(raw, null);
+  return Array.isArray(list?.entries) ? list.entries : null;
+}
+
+/**
+ * Store the list, or say that the browser refused. Unlike other writes a refusal
+ * does not stop later saves: the caller keeps the work where it is.
+ * @param {KeptScratch[]} entries
+ * @returns {boolean}
+ */
+export function writeKeptScratch(entries) {
+  const storage = getStorage();
+  if (!storage || readKeptScratch() === null) return false;
+  try {
+    if (!entries.length) storage.removeItem(KEPT_SCRATCH_KEY);
+    else if (storageWriteBlocked) return false;
+    else storage.setItem(KEPT_SCRATCH_KEY, JSON.stringify({ entries }));
+  } catch (error) {
+    console.warn('Work typed with no project open could not be kept aside', error);
+    return false;
+  }
+  memoryStorage.delete(KEPT_SCRATCH_KEY);
+  missingStorageKeys.delete(KEPT_SCRATCH_KEY);
+  updateStorageScanLengths();
+  return true;
 }
 
 export function wasSavedProjectMigrated(projectId) {
@@ -2332,6 +2383,7 @@ function isProjectTransactionStorageKey(key) {
     || key === CURRENT_SCENARIO_KEY
     || key === PROJECT_SCENARIO_KEY
     || key === SAVED_PROJECTS_KEY
+    || key === KEPT_SCRATCH_KEY
     || key === CONDUIT_CACHE_KEY
     || key === 'activeSampleWorkflow'
     || new Set([

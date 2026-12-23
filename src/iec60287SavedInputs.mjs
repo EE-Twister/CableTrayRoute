@@ -7,7 +7,7 @@ export const IEC60287_FIELDS = Object.freeze({
   insulThickMm: 'insul-thick-mm', outerSheathMm: 'outer-sheath-mm', armoured: 'armoured', installMethod: 'install-method',
   burialDepthMm: 'burial-depth-mm', soilResistivity: 'soil-resistivity', conduitOD_mm: 'conduit-od-mm',
   ambientTempC: 'ambient-temp-c', frequencyHz: 'frequency-hz', U0_kV: 'u0-kv', nCables: 'n-cables',
-  groupArrangement: 'group-arrangement',
+  groupArrangement: 'group-arrangement', loadCurrentA: 'load-current-a',
 });
 
 /** What the page calls the inputs that older results were saved without. @type {Record<string, string>} */

@@ -44,6 +44,8 @@ export async function renderTccChart(dependencies = {}) {
     getDeviceRelationship,
     getStudies,
     getFaultResults,
+    getFaultCurrentA = () => null,
+    onCurvesMoved = () => {},
     GFP_COLOR_PALETTE,
     hideCurveHoverTooltip,
     hydrateProtectiveDevices,
@@ -229,11 +231,8 @@ export async function renderTccChart(dependencies = {}) {
   }
 
   const studies = getStudies();
-  const contextId = getActiveComponentId();
-  const fault = contextId ? getFaultResults()?.[contextId]?.threePhaseKA : null;
-  if (fault) {
-    allCurrents.push(fault * 1000);
-  }
+  const faultCurrentA = getFaultCurrentA(voltageReferral);
+  if (faultCurrentA) allCurrents.push(faultCurrentA);
 
   // Arc flash incident energy limit curve overlay (Gap #54)
   if (activeViewOptions.includes('arcFlashOverlay')) {
@@ -280,7 +279,8 @@ export async function renderTccChart(dependencies = {}) {
   const BASE_MARGIN = { top: 24, right: 90, bottom: 70, left: 70 };
   const svgWidth = Number(chart.attr('width')) || TCC_DEFAULT_CHART_WIDTH;
   const baseWidth = svgWidth - BASE_MARGIN.left - BASE_MARGIN.right;
-  const color = d3.scaleOrdinal(d3.schemeCategory10);
+  // The palette's darker blues and purples do not show on a dark page.
+  const color = d3.scaleOrdinal(document.body.classList.contains('dark-mode') ? d3.schemeCategory10.map(hex => d3.color(hex).brighter(0.7).formatHex()) : d3.schemeCategory10);
   const plottables = [...devicePlots, ...overlays];
   let gfpColorIndex = 0;
   plottables.forEach((entry, index) => {
@@ -310,7 +310,6 @@ export async function renderTccChart(dependencies = {}) {
     .attr('preserveAspectRatio', 'xMidYMin meet');
   const height = svgHeight - margin.top - margin.bottom;
   const g = chart.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
-  const faultCurrentA = fault ? fault * 1000 : null;
   const { currentDomain, timeDomain } = resolvePlotDomains(devicePlots, overlays, faultCurrentA, allCurrents, allTimes);
   const x = d3.scaleLog()
     .domain(currentDomain)
@@ -320,7 +319,7 @@ export async function renderTccChart(dependencies = {}) {
     .range([height, 0]);
   const pageStyles = getComputedStyle(document.body);
   const chartTextColor = pageStyles.getPropertyValue('--text-color').trim() || '#333';
-  const chartAxisColor = pageStyles.getPropertyValue('--border-color').trim() || '#999';
+  const chartAxisColor = pageStyles.getPropertyValue('--color-text-muted').trim() || '#475569';
   const xAxis = d3.axisBottom(x).ticks(10, '~g');
   const yAxis = d3.axisLeft(y).ticks(10, '~g');
 
@@ -538,16 +537,6 @@ export async function renderTccChart(dependencies = {}) {
       .attr('y', Math.max(16, margin.top - 24))
       .attr('text-anchor', 'end')
       .text(`Views: ${viewSummaryLabel}`);
-  }
-
-  if (fault) {
-    indicatorLayer.append('line')
-      .attr('x1', x(fault * 1000))
-      .attr('x2', x(fault * 1000))
-      .attr('y1', 0)
-      .attr('y2', height)
-      .attr('stroke', '#000')
-      .attr('stroke-dasharray', '4,2');
   }
 
   const line = d3.line().x(p => x(p.current)).y(p => y(p.time)).curve(d3.curveLinear);
@@ -1238,6 +1227,7 @@ export async function renderTccChart(dependencies = {}) {
       entry.overrides.time = clampValue(state.startDelay * ratioT, MIN_DELAY, MAX_DELAY);
       updateDeviceInputs(entry);
       updateCurves();
+      onCurvesMoved();
     })
     .on('end', () => {
       entry.path.attr('stroke-width', entry.relationship?.role === 'selected' ? 3.25 : (entry.isGFP ? 2.5 : 2));

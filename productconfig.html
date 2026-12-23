@@ -23,8 +23,8 @@
     .spec-box {
       font-family: monospace;
       font-size: 0.9rem;
-      background: var(--color-surface, #f5f5f5);
-      border: 1px solid var(--color-border, #ccc);
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
       border-radius: 4px;
       padding: 1rem;
       white-space: pre-wrap;
@@ -52,7 +52,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -72,8 +72,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -122,6 +122,16 @@
         <h1>Product Configurator</h1>
         <p class="page-subtitle">Choose a cable tray type, NEMA load class, material and finish for the job.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Cable weight, support span, cable area, the environment and the kind of cable. In a project, a tray of the Raceway Schedule fills in the first ones.</dd></div>
+          <div><dt>What you get</dt><dd>A tray type, NEMA load class, width, depth, material and finish, how much of the load and the area is used, and the text for a specification.</dd></div>
+          <div><dt>What it means</dt><dd>It is a specification to start from. Confirm it against a maker’s catalog, since classes and sizes in stock differ.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; References</summary>
@@ -137,6 +147,7 @@
         <p>The preliminary inside width uses a user-entered geometric fraction of W × D.
         This does not implement the cable-size/type-specific rules in NEC 392.22. Complete the
         final check in the Tray Fill calculator. Standard widths: 6, 9, 12, 18, 24, 30, 36 in.</p>
+        <p>A tray type that you choose is used. A fiberglass tray is made of fiberglass; any other type in a corrosive place is given in stainless steel 316.</p>
         <h3>Tray Type &amp; Material</h3>
         <p>Tray type and material are recommended based on application and installation
         environment, following NEMA VE 1-2017 and NEC Article 392 guidance.</p>
@@ -153,8 +164,11 @@
       <!-- ------------------------------------------------------------------ -->
       <!-- Inputs                                                               -->
       <!-- ------------------------------------------------------------------ -->
-      <section aria-label="Configurator inputs">
+      <div class="tool-columns">
+      <div class="tool-columns__sketch"><div id="product-sketch"></div></div>
+      <section class="tool-columns__inputs" aria-label="Configurator inputs">
         <h2>Project Inputs</h2>
+        <div id="tray-pick" class="tray-pick" hidden></div>
 
         <fieldset>
           <legend><strong>Load &amp; Span</strong></legend>
@@ -164,19 +178,17 @@
               <button class="helpBtn" data-doc="docs/standards.html#cable-weights"
                       aria-label="Help — cable weight">?</button>
             </label>
-            <input type="number" id="cable-weight" min="0.001" step="0.1"
+            <input type="number" id="cable-weight" data-base-unit="lb/ft" min="0" step="any"
                    placeholder="e.g. 8.5"
                    aria-describedby="cable-weight-hint">
             <p id="cable-weight-hint" class="field-hint">
-              Sum of all cable weights in lbs/ft sharing this tray section.
-              Use the <a href="supportspan.html">Support Span</a> calculator
-              or cable manufacturer data.
+              The weights of all cables in the tray added up. In a project, pick a tray above to fill this in.
             </p>
           </div>
 
           <div class="form-row">
             <label for="span">Required support span (ft)</label>
-            <input type="number" id="span" min="1" max="40" step="0.5"
+            <input type="number" id="span" data-base-unit="ft" min="0" max="40" step="any"
                    value="10" aria-describedby="span-hint">
             <p id="span-hint" class="field-hint">
               Distance between cable tray supports. Typical range: 6–20 ft for standard
@@ -193,13 +205,11 @@
               <button class="helpBtn" data-doc="docs/nec_reference.html"
                       aria-label="Help — cable fill">?</button>
             </label>
-            <input type="number" id="cable-csa" min="0.001" step="0.1"
+            <input type="number" id="cable-csa" data-base-unit="in2" min="0" step="any"
                    placeholder="e.g. 18.5"
                    aria-describedby="cable-csa-hint">
             <p id="cable-csa-hint" class="field-hint">
-              Sum of π/4 × OD² for all cables. See the
-              <a href="cabletrayfill.html">Tray Fill</a> calculator for automatic
-              computation from the cable schedule.
+              Sum of π/4 × OD² for all cables. In a project, pick a tray above to fill this in.
             </p>
           </div>
 
@@ -265,16 +275,16 @@
               <option value="fiberglass">Fiberglass (FRP) Ladder Tray</option>
             </select>
             <p id="type-hint" class="field-hint">
-              Leave blank to let the tool recommend based on application.
+              Your choice is used. If it is unusual for these cables or this place, the answer says why.
             </p>
           </div>
 
           <div class="form-row">
             <label for="depth">Nominal tray depth (in)</label>
-            <select id="depth" aria-describedby="depth-hint">
-              <option value="3">3 in</option>
-              <option value="4" selected>4 in</option>
-              <option value="6">6 in</option>
+            <select id="depth" data-base-unit="in" aria-describedby="depth-hint">
+              <option value="3">3</option>
+              <option value="4" selected>4</option>
+              <option value="6">6</option>
             </select>
             <p id="depth-hint" class="field-hint">
               Tray depth affects allowable cable fill area.
@@ -284,21 +294,25 @@
         </fieldset>
 
         <div id="controls">
-          <button id="configure-btn" type="button">Configure Tray</button>
+          <button class="btn primary-btn" id="configure-btn" type="button">Configure Tray</button>
         </div>
       </section>
 
       <!-- ------------------------------------------------------------------ -->
       <!-- Results                                                              -->
       <!-- ------------------------------------------------------------------ -->
+      <div class="tool-columns__answer">
       <section id="results-section" hidden aria-label="Configuration results">
-        <div id="results" role="region" aria-live="polite" aria-label="Configuration results"></div>
+        <div id="results" data-units-text="in in2 lb/ft ft" role="region" aria-live="polite" aria-label="Configuration results"></div>
 
         <div class="btn-row">
           <button id="copy-spec-btn" type="button">Copy Specification Text</button>
           <button id="print-btn" type="button">Print / Save as PDF</button>
+          <span id="copy-status" role="status"></span>
         </div>
       </section>
+      </div>
+      </div>
 
     </main>
   </div>

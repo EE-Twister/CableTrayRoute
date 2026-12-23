@@ -137,6 +137,8 @@ function reverseSegments(segments = []) {
     ...segment,
     start: segment?.end ?? segment?.start ?? null,
     end: segment?.start ?? segment?.end ?? null,
+    // What goes up on the way there comes down on the way back.
+    ...(Number.isFinite(segment?.rise) ? { rise: -segment.rise } : {}),
   }));
 }
 
@@ -197,11 +199,14 @@ function buildEngineeringSegments(segments = [], assumptions, weightCorrection =
       });
     }
     if (type === 'bend') {
+      // A typed bend has its own angle and radius. A routed one has neither and takes the ones for the whole pull.
+      const ownAngle = finitePositive(segment.angleDeg) === null ? angle : segment.angleDeg * Math.PI / 180;
+      const ownRadius = finitePositive(segment.radiusFt) ?? assumptions.bendRadiusFt;
       engineeringSegments.push({
         ...segment,
-        angle,
-        radius: assumptions.bendRadiusFt,
-        length: finiteNonNegative(segment.length) ?? assumptions.bendRadiusFt * angle,
+        angle: ownAngle,
+        radius: ownRadius,
+        length: finiteNonNegative(segment.length) ?? ownRadius * ownAngle,
         routeStepIndex: index,
         weightCorrectionFactor: correctionFor(segment),
       });
@@ -484,16 +489,20 @@ export function groupCablesIntoPulls(routeResults = [], cableList = []) {
       signature: result.pull_check?.constructability?.signature || null,
       pullPoints: result.pull_check?.constructability?.pullPoints || null,
       issues: result.pull_check?.constructability?.issues || [],
+      allowableTension: finitePositive(result.pull_check?.allowableTension),
+      allowableSidewallPressure: finitePositive(result.pull_check?.allowableSidewallPressure),
     });
     pull.cables.push({
       tag: result.cable,
+      from_tag: cableSpec.from_tag || cableSpec.start_tag || cableSpec.from || '',
+      to_tag: cableSpec.to_tag || cableSpec.end_tag || cableSpec.to || '',
       cable_type: cableType,
       conductors: cableSpec.conductors || result.conductors || '',
       conductor_size: cableSpec.conductor_size || result.conductor_size || '',
       diameter: normalizedCable.diameter,
       diameter_source: normalizedCable.diameter_source,
       weight: normalizedCable.weight,
-      weight_source: normalizedCable.weight_source,
+      weight_source: cableSpec.weight_basis === 'estimate' ? 'estimate' : normalizedCable.weight_source,
       allowable_tension_lbf: normalizedCable.allowable_tension_lbf,
       allowable_tension_source: normalizedCable.allowable_tension_source,
       allowable_sidewall_pressure_lbf_ft: normalizedCable.allowable_sidewall_pressure_lbf_ft,
@@ -536,6 +545,12 @@ export function groupCablesIntoPulls(routeResults = [], cableList = []) {
 // Build pull card detail for a single pull
 // ---------------------------------------------------------------------------
 
+/** The lowest limits Optimal Route checked these cables with. They are offered, not used unasked. */
+function routingLimits(pullChecks) {
+  const lowest = key => { const values = pullChecks.map(check => check[key]).filter(Boolean); return values.length && values.length === pullChecks.length ? Math.min(...values) : null; };
+  return { tensionLbf: lowest('allowableTension'), sidewallLbfFt: lowest('allowableSidewallPressure') };
+}
+
 /**
  * Build a detailed pull card for a single pull (group of cables).
  *
@@ -564,6 +579,9 @@ export function buildPullCard(pull, options = {}) {
     if (!cable.schedule_match) {
       coverageWarnings.push(`${cable.tag}: no matching Cable Schedule record; route-result fallbacks were used.`);
     }
+  });
+  pull.cables.filter(cable => cable.weight_source === 'estimate').forEach(cable => {
+    coverageWarnings.push(`${cable.tag}: the cable weight is estimated from its size. Check it against the cable maker’s data.`);
   });
   missingWeight.forEach(cable => {
     coverageWarnings.push(`${cable.tag}: cable weight is missing; tension is not calculated.`);
@@ -683,6 +701,8 @@ export function buildPullCard(pull, options = {}) {
     };
   });
 
+  /** The equipment at one end, every one when the cables of the pull go to different places. */
+  const sharedEnd = key => [...new Set(pull.cables.map(cable => cable[key]).filter(Boolean))].join(', ');
   const firstSegment = selectedBreakdown[0];
   const lastSegment = selectedBreakdown[selectedBreakdown.length - 1];
   const formatPoint = point => {
@@ -719,6 +739,9 @@ export function buildPullCard(pull, options = {}) {
       field_view_url: cableQRPayload(cable.tag, baseURL),
     })),
     cable_tags: pull.cables.map(cable => cable.tag),
+    from_tag: sharedEnd('from_tag'),
+    to_tag: sharedEnd('to_tag'),
+    routing_limits: routingLimits(pullChecks),
     from: formatPoint(firstSegment?.start),
     to: formatPoint(lastSegment?.end),
     total_length_ft: Math.round(pull.total_length * 100) / 100,

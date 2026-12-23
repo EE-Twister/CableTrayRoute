@@ -29,7 +29,7 @@
  *   B-Line series 24A/34A straight sections, load table
  */
 
-import { cableConductorCount, cableVoltageRatingV, TRAY_FILL_MV_THRESHOLD_V } from './trayFill.mjs';
+import { cableConductorCount, cableVoltageRatingV, trayInsideWidthIn, TRAY_FILL_MV_THRESHOLD_V } from './trayFill.mjs';
 import { physicalCableCount } from './conduitFill.mjs';
 import { normalizePullCable } from './pullCards.mjs';
 import { normalizeSizeToken } from '../src/necTable9.mjs';
@@ -323,7 +323,7 @@ const TRAY_SELF_WEIGHT_24IN_LB_FT = { aluminum: 3.34, steel: 5.93 };
  */
 export function estimateTraySelfWeight(tray = {}) {
   const material = String(tray.material ?? tray.tray_material ?? tray.raceway_material ?? '');
-  const width = Number.parseFloat(tray.inside_width ?? tray.width) || 24;
+  const width = trayInsideWidthIn(tray) || 24;
   const base = /alum/i.test(material) ? TRAY_SELF_WEIGHT_24IN_LB_FT.aluminum : TRAY_SELF_WEIGHT_24IN_LB_FT.steel;
   return base * Math.max(1, width / 24);
 }
@@ -406,11 +406,13 @@ export function sumCableWeights(cables) {
  *
  * @param {Array<{tray_id: string, inside_width: number, cables?: Array}>} trays
  * @param {string} loadClass
+ * @param {{ otherLoad_lbs_ft?: number }} [options] load on every tray besides the cables, such as snow, ice or future cable
  */
-export function evaluateTrays(trays, loadClass) {
+export function evaluateTrays(trays, loadClass, { otherLoad_lbs_ft = 0 } = {}) {
   return trays.map(tray => {
     const load = trayCableLoad(Array.isArray(tray.cables) ? tray.cables : []);
-    const { loadPerFt, cableCount } = load;
+    const { cableCount } = load;
+    const loadPerFt = load.loadPerFt + otherLoad_lbs_ft;
     const invalid = load.missing.find(entry => entry.invalid);
     const cls = NEMA_LOAD_CLASSES[loadClass];
     const withheld = (status, recommendation) => ({
@@ -441,4 +443,16 @@ export function evaluateTrays(trays, loadClass) {
     }
     return { tray_id: tray.tray_id || tray.id || '?', loadPerFt, cableCount, load, result };
   });
+}
+
+/**
+ * Ice on a tray in lb/ft, over its whole width: width x thickness / 144 x 57 lb/ft3, in inches. The B-Line guide
+ * adds ice, snow and other loads to the cable load before the load class is chosen. Its example is a 24 in tray
+ * with 1/2 in of ice: 4.75 lb/ft.
+ *   https://www.standardelectricsupply.com/userfiles/b-line-cable-tray-design-considerations.pdf
+ * @param {number | null} thickness_in @param {number} width_in @returns {number | null}
+ */
+export function iceOnTray(thickness_in, width_in) {
+  if (thickness_in === null || !Number.isFinite(thickness_in) || !(width_in > 0)) return null;
+  return Math.round(width_in * thickness_in / 144 * 57 * 100) / 100;
 }

@@ -1,13 +1,14 @@
 import { applyRemoteDiagramEdit } from './src/one-line/remoteEditSync.mjs';
+import { siteValue } from './analysis/siteData.mjs';
 import { createEntityIdFactory } from './src/one-line/entityIds.mjs';
 import { bootstrapPage } from './src/lifecycle/pageBootstrap.js';
 import { scheduleNoncriticalWork } from './src/one-line/deferredStartup.js';
 import { createBoxSpatialIndex, createOneLineRenderPerformance, prepareAtomicRenderLayer, snapComponentsToGrid } from './src/one-line/renderPerformance.js';
 import { createProtectiveDeviceCatalogLoader } from './src/protectiveDevices/catalogLoader.mjs';
 import { loadReferencedProtectiveDevices } from './src/protectiveDevices/calculationCatalog.mjs';
-import { getOneLine, setOneLine, getEquipment, setEquipment, getPanels, setPanels, getLoads, setLoads, getCables, getOneLineScheduleCollections, setCables, setProjectEntityCollections, addRaceway, getItem, setItem, migrateLegacyItem, getStudies, setStudies, getStudyAssessment, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudySourceSnapshot, getStudyProjectIdentity, on, getCurrentScenario, switchScenario, STORAGE_KEYS, openProject, saveProject, keepSavedState, isRemoteChange } from './dataStore.mjs';
+import { getOneLine, setOneLine, getEquipment, setEquipment, getPanels, setPanels, getLoads, setLoads, getCables, getOneLineScheduleCollections, setCables, setProjectEntityCollections, addRaceway, getItem, setItem, migrateLegacyItem, getStudies, setStudies, getDesignBasis, getStudyAssessment, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudyProjectIdentity, on, getCurrentScenario, switchScenario, STORAGE_KEYS, openProject, saveProject, keepSavedState, isRemoteChange, haveRunInputsChanged, rebaseStudyRunContext, getSiteData } from './dataStore.mjs';
 import { projectNameFromHash } from './src/projectContext.js';
-import { buildStudyProvenance, fingerprintStudyValue, normalizeStudySourceSnapshot } from './analysis/studyLifecycle.mjs';
+import { buildStudyProvenance, fingerprintStudyValue } from './analysis/studyLifecycle.mjs';
 import { previewScheduleReconcile, applyScheduleReconcilePreview } from './analysis/scheduleReconcile.mjs';
 import { runLoadFlow } from './analysis/loadFlow.js';
 import { renderLoadFlowResultsHtml } from './analysis/loadFlowResultsRenderer.js';
@@ -191,6 +192,7 @@ import {
 } from './src/one-line/shapeDefaults.mjs';
 import { openShapeDialog } from './src/one-line/shapeDialogView.mjs';
 import { serializeDiagramState } from './src/one-line/diagramSerialization.mjs';
+import { designLimits } from './analysis/designLimits.mjs';
 import { createCableChooser } from './src/one-line/cableChooserView.mjs';
 import { issuesForComponent, validationToastMessage } from './src/one-line/validationIssueModel.mjs';
 import {
@@ -3193,9 +3195,9 @@ const studyExecutionController = createStudyExecutionController({
   setStudies,
   captureStudyRunContext,
   saveStudyResult,
-  getStudySourceSnapshot,
+  haveRunInputsChanged,
+  rebaseStudyRunContext,
   fingerprintStudyValue,
-  normalizeStudySourceSnapshot,
   getStudyProjectIdentity,
   getCurrentScenario,
   buildStudyProvenance,
@@ -3206,6 +3208,7 @@ const studyExecutionController = createStudyExecutionController({
   loadReferencedProtectiveDevices,
   getCables,
   getTccSettings: () => getItem('tccSettings', null),
+  getSiteFrequencyHz: () => siteValue(getSiteData(), 'frequencyHz'),
   runLoadFlow: runLoadFlowOffMain,
   runShortCircuitOffMain,
   runShortCircuit,
@@ -5800,6 +5803,7 @@ function render() {
     symmetricOffsets
   });
   const connectionRenderResult = renderConnections({
+    dropLimitPct: getDropLimitPct(),
     documentRef: document,
     svgNS,
     components,
@@ -6878,6 +6882,7 @@ function chooseCable(source, target, existingConn = null) {
       getComponentTag,
       sizeConductor,
       showAlertModal,
+      getDropLimitPct,
       cablePropertyMetadata
     });
   }
@@ -7215,8 +7220,14 @@ function buildCableSpecFromComponent(comp, allComps) {
     hasImpedance,
     getComponentTag,
     parseCablePhases,
-    diagramScale
+    diagramScale,
+    dropLimitPct: getDropLimitPct()
   });
+}
+
+/** The Dashboard's voltage-drop limit, for a load with none of its own. */
+function getDropLimitPct() {
+  return Number(designLimits(getDesignBasis()).voltageDropLimitPct.value);
 }
 
 function showToast(msg, linkText, linkHref) {

@@ -53,11 +53,14 @@ import {
 } from '../ductbank-route/thermalPrimitives.js';
 import { createDuctbankAmpacityModel } from '../ductbank-route/ampacityModel.js';
 import { solveFiniteAmpacities } from '../ductbank-route/finiteAmpacity.mjs';
+import { fitDrawing, overText, setAssumedValues, showDuctbankResult, showHeatScale, showScheduleDifferences } from '../ductbank-route/resultView.mjs';
+import { mountSiteDataStrip } from '../components/siteDataStrip.js';
+import { siteFieldsFor } from '../siteFieldMap.mjs';
 import { DUCT_RESISTANCE_TABLE, isCompleteHeatSource, solveDuctbankTemperatures } from '../ductbank-route/thermalSolver.mjs';
 import { buildCalcExport, buildCalcReport, reportNumber } from '../ductbank-route/calcReportModel.mjs';
 import { DRAWING_MARGIN, crossSectionContext } from '../ductbank-route/crossSectionModel.mjs';
 import { drawCrossSection } from '../ductbank-route/crossSectionView.mjs';
-import { markConduitTemperature, paintHeatMap } from '../ductbank-route/heatMapView.mjs';
+import { HEAT_COLORS, markConduitTemperature, paintHeatMap } from '../ductbank-route/heatMapView.mjs';
 import { captureSvgPng, createCalcReportDocument } from '../ductbank-route/calcReportView.mjs';
 import {
   buildDuctbankIssueContext,
@@ -74,6 +77,10 @@ import {
   importDuctbankCsv
 } from '../ductbank-route/csvModel.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
+import { inUnits, onUnitsChange, shownValueOf } from '../units/unitLayer.mjs';
+import {
+  ductbankBomQuantity, formatDuctbankDiameter, formatDuctbankRouteLength
+} from '../ductbank-route/unitDisplay.mjs';
 
 function projectDuctbankId(ductbank={}){
  return String(ductbank.ductbank_id||ductbank.id||ductbank.tag||'').trim();
@@ -114,7 +121,6 @@ document.addEventListener('DOMContentLoaded',()=>{
   initSettings();
   initDarkMode();
   initCompactMode();
-  initHelpModal('helpBtn','helpOverlay','helpClose');
   initNavToggle();
   initPanZoom();
 });
@@ -133,11 +139,12 @@ window.thermalLogs=[];
  console.error=function(...args){window.thermalLogs.push('ERROR: '+args.join(' '));error.apply(console,args);};
 })();
 
+let fitDuctbankDrawing=()=>{};
 function initPanZoom(){
   const wrapper=document.getElementById('gridWrapper');
   const container=document.getElementById('gridContainer');
   if(!wrapper||!container)return;
-  let panX=0,panY=0,scale=1;
+  let panX=0,panY=0,scale=1,moved=false;
   try{
     const stored=getItem('ductbankPanZoom');
     if(stored){
@@ -145,18 +152,28 @@ function initPanZoom(){
       panX=s.x||0;
       panY=s.y||0;
       scale=s.scale||1;
+      moved=s.moved===true;
     }
   }catch(e){ console.warn('Failed to restore ductbank pan/zoom state', e); }
   place();
   function place(){
     container.style.transform=`translate(${panX}px,${panY}px) scale(${scale})`;
   }
-  function apply(){
+  /** The whole bank, until somebody zooms or moves the drawing. */
+  function fit(){
+    const whole=fitDrawing(wrapper,document.getElementById('grid'));
+    if(whole) ({x:panX,y:panY,scale}=whole);
+    else { panX=0; panY=0; scale=1; }
     place();
-    try{setItem('ductbankPanZoom',JSON.stringify({x:panX,y:panY,scale}));}catch(e){ console.warn('Failed to save ductbank pan/zoom state', e); }
+  }
+  fitDuctbankDrawing=()=>{ if(!moved) fit(); };
+  function apply(){
+    moved=true;
+    place();
+    try{setItem('ductbankPanZoom',JSON.stringify({x:panX,y:panY,scale,moved}));}catch(e){ console.warn('Failed to save ductbank pan/zoom state', e); }
   }
   function zoomAt(cx,cy,f){
-    const ns=Math.min(Math.max(scale*f,0.5),5);
+    const ns=Math.min(Math.max(scale*f,0.1),5);
     panX-=(cx-panX)*(ns/scale-1);
     panY-=(cy-panY)*(ns/scale-1);
     scale=ns;
@@ -191,7 +208,7 @@ function initPanZoom(){
   };
   if(inBtn)inBtn.addEventListener('click',()=>centerZoom(1.2));
   if(outBtn)outBtn.addEventListener('click',()=>centerZoom(0.8));
-  if(fitBtn)fitBtn.addEventListener('click',()=>{panX=0;panY=0;scale=1;apply();});
+  if(fitBtn)fitBtn.addEventListener('click',()=>{ moved=false; removeItem('ductbankPanZoom'); fit(); });
 }
 let GRID_SIZE = 20; // number of grid nodes across the ductbank for thermal solver
 const SAMPLE_CONDUITS=[
@@ -214,37 +231,38 @@ const SAMPLE_CONDUITS=[
 ];
 
 
+// Every cable fits but one: CBL29 carries more than its 1/0 AWG may, so that a first look shows both.
 const SAMPLE_CABLES=[
- {tag:'CBL01',cable_type:'Power',diameter:2.6,conductors:3,conductor_size:'500 kcmil',weight:6.0,conduit_id:'C1',est_load:400},
- {tag:'CBL02',cable_type:'Control',diameter:0.6,conductors:4,conductor_size:'#14 AWG',weight:0.8,conduit_id:'C1',est_load:15},
- {tag:'CBL03',cable_type:'Signal',diameter:0.16,conductors:1,conductor_size:'#18 AWG',weight:0.5,conduit_id:'C2',est_load:5},
- {tag:'CBL04',cable_type:'Power',diameter:1.3,conductors:3,conductor_size:'#2 AWG',weight:3.0,conduit_id:'C2',est_load:115},
- {tag:'CBL05',cable_type:'Power',diameter:2.1,conductors:3,conductor_size:'4/0 AWG',weight:5.0,conduit_id:'C3',est_load:260},
- {tag:'CBL06',cable_type:'Control',diameter:0.9,conductors:8,conductor_size:'#12 AWG',weight:1.2,conduit_id:'C3',est_load:20},
- {tag:'CBL07',cable_type:'Signal',diameter:0.35,conductors:2,conductor_size:'#16 AWG',weight:0.6,conduit_id:'C4',est_load:5},
- {tag:'CBL08',cable_type:'Power',diameter:1.8,conductors:3,conductor_size:'1/0 AWG',weight:3.2,conduit_id:'C4',est_load:150},
- {tag:'CBL09',cable_type:'Control',diameter:0.7,conductors:4,conductor_size:'#10 AWG',weight:1.5,conduit_id:'C5',est_load:40},
- {tag:'CBL10',cable_type:'Signal',diameter:0.1,conductors:1,conductor_size:'#22 AWG',weight:0.2,conduit_id:'C5',est_load:2},
- {tag:'CBL11',cable_type:'Power',diameter:1.8,conductors:3,conductor_size:'1/0 AWG',weight:4.2,conduit_id:'C5',est_load:150},
- {tag:'CBL12',cable_type:'Power',diameter:1.3,conductors:3,conductor_size:'#2 AWG',weight:3.5,conduit_id:'C6',est_load:115},
- {tag:'CBL13',cable_type:'Control',diameter:0.6,conductors:6,conductor_size:'#14 AWG',weight:1.0,conduit_id:'C6',est_load:15},
- {tag:'CBL14',cable_type:'Signal',diameter:0.3,conductors:2,conductor_size:'#18 AWG',weight:0.3,conduit_id:'C7',est_load:5},
- {tag:'CBL15',cable_type:'Power',diameter:1.1,conductors:3,conductor_size:'#4 AWG',weight:2.8,conduit_id:'C7',est_load:85},
- {tag:'CBL16',cable_type:'Signal',diameter:0.3,conductors:2,conductor_size:'#16 AWG',weight:0.7,conduit_id:'C8',est_load:5},
- {tag:'CBL17',cable_type:'Control',diameter:0.9,conductors:8,conductor_size:'#12 AWG',weight:1.8,conduit_id:'C8',est_load:20},
- {tag:'CBL18',cable_type:'Power',diameter:1.8,conductors:3,conductor_size:'1/0 AWG',weight:4.8,conduit_id:'C9',est_load:150},
- {tag:'CBL19',cable_type:'Signal',diameter:0.12,conductors:1,conductor_size:'#20 AWG',weight:0.3,conduit_id:'C9',est_load:3},
- {tag:'CBL20',cable_type:'Control',diameter:0.8,conductors:8,conductor_size:'#16 AWG',weight:1.2,conduit_id:'C10',est_load:10},
- {tag:'CBL21',cable_type:'Power',diameter:1.3,conductors:3,conductor_size:'#2 AWG',weight:3.6,conduit_id:'C10',est_load:115},
- {tag:'CBL22',cable_type:'Control',diameter:0.6,conductors:4,conductor_size:'#14 AWG',weight:0.9,conduit_id:'C11',est_load:15},
- {tag:'CBL23',cable_type:'Signal',diameter:0.1,conductors:1,conductor_size:'#22 AWG',weight:0.2,conduit_id:'C11',est_load:2},
- {tag:'CBL24',cable_type:'Power',diameter:1.5,conductors:3,conductor_size:'#1 AWG',weight:3.0,conduit_id:'C12',est_load:130},
- {tag:'CBL25',cable_type:'Control',diameter:0.8,conductors:6,conductor_size:'#12 AWG',weight:1.1,conduit_id:'C12',est_load:20},
- {tag:'CBL26',cable_type:'Power',diameter:1.3,conductors:3,conductor_size:'#2 AWG',weight:3.5,conduit_id:'C13',est_load:115},
- {tag:'CBL27',cable_type:'Signal',diameter:0.3,conductors:2,conductor_size:'#18 AWG',weight:0.4,conduit_id:'C13',est_load:5},
- {tag:'CBL28',cable_type:'Control',diameter:0.6,conductors:4,conductor_size:'#14 AWG',weight:1.3,conduit_id:'C14',est_load:15},
+ {tag:'CBL01',cable_type:'Power',diameter:2.6,conductors:3,conductor_size:'500 kcmil',weight:6.0,conduit_id:'C1',est_load:200},
+ {tag:'CBL02',cable_type:'Control',diameter:0.6,conductors:4,conductor_size:'#14 AWG',weight:0.8,conduit_id:'C1',est_load:7.5},
+ {tag:'CBL03',cable_type:'Signal',diameter:0.16,conductors:1,conductor_size:'#18 AWG',weight:0.5,conduit_id:'C2',est_load:2.5},
+ {tag:'CBL04',cable_type:'Power',diameter:1.3,conductors:3,conductor_size:'#2 AWG',weight:3.0,conduit_id:'C2',est_load:60},
+ {tag:'CBL05',cable_type:'Power',diameter:2.1,conductors:3,conductor_size:'4/0 AWG',weight:5.0,conduit_id:'C3',est_load:130},
+ {tag:'CBL06',cable_type:'Control',diameter:0.9,conductors:8,conductor_size:'#12 AWG',weight:1.2,conduit_id:'C3',est_load:10},
+ {tag:'CBL07',cable_type:'Signal',diameter:0.35,conductors:2,conductor_size:'#16 AWG',weight:0.6,conduit_id:'C4',est_load:2.5},
+ {tag:'CBL08',cable_type:'Power',diameter:1.8,conductors:3,conductor_size:'1/0 AWG',weight:3.2,conduit_id:'C4',est_load:75},
+ {tag:'CBL09',cable_type:'Control',diameter:0.7,conductors:4,conductor_size:'#10 AWG',weight:1.5,conduit_id:'C5',est_load:20},
+ {tag:'CBL10',cable_type:'Signal',diameter:0.1,conductors:1,conductor_size:'#22 AWG',weight:0.2,conduit_id:'C5',est_load:1},
+ {tag:'CBL11',cable_type:'Power',diameter:1.8,conductors:3,conductor_size:'1/0 AWG',weight:4.2,conduit_id:'C5',est_load:75},
+ {tag:'CBL12',cable_type:'Power',diameter:1.3,conductors:3,conductor_size:'#2 AWG',weight:3.5,conduit_id:'C6',est_load:60},
+ {tag:'CBL13',cable_type:'Control',diameter:0.6,conductors:6,conductor_size:'#14 AWG',weight:1.0,conduit_id:'C6',est_load:7.5},
+ {tag:'CBL14',cable_type:'Signal',diameter:0.3,conductors:2,conductor_size:'#18 AWG',weight:0.3,conduit_id:'C7',est_load:2.5},
+ {tag:'CBL15',cable_type:'Power',diameter:1.1,conductors:3,conductor_size:'#4 AWG',weight:2.8,conduit_id:'C7',est_load:42},
+ {tag:'CBL16',cable_type:'Signal',diameter:0.3,conductors:2,conductor_size:'#16 AWG',weight:0.7,conduit_id:'C8',est_load:2.5},
+ {tag:'CBL17',cable_type:'Control',diameter:0.9,conductors:8,conductor_size:'#12 AWG',weight:1.8,conduit_id:'C8',est_load:10},
+ {tag:'CBL18',cable_type:'Power',diameter:1.8,conductors:3,conductor_size:'1/0 AWG',weight:4.8,conduit_id:'C9',est_load:75},
+ {tag:'CBL19',cable_type:'Signal',diameter:0.12,conductors:1,conductor_size:'#20 AWG',weight:0.3,conduit_id:'C9',est_load:1.5},
+ {tag:'CBL20',cable_type:'Control',diameter:0.8,conductors:8,conductor_size:'#16 AWG',weight:1.2,conduit_id:'C10',est_load:5},
+ {tag:'CBL21',cable_type:'Power',diameter:1.3,conductors:3,conductor_size:'#2 AWG',weight:3.6,conduit_id:'C10',est_load:60},
+ {tag:'CBL22',cable_type:'Control',diameter:0.6,conductors:4,conductor_size:'#14 AWG',weight:0.9,conduit_id:'C11',est_load:7.5},
+ {tag:'CBL23',cable_type:'Signal',diameter:0.1,conductors:1,conductor_size:'#22 AWG',weight:0.2,conduit_id:'C11',est_load:1},
+ {tag:'CBL24',cable_type:'Power',diameter:1.5,conductors:3,conductor_size:'#1 AWG',weight:3.0,conduit_id:'C12',est_load:65},
+ {tag:'CBL25',cable_type:'Control',diameter:0.8,conductors:6,conductor_size:'#12 AWG',weight:1.1,conduit_id:'C12',est_load:10},
+ {tag:'CBL26',cable_type:'Power',diameter:1.3,conductors:3,conductor_size:'#2 AWG',weight:3.5,conduit_id:'C13',est_load:60},
+ {tag:'CBL27',cable_type:'Signal',diameter:0.3,conductors:2,conductor_size:'#18 AWG',weight:0.4,conduit_id:'C13',est_load:2.5},
+ {tag:'CBL28',cable_type:'Control',diameter:0.6,conductors:4,conductor_size:'#14 AWG',weight:1.3,conduit_id:'C14',est_load:7.5},
  {tag:'CBL29',cable_type:'Power',diameter:1.8,conductors:3,conductor_size:'1/0 AWG',weight:4.0,conduit_id:'C15',est_load:150},
- {tag:'CBL30',cable_type:'Signal',diameter:0.15,conductors:1,conductor_size:'#16 AWG',weight:0.6,conduit_id:'C16',est_load:3},
+ {tag:'CBL30',cable_type:'Signal',diameter:0.15,conductors:1,conductor_size:'#16 AWG',weight:0.6,conduit_id:'C16',est_load:1.5},
 ];
 // add additional cable properties for sample data
 SAMPLE_CABLES.forEach(c=>{
@@ -366,14 +384,14 @@ function filterTable(table, query){
  table.querySelectorAll('tbody tr').forEach(row => {
    let text = row.textContent.toLowerCase();
    row.querySelectorAll('input').forEach(inp => {
-     text += ' ' + (inp.value || '').toLowerCase();
+     text += ' ' + shownValueOf(inp).toLowerCase();
    });
    row.style.display = text.includes(q) ? '' : 'none';
  });
 }
 
 function ductbankHeaderText(th, index){
- const label=th.dataset.sortLabel || th.querySelector('.sort-label')?.textContent || th.textContent;
+ const label=th.querySelector('.sort-label')?.textContent || th.dataset.sortLabel || th.textContent;
  return label.trim() || `Column ${index + 1}`;
 }
 
@@ -853,8 +871,8 @@ function renderRouteProfile(profile=currentRouteProfile()){
  const cover=document.getElementById('routeProfileCoverRange');
  const bends=document.getElementById('routeProfileBendCount');
  const structures=document.getElementById('routeProfileStructureCount');
- if(length) length.textContent=`${summary.developedLengthFt.toLocaleString()} ft`;
- if(cover) cover.textContent=profile.points.length ? `${summary.minimumCoverIn}–${summary.maximumCoverIn} in` : '—';
+ if(length) length.textContent=formatDuctbankRouteLength(summary.developedLengthFt);
+ if(cover) cover.textContent=profile.points.length ? inUnits(`${summary.minimumCoverIn}–${summary.maximumCoverIn} in`,'in') : '—';
  if(bends) bends.textContent=`${summary.horizontalBends} H / ${summary.verticalBends} V`;
  if(structures) structures.textContent=String(summary.structureCount);
  const status=document.getElementById('routeProfileStatus');
@@ -862,11 +880,11 @@ function renderRouteProfile(profile=currentRouteProfile()){
   status.classList.toggle('is-ready',profile.ready);
   status.classList.toggle('is-warning',profile.warnings.length > 0);
   status.innerHTML=profile.ready
-   ? `<strong>Route profile active</strong><span>${profile.points.length} stations · ${profile.segments.length} segments · BOM uses ${escapeHtml(summary.developedLengthFt)} ft developed length${profile.warnings.length ? ` · ${profile.warnings.length} review note${profile.warnings.length===1?'':'s'}` : ''}</span>`
-   : `<strong>Single-length mode</strong><span>${escapeHtml(profile.warnings.join(' '))}</span>`;
+   ? `<strong>Route profile active</strong><span>${profile.points.length} stations · ${profile.segments.length} segments · BOM uses ${escapeHtml(formatDuctbankRouteLength(summary.developedLengthFt))} developed length${profile.warnings.length ? ` · ${profile.warnings.length} review note${profile.warnings.length===1?'':'s'}` : ''}</span>`
+   : `<strong>Single-length mode</strong><span>${escapeHtml(inUnits(profile.warnings.join(' '),'ft in'))}</span>`;
  }
  const limitations=document.getElementById('routeProfileLimitations');
- if(limitations) limitations.innerHTML=[...profile.warnings,...profile.limitations].map(note=>`<li>${escapeHtml(note)}</li>`).join('');
+ if(limitations) limitations.innerHTML=[...profile.warnings,...profile.limitations].map(note=>`<li>${escapeHtml(inUnits(note,'ft in'))}</li>`).join('');
  if(profile.ready){
   const routeLength=document.getElementById('ductbankLength');
   if(routeLength) routeLength.value=String(summary.developedLengthFt);
@@ -1362,37 +1380,17 @@ function updateAmpacityReport(scroll=false){
   ductThermRes:parseFloat(document.getElementById('ductThermRes').value)||0
  };
  const cables=getAllCables();
- if(cables.length===0){
-  document.getElementById('ampacityReport').innerHTML='<div class="message warning">No cables found.</div>';
-  return;
- }
  const total=cables.length;
  const countMap={};
  cables.forEach(c=>{countMap[c.conduit_id]=(countMap[c.conduit_id]||0)+1;});
- const rows=cables.map(c=>{
- const d=ampacityDetails(c,params,countMap[c.conduit_id],total);
- const neher=reportNumber(d.ampacity,0);
- const finite=window.finiteAmpacity?window.finiteAmpacity[c.tag]||'N/A':'N/A';
- const load=parseFloat(c.est_load)||0;
- const neherNum=parseFloat(neher);
- const finiteNum=parseFloat(finite);
- const over=(isFinite(neherNum)&&load>neherNum) ||
-             (isFinite(finiteNum)&&load>finiteNum);
- if(window.cableOverLimit) window.cableOverLimit[c.tag]=over;
- return `<tr class="${over?'over-limit-row':''}"><td>${escapeHtml(c.tag)}</td>`+
-        `<td>${reportNumber(d.Rdc,6)}</td><td>${reportNumber(d.Yc,3)}</td><td>${reportNumber(d.deltaTd,2)}</td>`+
-        `<td>${reportNumber(d.Rcond,3)}</td><td>${reportNumber(d.Rins,3)}</td><td>${reportNumber(d.Rduct,3)}</td>`+
-        `<td>${reportNumber(d.Rsoil,3)}</td><td>${reportNumber(d.Rca,3)}</td>`+
-        `<td>${reportNumber(d.rating,0)}</td><td>${reportNumber(d.conductorFactor,0)}</td>`+
-        `<td>${neher}</td><td>${finite}</td><td>${d.problem?'Not checked':(over?'Yes':'')}</td></tr>`;
-}).join('');
-const unrated=unratedCablesMessage(cables);
-document.getElementById('ampacityReport').innerHTML=
-   (unrated?`<div class="message warning">${escapeHtml(unrated)}</div>`:'')+
-   `<div class="ampacity-container"><table class="db-table ampacity-table"><thead><tr>`+
-   `<th>Cable</th><th>Rdc</th><th>Yc</th><th>&Delta;Td</th><th>Rcond</th><th>Rins</th><th>Rduct</th>`+
-   `<th>Rsoil</th><th>Rca</th><th>Tc</th><th>Cond.</th><th>Screening (A)</th><th>Finite (A)</th><th>Over</th></tr>`+
-   `</thead><tbody>${rows}</tbody></table></div>`;
+ const known=value=>Number.isFinite(parseFloat(value))?parseFloat(value):null;
+ const terms=new Map(cables.map(c=>[c.tag,ampacityDetails(c,params,countMap[c.conduit_id],total)]));
+ const checked=showDuctbankResult(cables.map(c=>{
+  const d=terms.get(c.tag);
+  return {tag:c.tag,conduit:c.conduit_id,load:parseFloat(c.est_load)||0,screening:known(reportNumber(d.ampacity,0)),finite:known(window.finiteAmpacity?.[c.tag]),
+   tempC:known(window.cableThermalTemps?.[c.tag]),ratingC:d.rating,problem:d.problem?(typeof d.problem==='string'?d.problem:'It has no conductor data.'):''};
+ }),terms,reportNumber,unratedCablesMessage(cables));
+ if(window.cableOverLimit) checked.forEach((cable,tag)=>{window.cableOverLimit[tag]=cable.over;});
  updateCableRowStyles();
  const det=document.getElementById('ampacityDetails');
  if(det){
@@ -1496,7 +1494,7 @@ function renderDuctbankCableKey(entries=[]){
    <button type="button" class="ductbank-cable-key-item" data-ductbank-cable-key-tag="${escapeHtml(entry.tag)}" aria-pressed="false">
     <span class="ductbank-cable-key-marker" aria-hidden="true">${entry.marker}</span>
     <span class="ductbank-cable-key-name">${escapeHtml(entry.tag)}</span>
-    <span class="ductbank-cable-key-size">${Number(entry.diameter).toFixed(2)} in</span>
+    <span class="ductbank-cable-key-size">${formatDuctbankDiameter(entry.diameter)}</span>
    </button>
   `).join('');
   return `
@@ -1541,7 +1539,7 @@ function renderDuctbankCablePopover(cable, point){
   <div class="ductbank-cable-popover-grid">
    ${cablePopoverMetric('Type',formatDuctbankQuickValue(cable.cable_type))}
    ${cablePopoverMetric('Conduit',formatDuctbankQuickValue(cable.conduit_id,'','Unassigned'))}
-   ${cablePopoverMetric('Diameter',formatDuctbankQuickNumber(cable.diameter,2,' in'))}
+   ${cablePopoverMetric('Diameter',formatDuctbankDiameter(cable.diameter))}
    ${cablePopoverMetric('Conductors',formatDuctbankQuickValue(cable.conductors))}
    ${cablePopoverMetric('Size',formatDuctbankQuickValue(cable.conductor_size))}
    ${cablePopoverMetric('Load',formatDuctbankQuickNumber(cable.est_load,0,' A'))}
@@ -1712,6 +1710,7 @@ function drawGrid(){
  }
  renderDuctbankCableKey(cableEntries);
  syncDuctbankCableSelection();
+ fitDuctbankDrawing();
 }
 
 function ductbankCableTitle(tag,conduitId){
@@ -2052,6 +2051,7 @@ function drawHeatMap(grid, conduitTemps, conduits, ambient){
  const cables=getAllCables();
  const ratings=cables.map(cableTemperatureRating).filter(r=>Number.isFinite(r) && r>0);
  const Tc=ratings.length?Math.min(...ratings):getConductorRating();
+ showHeatScale({minC:painted.minT,maxC:painted.maxT,limitC:Tc,colors:HEAT_COLORS});
  if(painted.maxT>Tc){
    console.warn(`Maximum temperature ${painted.maxT.toFixed(1)}\u00B0C exceeds ${Tc}\u00B0C rating.`);
  }
@@ -2562,9 +2562,9 @@ function renderDuctbankAmpacityOverList(context){
  const header=document.createElement('div');
  header.className='ductbank-ampacity-over-list-header';
  const title=document.createElement('strong');
- title.textContent='Ampacity estimates over';
+ title.textContent='Cables over their limit';
  const helper=document.createElement('span');
- helper.textContent='Select a cable to jump to its estimated load field.';
+ helper.textContent='Press a cable to go to its load.';
  header.append(title,helper);
  list.appendChild(header);
  const items=document.createElement('div');
@@ -2578,16 +2578,10 @@ function renderDuctbankAmpacityOverList(context){
    tag.textContent=entry.tag;
    const message=document.createElement('span');
    message.className='ductbank-ampacity-over-message';
-   message.textContent=`Load ${formatDuctbankAmpacity(entry.load)} exceeds estimate`;
+   message.textContent=overText(entry);
    const detail=document.createElement('span');
    detail.className='ductbank-ampacity-over-detail';
-   const estimates=[
-     `Screening ${formatDuctbankAmpacity(entry.neher)}`,
-     `Finite ${formatDuctbankAmpacity(entry.finite)}`
-   ];
-   const conduit=entry.conduitId ? `Conduit ${entry.conduitId}` : 'No conduit';
-   const extraReasons=entry.reasons.filter(reason=>!reason.startsWith('Screening ') && !reason.startsWith('Finite '));
-   detail.textContent=`${estimates.join(' / ')} - ${conduit}${extraReasons.length ? ` - ${extraReasons.join('; ')}` : ''}`;
+   detail.textContent=entry.conduitId ? `Conduit ${entry.conduitId}` : 'No conduit';
    item.append(tag,message,detail);
    item.addEventListener('click',()=>focusDuctbankAmpacityOverEntry(entry));
    items.appendChild(item);
@@ -2788,7 +2782,7 @@ function initDuctbankExperience(){
  scheduleDuctbankExperienceUpdate();
 }
 
-function modalField({ label, name, type = 'text', value = '', options = null, min = null, step = null, required = false, wide = false, help = '' }){
+function modalField({ label, name, type = 'text', value = '', options = null, min = null, step = null, required = false, wide = false, help = '', unit = '' }){
  const wrap=document.createElement('label');
  wrap.className=`modal-form-field${wide ? ' modal-form-field-wide' : ''}`;
  const span=document.createElement('span');
@@ -2796,6 +2790,7 @@ function modalField({ label, name, type = 'text', value = '', options = null, mi
  wrap.appendChild(span);
  const field=options ? document.createElement('select') : document.createElement('input');
  field.name=name;
+ if(unit) field.dataset.baseUnit=unit;
  if(!options) field.type=type;
  if(min !== null) field.min=String(min);
  if(step !== null) field.step=String(step);
@@ -2956,7 +2951,7 @@ async function openCableEntryModal(){
        {label:'Cable Tag',name:'tag',value:generateNextCableTag(),required:true},
        {label:'Type',name:'cable_type',options:['Power','Control','Signal'],value:DEFAULT_CABLE_ENTRY.cable_type},
        {label:'Conduit',name:'conduit_id',options:conduitOptions,value:conduitOptions[0] || '',help:conduitOptions[0] ? '' : 'Add a conduit first to assign this cable.'},
-       {label:'Outside Diameter (in)',name:'diameter',type:'number',value:DEFAULT_CABLE_ENTRY.diameter,min:0,step:'any',required:true},
+       {label:'Outside Diameter (in)',name:'diameter',unit:'in',type:'number',value:DEFAULT_CABLE_ENTRY.diameter,min:0,step:'any',required:true},
        {label:'Conductors',name:'conductors',type:'number',value:DEFAULT_CABLE_ENTRY.conductors,min:1,step:1},
        {label:'Conductor Size',name:'conductor_size',options:conductorSizeEntryOptions(),value:DEFAULT_CABLE_ENTRY.conductor_size},
        {label:'Estimated Load (A)',name:'est_load',type:'number',value:DEFAULT_CABLE_ENTRY.est_load,min:0,step:'any'},
@@ -2972,8 +2967,8 @@ async function openCableEntryModal(){
      [
        {label:'Insulation Type',name:'insulation_type',options:insulationTypesForRating(getConductorRating()),value:DEFAULT_CABLE_ENTRY.insulation_type},
        {label:'Insulation Rating',name:'insulation_rating',options:['60','75','90'],value:String(getConductorRating())},
-       {label:'Insulation Thickness (in)',name:'insulation_thickness',type:'number',value:'',min:0,step:'any'},
-       {label:'Weight (lb/ft)',name:'weight',type:'number',value:'',min:0,step:'any'},
+       {label:'Insulation Thickness (in)',name:'insulation_thickness',unit:'in',type:'number',value:'',min:0,step:'any'},
+       {label:'Weight (lb/ft)',name:'weight',unit:'lb/ft',type:'number',value:'',min:0,step:'any'},
        {label:'Voltage Rating',name:'voltage_rating',value:DEFAULT_CABLE_ENTRY.voltage_rating},
        {label:'Shielding / Jacket',name:'shielding_jacket',options:['','Lead','Copper Tape'],value:DEFAULT_CABLE_ENTRY.shielding_jacket}
      ].forEach(field=>advanced.appendChild(modalField(field)));
@@ -3000,7 +2995,7 @@ async function openCableEntryModal(){
        return false;
      }
      if(!(parseFloat(values.diameter)>0)){
-       showAlertModal('Cable Diameter Required','Enter the cable outside diameter in inches.');
+       showAlertModal('Cable Diameter Required','Enter the cable outside diameter.');
        return false;
      }
      if(conduits.length && !conduitId){
@@ -3088,7 +3083,7 @@ async function loadCompleteDuctbankExample(){
  await loadSampleCables({silent:true});
  validateDuctbankInputs({scrollToWarnings:false});
  saveDuctbankSession();
- showToast('Loaded complete ductbank example');
+ showToast('Example loaded. CBL29 is over its limit on purpose.');
 }
 
 document.getElementById('addConduit').addEventListener('click',openConduitEntryModal);
@@ -3280,13 +3275,6 @@ function currentDuctbankBOM(){
  return buildDuctbankBOM(ductbankBomInput());
 }
 
-function formatDuctbankBomQuantity(value, maximumFractionDigits=2){
- const number=Number(value);
- return Number.isFinite(number)
-  ? number.toLocaleString(undefined,{maximumFractionDigits})
-  : '0';
-}
-
 function ductbankBomOptionIncluded(optionKey){
  if(optionKey==='groundWire') return ductbankBomOptionState.includeGroundWire;
  if(optionKey==='redWarningDye') return ductbankBomOptionState.includeRedDye;
@@ -3304,7 +3292,7 @@ function ductbankBomIncludeCell(row){
 }
 
 function ductbankBomSpecificationCell(row){
- if(row.optionKey!=='groundWire') return escapeHtml(row.specification);
+ if(row.optionKey!=='groundWire') return escapeHtml(inUnits(row.specification,'ft in'));
  const disabled=ductbankBomOptionState.includeGroundWire ? '' : 'disabled';
  return `<div class="ductbank-bom-inline-inputs">
   <label>Runs
@@ -3324,26 +3312,26 @@ function renderDuctbankBom(){
  if(!body) return;
  const bom=currentDuctbankBOM();
  const summary=bom.summary;
- document.getElementById('ductbank-bom-route-length').textContent=`${formatDuctbankBomQuantity(summary.routeLengthFt)} ft`;
- document.getElementById('ductbank-bom-conduit-length').textContent=`${formatDuctbankBomQuantity(summary.conduitLengthFt)} LF`;
- document.getElementById('ductbank-bom-concrete').textContent=`${formatDuctbankBomQuantity(summary.concreteCubicYards)} CY`;
- document.getElementById('ductbank-bom-excavation').textContent=`${formatDuctbankBomQuantity(summary.excavationCubicYards)} CY`;
+ document.getElementById('ductbank-bom-route-length').textContent=formatDuctbankRouteLength(summary.routeLengthFt);
+ document.getElementById('ductbank-bom-conduit-length').textContent=ductbankBomQuantity(summary.conduitLengthFt,'LF').join(' ');
+ document.getElementById('ductbank-bom-concrete').textContent=ductbankBomQuantity(summary.concreteCubicYards,'CY').join(' ');
+ document.getElementById('ductbank-bom-excavation').textContent=ductbankBomQuantity(summary.excavationCubicYards,'CY').join(' ');
  const status=document.getElementById('ductbank-bom-status');
  status.classList.toggle('is-ready',bom.ready);
  status.classList.toggle('is-warning',bom.warnings.length > 0);
  status.innerHTML=bom.ready
   ? `<strong>${escapeHtml(bom.tag || 'Current ductbank')}</strong><span>${bom.rows.length} line items · ${bom.summary.optionalLineItems} optional selected · Screening takeoff ready for review${bom.warnings.length ? ` · ${bom.warnings.length} note${bom.warnings.length === 1 ? '' : 's'}` : ''}</span>`
-  : `<strong>BOM needs input</strong><span>${escapeHtml(bom.warnings.join(' '))}</span>`;
+  : `<strong>BOM needs input</strong><span>${escapeHtml(inUnits(bom.warnings.join(' '),'ft in'))}</span>`;
  const displayRows=[...bom.rows.filter(row=>!row.optional),...bom.optionalRows];
- body.innerHTML=displayRows.map(row=>`
+ body.innerHTML=displayRows.map(row=>({...row,shown:ductbankBomQuantity(row.quantity,row.unit)})).map(row=>`
   <tr${row.optional ? ` class="ductbank-bom-row--optional ${row.included ? 'is-included' : 'is-excluded'}"` : ''}>
    <td class="ductbank-bom-include">${ductbankBomIncludeCell(row)}</td>
    <td><span class="ductbank-bom-category">${escapeHtml(row.category)}</span></td>
    <td>${escapeHtml(row.item)}</td>
    <td>${ductbankBomSpecificationCell(row)}</td>
-   <td class="ductbank-bom-quantity">${escapeHtml(formatDuctbankBomQuantity(row.quantity))}</td>
-   <td>${escapeHtml(row.unit)}</td>
-   <td class="ductbank-bom-basis">${escapeHtml(row.basis)}</td>
+   <td class="ductbank-bom-quantity">${escapeHtml(row.shown[0])}</td>
+   <td>${escapeHtml(row.shown[1])}</td>
+   <td class="ductbank-bom-basis">${escapeHtml(inUnits(row.basis,'ft in'))}</td>
   </tr>`).join('');
  const empty=document.getElementById('ductbank-bom-empty');
  const tableWrap=document.getElementById('ductbankBomTable')?.closest('.ductbank-table-wrap');
@@ -3360,7 +3348,7 @@ function renderDuctbankBom(){
  if(tableWrap) tableWrap.hidden=!bom.ready;
  const notes=document.getElementById('ductbank-bom-notes');
  if(notes){
-  notes.innerHTML=[...bom.warnings,...bom.exclusions].map(note=>`<li>${escapeHtml(note)}</li>`).join('');
+  notes.innerHTML=[...bom.warnings,...bom.exclusions].map(note=>`<li>${escapeHtml(inUnits(note,'ft in'))}</li>`).join('');
  }
  setDuctbankButtonEnabled('exportDuctbankBomBtn',bom.ready,'Enter a route length and add conduits before exporting the BOM.');
  setDuctbankButtonEnabled('exportBomBtn',bom.ready,'Enter a route length and add conduits before exporting the BOM.');
@@ -3550,7 +3538,9 @@ function downloadCanvasData(){
  URL.revokeObjectURL(a.href);
 }
 
-function deleteSavedData(){
+async function deleteSavedData(){
+ const rows=getAllConduits().length+getAllCables().length;
+ if(rows&&!(await openModal({title:'Clear this page?',description:`This removes ${getAllConduits().length} conduits, ${getAllCables().length} cables and the settings on this page. The project’s schedules stay as they are.`,primaryText:'Clear the page',secondaryText:'Keep it',onSubmit:()=>true}))) return;
 removeItem('ductbankSession');
  document.querySelector('#conduitTable tbody').innerHTML='';
  document.querySelector('#cableTable tbody').innerHTML='';
@@ -3807,6 +3797,7 @@ updateHeatSourceVisibility();
 initDuctbankCablePopover();
 initDuctbankCableTableDisclosure();
 initDuctbankExperience();
+onUnitsChange(()=>{ drawGrid(); renderRouteProfile(); scheduleDuctbankExperienceUpdate(); });
 loadConductorProperties().then(()=>{
   // sync local copy used by inline functions
   if(window.CONDUCTOR_PROPS) CONDUCTOR_PROPS = window.CONDUCTOR_PROPS;
@@ -3818,7 +3809,11 @@ loadConductorProperties().then(()=>{
   const projectCables=getCables();
   const requestedDuctbankId=new URLSearchParams(location.search).get('ductbank')||'';
   const storedSession=getItem('ductbankSession');
+  const site=mountSiteDataStrip({before:document.getElementById('site-strip-place'),fields:siteFieldsFor('ductbankroute.html')});
+  setAssumedValues(()=>['soilTempC','ambientMaxC','soilThermalKmW'].filter(key=>site.read(key).state==='default')
+    .map(key=>({soilTempC:'soil temperature',ambientMaxC:'air temperature',soilThermalKmW:'soil thermal resistivity'})[key]));
   loadDuctbankSession();
+  if(storedSession) site.restored();
   renderRouteProfile();
   const sessionDuctbankId=document.getElementById('ductbankTag')?.value||'';
   const selectedDuctbankId=requestedDuctbankId||sessionDuctbankId||projectDuctbankId(projectDuctbanks[0]);
@@ -3845,6 +3840,12 @@ loadConductorProperties().then(()=>{
     }
     loadCablesFromSchedule();
   });
+  site.refresh();
+  updateAmpacityReport();
+  if(storedSession&&projectDuctbanks.some(ductbank=>projectDuctbankId(ductbank)===document.getElementById('ductbankTag')?.value)){
+    const route=buildProjectDuctbankRoute({ductbanks:projectDuctbanks,conduits:projectConduits,cables:projectCables,selectedDuctbankId:document.getElementById('ductbankTag').value});
+    showScheduleDifferences({page:{cables:getAllCables(),conduits:getAllConduits()},route,update:()=>{applyDuctbankRouteData(route); showToast('Updated from the schedules');}});
+  }
 });
 loadSoilResistivityData().then(data=>{
   populateSoilReferences(data);

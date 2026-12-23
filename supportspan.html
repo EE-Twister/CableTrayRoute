@@ -33,7 +33,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -53,8 +53,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -88,6 +88,16 @@
         <h1>Support Span</h1>
         <p class="page-subtitle">Find the longest support spacing a cable tray can take at its load.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>The NEMA load class of the tray and the weight of the cables per foot, or the list of cables.</dd></div>
+          <div><dt>What you get</dt><dd>The longest support spacing that the tray can take at this load.</dd></div>
+          <div><dt>What it means</dt><dd>The span is never more than the rated span of the class, even when the tray is lightly loaded. Wind, snow and a person’s weight are not in it.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
@@ -115,6 +125,11 @@
         </p>
       </details>
 
+      <div id="site-strip-place"></div>
+
+      <div class="tool-columns">
+      <div class="tool-columns__sketch"><div id="span-sketch"></div></div>
+      <div class="tool-columns__inputs">
       <!-- Common: load class selector (used by both modes) -->
       <fieldset>
         <legend><strong>Tray Load Class</strong></legend>
@@ -122,12 +137,23 @@
           <button class="helpBtn" data-doc="docs/standards.html#nema-load-classes"
                   aria-label="Help — NEMA load classes">?</button>
         </label>
-        <select id="loadClass" aria-describedby="loadClassHint"></select>
-        <p id="loadClassHint" class="field-hint">
+        <select id="loadClass" data-units-text="lb/ft" aria-describedby="loadClassHint"></select>
+        <p id="loadClassHint" class="field-hint" data-units-text="ft lb/ft">
           Select the load class stamped on the tray or specified by the manufacturer.
           In traditional NEMA classes, the number is the rated span and A/B/C
           correspond to 50/75/100 lbs/ft. For example, 12A is 50 lbs/ft at 12 ft.
         </p>
+        <div class="field-row">
+          <label for="planned-span">Planned span (ft, optional)</label>
+          <input type="number" id="planned-span" data-base-unit="ft" min="0.5" step="any" placeholder="Leave blank for the longest span" aria-describedby="plannedSpanHint">
+          <p id="plannedSpanHint" class="field-hint">The support spacing you intend to use. The page then says whether it is close enough.</p>
+        </div>
+        <div class="field-row">
+          <label for="other-load">Snow, ice or other load on the tray (lbs/ft)</label>
+          <input type="number" id="other-load" data-base-unit="lb/ft" min="0" step="any" value="0" aria-describedby="otherLoadHint weather-load-hint">
+          <p id="otherLoadHint" class="field-hint">Counted with the cables against the load class. Leave 0 indoors.</p>
+          <p id="weather-load-hint" class="field-hint" hidden></p>
+        </div>
       </fieldset>
 
       <!-- Mode toggle -->
@@ -145,6 +171,7 @@
 
       <!-- Manual mode section -->
       <section id="manualSection" aria-label="Manual cable input">
+        <div id="tray-pick" class="tray-pick" hidden></div>
         <fieldset>
           <legend><strong>Cable List</strong></legend>
           <p class="field-hint">Add cables below and the total weight per foot will be
@@ -160,7 +187,7 @@
                           aria-label="Help — conductor sizes">?</button>
                 </th>
                 <th scope="col">Quantity</th>
-                <th scope="col">Weight (lbs/ft)</th>
+                <th scope="col" data-base-unit="lb/ft">Weight (lbs/ft)</th>
                 <th scope="col">Remove</th>
               </tr>
             </thead>
@@ -174,13 +201,14 @@
         <fieldset>
           <legend><strong>Total Cable Weight</strong></legend>
           <label for="cableWeightPerFt">
-            Cable weight per linear foot of tray (lbs/ft)
+            Cable weight per length of tray (lbs/ft)
             <button class="helpBtn" data-doc="docs/standards.html#cable-weights"
                     aria-label="Help — cable weights">?</button>
           </label>
-          <input type="number" id="cableWeightPerFt" min="0.001" step="0.001"
+          <input type="number" id="cableWeightPerFt" data-base-unit="lb/ft" min="0.001" step="0.001"
                  placeholder="e.g. 4.5"
                  aria-describedby="weightHint">
+          <p id="weight-from" class="field-hint" role="status"></p>
           <p id="weightHint" class="field-hint">
             Summed automatically from the cable list above, or enter a value manually.
             Include all cables sharing this tray section.
@@ -188,11 +216,14 @@
         </fieldset>
 
         <div id="controls">
-          <button id="calcBtn" type="button">Calculate Span</button>
+          <button class="btn primary-btn" id="calcBtn" type="button">Calculate Span</button>
         </div>
-
-        <div id="results" role="region" aria-live="polite" aria-label="Span results"></div>
       </section>
+      </div>
+      <div class="tool-columns__answer">
+      <div id="results" data-units-text="ft lb/ft" role="region" aria-live="polite" aria-label="Span results" data-study-result="supportSpan"></div>
+      </div>
+      </div>
 
       <!-- Schedule mode section -->
       <section id="scheduleSection" hidden aria-label="Schedule evaluation">
@@ -204,8 +235,8 @@
         600 V copper tray cable data, or an estimate from it that is listed below the
         results. A tray with a cable whose weight isn't known shows
         <strong>WEIGHT MISSING</strong> and gets no span.</p>
-        <button type="button" id="loadScheduleBtn">Evaluate Trays from Schedule</button>
-        <div id="scheduleResults" role="region" aria-live="polite"
+        <button type="button" class="btn primary-btn" id="loadScheduleBtn">Evaluate Trays from Schedule</button>
+        <div id="scheduleResults" data-units-text="ft lb/ft" data-study-result="supportSpan" role="region" aria-live="polite"
              aria-label="Schedule evaluation results"></div>
       </section>
 
@@ -227,6 +258,9 @@
       then click <em>Calculate Span</em>.</p>
       <p><strong>Schedule mode:</strong> reads trays and cables from the current project
       and evaluates every tray at once.</p>
+      <p><strong>Planned span:</strong> enter the span you plan to see whether it is short enough.
+      Snow, ice and other loads count with the cables. The result is kept for
+      <a href="structuralcombinations.html">Load Combinations</a> and the report.</p>
       <p><button class="helpBtn" data-doc="docs/standards.html">Standards Reference</button></p>
     </div>
   </div>

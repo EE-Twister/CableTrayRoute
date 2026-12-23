@@ -32,13 +32,14 @@ import {
 } from './studyResultContext.mjs';
 import { evaluateConduitFill, recordId as conduitRecordId } from './conduitFill.mjs';
 import { assignConduitCables } from './conduitCableAssignments.mjs';
-import { cablesAssignedToTray, evaluateTrayFillWithCompartments, summarizeTrayFillResult } from './trayFill.mjs';
+import { cablesAssignedToTray, evaluateTrayFillWithCompartments, summarizeTrayFillResult, trayInsideWidthIn } from './trayFill.mjs';
 import { assessArcFlashResultPlausibility } from './arcFlashResultUnits.mjs';
 import { normalizeRouteResultState } from './routeResults.mjs';
 import { parseTradeSize } from './pullBoxSizing.mjs';
 import { busStatusLabel } from './loadFlowBusStatus.mjs';
 import { cableLengthFt } from '../utils/cableLength.mjs';
 import { savedFrequencyScans } from './savedFrequencyScans.mjs';
+import { studyName } from './studyNames.mjs';
 
 
 // ---------------------------------------------------------------------------
@@ -183,7 +184,7 @@ const round2 = value => (Number.isFinite(value) ? +value.toFixed(2) : null);
 function buildTrayFillRow(tray, cables) {
   const id = tray.tray_id || tray.id || '—';
   const type = tray.tray_type || '—';
-  const widthIn = parseFloat(tray.inside_width ?? tray.width) || null;
+  const widthIn = trayInsideWidthIn(tray);
   const assigned = cablesAssignedToTray(tray, cables);
   if (!assigned.length) {
     return { id, type, widthIn, areaIn2: null, fillIn2: null, usedPct: 0, limitPct: 100, status: 'ok', basis: 'No cables assigned', note: '' };
@@ -730,6 +731,8 @@ export function buildShortCircuitSection(studies = {}, approvals = {}, options =
     }
     const datasetFingerprint = data._meta?.inputFingerprint ?? null;
     const datasetCalculatedAt = data._meta?.updatedAt ?? data.updatedAt ?? data.generatedAt ?? null;
+    // The study's own record of its inputs decides. An older result has only the fingerprint of the whole project.
+    const freshnessOf = fingerprint => (assessment.provenance?.inputRecord ? assessment.freshness : resultFreshness(fingerprint, options?.currentInputFingerprint));
     raw.forEach(entry => {
       const e = entry && typeof entry === 'object' ? entry : { value: entry };
       const row = {
@@ -755,7 +758,7 @@ export function buildShortCircuitSection(studies = {}, approvals = {}, options =
       }
       if (options !== undefined) {
         row.currentInputFingerprint = options?.currentInputFingerprint || null;
-        row.freshness = resultFreshness(row.inputFingerprint, row.currentInputFingerprint);
+        row.freshness = freshnessOf(row.inputFingerprint);
       }
       if (Object.prototype.hasOwnProperty.call(e, 'calculatedAt') || datasetCalculatedAt) {
         row.calculatedAt = e.calculatedAt ?? datasetCalculatedAt;
@@ -773,7 +776,7 @@ export function buildShortCircuitSection(studies = {}, approvals = {}, options =
     };
     if (options !== undefined) {
       summary.currentInputFingerprint = options?.currentInputFingerprint || null;
-      summary.freshness = resultFreshness(datasetFingerprint, summary.currentInputFingerprint);
+      summary.freshness = freshnessOf(datasetFingerprint);
     }
     if (!assessment.eligible) {
       summary.status = assessment.label;
@@ -1470,6 +1473,24 @@ export function buildBessHazardSection(studies = {}, approvals = {}) {
 // Full package HTML renderer
 // ---------------------------------------------------------------------------
 
+/** "minArcDurationS" reads "min arc duration s": a record's own names in words, for a line in the report. */
+const spokenKey = key => String(key).replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_.]+/g, ' ').toLowerCase();
+
+/** A saved record as words in place of program text. Empty entries are left out. @param {any} value @returns {string} */
+export function plainWords(value) {
+  if (value === null || value === undefined || value === '') return '';
+  if (typeof value === 'boolean') return value ? 'yes' : 'no';
+  if (typeof value !== 'object') return String(value);
+  if (Array.isArray(value)) return value.map(plainWords).filter(Boolean).join('; ');
+  return Object.entries(value).map(([key, entry]) => [spokenKey(key), plainWords(entry)]).filter(([, words]) => words).map(([key, words]) => `${key}: ${words}`).join('; ');
+}
+
+/** Which project and scenario a result was worked out in. @param {any} provenance */
+function runPlace(provenance) {
+  const { projectIdentity = {}, scenario } = provenance && typeof provenance === 'object' ? provenance : {};
+  return [projectIdentity?.projectName || projectIdentity?.projectId, scenario ? `scenario ${scenario}` : ''].filter(Boolean).join(', ') || 'Not recorded';
+}
+
 /**
  * Render a ReportPackage to an HTML string for preview or export.
  * Handles all section types including the new Meta and Study sections.
@@ -1529,8 +1550,8 @@ export function renderPackageHTML(pkg, baseReport = {}) {
 
   const jsonText = value => {
     if (value == null || value === '') return 'Not recorded';
-    if (typeof value === 'string') return value;
-    try { return JSON.stringify(value); } catch (_) { return String(value); }
+    if (typeof value !== 'object') return String(value);
+    return plainWords(value) || 'None recorded';
   };
   const listText = value => Array.isArray(value)
     ? (value.join('; ') || 'None recorded')
@@ -1541,10 +1562,8 @@ export function renderPackageHTML(pkg, baseReport = {}) {
       ? metadata.warnings.join('; ')
       : jsonText(metadata.warnings);
     return `<div class="report-study-metadata">
-      <strong>Result status:</strong> ${esc(metadata.label || 'Freshness unknown')}
-      &nbsp;·&nbsp; <strong>Validity:</strong> ${esc(metadata.validity || 'unevaluated')}
-      &nbsp;·&nbsp; <strong>Freshness:</strong> ${esc(metadata.freshness || 'unknown')}
-      &nbsp;·&nbsp; <strong>Eligibility:</strong> ${esc(metadata.eligible ? 'eligible' : 'withheld')}
+      <strong>Result status:</strong> ${esc(metadata.statusReason || `${metadata.label || 'Not confirmed'}.`)}
+      ${metadata.present !== false && !metadata.eligible ? 'The values below are withheld until the study is run again.' : ''}
       <details class="report-detail"><summary>Saved result context</summary><dl class="report-summary-list">
         <div><dt>Input fingerprint</dt><dd>${esc(metadata.sourceFingerprint || 'Not recorded')}</dd></div>
         <div><dt>Current input fingerprint</dt><dd>${esc(metadata.currentInputFingerprint || 'Not recorded')}</dd></div>
@@ -1561,7 +1580,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
         <div><dt>Independent derivation</dt><dd>${esc(jsonText(metadata.independentDerivation))}</dd></div>
         <div><dt>Warnings</dt><dd>${esc(warnings || 'None recorded')}</dd></div>
         <div><dt>Study options</dt><dd>${esc(jsonText(metadata.studyOptions))}</dd></div>
-        <div><dt>Provenance</dt><dd>${esc(jsonText(metadata.provenance))}</dd></div>
+        <div><dt>Run in</dt><dd>${esc(runPlace(metadata.provenance))}</dd></div>
       </dl></details>
     </div>`;
   };
@@ -1627,14 +1646,14 @@ export function renderPackageHTML(pkg, baseReport = {}) {
   if (studyIndexRows.length) {
     html += `
 <section class="report-section" id="rpt-study-index">
-  <h2>Study Result Lifecycle Index</h2>
-  <p class="report-note">Every stored study key is listed with its validity and source freshness. Ineligible values remain withheld in the detailed sections.</p>
+  <h2>Saved Studies</h2>
+  <p class="report-note">Every saved study, and whether its result still matches the project. Values of a result that is out of date, not confirmed or not complete are withheld in the sections below.</p>
   <div class="report-scroll"><table class="report-table">
-    <thead><tr><th>Study</th><th>Present</th><th>Validity</th><th>Freshness</th><th>Eligibility</th><th>Status</th><th>Calculation Version</th><th>Calculated At</th><th>Source</th><th>Input Sources</th><th>Assumptions</th><th>Limitations</th><th>Expected Units</th><th>Study Options</th><th>Warnings</th></tr></thead>
+    <thead><tr><th>Study</th><th>Status</th><th>What changed</th><th>Values</th><th>Calculation Version</th><th>Calculated At</th><th>Source</th><th>Input Sources</th><th>Assumptions</th><th>Limitations</th><th>Expected Units</th><th>Study Options</th><th>Warnings</th></tr></thead>
     <tbody>${studyIndexRows.map(row => `<tr>
-      <td>${esc(row.studyKey)}</td><td>${esc(row.present ? 'Yes' : 'No')}</td><td>${esc(row.validity || 'unevaluated')}</td>
-      <td>${esc(row.freshness || 'unknown')}</td><td>${esc(row.eligible ? 'eligible' : 'withheld')}</td>
-      <td>${esc(row.label || 'Freshness unknown')}</td><td>${esc(row.calculationVersion || 'Not recorded')}</td>
+      <td>${esc(studyName(row.studyKey))}</td><td>${esc(row.label || 'Not confirmed')}</td>
+      <td>${esc((row.statusReason || '').replace(`${row.label}. `, '') || '—')}</td><td>${esc(row.eligible ? 'Shown' : 'Withheld')}</td>
+      <td>${esc(row.calculationVersion || 'Not recorded')}</td>
       <td>${esc(row.runAt || 'Not recorded')}</td><td>${esc(jsonText(row.source))}</td>
       <td>${esc(jsonText(row.inputSources))}</td><td>${esc(jsonText(row.assumptions))}</td>
       <td>${esc(jsonText(row.limitations))}</td><td>${esc(jsonText(row.units))}</td>
@@ -1884,6 +1903,8 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     'frequencyScan', 'transientStability', 'optimalPowerFlow', 'reliability',
     // analysis/reportSupplementalSections.mjs builds these in the same shape.
     'sustainability', 'tccSettings', 'hazAreaClass', 'insulationCoord', 'lighting',
+    // analysis/reportStructuralSections.mjs too.
+    'windLoad', 'seismicBracing', 'supportSpan', 'structuralCombinations',
   ];
   for (const key of advancedStudyKeys) {
     const s = sections[key];

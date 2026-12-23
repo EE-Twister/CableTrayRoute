@@ -98,7 +98,7 @@
     .tag-chip:hover,
     .tag-chip[aria-pressed="true"] {
       background: var(--button-bg, #1565c0);
-      color: #fff !important;
+      color: var(--button-text) !important;
       border-color: var(--button-bg, #1565c0);
     }
     .gallery-grid {
@@ -234,8 +234,8 @@
       width: 1.5rem;
       height: 1.5rem;
       border-radius: 50%;
-      background: var(--color-primary, #1565c0);
-      color: #fff;
+      background: var(--button-bg);
+      color: var(--button-text);
       font-size: 0.78rem;
       font-weight: 700;
       display: flex;
@@ -244,7 +244,8 @@
       flex-shrink: 0;
     }
     .checklist-step--done .checklist-step__num {
-      background: var(--color-success, #2e7d32);
+      background: var(--color-success);
+      color: var(--color-surface-strong);
     }
     .checklist-step__body { flex: 1; }
     .checklist-step__label { font-size: 0.9rem; font-weight: 600; }
@@ -272,7 +273,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -292,8 +293,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -334,6 +335,16 @@
         <h1>Sample Gallery</h1>
         <p class="page-subtitle">Complete sample projects to open and explore.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Nothing. Choose a sample project.</dd></div>
+          <div><dt>What you get</dt><dd>A complete project opened in the workspace, with a checklist of pages to visit.</dd></div>
+          <div><dt>What it means</dt><dd>The values show how the tools work together and are not a design to copy. Save your own project first, because the sample takes its place.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>About This Gallery</summary>

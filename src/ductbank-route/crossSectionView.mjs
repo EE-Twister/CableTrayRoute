@@ -8,6 +8,7 @@ import {
   heatSourceBox,
   packCircles
 } from './crossSectionModel.mjs';
+import { drawingDimension, drawingTemperature, formatDuctbankDepthCallout } from './unitDisplay.mjs';
 
 function append(parent, tag, attrs = {}, text = '') {
   const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -28,7 +29,7 @@ function horizontalDimension(svg, from, to, y, inches) {
   line(svg, from, to, y, y);
   line(svg, from, from, y - 4, y + 4);
   line(svg, to, to, y - 4, y + 4);
-  append(svg, 'text', { x: (from + to) / 2, y: y - 6, 'font-size': 10, 'text-anchor': 'middle' }, `${inches.toFixed(2)}"`);
+  append(svg, 'text', { x: (from + to) / 2, y: y - 6, 'font-size': 10, 'text-anchor': 'middle' }, drawingDimension(inches));
 }
 
 /** A vertical dimension, with its length beside the middle. */
@@ -42,7 +43,7 @@ function verticalDimension(svg, x, from, to, inches) {
     'font-size': 10,
     'text-anchor': 'start',
     'dominant-baseline': 'middle'
-  }, `${inches.toFixed(2)}"`);
+  }, drawingDimension(inches));
 }
 
 /**
@@ -85,7 +86,7 @@ export function drawCrossSection(svg, options) {
   if (encased) {
     const minimumCover = Math.min(pads.top, pads.bottom, pads.left, pads.right);
     append(svg, 'text', { x: originX + 8, y: originY + 16, 'font-size': 10, 'font-weight': 700, fill: '#334155' },
-      `CONCRETE ENCASEMENT - ${minimumCover.toFixed(2)}" MIN COVER`);
+      `CONCRETE ENCASEMENT - ${drawingDimension(minimumCover)} MIN COVER`);
   }
   const right = originX + ductWidth * scale;
   const bottom = originY + ductHeight * scale;
@@ -194,7 +195,7 @@ function drawHeatSource(svg, source, { originX, originY, ductWidth }) {
     'text-anchor': 'middle',
     'dominant-baseline': 'middle'
   }, text);
-  if (source.temperature) label(cy, source.temperature);
+  if (source.temperature) label(cy, drawingTemperature(source.temperature));
   // The tag goes inside the outline, above the temperature.
   if (source.tag) label(box.round ? cy - width / 4 : cy - 6, source.tag);
   horizontalDimension(svg, originX + ductWidth * DRAWING_SCALE, x, cy, Math.max(0, box.x - ductWidth));
@@ -301,11 +302,6 @@ function drawSurroundings(svg, defs, { layout, context, encased }) {
   });
 }
 
-/** @param {number} inches */
-function depthCallout(inches) {
-  return inches <= 0 ? 'At grade' : `${Math.round(inches * 10) / 10} in`;
-}
-
 function drawGradeCallout(svg, { layout, context, showFill }) {
   const { width, height, originX, originY, ductWidth } = layout;
   const { gradeY, depthIn, coverCompressed } = context;
@@ -410,7 +406,7 @@ function drawGradeCallout(svg, { layout, context, showFill }) {
     fill: '#0f172a',
     'font-size': 13,
     'font-weight': 800
-  }, `Elevation to grade: ${depthCallout(depthIn)}`);
+  }, `Elevation to grade: ${formatDuctbankDepthCallout(depthIn)}`);
   if (coverCompressed) {
     append(group, 'text', {
       x: labelX,

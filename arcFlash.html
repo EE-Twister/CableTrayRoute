@@ -43,7 +43,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -63,8 +63,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -97,7 +97,22 @@
         <h1>Arc Flash</h1>
         <p>Calculate incident energy, verify clearing-time evidence, and prepare review-controlled label drafts using IEEE 1584-2018.</p>
       </header>
-      <section id="arcflash-readiness" class="arcflash-readiness" data-status="empty" aria-labelledby="arcflash-readiness-title">
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>For one place: the fault current, the gap, the enclosure, the working distance and the clearing time, typed on the page. For a project: Short Circuit results and devices with settings.</dd></div>
+          <div><dt>What you get</dt><dd>The energy at the worker, the arc flash boundary, the arc rating the clothing needs, how the energy grows with the clearing time, and a draft label.</dd></div>
+          <div><dt>What it means</dt><dd>The clearing time drives the energy, so check where it came from. A label is a draft until its data is complete and an engineer has approved it.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
+      <div id="page-view-switch" class="view-switch" role="group" aria-label="What to work on" hidden data-study-lifecycle-ignore>
+        <button type="button" class="btn" data-show-view="quick" aria-pressed="false">Quick network</button>
+        <button type="button" class="btn" data-show-view="project" aria-pressed="false">Project study</button>
+      </div>
+      <section id="quick-network" class="card quick-network" aria-label="Quick network" data-study-lifecycle-ignore hidden></section>
+      <section data-page-view="project" id="arcflash-readiness" class="arcflash-readiness" data-status="empty" aria-labelledby="arcflash-readiness-title">
         <div class="arcflash-readiness__copy">
           <p class="arcflash-readiness__eyebrow">Study readiness</p>
           <h2 id="arcflash-readiness-title">Run the study to establish readiness</h2>
@@ -110,7 +125,7 @@
           <div><dt>Outside model range</dt><dd id="arcflash-metric-range">0</dd></div>
         </dl>
       </section>
-      <section class="card study-workspace" aria-labelledby="arcflash-setup-heading">
+      <section data-page-view="project" class="card study-workspace" aria-labelledby="arcflash-setup-heading">
         <div class="study-workspace__heading">
           <div>
             <p class="page-visual-kicker">Project-connected study</p>
@@ -134,8 +149,10 @@
         </form>
         <p id="arcflash-status" class="field-hint" role="status" aria-live="polite">The study calculates its short-circuit basis from the active One-Line. Export remains a separate, review-controlled action.</p>
         <div id="arcflash-summary" class="study-result-summary" hidden></div>
+        <div id="arcflash-chart" class="study-chart"></div>
+        <div id="arcflash-place" class="quick-place" data-study-lifecycle-ignore hidden></div>
+        <div id="arcflash-missing" hidden></div>
         <div class="table-scroll-container">
-          <div id="arcflash-chart" class="study-chart" aria-live="polite"></div>
           <table id="arcflash-results-table" class="study-results-table" hidden>
             <thead><tr><th>Equipment</th><th>Incident energy</th><th>Minimum arc rating</th><th>Boundary</th><th>Clearing time basis</th><th>Readiness</th></tr></thead>
             <tbody></tbody>
@@ -146,7 +163,7 @@
       <section class="card">
         <div id="study-basis-panel"></div>
       </section>
-      <section class="card" aria-labelledby="study-review-panel-heading">
+      <section data-page-view="project" class="card" aria-labelledby="study-review-panel-heading">
         <div id="study-review-panel"></div>
       </section>
     </main>

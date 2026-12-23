@@ -2,6 +2,7 @@ import { sizeFeederFromKw } from './autoSize.mjs';
 import { designBasisToAutomationOptions, summarizeDesignBasis } from './designBasis.mjs';
 import { currentPhaseBasis } from '../utils/cablePhases.js';
 import { cableLengthFt } from '../utils/cableLength.mjs';
+import { enteredPowerFactor, loadPower } from './loadPower.mjs';
 
 const DEFAULT_OPTIONS = {
   defaultLengthFt: 100,
@@ -95,8 +96,7 @@ function sourceVoltageFor(load, sourceEquipment) {
 }
 
 function loadPowerFactor(load, fallback = 0.9) {
-  const pf = numberValue(fieldValue(load, ['powerFactor', 'pf', 'power_factor']));
-  return pf && pf > 0 && pf <= 1 ? pf : fallback;
+  return enteredPowerFactor(load) ?? fallback;
 }
 
 // Two phases is a single-phase load connected line to line, so it draws P / (V · pf).
@@ -105,8 +105,8 @@ function loadPhase(load) {
 }
 
 function connectedKw(load) {
-  const kw = numberValue(fieldValue(load, ['kw', 'kW', 'power_kw', 'power'])) || 0;
-  return kw;
+  // What the supply delivers: a motor's kW divided by its efficiency, as the Load List's current has it.
+  return loadPower(load, { defaultPowerFactor: 1 }).inputKw;
 }
 
 function isContinuous(load, policy = 'assume-continuous') {
@@ -446,7 +446,8 @@ function ensureCables({ equipment, loads, cables }, options, assumptions, warnin
     const sourceEquipment = equipmentByTag.get(normalizedKey(sourceTag));
     const loadEquipment = equipmentByTag.get(normalizedKey(targetTag));
     const sizing = sizeLoadCable(load, sourceEquipment, options, assumptions, warnings);
-    const length = estimateDistanceFt(sourceEquipment, loadEquipment, options.defaultLengthFt);
+    const measured = estimateDistanceFt(sourceEquipment, loadEquipment, null);
+    const length = measured ?? options.defaultLengthFt;
     const incoming = {
       tag: buildCableTag(sourceTag, targetTag, usedTags),
       from_tag: sourceTag,
@@ -459,6 +460,8 @@ function ensureCables({ equipment, loads, cables }, options, assumptions, warnin
       powerFactor: loadPowerFactor(load, options.defaultPowerFactor),
       length,
       estimated_length: length,
+      // A stand-in for a length nobody knows. It counts as assumed only while \`length\` still equals it.
+      ...(measured === null ? { length_assumed_ft: length } : {}),
       conductor_material: options.conductorMaterial,
       insulation_type: options.insulationType,
       install_method: options.installationType,
@@ -483,6 +486,8 @@ function ensureCables({ equipment, loads, cables }, options, assumptions, warnin
       return;
     }
     let changed = false;
+    // A cable that has a length of its own is not marked as assumed.
+    if (hasValue(existing.length)) delete incoming.length_assumed_ft;
     Object.entries(incoming).forEach(([field, value]) => {
       changed = addIfBlank(existing, field, value) || changed;
     });

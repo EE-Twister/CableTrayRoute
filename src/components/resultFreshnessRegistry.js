@@ -34,31 +34,29 @@ const RESULT_SCOPES = Object.freeze({
   'voltageflicker.html': form('flicker-form'),
   'voltagestability.html': form('vs-form'),
   'arcFlash.html': form('arcflash-form', {
-    regions: ['arcflash-summary'], companions: ['arcflash-chart', 'arcflash-results-table'], ignore: ['arcflash-scope'],
+    regions: ['arcflash-summary'], companions: ['arcflash-chart', 'arcflash-place', 'arcflash-missing', 'arcflash-results-table'], ignore: ['arcflash-scope'],
   }),
   'shortCircuit.html': form('shortcircuit-form', {
-    regions: ['shortcircuit-summary'], companions: ['shortcircuit-freshness', 'shortcircuit-chart', 'shortcircuit-results-table'], ignore: ['shortcircuit-scope'],
+    regions: ['shortcircuit-summary'], companions: ['shortcircuit-freshness', 'shortcircuit-chart', 'shortcircuit-place', 'shortcircuit-results-table'], ignore: ['shortcircuit-scope'],
   }),
-  'contingency.html': form('contingency-form', { regions: ['contingency-summary'], companions: ['contingency-tbody'] }),
-  'cablethermalenv.html': form('ctenv-form', {
-    regions: ['ctenv-waterfalls'], companions: ['ctenv-kpi-grid', 'ctenv-compare-wrap', 'ctenv-timeline-section'], noted: ['ctenv-kpi-grid'], run: ['ctenv-run-btn'],
-  }),
+  'contingency.html': form('contingency-form', { regions: ['contingency-output'] }),
+  'cablethermalenv.html': form('ctenv-form', { regions: ['ctenv-results'], run: ['ctenv-run-btn'] }),
 
   // Studies whose inputs are spread over the page.
-  'bessHazard.html': page(['calculate-btn'], { companions: ['warnings-panel'] }),
+  'bessHazard.html': page(['calculate-btn']),
   'busdust.html': page(['calculate-btn'], { companions: ['warnings-panel'] }),
-  'lighting.html': page(['calculate-btn'], { companions: ['warnings-panel'] }),
+  'lighting.html': page(['calculate-btn']),
   'sustainability.html': page(['calculate-btn']),
-  'reliability.html': page(['run-btn'], { companions: ['chart-container'], ignore: ['reliability-notes'] }),
-  'transientstability.html': page(['calc-btn', 'cct-btn'], { companions: ['plot-container'] }),
+  'reliability.html': page(['run-btn'], { ignore: ['reliability-notes', 'reliability-from-project', 'reliability-from-typed'], changedBy: ['fill-by-type-btn', 'apply-source-btn', 'add-item-btn'] }),
+  'transientstability.html': page(['calc-btn']),
   'motorStart.html': page(['run-motors-btn'], {
     regions: ['motorstart-results'], companions: ['motorstart-chart', 'motorstart-readiness'],
   }),
   'cybercompliance.html': page(['run-cyber-study-btn'], {
-    inputs: '#cyber-assets', regions: ['cyber-results-body'], companions: ['cyber-summary'], noted: ['cyber-summary'],
+    inputs: '#cyber-assets', regions: ['cyber-output'], companions: ['cyber-summary'], noted: ['cyber-summary'],
   }),
-  'hazareaclassification.html': page(['run-study-btn', 'check-equip-btn'], {
-    regions: ['area-results', 'equipment-results'], companions: ['warnings-panel'],
+  'hazareaclassification.html': page(['run-study-btn'], {
+    regions: ['equipment-results', 'area-results'], companions: ['warnings-panel'],
   }),
 
   // Pages with several calculations.
@@ -71,13 +69,10 @@ const RESULT_SCOPES = Object.freeze({
   'harmonics.html': [
     { inputs: '#harmonic-max-demand', regions: ['harmonic-network-summary'], run: ['harmonic-network-rerun'] },
     { inputs: '#unbalanced-section', regions: ['unbalanced-results'], run: ['run-unbalanced-btn'], ignore: ['unbalanced-mode-toggle'] },
-    { inputs: '#freq-scan-section', regions: ['fs-results'], companions: ['freq-scan-chart'], run: ['fs-run-btn'] },
+    { inputs: '#freq-scan-section', regions: ['fs-results'], run: ['fs-run-btn'] },
   ],
 
   // Tools that are not studies.
-  'conduitbend.html': page(['run-btn'], { companions: ['violation-summary', 'pullbox-results'], exports: ['export-btn'] }),
-  'conduitfill.html': page(['drawBtn'], { companions: ['svgContainer', 'fill-gauge-container'], exports: ['expandBtn'] }),
-  'cabletrayfill.html': page(['drawBtn'], { companions: ['svgContainer'], exports: ['expandBtn'] }),
   'costestimate.html': page(['estimate-btn'], { changedBy: ['reset-pricing-btn'] }),
 });
 

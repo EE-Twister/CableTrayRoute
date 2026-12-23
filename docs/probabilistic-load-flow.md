@@ -11,7 +11,7 @@ The Probabilistic Load Flow study runs the AC Newton-Raphson solver across many 
 
 ## Quick Start
 
-1. Open your project and draw the one-line diagram on the **One-Line** page. Bus loads and generator outputs become the base case scaled by each scenario.
+1. Open your project and draw the one-line diagram on the **One-Line** page, or type a small network on the study page. A typed network is not saved. Bus loads and generator outputs become the base case scaled by each scenario.
 2. Navigate to **Studies → Power System → Probabilistic Load Flow**.
 3. Choose the **load** and **generation** multiplier distributions.
 4. Set the **scenario count** and **random seed**.

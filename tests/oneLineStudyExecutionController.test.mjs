@@ -114,7 +114,7 @@ describe('One-Line study execution controller', () => {
       setStudies: () => { writes += 1; },
       captureStudyRunContext: () => ({ studyKey: 'loadFlow', projectSnapshotHash: sourceHash(), scenario: 'base', projectIdentity: { projectId: 'p1' } }),
       saveStudyResult: () => { writes += 1; },
-      getStudySourceSnapshot: () => ({ oneLine }),
+      haveRunInputsChanged: context => context.projectSnapshotHash !== sourceHash(),
       fingerprintStudyValue,
       getStudySettings: () => ({ loadFlow: {}, shortCircuit: {} }),
       getActiveSheet: () => 0,

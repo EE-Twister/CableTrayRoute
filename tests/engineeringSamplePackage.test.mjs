@@ -14,7 +14,7 @@ const cableTags = new Set((project.cables || []).map(row => row.tag));
 const captureScript = await readFile(new URL('../scripts/captureEngineeringReportVisuals.mjs', import.meta.url), 'utf8');
 const reportScript = await readFile(new URL('../scripts/generateEngineeringSamplePackage.py', import.meta.url), 'utf8');
 const tccRendererScript = await readFile(new URL('../analysis/tcc/chartRenderer.mjs', import.meta.url), 'utf8');
-const trayScript = await readFile(new URL('../src/pages/cabletrayfill.js', import.meta.url), 'utf8');
+const trayScript = await readFile(new URL('../src/tray-fill/largePicture.mjs', import.meta.url), 'utf8');
 const ductbankScript = await readFile(new URL('../src/pages/ductbankroute.js', import.meta.url), 'utf8');
 const ductbankDrawingScript = await readFile(new URL('../src/ductbank-route/crossSectionView.mjs', import.meta.url), 'utf8');
 

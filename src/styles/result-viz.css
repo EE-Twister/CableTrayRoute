@@ -1,14 +1,12 @@
+@import "./answer-panels.css";
 /* Shared study-result visualisations (bars, KPIs, status badges). */
 .viz-badge { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; line-height: 1.5; white-space: nowrap; background: var(--viz-bg); color: var(--viz-fg); border: 1px solid var(--viz-fg); }
 .viz-badge__icon { display: inline-grid; place-items: center; width: 1rem; height: 1rem; border-radius: 50%; background: var(--viz-fg); color: var(--viz-bg); font-size: 0.7rem; font-weight: 700; }
-.viz-badge--pass, .viz-bar--pass, .viz-kpi--pass { --viz-bg: var(--success-bg, #d4edda); --viz-fg: var(--success-text, #155724); --viz-bar: #28a745; }
-.viz-badge--warn, .viz-bar--warn, .viz-kpi--warn { --viz-bg: var(--warning-bg, #fff3cd); --viz-fg: var(--warning-text, #664d03); --viz-bar: #e0a800; }
-.viz-badge--fail, .viz-bar--fail, .viz-kpi--fail { --viz-bg: #f8d7da; --viz-fg: #842029; --viz-bar: #dc3545; }
-.viz-badge--info, .viz-bar--info, .viz-kpi--info { --viz-bg: #e7f0ff; --viz-fg: #0b4fb3; --viz-bar: #2563eb; }
-.viz-badge--na, .viz-bar--na, .viz-kpi--na { --viz-bg: #eceff3; --viz-fg: #4b5563; --viz-bar: #9ca3af; }
-body.dark-mode .viz-badge--fail, body.dark-mode .viz-bar--fail, body.dark-mode .viz-kpi--fail { --viz-bg: #3b1219; --viz-fg: #f87171; }
-body.dark-mode .viz-badge--info, body.dark-mode .viz-bar--info, body.dark-mode .viz-kpi--info { --viz-bg: #10233f; --viz-fg: #7db4ff; }
-body.dark-mode .viz-badge--na, body.dark-mode .viz-bar--na, body.dark-mode .viz-kpi--na { --viz-bg: #2a2f36; --viz-fg: #aab2bd; }
+.viz-badge--pass, .viz-bar--pass, .viz-kpi--pass { --viz-bg: var(--success-bg); --viz-fg: var(--success-text); --viz-bar: var(--chart-pass); }
+.viz-badge--warn, .viz-bar--warn, .viz-kpi--warn { --viz-bg: var(--warning-bg); --viz-fg: var(--warning-text); --viz-bar: var(--chart-warn); }
+.viz-badge--fail, .viz-bar--fail, .viz-kpi--fail { --viz-bg: var(--error-bg); --viz-fg: var(--error-text); --viz-bar: var(--chart-fail); }
+.viz-badge--info, .viz-bar--info, .viz-kpi--info { --viz-bg: var(--info-bg); --viz-fg: var(--info-text); --viz-bar: var(--chart-1); }
+.viz-badge--na, .viz-bar--na, .viz-kpi--na { --viz-bg: var(--status-na-bg); --viz-fg: var(--status-na-text); --viz-bar: var(--chart-na); }
 
 .viz-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem; margin: 0.75rem 0; }
 .viz-kpi { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.75rem 1rem; border: 1px solid var(--border-color); border-left: 4px solid var(--viz-bar, #2563eb); border-radius: 0.5rem; background: var(--surface-subtle, transparent); }
@@ -69,3 +67,22 @@ table[data-result-outdated], tbody[data-result-outdated] { display: none !import
 /* The pass and fail counts that resultAutoSummary.js puts above a table go with the table. */
 [data-auto-summary]:has(+ [data-result-outdated], + * > [data-result-outdated]) { display: none !important; }
 .result-outdated { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--warning-text, #664d03); border-left-width: 4px; border-radius: 0.5rem; background: var(--warning-bg, #fff3cd); color: var(--warning-text, #664d03); }
+
+/* A saved result that no longer matches the project (studyChangeNotice.js): readable, but without the colors of a verdict. */
+[data-result-stale] { position: relative; filter: grayscale(1); outline: 2px dashed var(--muted-text, #5b6673); outline-offset: 6px; border-radius: 2px; }
+[data-result-stale]::before { content: attr(data-result-stale); display: block; width: fit-content; margin: 0 0 0.5rem; padding: 0.15rem 0.5rem; border: 1px solid currentcolor; border-radius: 0.25rem; font-size: 0.8125rem; font-weight: 600; }
+table[data-result-stale]::before { display: table-caption; }
+[data-result-stale] [data-result-stale] { outline: none; }
+[data-result-stale] [data-result-stale]::before { display: none; }
+
+/* Whether the page's saved result matches the project, and what changed if not. */
+.study-global-freshness { margin: 0.75rem 0; padding: 0.65rem 0.8rem; border: 1px solid var(--muted-text, #5b6673); border-left-width: 4px; border-radius: 0.5rem; background: var(--surface-subtle, #f8fafc); }
+.study-global-freshness--current { border-color: var(--success-text, #155724); }
+.study-global-freshness--stale { border-color: var(--warning-text, #664d03); background: var(--warning-bg, #fff3cd); color: var(--warning-text, #664d03); }
+.study-change-list { margin: 0.35rem 0; padding-left: 1.25rem; }
+.study-change-more > summary { cursor: pointer; }
+.study-change-next { margin: 0.35rem 0 0; }
+.study-change-run { margin-top: 0.5rem; }
+@media print { .study-change-run { display: none; } }
+.dash-study-item:has(> .dash-study-why) { flex-wrap: wrap; }
+.dash-study-why { flex-basis: 100%; margin: 0.15rem 0 0; font-size: 0.8125rem; color: var(--muted-text, #5b6673); }

@@ -12,7 +12,30 @@ with higher-fidelity inputs and a richer result set, while clearly marking resul
 
 ---
 
+## The answer and the map
+
+After **Analyze Ground Grid** the page says first whether a person can touch the equipment and take a step safely while
+the fault lasts. Each voltage stands on a bar with its limit. A ground potential rise above the touch limit asks for a
+review of what can carry that voltage off the site. The page keeps no result: a changed input takes the answer away.
+
+The colors on the plan show one check at a time: the one closer to its limit, or touch or step if you pick it. They run
+from green over yellow at half of the limit to red at the limit. The scale in the corner marks the calculated voltage and
+the limit. Where in the grid the voltage is high is an estimate from the conductor spacing.
+
+## Values from the project
+
+Soil resistivity comes from Site data. With a named project, **Where is the earth fault?** lists the places on the
+One-Line. The one you pick gives its line-to-ground fault current from Short Circuit and its clearing time from Arc Flash.
+The current is the whole earth fault current. Multiply it by the share that returns through the grid and by the decrement
+factor. If a study has no value there, the field is left blank and says so.
+
+Soil resistivity, current, time, body weight, burial depth and conductor diameter on the Irregular Grid tab follow the
+first tab until you type them there.
+
 ## Soil Model Tab
+
+The list of measurements starts blank. **Load an example** shows what a survey looks like. A soil fitted to the example
+can't be used in either grid.
 
 ### Wenner Four-Electrode Method
 
@@ -42,8 +65,9 @@ for the missing value.
 
 ### Units and Ground Rods
 
-Switching between imperial and metric converts the lengths already entered (100 ft becomes
-30.48 m). Resistivity, current and time are the same in both.
+Imperial and Metric here are the same choice as Units in Settings. Lengths already entered show in
+the units you pick (100 ft shows as 30.48 m), and so does the result; nothing has to be run again.
+Resistivity, current and time are the same in both.
 
 With ground rods on, enter the length of each rod. The analysis won't run with a blank rod
 length, because rods lower the calculated voltages.

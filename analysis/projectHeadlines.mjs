@@ -1,0 +1,55 @@
+// @ts-check
+/**
+ * The few numbers that tell whether a design is in good shape, each with its limit, for Home: plant load, the fullest
+ * tray, the worst voltage drop, the highest fault current and the highest arc energy. A number that nobody worked out
+ * says so and links to the page that does.
+ */
+import { tidyNumber } from './answerModel.mjs';
+import { nearestLimit } from './answeredCases.mjs';
+import { describeStudyAnswer } from './answers/all.mjs';
+
+/** @typedef {{ label: string, value: string, status: 'pass' | 'warn' | 'fail' | 'info' | 'na', note: string, href: string }} Headline */
+
+/** @type {Array<[string, string, string]>} study, what its number is, the page */
+const STUDIES = [
+  ['voltageDropStudy', 'Worst voltage drop', 'voltagedropstudy.html'],
+  ['shortCircuit', 'Highest fault current', 'shortCircuit.html'],
+  ['arcFlash', 'Highest arc energy', 'arcFlash.html'],
+];
+
+/** @param {any} demandKw a value record of analysis/projectValues.mjs @param {any} ratedKw @returns {Headline} */
+function plantLoad(demandKw, ratedKw) {
+  const demand = demandKw?.value;
+  if (!(demand > 0)) return { label: 'Demand load', value: 'No loads yet', status: 'na', note: 'Add loads with a kW value.', href: 'loadlist.html' };
+  return { label: 'Demand load', value: `${tidyNumber(demand, 1)} kW`, status: 'info', note: ratedKw?.value > 0 ? `${tidyNumber(ratedKw.value, 1)} kW connected` : 'From the Load List', href: 'loadlist.html' };
+}
+
+/** @param {{ checked: number, notChecked: number, highest: { tray: string, percent: number } | null }} trayFill @returns {Headline} */
+function trayFill({ checked, notChecked, highest }) {
+  const href = 'racewayschedule.html';
+  if (!highest) return { label: 'Fullest tray', value: 'Not checked', status: 'na', note: notChecked ? `${notChecked} tray(s) lack cable or tray data.` : 'No tray has cables yet.', href };
+  return {
+    label: 'Fullest tray', value: `${highest.percent}% of its limit`, href,
+    status: highest.percent > 100 ? 'fail' : highest.percent > 80 || notChecked ? 'warn' : 'pass',
+    note: `${highest.tray}, NEC 392.22(A). ${checked} checked${notChecked ? `, ${notChecked} not checked` : ''}.`,
+  };
+}
+
+/**
+ * @param {{ studies: any, assessments: any, components?: any[], trayFill: any, plant?: { demandKw?: any, ratedKw?: any } }} project
+ * @returns {Headline[]}
+ */
+export function projectHeadlines({ studies = {}, assessments = {}, components = [], trayFill: fill, plant = {} }) {
+  return [
+    plantLoad(plant.demandKw, plant.ratedKw),
+    trayFill(fill || { checked: 0, notChecked: 0, highest: null }),
+    ...STUDIES.map(([studyKey, label, href]) => {
+      const answer = describeStudyAnswer(studyKey, studies[studyKey], { assessment: assessments[studyKey] || null, components });
+      const measure = answer?.measures.find(item => item.value !== null);
+      if (!answer || !measure) return /** @type {Headline} */ ({ label, value: 'Not run', status: 'na', note: 'Run the study to see it.', href });
+      if (answer.outdated) return /** @type {Headline} */ ({ label, value: 'Out of date', status: 'na', note: `The last run said ${measure.valueText}. Run it again.`, href });
+      const near = nearestLimit(answer);
+      return /** @type {Headline} */ ({ label, value: measure.valueText, status: measure.status, href, note: [measure.item, near ? measure.limitText : ''].filter(Boolean).join(', ') });
+    }),
+  ];
+}

@@ -705,9 +705,9 @@ async function captureVisuals({ input, outputDir }) {
       const path = join(outputDir, `tray-${safeFileName(section.trayId)}.png`);
       const trayAudit = await page.locator('#svgContainer svg').evaluate(svg => ({
         labels: svg.textContent || '',
-        dividerCount: Array.from(svg.querySelectorAll('text')).filter(node => node.textContent === 'DIVIDER').length,
-        stackingBoundaryLineCount: svg.querySelectorAll('line[stroke-dasharray]').length,
-        stackingBoundaryLabelCount: Array.from(svg.querySelectorAll('text')).filter(node => node.textContent === 'DOTTED LINE - STACKING BOUNDARY').length,
+        dividerCount: svg.querySelectorAll('[data-part="divider"]').length,
+        stackingBoundaryLineCount: svg.querySelectorAll('[data-part="boundary"]').length,
+        stackingBoundaryExplained: (svg.textContent || '').includes('Dashed line:'),
       }));
       const missingCableLabels = cables.map(cable => cable.tag).filter(tag => !trayAudit.labels.includes(tag));
       if (missingCableLabels.length) throw new Error(`Tray ${section.trayId} is missing cable identification labels: ${missingCableLabels.join(', ')}`);
@@ -715,8 +715,8 @@ async function captureVisuals({ input, outputDir }) {
       if (trayAudit.dividerCount !== expectedDividers) {
         throw new Error(`Tray ${section.trayId} rendered ${trayAudit.dividerCount} dividers; expected ${expectedDividers}.`);
       }
-      if (trayAudit.stackingBoundaryLabelCount !== trayAudit.stackingBoundaryLineCount) {
-        throw new Error(`Tray ${section.trayId} has ${trayAudit.stackingBoundaryLineCount} dotted stacking boundaries but ${trayAudit.stackingBoundaryLabelCount} labels.`);
+      if (trayAudit.stackingBoundaryExplained !== trayAudit.stackingBoundaryLineCount > 0) {
+        throw new Error(`Tray ${section.trayId} has ${trayAudit.stackingBoundaryLineCount} stacking boundaries and ${trayAudit.stackingBoundaryExplained ? 'a' : 'no'} line that explains them.`);
       }
       trays.push({
         id: section.trayId,

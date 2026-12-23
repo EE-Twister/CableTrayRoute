@@ -16,13 +16,13 @@ const INSTANCE = Symbol.for('cabletrayroute.overflowStorage');
 const SETTING_KEYS = new Set(['ctrSession', 'collapsedGroups', 'theme', 'units']);
 
 /**
- * Values only projectStorage.js reads may move: the project record, the named saves, the conduit
- * cache and the scenario copies (`base:cableSchedule`). Session, theme, units and sign-in keys stay
- * in localStorage, where other code and other tabs read them directly.
+ * Values only projectStorage.js reads may move: the project record, the named saves, the work typed
+ * with no project open, the conduit cache and the scenario copies (`base:cableSchedule`). Session,
+ * theme, units and sign-in keys stay in localStorage, where other code and other tabs read them directly.
  * @param {string} key
  */
 export function canMoveToIndexedDb(key) {
-  if (key === 'CTR_PROJECT_V1' || key === 'CTR_SAVED_PROJECTS_V1' || key === 'CTR_CONDUITS') return true;
+  if (key === 'CTR_PROJECT_V1' || key === 'CTR_SAVED_PROJECTS_V1' || key === 'CTR_SCRATCH_V1' || key === 'CTR_CONDUITS') return true;
   const separator = key.indexOf(':');
   if (separator <= 0) return false;
   return /^[A-Za-z0-9_-]{1,64}$/.test(key.slice(0, separator)) && !SETTING_KEYS.has(key.slice(separator + 1));

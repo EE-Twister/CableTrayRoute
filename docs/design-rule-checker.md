@@ -8,6 +8,8 @@ The **Run Options** panel opens by default so the primary **Run Design Rule Chec
 
 The export action remains disabled until a review has produced results. Accepted-risk findings require an engineering note and remain stored with the project until they are cleared.
 
+The tray-fill limit starts from the Design Basis on the Dashboard. It applies to a tray with only a typed fill area. A tray with cables is checked against NEC 392.22(A).
+
 ### Which cables are in which tray
 
 A cable that Optimal Route has routed is checked in the trays of its route. Any other cable is checked in the trays selected in its Cable Schedule **Raceway(s)** field, so trays are checked before routing too.
@@ -35,6 +37,12 @@ What each rule needs:
 A cable with no tag is counted as not checked. A cable with no route is left out of the tray and conduit checks, and the table says so. Equipment in hazardous areas is checked on the Hazardous Area Classification page.
 
 One empty tray beside filled ones is listed for information and does not change the result.
+
+### Fill of each raceway
+
+One bar for each tray and conduit shows its fill against its limit. The fullest comes first, and each one links to its row in the Raceway Schedule.
+
+A cable without a load current can take it from the Load List or the last Load Flow. The page shows the values it found, and a button fills only the cells that are blank.
 
 ## DRC-03 — Ampacity of cables in cable tray
 

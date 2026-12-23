@@ -7,6 +7,9 @@ import { conduitsOutsideDuctbanks } from './projectConduits.mjs';
 import { runProjectDesignRules } from './projectDesignRules.mjs';
 import { countOneLineComponents, getCableReadiness, workflowOrder } from '../src/workflowStatus.js';
 import { runValidation } from '../validation/rules.js';
+import { describeStudyChanges } from './studyChanges.mjs';
+import { studyName } from './studyNames.mjs';
+import { findNextStep } from './nextStep.mjs';
 
 function hasValue(value) {
   if (Array.isArray(value)) return value.some(hasValue);
@@ -93,6 +96,9 @@ function buildRacewayIntegrity({ trays = [], conduits = [], ductbanks = [] } = {
   };
 }
 
+/** Opens the Design Basis form on the Dashboard (src/workflowDashboard.js). */
+const DESIGN_BASIS_HREF = 'workflowdashboard.html#design-basis';
+
 function makeBlocker(step, severity, label, detail, href) {
   return { step, severity, label, detail, href };
 }
@@ -112,7 +118,7 @@ function makePrompt(id, severity, label, detail, href, field = '') {
 function actionLabelForHref(href = '') {
   const page = String(href || '').split('#')[0];
   const labels = {
-    'workflowdashboard.html': 'Review on Dashboard',
+    'workflowdashboard.html': String(href).endsWith('#design-basis') ? 'Open Design Basis Wizard' : 'Review on Dashboard',
     'equipmentlist.html': 'Open Equipment List',
     'loadlist.html': 'Open Load List',
     'oneline.html': 'Open One-Line',
@@ -183,10 +189,16 @@ function savedStudyState(project, studyKey) {
 const STUDY_STATE_ITEM = {
   missing: ['not-checked', 'No arc-flash study is saved.'],
   current: ['pass', 'An arc-flash study is saved and matches the project.'],
-  stale: ['warn', 'The saved arc-flash study is out of date. Run it again.'],
+  stale: ['warn', 'The saved arc-flash study is out of date.'],
   incomplete: ['warn', 'The saved arc-flash study is not complete. Open it to see what is missing.'],
   unknown: ['warn', 'An arc-flash study is saved, but the app cannot tell whether it still matches the project. Run it again.']
 };
+
+/** What changed since a study was run, in the words its own page uses. */
+function whatChanged(project, studyKey, limit) {
+  const { first, moreText } = describeStudyChanges(project.studyAssessments?.[studyKey], { limit });
+  return [...first, moreText].filter(Boolean).join(' ');
+}
 
 const PROTECTION_LABEL = 'Protective-device settings confirmed';
 const ARC_FLASH_LABEL = 'Arc-flash prerequisites confirmed';
@@ -200,7 +212,9 @@ function reviewedGateNote(designReview, gateId) {
 /** Protective-device settings and arc flash: an open gate blocks, otherwise the saved data decides. */
 function protectionItems(project, designReview) {
   const isOpen = id => (designReview.openGates || []).some(gate => gate.id === id);
-  const [arcStatus, arcDetail] = STUDY_STATE_ITEM[savedStudyState(project, 'arcFlash')];
+  const arcState = savedStudyState(project, 'arcFlash');
+  const [arcStatus, arcText] = STUDY_STATE_ITEM[arcState];
+  const arcDetail = arcState === 'stale' ? `${arcText} ${whatChanged(project, 'arcFlash', 2)} Run it again.` : arcText;
   const hasSettings = hasProtectiveDeviceSettings(project);
   return [
     isOpen('protective-device-settings')
@@ -224,7 +238,7 @@ function studiesRunItem(project, count) {
     .filter(key => ['stale', 'incomplete', 'unknown'].includes(savedStudyState(project, key)));
   const detail = !count
     ? 'No saved study results are available yet.'
-    : `${count} saved study result set(s) found.${outOfDate.length ? ` ${outOfDate.length} out of date, not complete or not confirmed: ${outOfDate.join(', ')}.` : ''}`;
+    : `${count} saved study result set(s) found.${outOfDate.length ? ` ${outOfDate.length} out of date, not complete or not confirmed: ${outOfDate.map(studyName).join(', ')}.` : ''}`;
   return matrixItem('studies-run', count > 0 && !outOfDate.length ? 'pass' : 'warn', 'Study results saved', detail, 'demandschedule.html');
 }
 
@@ -237,34 +251,15 @@ function trayFillSummary(project) {
     checked: evaluated.length,
     notChecked: rows.length - evaluated.length,
     over: rows.filter(row => row.result.status === 'fail').length,
+    near: evaluated.filter(row => row.result.status !== 'fail' && (row.result.utilizationPercent ?? 0) > 80).length,
+    highest: evaluated.reduce((worst, row) => ((row.result.utilizationPercent ?? 0) > (worst?.percent ?? -1)
+      ? { tray: String(row.tray.tray_id || row.tray.tag || row.tray.id || ''), percent: Math.round(row.result.utilizationPercent ?? 0) } : worst), null),
     averagePercent: percents.length ? Math.round(percents.reduce((sum, value) => sum + value, 0) / percents.length) : null
   };
 }
 
 function makeRunnerStep(id, label, href, status, detail, actionLabel = actionLabelForHref(href)) {
   return { id, label, href, status, detail, actionLabel };
-}
-
-function findNextAction(blockers) {
-  const critical = blockers.find(item => item.severity === 'critical');
-  const warning = blockers.find(item => item.severity === 'warning');
-  const item = critical || warning;
-  if (item) {
-    return {
-      step: item.step,
-      label: item.label,
-      detail: item.detail,
-      href: item.href,
-      severity: item.severity
-    };
-  }
-  return {
-    step: 'Deliverables',
-    label: 'Generate deliverables',
-    detail: 'Core workflow data is ready for report and release-package review.',
-    href: 'projectreport.html',
-    severity: 'success'
-  };
 }
 
 export function buildMissingInformationPrompts(project = {}, diagnostics = buildWorkflowCoreDiagnostics(project)) {
@@ -286,7 +281,7 @@ export function buildMissingInformationPrompts(project = {}, diagnostics = build
       'warning',
       'Design Basis: Complete required rule',
       detail,
-      'workflowdashboard.html',
+      DESIGN_BASIS_HREF,
       'Design Basis'
     ));
   });
@@ -296,7 +291,7 @@ export function buildMissingInformationPrompts(project = {}, diagnostics = build
       'warning',
       'Design Basis: Confirm assumption',
       detail,
-      'workflowdashboard.html',
+      DESIGN_BASIS_HREF,
       'Design Basis'
     ));
   });
@@ -605,12 +600,14 @@ export function buildGuidedWorkflowRunner(project = {}) {
     )
   ];
 
-  const designSetupNeeded = !designBasis.configured || (designBasis.missing || []).length > 0;
-  const currentStep = steps.find(step => step.status === 'fail' && step.id !== 'deliverables')
-    || (designSetupNeeded ? steps.find(step => step.id === 'designBasis') : null)
-    || (autoBuildRecommended ? steps.find(step => step.id === 'autoBuild') : null)
-    || steps.find(step => step.status === 'warn')
-    || steps[steps.length - 1];
+  // The step the guided list leads with is the next step of Home and the Dashboard, by the same rule.
+  const next = diagnostics.nextAction;
+  const status = next.severity === 'success' ? 'pass' : next.severity === 'critical' ? 'fail' : 'warn';
+  const currentStep = {
+    ...makeRunnerStep(next.id, next.label, next.href, status, next.detail),
+    step: next.step,
+    autoBuild: next.autoBuild && autoBuildRecommended
+  };
   const workflowSteps = steps.filter(step => step.id !== 'designBasis' && step.id !== 'autoBuild');
 
   return {
@@ -682,12 +679,12 @@ export function buildWorkflowCoreDiagnostics(project = {}) {
   const blockers = [];
 
   if (!designBasisSummary.configured) {
-    blockers.push(makeBlocker('Design Basis', 'warning', 'Set project design basis', 'Run the Design Basis Wizard so Auto-Build defaults, study prerequisites, and approval rules are explicit.', 'workflowdashboard.html'));
+    blockers.push(makeBlocker('Design Basis', 'warning', 'Set project design basis', 'Run the Design Basis Wizard so Auto-Build defaults, study prerequisites, and approval rules are explicit.', DESIGN_BASIS_HREF));
   } else if (designBasisSummary.missing.length > 0) {
-    blockers.push(makeBlocker('Design Basis', 'warning', 'Complete design basis review rules', designBasisSummary.missing.join(' '), 'workflowdashboard.html'));
+    blockers.push(makeBlocker('Design Basis', 'warning', 'Complete design basis review rules', designBasisSummary.missing.join(' '), DESIGN_BASIS_HREF));
   } else if (designReview.blockingGateCount > 0) {
     const gate = designReview.openGates.find(item => item.blocking || item.severity === 'critical');
-    blockers.push(makeBlocker('Design Basis', 'warning', gate?.label || 'Resolve design basis gates', gate?.detail || `${designReview.blockingGateCount} blocking approval gate(s) require review.`, gate?.href || 'workflowdashboard.html'));
+    blockers.push(makeBlocker('Design Basis', 'warning', gate?.label || 'Resolve design basis gates', gate?.detail || `${designReview.blockingGateCount} blocking approval gate(s) require review.`, gate?.href || DESIGN_BASIS_HREF));
   } else if (designReview.openGateCount > 0) {
     blockers.push(makeBlocker('Design Basis', 'info', 'Review design basis gates', `${designReview.openGateCount} approval gate(s) remain open for generated records, studies, or deliverables.`, 'workflowdashboard.html'));
   }
@@ -895,6 +892,6 @@ export function buildWorkflowCoreDiagnostics(project = {}) {
     issueBlockers,
     workflowSteps,
     readyForDeliverables,
-    nextAction: findNextAction(blockers)
+    nextAction: findNextStep(blockers)
   };
 }

@@ -1,3 +1,5 @@
+import { startingDevices } from './deviceFilters.mjs';
+
 export function resolveCatalogSelection({
   entries,
   savedDeviceIds = [],
@@ -35,9 +37,7 @@ export function resolveCatalogSelection({
   }
   entries.filter(entry => entry.autoSelect).forEach(entry => defaults.add(entry.uid));
   if (!defaults.size && entries.length) {
-    const first = entries.find(entry => entry.kind === 'component')
-      || entries.find(entry => entry.kind === 'library');
-    if (first) defaults.add(first.uid);
+    startingDevices(entries).forEach(entry => defaults.add(entry.uid));
   }
   return [...defaults].filter(id => available.has(id));
 }

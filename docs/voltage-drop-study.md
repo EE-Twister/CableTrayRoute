@@ -2,6 +2,8 @@
 
 The Voltage Drop page connects Cable Schedule geometry and conductor data to operating values from the Cable Schedule, a converged Load Flow result, or the Load List.
 
+With an empty Cable Schedule the page opens on **Typed cables**: type or paste cables and the same study runs on them, with the limits of the design basis. Nothing is saved. See [Quick network and typed tables](quick-network.md).
+
 ## Input precedence
 
 For each cable, the study resolves current and voltage in this order:
@@ -13,6 +15,10 @@ For each cable, the study resolves current and voltage in this order:
 The cable's insulation rating (for example 600 V or 5 kV) is not an operating voltage. It is used only as a last resort when no operating, Load Flow or Load List voltage exists; the result is then marked "Cable insulation rating (assumed)" and the study warns, because a 600 V rating on a 480 V circuit would understate the percent drop by 20%.
 
 When current is derived from kW, a one- or two-phase circuit uses single-phase current (P / (V × PF), with V line to line for two phases); a three-phase circuit uses P / (√3 × V × PF).
+
+The current is worked out from the electrical input of the load, which is its kW divided by its efficiency. The power factor of the load goes into the drop as well.
+
+The limits for a feeder and for a branch circuit come from the Design Basis on the Dashboard, 3% each when none is saved. The limit for both together is 5%, or the project's limit where that is higher.
 
 The result records the current source for every cable. A missing source leaves the cable not evaluated instead of substituting an unexplained default.
 

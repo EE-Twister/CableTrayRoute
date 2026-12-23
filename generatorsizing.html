@@ -33,7 +33,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -53,8 +53,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -88,8 +88,16 @@
         <h1>Generator Sizing</h1>
         <p class="page-subtitle">Size a standby or emergency generator to NFPA 110 and NEC 700 to 702.</p>
       </header>
-
-      <div class="alert warning"><strong>Preliminary screening only.</strong> Generic derating, motor-start, and fuel-consumption assumptions must be replaced with selected-manufacturer data before procurement or final design.</div>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Loads with demand factors, altitude, ambient temperature, the largest motor and how it starts, and the fuel tank.</dd></div>
+          <div><dt>What you get</dt><dd>The smallest standard set after site derating, the voltage dip when the motor starts and the runtime.</dd></div>
+          <div><dt>What it means</dt><dd>Either the running load or the motor start can set the size. If the dip is over your limit, use a softer start or a larger alternator.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
@@ -118,12 +126,13 @@ altitudeFactor = 1 − 0.01 × max(0, (altitude_ft − 500) / 1000)   [turbochar
 runtime (hr) = tankCapacity_gal / fuelRate</pre>
         <p>Default SFC = 0.38 lb/hp-hr (diesel, ~75% load). Diesel density = 6.791 lb/US gal at 60 °F.</p>
 
-        <p>Citations: <a href="docs/generator-sizing.md">Generator Sizing Guide</a>.
+        <p>Citations: <a href="docs/guide.html?doc=generator-sizing">Generator Sizing Guide</a>.
         See also: <a href="motorStart.html">Motor Starting</a>,
         <a href="loadFlow.html">Load Flow</a>,
         <a href="battery.html">Battery / UPS Sizing</a>.</p>
       </details>
 
+      <div id="site-strip-place"></div>
       <form id="gen-sizing-form" novalidate>
 
         <!-- Project Identification -->
@@ -147,6 +156,7 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
             for loads that are unlikely to all operate simultaneously. Obtain load kW from the
             <a href="loadFlow.html">Load Flow</a> study or equipment nameplates.
           </p>
+          <div id="generator-loads" hidden></div>
           <table class="data-table" id="load-table" aria-label="Continuous loads">
             <thead>
               <tr>
@@ -163,18 +173,19 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
           <button type="button" id="add-load-btn" class="btn">+ Add Load</button>
         </fieldset>
 
+
         <!-- Site Conditions -->
         <fieldset>
           <legend><strong>Site Conditions</strong></legend>
 
           <div class="field-row">
             <label for="altitude-ft">
-              Site altitude (ft MSL)
+              Site altitude above sea level (ft)
               <button type="button" class="helpBtn" aria-label="Help — altitude">?</button>
             </label>
-            <input type="number" id="altitude-ft" min="0" step="100" value="0"
+            <input type="number" id="altitude-ft" data-base-unit="ft" min="0" step="100" value="0"
                    aria-describedby="altitude-ft-hint">
-            <p id="altitude-ft-hint" class="field-hint">
+            <p id="altitude-ft-hint" class="field-hint" data-units-text="ft">
               Installation altitude above mean sea level. Derating begins above 500 ft.
               Generator output decreases by 3% per 1,000 ft (naturally-aspirated) or 1% per 1,000 ft
               (turbocharged) above 500 ft per NFPA 110 Annex B.
@@ -300,10 +311,10 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
 
           <div class="field-row">
             <label for="fuel-cap-gal">
-              Fuel tank capacity (US gallons)
+              Fuel tank capacity (gal)
               <button type="button" class="helpBtn" aria-label="Help — fuel capacity">?</button>
             </label>
-            <input type="number" id="fuel-cap-gal" min="0" step="10" value="0"
+            <input type="number" id="fuel-cap-gal" data-base-unit="gal" min="0" step="10" value="0"
                    aria-describedby="fuel-hint">
             <p id="fuel-hint" class="field-hint">
               Usable capacity of the base tank or day tank. Leave at 0 to skip the fuel runtime
@@ -327,7 +338,7 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
           </div>
         </fieldset>
 
-        <button type="submit" class="primary-btn">Run Analysis</button>
+        <div class="main-actions"><button type="submit" class="primary-btn">Run Analysis</button></div>
 
       </form>
 
@@ -373,7 +384,7 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
         <li><strong>IEEE 446-1995</strong> — Motor start step load analysis</li>
         <li><strong>ISO 8528-1</strong> — Generator rating point (40 °C, sea level)</li>
       </ul>
-      <p>See full documentation: <a href="docs/generator-sizing.md">Generator Sizing Guide</a>.</p>
+      <p>See full documentation: <a href="docs/guide.html?doc=generator-sizing">Generator Sizing Guide</a>.</p>
     </div>
   </div>
 

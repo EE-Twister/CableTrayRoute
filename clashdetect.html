@@ -33,7 +33,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -53,8 +53,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -88,6 +88,16 @@
         <h1>Clash Detection</h1>
         <p class="page-subtitle">Find cable trays that touch each other or leave too little clearance.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>The smallest clearance that you accept. The trays come from the Raceway Schedule with their start and end points, or type two trays here.</dd></div>
+          <div><dt>What you get</dt><dd>The trays from above and from the side with a number at each place that is too close, and a table with the distance and the X, Y and Z.</dd></div>
+          <div><dt>What it means</dt><dd>A hard clash is two trays in the same space. Too close is a pair nearer than your limit. Only trays are compared, not steel, pipe or ducts.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
@@ -102,7 +112,7 @@
         <p><strong>Soft Clash / Clearance Violation</strong> — Two trays are
         less than the minimum clearance apart, measured as the shortest 3D distance
         between them. Per NEMA VE 2
-        §8.4, a minimum 3-inch (0.25 ft) clear space is recommended between
+        §8.4, a minimum 3-inch clear space is recommended between
         adjacent runs for maintenance access and future cable pulling.</p>
 
         <p><strong>Joined trays</strong> — Where an end of one tray meets another,
@@ -116,7 +126,7 @@
         above it. A riser is given its full width in both directions. Trays
         must have start/end coordinates (X, Y, Z), inside width, and tray depth
         populated in the Raceway Schedule; one without both end points is listed
-        as not checked. A missing width is taken as 12 in and a missing depth as 4 in.</p>
+        as not checked. A missing width is taken as 12 in and a missing depth as 4 in, and the table marks the trays where that was done.</p>
 
         <p>References: NEMA VE 2-2013 §8.4 (Clearances), IEC 61537 §8.3.</p>
         <p>See also:
@@ -126,36 +136,66 @@
         </p>
       </details>
 
+      <div class="tool-columns">
+      <div class="tool-columns__sketch"><div id="pair-sketch" hidden></div></div>
+      <div class="tool-columns__inputs">
       <fieldset>
-        <legend><strong>Detection Parameters</strong></legend>
+        <legend><strong>What to check</strong></legend>
+        <label><input type="radio" name="clash-mode" id="mode-project" checked> The trays of the project</label>
+        <p id="project-count" class="field-hint"></p>
+        <label><input type="radio" name="clash-mode" id="mode-pair"> Two trays, typed here</label>
+      </fieldset>
 
+      <fieldset>
+        <legend><strong>Clearance</strong></legend>
         <div class="field-row">
-          <label for="clearanceFt">
-            Minimum clearance (ft)
-            <button class="helpBtn" data-doc="docs/standards.html#clearances"
-                    aria-label="Help — minimum clearance">?</button>
-          </label>
-          <input type="number" id="clearanceFt" min="0" max="5" step="0.05"
-                 value="0.25" aria-describedby="clearanceFtHint">
-          <p id="clearanceFtHint" class="field-hint">
-            NEMA VE 2 §8.4 recommends ≥ 3 in (0.25 ft) between adjacent runs.
-            Enter 0 to report hard clashes only.
-          </p>
+          <label for="clearance">Minimum clearance (in)</label>
+          <button class="helpBtn" data-doc="docs/standards.html#clearances" aria-label="Help on the minimum clearance">?</button>
+          <input type="number" id="clearance" data-base-unit="in" min="0" max="60" step="any" value="3" aria-describedby="clearanceHint">
+          <p id="clearanceHint" class="field-hint">Enter 0 to find only trays that touch.</p>
         </div>
+        <div class="field-row" id="project-options">
+          <label for="showSoft"><input type="checkbox" id="showSoft" checked> List pairs that are closer than this</label>
+        </div>
+      </fieldset>
 
-        <div class="field-row">
-          <label for="showSoft">
-            <input type="checkbox" id="showSoft" checked>
-            Include soft clash (clearance) warnings in results
-          </label>
+      <fieldset id="pair-form" hidden>
+        <legend><strong>The two trays</strong></legend>
+        <div class="pair-trays">
+          <div role="group" aria-label="Tray A">
+            <h3>Tray A</h3>
+            <label for="width-a">Inside width of A (in)</label>
+            <input type="number" id="width-a" data-base-unit="in" step="any" min="0" value="">
+            <label for="depth-a">Depth of A (in)</label>
+            <input type="number" id="depth-a" data-base-unit="in" step="any" min="0" value="">
+            <label for="bottom-a">Height of its bottom (in)</label>
+            <input type="number" id="bottom-a" data-base-unit="in" step="any" value="">
+          </div>
+          <div role="group" aria-label="Tray B">
+            <h3>Tray B</h3>
+            <label for="width-b">Inside width of B (in)</label>
+            <input type="number" id="width-b" data-base-unit="in" step="any" min="0" value="">
+            <label for="depth-b">Depth of B (in)</label>
+            <input type="number" id="depth-b" data-base-unit="in" step="any" min="0" value="">
+            <label for="bottom-b">Height of its bottom (in)</label>
+            <input type="number" id="bottom-b" data-base-unit="in" step="any" value="">
+          </div>
+        </div>
+        <label for="pair-crossing"><input type="checkbox" id="pair-crossing"> The trays cross</label>
+        <div id="pair-apart-row">
+            <label for="pair-apart">Center line to center line (in)</label>
+            <input type="number" id="pair-apart" data-base-unit="in" step="any" min="0" value="">
         </div>
       </fieldset>
 
       <div id="controls">
-        <button id="runBtn" type="button">Run Clash Detection</button>
+        <button class="btn primary-btn" id="runBtn" type="button">Run Clash Detection</button>
+        <button id="export-btn" type="button" disabled>Export CSV</button>
+        <button id="print-btn" type="button" disabled>Print</button>
       </div>
-
-      <div id="results" role="region" aria-live="polite" aria-label="Clash detection results"></div>
+      </div>
+      <div class="tool-columns__answer"><div id="results" role="region" aria-live="polite" aria-label="Clash detection results"></div></div>
+      </div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="trayhardwarebom.html" class="step-nav-prev">&#8592; Tray Hardware BOM</a>
@@ -169,18 +209,13 @@
     <div class="modal-content">
       <button id="close-help-btn" class="close-btn" aria-label="Close Help">&times;</button>
       <h2 id="help-title">Clash Detection Help</h2>
-      <p>This tool checks every pair of tray segments from the Raceway Schedule
-      for 3D interference and clearance violations.</p>
-      <p><strong>Prerequisites:</strong> Trays must have start/end X, Y, Z
-      coordinates, inside width (inches), and tray depth (inches) in the
-      Raceway Schedule.</p>
-      <p><strong>To use:</strong></p>
+      <p><strong>The trays of the project</strong> compares every pair of trays of the <a href="racewayschedule.html">Raceway Schedule</a>. A tray needs a start and an end point. Each place that is too close gets a number, the same in the pictures and in the table, with its X, Y and Z.</p>
+      <p><strong>Two trays, typed here</strong> answers whether two trays clear each other. Enter their sizes, the height of their bottoms and how far apart they run, or tick that they cross.</p>
       <ol>
-        <li>Enter trays with 3D coordinates in the <a href="racewayschedule.html">Raceway Schedule</a>.</li>
-        <li>Set the minimum clearance distance (default 0.25 ft per NEMA VE 2).</li>
-        <li>Click <em>Run Clash Detection</em>.</li>
-        <li>Review the clash table. Hard clashes (red) must be resolved; soft clashes (yellow) are warnings.</li>
-        <li>Reroute conflicting trays in the Raceway Schedule and re-run to verify.</li>
+        <li>Set the clearance you want. 3 in is the space that NEMA VE 2 recommends.</li>
+        <li>Click <em>Run Clash Detection</em>. From then on the result follows your changes.</li>
+        <li>A clash means that two trays take the same space. Move one of them. Too close means that they fit with little room.</li>
+        <li><em>Export CSV</em> gives the list with the date, to pass on.</li>
       </ol>
     </div>
   </div>

@@ -1,5 +1,7 @@
 // @ts-check
-import { getOneLine, getItem, getCables } from '../dataStore.mjs';
+import { enteredPowerFactor } from './loadPower.mjs';
+import { getOneLine, getItem, getCables, getSiteData } from '../dataStore.mjs';
+import { siteValue } from './siteData.mjs';
 import { scaleCurve } from './tccUtils.js';
 import { isFiniteNumber } from '../utils/finiteNumber.mjs';
 
@@ -971,7 +973,7 @@ function createMotorModel(operatingState, { interrupting = false } = {}) {
       let eff = parseNumeric(pickValue(comp, 'efficiency'));
       if (!eff) { eff = 0.9; assumptions.add('Motor efficiency is taken as 0.90 where not entered.'); }
       if (eff > 1) eff /= 100;
-      let pf = parseNumeric(pickValue(comp, 'pf') ?? pickValue(comp, 'power_factor'));
+      let pf = enteredPowerFactor(comp);
       if (!pf) { pf = 0.85; assumptions.add('Motor power factor is taken as 0.85 where not entered.'); }
       kva = kw / (eff * pf);
     }
@@ -1518,6 +1520,7 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
       : (Array.isArray(opts.cables) ? opts.cables : []);
   } else {
     opts = modelOrOpts || {};
+    if (!opts.oneLine) opts = { siteFrequencyHz: siteValue(getSiteData(), 'frequencyHz'), ...opts };
     const oneLine = Array.isArray(opts.oneLine)
       ? { activeSheet: 0, sheets: opts.oneLine }
       : (opts.oneLine || getOneLine());

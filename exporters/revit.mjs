@@ -15,6 +15,7 @@
  */
 
 import { buildBomCatalogFields } from '../analysis/manufacturerCatalog.mjs';
+import { routedRacewayIds } from '../analysis/racewayAssignments.mjs';
 import { cableFrom, cableLengthFt, cableTo } from '../analysis/cableScheduleFields.mjs';
 import { CONDUIT_SCHEDULE_FIELDS, TRAY_SCHEDULE_FIELDS } from '../src/importers/revit.mjs';
 
@@ -161,7 +162,7 @@ function conduitToRevit(c) {
 
 /** @returns {string[]} IDs of the raceways the cable is assigned to, in route order */
 function cableRaceways(cable) {
-  const assigned = first(cable.raceway_ids, cable.route, cable.route_preference, cable.raceway);
+  const assigned = first(cable.raceway_ids, cable.route, cable.route_preference, cable.raceway) || routedRacewayIds(cable);
   const ids = Array.isArray(assigned) ? assigned : String(assigned).split(/[,;|>]+/);
   return ids.map(id => String(id ?? '').trim()).filter(Boolean);
 }

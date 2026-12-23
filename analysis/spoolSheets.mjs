@@ -19,7 +19,13 @@
  */
 
 import { extractRacewayIds } from './conduitFill.mjs';
+import { fieldJoints, splitTraysForShipping, supportCount } from './spoolSplit.mjs';
+import { cableRacewayPlaces } from './racewayAssignments.mjs';
+import { trayInsideWidthIn } from './trayFill.mjs';
 import { cableFrom, cableLengthFt, cableRunCount, cableTo } from './cableScheduleFields.mjs';
+
+/** Support spacing (ft) used until the page gives another. */
+export const DEFAULT_SUPPORT_SPACING_FT = 10;
 
 /** Standard tray section length (ft). */
 const DEFAULT_SECTION_LEN = 12;
@@ -78,6 +84,7 @@ function getTrayId(tray) {
  * @param {number}   [options.gridCellFt=20]       Grouping grid cell size (ft).
  * @param {number}   [options.elevBandFt=2]        Elevation band rounding (ft).
  * @param {number}   [options.maxSpoolSegments=10] Max segments per spool.
+ * @param {boolean}  [options.splitLongRuns]       Also start a new spool at the shipping length.
  * @returns {Map<string, object[]>}  Map of spoolKey → array of trays.
  */
 function assignSpools(trays, options = {}) {
@@ -90,7 +97,7 @@ function assignSpools(trays, options = {}) {
   for (const tray of trays) {
     const mid  = trayMidpoint(tray);
     const elev = trayElevation(tray);
-    const w    = Math.round(parseFloat(tray.inside_width) || 12);
+    const w    = Math.round(trayInsideWidthIn(tray) || 12);
 
     const gridX = Math.floor(mid.x / gridCell);
     const gridY = Math.floor(mid.y / gridCell);
@@ -107,7 +114,8 @@ function assignSpools(trays, options = {}) {
         break;
       }
       const group = spoolMap.get(key);
-      if (group.length < maxSegs) {
+      const fits = !options.splitLongRuns || group.reduce((sum, member) => sum + trayLength(member), trayLength(tray)) <= options.maxShippingLengthFt + 1e-6;
+      if (group.length < maxSegs && fits) {
         group.push(tray);
         break;
       }
@@ -135,7 +143,7 @@ function withSpares(quantity, sparePct) {
 
 function calculateHardware(spool, opts = {}) {
   const spareHardwarePct = positiveNumber(opts.spareHardwarePct, DEFAULT_SPARE_HARDWARE_PCT);
-  const sectionJointCount = Math.max(0, spool.straightSections - 1);
+  const sectionJointCount = Math.max(0, spool.straightSections - 1) + (spool.fieldJointCount || 0);
   const splicePlatePairsPerJoint = positiveNumber(
     opts.splicePlatePairsPerJoint,
     DEFAULT_SPLICE_PLATE_PAIRS_PER_JOINT
@@ -158,9 +166,9 @@ function calculateHardware(spool, opts = {}) {
   const baseSplicePlatePairs = Math.ceil(sectionJointCount * splicePlatePairsPerJoint);
   const baseClampKits = Math.ceil(spool.bracketCount * clampKitsPerSupport);
   const baseGroundJumpers = Math.ceil(sectionJointCount * groundJumpersPerJoint);
-  const baseExpansionFittings = expansionFittingIntervalFt > 0
+  const baseExpansionFittings = spool.pieceExpansionFittings ?? (expansionFittingIntervalFt > 0
     ? Math.floor(spool.totalLengthFt / expansionFittingIntervalFt)
-    : 0;
+    : 0);
 
   const items = [
     {
@@ -270,7 +278,7 @@ function calcSpoolSheet(spoolId, trays, cables, opts = {}) {
     trayIds.push(getTrayId(t));
   }
 
-  const width_in = parseFloat(trays[0]?.inside_width) || 12;
+  const width_in = trayInsideWidthIn(trays[0] || {}) || 12;
 
   // Straight sections: each tray segment is cut from whole sections, so round up per
   // segment (three 5 ft segments need 3 sections, not ceil(15/12) = 2).
@@ -279,12 +287,11 @@ function calcSpoolSheet(spoolId, trays, cables, opts = {}) {
     return len > 0 ? sum + Math.ceil(len / sectionLen) : sum;
   }, 0);
 
-  // Support brackets: one per standard span (default 10 ft), minimum 2 per segment
-  const BRACKET_SPAN = 10;
+  // Support brackets: one per support spacing, minimum 2 per segment
+  const spacing = opts.supportSpacingFt > 0 ? opts.supportSpacingFt : DEFAULT_SUPPORT_SPACING_FT;
   let bracketCount = 0;
   for (const t of trays) {
-    const len = trayLength(t);
-    bracketCount += Math.max(2, Math.ceil(len / BRACKET_SPAN) + 1);
+    bracketCount += t.spool_piece ? t.spool_piece.supports : supportCount(trayLength(t), spacing);
   }
 
   // Estimated tray weight (lbs)
@@ -292,13 +299,13 @@ function calcSpoolSheet(spoolId, trays, cables, opts = {}) {
   const estimatedWeight = Math.round(totalLengthFt * selfWeightPerFt);
 
   // Cables assigned to any tray in this spool
-  const trayIdSet = new Set(trayIds);
+  const trayIdSet = new Set(trays.map(t => t.spool_piece?.run ?? getTrayId(t)));
   const spoolCables = [];
   for (const cable of cables) {
-    const assigned = [
+    const assigned = cableRacewayPlaces(cable, [
       ...extractRacewayIds(cable),
       ...String(cable.route_preference ?? '').split(/[,;|>\n]+/).map(id => id.trim()).filter(Boolean),
-    ];
+    ]).ids;
     if (assigned.some(id => trayIdSet.has(id))) {
       // The scheduled length, else the tray in this spool, which the cable is at least as long as
       const scheduledFt = cableLengthFt(cable);
@@ -325,10 +332,27 @@ function calcSpoolSheet(spoolId, trays, cables, opts = {}) {
     trayIds,
   };
 
+  const pieces = trays.some(t => t.spool_piece) && {
+    fieldJointCount: fieldJoints(trays),
+    pieceExpansionFittings: trays.reduce((sum, t) => sum + (t.spool_piece?.expansionFittings || 0), 0),
+  };
+
   return {
     ...spool,
-    hardware: calculateHardware(spool, opts),
+    hardware: calculateHardware({ ...spool, ...pieces }, opts),
   };
+}
+
+/** The rows to group: the trays, or their pieces when long runs are cut for shipping. */
+export function piecesOf(trays, options = {}) {
+  if (!options.splitLongRuns || !(options.maxShippingLengthFt > 0)) return trays;
+  if (trays.every(tray => tray.spool_piece)) return trays;
+  return splitTraysForShipping(trays, {
+    maxShippingLengthFt: options.maxShippingLengthFt,
+    sectionLengthFt: options.sectionLengthFt > 0 ? options.sectionLengthFt : DEFAULT_SECTION_LEN,
+    supportSpacingFt: options.supportSpacingFt > 0 ? options.supportSpacingFt : DEFAULT_SUPPORT_SPACING_FT,
+    expansionFittingIntervalFt: positiveNumber(options.expansionFittingIntervalFt, DEFAULT_EXPANSION_FITTING_INTERVAL_FT),
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -345,6 +369,9 @@ function calcSpoolSheet(spoolId, trays, cables, opts = {}) {
  * @param {number}   [options.elevBandFt=2]          Elevation band (ft).
  * @param {number}   [options.maxSpoolSegments=10]   Max tray segments per spool.
  * @param {number}   [options.sectionLengthFt=12]    Standard section length (ft).
+ * @param {number}   [options.supportSpacingFt=10]   Support spacing (ft).
+ * @param {boolean}  [options.splitLongRuns=false]   Cut runs that are longer than maxShippingLengthFt.
+ * @param {number}   [options.maxShippingLengthFt]   Longest spool that can be shipped (ft).
  * @returns {{ spools: SpoolSheet[], summary: SpoolSummary }}
  *
  * @typedef {{
@@ -379,7 +406,7 @@ export function generateSpoolSheets(trays, cables, options = {}) {
   }
 
   const safeCables = Array.isArray(cables) ? cables : [];
-  const spoolMap   = assignSpools(trays, options);
+  const spoolMap   = assignSpools(piecesOf(trays, options), options);
 
   // Build spool IDs with a human-friendly counter prefix
   let counter = 1;

@@ -67,7 +67,7 @@ The original line counts are immutable baselines. The current budgets equal the 
 | `oneline.js` | 20,852 | 12,775 | 38.7% |
 | `analysis/tcc.js` | 11,308 | 4,306 | 61.9% |
 | `app.mjs` | 6,734 | 4,453 | 33.9% |
-| `src/pages/ductbankroute.js` | 5,377 | 3,858 | 28.2% |
+| `src/pages/ductbankroute.js` | 5,377 | 3,859 | 28.2% |
 | `src/pages/cableschedule.js` | 3,644 | 3,266 | 10.4% |
 | `src/pages/cathodicprotection.js` | 3,401 | 2,764 | 18.7% |
 | `src/panelSchedule.js` | 3,234 | 2,725 | 15.7% |

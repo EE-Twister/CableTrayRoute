@@ -11,16 +11,26 @@
 // nav bar) or <!-- page-shell:settings-extra --> ... <!-- /page-shell:settings-extra -->
 // (end of the settings menu).
 //
+// Two more regions come from src/components/pageHelpContent.mjs:
+//
+//   <!-- page-help --> ... <!-- /page-help -->            three lines of help for this page
+//   <!-- page-help {"hidden": true} --> ...               the same, for Site Help only
+//   <!-- page-help-index --> ... <!-- /page-help-index -->  the lines of every page (help.html)
+//
 // Usage: node scripts/generatePageShell.mjs [--check]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { PAGE_SHELL_OPTION_TYPES, renderPageShell } from '../src/pageShell/pageShellTemplate.mjs';
+import { NAV_ROUTES } from '../src/components/navRoutes.js';
+import {
+  PAGE_SHELL_OPTION_TYPES, renderHelpIndex, renderPageHelp, renderPageShell
+} from '../src/pageShell/pageShellTemplate.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const START = /^([ \t]*)<!-- page-shell(?:\s+(\{.*\}))?\s*-->\s*$/;
 const END = /^[ \t]*<!-- \/page-shell -->\s*$/;
+const HELP_START = /^([ \t]*)<!-- (page-help(?:-index)?)(?:\s+(\{.*\}))?\s*-->\s*$/;
 
 function validateOptions(options, page) {
   for (const [key, value] of Object.entries(options)) {
@@ -39,8 +49,26 @@ function extractSlot(lines, name) {
   return lines.slice(open, close + 1).join('\n');
 }
 
+/** Rewrite the help regions of one document. */
+function renderHelpRegions(lines, page) {
+  const out = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    out.push(lines[index]);
+    const start = lines[index].match(HELP_START);
+    if (!start) continue;
+    const [, indent, name, options] = start;
+    const end = lines.findIndex((line, at) => at > index && line.trim() === `<!-- /${name} -->`);
+    if (end < 0) throw new Error(`${page}: <!-- ${name} --> without <!-- /${name} -->`);
+    out.push(...(name === 'page-help'
+      ? renderPageHelp(page, options ? JSON.parse(options) : {}, indent)
+      : renderHelpIndex(NAV_ROUTES, indent)));
+    index = end - 1;
+  }
+  return out;
+}
+
 /**
- * Rewrite every page-shell region in one HTML document.
+ * Rewrite every page-shell and page-help region in one HTML document.
  * @param {string} html
  * @param {string} [page] for error messages
  * @returns {{ html: string, regions: number }}
@@ -66,7 +94,7 @@ export function renderPageFile(html, page = 'page') {
     regions += 1;
     index = end;
   }
-  return { html: out.join(nl), regions };
+  return { html: renderHelpRegions(out, page).join(nl), regions };
 }
 
 /** Pages (root *.html) and whether each one's shell is current. */

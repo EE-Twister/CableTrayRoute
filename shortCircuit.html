@@ -43,7 +43,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -63,8 +63,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -97,7 +97,22 @@
         <h1>Short Circuit</h1>
         <p>Compute fault currents using ANSI or IEC methods.</p>
       </header>
-      <section class="card study-workspace" aria-labelledby="shortcircuit-setup-heading">
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>For one place: the supply, the transformer and the cable, typed on the page. For a project: a One-Line, then the scope and the method.</dd></div>
+          <div><dt>What you get</dt><dd>The fault current at each place, the rating the equipment needs, and which part of the path sets the current.</dd></div>
+          <div><dt>What it means</dt><dd>Every device needs an interrupting rating above the fault current where it stands. Without a rating the page can’t say pass. Rows with weak input quality rest on assumed values.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
+      <div id="page-view-switch" class="view-switch" role="group" aria-label="What to work on" hidden data-study-lifecycle-ignore>
+        <button type="button" class="btn" data-show-view="quick" aria-pressed="false">Quick network</button>
+        <button type="button" class="btn" data-show-view="project" aria-pressed="false">Project study</button>
+      </div>
+      <section id="quick-network" class="card quick-network" aria-label="Quick network" data-study-lifecycle-ignore hidden></section>
+      <section data-page-view="project" class="card study-workspace" aria-labelledby="shortcircuit-setup-heading">
         <div class="study-workspace__heading">
           <div>
             <p class="page-visual-kicker">Project-connected study</p>
@@ -127,10 +142,11 @@
         <p id="shortcircuit-status" class="field-hint" role="status" aria-live="polite">Run the study to create reviewable results. Export is a separate action.</p>
         <div id="shortcircuit-freshness" class="study-freshness" role="status" aria-live="polite" hidden></div>
         <div id="shortcircuit-summary" class="study-result-summary" hidden></div>
-        <div id="shortcircuit-chart" class="study-chart" aria-live="polite"></div>
+        <div id="shortcircuit-chart" class="study-chart"></div>
+        <div id="shortcircuit-place" class="quick-place" data-study-lifecycle-ignore hidden></div>
         <div class="table-scroll-container">
           <table id="shortcircuit-results-table" class="study-results-table" hidden>
-            <thead><tr><th>Equipment / Bus</th><th>Method</th><th>3-phase (kA)</th><th>Line-ground (kA)</th><th>Line-line (kA)</th><th>Input quality</th></tr></thead>
+            <thead><tr><th>Equipment / Bus</th><th>Method</th><th>Voltage</th><th>3-phase (kA)</th><th>Line-ground (kA)</th><th>Line-line (kA)</th><th>Peak (kA)</th><th>X/R</th><th>Input quality</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -150,7 +166,7 @@
         </details>
       </section>
       <section class="card"><div id="study-basis-panel"></div></section>
-      <section class="card" aria-labelledby="study-review-panel-heading">
+      <section data-page-view="project" class="card" aria-labelledby="study-review-panel-heading">
         <div id="study-review-panel"></div>
       </section>
     </main>

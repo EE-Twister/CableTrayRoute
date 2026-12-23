@@ -1,4 +1,6 @@
 import { assessStudyResult as assessReportStudyResult } from './studyResultContext.mjs';
+import { STUDY_LABELS } from './studyNames.mjs';
+import { describeStudyChanges } from './studyChanges.mjs';
 
 const VOLATILE_KEYS = new Set([
   'generatedAt',
@@ -7,6 +9,17 @@ const VOLATILE_KEYS = new Set([
   'capturedAt',
   'timestamp',
 ]);
+
+/**
+ * Fields that a study or the router works out and keeps on the record. A change in one of these follows from a run,
+ * so it is listed apart from what somebody changed.
+ */
+const RECALCULATED = {
+  cables: ['route_segments', 'voltage_drop_pct', 'calc_ampacity', 'code_reference', 'sizing_warning', 'load_flow_current', 'last_modified', 'routed_length', 'field_routed_length', 'total_length', 'route_status', 'routeStatus', 'estimated_load', 'sizingReport'],
+  trays: ['utilization', 'current_fill', 'utilization_percentage'],
+  oneLine: ['shortCircuit', 'arcFlash', 'voltage_mag', 'voltage_angle', 'voltage_kv', 'voltage_v', 'load_flow_status'],
+  oneLineConnections: ['loading_kW', 'loading_amps', 'voltage_drop_pct', 'voltage_from_kv', 'voltage_from_v', 'voltage_to_kv', 'voltage_to_v', 'faultKA'],
+};
 
 const DOMAIN_DEFINITIONS = [
   { key: 'equipment', label: 'Equipment', identity: ['id', 'tag', 'ref', 'equipment_tag'] },
@@ -18,51 +31,7 @@ const DOMAIN_DEFINITIONS = [
   { key: 'ductbanks', label: 'Ductbanks', identity: ['id', 'ductbank_id', 'tag'] },
 ];
 
-export const STUDY_LABELS = {
-  arcFlash: 'Arc Flash',
-  batterySizing: 'Battery / UPS Sizing',
-  bessHazard: 'BESS Hazard / Thermal Runaway',
-  busDuctSizing: 'Bus Duct Sizing',
-  cableThermalEnvironment: 'Cable Thermal Environment',
-  capacitorBank: 'Capacitor Bank Sizing',
-  cathodicProtection: 'Cathodic Protection',
-  contingency: 'N-1 Contingency',
-  dcShortCircuit: 'DC Short-Circuit & Arc Flash',
-  demandSchedule: 'Demand Schedule',
-  derInterconnect: 'DER Interconnection',
-  differentialProtection: 'Differential Protection (87)',
-  dissimilarMetals: 'Dissimilar Metals',
-  duty: 'Equipment Evaluation',
-  frequencyScan: 'Frequency Scan',
-  generatorSizing: 'Generator Sizing',
-  groundGrid: 'Ground Grid',
-  harmonics: 'Harmonics',
-  harmonicScan: 'Harmonics Resonance Scan',
-  hazAreaClassification: 'Hazardous Area Classification',
-  heatTraceSizing: 'Heat Trace Sizing',
-  iec60287: 'IEC 60287 Ampacity',
-  iec60909: 'IEC 60909 Short-Circuit',
-  ibr: 'Inverter-Based Resources (PV / BESS)',
-  insulationCoordination: 'Insulation Coordination',
-  lighting: 'Egress Lighting',
-  lightningProtection: 'Lightning & Surge Protection',
-  loadFlow: 'Load Flow',
-  motorStart: 'Motor Starting',
-  optimalPowerFlow: 'Optimal Power Flow',
-  probabilisticLoadFlow: 'Probabilistic Load Flow',
-  quasiDynamic: 'Quasi-Dynamic Load Flow',
-  reliability: 'Reliability',
-  sagTension: 'Conductor Sag-Tension',
-  shortCircuit: 'Short Circuit',
-  substationLayout: 'Substation Layout',
-  sustainabilityFootprint: 'Sustainability Footprint',
-  tcc: 'Time-Current Curves (TCC)',
-  transientStability: 'Transient Stability',
-  voltageDropStudy: 'Voltage Drop',
-  voltageFlicker: 'Voltage Flicker',
-  voltageStability: 'Voltage Stability',
-  windLoad: 'Wind Load',
-};
+export { STUDY_LABELS };
 
 const STUDY_IMPACT_RULES = {
   equipment: {
@@ -133,14 +102,21 @@ function identityFor(record, keys, index) {
   return normalizedIdentifier(displayIdentifier(record, keys, `row-${index + 1}`));
 }
 
-function changedFields(before, after) {
+/** What a blank field stands for. A page writes a load back without a quantity of one, which changes nothing. */
+const BLANK_MEANS = { loads: { quantity: '1' } };
+
+/** A field that is absent, null or an empty text says the same thing: nothing is entered. */
+const isBlank = value => value === undefined || value === null || (typeof value === 'string' && !value.trim());
+
+function changedFields(before, after, blankMeans = {}) {
+  const read = (record, key) => (isBlank(record?.[key]) ? blankMeans[key] ?? null : key in blankMeans ? String(record[key]) : record[key]);
   const keys = new Set([
     ...Object.keys(before || {}),
     ...Object.keys(after || {}),
   ]);
   return [...keys]
     .filter(key => !VOLATILE_KEYS.has(key))
-    .filter(key => stableSerialize(before?.[key]) !== stableSerialize(after?.[key]))
+    .filter(key => stableSerialize(read(before, key)) !== stableSerialize(read(after, key)))
     .sort();
 }
 
@@ -164,15 +140,19 @@ export function compareEntityCollections(before = [], after = [], options = {}) 
       changes.push({ status: 'added', identity, label, before: null, after: entry.record, fields: [] });
       continue;
     }
-    const fields = changedFields(previous.record, entry.record);
+    const fields = changedFields(previous.record, entry.record, options.blankMeans);
     if (fields.length) {
+      const worked = new Set(options.recalculated || []);
+      const recalculated = fields.filter(field => worked.has(field));
+      const own = fields.filter(field => !worked.has(field));
       changes.push({
-        status: 'changed',
+        status: own.length ? 'changed' : 'recalculated',
         identity,
         label,
         before: previous.record,
         after: entry.record,
-        fields,
+        fields: own,
+        ...(recalculated.length ? { recalculated } : {}),
       });
     }
   }
@@ -195,6 +175,8 @@ export function compareEntityCollections(before = [], after = [], options = {}) 
     removed: changes.filter(change => change.status === 'removed').length,
     changed: changes.filter(change => change.status === 'changed').length,
   };
+  const recalculated = changes.filter(change => change.status === 'recalculated').length;
+  if (recalculated) counts.recalculated = recalculated;
   counts.totalChanges = counts.added + counts.removed + counts.changed;
 
   return { counts, changes };
@@ -277,6 +259,7 @@ export function summarizeStudyResult(studyKey, value, provenance = {}, currentCo
       freshness: 'unknown',
       eligibility: 'withheld',
       resultStatus: 'No saved result',
+      resultStatusReason: '',
       runAt: null,
       sourceFingerprint: null,
       metrics: [],
@@ -297,6 +280,8 @@ export function summarizeStudyResult(studyKey, value, provenance = {}, currentCo
     freshness: assessment.freshness,
     eligibility: assessment.eligible ? 'eligible' : 'withheld',
     resultStatus: assessment.label,
+    // The caller's own assessment of this study holds the list of changes.
+    resultStatusReason: describeStudyChanges({ ...dependencyAssessments[studyKey], ...assessment }).text,
     reasons: assessment.reasons || [],
     runAt: assessment.runAt || value?.runMetadata?.runAt || value?.generatedAt || value?.updatedAt || provenance?.capturedAt || null,
     sourceFingerprint: assessment.sourceFingerprint || value?.runMetadata?.sourceFingerprint || provenance?.inputHash || null,
@@ -399,12 +384,25 @@ export function buildScenarioStudyImpact(comparison = {}) {
     ));
 }
 
+/** The rows of a schedule. The conduits of a ductbank count as conduits too, each one once. */
+function recordsOf(snapshot, key) {
+  const rows = Array.isArray(snapshot?.[key]) ? snapshot[key] : [];
+  if (key !== 'conduits') return rows;
+  const name = conduit => normalizedIdentifier(conduit?.conduit_id || conduit?.tag || conduit?.id);
+  const listed = new Set(rows.map(name).filter(Boolean));
+  const inBanks = (Array.isArray(snapshot?.ductbanks) ? snapshot.ductbanks : [])
+    .flatMap(bank => (Array.isArray(bank?.conduits) ? bank.conduits : []).map(conduit => ({ ...conduit, ductbankTag: conduit?.ductbankTag || bank?.tag || '' })));
+  return [...rows, ...inBanks.filter(conduit => !name(conduit) || !listed.has(name(conduit)))];
+}
+
 export function compareProjectScenarios(before = {}, after = {}) {
   const domains = DOMAIN_DEFINITIONS.map(definition => ({
     key: definition.key,
     label: definition.label,
-    ...compareEntityCollections(before?.[definition.key], after?.[definition.key], {
+    ...compareEntityCollections(recordsOf(before, definition.key), recordsOf(after, definition.key), {
       identityKeys: definition.identity,
+      recalculated: RECALCULATED[definition.key],
+      blankMeans: BLANK_MEANS[definition.key],
     }),
   }));
 
@@ -415,6 +413,7 @@ export function compareProjectScenarios(before = {}, after = {}) {
     label: 'One-Line Components',
     ...compareEntityCollections(firstOneLine.components, secondOneLine.components, {
       identityKeys: ['id', 'tag', 'ref', 'name'],
+      recalculated: RECALCULATED.oneLine,
     }),
     sheetCountBefore: firstOneLine.sheets.length,
     sheetCountAfter: secondOneLine.sheets.length,
@@ -433,6 +432,7 @@ export function compareProjectScenarios(before = {}, after = {}) {
     label: 'One-Line Connections',
     ...compareEntityCollections(firstOneLine.connections, secondOneLine.connections, {
       identityKeys: ['connectionKey'],
+      recalculated: RECALCULATED.oneLineConnections,
     }),
   };
   domains.push(oneLineSheets, oneLine, oneLineConnections);

@@ -486,33 +486,44 @@ function canRenderWorkflowStatusDom() {
     && typeof document.createElement === 'function';
 }
 
+/**
+ * Write each workflow card's state. The home page calls this again with the
+ * diagnostics behind its "5 of 8 steps complete", so the ticks and the count agree.
+ * @param {(key: string) => {complete: boolean, label: string, hint?: string|null}} [statusOf]
+ * @returns {number} how many cards are complete
+ */
+export function renderWorkflowCards(statusOf = getStepStatus) {
+  let completeCount = 0;
+  document.querySelectorAll('.workflow-grid .workflow-card').forEach(card => {
+    const key = card.dataset.storageKey;
+    const statusEl = card.querySelector('.status');
+    if (!statusEl || !key) return;
+    const { complete, label, hint } = statusOf(key) || getStepStatus(key);
+    statusEl.textContent = label;
+    card.classList.toggle('complete', Boolean(complete));
+    statusEl.classList.toggle('status-complete', Boolean(complete));
+    statusEl.classList.toggle('status-incomplete', !complete);
+    if (complete) {
+      statusEl.setAttribute('aria-label', `Complete - ${label}`);
+      completeCount += 1;
+    } else {
+      statusEl.removeAttribute('aria-label');
+    }
+    if (hint && !complete) {
+      card.setAttribute('title', hint);
+      card.setAttribute('aria-description', hint);
+    } else {
+      card.removeAttribute('title');
+      card.removeAttribute('aria-description');
+    }
+  });
+  return completeCount;
+}
+
 if (typeof window !== 'undefined' && canRenderWorkflowStatusDom()) {
   window.addEventListener('DOMContentLoaded', () => {
     if (!canRenderWorkflowStatusDom()) return;
-    const cards = document.querySelectorAll('.workflow-grid .workflow-card');
-    let completeCount = 0;
-
-    cards.forEach(card => {
-      const key = card.dataset.storageKey;
-      const statusEl = card.querySelector('.status');
-      if (!statusEl || !key) return;
-
-      const { complete, label, hint } = getStepStatus(key);
-      statusEl.textContent = label;
-
-      if (complete) {
-        card.classList.add('complete');
-        statusEl.classList.add('status-complete');
-        statusEl.setAttribute('aria-label', `Complete - ${label}`);
-        completeCount += 1;
-      } else {
-        statusEl.classList.add('status-incomplete');
-        if (hint) {
-          card.setAttribute('title', hint);
-          card.setAttribute('aria-description', hint);
-        }
-      }
-    });
+    const completeCount = renderWorkflowCards();
 
     if (!document.body?.classList?.contains('home-page')) {
       const progressSection = document.getElementById('workflow-summary-section');

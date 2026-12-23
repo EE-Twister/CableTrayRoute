@@ -99,6 +99,7 @@ export function initCpProfiles({
     const innerWidth = width - padding.left - padding.right;
     const innerHeight = height - padding.top - padding.bottom;
     const allRows = Object.values(rowsByScenario).flat();
+    if (!allRows.length) return `<article class="cp-profile-chart" data-metric="${metric}"><h4>${title}</h4><p class="field-hint">Not evaluated. No value is entered for it.</p></article>`;
     const distances = allRows.map((row) => displayDistance(toFiniteNumber(row?.distanceM)));
     const values = [
       ...allRows.map((row) => toFiniteNumber(row?.value)),

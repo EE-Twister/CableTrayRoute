@@ -4,7 +4,7 @@
  * Once an input changes the result no longer belongs to what is typed, so the
  * button waits for the next run, as the exports do.
  */
-import { hasNamedProjectContext } from '../../dataStore.mjs';
+import { hasNamedProjectContext, scratch } from '../../dataStore.mjs';
 import { STUDY_SAVED_EVENT } from '../saveShownStudy.mjs';
 import { UNSAVED_STUDIES_EVENT, listUnsavedStudyKeys } from '../unsavedStudies.mjs';
 import { readPageInputs, takePageInputs, writePageInputs } from '../pageInputCarryOver.mjs';
@@ -94,6 +94,7 @@ function showUnsavedLine(studyKeys) {
   line.querySelector('button').disabled = changed || Boolean(runProblem);
   if (runProblem) say(line, `Not saved. ${runProblem}`);
   else if (changed) say(line, INPUTS_CHANGED);
+  else if (scratch.describe()) say(line, 'Not in a project. Kept in this browser with what you typed.');
   else say(line, studyKeys.length > 1
     ? 'Not saved. These results are lost when you leave this page.'
     : 'Not saved. This result is lost when you leave this page.');

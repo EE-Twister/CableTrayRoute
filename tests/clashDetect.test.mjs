@@ -204,3 +204,21 @@ describe('detectClashes — what cannot be checked', () => {
     assert.deepStrictEqual(pair(wide('A', 0), wide('B', 2)), [['hard', -0.333]]);
   });
 });
+
+describe('the place of a clash and assumed sizes', () => {
+  it('gives the crossing point, and the middle of the stretch two parallel trays share', () => {
+    const crossing = detectClashes([tray('A', 0, 0, 10, 100, 0, 10), tray('B', 40, -20, 10, 40, 20, 10)]).clashes[0];
+    // Both runs are the bottom; the box is 4 in deep, so its middle is 2 in higher.
+    assert.deepStrictEqual(crossing.at, [40, 0, 10.17]);
+    const parallel = detectClashes([tray('A', 0, 0, 10, 100, 0, 10), tray('B', 20, 1.1, 10, 40, 1.1, 10)]).clashes[0];
+    assert.deepStrictEqual(parallel.at, [30, 0.55, 10.17]);
+  });
+  it('places trays that cross on a slant where they cross', () => {
+    const [x, y] = detectClashes([tray('A', 0, 0, 0, 100, 100, 0), tray('B', 0, 100, 0, 100, 0, 0)]).clashes[0].at;
+    assert.deepStrictEqual([x, y], [50, 50]);
+  });
+  it('names trays without a width or a depth', () => {
+    const bare = { ...tray('A', 0, 0, 0, 5, 0, 0), inside_width: '', tray_depth: undefined };
+    assert.deepStrictEqual(detectClashes([bare, tray('B', 0, 9, 0, 5, 9, 0)]).stats.assumedSize, [{ tray: 'A', missing: 'width and depth' }]);
+  });
+});

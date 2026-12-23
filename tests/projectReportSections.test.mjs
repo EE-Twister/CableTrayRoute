@@ -56,7 +56,7 @@ const shortCircuitSummary = buildShortCircuitSection({
 });
 
 assert.deepStrictEqual(shortCircuitSummary.rows, []);
-assert.equal(shortCircuitSummary.summary.status, 'Freshness unknown');
+assert.equal(shortCircuitSummary.summary.status, 'Not confirmed');
 assert.equal(shortCircuitSummary.summary.availableFaultKa, undefined);
 assert.equal(shortCircuitSummary.summary.updatedAt, '2026-05-01T12:05:00.000Z');
 
@@ -134,7 +134,7 @@ assert.doesNotMatch(drcHtml, /all rules passed/);
 
 const summaryPkg = buildReportPackage({ sections: ['shortCircuit'] }, { shortCircuit: shortCircuitSummary });
 const summaryHtml = renderPackageHTML(summaryPkg, {});
-assert.match(summaryHtml, /Freshness unknown/);
+assert.match(summaryHtml, /Not confirmed/);
 assert.doesNotMatch(summaryHtml, /22\.4 kA/);
 assert.doesNotMatch(summaryHtml, />status<\/td>/i);
 

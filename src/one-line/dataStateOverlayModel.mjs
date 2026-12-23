@@ -37,8 +37,8 @@ export const OVERLAY_COLORS = Object.freeze({
 const C = OVERLAY_COLORS;
 
 const STUDY_FRESHNESS_LEGEND = [
-  { key: 'stale', label: 'Stale result', color: C.stale },
-  { key: 'unknown', label: 'Freshness unknown', color: C.muted }
+  { key: 'stale', label: 'Out of date', color: C.stale },
+  { key: 'unknown', label: 'Not confirmed', color: C.muted }
 ];
 
 /** @type {Readonly<Record<string, readonly OverlayState[]>>} */
@@ -160,10 +160,10 @@ export function studyProvenance({ hasResult, scenario, approval, assessment }) {
  */
 export function withStudyProvenance(state, provenance) {
   if (provenance.status === 'stale') {
-    return { key: 'stale', label: `${state.label} · stale result`, color: C.stale, provenance };
+    return { key: 'stale', label: `${state.label} · out of date`, color: C.stale, provenance };
   }
   if (provenance.status === 'unknown') {
-    return { key: 'unknown', label: `${state.label} · freshness unknown`, color: C.muted, provenance };
+    return { key: 'unknown', label: `${state.label} · not confirmed`, color: C.muted, provenance };
   }
   if (provenance.validity?.state !== 'evaluated') {
     return { key: 'unknown', label: `${state.label} · result incomplete`, color: C.muted, provenance };

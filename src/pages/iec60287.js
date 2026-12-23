@@ -1,4 +1,3 @@
-import { showModal } from '../components/modal.js';
 import {
   calcAmpacity,
   defaultInsulThickMm,
@@ -6,7 +5,7 @@ import {
 } from '../../analysis/iec60287.mjs';
 import {
   captureStudyRunContext, getStudies, getStudyAssessments, getCables, getEquipment, getLoads, getTrays, getConduits, getDuctbanks, getItem,
-  getDesignBasis, getProjectMeta,
+  getDesignBasis, getOneLine, getSiteData, getSiteProjectMeta, hasNamedProjectContext, on, STORAGE_KEYS,
 } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
@@ -20,15 +19,19 @@ import {
 } from '../../analysis/projectIntegration.mjs';
 import {
   applyLinkedValue,
-  attachProjectSourceBadge,
   bindProjectField,
-  renderProjectInputPanel,
   renderProjectScopeSelector,
   showProjectValueNote,
 } from '../components/projectInputBinding.js';
 import { IEC60287_FIELDS, savedIec60287Inputs } from '../iec60287SavedInputs.mjs';
 import { escapeHtml as escHtml } from '../htmlUtils.mjs';
-import { showAlertModal } from '../components/modal.js';
+import { clearFieldMessages, showInputError } from '../components/fieldMessage.js';
+import { readSiteValue } from '../../analysis/siteDataFields.mjs';
+import { createInputSketch } from '../components/inputSketch.mjs';
+import { mountSiteDataStrip } from '../components/siteDataStrip.js';
+import { linkFieldsToProject } from '../components/valueSourceTag.js';
+import { iec60287Sketch } from '../sizing/iec60287Sketch.mjs';
+import { showStudyAnswer } from '../sizing/studyAnswerView.mjs';
 
 const GROUPING_METHOD_LABELS = {
   'image-method': 'Mutual heating from the cable positions (image method)',
@@ -55,17 +58,19 @@ document.addEventListener('DOMContentLoaded', () => {
   const projectOverrides = new Set();
   const projectData = () => ({
     cables: getCables(), equipment: getEquipment(), loads: getLoads(), trays: getTrays(), conduits: getConduits(), ductbanks: getDuctbanks(),
-    designBasis: getDesignBasis(), projectMeta: getProjectMeta(), studies: getStudies(), studyAssessments: getStudyAssessments(), sampleStudyInputs: getItem('sampleStudyInputs', {}),
+    designBasis: getDesignBasis(), projectMeta: getSiteProjectMeta(), siteData: getSiteData(), components: getOneLine().sheets?.flatMap(sheet => sheet.components || []) || [], studies: getStudies(), studyAssessments: getStudyAssessments(), sampleStudyInputs: getItem('sampleStudyInputs', {}),
   });
   const scopeOptions = buildProjectScopeOptions(projectData(), ['circuit']);
   const saved = getStudies().iec60287;
-  const savedIsResult = Number.isFinite(Number(saved?.I_rated));
   const requestedScope = new URLSearchParams(location.search).get('scope') || '';
-  let selectedScopeValue = scopeOptions.some(option => option.value === requestedScope)
-    ? requestedScope
+  const scopeAskedFor = scopeOptions.some(option => option.value === requestedScope) ? requestedScope : '';
+  // A link to one cable must not open with the inputs that were saved for another.
+  const savedIsResult = Number.isFinite(Number(saved?.I_rated)) && (!scopeAskedFor || saved?.projectLink?.scopeValue === scopeAskedFor);
+  let selectedScopeValue = scopeAskedFor
+    ? scopeAskedFor
     : (savedIsResult ? saved?.projectLink?.scopeValue : '') || scopeOptions[0]?.value || '';
   let projectInputModel = null;
-  const showModal = (title, message) => showAlertModal(title, message, { variant: 'error' });
+  const sketch = createInputSketch({ host: document.getElementById('iec60287-sketch'), ...iec60287Sketch });
 
   initStudyBasisPanel('iec60287', {
     standard: 'IEC 60287-1-1:2023',
@@ -99,29 +104,30 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function applyProjectScope(scopeValue = selectedScopeValue, { force = false } = {}) {
     selectedScopeValue = scopeValue;
-    projectInputModel = buildCableThermalProjectInputs(resolveProjectScope(scopeValue, projectData()), projectData());
+    projectInputModel = buildCableThermalProjectInputs(resolveProjectScope(scopeValue, projectData()), {
+      ...projectData(), chosenInstallMethod: projectOverrides.has('installMethod') && !force ? installMethodSel.value : '',
+    });
     const fields = {
       sizeMm2: 'size-mm2', material: 'material', insulation: 'insulation', nCores: 'n-cores',
       voltageClass: 'voltage-class', installMethod: 'install-method', burialDepthMm: 'burial-depth-mm',
       soilResistivity: 'soil-resistivity', conduitOD_mm: 'conduit-od-mm', ambientTempC: 'ambient-temp-c',
-      frequencyHz: 'frequency-hz', U0_kV: 'u0-kv', nCables: 'n-cables', groupArrangement: 'group-arrangement',
+      frequencyHz: 'frequency-hz', U0_kV: 'u0-kv', nCables: 'n-cables', groupArrangement: 'group-arrangement', loadCurrentA: 'load-current-a',
     };
     Object.entries(fields).forEach(([fieldName, id]) => {
       const element = document.getElementById(id);
       if (fieldName === 'sizeMm2') ensureSizeOption(projectInputModel.inputs.sizeMm2);
       const binding = projectInputModel.bindings[fieldName];
       bindProjectField(element, binding, projectOverrides, fieldName);
-      if (applyLinkedValue(element, projectInputModel.inputs[fieldName], projectOverrides, fieldName, binding, { force })) {
-        attachProjectSourceBadge(element, binding.sourceLabel);
-      }
+      applyLinkedValue(element, projectInputModel.inputs[fieldName], projectOverrides, fieldName, binding, { force });
     });
     showProjectNotes();
     tryUpdateDefaultThickness();
     updateInstallFields();
     markResultOutdated();
+    sketch.refresh();
   }
 
-  renderProjectScopeSelector({
+  if (scopeOptions.length) renderProjectScopeSelector({
     container: form,
     title: 'Cable project scope',
     options: scopeOptions,
@@ -133,17 +139,40 @@ document.addEventListener('DOMContentLoaded', () => {
   if (savedIsResult) {
     (saved.projectLink?.overrides || []).forEach(field => projectOverrides.add(field));
     restoreForm(saved);
-    renderResults(saved);
+    renderResults(saved, { saved: true });
     projectInputModel = buildCableThermalProjectInputs(resolveProjectScope(selectedScopeValue, projectData()), projectData());
     updateRestoredProjectValues();
   } else if (selectedScopeValue) {
     applyProjectScope(selectedScopeValue, { force: true });
-  } else {
-    renderProjectInputPanel({
-      container: form,
-      title: 'Cable Schedule input required',
-      missing: ['Add a cable record before running a project-linked IEC 60287 study.'],
-    });
+  }
+  if (!selectedScopeValue) useSiteValues();
+  if (hasNamedProjectContext()) {
+    // Which of these applies depends on the installation, so the strip only lists and edits them.
+    mountSiteDataStrip({ before: form, fields: { ambientMaxC: '', soilTempC: '', soilThermalKmW: '', frequencyHz: '' } });
+    if (selectedScopeValue) on(STORAGE_KEYS.siteData, () => applyProjectScope());
+  }
+
+  /** With no cable to pick, every value is typed. The surroundings still come from the site data, or the usual start of each installation. */
+  function useSiteValues() {
+    const line = document.createElement('p');
+    line.className = 'field-hint';
+    line.id = 'iec60287-no-scope';
+    line.textContent = hasNamedProjectContext()
+      ? 'Type the values below. Cables from the Cable Schedule can be picked here once there are some.'
+      : 'Type the values below, or open a project to pick a cable from its Cable Schedule.';
+    form.prepend(line);
+    const fields = () => {
+      const record = getSiteData();
+      const isBuried = ['direct-burial', 'conduit'].includes(installMethodSel.value);
+      return {
+        'ambient-temp-c': isBuried ? readSiteValue(record, 'soilTempC', { fallback: 20 }) : readSiteValue(record, 'ambientMaxC', { fallback: 30 }),
+        'soil-resistivity': readSiteValue(record, 'soilThermalKmW', { fallback: 1 }),
+        'frequency-hz': readSiteValue(record, 'frequencyHz', { fallback: '50' }),
+      };
+    };
+    const link = linkFieldsToProject({ fields: fields(), keep: savedIsResult ? 'all' : [], onFill: () => sketch.refresh() });
+    installMethodSel.addEventListener('change', () => { link.update(fields()); sketch.refresh(); });
+    on(STORAGE_KEYS.siteData, () => link.update(fields()));
   }
 
   // A result saved before cables in one raceway were counted, or for a cable without a size, keeps its rating
@@ -159,8 +188,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // --- Show/hide burial / conduit fields based on installation method ---
-  installMethodSel.addEventListener('change', updateInstallFields);
+  installMethodSel.addEventListener('change', () => {
+    updateInstallFields();
+    // Air and soil don't have the same temperature. Somebody's own value stays.
+    if (selectedScopeValue) applyProjectScope();
+  });
   updateInstallFields();
+  sketch.refresh();
 
   // The size list holds the IEC preferred sizes. A project cable such as 4/0 AWG
   // (107 mm²) is not one of them, so add its actual area as an option instead of
@@ -191,7 +225,7 @@ document.addEventListener('DOMContentLoaded', () => {
       insulThickInput.value = t;
       markResultOutdated();
     } catch (err) {
-      showModal('Lookup Error', err.message || 'Unable to determine a standard insulation thickness.');
+      showInputError(err.message || 'No standard thickness is listed for this size and voltage.', { field: 'insul-thick-mm' });
     }
   });
 
@@ -209,6 +243,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // --- Form submission ---
   form.addEventListener('submit', e => {
     e.preventDefault();
+    clearFieldMessages(form);
     const inputs = readFormInputs();
     if (!inputs) return;
     const runContext = captureStudyRunContext('iec60287', {
@@ -221,9 +256,9 @@ document.addEventListener('DOMContentLoaded', () => {
       result = calcAmpacity(inputs);
       const snapshot = createStudyInputSnapshot('iec60287', inputs, projectInputModel?.bindings || {}, projectOverrides);
       snapshot.scopeValue = selectedScopeValue;
-      result = withStudyProvenance({ ...result, inputs: { ...inputs, voltageClass: voltageClassSel.value } }, snapshot);
+      result = withStudyProvenance({ ...result, loadCurrentA: inputs.loadCurrentA, inputs: { ...inputs, voltageClass: voltageClassSel.value } }, snapshot);
     } catch (err) {
-      showModal('Calculation Error', err.message || 'The cable ampacity calculation could not be completed.');
+      showInputError(err, { title: 'Study not run', form, ...(/^Burial depth/i.test(err.message) ? { field: 'burial-depth-mm' } : {}) });
       return;
     }
 
@@ -268,48 +303,54 @@ document.addEventListener('DOMContentLoaded', () => {
     const groupArrangement = get('group-arrangement').value;
 
     if (!Number.isFinite(insulThickMm) || insulThickMm <= 0) {
-      showModal('Input Error', 'Insulation wall thickness must be greater than 0 mm. Use the Use Default Thickness button to populate a standard value.');
+      showInputError('Insulation wall thickness must be greater than 0 mm. Use the Use Default Thickness button to populate a standard value.');
       return null;
     }
     if (!Number.isFinite(sizeMm2) || sizeMm2 <= 0) {
-      showModal('Input Error', projectInputModel?.sizeNote && !projectOverrides.has('sizeMm2') ? projectInputModel.sizeNote : 'Choose a conductor size. The cable is not rated without one.');
+      showInputError(projectInputModel?.sizeNote && !projectOverrides.has('sizeMm2') ? projectInputModel.sizeNote : 'Choose a conductor size. The cable is not rated without one.', { field: 'size-mm2' });
       return null;
     }
     if (!Number.isFinite(outerSheathMm) || outerSheathMm < 0) {
-      showModal('Input Error', 'Outer sheath thickness must be finite and non-negative.');
+      showInputError('Outer sheath thickness must be finite and non-negative.');
       return null;
     }
     if (!Number.isInteger(nCores) || nCores < 1 || nCores > 3) {
-      showModal('Input Error', 'Current-carrying cores must be an integer from 1 to 3.');
+      showInputError('Current-carrying cores must be an integer from 1 to 3.', { field: 'n-cores' });
       return null;
     }
     if (!Number.isFinite(frequencyHz) || frequencyHz <= 0) {
-      showModal('Input Error', 'System frequency must be a finite positive value.');
+      showInputError('System frequency must be a finite positive value.');
       return null;
     }
     if (!Number.isFinite(U0_kV) || U0_kV < 0) {
-      showModal('Input Error', 'Phase-to-earth voltage U₀ must be finite and non-negative.');
+      showInputError('Phase-to-earth voltage U₀ must be finite and non-negative.');
       return null;
     }
     if (!Number.isFinite(nCables) || !Number.isInteger(nCables) || nCables < 1) {
-      showModal('Input Error', 'Number of grouped cables must be a positive integer.');
+      showInputError('Number of grouped cables must be a positive integer.');
       return null;
     }
     if (!Number.isFinite(burialDepthMm) || burialDepthMm <= 0 || !Number.isFinite(soilResistivity) || soilResistivity <= 0) {
-      showModal('Input Error', 'Burial depth and soil thermal resistivity must be finite positive values.');
+      const depthWrong = !(burialDepthMm > 0);
+      showInputError(depthWrong ? 'Enter a burial depth above 0 mm.' : 'Enter a soil thermal resistivity above 0 K·m/W.', { field: depthWrong ? 'burial-depth-mm' : 'soil-resistivity' });
       return null;
     }
     if (!Number.isFinite(conduitOD_mm) || conduitOD_mm < 0) {
-      showModal('Input Error', 'Conduit outer diameter must be finite and non-negative.');
+      showInputError('Conduit outer diameter must be finite and non-negative.');
       return null;
     }
     if (!Number.isFinite(ambientTempC)) {
-      showModal('Input Error', 'Ambient temperature (°C) is required.');
+      showInputError('Ambient temperature (°C) is required.');
+      return null;
+    }
+    const loadCurrentA = getOptionalFloat('load-current-a', null);
+    if (loadCurrentA !== null && !(loadCurrentA > 0)) {
+      showInputError('Enter a load current above 0 A, or leave it blank.', { field: 'load-current-a' });
       return null;
     }
     const thetaMax = MAX_TEMP_C[insulation] ?? 90;
     if (ambientTempC >= thetaMax) {
-      showModal('Input Error', `Ambient temperature (${ambientTempC} °C) must be less than the maximum conductor temperature (${thetaMax} °C for ${insulation}).`);
+      showInputError(`Ambient temperature (${ambientTempC} °C) must be less than the maximum conductor temperature (${thetaMax} °C for ${insulation}).`);
       return null;
     }
 
@@ -318,7 +359,7 @@ document.addEventListener('DOMContentLoaded', () => {
       outerSheathMm: Number.isFinite(outerSheathMm) ? outerSheathMm : 3,
       nCores, armoured, installMethod,
       burialDepthMm, soilResistivity, conduitOD_mm,
-      ambientTempC, frequencyHz, U0_kV, nCables, groupArrangement,
+      ambientTempC, frequencyHz, U0_kV, nCables, groupArrangement, loadCurrentA,
       // Project cables (AWG/kcmil) fall between the tabulated IEC sizes.
       interpolateResistance: true,
     };
@@ -338,12 +379,15 @@ document.addEventListener('DOMContentLoaded', () => {
   // The shown result belongs to the inputs it was calculated from, so say so once they differ.
   function markResultOutdated() {
     const note = document.getElementById('iec60287-outdated');
-    if (note) note.hidden = false;
+    if (note) {
+      note.hidden = false;
+      document.getElementById('iec60287-result-body')?.classList.add('is-outdated');
+    }
   }
   form.addEventListener('input', markResultOutdated);
   form.addEventListener('change', markResultOutdated);
 
-  function renderResults(r) {
+  function renderResults(r, options = {}) {
     resultsDiv.innerHTML = '';
 
     const installLabels = {
@@ -410,9 +454,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     resultsDiv.innerHTML = `
       <section class="results-panel" aria-labelledby="results-heading">
-        <h2 id="results-heading">IEC 60287 Ampacity Results</h2>
+        <h2 id="results-heading" class="sr-only">Cable rating</h2>
         <p id="iec60287-outdated" class="result-warn" role="status" hidden>The inputs changed after this result. Calculate again to update it.</p>
+        <div id="iec60287-result-body">
+        <div id="iec60287-answer"></div>
+        ${warningsHtml}
 
+        <details class="sizing-details">
+        <summary>The working: resistances, temperatures and grouping</summary>
         <div class="result-group">
           <h3>Current Rating</h3>
           <div class="result-row result-row--primary">
@@ -509,8 +558,9 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
         </div>
 
-        ${warningsHtml}
-
+        </details>
+        </div>
       </section>`;
+    showStudyAnswer(document.getElementById('iec60287-answer'), 'iec60287', r, options);
   }
 });

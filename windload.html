@@ -31,7 +31,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -51,8 +51,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -93,6 +93,16 @@
         <h1>Wind Load</h1>
         <p class="page-subtitle">Calculate wind pressure and side force on outdoor cable tray per ASCE 7-22.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Basic wind speed from the ASCE 7 Hazard Tool, the exposure category, the height, the tray width, its covers and the support span.</dd></div>
+          <div><dt>What you get</dt><dd>Design wind pressure and the side force per foot and on each support.</dd></div>
+          <div><dt>What it means</dt><dd>The side force is what the support and its bracing must resist. Speed counts most, because the force grows with its square. Tray height, covers and a longer span raise it too.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
@@ -124,7 +134,7 @@
         <p>Citations:
           <a href="docs/standards.html">ASCE 7-22 §26 and §29</a>,
           NEMA VE 1-2017, NEMA VE 2-2006.
-          See <a href="docs/wind-load.md">Wind Load Assumptions</a> for construction and cover handling.
+          See <a href="docs/guide.html?doc=wind-load">Wind Load Assumptions</a> for construction and cover handling.
         </p>
         <p>See also:
           <a href="supportspan.html">Support Span</a>,
@@ -132,6 +142,11 @@
         </p>
       </details>
 
+      <div id="site-strip-place"></div>
+
+      <div class="tool-columns">
+      <div class="tool-columns__sketch"><div id="wind-sketch"></div></div>
+      <div class="tool-columns__inputs">
       <!-- Wind parameters -->
       <fieldset>
         <legend><strong>Wind Parameters</strong></legend>
@@ -142,9 +157,9 @@
             <button class="helpBtn" data-doc="docs/standards.html#wind-speed"
                     aria-label="Help — basic wind speed">?</button>
           </label>
-          <input type="number" id="wind-speed" min="40" max="300" step="1"
-                 value="115" aria-describedby="windSpeedHint" aria-required="true">
-          <p id="windSpeedHint" class="field-hint">
+          <input type="number" id="wind-speed" data-base-unit="mph" min="40" max="300" step="1"
+                 placeholder="e.g. 115" aria-describedby="windSpeedHint" aria-required="true">
+          <p id="windSpeedHint" class="field-hint" data-units-text="mph ft">
             From ASCE 7-22 Fig. 26.5-1A (Risk Category II, 3-second gust at 33 ft).
             Typical values: coastal US 130–160 mph, inland US 90–115 mph.
             Use the
@@ -181,6 +196,8 @@
         </div>
       </fieldset>
 
+      <div id="tray-pick" class="tray-pick" hidden></div>
+
       <!-- Installation parameters -->
       <fieldset>
         <legend><strong>Installation Parameters</strong></legend>
@@ -191,7 +208,7 @@
             <button class="helpBtn" data-doc="docs/standards.html#wind-height"
                     aria-label="Help — installation height">?</button>
           </label>
-          <input type="number" id="tray-height" min="0" step="0.5"
+          <input type="number" id="tray-height" data-base-unit="ft" min="0" step="0.5"
                  value="20" aria-describedby="trayHeightHint" aria-required="true">
           <p id="trayHeightHint" class="field-hint">
             Centerline height of the tray above grade. Minimum 15 ft applied per
@@ -203,7 +220,7 @@
           <label for="tray-width">
             Tray Inside Width (inches)
           </label>
-          <input type="number" id="tray-width" min="4" max="48" step="2"
+          <input type="number" id="tray-width" data-base-unit="in" min="4" max="48" step="2"
                  value="12" aria-describedby="trayWidthHint" aria-required="true">
           <p id="trayWidthHint" class="field-hint">
             Standard widths: 4, 6, 9, 12, 18, 24, 30, 36 inches.
@@ -215,7 +232,7 @@
           <label for="span-length">
             Support Span Length (ft)
           </label>
-          <input type="number" id="span-length" min="1" max="30" step="0.5"
+          <input type="number" id="span-length" data-base-unit="ft" min="1" max="30" step="0.5"
                  value="12" aria-describedby="spanHint" aria-required="true">
           <p id="spanHint" class="field-hint">
             Distance between tray supports. Use the
@@ -287,7 +304,7 @@
           <label for="cable-weight">
             Cable Load (lbs/ft of tray)
           </label>
-          <input type="number" id="cable-weight" min="0" step="0.5"
+          <input type="number" id="cable-weight" data-base-unit="lb/ft" min="0" step="0.5"
                  value="0" aria-describedby="cableWeightHint">
           <p id="cableWeightHint" class="field-hint">
             Total vertical cable weight per foot of tray. Use the
@@ -323,18 +340,25 @@
       </fieldset>
 
       <div id="controls">
-        <button id="calc-btn" type="button">Calculate Wind Load</button>
+        <button class="btn primary-btn" id="calc-btn" type="button">Calculate Wind Load</button>
       </div>
-
-      <div id="results" role="region" aria-live="polite" aria-label="Wind load results"></div>
+      </div>
+      <div class="tool-columns__answer">
+      <div id="results" data-units-text="mph ft in lbf/ft lbf psf ft2" role="region" aria-live="polite" aria-label="Wind load results" data-study-result="windLoad"></div>
+      </div>
+      </div>
 
       <!-- Schedule mode section -->
       <section id="schedule-section" hidden aria-label="Schedule evaluation">
         <p>Reads tray widths, tray type, and cover condition from the Raceway
         Schedule where available. Cable weights come from the cable schedule.
         Fill condition and engineering overrides use the defaults entered above.</p>
-        <button type="button" id="schedule-btn">Evaluate Trays from Schedule</button>
-        <div id="schedule-results" role="region" aria-live="polite"
+        <div class="field-row">
+          <label><input type="checkbox" id="use-elevations"> Use the elevation of each tray as its height</label>
+          <p class="field-hint">Tick it when the Raceway Schedule counts elevations from grade. Otherwise every tray takes the height typed above.</p>
+        </div>
+        <button type="button" class="btn primary-btn" id="schedule-btn">Evaluate Trays from Schedule</button>
+        <div id="schedule-results" data-units-text="mph ft in lbf/ft lbf" data-study-result="windLoad" role="region" aria-live="polite"
              aria-label="Schedule wind load results"></div>
       </section>
 
@@ -357,6 +381,9 @@
       <p><strong>Schedule mode:</strong> reads tray widths, tray type, and cover
       condition from the current project's Raceway Schedule where available, then
       evaluates every tray using the entered wind parameters.</p>
+      <p><strong>Site data:</strong> in a project, the wind speed, exposure and Kzt are entered
+      once and used on every page. The result is kept for
+      <a href="structuralcombinations.html">Load Combinations</a> and the report.</p>
       <p>Get basic wind speed V from the
       <a href="https://asce7hazardtool.online/" target="_blank" rel="noopener">ASCE 7 Hazard Tool</a>
       for your project location.</p>
