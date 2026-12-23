@@ -65,6 +65,8 @@ const CASES = {
     { current: 25, xr: 10, system: 'three-phase', arrangement: 'flat', fromDiameter: true, spacing: '', diameter: 40, interval: 900, factor: 2.5, rating: '' },
     { current: 250, xr: 100, system: 'single-phase', arrangement: 'flat', fromDiameter: false, spacing: 1, diameter: 1, interval: 10000, factor: 10, rating: 99999.9 },
     { current: 250, xr: 100, system: 'three-phase', arrangement: 'flat', fromDiameter: false, spacing: 2000, diameter: '', interval: 10000, factor: 10, rating: 1 },
+    { current: 9999, xr: 100, system: 'three-phase', arrangement: 'trefoil', fromDiameter: false, spacing: 0.1, diameter: '', interval: 3048000, factor: 1000, rating: 9999999 },
+    { current: 9999, xr: 100, system: 'three-phase', arrangement: 'flat', fromDiameter: false, spacing: 609600, diameter: '', interval: 3048000, factor: 10, rating: 1 },
   ]],
   bendSketch: [{ ...bendSketch, fields: bendSketch.fields(() => null) }, [
     { type: 'offset', height: 6, angle: 45, size: 1 }, { type: '90', height: 12, angle: 45, size: 0.5 }, { type: 'kick', height: 10, angle: 30, size: 2 },
