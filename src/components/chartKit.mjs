@@ -498,7 +498,9 @@ export function mountChart(host, model, { heading, table, onMarker } = {}) {
   };
   const build = () => {
     sized.stop();
+    const open = host.querySelector('.viz-numbers')?.open;
     host.innerHTML = chartFigureHtml(shown, { width, heading, table });
+    if (open) host.querySelector('.viz-numbers')?.setAttribute('open', '');
     plot = host.querySelector('.viz-figure__plot');
     sized = drawAtWidth(plot, paint);
     if (shown.type !== 'line' || !shown.marker) return;

@@ -92,3 +92,21 @@ it('takes the verdict away from an old result and keeps what it said', () => {
   assert.doesNotMatch(html, /viz-badge--pass/);
   assert.match(html, /CBL-1 length went from 95 to 300 ft\. The answer below is from Dec 1, 2026/);
 });
+
+it('keeps the focus in the answer when a next step draws it again', async () => {
+  const { MiniDocument } = await import('./helpers/miniDom.mjs');
+  const { renderAnswer } = await import('../src/components/answerStrip.mjs');
+  const document = new MiniDocument('<html><body><div id="host"></div><button id="run">Run</button></body></html>');
+  globalThis.document = document;
+  const host = document.getElementById('host');
+  const draw = next => renderAnswer(host, buildAnswer({ headline: 'Too small.', status: 'fail', next }), { onAction: () => {} });
+  draw([{ label: 'Next size up', action: 'larger' }]);
+  host.querySelector('button').focus();
+  draw([{ label: 'Next size up', action: 'larger' }]);
+  assert.equal(document.activeElement, host.querySelector('button'), 'the same step, ready to be pressed again');
+  draw([]);
+  assert.equal(document.activeElement, host.querySelector('.answer__headline'));
+  document.getElementById('run').focus();
+  draw([]);
+  assert.equal(document.activeElement.id, 'run', 'and nothing is taken from anywhere else');
+});
