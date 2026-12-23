@@ -176,6 +176,22 @@ export default {
       page.clean();
     },
   },
+  harmonicsScanRange: {
+    title: 'The scan on Harmonics names the highest orders it takes',
+    async run() {
+      const page = await openPage('harmonics');
+      await page.wait(200);
+      for (const wrong of ['4', '5.5', '']) {
+        page.type('fs-hmax', wrong);
+        await page.run('#fs-run-btn');
+        assert.equal(text(page.byId('fs-input-error')), 'Maximum harmonic order must be a whole number from 5 to 50.', wrong);
+      }
+      page.type('fs-hmax', '5');
+      await page.run('#fs-run-btn');
+      assert.equal(page.byId('fs-input-error').hidden, true);
+      page.clean();
+    },
+  },
   harmonicsDemandKept: {
     title: 'Harmonics keeps the demand current typed earlier when it runs the network on opening',
     async run() {
