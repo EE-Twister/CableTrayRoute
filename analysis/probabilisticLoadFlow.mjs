@@ -428,6 +428,7 @@ export function runMonteCarloLoadFlow(baseModel, config = {}, opts = {}) {
     genScaleStats: summarizeStats(genScaleValues),
     lossHistogram: histogram(lossValues, bins),
     minVoltageHistogram: histogram(minVmValues, bins),
+    belowLimitShare: minVmValues.length ? minVmValues.filter(vm => vm < VOLTAGE_LOW_PU).length / minVmValues.length : null,
     busStats,
     probabilityOfViolation,
     violationScenarioCount,

@@ -83,6 +83,16 @@ function findConnected(startIds = [], adjacency = new Map()) {
   return visited;
 }
 
+/**
+ * The loads at the end of a line. Their own breakdown isn't an interruption of the supply and nothing is fed through
+ * them, so they need no failure data.
+ * @param {any[]} components @returns {Set<string>}
+ */
+export function endLoads(components = []) {
+  const adjacency = buildAdjacency(components);
+  return new Set(components.filter(component => LOAD_TYPES.has(`${component?.type || ''}`.toLowerCase()) && (adjacency.get(component.id)?.size || 0) <= 1).map(component => component.id));
+}
+
 function identifySources(components, adjacency) {
   const sourceIds = components
     .filter(component => SOURCE_TYPES.has(`${component?.type || ''}`.toLowerCase()))
@@ -214,7 +224,9 @@ function summarizeServiceMetrics(servicePoints, n1Impacts, n2Impacts) {
   const criticalLoadEensKwh = perPoint
     .filter(point => point.critical)
     .reduce((sum, point) => sum + point.eensKwh, 0);
-  const serviceInterruptionHours = totalKw > 0 ? eensKwh / totalKw : 0;
+  // Without the kW of any load each one counts the same. 0 hours would read as a supply that never fails.
+  const serviceInterruptionHours = totalKw > 0 ? eensKwh / totalKw
+    : perPoint.length ? perPoint.reduce((sum, point) => sum + point.expectedOutageHours, 0) / perPoint.length : 0;
   const expectedInterruptionsPerYear = weightedBase > 0
     ? perPoint.reduce(
         (sum, point) => sum + point.interruptionFrequencyPerYear * (point.kw || 1) * point.criticality,
@@ -245,7 +257,9 @@ function summarizeServiceMetrics(servicePoints, n1Impacts, n2Impacts) {
 export function runReliability(components = [], options = {}) {
   // Off-page link pairs are joined so a load on another sheet stays connected to its source.
   const diagram = joinSheetLinks(Array.isArray(components) ? components : []).components.filter(component => !isVisualComponent(component));
-  const eligible = diagram.filter(component => !isConnectorComponent(component));
+  const noDataNeeded = endLoads(diagram);
+  const hasData = component => numberOrNaN(pickValue(component, 'mtbf')) > 0 && numberOrNaN(pickValue(component, 'mttr')) >= 0;
+  const eligible = diagram.filter(component => !isConnectorComponent(component) && (!noDataNeeded.has(component.id) || hasData(component)));
   const componentStats = {};
   const availabilityMap = {};
   const missingData = [];
@@ -274,6 +288,7 @@ export function runReliability(components = [], options = {}) {
         failureFrequencyPerYear,
         source,
         sourceDate,
+        label: component.tag || component.name || component.label || component.id,
       };
       availabilityMap[component.id] = { p: availability, q: 1 - availability };
       if (source && sourceDate) governedCount += 1;
@@ -400,19 +415,19 @@ export function runReliability(components = [], options = {}) {
     : null;
   const warnings = [];
   if (ready && governedCount < analyzedCount) {
-    warnings.push(`${analyzedCount - governedCount} component reliability input(s) do not have both a source and source date.`);
+    warnings.push(`${analyzedCount - governedCount} of ${analyzedCount} items have no source and date for their failure data.`);
   }
   if (deEnergizedPoints.length) {
     warnings.push(`Not in the outage figures, because no closed path reaches a supply: ${deEnergizedPoints.map(point => point.label).join(', ')}. Check the open breakers and switches.`);
   }
   if (outageCandidates.length > MAX_N2_CANDIDATES) {
-    warnings.push(`N-2 screening was limited to the first ${MAX_N2_CANDIDATES} eligible outage candidates.`);
+    warnings.push(`Failures of two items at once were only looked at for the first ${MAX_N2_CANDIDATES} items.`);
   }
   if (ready && !sourcesDrawn) {
     warnings.push('No utility or generator is drawn on the One-Line, so utility outages are not counted.');
   }
   if (Array.isArray(options.loads) && options.loads.length && usingBusFallback) {
-    warnings.push('Load List records could not be matched to One-Line service points.');
+    warnings.push('No load of the Load List was found on the One-Line, so each bus stands for its loads.');
   }
 
   return {

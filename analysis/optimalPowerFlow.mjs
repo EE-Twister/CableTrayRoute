@@ -176,7 +176,9 @@ export function economicDispatch(units, target, opts = {}) {
   let lambda = (lo + hi) / 2;
   let outputs = list.map(u => dispatchUnitAtLambda(u, lambda));
   // Outputs at the current bracket ends, used to split a linear-cost step below.
-  let outputsLo = list.map(u => dispatchUnitAtLambda(u, lo));
+  // Just below the lowest incremental cost every unit is at Pmin. At `lo` itself a unit with a linear cost
+  // already jumps to Pmax, which left the cheapest one there with more output than the target.
+  let outputsLo = list.map(u => u.pmin);
   let outputsHi = list.map(u => dispatchUnitAtLambda(u, hi));
   let iterations = 0;
   for (; iterations < maxIterations; iterations++) {

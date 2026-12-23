@@ -2,7 +2,7 @@
 
 Provides preliminary P-V and Q-V sensitivity sweeps using sequential Newton-Raphson power flows. Solver nonconvergence is reported as a numerical boundary only; it is not treated as a physical voltage-collapse nose. The Q-V sweep records voltage response to reactive injection but does not claim a reactive margin.
 
-Use **Import Project One-Line** to populate buses, loads, generation, and modeled branch impedances. Ideal ties and missing impedance are identified in the import banner. A result is saved and exportable only when the base P-V and Q-V operating points converge; project-derived results become stale when the One-Line changes.
+In a project the page starts from the One-Line: buses, loads, generation, and modeled branch impedances. **Use the One-Line of the project** reads it again. Without a project it starts with an example of three buses. Ideal ties and missing impedance are identified in the import banner. A result is saved and exportable only when the base P-V and Q-V operating points converge; project-derived results become stale when the One-Line changes.
 
 > **Screening limitation:** Final voltage-stability margins require continuation
 > power flow or another independently validated method, complete generator
@@ -30,8 +30,9 @@ Use **Import Project One-Line** to populate buses, loads, generation, and modele
 | λ\_max | Maximum load factor to attempt | 3.0 |
 | Δλ | Load step size | 0.05 |
 | Target bus | Bus for Q-V reactive margin sweep | First PQ bus |
-| Q min / max | Reactive injection sweep range (MVAR) | −50 / +50 |
-| Q step | Step size for Q-V sweep (MVAR) | 2 |
+| Lowest voltage you accept | Sets the voltage-limited margin (pu) | 0.90 |
+| Reactive power from / to | Reactive injection sweep range (kvar) | Minus and plus the total load, rounded up |
+| Reactive power step | Step size for Q-V sweep (kvar) | One twentieth of the range up |
 
 ## Outputs
 
@@ -41,7 +42,7 @@ Use **Import Project One-Line** to populate buses, loads, generation, and modele
 | Last converged sample (MW) | Total load at the final converged Newton-Raphson step; not a confirmed maximum-transfer point |
 | Sampled converged range (MW, %) | Only PQ-bus loads are scaled with λ; slack and PV bus loads stay fixed. Distance from the operating point to the last converged sample; not a physical loadability margin |
 | Critical bus | Bus with lowest voltage at the operating point |
-| Voltage-limited margin (MW, %) | Load increase available before any load bus falls below 0.90 pu (the sweep's own limit, not a collapse margin); 0 when a bus is already below it at the base case |
+| Voltage-limited margin (MW, %) | Load increase available before any load bus falls below the lowest voltage you accept (not a collapse margin); 0 when a bus is already below it at the base case |
 | Reactive margin (MVAR) | Not assigned by the sequential sweep; continuation power flow is required |
 | Collapse at λ | Load factor at which the power flow first failed to converge |
 | P-V curve | Voltage vs. total load for all buses (SVG) |

@@ -1,0 +1,129 @@
+/* The studies of a network: where the network comes from, the network picture, and what their pages share. */
+
+/* ---- where the network comes from ---- */
+.network-source > fieldset { margin: 0 0 1rem; }
+.network-source__choice { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; margin-bottom: 0.5rem; }
+.network-source__choice label { display: inline-flex; align-items: center; gap: 0.4rem; width: auto; margin: 0; }
+.network-source__choice input { width: auto; margin: 0; }
+.network-typed__columns { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.network-typed__columns > .sketch { position: sticky; top: 4.5rem; }
+.net-circuit { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem 0.75rem; margin: 0 0 0.75rem; padding: 0.5rem 0.75rem; }
+.net-field { display: grid; gap: 0.15rem; flex: 0 1 7.5rem; min-width: 5.5rem; }
+.net-field label { margin: 0; font-size: 0.85rem; }
+.net-field :is(input, select) { width: 100%; min-width: 0; margin: 0; }
+.net-remove { width: auto; margin: 0; }
+
+/* ---- the network picture ---- */
+.net-line { fill: none; stroke: var(--net, var(--color-text-muted)); stroke-width: 2px; stroke-linecap: round; }
+.net-dot { fill: var(--net, var(--color-text)); stroke: var(--color-text); stroke-width: 1px; }
+.net-mark { fill: var(--net-bg, var(--color-surface-strong)); stroke: var(--net, var(--color-text-muted)); stroke-width: 1.25px; }
+.net-mark__text { fill: var(--net-fg, var(--color-text)); }
+.net-item--pass { --net: var(--chart-pass); --net-bg: var(--success-bg); --net-fg: var(--success-text); }
+.net-item--warn { --net: var(--chart-warn); --net-bg: var(--warning-bg); --net-fg: var(--warning-text); }
+.net-item--fail { --net: var(--chart-fail); --net-bg: var(--error-bg); --net-fg: var(--error-text); }
+.net-item--na { --net: var(--chart-na); --net-bg: var(--status-na-bg); --net-fg: var(--status-na-text); }
+.net-item--na .net-line { stroke-dasharray: 5 4; }
+.net-item--fail .net-line { stroke-width: 4px; }
+.sk-part--active .net-line { stroke: var(--color-primary); stroke-width: 4px; }
+
+/* ---- shared by the pages ---- */
+.study-picture { margin: 1rem 0; }
+.study-more { margin: 1rem 0; }
+.study-more > summary { cursor: pointer; font-weight: 650; }
+.study-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 1.25rem; align-items: start; }
+@media (max-width: 900px) {
+  .study-split, .network-typed__columns { grid-template-columns: minmax(0, 1fr); }
+  .network-typed__columns > .sketch { position: static; }
+}
+
+/* ---- motor starting ---- */
+.motor-start-input-table :is(input[type="number"], select) { min-width: 6rem; }
+.motor-start-input-table .motor-tag { min-width: 8rem; }
+.motor-start-input-table td { vertical-align: top; }
+.motor-start-input-table .value-source { display: flex; max-width: 8rem; }
+.motor-starter-label { display: block; font-size: 0.8rem; color: var(--color-text-muted); }
+.motor-name { min-width: 9rem; text-align: left; }
+
+/* ---- time-current curves ---- */
+.device-selection-models { display: flex; flex: 1 1 20rem; flex-direction: column; gap: 0.6rem; min-width: 0; min-height: 0; max-height: min(65vh, 40rem); padding: 1rem 0; }
+.device-search { display: grid; gap: 0.2rem; margin: 0; font-size: 0.85rem; }
+.device-search input { width: 100%; margin: 0; }
+.device-model-nocurve { color: var(--color-text-muted); font-size: 0.75rem; white-space: nowrap; }
+.tcc-fault-fields { display: flex; flex-wrap: wrap; align-items: start; gap: 0.5rem 1.25rem; margin: 0.75rem 0; }
+.tcc-fault-fields .field-group { flex: 0 1 13rem; margin: 0; }
+.tcc-fault-fields > .field-hint { flex: 1 1 18rem; margin: 0; }
+.tcc-fault-line { color: var(--color-text); cursor: ew-resize; touch-action: none; }
+.tcc-fault-line text { paint-order: stroke; stroke: var(--color-surface-strong); stroke-width: 4px; stroke-linejoin: round; }
+.tcc-fault-line:focus-visible { outline: 3px solid var(--focus-ring-color); outline-offset: 2px; }
+.tcc-fault-line:focus-visible line { stroke: var(--color-primary); stroke-width: 4px; }
+.tcc-gap-close { fill: var(--error-text); font-weight: 650; }
+.tcc-reading { max-width: 1280px; margin-top: 1rem; }
+@media (max-width: 760px) { .tcc-study-card .tcc-reading { order: 2; } }
+.tcc-reading__split { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.tcc-trip-table { width: 100%; }
+.tcc-trip-table caption { text-align: left; font-weight: 650; }
+.tcc-trip-table td { vertical-align: top; }
+.tcc-swatch { display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.4rem; border: 1px solid var(--color-text-muted); vertical-align: -0.1rem; }
+.tcc-screening { color: var(--color-text-muted); }
+.tcc-gap-word { font-weight: 650; }
+.tcc-gap-word[data-status="fail"] { color: var(--error-text); }
+.tcc-gap-word[data-status="pass"] { color: var(--success-text); }
+.tcc-move { width: auto; min-width: 2rem; margin: 0; }
+.tcc-trials { margin: 0.75rem 0; padding: 0.5rem 0.9rem; border-left: 4px solid var(--chart-warn); background: var(--warning-bg); color: var(--warning-text); }
+.tcc-settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 0.75rem; }
+.tcc-settings-grid .device-settings { padding: 0.75rem; border: 1px solid var(--color-border); border-radius: var(--radius-md, 8px); }
+.tcc-settings-grid h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+.tcc-settings-grid label { display: grid; grid-template-columns: minmax(0, 1fr) 8rem; align-items: center; gap: 0.5rem; margin: 0 0 0.4rem; }
+.tcc-settings-grid :is(input, select) { width: 100%; min-width: 0; margin: 0; }
+@media (max-width: 900px) { .tcc-reading__split { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 720px) { .device-selection-models { max-height: none; flex: 0 0 auto; padding: 0 1rem; } }
+
+/* ---- fields and tables that the network studies share ---- */
+.study-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 0.75rem 1.25rem; align-items: start; }
+.study-fields .field-group { margin: 0; }
+.study-fields :is(input, select) { width: 100%; min-width: 0; margin: 0; }
+.study-fields .field-hint { margin: 0.2rem 0 0; }
+.study-check { display: flex; align-items: center; gap: 0.5rem; }
+.study-check input { width: auto; margin: 0; }
+.contingency-table small { display: block; font-weight: 400; color: var(--color-text-muted); }
+.contingency-table :is(th, td) { vertical-align: top; }
+.outage-word { font-weight: 650; }
+.outage-word[data-status="fail"] { color: var(--error-text); }
+.outage-word[data-status="warn"] { color: var(--warning-text); }
+.outage-word[data-status="pass"] { color: var(--success-text); }
+.outage-kw { text-align: right; font-variant-numeric: tabular-nums; }
+.outage-load span { display: block; min-width: 4.5rem; overflow-wrap: anywhere; }
+.outage-cell { text-align: center; font-weight: 700; }
+.outage-cell[data-status="pass"] { background: var(--success-bg); color: var(--success-text); }
+.outage-cell[data-status="warn"] { background: var(--warning-bg); color: var(--warning-text); }
+.outage-cell[data-status="fail"] { background: var(--error-bg); color: var(--error-text); }
+.outage-cell[data-status="na"] { background: var(--status-na-bg); color: var(--status-na-text); }
+
+/* ---- quasi-dynamic ---- */
+.volt-map--pass { fill: color-mix(in srgb, var(--chart-pass) 35%, var(--color-surface-strong)); }
+.volt-map--warn { fill: var(--chart-warn); }
+.volt-map--fail { fill: var(--chart-fail); }
+.volt-map--na { fill: var(--color-text-muted); }
+#profile-text { width: 100%; font-family: var(--font-mono, monospace); }
+
+/* ---- rows of buses, branches, generators and the like ---- */
+.study-table { width: 100%; margin: 0.25rem 0 0.5rem; }
+.study-table :is(input, select) { width: 100%; min-width: 5.5rem; margin: 0; }
+.study-table input[type="text"] { min-width: 8rem; }
+.study-table td { vertical-align: top; }
+.study-table .remove-row-btn { width: auto; margin: 0; }
+
+/* ---- transient stability ---- */
+.pa-faster { fill: color-mix(in srgb, var(--chart-fail) 45%, transparent); }
+.pa-slower { fill: color-mix(in srgb, var(--chart-pass) 40%, transparent); stroke: var(--chart-pass); stroke-dasharray: 3 3; }
+.pa-mark { stroke: var(--color-text-muted); stroke-width: 1.5px; stroke-dasharray: 3 4; }
+.pa-fault { fill: var(--chart-fail); }
+.ts-picture h2 { margin-top: 0; font-size: 1.1rem; }
+@media (min-width: 901px) { .ts-picture { position: sticky; top: 4.5rem; } }
+
+/* ---- generator dispatch ---- */
+.fleet-track { fill: var(--status-na-bg); }
+.fleet-range { fill: color-mix(in srgb, var(--color-text-muted) 28%, var(--color-surface-strong)); stroke: var(--color-text-muted); stroke-width: 1px; }
+.fleet-output { fill: var(--ck, var(--chart-1)); stroke: var(--color-surface-strong); stroke-width: 1px; }
+.fleet-demand { stroke: var(--color-text); stroke-width: 2.5px; }
+.fleet-demand--out { stroke: var(--chart-fail); stroke-width: 4px; stroke-dasharray: 6 3; }

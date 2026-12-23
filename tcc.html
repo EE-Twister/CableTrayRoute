@@ -102,9 +102,9 @@
       <details id="page-help" class="page-help">
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Pick devices from the One-Line or the library, set their trips, and pick the cable or transformer to protect.</dd></div>
-          <div><dt>What you get</dt><dd>Their time-current curves on one chart, with the margin between each pair.</dd></div>
-          <div><dt>What it means</dt><dd>The curve nearest the load must lie below and to the left of the next one up to the available fault current. Where bands touch, both devices may open.</dd></div>
+          <div><dt>What to enter</dt><dd>Pick devices from the One-Line or the library, set their trips, pick the cable or transformer to protect, and enter the fault current. In a project the fault current comes from Short Circuit.</dd></div>
+          <div><dt>What you get</dt><dd>Their time-current curves on one chart, and at your fault current the time each device takes and the gap to the next one.</dd></div>
+          <div><dt>What it means</dt><dd>The device nearest the load should trip first, with a gap to the next one up. Where the curves touch, both may open. Move the fault line along the chart to check other currents.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
@@ -199,6 +199,18 @@
         <div id="tcc-fault-source" class="coord-status-summary" role="status" aria-live="polite" hidden>
           <span data-fault-source-text></span> <a href="shortCircuit.html">Run Short Circuit</a>
         </div>
+        <div class="tcc-fault-fields">
+          <div class="field-group">
+            <label for="tcc-fault-ka">Available fault current (kA)</label>
+            <input id="tcc-fault-ka" type="number" min="0" step="any" inputmode="decimal">
+          </div>
+          <div class="field-group" id="tcc-fault-volts-field" hidden>
+            <label for="tcc-fault-volts">at a voltage of (V)</label>
+            <input id="tcc-fault-volts" type="number" min="0" step="any" inputmode="decimal">
+          </div>
+          <p class="field-hint">Three-phase, symmetrical. Drag the dashed line on the chart to read other currents, or select it and use the arrow keys.</p>
+        </div>
+        <div id="tcc-fault-answer" hidden></div>
         <div id="coord-status-summary" class="coord-status-summary" role="status" aria-live="polite">Choose devices and update the plot.</div>
         <div class="tcc-visualization">
           <div class="tcc-chart-container">
@@ -219,6 +231,16 @@
             <aside id="tcc-pinned-detail" class="tcc-pinned-detail hidden" aria-live="polite" aria-label="Pinned chart detail"></aside>
           </aside>
         </div>
+        <section class="tcc-reading" aria-label="Opening times and trip settings">
+          <div class="study-split tcc-reading__split">
+            <div id="tcc-path-sketch"></div>
+            <div id="tcc-trip-times" class="table-scroll"></div>
+          </div>
+          <h2>Trip settings</h2>
+          <p class="field-hint">A blank box uses the value shown in grey, which is the device’s own. Changes redraw the chart at once.</p>
+          <div id="tcc-trials" class="tcc-trials" aria-live="polite" hidden></div>
+          <div id="device-settings" class="tcc-settings-grid"></div>
+        </section>
         <div class="tcc-supporting-panels">
           <div id="tcc-equipment-metrics" class="tcc-equipment-metrics hidden" aria-live="polite"></div>
           <div id="violation" class="violation"></div>
