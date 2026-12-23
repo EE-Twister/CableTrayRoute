@@ -81,6 +81,8 @@ function ensureBanner() {
   if (lifecycleState.banner?.isConnected) return lifecycleState.banner;
   const banner = document.createElement('section');
   banner.className = 'study-global-freshness';
+  // "length went from 95 to 1200 ft" follows the Units setting too.
+  banner.dataset.unitsText = 'ft in lb/ft in2 psf mph';
   banner.setAttribute('role', 'status');
   banner.setAttribute('aria-live', 'polite');
   const main = mainElement();

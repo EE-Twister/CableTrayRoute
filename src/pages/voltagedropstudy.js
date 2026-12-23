@@ -206,7 +206,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <th scope="col">From</th>
             <th scope="col">To</th>
             <th scope="col">Conductor</th>
-            <th scope="col" class="num">Length (ft)</th>
+            <th scope="col" class="num" data-base-unit="ft">Length (ft)</th>
             <th scope="col" class="num">Current (A)</th>
             <th scope="col">Current from</th>
             <th scope="col" class="num">Voltage (V)</th>

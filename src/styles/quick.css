@@ -1,6 +1,7 @@
 /* The quick network of Short Circuit, Arc Flash and IEC 60909, and the typed tables (src/quick-network, src/quick-table). */
 .view-switch { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
-.view-switch[hidden], .quick-view-hidden, .quick-network [hidden] { display: none; }
+.view-switch[hidden], .quick-view-hidden, .quick-network [hidden],
+.shows-quick-view :is(.study-global-freshness, .unsaved-result-line) { display: none; }
 .view-switch [aria-pressed="true"] { border-color: var(--color-primary); box-shadow: inset 0 -3px 0 var(--color-primary); font-weight: 700; }
 
 .quick-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }

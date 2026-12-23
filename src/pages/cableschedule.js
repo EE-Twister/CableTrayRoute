@@ -1,6 +1,7 @@
 import { bootstrapPage } from '../lifecycle/pageBootstrap.js';
 import '../../site.js';
 import * as dataStore from '../../dataStore.mjs';
+import { isBrowserKeeping } from '../keptDraft.mjs';
 import { preliminaryMotorNotice, withCableReviewNotice } from '../design-synthesis/preliminaryProjectNotice.mjs';
 import { createTable, NOT_SET_LABEL, readSheetRow, STORAGE_KEYS } from '../../tableUtils.mjs';
 import { openModal, showAlertModal } from '../components/modal.js';
@@ -106,8 +107,10 @@ async function initCableSchedule() {
   let saved = true;
   const markSaved = () => { saved = true; };
   const markUnsaved = () => { saved = false; };
+  // Every edit is written to the working copy in this browser, with or without a project, so leaving the page loses
+  // nothing. Only a browser that can't store it asks first.
   window.addEventListener('beforeunload', e => {
-    if (!saved) { e.preventDefault(); e.returnValue = ''; }
+    if (!saved && !isBrowserKeeping()) { e.preventDefault(); e.returnValue = ''; }
   });
 
   function getRacewayOptions(){

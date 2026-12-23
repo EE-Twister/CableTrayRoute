@@ -1,11 +1,12 @@
-function createDirtyTracker(win = (typeof window !== 'undefined' ? window : undefined)) {
+/** `keep` stores what is on the page and says whether that worked. Then nothing is lost and nobody is asked. */
+function createDirtyTracker(win = (typeof window !== 'undefined' ? window : undefined), { keep = null } = {}) {
   if (!win) throw new Error('Window object required');
   let dirty = false;
   const message = 'Project is auto-saved; you can safely leave.';
 
   const shouldPrompt = () => dirty && !Boolean(win.autoSaveEnabled);
   const handler = e => {
-    if (!shouldPrompt()) return;
+    if (!shouldPrompt() || keep?.()) return;
     e.preventDefault();
     e.returnValue = message;
   };

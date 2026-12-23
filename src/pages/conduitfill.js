@@ -1,5 +1,6 @@
 /** Conduit Fill (conduitfill.html): the cables of one conduit, how full it is against NEC Chapter 9, and the smallest size that passes. */
 import { getCables, getConduits, getDuctbanks, getItem, removeItem } from '../../dataStore.mjs';
+import { createKeptDraft } from '../keptDraft.mjs';
 import { buildAnswer } from '../../analysis/answerModel.mjs';
 import { cableOutsideDiameterIn, CONDUIT_INTERNAL_AREA_IN2, physicalCableCount } from '../../analysis/conduitFill.mjs';
 import { checkConduit, describeConduitFill, MAX_CABLES, tradeSizesOf } from '../../analysis/conduitFillCheck.mjs';
@@ -43,7 +44,8 @@ document.addEventListener('DOMContentLoaded', () => {
   initHelpModal('help-btn', 'help-modal', 'close-help-btn');
   initNavToggle();
   const byId = id => document.getElementById(id);
-  const dirty = createDirtyTracker();
+  const draft = createKeptDraft('conduitFillDraft', () => ({ type: typeSelect.value, tradeSize: sizeSelect.value, rows: readRows() }));
+  const dirty = createDirtyTracker(undefined, { keep: draft.keep });
   const typeSelect = byId('conduitType');
   const sizeSelect = byId('tradeSize');
   const tableBody = document.querySelector('#cableTable tbody');
@@ -243,7 +245,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const search = new URLSearchParams(location.search);
   const requested = search.get('conduit') || '';
   const stored = getItem('conduitFillData');
-  if (requested || !stored) {
+  const kept = !stored && !location.search ? draft.restore() : null;
+  if (kept?.rows?.length) {
+    if (kept.type) { typeSelect.value = kept.type; listSizes(); }
+    if (kept.tradeSize) sizeSelect.value = kept.tradeSize;
+    tableBody.replaceChildren(...kept.rows.map(createCableRow));
+    drawHandoff(null);
+    picture.redraw();
+    if (check()?.cableCount) calculate();
+    dirty.markClean();
+  } else if (requested || !stored) {
     const context = search.has(BLANK) && !requested ? null : buildProjectConduitFillContext({ ...project, selectedConduitId: requested });
     if (context) load(context); else drawHandoff(null);
   } else {

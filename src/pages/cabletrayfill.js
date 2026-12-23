@@ -1,5 +1,6 @@
 /** Tray Fill (cabletrayfill.html): the cables of one tray, how much of its NEC 392.22 allowance they use, and how they lie in it. */
 import { getCables, getItem, getTrays, removeItem } from '../../dataStore.mjs';
+import { createKeptDraft } from '../keptDraft.mjs';
 import { buildAnswer } from '../../analysis/answerModel.mjs';
 import { summarizeCableWorkflow } from '../../analysis/scheduleWorkflow.mjs';
 import { cablesAssignedToTray, normalizeTrayConstruction, trayInsideWidthIn, trayUsableDepthIn } from '../../analysis/trayFill.mjs';
@@ -82,7 +83,8 @@ document.addEventListener('DOMContentLoaded', () => {
   initCompactMode();
   initNavToggle();
   const byId = id => document.getElementById(id);
-  const dirty = createDirtyTracker();
+  const draft = createKeptDraft('trayFillDraft', () => ({ ...readTray(), cables: table.cables() }));
+  const dirty = createDirtyTracker(undefined, { keep: draft.keep });
   const answerHost = byId('tray-answer');
   const results = byId('results');
   const expandBtn = byId('expandBtn');
@@ -248,7 +250,7 @@ document.addEventListener('DOMContentLoaded', () => {
     + '2. Fill in Tag, Cable Type, Conductors, Conductor Size, Cable Rating (V), Operating Voltage (V), OD, Weight, Compartment (1–5), and Circuit Group.\n'
     + "3. Optionally edit the 'Compartments' sheet to define compartment widths, depths, and labels.\n"
     + "4. Save the file then choose it with 'Import Excel'."));
-  mountProfiles({
+  const profiles = {
     read() {
       const tray = readTray();
       dirty.markClean();
@@ -266,7 +268,8 @@ document.addEventListener('DOMContentLoaded', () => {
       calculate({ quiet: true });
       dirty.markClean();
     },
-  });
+  };
+  mountProfiles(profiles);
 
   /** A width that is not in the list is added to it. */
   function setSelect(select, value) {
@@ -359,12 +362,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const projectCables = readStoredList(getCables);
   table.set([blankCable()]);
   const initial = selectInitialTray({ stored: getItem('trayFillData'), search: window.location.search, trays: projectTrays, cablesForTray: id => projectCablesForTray(id, projectCables) });
+  const { search } = window.location;
+  const kept = draft.restore();
   if (initial.source === 'handoff') {
     try { showTray(initial.context); } catch (error) { console.error('Failed to load trayFillData', error); }
     removeItem('trayFillData');
     // The handoff is one-shot; point the URL at the tray so a reload reopens it.
     const tray = findTrayById(projectTrays, trayIdentity(initial.context.tray));
     if (tray) window.history.replaceState(window.history.state, '', trayUrl(trayIdentity(tray)));
+  } else if (!search && kept?.cables?.length) {
+    profiles.load({ tray: { width: kept.trayWidth, depth: kept.trayDepth, type: kept.trayType, tray_id: kept.trayName }, cables: kept.cables, compartments: kept.compartments });
   } else if (initial.tray) {
     showTray({ tray: initial.tray, cables: projectCablesForTray(trayIdentity(initial.tray), projectCables) });
   } else {

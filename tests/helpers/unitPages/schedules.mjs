@@ -1,5 +1,13 @@
 /** The schedules and the pages that work from them. The tables of the schedules themselves are in tests/scheduleUnits.test.mjs. */
 export default {
+  voltagedropstudy: {
+    project: store => store.setCables([{ tag: 'BR-1', from_tag: 'MCC-1', to_tag: 'PUMP-1', conductor_size: '#8 AWG', conductor_material: 'Copper', length: 210, est_load: 34, operating_voltage: 480, phases: 3, cable_type: 'Power' }]),
+    press: '#run-btn',
+    regions: ['summary', 'voltage-path', 'results'],
+    // 210 ft = 64.0 m
+    shows: [/Length ?64\.0 m/, /Length \(m\)/, /could be about \d+(\.\d+)? m long/],
+    neverShows: [/\d ft\b/, /\(ft\)/]
+  },
   spoolsheets: {
     press: ['#trySpoolRun', '#generateBtn'],
     type: { sectionLength: ['10', '3.048'], maxShippingLengthFt: ['40', '12.192'], tryLengthFt: ['100', '30.48'], tryWidthIn: ['12', '304.8'] },
