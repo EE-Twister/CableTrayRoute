@@ -614,7 +614,7 @@ export function checkEquipmentCompatibility(equip, area) {
   const missing = [];
 
   if (!equip.exProtection) {
-    warnings.push(`${equip.label}: No Ex protection type declared — cannot verify suitability`);
+    warnings.push(`${equip.label}: No Ex protection type is entered, so its suitability can't be checked`);
     return { pass: false, warnings, failures };
   }
 
@@ -629,7 +629,7 @@ export function checkEquipmentCompatibility(equip, area) {
   const covers = (list, zone) => {
     if (protDef[list].includes(zone)) return true;
     if (!protDef.bestLevel?.[list].includes(zone)) return false;
-    missing.push(`${equip.label}: Incomplete — Ex ${equip.exProtection} does not state its level, and Zone ${zone} needs Ex ${protDef.bestLevel.name}. Select the level on the nameplate`);
+    missing.push(`${equip.label}: Ex ${equip.exProtection} does not state its level, and Zone ${zone} needs Ex ${protDef.bestLevel.name}. Select the level on the nameplate`);
     return true;
   };
   if (area.standard === 'IEC') {
@@ -679,9 +679,9 @@ export function checkEquipmentCompatibility(equip, area) {
   if (area.standard === 'NEC' && area.necClass === 'III') {
     const zone = CLASS_III_DUST_ZONE[area.necDivision] ?? '20';
     if (!protDef.dustZones.length) {
-      missing.push(`${equip.label}: Incomplete — Ex ${equip.exProtection} has no dust protection, so it was not checked for Class III fibers and flyings. Confirm it under NEC Article 503`);
+      missing.push(`${equip.label}: Ex ${equip.exProtection} has no dust protection, so it was not checked for Class III fibers and flyings. Confirm it under NEC Article 503`);
     } else if (!protDef.dustZones.includes(zone)) {
-      missing.push(`${equip.label}: Incomplete — Ex ${equip.exProtection} is not made for Zone ${zone}, which NEC 503.6 asks for in Class III Division ${area.necDivision || '1'}. Confirm that it is listed for Class III`);
+      missing.push(`${equip.label}: Ex ${equip.exProtection} is not made for Zone ${zone}, which NEC 503.6 asks for in Class III Division ${area.necDivision || '1'}. Confirm that it is listed for Class III`);
     }
   }
 
@@ -690,10 +690,10 @@ export function checkEquipmentCompatibility(equip, area) {
   // NEC Class III (fibers and flyings) has no group letters, so it has none to enter.
   const areaNeedsGroup = !(area.standard === 'NEC' && area.necClass === 'III');
   if (!IEC_EQUIPMENT_GROUPS.some(g => g.value === equip.exGroup)) {
-    missing.push(`${equip.label}: Incomplete — equipment gas/dust group is not specified${areaGroup ? `; the area is Group ${areaGroup}` : ''}`);
+    missing.push(`${equip.label}: Equipment gas/dust group is not specified${areaGroup ? `; the area is Group ${areaGroup}` : ''}`);
   }
   if (areaNeedsGroup && !areaGroup) {
-    missing.push(`${equip.label}: Incomplete — the area's gas/dust group is not specified`);
+    missing.push(`${equip.label}: The area's gas/dust group is not specified`);
   }
 
   if (equip.exGroup && (areaGroup || !areaNeedsGroup)) {
@@ -771,10 +771,10 @@ export function checkEquipmentCompatibility(equip, area) {
     }
   }
   if (!T_RATINGS.some(t => t.value === equip.tRating)) {
-    missing.push(`${equip.label}: Incomplete — equipment T-rating is not specified${area.tRating ? `; the area requires ${area.tRating} or better` : ''}`);
+    missing.push(`${equip.label}: Equipment T-rating is not specified${area.tRating ? `; the area requires ${area.tRating} or better` : ''}`);
   }
   if (!area.tRating) {
-    missing.push(`${equip.label}: Incomplete — the area's minimum T-rating is not specified`);
+    missing.push(`${equip.label}: The area's minimum T-rating is not specified`);
   }
 
   if (!equip.certNumber) {
@@ -818,7 +818,7 @@ export function checkAllEquipment(equipmentList, areas) {
         label:    equip.label,
         areaId:   equip.hazAreaId,
         pass:     null,
-        warnings: [`Area ID "${equip.hazAreaId}" not found — equipment not checked`],
+        warnings: [`Area ID "${equip.hazAreaId}" is not one of the areas, so this device was not checked`],
         failures: [],
       });
       warnCount++;
@@ -925,6 +925,9 @@ function withOneStatus(result) {
   });
   result.summary.status = worstOf(result.equipment.map(row => row.status), 'NOT CHECKED');
 }
+
+/** An issue as it is said now. Studies saved before 23 December 2026 put "Incomplete" and a dash in front. @param {string} text */
+export const sayIssue = text => String(text).replace(/(^|: )Incomplete \u2014 ([a-z]?)/, (_, start, letter) => start + letter.toUpperCase());
 
 /** The zones whose equipment an area asks for: the gas zone, the dust zone, or null. @param {object} area normalised, or a row of the report */
 export function zonesNeeded(area = {}) {
