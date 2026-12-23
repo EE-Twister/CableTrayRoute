@@ -18,6 +18,7 @@ import { getCables, getOneLine } from '../dataStore.mjs';
 import { buildLoadFlowModel, cloneData } from './loadFlowModel.js';
 import { runLoadFlow } from './loadFlow.js';
 import { isUnsolvedBus } from './loadFlowBusStatus.mjs';
+import { generatorsByBus } from './generatorRatings.mjs';
 import { simulateSwingEquation, initialRotorAngle } from './transientStability.mjs';
 
 const DEFAULT_OPTS = {
@@ -27,7 +28,7 @@ const DEFAULT_OPTS = {
   baseMVA: 100,
   // Transient stability options (opt-in — adds per-contingency swing-equation check)
   checkTransientStability: false,
-  generatorInertiaH: 5.0,       // MW·s/MVA — typical medium steam/hydro unit
+  generatorInertiaH: 5.0,       // MW·s/MVA on the machine's own rating — typical medium steam/hydro unit
   systemFrequency: 60,           // Hz
   faultClearingTime_s: 0.1,      // s — 6-cycle primary clearing at 60 Hz
   transientSimDuration_s: 2.0,   // s — simulation window
@@ -111,14 +112,6 @@ function voltageStatus(vm, min, max) {
   return 'normal';
 }
 
-/**
- * Identify generator-connected buses in the load-flow model.
- * A bus is a generator bus when its scheduled active generation Pg > 0.
- *
- * @param {object} model - load-flow model with .buses array
- * @param {number} baseMVA
- * @returns {Array<{busId:string, Pm_pu:number}>}
- */
 function getGenerationKw(bus) {
   if (!bus || typeof bus !== 'object') return 0;
 
@@ -135,12 +128,25 @@ function getGenerationKw(bus) {
   return 0;
 }
 
-function identifyGeneratorBuses(model, baseMVA) {
+/**
+ * Identify generator-connected buses in the load-flow model.
+ * A bus is a generator bus when its scheduled active generation Pg > 0.
+ *
+ * H is on the machine's own rating, so the power is put on that rating too: with M = 2H/ω both have to be on one base
+ * (NPTEL 108106026, chapter 2). A machine can't be rated below its output, so without a kVA the output stands in for
+ * the rating. That takes the least inertia the machine can have.
+ *
+ * @param {object} model - load-flow model with .buses array
+ * @param {{ kva: Map<string, number>, inverterOnly: Set<string> }} drawn - the generators of the One-Line at each bus
+ * @returns {Array<{busId:string, Pm_pu:number, kw:number, rated:boolean, label:string}>}
+ */
+function identifyGeneratorBuses(model, drawn) {
   const gens = [];
   for (const bus of (model.buses || [])) {
     const Pg_kw = getGenerationKw(bus);
-    if (Number.isFinite(Pg_kw) && Pg_kw > 0) {
-      gens.push({ busId: bus.id, Pm_pu: (Pg_kw / 1000) / baseMVA });
+    if (Number.isFinite(Pg_kw) && Pg_kw > 0 && !drawn.inverterOnly.has(bus.id)) {
+      const kva = Number(bus.generation?.kva) || drawn.kva.get(bus.id) || 0;
+      gens.push({ busId: bus.id, Pm_pu: Pg_kw / Math.max(kva, Pg_kw), kw: Pg_kw, rated: kva >= Pg_kw, label: bus.displayLabel || bus.label || bus.id });
     }
   }
   return gens;
@@ -154,7 +160,7 @@ function identifyGeneratorBuses(model, baseMVA) {
  *   Pmax_fault = 0                          — 3-phase bolted fault (conservative)
  *   Pmax_post  = Pmax_pre × (V_post/V_pre)² — proportional to voltage squared
  *
- * @param {number} Pm_pu   - scheduled mechanical power (pu)
+ * @param {number} Pm_pu   - scheduled mechanical power (pu of the machine rating)
  * @param {number} V_pre   - pre-fault generator bus voltage magnitude (pu)
  * @param {number} V_post  - post-contingency generator bus voltage magnitude (pu)
  * @param {object} opts    - merged options from DEFAULT_OPTS
@@ -314,9 +320,11 @@ export function runContingency(inputModel = null, userOpts = {}) {
   const branches = collectBranches(baseModel);
 
   // Identify generator buses once for transient stability checks.
-  const generatorBuses = opts.checkTransientStability
-    ? identifyGeneratorBuses(baseModel, opts.baseMVA)
-    : [];
+  const drawnGenerators = opts.checkTransientStability ? generatorsByBus(oneLine, baseModel.buses) : null;
+  const generatorBuses = drawnGenerators ? identifyGeneratorBuses(baseModel, drawnGenerators) : [];
+  const inverters = drawnGenerators ? (baseModel.buses || []).filter(bus => drawnGenerators.inverterOnly.has(bus.id) && getGenerationKw(bus) > 0) : [];
+  const warnings = inverters.map(bus => `The power at ${bus.displayLabel || bus.label || bus.id} comes from an inverter. It has no rotor, so it isn’t checked for staying in step.`);
+  warnings.push(...generatorBuses.filter(gen => !gen.rated).map(gen => `The generator at ${gen.label} has no kVA rating of at least its output, so its inertia is taken on its ${Number(gen.kw.toFixed(1))} kW. Enter the rating on the One-Line for a closer answer.`));
 
   const contingencies = [];
   for (const branch of branches) {
@@ -375,6 +383,7 @@ export function runContingency(inputModel = null, userOpts = {}) {
     baseCase: baseResult,
     baseCaseViolations: baseViolations,
     contingencies,
+    warnings,
     summary: {
       totalBranches: branches.length,
       criticalContingencies: criticalCount,
