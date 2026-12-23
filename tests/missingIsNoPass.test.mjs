@@ -8,6 +8,7 @@ import { buildAnswer } from '../analysis/answerModel.mjs';
 import { describeStudyAnswer } from '../analysis/answers/all.mjs';
 import { checkDuctCables, describeDuctbank } from '../analysis/answers/ductbankAnswer.mjs';
 import { answerWithLoad } from '../analysis/studyCoverage.mjs';
+import { checkTray, describeTrayFill } from '../src/tray-fill/answer.mjs';
 import { PAGES, pageEntry } from './helpers/oneOffPageList.mjs';
 import { openAlone, runPageCases, text } from './helpers/samplePages.mjs';
 
@@ -61,6 +62,12 @@ if (!process.send) {
     assert.deepEqual([answer.status, answer.label], ['warn', 'Partly checked']);
     assert.match(answer.coverage.missed[0].reason, /no load/);
     assert.equal(checkDuctCables([{ tag: 'C', load: 0, screening: 200 }])[0].share, 0, 'a typed 0 is a load');
+  });
+
+  it('a cable with fewer than one conductor is not checked in a tray', () => {
+    const tray = count => ({ trayName: 'T', trayType: 'Ladder (50 % fill)', trayWidth: 24, trayDepth: 4, compartments: [{ id: 1, width: 24, depth: 4, label: '' }], cables: [{ tag: 'C-1', OD: 1.25, count, size: '#3 AWG', cableType: 'Power', zone: 1, parallelCount: 1, weight: 1.5 }] });
+    assert.equal(buildAnswer(describeTrayFill(checkTray(tray('3')))).status, 'pass');
+    ['', '0', '-5'].forEach(count => assert.equal(buildAnswer(describeTrayFill(checkTray(tray(count)))).status, 'na', count));
   });
 }
 

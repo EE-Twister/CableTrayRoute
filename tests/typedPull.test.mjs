@@ -43,7 +43,10 @@ describe('a typed pull', () => {
 
   it('says what is missing by its field and row', () => {
     const wrong = typedPullProblems({ ...input, weight: null, count: 1.5, diameter: 5 }, [{ row: 2, length: 10, rise: 20 }, { row: 3, length: null, bendDeg: 200 }]);
-    assert.deepEqual(wrong.map(item => [item.field, item.row]), [['weight', undefined], ['count', undefined], ['conduitId', undefined], ['rise', 2], ['bendDeg', 3]]);
+    assert.deepEqual(wrong.map(item => [item.field, item.row]), [['weight', undefined], ['count', undefined], ['conduitId', undefined], ['rise', 2], ['length', 3], ['bendDeg', 3]]);
+    // A blank run before a bend was taken as 0 ft: 41 lbf instead of 136 lbf, and a pass.
+    assert.deepEqual(typedPullProblems(input, [{ row: 1, length: null, bendDeg: 90 }, { row: 2, length: 50 }]).map(item => [item.field, item.row]), [['length', 1]]);
+    assert.deepEqual(typedPullProblems(input, [{ row: 1, length: 0, bendDeg: 90 }, { row: 2, length: 50 }]), []);
     assert.deepEqual(typedPullProblems(input, runs), []);
   });
 

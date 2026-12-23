@@ -9,10 +9,12 @@ const STANDARD_WIDTHS_IN = [2, 4, 6, 8, 9, 12, 16, 18, 20, 24, 30, 36];
 const names = (list, most = 5) => `${list.slice(0, most).join(', ')}${list.length > most ? ` and ${list.length - most} more` : ''}`;
 
 /**
- * @param {{ trayName: string, trayType: string, trayWidth: number, trayDepth: number, compartments: any[], cables: any[] }} tray
+ * @param {{ trayName: string, trayType: string, trayWidth: number, trayDepth: number, compartments: any[], cables: any[] }} given
  *   cables with tag, cableType, count, size, rating, voltage, OD, weight, zone and parallelCount
  */
-export function checkTray(tray) {
+export function checkTray(given) {
+  // The tables read "-5" conductors as 5. A count below 1 is no count.
+  const tray = { ...given, cables: given.cables.map(cable => (parseFloat(cable.count) < 1 ? { ...cable, count: '' } : cable)) };
   const analysis = evaluateTrayFillCompartments(tray);
   const { cables, compartments } = tray;
   const tagsOf = list => list.map(cable => cable.tag);

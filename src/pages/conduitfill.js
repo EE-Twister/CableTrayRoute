@@ -127,10 +127,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---- The result ----
   function drawResult(now) {
+    const open = [...now.noDiameter, ...now.noQuantity];
     results.innerHTML = `<div id="fill-answer"></div>
       <p><strong>Conduit:</strong> ${escapeHtml(now.type)} <span data-size-name="trade">${escapeHtml(now.tradeSize)}"</span> (ID ${now.insideDiameterIn.toFixed(2)}")</p>
-      ${now.cables.length ? `<p><strong>Fill:</strong> ${now.noDiameter.length ? 'at least ' : ''}${now.fillPct.toFixed(1)} % (allowed ${now.limitPct}%)</p>` : ''}
-      <p><strong>Counted:</strong> ${now.cables.length} cable${now.cables.length === 1 ? '' : 's'}${now.noDiameter.length ? `, without ${escapeHtml(now.noDiameter.join(', '))}` : ''}</p>
+      ${now.cables.length ? `<p><strong>Fill:</strong> ${open.length ? 'at least ' : ''}${now.fillPct.toFixed(1)} % (allowed ${now.limitPct}%)</p>` : ''}
+      <p><strong>Counted:</strong> ${now.cables.length} cable${now.cables.length === 1 ? '' : 's'}${open.length ? `, without ${escapeHtml(open.join(', '))}` : ''}</p>
       ${now.passingSize ? `<p><strong>Smallest passing size:</strong> ${escapeHtml(now.type)} <span data-size-name="trade">${escapeHtml(now.passingSize)}"</span> (${now.passingFillPct.toFixed(1)} % of ${now.limitPct}% allowed)</p>` : ''}`;
     renderAnswer(results.querySelector('#fill-answer'), buildAnswer(describeConduitFill(now)), {
       onAction: action => {
