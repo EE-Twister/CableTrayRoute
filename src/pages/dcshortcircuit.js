@@ -70,7 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const cells = Number(cellCountInput.value);
     const chem = chemistrySelect.value;
     const vPerCell = CELL_VOLTAGE[chem] || 2.0;
-    if (filling || !Number.isFinite(cells) || cells <= 0) return;
+    if (filling || !Number.isInteger(cells) || cells < 1) return;
     voltageInput.value = String(Math.round(cells * vPerCell * 10) / 10);
     voltageInput.dispatchEvent(new Event('input', { bubbles: true }));
   }
@@ -144,11 +144,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const orZero = id => (readNumber(id) === null ? 0 : needNumber(id, problems, 'Enter 0 or more.', value => value >= 0));
     const inputs = {
       chemistry: chemistrySelect.value,
-      cellCount: readNumber('cell-count'),
+      // The cells only set the voltage, which can also be typed, so they may stay blank.
+      cellCount: document.getElementById('cell-count').value.trim() ? needNumber('cell-count', problems, 'Enter a whole number of cells, 1 or more, or leave it blank and enter the voltage.', value => Number.isInteger(value) && value >= 1) : null,
       batteryVoltageV: needNumber('battery-voltage', problems, 'Enter a voltage above 0 V.', value => value > 0),
       batteryInternalResistanceOhm: needNumber('battery-resistance', problems, 'Enter the resistance of one string, above 0 mΩ.', value => value > 0) / 1000, // mΩ to Ω
-      cableResistanceOhm: orZero('cable-resistance') / 1000,
-      busbarResistanceOhm: orZero('bus-resistance') / 1000,
+      cableResistanceOhm: needNumber('cable-resistance', problems, 'Enter the resistance one way. With no cable, enter 0. That gives the highest current.', value => value >= 0) / 1000,
+      busbarResistanceOhm: needNumber('bus-resistance', problems, 'Enter the resistance of the bus. If you leave it out on purpose, enter 0.', value => value >= 0) / 1000,
       inductanceMH: orZero('inductance'),
       parallelStrings: needNumber('parallel-strings', problems, 'Enter a whole number of strings, 1 or more.', value => Number.isInteger(value) && value >= 1),
       cableItem: cablePicker.value,

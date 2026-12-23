@@ -40,6 +40,7 @@ I_bf = V_oc / R_total
 where:
 - `V_oc` = open-circuit (no-load) voltage of the DC source (V)
 - `R_total = R_battery / N + 2R_cable(one-way) + R_bus` (Ω), where `N` is the number of identical parallel battery strings (default 1). The internal resistance entered is for one string.
+- The resistance of the cable and of the bus has to be entered. Type 0 when there is none. A blank is asked for and not read as 0, because 0 gives the highest current.
 
 **Battery voltage by chemistry:**
 
