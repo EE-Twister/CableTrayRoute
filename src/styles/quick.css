@@ -94,3 +94,8 @@
   .quick-explain { grid-template-columns: minmax(0, 1fr); }
   .quick-explain dd { margin-bottom: 0.4rem; }
 }
+
+/* The results table of Voltage Drop is wide and scrolls sideways, so its tags stay on one line. */
+.vd-cable-link {
+    white-space: nowrap;
+}

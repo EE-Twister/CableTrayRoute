@@ -568,6 +568,9 @@ body.modal-open {
 
 .modal-select {
     width: 100%;
+}
+
+.modal-select:is([multiple], [size]) {
     min-height: 6rem;
 }
 

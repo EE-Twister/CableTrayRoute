@@ -167,7 +167,7 @@ document.addEventListener('DOMContentLoaded', () => {
           : '—';
         return `
           <tr class="${statusClass(result.combinedStatus === 'fail' ? 'fail' : result.status)}">
-            <th scope="row"><a href="${esc(cableScheduleLink([result.tag]))}">${esc(result.tag)}</a></th>
+            <th scope="row"><a class="vd-cable-link" href="${esc(cableScheduleLink([result.tag]))}">${esc(result.tag)}</a></th>
             <td class="status-cell status-${result.status}">${badge(result.status)}</td>
             <td class="num">${result.evaluated ? result.dropPct.toFixed(2) : '—'}</td>
             <td class="num">${esc(withUnit(result.limitPct ?? result.limit))}</td>
@@ -191,7 +191,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ${barChartHtml(barRows(results), { unit: '%', ariaLabel: 'Voltage drop per cable against its limit' })}
       ${statusLegendHtml(results.some(result => !result.evaluated) ? ['pass', 'warn', 'fail', 'na'] : undefined)}
       <p class="field-hint">The upright line on each bar marks the drop that cable is allowed. The table below has the details. Press a cable to open it in the Cable Schedule.</p>
-      <div class="table-scroll">
+      <div class="table-scroll-x">
         <table class="results-table" aria-label="Voltage drop recommendation results">
           <thead><tr>
             <th scope="col">Cable</th>

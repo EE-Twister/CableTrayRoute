@@ -195,7 +195,9 @@
           cables with more than three current-carrying conductors, using the
           count in each cable (not the tray total), and flags cables whose
           design current (design current, load amps, or the schedule's Est
-          Load) exceeds the adjusted ampacity.</dd>
+          Load) exceeds the adjusted ampacity. A cable without one uses the saved
+          Load Flow study, the Load List, or the sum of the loads it feeds. A sum
+          above the ampacity is a warning, and the cable reads as not checked.</dd>
 
           <dt>DRC-04 — Grounding Conductor (NEC 250.122)</dt>
           <dd>Warns when a power cable record does not include a grounding
