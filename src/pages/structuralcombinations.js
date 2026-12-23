@@ -8,7 +8,7 @@ import { showValueSource } from '../components/valueSourceTag.js';
 import { mountChart } from '../components/chartKit.mjs';
 import { createInputSketch } from '../components/inputSketch.mjs';
 import { calcStructuralCombinations, evaluateTrayCombinations } from '../../analysis/structuralLoadCombinations.mjs';
-import { calcSeismicDesignCategory, maxBraceSpacing } from '../../analysis/seismicBracing.mjs';
+import { calcSeismicDesignCategory, maxBraceSpacing, sdcName, sdcNote } from '../../analysis/seismicBracing.mjs';
 import { calcVelocityPressure } from '../../analysis/windLoad.mjs';
 import { missingWeightMessage } from '../../analysis/supportSpan.mjs';
 import { projectTrayLoads, snowOnTray, trayCountSentence } from '../../analysis/projectTrayLoads.mjs';
@@ -20,7 +20,7 @@ import { createStructuralSaver } from '../structuralSave.mjs';
 import { siteFieldsFor } from '../siteFieldMap.mjs';
 import { escapeHtml as esc } from '../htmlUtils.mjs';
 import { inUnits, onUnitsChange, formatMeasure } from '../units/unitLayer.mjs';
-import { studyAnswerHtml, trayBarsHtml } from '../structural/answerHtml.mjs';
+import { redraw, studyAnswerHtml, trayBarsHtml } from '../structural/answerHtml.mjs';
 import { combinationCharts } from '../structural/combinationCharts.mjs';
 import { failBeside, firstProblem } from '../structural/pageMessages.mjs';
 import { followUnits } from '../structural/sketchFields.mjs';
@@ -216,8 +216,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const sdc = calcSeismicDesignCategory(p.sds, p.sd1, p.riskCategory);
       const spacing = maxBraceSpacing(sdc);
       notes.push(['sds', 'sdc-preview', spacing.required
-        ? `Seismic Design Category ${sdc}: bracing required, lateral at most ${spacing.lateral} ft and longitudinal at most ${spacing.longitudinal} ft apart (NEMA VE 2).`
-        : `Seismic Design Category ${sdc}: seismic bracing not required by ASCE 7.`]);
+        ? `Seismic Design Category ${sdcName(sdc)}: bracing required, lateral at most ${spacing.lateral} ft and longitudinal at most ${spacing.longitudinal} ft apart (NEMA VE 2). ${sdcNote(sdc)}`.trim()
+        : `Seismic Design Category ${sdcName(sdc)}: seismic bracing not required by ASCE 7.`]);
     }
     notes.forEach(([field, id, text]) => {
       let note = byId(id);
@@ -277,7 +277,6 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderSingle(result) {
     const r = result;
     const inputs = r.inputs;
-    const check = r.capacityCheck;
     const rows = r.loadCombinations.map(row => {
       const governs = [row.id === r.governingVertical.id && 'Governs down', row.id === r.governingLateral.id && r.governingLateral.demand_lbs_ft > 0 && 'Governs sideways', row.id === r.governingResultant.id && 'Largest resultant'].filter(Boolean).join(', ');
       const cell = value => (row.applicable ? value.toFixed(2) : 'N/A');
@@ -288,20 +287,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <td>${cell(row.resultantDemand_lbs_ft)}</td><td>${governs || (row.applicable ? '' : 'Does not apply')}</td></tr>`;
     }).join('');
     const span = inputs.spanLength_ft;
-    const capacityRow = (name, governing, capacity, use, ok) => (use === null ? '' : `<tr class="${ok ? 'result-ok' : 'result-fail'}">
-      <th scope="row">${name}</th><td>${governing.demand_lbs_ft.toFixed(2)}</td><td>${capacity}</td><td>${(use * 100).toFixed(1)}%</td>
-      <td class="status-badge ${ok ? 'result-ok' : 'result-fail'}">${ok ? 'OK' : 'OVER CAPACITY'}</td></tr>`);
-    resultsDiv.innerHTML = `
+    redraw(resultsDiv, `
       ${studyAnswerHtml('structuralCombinations', r)}
-      ${check.verticalUtilization === null && check.lateralUtilization === null ? '' : `
-      <section class="card capacity-check-card" aria-label="Support capacity check">
-        <h2>Support Capacity Check</h2>
-        <div class="table-responsive"><table class="result-table" aria-label="Capacity utilization">
-          <thead><tr><th scope="col">Direction</th><th scope="col" data-base-unit="lbf/ft">Governing Demand (lbs/ft)</th><th scope="col" data-base-unit="lbf/ft">Capacity (lbs/ft)</th><th scope="col">Utilization</th><th scope="col">Status</th></tr></thead>
-          <tbody>${capacityRow('Vertical', r.governingVertical, inputs.verticalCapacity_lbs_ft, check.verticalUtilization, check.verticalAdequate)}
-            ${capacityRow('Lateral', r.governingLateral, inputs.lateralCapacity_lbs_ft, check.lateralUtilization, check.lateralAdequate)}</tbody>
-        </table></div>
-      </section>`}
       <section class="card" aria-label="ASCE 7-22 load combinations">
         <h2>ASCE 7-22 ${esc(r.designMethod)} Load Combinations</h2>
         <div class="combo-charts" data-units-skip><div id="combo-down"></div><div id="combo-side"></div></div>
@@ -310,9 +297,6 @@ document.addEventListener('DOMContentLoaded', () => {
           <tbody>${rows}</tbody>
         </table></div>
         <div class="governing-summary">
-          <p><strong>Governing Vertical:</strong> ${esc(r.governingVertical.id)}, ${r.governingVertical.demand_lbs_ft.toFixed(2)} lbs/ft (${esc(r.governingVertical.label)})</p>
-          <p><strong>Governing Lateral:</strong> ${esc(r.governingLateral.id)}, ${r.governingLateral.demand_lbs_ft.toFixed(2)} lbs/ft (${esc(r.governingLateral.label)})</p>
-          <p><strong>Largest resultant:</strong> ${esc(r.governingResultant.id)}, ${r.governingResultant.demand_lbs_ft.toFixed(2)} lbs/ft</p>
           <p><strong>Least downward load:</strong> ${esc(r.lightest.id)}, ${r.lightest.demand_lbs_ft.toFixed(2)} lbs/ft. ${r.lightest.demand_lbs_ft < 0 ? 'It is uplift: tie the tray down.' : 'No combination lifts the tray.'}</p>
         </div>
       </section>
@@ -322,7 +306,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <tr><th scope="row">Weight (D)</th><td>${r.deadLoad_lbs_ft.toFixed(2)} lbs/ft, tray and cables</td></tr>
           <tr><th scope="row">Snow (S)</th><td>${r.snow_lbs_ft.toFixed(2)} lbs/ft</td></tr>
           <tr><th scope="row">Wind (W)</th><td>${r.windLateral_lbs_ft.toFixed(2)} lbs/ft sideways, ${(r.windLateral_lbs_ft * span).toFixed(0)} lbs per span. q_z = ${r.windResult.q_z_psf.toFixed(2)} psf, C_f = ${r.windResult.Cf}</td></tr>
-          <tr><th scope="row">Earthquake sideways (E<sub>h</sub>)</th><td>${r.seismicLateral_lbs_ft.toFixed(2)} lbs/ft. SDC ${esc(r.seismicResult.sdc)}${r.seismicResult.bracingRequired ? `, F_p/W_p = ${(r.seismicResult.fpFactor * 100).toFixed(2)}%` : ', bracing not required'}</td></tr>
+          <tr><th scope="row">Earthquake sideways (E<sub>h</sub>)</th><td>${r.seismicLateral_lbs_ft.toFixed(2)} lbs/ft. Seismic Design Category ${esc(sdcName(r.seismicResult.sdc))}${r.seismicResult.bracingRequired ? `, F_p/W_p = ${(r.seismicResult.fpFactor * 100).toFixed(2)}%` : ', bracing not required'}</td></tr>
           <tr><th scope="row">Earthquake vertical (E<sub>v</sub>)</th><td>±${r.seismicVertical_lbs_ft.toFixed(2)} lbs/ft</td></tr>
         </tbody></table></div>
       </section>
@@ -337,7 +321,7 @@ W   = q_z × G × C_f × width × area factor = ${r.windResult.q_z_psf.toFixed(2
    = ${r.seismicLateral_lbs_ft.toFixed(2)} lbs/ft with ap ${inputs.ap}, Rp ${inputs.rp}, Ip ${inputs.ip}, SDS ${inputs.sds}, z/h ${inputs.height_ft}/${inputs.buildingHeight_ft}, Wp ${r.seismicResult.wpPerFt.toFixed(2)} lbs/ft${r.seismicResult.bracingRequired ? '' : '. Zero, because this category needs no bracing'}
 Ev = 0.2 × SDS × Wp = ±${r.seismicVertical_lbs_ft.toFixed(2)} lbs/ft</pre>
         <ul>${r.loadCombinations.filter(row => row.applicable).map(row => `<li>${esc(row.id)}: ${esc(row.formula)}. ${esc(row.standard)}.</li>`).join('')}</ul>
-      </details>`;
+      </details>`);
     drawCharts(r);
   }
 

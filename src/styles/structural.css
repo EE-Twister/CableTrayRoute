@@ -4,6 +4,9 @@
 .tray-pick { margin: 0 0 1rem; }
 .tray-pick[hidden] { display: none; }
 .tray-pick > select { width: 100%; max-width: 32rem; }
+/* A choice between ways to work: one to a line, with its words beside the button. */
+.tool-columns fieldset > label:has(> input[type="radio"]) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.5rem; align-items: baseline; margin: 0.35rem 0; }
+.tray-pick > .btn { margin-top: 0.5rem; }
 .tray-bars { margin: 1rem 0; }
 .tray-bars > h3 { margin: 0 0 0.5rem; }
 

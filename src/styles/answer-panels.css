@@ -4,6 +4,8 @@
 
 /* ---- answer strip ---- */
 .answer { margin: 1rem 0; padding: 1rem 1.25rem; border: 1px solid var(--color-border); border-left: 6px solid var(--answer-edge); border-radius: var(--radius-sm); background: var(--color-surface-strong); color: var(--color-text); }
+/* Clear of the bar that stays at the top (src/components/showAnswer.js). */
+.answer-in-view { scroll-margin-top: 5.5rem; }
 .answer--pass { --answer-edge: var(--color-success); }
 .answer--warn { --answer-edge: var(--color-warning); }
 .answer--fail { --answer-edge: var(--color-error); }

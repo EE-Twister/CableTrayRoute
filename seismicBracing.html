@@ -92,9 +92,9 @@
       <details id="page-help" class="page-help" open>
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>SDS and SD1 for the site, the risk category, the importance factor, the tray height, the roof height and the weight per foot.</dd></div>
-          <div><dt>What you get</dt><dd>The seismic design category, the force per foot in each direction and the largest brace spacing.</dd></div>
-          <div><dt>What it means</dt><dd>Multiply the force per foot by the brace spacing to get the load on one brace, then choose the brace and its anchor for that load. The method is ASCE 7-16.</dd></div>
+          <div><dt>What to enter</dt><dd>SDS and SD1 for the site, the risk category, the importance factor, the tray height, the roof height and the weight of the tray with its cables.</dd></div>
+          <div><dt>What you get</dt><dd>The seismic design category, the force along the tray in each direction and the largest brace spacing.</dd></div>
+          <div><dt>What it means</dt><dd>Multiply the force along the tray by the brace spacing to get the load on one brace, then choose the brace and its anchor for that load. The method is ASCE 7-16.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
@@ -129,7 +129,7 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
           <li><strong>Longitudinal</strong>: <code>Fp × Wp</code> (ASCE 7 §13.3.1 applies the full Fp independently in each horizontal direction)</li>
           <li><strong>Vertical</strong>: <code>±0.2 × SDS × Wp</code> (I<sub>p</sub> does not multiply E<sub>v</sub>)</li>
         </ul>
-        <p>Maximum brace spacing (SDC C–F): lateral ≤ 12 ft, longitudinal ≤ 40 ft.
+        <p data-units-text="ft">Maximum brace spacing (SDC C–F): lateral ≤ 12 ft, longitudinal ≤ 40 ft.
         No bracing required for SDC A and B.</p>
         <p>Citations:
           <a href="docs/standards.html">ASCE 7-16 §13.3.1</a>,
@@ -251,9 +251,9 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
           <input type="number" id="wpPerFt" data-base-unit="lb/ft" min="0.1" step="0.1"
                  value="10.0" aria-describedby="wpPerFtHint" aria-required="true">
           <p id="wpPerFtHint" class="field-hint">
-            Sum of tray self-weight and total cable weight per foot of tray.
+            The tray's own weight and the weight of all its cables.
             Use the <a href="supportspan.html">Support Span</a> page to
-            determine cable weight per foot from the cable schedule.
+            find the weight of the cables in the cable schedule.
             Typical empty ladder tray: 2–6 lbs/ft. Full tray: 10–30 lbs/ft.
           </p>
         </div>

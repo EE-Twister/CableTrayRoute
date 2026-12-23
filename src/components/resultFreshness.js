@@ -1,4 +1,5 @@
 import { getResultScopes } from './resultFreshnessRegistry.js';
+import { showAnswer } from './showAnswer.js';
 
 /**
  * Keeps a result on screen only while it belongs to the inputs above it.
@@ -8,7 +9,8 @@ import { getResultScopes } from './resultFreshnessRegistry.js';
  *   - with `recalculate`, the page works the result out again at once;
  *   - otherwise, or when the inputs can't be calculated, the regions are hidden and a note says
  *     "Inputs changed. Run again." The controls that export the result are blocked too.
- * The regions come back when the page draws a new result in them.
+ * The regions come back when the page draws a new result in them. A run that someone asked for brings the answer into
+ * view (showAnswer.js).
  *
  * Pages declare their scopes in resultFreshnessRegistry.js. Quick calculators call
  * recalculateOnInput() instead. The banner of studyLifecycle.js is separate: it compares the
@@ -153,6 +155,8 @@ function recalculate(scope) {
 
 function inputsChanged(scope) {
   scope.changed = true;
+  // From here on the page draws because of an edit, and that must not move it under the hands of the one who types.
+  scope.asked = false;
   if (scope.recalculate && hasResult(scope)) recalculate(scope);
   else refresh(scope);
 }
@@ -181,6 +185,7 @@ function isRunControl(scope, target) {
 function runStarted(scope) {
   scope.changed = false;
   scope.running = true;
+  scope.asked = true;
   setTimeout(() => {
     scope.running = false;
     // The page has taken its result away itself, so there is nothing left to warn about.
@@ -218,6 +223,15 @@ function handleClick(event) {
   });
 }
 
+/** Enter runs a page without a form too, as it does where there is one. */
+function handleEnter(event) {
+  const field = event.target;
+  if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing || !field?.matches?.('input:is([type="number"], [type="text"]):not([list])') || field.closest('form')) return;
+  const scope = scopes.find(item => item.run && isInputOf(item, field) && elementsOf(item.run).some(isShown));
+  if (scope) elementsOf(scope.run).find(isShown).click();
+}
+const isShown = control => !control.disabled && Boolean(control.getClientRects?.().length);
+
 function handleSubmit(event) {
   if (event.target.closest(NOT_STUDY_FORMS)) return;
   scopes.filter(scope => inputHost(scope)?.contains(event.target)).forEach(runStarted);
@@ -242,6 +256,10 @@ function regionDrawn(scope, region, changes) {
     return;
   }
   setFresh(scope, region);
+  if (scope.asked && hasResult(scope)) {
+    scope.asked = false;
+    globalThis.requestAnimationFrame?.(() => showAnswer(elementsOf(scope.regions)));
+  }
   // A run may leave a companion as it was, such as an empty warnings panel.
   if (scope.regions.includes(region.id)) elementsOf(scope.companions).forEach(item => setFresh(scope, item));
   if (!isOutdated(scope)) {
@@ -260,11 +278,12 @@ function listen() {
   });
   document.addEventListener('click', handleClick, true);
   document.addEventListener('submit', handleSubmit, true);
+  document.addEventListener('keydown', handleEnter);
   document.addEventListener('reset', handleReset, true);
 }
 
 function watch(definition) {
-  const scope = { ...definition, changed: false, running: false, drawings: 0, notes: new Map() };
+  const scope = { ...definition, changed: false, running: false, asked: false, drawings: 0, notes: new Map() };
   scopes.push(scope);
   regionsOf(scope).forEach(region => {
     new MutationObserver(changes => regionDrawn(scope, region, changes)).observe(region, { childList: true, characterData: true, subtree: true });
