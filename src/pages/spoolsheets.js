@@ -258,7 +258,9 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   generateBtn.addEventListener('click', () => {
-    const model = currentPreviewModel || buildCurrentPreviewModel();
+    // A setting changed just now may still be waiting for its preview refresh, which would also clear these sheets.
+    clearTimeout(previewTimer);
+    const model = buildCurrentPreviewModel();
     if (!model.hasTrayData) {
       showAlertModal('No Data', 'No trays found in the Raceway Schedule. Add trays with 3D coordinates first.');
       return;

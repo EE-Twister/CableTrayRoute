@@ -1316,24 +1316,24 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/pages/spoolsheets.js:1330 getCables()
-  - src/pages/spoolsheets.js:375 getCables()
-  - src/pages/spoolsheets.js:417 getCables()
+  - src/pages/spoolsheets.js:1332 getCables()
+  - src/pages/spoolsheets.js:377 getCables()
+  - src/pages/spoolsheets.js:419 getCables()
 - `conduitSchedule`
-  - src/pages/spoolsheets.js:419 getConduits()
+  - src/pages/spoolsheets.js:421 getConduits()
 - `ductbankSchedule`
-  - src/pages/spoolsheets.js:420 getDuctbanks()
+  - src/pages/spoolsheets.js:422 getDuctbanks()
 - `settings.latestRouteResults`
-  - src/pages/spoolsheets.js:422 getItem(latestRouteResults)
+  - src/pages/spoolsheets.js:424 getItem(latestRouteResults)
 - `settings.lifecyclePackages`
-  - src/pages/spoolsheets.js:424 getLifecyclePackages()
+  - src/pages/spoolsheets.js:426 getLifecyclePackages()
 - `settings.reportSnapshots`
-  - src/pages/spoolsheets.js:423 getReportSnapshots()
+  - src/pages/spoolsheets.js:425 getReportSnapshots()
 - `studyResults`
-  - src/pages/spoolsheets.js:421 getStudies()
+  - src/pages/spoolsheets.js:423 getStudies()
 - `traySchedule`
-  - src/pages/spoolsheets.js:375 getTrays()
-  - src/pages/spoolsheets.js:418 getTrays()
+  - src/pages/spoolsheets.js:377 getTrays()
+  - src/pages/spoolsheets.js:420 getTrays()
 
 **Detected Writes**
 - None
