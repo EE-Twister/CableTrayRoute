@@ -90,6 +90,13 @@ const publishedExamples = {
 };
 // Arc flash took the 1.05 or c of Short Circuit into its fault current up to here.
 const arcFlashVoltage = { arcFlash: 'arc-flash-calculation-v6' };
+// Changed again by the choices made after the check against published examples.
+const studyChoices = {
+  groundGrid: 'ground-grid-calculation-v3',
+  heatTraceSizing: 'heat-trace-calculation-v2',
+  heatTraceSizingCircuits: 'heat-trace-circuits-calculation-v2',
+  bessHazard: 'bess-hazard-calculation-v2',
+};
 const base = {
   projectSnapshot: { projectMeta: { projectId: 'p1' }, oneLine: { sheets: [] } },
   projectIdentity: { projectId: 'p1', projectName: 'P1' },
@@ -130,7 +137,7 @@ for (const [studyKey, calculationRevision] of Object.entries(secondHalf)) {
   });
 }
 
-for (const [studyKey, calculationRevision] of [...Object.entries(publishedExamples), ...Object.entries(arcFlashVoltage)]) {
+for (const [studyKey, calculationRevision] of [...Object.entries(publishedExamples), ...Object.entries(arcFlashVoltage), ...Object.entries(studyChoices)]) {
   test(`${studyKey} results of ${calculationRevision}, from before the check against published examples, read as out of date`, () => {
     const current = captureStudyRunContext(studyKey, base);
     const before = captureStudyRunContext(studyKey, { ...base, calculationRevision });
