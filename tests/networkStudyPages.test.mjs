@@ -292,6 +292,38 @@ const cases = {
     assert.deepEqual(page.problems, []);
   },
 
+  /** Two buses with a cable on the wire between them, as the older gallery samples hold them. The kW is in the Load List only. */
+  async noLoadDrawn() {
+    const prepare = store => {
+      store.setOneLine({ activeSheet: 0, sheets: [{ name: 'Main', components: [
+        { id: 'u', type: 'utility_source', subtype: 'utility_source', label: 'Utility', voltage: 480, connections: [{ target: 'p', cable: { tag: 'C-1', conductor_size: '4/0 AWG', conductor_material: 'Copper', length: 100, conductors: 3 } }] },
+        { id: 'p', type: 'bus', subtype: 'bus', label: 'Rack row', voltage: 480, connections: [] },
+      ], connections: [] }] });
+      store.setLoads([{ id: 'l', tag: 'Rack row', kw: '40', voltage: '480', phases: '3', powerFactor: '0.9' }]);
+    };
+    const page = await openSample({ html: 'loadFlow.html', scripts: ['src/loadFlow.js'] }, { prepare });
+    // With 0 A in the cable this read "All 40 kW of the Load List is included" and "Passes".
+    assert.match(network(page), /0 of 40 kW included\. 40 kW isn't entered on its One-Line symbol\. Left out: Rack row\./);
+    page.byId('run-loadflow-btn').click();
+    await page.wait(50);
+    assert.equal(page.store.getStudies().loadFlow.summary.totalLoadKW, 0);
+    assert.match(answer(page), /Partly checked.*0 of 40 kW included/);
+    assert.deepEqual(page.problems, []);
+  },
+  async noLoadToRaise() {
+    const page = await openBlank({ html: 'voltagestability.html', scripts: ['src/voltageStability.js'] });
+    [...page.document.querySelectorAll('.bus-pd'), ...page.document.querySelectorAll('.bus-qd')].forEach(field => { field.value = '0'; });
+    page.byId('vs-form').requestSubmit();
+    await page.wait(50);
+    // It read "Voltages stay above 1.00 pu up to 3 times today's load".
+    assert.match(textOf(page.document.querySelector('.field-message')), /Enter the load of at least one bus/);
+    assert.equal(page.document.querySelector('.answer'), null);
+    page.document.querySelectorAll('.bus-pd')[1].value = '2000';
+    page.byId('vs-form').requestSubmit();
+    await page.wait(50);
+    assert.match(answer(page), /The load can grow|Voltages stay above|below/);
+    assert.deepEqual(page.problems, []);
+  },
   async voltageStability() {
     const page = await openSample({ html: 'voltagestability.html', scripts: ['src/voltageStability.js'] });
     // The page starts from the One-Line, under the tags of the drawing.
@@ -472,6 +504,8 @@ it('Quasi-Dynamic still opens a result saved with every bus of every hour', () =
 it('Quasi-Dynamic runs a day and a year on a typed network', () => inOwnProcess('quasiDynamicBlank'));
 it('Probabilistic shows what is assumed and always marks the limit', () => inOwnProcess('probabilistic'));
 it('Probabilistic brings the inputs of the saved run back', () => inOwnProcess('probabilisticReturn'));
+it('Load Flow does not count a load whose symbol has no kW', () => inOwnProcess('noLoadDrawn'));
+it('Voltage Stability asks for a load when no bus has one', () => inOwnProcess('noLoadToRaise'));
 it('Voltage Stability starts from the One-Line under its tags, with a range that suits the load', () => inOwnProcess('voltageStability'));
 it('Voltage Stability opens a result with internal names and the old range', () => inOwnProcess('voltageStabilityOld'));
 it('Transient Stability fills in only what the project has and works the limits out from reactances', () => inOwnProcess('transientStability'));

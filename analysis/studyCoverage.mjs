@@ -30,6 +30,7 @@ const NETWORK_STUDIES = new Map([
   ['shortCircuit', false], ['arcFlash', false], ['frequencyScan', false], ['duty', false],
 ]);
 const NOT_DRAWN = "isn't drawn on the One-Line";
+const NO_KW = "isn't entered on its One-Line symbol";
 
 /** @param {any} value */
 const key = value => String(value ?? '').trim().toLowerCase();
@@ -54,6 +55,18 @@ function isUnfed(comp, result) {
   return Boolean(bus && (bus.deEnergized || bus.feedNotModelled));
 }
 
+/**
+ * Whether the study knows this load only as a symbol without power. The study reads the kW of the symbol and not of the
+ * Load List, so such a load is drawn and still isn't in the answer.
+ * @param {any} comp @param {any} result
+ */
+function isWithoutKw(comp, result) {
+  const buses = (Array.isArray(result?.buses) ? result.buses : []).filter((/** @type {any} */ row) => Number.isFinite(row?.Pd));
+  const own = buses.filter((/** @type {any} */ row) => row.id === comp.id || row.terminalOf?.includes?.(comp.id));
+  // A load without a bus of its own is counted on the one it hangs from, where only a network without any load tells.
+  return Boolean(buses.length) && !(own.length ? own : buses).some((/** @type {any} */ row) => row.Pd > 0);
+}
+
 /** @param {any} project @param {any} result @returns {Coverage|null} */
 function loadCoverage({ loads = [], components = [] }, result) {
   const names = drawnNames(components);
@@ -67,7 +80,7 @@ function loadCoverage({ loads = [], components = [] }, result) {
   let includedCount = 0;
   for (const { row, tag, kw } of rows) {
     const comp = [row.tag, row.ref, row.id, row.equipmentId].map(key).filter(Boolean).map(name => names.get(name)).find(Boolean);
-    const reason = !(kw > 0) ? 'has no power entered in the Load List' : !comp ? NOT_DRAWN : isUnfed(comp, result) ? 'has no path from a source' : '';
+    const reason = !(kw > 0) ? 'has no power entered in the Load List' : !comp ? NOT_DRAWN : isUnfed(comp, result) ? 'has no path from a source' : isWithoutKw(comp, result) ? NO_KW : '';
     if (reason) left.push({ tag, amount: kw > 0 ? kw : null, reason });
     else { included += kw; includedCount += 1; }
   }
@@ -82,7 +95,7 @@ function loadCoverage({ loads = [], components = [] }, result) {
     sentence: left.length ? [`${shown(included)} of ${shown(total)} kW included.`, ...parts].join(' ') : `All ${shown(total)} kW of the Load List is included.`,
     detail: left.length ? `Left out: ${listed(left.map(item => item.tag))}.` : '',
     left,
-    href: left.some(item => item.reason === NOT_DRAWN) ? 'oneline.html' : 'loadlist.html',
+    href: left.some(item => [NOT_DRAWN, NO_KW].includes(item.reason)) ? 'oneline.html' : 'loadlist.html',
   };
 }
 

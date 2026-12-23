@@ -214,6 +214,11 @@ document.addEventListener('DOMContentLoaded', () => {
       if (first) showFieldMessage(first, 'One bus has to be the source.'); else showFieldMessage(field('add-bus-btn'), 'Add at least one bus before running.');
       problems.push(1);
     }
+    // Zero times three is still zero: without a load every voltage stays at 1.00 pu, which says nothing about the network.
+    if (!problems.length && !buses.some(bus => bus.Pd > 0 || bus.Qd > 0)) {
+      showFieldMessage(busRows().find(row => textIn(row, 'bus-type') !== 'slack')?.querySelector('.bus-pd') || document.querySelector('.bus-pd'), 'Enter the load of at least one bus. The study raises the loads step by step.');
+      problems.push(1);
+    }
     const target = field('target-bus-id').value.trim();
     if (target && !buses.some(bus => bus.id === target)) { showFieldMessage(field('target-bus-id'), 'Enter the name of a bus above, or leave it empty.'); problems.push(1); }
     const [low, high, step] = [readNumberField(field(Q_FIELDS[0]), { unit: 'kvar' }), readNumberField(field(Q_FIELDS[1]), { unit: 'kvar' }), readNumberField(field(Q_FIELDS[2]), { above: 0, unit: 'kvar' })];
