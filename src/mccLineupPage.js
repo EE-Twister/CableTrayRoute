@@ -50,6 +50,7 @@ import {
   syncMccLineupsToEquipment,
   validateMccLineup
 } from './mccLineupModel.mjs';
+import { renderChecks, renderMccInsights, syncInWords } from './mcc-lineup/insights.js';
 
 const ACTIVE_LINEUP_KEY = 'mccLineupActiveId';
 let jsPdfLoadPromise = null;
@@ -212,8 +213,8 @@ function loadLineups() {
   state.activeId = state.lineups.some(lineup => lineup.id === storedActiveId)
     ? storedActiveId
     : state.lineups[0].id;
-  // Filling the page from the project is not an edit by the user.
-  dataStore.keepSavedState(persistLineups);
+  // Filling the page from the project is not an edit by the user, and the example is nobody's lineup yet.
+  if (stored.length) dataStore.keepSavedState(persistLineups);
 }
 
 function persistLineups() {
@@ -578,20 +579,8 @@ function renderValidation(lineup) {
   const list = document.getElementById('mcc-validation-list');
   if (!list) return;
   const messages = validateMccLineup(lineup);
-  list.innerHTML = '';
-  if (!messages.length) {
-    const item = document.createElement('li');
-    item.className = 'mcc-validation-ok';
-    item.textContent = 'Lineup layout checks passed.';
-    list.appendChild(item);
-    return;
-  }
-  messages.forEach(message => {
-    const item = document.createElement('li');
-    item.className = message.severity === 'error' ? 'mcc-validation-error' : 'mcc-validation-warning';
-    item.textContent = message.message;
-    list.appendChild(item);
-  });
+  renderChecks(list, messages, selectBucket);
+  renderMccInsights(lineup, messages);
 }
 
 function renderPreviews(lineup) {
@@ -867,7 +856,8 @@ function updateSpecRequirementField(input) {
     : (numericFields.has(key) ? Number.parseFloat(input.value) : input.value);
   lineup.specRequirements = {
     ...(lineup.specRequirements || {}),
-    [key]: value
+    [key]: value,
+    ...(key === 'shortCircuitRatingKa' ? { shortCircuitRatingBasis: 'entered' } : {})
   };
   state.lineups[activeIndex()] = normalizeMccLineup(lineup, activeIndex());
   persistLineups();
@@ -1058,6 +1048,18 @@ function addLineup() {
   const lineup = createDefaultMccLineup(state.lineups.length);
   state.lineups.push(lineup);
   setActiveLineup(lineup);
+  persistLineups();
+  render();
+}
+
+/** Keep the example as one's own lineup, or empty it. */
+function settleExample(keep) {
+  const lineup = activeLineup();
+  if (!lineup) return;
+  const { example: _example, ...own } = lineup;
+  state.lineups[activeIndex()] = normalizeMccLineup(keep ? own : {
+    ...own, sections: [{ name: 'Main', widthIn: own.sections[0]?.widthIn, verticalWirewayWidthIn: own.sections[0]?.verticalWirewayWidthIn, buckets: [] }]
+  }, activeIndex());
   persistLineups();
   render();
 }
@@ -1522,13 +1524,8 @@ function handleSectionChange(event) {
 
 function syncEquipmentList() {
   const synced = syncMccLineupsToEquipment(dataStore.getEquipment(), state.lineups);
-  const linkedCount = state.lineups.filter(lineup => String(lineup.equipmentTag || '').trim()).length;
-  const standaloneCount = state.lineups.length - linkedCount;
   dataStore.setEquipment(synced);
-  const skipped = standaloneCount
-    ? ` ${standaloneCount} standalone lineup${standaloneCount === 1 ? '' : 's'} skipped.`
-    : '';
-  setStatus(`Synced ${linkedCount} MCC lineup${linkedCount === 1 ? '' : 's'} to the Equipment List.${skipped}`);
+  setStatus(syncInWords(state.lineups, dataStore.getEquipment()));
 }
 
 function appendPreviewMetric(list, label, value) {
@@ -1811,7 +1808,7 @@ function pdfSpecRows(lineup) {
     row('System', 'Available Fault Current', system.availableFaultCurrentKa !== '' ? `${system.availableFaultCurrentKa} kA rms symmetrical` : '', 'systemRequirements.availableFaultCurrentKa'),
     row('System', 'Fault-Current Method', system.faultCurrentMethod, 'systemRequirements.faultCurrentMethod'),
     row('System', 'Fault-Current Basis', system.faultCurrentBasis, 'systemRequirements.faultCurrentBasis'),
-    row('System', 'Required MCC Short-Circuit Rating', spec.shortCircuitRatingKa !== '' ? `${spec.shortCircuitRatingKa} kA` : '', 'specRequirements.shortCircuitRatingKa'),
+    row('System', 'Required MCC Short-Circuit Rating', spec.shortCircuitRatingKa !== '' ? `${spec.shortCircuitRatingKa} kA${spec.shortCircuitRatingBasis === 'default' ? ' (starting value, not confirmed)' : ''}` : '', 'specRequirements.shortCircuitRatingKa'),
     row('System', 'Service Entrance', system.serviceEntrance ? titleCaseOption(system.serviceEntrance) : '', 'systemRequirements.serviceEntrance'),
     row('System', 'Certifications / Standards', certifications, 'systemRequirements.certifications'),
     row('System', 'Arc-Resistant Construction', arcResistant, 'systemRequirements.arcResistantRequirement'),
@@ -2249,6 +2246,8 @@ function bindUi() {
     render();
   });
   document.getElementById('add-mcc-lineup')?.addEventListener('click', addLineup);
+  document.getElementById('mcc-start-empty')?.addEventListener('click', () => settleExample(false));
+  document.getElementById('mcc-keep-example')?.addEventListener('click', () => settleExample(true));
   document.getElementById('duplicate-mcc-lineup')?.addEventListener('click', duplicateLineup);
   document.getElementById('delete-mcc-lineup')?.addEventListener('click', deleteLineup);
   document.getElementById('apply-mcc-profile')?.addEventListener('click', applySelectedProfile);

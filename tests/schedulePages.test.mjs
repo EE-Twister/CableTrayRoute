@@ -248,4 +248,28 @@ await runPageCases(import.meta.url, {
     assert.equal(JSON.stringify(store.getEquipment()), before);
     assert.deepEqual(page.problems, []);
   },
+
+  async 'mcc lineup'() {
+    const page = await openAlone({ html: 'mcclineup.html', scripts: ['src/mcclineup.js'] });
+    const { byId, document, store } = page;
+    await page.wait(40);
+    assert.equal(store.getMccLineups().length, 0, 'the example is not stored');
+    assert.equal(byId('mcc-example-note').hidden, false);
+    assert.match(text(byId('mcc-answer')), /MCC-1 fits in 2 sections/);
+    // Main: 3 + 1 units of 6 in = 24 of 72 in. Section 2: 1 + 1 + 0.5 units = 15 in, 57 in free.
+    assert.match(text(byId('mcc-section-bars')), /Main.*24 of 72 in.*48 in free.*Section 2.*15 of 72 in.*57 in free/);
+    assert.match(text(byId('mcc-validation-list')), /Layout and ratings \(\d+\).*The 65 kA short-circuit rating is the value this page starts with.*Needed before purchase \(\d+\)/);
+    byId('mcc-start-empty').click();
+    assert.equal(byId('mcc-example-note').hidden, true);
+    const [own] = store.getMccLineups();
+    assert.equal(own.sections.length, 1);
+    assert.equal(own.sections[0].buckets.length, 0);
+    const rating = document.querySelector('[data-mcc-spec-field="shortCircuitRatingKa"]');
+    rating.value = '42';
+    rating.dispatchEvent(new Event('change', { bubbles: true }));
+    assert.doesNotMatch(text(byId('mcc-validation-list')), /value this page starts with/);
+    byId('sync-mcc-equipment').click();
+    assert.match(text(byId('mcc-sync-status')), /Synced 0 MCC lineups to the Equipment List\. MCC-1 was left out, because the Equipment Tag is empty/);
+    assert.deepEqual(page.problems, []);
+  },
 });

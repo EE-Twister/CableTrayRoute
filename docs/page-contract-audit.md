@@ -322,7 +322,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Planning
-- Source files: `analysis/autoSize.mjs`, `analysis/valueRecord.mjs`, `src/components/projectInputBinding.js`, `src/components/tableControlNames.mjs`, `src/components/valueSourceTag.js`, `src/htmlSafety.mjs`, `src/mcc-lineup/breakerBucketSizing.mjs`, `src/mcc-lineup/loadListSync.mjs`, `src/mcc-lineup/nemaStarterSizing.mjs`, `src/mcc-lineup/projectIntegration.mjs`, `src/mccLineupModel.mjs`, `src/mccLineupPage.js`, `src/mcclineup.js`, `src/page-scripts/fileProtocolWarning.js`, `src/projectManagerEntry.js`, `utils/cablePhases.js`, `utils/conductorSize.mjs`
+- Source files: `analysis/answerModel.mjs`, `analysis/autoSize.mjs`, `analysis/valueRecord.mjs`, `src/components/answerStrip.mjs`, `src/components/projectInputBinding.js`, `src/components/resultViz.mjs`, `src/components/stackedBars.mjs`, `src/components/tableControlNames.mjs`, `src/components/valueSourceTag.js`, `src/htmlSafety.mjs`, `src/mcc-lineup/breakerBucketSizing.mjs`, `src/mcc-lineup/insights.js`, `src/mcc-lineup/loadListSync.mjs`, `src/mcc-lineup/nemaStarterSizing.mjs`, `src/mcc-lineup/projectIntegration.mjs`, `src/mccLineupModel.mjs`, `src/mccLineupPage.js`, `src/mcclineup.js`, `src/page-scripts/fileProtocolWarning.js`, `src/projectManagerEntry.js`, `utils/cablePhases.js`, `utils/conductorSize.mjs`
 
 **Undocumented Reads**
 - None
@@ -344,35 +344,36 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/mccLineupPage.js:193 getCables()
+  - src/mccLineupPage.js:194 getCables()
 - `equipment`
-  - src/mccLineupPage.js:1524 getEquipment()
-  - src/mccLineupPage.js:189 getEquipment()
+  - src/mccLineupPage.js:1526 getEquipment()
+  - src/mccLineupPage.js:1528 getEquipment()
+  - src/mccLineupPage.js:190 getEquipment()
 - `loadList`
-  - src/mccLineupPage.js:1614 getLoads()
+  - src/mccLineupPage.js:1611 getLoads()
 - `mccLineups`
-  - src/mccLineupPage.js:208 getMccLineups()
+  - src/mccLineupPage.js:209 getMccLineups()
 - `oneLineDiagram`
-  - src/mccLineupPage.js:190 getOneLine()
+  - src/mccLineupPage.js:191 getOneLine()
 - `settings.designBasis`
-  - src/mccLineupPage.js:188 getDesignBasis()
+  - src/mccLineupPage.js:189 getDesignBasis()
 - `settings.mccLineupActiveId`
-  - src/mccLineupPage.js:211 getItem(mccLineupActiveId)
+  - src/mccLineupPage.js:212 getItem(mccLineupActiveId)
 - `settings.siteData`
-  - src/mccLineupPage.js:187 getSiteProjectMeta()
+  - src/mccLineupPage.js:188 getSiteProjectMeta()
 - `settings.studyProvenance`
-  - src/mccLineupPage.js:192 getStudyAssessments()
+  - src/mccLineupPage.js:193 getStudyAssessments()
 - `studyResults`
-  - src/mccLineupPage.js:191 getStudies()
-  - src/mccLineupPage.js:192 getStudyAssessments()
+  - src/mccLineupPage.js:192 getStudies()
+  - src/mccLineupPage.js:193 getStudyAssessments()
 
 **Detected Writes**
 - `equipment`
   - src/mccLineupPage.js:1527 setEquipment()
 - `mccLineups`
-  - src/mccLineupPage.js:227 setMccLineups()
+  - src/mccLineupPage.js:228 setMccLineups()
 - `settings.mccLineupActiveId`
-  - src/mccLineupPage.js:228 setItem(mccLineupActiveId)
+  - src/mccLineupPage.js:229 setItem(mccLineupActiveId)
 
 ### Load List (`loadlist.html`)
 
