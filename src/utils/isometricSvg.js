@@ -187,7 +187,18 @@ function renderSegment(segment, projector, selectedId) {
     </g>`;
 }
 
-function renderMarker(marker, projector, selectedId) {
+/** The size of a word on the picture. 7 px is about the width of a letter. */
+const wordBox = (text, x, y) => ({ x, y: y - 12, width: String(text ?? '').length * 7, height: 15 });
+const meets = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+/** The first of some places where a word is clear of the marks and of the words before it. It is added to `taken`. */
+function clearPlace(text, places, taken) {
+  const place = places.find(([x, y]) => !taken.some(box => meets(wordBox(text, x, y), box))) || places[0];
+  taken.push(wordBox(text, ...place));
+  return place;
+}
+
+function renderMarker(marker, projector, selectedId, taken) {
   const point = projector.project(marker.point);
   const id = esc(marker.id || '');
   const isSelected = selectedId && marker.id === selectedId;
@@ -203,22 +214,24 @@ function renderMarker(marker, projector, selectedId) {
     : marker.shape === 'diamond'
       ? `<path d="M ${point.x.toFixed(1)} ${(point.y - 7).toFixed(1)} L ${(point.x + 7).toFixed(1)} ${point.y.toFixed(1)} L ${point.x.toFixed(1)} ${(point.y + 7).toFixed(1)} L ${(point.x - 7).toFixed(1)} ${point.y.toFixed(1)} Z"></path>`
       : `<circle cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="6"></circle>`;
+  const length = String(marker.label || marker.id || '').length * 7;
+  const [x, y] = clearPlace(marker.label || marker.id || '', [
+    [point.x + 10, point.y - 8], [point.x + 10, point.y + 18], [point.x - 10 - length, point.y - 8], [point.x - 10 - length, point.y + 18],
+    [point.x + 10, point.y + 34], [point.x + 10, point.y - 24], [point.x + 10, point.y + 50], [point.x + 10, point.y - 40]
+  ], taken);
   return `
     <g class="${className}" data-iso-id="${id}" data-iso-kind="${esc(marker.kind || 'marker')}" tabindex="0" role="button" aria-label="${label}">
       ${shape}
-      <text x="${(point.x + 10).toFixed(1)}" y="${(point.y - 8).toFixed(1)}">${label}</text>
+      <text x="${x.toFixed(1)}" y="${y.toFixed(1)}">${label}</text>
     </g>`;
 }
 
-/** The callouts, each moved up a line at a time until it is clear of those before it. 7 px is about the width of a letter. */
-function renderCallouts(callouts, projector) {
-  const taken = [];
+/** The callouts, each moved up a line at a time until it is clear of the words before it. */
+function renderCallouts(callouts, projector, taken) {
   return callouts.map(callout => {
     const point = projector.project(callout.point);
-    const width = String(callout.label ?? '').length * 7;
-    while (taken.some(box => Math.abs(box.y - point.y) < 15 && point.x < box.x + box.width && box.x < point.x + width)) point.y -= 16;
-    taken.push({ x: point.x, y: point.y, width });
-    return renderCallout(callout, point);
+    const [x, y] = clearPlace(callout.label, Array.from({ length: 12 }, (_, index) => [point.x, point.y - index * 16]), taken);
+    return renderCallout(callout, { x, y });
   }).join('');
 }
 
@@ -236,8 +249,10 @@ export function renderIsometricSvg(scene = {}, options = {}) {
   const desc = esc(options.desc || scene.description || 'Schematic isometric layout generated from physical coordinates.');
   const selectedId = options.selectedId || scene.selectedId || '';
   const segments = (scene.segments || []).map(segment => renderSegment(segment, projector, selectedId)).join('');
-  const markers = (scene.markers || []).map(marker => renderMarker(marker, projector, selectedId)).join('');
-  const callouts = renderCallouts(scene.callouts || [], projector);
+  // The marks themselves are taken from the start, so that no word lies on one.
+  const taken = (scene.markers || []).map(marker => projector.project(marker.point)).map(({ x, y }) => ({ x: x - 6, y: y - 6, width: 12, height: 12 }));
+  const markers = (scene.markers || []).map(marker => renderMarker(marker, projector, selectedId, taken)).join('');
+  const callouts = renderCallouts(scene.callouts || [], projector, taken);
 
   return `
     <svg class="iso-svg ${esc(options.className || '')}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="${esc(options.titleId || 'iso-svg-title')} ${esc(options.descId || 'iso-svg-desc')}">
