@@ -10,6 +10,7 @@ import { readSketchField, sketchNode } from '../src/components/inputSketch.mjs';
 import { findLayoutProblems } from '../src/components/svgLayoutCheck.mjs';
 import * as capacitor from '../src/quality/capacitorDrawing.mjs';
 import * as emf from '../src/quality/emfDrawing.mjs';
+import { flickerCurveModel } from '../src/quality/flickerCurve.mjs';
 import { orderScaleNode } from '../src/quality/orderScale.mjs';
 
 const WIDTHS = [280, 320, 500, 640];
@@ -73,5 +74,13 @@ describe('capacitor bank', () => {
     ];
     cases.forEach(options => WIDTHS.forEach(width => assert.deepEqual(findLayoutProblems(orderScaleNode({ width, title: 'Resonance', danger: 0.5, caution: 1, ...options })), [], `${width} px`)));
     assert.match(texts(orderScaleNode({ width: 500, title: 'Resonance', danger: 0.5, caution: 1, ...cases[1] })), /Resonance 4\.1/);
+  });
+});
+
+describe('voltage flicker', () => {
+  it('puts each step on the flicker curve', () => {
+    const step = (label, repetitionsPerHour, deltaVPercent, pst) => ({ label, repetitionsPerHour, deltaVPercent, pst });
+    assert.match(checkChart(flickerCurveModel([step('Pump 1', 10, 1.163, 0.243)])), /Pump 1: 0\.24/);
+    checkChart(flickerCurveModel([step('Arc furnace with a very long name', 3600, 30, 39), step('B', 0.01, 0.001, 0.001), step('C', 60, 2.7, 0.99), step('D', 61, 2.71, 0.99)]));
   });
 });

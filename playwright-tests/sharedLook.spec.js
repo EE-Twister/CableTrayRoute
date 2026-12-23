@@ -66,7 +66,7 @@ test('a wrong input is named beside its box', async ({ page }) => {
   await page.locator('#p-kw').fill('0');
   await page.locator('#p-kw').evaluate(input => input.removeAttribute('min'));
   await page.getByRole('button', { name: 'Run Analysis' }).click();
-  await expect(page.locator('.field-message')).toContainText('must be more than 0');
+  await expect(page.locator('.field-message')).toContainText('Enter a load above 0 kW.');
   await expect(page.locator('#p-kw')).toBeFocused();
   await expect(page.locator('#p-kw')).toHaveAttribute('aria-invalid', 'true');
 });

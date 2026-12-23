@@ -127,6 +127,28 @@ const cases = {
     assert.equal(page.store.getStudies().capacitorBank.pKw, plant.runningKw.value);
     assert.deepEqual(page.problems, []);
   },
+  async 'voltageflicker alone'() {
+    const page = await open('voltageflicker.html');
+    assert.equal(page.document.querySelector('.project-input-panel'), null, 'nothing to link to');
+    page.byId('flicker-form').requestSubmit();
+    await page.wait(40);
+    // 1000 kW at pf 0.9 on 50 MVA with X/R 10: 1.163%. Ten an hour is 1.67 in ten minutes:
+    // 1.163 x (2.4 x 1.667 / 600)^(1/3.2) = 0.243. The old table gave 3.663 and a fail.
+    assert.equal(page.answer().headline, 'Flicker is not a problem here. Pst is 0.24, and the limit is 1.');
+    assert.match(page.answer().badge, /Passes$/);
+    page.type('system-kva', '10000');
+    page.byId('flicker-form').requestSubmit();
+    await page.wait(40);
+    // 5.814%: 1.215. Allowed at that rate: 5.814 / 1.215 = 4.785%, or 823 kW.
+    assert.match(page.answer().badge, /Fails$/);
+    assert.match(page.answer().all, /a step of 823 kW or less/);
+    // What is wrong is said beside the field, also in a row.
+    page.document.querySelector('.load-kw').value = '0';
+    page.byId('flicker-form').requestSubmit();
+    await page.wait(40);
+    assert.match(page.text('load-steps-list'), /Enter a step above 0 kW\./);
+    assert.deepEqual(page.problems, []);
+  },
 };
 
 const [, , only] = process.argv;

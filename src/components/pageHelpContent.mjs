@@ -249,8 +249,8 @@ export const PAGE_HELP = Object.freeze({
   },
   'voltageflicker.html': {
     enter: 'Short-circuit strength at the point of common coupling, and each load step with its size and how often it repeats.',
-    get: 'Short-term flicker (Pst) for the steps together, and long-term flicker (Plt) when you enter a measured series.',
-    means: 'Up to 0.8 is comfortable, up to 1.0 is marginal, and above 1.0 people will see the light flicker. Fewer or softer starts lower it.'
+    get: 'Short-term flicker (Pst) for the steps together, long-term flicker (Plt), and each step on the flicker curve.',
+    means: 'Up to 0.8 is comfortable, up to 1.0 is marginal, and above 1.0 people will see the light flicker. Smaller or rarer steps lower it.'
   },
   'busdust.html': {
     enter: 'Load current, run length, conductor, voltage, orientation, ambient temperature, stacked runs, fault current and support span.',

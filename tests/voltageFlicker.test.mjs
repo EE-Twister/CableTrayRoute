@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {
   calcVoltageDip,
-  pstFromTable,
+  allowedRatePerHour,
+  allowedStepPercent,
+  pstOfSteps,
   pltFromPst,
   classifyFlickerRisk,
   runVoltageFlickerStudy,
@@ -61,37 +63,36 @@ function baseInputs(overrides = {}) {
 })();
 
 // ---------------------------------------------------------------------------
-// pstFromTable
+// Pst of steps: D-A-CH-CZ Technical Rules, Part A, clause 4.2.1.1, eq. 4-22 to 4-24
 // ---------------------------------------------------------------------------
-(function testPstFromTable() {
-  // Exact table look-up: ΔV=1.0%, r=0.1/hr → table value = 1.00 (exact)
-  const pst1 = pstFromTable(1.0, 0.1);
-  assert.ok(Math.abs(pst1 - 1.0) < 0.05, `pstFromTable(1.0%, 0.1/hr) ≈ 1.0 (got ${pst1})`);
+(function testPstOfSteps() {
+  // One change a minute: Pst = 0.365 · d. The limit of 1 is reached at 1 / 0.3657 = 2.73%, near the 3% that the
+  // published flicker curves show. The table used before gave 11.45 here.
+  assert.ok(Math.abs(pstOfSteps(2.724, 60) - 0.996) < 0.002, `got ${pstOfSteps(2.724, 60)}`);
+  assert.ok(Math.abs(allowedStepPercent(60) - 2.734) < 0.002, `got ${allowedStepPercent(60)}`);
+  // Ten a minute: 0.365 · 1.5 · 10^0.31 = 1.118 with the rounded exponent, 1.126 with 1/3.2.
+  assert.ok(Math.abs(pstOfSteps(1.5, 600) - 1.126) < 0.002, `got ${pstOfSteps(1.5, 600)}`);
+  // It is linear in the step, and half as many changes lower it by about 20%: 0.5^(1/3.2) = 0.805.
+  assert.ok(Math.abs(pstOfSteps(2, 120) - 2 * pstOfSteps(1, 120)) < 0.002);
+  assert.ok(Math.abs(pstOfSteps(4, 60) / pstOfSteps(4, 120) - 0.805) < 0.002);
+  // A rare step still falls in one ten minutes: (2.4 / 600)^(1/3.2) = 0.178 for 1%, however rare.
+  assert.equal(pstOfSteps(1, 6), 0.178);
+  assert.equal(pstOfSteps(1, 0.01), 0.178);
+  // The curve and its inverse agree, and a step above 5.6% is too much even once.
+  assert.ok(Math.abs(allowedRatePerHour(allowedStepPercent(240)) - 240) < 1e-6);
+  assert.equal(allowedRatePerHour(6), null);
+})();
 
-  // Exact table look-up: ΔV=0.5%, r=1/hr → table value = 0.87
-  const pst2 = pstFromTable(0.5, 1);
-  assert.ok(Math.abs(pst2 - 0.87) < 0.05, `pstFromTable(0.5%, 1/hr) ≈ 0.87 (got ${pst2})`);
-
-  // At a very large ΔV and high rate, Pst is well above 1.0
-  const pst3 = pstFromTable(3.0, 60);
-  assert.ok(pst3 > 5, `pstFromTable(3.0%, 60/hr) should be >> 1 (got ${pst3})`);
-
-  // Monotonicity: larger ΔV → larger Pst (same r)
-  const pstLow  = pstFromTable(0.5, 10);
-  const pstHigh = pstFromTable(2.0, 10);
-  assert.ok(pstHigh > pstLow, 'larger ΔV produces larger Pst at same repetition rate');
-
-  // Monotonicity: higher repetition rate → larger Pst (same ΔV)
-  const pstSlow = pstFromTable(1.0, 1);
-  const pstFast = pstFromTable(1.0, 3600);
-  assert.ok(pstFast > pstSlow, 'higher repetition rate produces larger Pst at same ΔV');
-
-  // Clamping: values outside the table range return the nearest boundary value
-  const pstClampLow = pstFromTable(0.001, 0.00001);
-  assert.ok(pstClampLow > 0, 'clamped to minimum ΔV/r still returns a positive value');
-
-  const pstClampHigh = pstFromTable(100, 100000);
-  assert.ok(pstClampHigh >= pstFromTable(10.0, 3600), 'clamped to max ΔV/r matches table maximum');
+(function testStepsAddUp() {
+  // Two equal steps are like one at twice the rate.
+  const step = { label: 'Motor', loadKw: 1000, repetitionsPerHour: 60 };
+  const both = runVoltageFlickerStudy(baseInputs({ loadSteps: [step, { ...step, label: 'Second' }] }));
+  const doubled = runVoltageFlickerStudy(baseInputs({ loadSteps: [{ ...step, repetitionsPerHour: 120 }] }));
+  assert.ok(Math.abs(both.combinedPst - doubled.worstPst) < 0.002, `${both.combinedPst} and ${doubled.worstPst}`);
+  assert.ok(both.combinedPst > both.worstPst);
+  // Rare steps are not all put in the same ten minutes.
+  const rare = runVoltageFlickerStudy(baseInputs({ loadSteps: Array(5).fill({ ...step, repetitionsPerHour: 0.1 }) }));
+  assert.equal(rare.combinedPst, rare.worstPst);
 })();
 
 // ---------------------------------------------------------------------------
