@@ -606,6 +606,7 @@ describe('IES file: what it refuses', () => {
     assert.throws(read({ ...two, horiz: [0, 45] }), /run from 0° to 45°/);
     assert.throws(read({ ...two, horiz: [-90, 90] }), /run from -90° to 90°/);
     assert.throws(read({ ...two, horiz: [90, 0] }), /not in rising order/);
+    assert.throws(read({ vert: [-90, 0] }), /vertical angles have to lie between/);
     // Full files may leave out the plane at 360 degrees, but not half of the circle.
     assert.strictEqual(horizontalSpan([0, 90, 180, 270]), 'full');
     assert.strictEqual(horizontalSpan([0, 45, 90, 135, 180, 225]), '');
@@ -683,6 +684,15 @@ describe('light at a point comes from the side of the luminaire that faces it', 
     assert.deepStrictEqual(set.pointGrid, unset.pointGrid, 'a blank direction counts as 0');
     assert.strictEqual(egressStatus(set), 'pass');
     assert.strictEqual(describeLighting(set).status, 'pass');
+    assert.deepStrictEqual(describeLighting(set).next, []);
+  });
+
+  it('says of a fail too that the direction is not entered', () => {
+    const answer = describeLighting(runLightingStudy({ ...room, llf: 0.1 }));
+    assert.strictEqual(answer.status, 'fail');
+    assert.match(answer.meaning, /Its direction is not entered, so its 0° plane is taken along the room/);
+    assert.deepStrictEqual(answer.next.map(step => step.action), ['direction', 'fixtures']);
+    assert.doesNotMatch(describeLighting(runLightingStudy({ ...room, llf: 0.1, planeZeroDeg: 0 })).meaning, /direction/);
   });
 
   it('asks no direction of a luminaire that is the same all round', () => {

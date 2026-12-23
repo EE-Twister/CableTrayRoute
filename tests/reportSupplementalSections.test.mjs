@@ -377,6 +377,13 @@ function sustainabilityStored(options = { gridRegion: 'us', projectLifeYears: 25
   const oldGrid = roundTrip({ ...runLightingStudy(inputs), _inputs: oneSide });
   oldGrid.egressCheck = { status: 'pass', pass: true, avgFc: 2, minFc: 0.2, avgThresholdFc: 1, minThresholdFc: 0.1, violations: [] };
   assert.strictEqual(section('lighting', 'lighting', oldGrid).rows[0].status, 'INCOMPLETE');
+  assert.ok(section('lighting', 'lighting', oldGrid).warnings.some(warning => /one side of the luminaire only\. Load its IES file again/.test(warning)));
+  // The direction of the luminaires is told only where it matters.
+  const direction = 'Direction of the 0° plane (degrees from the length)';
+  const turned = more => section('lighting', 'lighting', roundTrip({ ...runLightingStudy(inputs), _inputs: { ...inputs, photometry: { horizAngles: [0, 90], vertAngles: [0, 90], candelaSets: [[400, 0], [100, 0]] }, ...more } })).summary[direction];
+  assert.ok(sec.summary[direction] == null);
+  assert.strictEqual(turned({}), 'Not entered, taken as 0');
+  assert.strictEqual(turned({ planeZeroDeg: 90 }), 90);
   assert.strictEqual(section('lighting', 'lighting', { ...oldGrid, _inputs: { ...oneSide, photometry } }).rows[0].status, 'PASS');
   assert.ok(averageSection.warnings.some(warning => /The light at each point is an estimate/.test(warning)));
 

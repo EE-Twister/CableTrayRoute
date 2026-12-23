@@ -180,7 +180,7 @@ const cases = {
     await load(file.replace('2 2 1 1', '2 2 2 1'));
     assert.match(text(page.byId('ies-status')), /can't be read: its photometry is type B/);
     await load(file);
-    assert.match(text(page.byId('ies-status')), /Loaded wide\.ies: 2356 lm out of the luminaire, 40 W\. The bare lamps give 1000 lm, which is less\. Check the file\. Its light is not the same all round, so enter the direction/);
+    assert.match(text(page.byId('ies-status')), /Loaded wide\.ies: 2356 lm out of the luminaire, 40 W\. The bare lamps give 1000 lm, which is less\. Check the file\. Its light is not the same all round, so the direction of its 0° plane matters/);
     const take = [...page.byId('ies-status').querySelectorAll('button')].find(button => text(button) === 'Use 2356 lm');
     take.click();
     assert.equal(String(page.byId('lumens-per-fixture').value), '2356');

@@ -165,6 +165,7 @@ export function parseIES(text) {
 
   const rises = angles => angles.every((angle, i) => i === 0 || angle > angles[i - 1]);
   if (!rises(vertAngles) || !rises(horizAngles)) throw new Error('its angles are not in rising order');
+  if (vertAngles[0] < 0 || vertAngles[nVert - 1] > 180) throw new Error('its vertical angles have to lie between 0° (straight down) and 180°');
   if (!horizontalSpan(horizAngles)) {
     throw new Error(`its horizontal angles run from ${horizAngles[0]}° to ${horizAngles[nHoriz - 1]}°. They have to run from 0° to 90°, 180° or 360°, or from 90° to 270°`);
   }
@@ -640,6 +641,14 @@ export function usesOneSideOnly(result) {
 }
 
 /**
+ * True when it matters for the points how the luminaires are turned, and nobody entered it. They then take 0°.
+ * @param {any} inputs  of a study, fresh or saved
+ */
+export function directionNotEntered(inputs) {
+  return Boolean(inputs?.photometry) && !Number.isFinite(inputs.planeZeroDeg) && lightDependsOnDirection(inputs.photometry);
+}
+
+/**
  * 'pass', 'fail' or 'incomplete'. Older saves can hold a pass on the average alone, or on one side of the luminaire.
  * @param {any} result  a study, fresh or saved
  */
@@ -780,7 +789,7 @@ export function runLightingStudy(input) {
       roomLengthFt, roomWidthFt,
       photometry ? { ...gridSize, horizAngles: photometry.horizAngles, planeZeroDeg: num(input.planeZeroDeg, 0) } : gridSize,
     );
-    directionMissing = Boolean(photometry) && !Number.isFinite(input.planeZeroDeg) && lightDependsOnDirection(photometry);
+    directionMissing = directionNotEntered(input);
     // Plain numbers survive saving; a typed array comes back from storage as an object.
     pointGrid.grid = Array.from(pointGrid.grid);
     if (fixturePositions.length !== Math.round(numFixtures)) {

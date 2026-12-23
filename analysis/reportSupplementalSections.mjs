@@ -17,7 +17,7 @@
 
 import { assessStudyResult, decorateStudyRows } from './studyResultContext.mjs';
 import { insulationVerdict } from './insulationCoordination.mjs';
-import { NFPA_EGRESS_MAX_MIN_RATIO, usesOneSideOnly } from './lighting.mjs';
+import { lightDependsOnDirection, NFPA_EGRESS_MAX_MIN_RATIO, usesOneSideOnly } from './lighting.mjs';
 
 const SECTION_TITLES = {
   sustainability: 'Sustainability Footprint',
@@ -661,7 +661,7 @@ export function buildLightingSection(studies = {}, approvals = {}, options = {})
     'NFPA 101 max:min ratio limit': `${NFPA_EGRESS_MAX_MIN_RATIO}:1`,
     'Egress result': egressResult,
     'Photometric file': text(data._iesFileName),
-    'Direction of the 0° plane (degrees from the length)': grid && inputs.photometry
+    'Direction of the 0° plane (degrees from the length)': grid && inputs.photometry && lightDependsOnDirection(inputs.photometry)
       ? num(inputs.planeZeroDeg) ?? 'Not entered, taken as 0'
       : null,
   } : {
@@ -673,6 +673,7 @@ export function buildLightingSection(studies = {}, approvals = {}, options = {})
     ...list(data.errors).map(error => `Input error: ${error}`),
     ...list(egress?.violations),
     ...list(data.warnings),
+    ...(egress?.pass === true && usesOneSideOnly(data) ? ['The light at each point was worked out from one side of the luminaire only. Load its IES file again and run the study.'] : []),
   ];
 
   return studySection({
