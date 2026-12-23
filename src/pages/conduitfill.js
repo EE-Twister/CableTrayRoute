@@ -92,9 +92,9 @@ document.addEventListener('DOMContentLoaded', () => {
       <td><input type="number" name="quantity" min="1" step="1" aria-label="Cables of this kind in the conduit"></td>
       <td><input type="number" name="conductors" min="1" step="1" aria-label="Conductors in each cable"></td>
       <td><input type="text" name="conductor_size" list="sizeList" aria-label="Conductor size"></td>
-      <td><input type="number" name="od" min="0" step="0.01" aria-label="Outside diameter"></td>
-      <td><button type="button" class="duplicateBtn" aria-label="Duplicate this cable">⧉</button></td>
-      <td><button type="button" class="removeBtn" aria-label="Remove this cable">✖</button></td>`;
+      <td><input type="number" name="od" min="0" step="any" aria-label="Outside diameter"></td>
+      <td><button type="button" class="btn duplicateBtn" aria-label="Duplicate this cable">⧉</button></td>
+      <td><button type="button" class="btn removeBtn" aria-label="Remove this cable">✖</button></td>`;
     fillRow(row, { quantity: '1', cable_type: 'Power', ...values });
     row.querySelector('.duplicateBtn').addEventListener('click', () => {
       const copy = createCableRow(readRow(row));
@@ -127,12 +127,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---- The result ----
   function drawResult(now) {
-    const open = [...now.noDiameter, ...now.noQuantity];
-    results.innerHTML = `<div id="fill-answer"></div>
-      <p><strong>Conduit:</strong> ${escapeHtml(now.type)} <span data-size-name="trade">${escapeHtml(now.tradeSize)}"</span> (ID ${now.insideDiameterIn.toFixed(2)}")</p>
-      ${now.cables.length ? `<p><strong>Fill:</strong> ${open.length ? 'at least ' : ''}${now.fillPct.toFixed(1)} % (allowed ${now.limitPct}%)</p>` : ''}
-      <p><strong>Counted:</strong> ${now.cables.length} cable${now.cables.length === 1 ? '' : 's'}${open.length ? `, without ${escapeHtml(open.join(', '))}` : ''}</p>
-      ${now.passingSize ? `<p><strong>Smallest passing size:</strong> ${escapeHtml(now.type)} <span data-size-name="trade">${escapeHtml(now.passingSize)}"</span> (${now.passingFillPct.toFixed(1)} % of ${now.limitPct}% allowed)</p>` : ''}`;
+    results.innerHTML = '<div id="fill-answer"></div>';
     renderAnswer(results.querySelector('#fill-answer'), buildAnswer(describeConduitFill(now)), {
       onAction: action => {
         if (action !== 'use-passing') return;
@@ -171,12 +166,14 @@ document.addEventListener('DOMContentLoaded', () => {
   function drawHandoff(context) {
     const name = context ? [context.conduitId, [context.type, context.tradeSize].filter(Boolean).join(' ')].filter(Boolean).join(' · ') : '';
     const cables = context?.cables?.length || 0;
-    const title = context ? `Reviewing ${name || 'selected conduit'}` : conduitCount ? 'Reviewing a blank conduit' : 'No conduits in a project yet';
+    const title = context ? `Reviewing ${name || 'selected conduit'}` : 'Reviewing a blank conduit';
     const detail = context
       ? `${cables ? `${cables} cable${cables === 1 ? '' : 's'} from the Cable Schedule` : 'No cables are assigned to this conduit yet'}. ${summarizeCableWorkflow(project.cables).routingReady} cable schedule row(s) are routing-ready. Changes here are not written back to the schedules.`
-      : conduitCount ? `${conduitCount} conduit${conduitCount === 1 ? ' is' : 's are'} in the project. Pick one to load its size and cables.` : 'Type a conduit and its cables below. In a project, conduits come from the Raceway Schedule and cables from the Cable Schedule.';
+      : `${conduitCount} conduit${conduitCount === 1 ? ' is' : 's are'} in the project. Pick one to load its size and cables.`;
     const list = (context?.availableConduits?.length ? context.availableConduits : buildProjectConduitFillContext(project)?.availableConduits || []).map(conduit =>
       `<option value="${escapeHtml(conduit.id)}"${conduit.id === context?.conduitId ? ' selected' : ''}>${escapeHtml([conduit.id, conduit.ductbankId, `${conduit.cableCount} cable(s)`].filter(Boolean).join(' · '))}</option>`).join('');
+    // With no conduit to pick, the line about the project above says all of it.
+    byId('conduit-fill-handoff').hidden = !context && !conduitCount;
     byId('conduit-fill-handoff').innerHTML = `
       <div><strong>${escapeHtml(title)}</strong><p>${escapeHtml(detail)}</p></div>
       <span>
