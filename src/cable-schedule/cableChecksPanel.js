@@ -31,7 +31,8 @@ function barHtml(check, name) {
 
 function rowHtml(cable) {
   const [load] = cable.checks.filter(check => check.name === 'Load');
-  const [drop] = cable.checks.filter(check => check.name !== 'Load').sort((a, b) => b.share - a.share);
+  // The same kind of drop on every row, and the one with the feeder where that is the worst.
+  const drop = cable.worst && cable.worst.name !== 'Load' ? cable.worst : cable.checks.find(check => check.name === 'Voltage drop');
   const facts = [cable.size || 'no size', cable.lengthFt ? `${withUnit(cable.lengthFt, 'ft')}${cable.assumedLength ? ' (assumed)' : ''}` : 'no length'].join(', ');
   return `<li class="cable-check"><button type="button" class="cable-check__tag" data-cable-row="${escapeText(cable.tag)}">${escapeText(cable.tag)}</button>
     <span class="cable-check__facts">${escapeText(facts)}</span>
@@ -80,8 +81,15 @@ export function mountCableChecks() {
   if (!answerHost || !figure || !list || !more || !body) return;
   const line = document.getElementById('cable-overview-line');
   // The line repeats the answer inside, so the page is told once: by the answer when it is open, by the line when it is closed.
+  const fold = line?.closest('details');
+  let said = null;
+  const writeLine = () => {
+    if (line) line.innerHTML = said && !fold?.open ? `${statusBadgeHtml(said.status, said.label)} <span>${escapeText(said.headline)}</span>` : 'Load, voltage drop and totals';
+  };
+  fold?.addEventListener('toggle', writeLine);
   const tell = answer => {
-    if (line) line.innerHTML = answer ? `${statusBadgeHtml(answer.status, answer.label)} <span>${escapeText(answer.headline)}</span>` : 'Load, voltage drop and totals';
+    said = answer;
+    writeLine();
     renderAnswer(answerHost, answer, { onAction: () => { asked = true; refresh(); } });
   };
   let all = false;

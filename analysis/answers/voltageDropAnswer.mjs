@@ -98,12 +98,15 @@ export function describeVoltageDrop(study, _context = {}) {
         : `${open.length ? `The ${tidyNumber(checked.length, 0)} cables that were checked are` : 'Every cable is'} within the limit. The highest drop ${both && !worst.control ? 'of a power cable ' : ''}is ${sayDrop}.`;
 
   const volts = worst && positive(worst.voltageV);
-  const atLoad = volts && worstDrop !== null ? volts * (1 - worstDrop / 100) : null;
+  // The load gets what the whole way from the source leaves, also where the drop of the cable alone is the worst figure.
+  const onPath = worst?.pathEvaluated && (worst.pathTags?.length || 0) > 1 ? numberOrNull(worst.combinedDropPct) : null;
+  const wayDrop = onPath ?? worstDrop;
+  const atLoad = volts && wayDrop !== null ? volts * (1 - wayDrop / 100) : null;
   const longest = cable && cable.pathEvaluated !== false && !failed.length ? longestLengthFt(cable) : null;
   // With a gap before it, the voltage at the end of a cable can't be known, only what the cable itself takes.
   const atEnd = !worst ? '' : worst.pathEvaluated === false
     ? `${tagOf(worst)} alone takes about ${withUnit(volts && worstDrop !== null ? volts * worstDrop / 100 : null, 'V', 1)}. The voltage at ${worst.to || 'its far end'} isn’t known, because the way from the source to it wasn’t checked in full.`
-    : `${worst.control ? `The control circuit at ${worst.to || 'the far end'}` : worst.to || 'The far end'} gets about ${withUnit(atLoad, 'V', 0)} of ${withUnit(volts, 'V', 0)}.`;
+    : `${worst.control ? `The control circuit at ${worst.to || 'the far end'}` : worst.to || 'The far end'} gets about ${withUnit(atLoad, 'V', 0)} of ${withUnit(volts, 'V', 0)}${onPath !== null && !pathGoverns ? `, after ${withUnit(onPath, '%', 2)} on the whole way from the source` : ''}.`;
   const meaning = !worst ? ''
     : failed.length ? `${atEnd} The NEC gives these limits as advice, not as a rule. Motors and electronics may still need them.`
       : `${atEnd}${longest ? ` At ${withUnit(cable.currentA, 'A', 1)} the same cable ${tagOf(cable)} could be about ${aboutFeet(longest)} long.` : ''}`;
@@ -118,7 +121,7 @@ export function describeVoltageDrop(study, _context = {}) {
         : []),
       ...(control ? [{ label: 'Highest drop in a control cable', value: control.dropPct, unit: '%', digits: 2, max: limitOf(control), item: tagOf(control) }] : []),
     ] : [],
-    worst: worst ? { item: tagOf(worst), text: `${pathGoverns ? 'whole path ' : ''}${sayDrop}`, href: cableScheduleLink([tagOf(worst)]) } : null,
+    worst: worst ? { ...(control ? { label: 'Worst power cable' } : {}), item: tagOf(worst), text: `${pathGoverns ? 'whole path ' : ''}${sayDrop}`, href: cableScheduleLink([tagOf(worst)]) } : null,
     coverage: { done: checked.length, total: results.length, unit: 'cables', missed: open.map(result => ({ label: tagOf(result), reason: cableGaps(result).join(', '), href: cableScheduleLink([tagOf(result)]) })) },
     meaning,
     next: [

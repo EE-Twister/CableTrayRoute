@@ -17,6 +17,7 @@ import { runVoltageDropStudy, resolveCableStudyInputs } from './voltageDropStudy
 
 const NOT_POWER = /control|signal|instrument|comm|data|fiber/i;
 const NEAR = 0.8;
+const PATH = 'Drop with its feeder';
 /** @param {number} share */
 const statusOf = share => (share > 1 ? 'fail' : share > NEAR ? 'warn' : 'pass');
 
@@ -71,13 +72,15 @@ export function checkCables(cables, { loads = [], equipment = [], loadFlow = nul
       // The feeder uses part of what the branch may drop.
       if (drop.pathEvaluated && drop.pathTags?.length > 1 && drop.combinedLimitPct > 0) {
         const share = drop.combinedDropPct / drop.combinedLimitPct;
-        checks.push({ name: 'Drop with its feeder', value: drop.combinedDropPct, limit: drop.combinedLimitPct, unit: '%', share, status: statusOf(share), source: sources.voltage || '' });
+        checks.push({ name: PATH, value: drop.combinedDropPct, limit: drop.combinedLimitPct, unit: '%', share, status: statusOf(share), source: sources.voltage || '' });
       }
     } else {
       if (!(length > 0)) missing.push('length');
       if (!(Number(used.operating_voltage) > 0)) missing.push('voltage');
     }
-    const worst = checks.reduce((most, check) => (!most || check.share > most.share ? check : most), /** @type {CableCheck | null} */ (null));
+    // The drop with the feeder has a limit of its own, so it leads only where it is near or over it. Otherwise every row names the cable's own drop.
+    const leads = checks.some(check => check.name !== PATH && check.status !== 'pass') ? checks : checks.filter(check => check.name !== PATH || check.status !== 'pass');
+    const worst = leads.reduce((most, check) => (!most || check.share > most.share ? check : most), /** @type {CableCheck | null} */ (null));
     const found = worstStatus(checks.map(check => check.status));
     const complete = Boolean(drop?.evaluated) && checks.some(check => check.name === 'Load');
     return {
@@ -133,8 +136,17 @@ export function describeCableChecks(checked, undersized = [], noLoadFlow = '') {
   const measures = ['Load', 'Voltage drop'].flatMap(name => {
     // A control circuit leads only where it is the one near or above its limit, as on the Voltage Drop page.
     const leads = ({ cable, check }) => (check.status === 'fail' ? 4 : check.status === 'warn' ? 2 : 0) + Number(cable.power);
-    const [top] = counted.flatMap(cable => cable.checks.filter(check => check.name === name).map(check => ({ cable, check }))).sort((a, b) => leads(b) - leads(a) || b.check.share - a.check.share);
-    return top ? [{ label: name === 'Load' ? 'Highest load' : 'Highest voltage drop', value: top.check.value, unit: top.check.unit, digits: name === 'Load' ? 1 : 2, max: top.check.limit, limitName: name === 'Load' ? 'ampacity' : 'limit', item: top.cable.tag }] : [];
+    const found = counted.flatMap(cable => cable.checks.filter(check => check.name === name).map(check => ({ cable, check }))).sort((a, b) => leads(b) - leads(a) || b.check.share - a.check.share);
+    const [top] = found;
+    if (!top) return [];
+    // The other kind has a bar of its own where its figure is the higher one, so that no bar calls itself the highest wrongly.
+    const other = found.filter(entry => entry.cable.power !== top.cable.power).sort((a, b) => b.check.share - a.check.share)[0];
+    const both = other?.check.share > top.check.share;
+    const bar = (/** @type {typeof top} */ { cable, check }) => ({
+      label: `${name === 'Load' ? 'Highest load' : 'Highest drop'} ${both ? `in one ${cable.power ? 'power' : 'control'} cable` : name === 'Load' ? '' : 'in one cable'}`.trim(),
+      value: check.value, unit: check.unit, digits: name === 'Load' ? 1 : 2, max: check.limit, limitName: name === 'Load' ? 'ampacity' : 'limit', item: cable.tag,
+    });
+    return both ? [bar(top), bar(other)] : [bar(top)];
   });
   return {
     // The marked sizes keep their own reason, so they are no pass, also where the load and the length are fine.
