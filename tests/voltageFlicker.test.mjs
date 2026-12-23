@@ -63,24 +63,37 @@ function baseInputs(overrides = {}) {
 })();
 
 // ---------------------------------------------------------------------------
-// Pst of steps: D-A-CH-CZ Technical Rules, Part A, clause 4.2.1.1, eq. 4-22 to 4-24
+// Pst of steps: IEC 61000-3-3 clause 4.2.3 with the constant 2.4 of the D-A-CH-CZ Technical Rules, and the published curve
 // ---------------------------------------------------------------------------
 (function testPstOfSteps() {
-  // One change a minute: Pst = 0.365 · d. The limit of 1 is reached at 1 / 0.3657 = 2.73%, near the 3% that the
-  // published flicker curves show. The table used before gave 11.45 here.
-  assert.ok(Math.abs(pstOfSteps(2.724, 60) - 0.996) < 0.002, `got ${pstOfSteps(2.724, 60)}`);
-  assert.ok(Math.abs(allowedStepPercent(60) - 2.734) < 0.002, `got ${allowedStepPercent(60)}`);
-  // Ten a minute: 0.365 · 1.5 · 10^0.31 = 1.118 with the rounded exponent, 1.126 with 1/3.2.
-  assert.ok(Math.abs(pstOfSteps(1.5, 600) - 1.126) < 0.002, `got ${pstOfSteps(1.5, 600)}`);
+  // Published points where Pst is 1 (230 V, 50 Hz lamp), as printed in the Fluke 5520A PQ Option manual, table 6, and the
+  // lowest point of the curve, 0.29% at 1052 a minute. No point may come out below 1, nor far above it.
+  for (const [perMinute, change] of [[1, 2.724], [2, 2.211], [7, 1.459], [39, 0.906], [110, 0.725], [1052, 0.29]]) {
+    const pst = pstOfSteps(change, perMinute * 60);
+    assert.ok(pst >= 1 && pst < 1.16, `${change}% at ${perMinute} a minute gives ${pst}`);
+  }
+  assert.ok(pstOfSteps(0.402, 1620 * 60) >= 1, 'past its lowest point the curve isn\'t used to allow more');
+  // 1.5% three times a minute: 1.5 · (2.4 · 30 / 600)^(1/3.2) = 1.5 · 0.5155 = 0.773.
+  assert.ok(Math.abs(pstOfSteps(1.5, 180) - 0.776) < 0.006, `got ${pstOfSteps(1.5, 180)}`);
   // It is linear in the step, and half as many changes lower it by about 20%: 0.5^(1/3.2) = 0.805.
   assert.ok(Math.abs(pstOfSteps(2, 120) - 2 * pstOfSteps(1, 120)) < 0.002);
-  assert.ok(Math.abs(pstOfSteps(4, 60) / pstOfSteps(4, 120) - 0.805) < 0.002);
-  // A rare step still falls in one ten minutes: (2.4 / 600)^(1/3.2) = 0.178 for 1%, however rare.
-  assert.equal(pstOfSteps(1, 6), 0.178);
-  assert.equal(pstOfSteps(1, 0.01), 0.178);
-  // The curve and its inverse agree, and a step above 5.6% is too much even once.
+  assert.ok(Math.abs(pstOfSteps(4, 15) / pstOfSteps(4, 30) - 0.805) < 0.002);
+  // A rare start and its return still fall in one ten minutes: (2.4 · 2 / 600)^(1/3.2) = 0.221 for 1%, however rare.
+  assert.equal(pstOfSteps(1, 6), 0.221);
+  assert.equal(pstOfSteps(1, 0.01), 0.221);
+  // The curve and its inverse agree, a step above 4.5% is too much even once, and one of 0.29% never is.
   assert.ok(Math.abs(allowedRatePerHour(allowedStepPercent(240)) - 240) < 1e-6);
-  assert.equal(allowedRatePerHour(6), null);
+  assert.equal(allowedRatePerHour(4.6), null);
+  assert.equal(allowedRatePerHour(0.29), Infinity);
+  // The curve never rises with the rate.
+  for (let rate = 0.1; rate < 1e6; rate *= 1.1) assert.ok(allowedStepPercent(rate * 1.1) <= allowedStepPercent(rate) + 1e-12, `at ${rate}`);
+})();
+
+(function testArcFurnaceRates() {
+  // 0.42% five times a second. The formula alone, held at one change a second, gave 0.55 and a pass. The curve allows 0.46%.
+  const result = runVoltageFlickerStudy({ systemKva: 1e6, xrRatio: 10, loadPowerFactor: 0.8, loadSteps: [{ label: 'Furnace', loadKw: 5000, repetitionsPerHour: 18000 }] });
+  assert.ok(result.combinedPst > 0.9, `got ${result.combinedPst}`);
+  assert.ok(result.warnings.some(warning => /published flicker curve/.test(warning)));
 })();
 
 (function testStepsAddUp() {
@@ -88,7 +101,7 @@ function baseInputs(overrides = {}) {
   const step = { label: 'Motor', loadKw: 1000, repetitionsPerHour: 60 };
   const both = runVoltageFlickerStudy(baseInputs({ loadSteps: [step, { ...step, label: 'Second' }] }));
   const doubled = runVoltageFlickerStudy(baseInputs({ loadSteps: [{ ...step, repetitionsPerHour: 120 }] }));
-  assert.ok(Math.abs(both.combinedPst - doubled.worstPst) < 0.002, `${both.combinedPst} and ${doubled.worstPst}`);
+  assert.ok(Math.abs(both.combinedPst - doubled.worstPst) < 0.005, `${both.combinedPst} and ${doubled.worstPst}`);
   assert.ok(both.combinedPst > both.worstPst);
   // Rare steps are not all put in the same ten minutes.
   const rare = runVoltageFlickerStudy(baseInputs({ loadSteps: Array(5).fill({ ...step, repetitionsPerHour: 0.1 }) }));
