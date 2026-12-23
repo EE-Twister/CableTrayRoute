@@ -42,6 +42,17 @@ The topology engine removes eligible components and checks which service points 
 - N-1 rows identify single component outages that interrupt service. The One-Line and the validation list mark only the in-plant equipment that cuts off something beyond itself, not the supply or a bus that drops only its own load.
 - N-2 rows identify true two-component cut sets; a pair is excluded when either member already causes the same interruption by itself.
 
+Both the hours and the number of interruptions count the N-1 and the N-2 rows, with λ in failures a year (8,760 / MTBF) and r the repair time in hours:
+
+| | Share of the time | Interruptions a year |
+|---|---|---|
+| One item | U = MTTR / (MTBF + MTTR) | λ |
+| Two items at once | U₁ × U₂ | λ₁ λ₂ (r₁ + r₂) / 8,760 |
+
+An outage of a pair then lasts r₁ r₂ / (r₁ + r₂) on average. The formula for two items is in [C. Singh, module 4](https://people.engr.tamu.edu/c-singh/coursenotes/module_4-1.pdf). It takes the two failures as independent and the repairs as short beside the time between failures. If an item of a pair is out for more than 10% of the time, the number of interruptions is on the high side and a warning says so. The rows are added, so the rare hours that two rows share count twice.
+
+Example: two circuits side by side, each with one failure a year and 7.5 h to repair, give 0.0017 interruptions and 0.0064 h a year, 3.75 h each time. The [ARTS 2005 paper](https://ewh.ieee.org/cmte/pes/rrpa/RRPA_files/ARTS-2005.pdf) prints 0.0017 a year and 0.01 h for this case (table 2, first row).
+
 The load-weighted outage counts all of these. The outage from in-plant equipment alone is shown beside it, so the plant can be judged without the utility. A sentence under the results says what is counted. If no utility or generator is drawn, the bus that nothing feeds stands in for the supply, and a warning says that utility outages are not counted.
 
 A breakdown of a load itself (a motor or a static load) is not an interruption of its supply and is not counted. An open breaker or switch, including one marked normally open, carries nothing, so two feeders joined only by an open tie are not counted as backing each other up. Closing a tie after a failure is not counted either. A load that no closed path joins to a supply is left out of the figures and named in a warning.

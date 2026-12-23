@@ -9,6 +9,9 @@ const SOURCE_TYPES = new Set(['source', 'utility', 'utility_source', 'generator'
 const SWITCHING_TYPES = new Set(['breaker', 'fuse', 'recloser', 'switch', 'contactor', 'disconnect']);
 const LOAD_TYPES = new Set(['load', 'static_load', 'motor_load']);
 const MAX_N2_CANDIDATES = 50;
+const HOURS_PER_YEAR = 8760;
+// Out more than this share of the time, repairs are no longer short beside the time between failures.
+const OFTEN_OUT = 0.1;
 
 function isVisualComponent(component) {
   return component ? VISUAL_TYPES.has(component.type) : false;
@@ -177,19 +180,31 @@ function impactedServicePoints(servicePoints, connected, failedIds, loadNodeIds)
 /** What the outage figures count, in words, for the page and the reports. */
 function outageScope(sourceLabels, impliedLabels) {
   const inPlant = 'in-plant equipment, including the bus or panel that serves each load';
-  const left = 'An open breaker or switch carries nothing, and closing one after a failure is not counted. Cables and other connectors, and breakdowns of the loads themselves, are not counted.';
+  const left = 'An open breaker or switch carries nothing, and closing one after a failure is not counted. Two items that back each other up count when both are out at once by chance. Cables and other connectors, and breakdowns of the loads themselves, are not counted.';
   if (sourceLabels.length) {
     return `Counts outages of the supply (${sourceLabels.join(', ')}) and of ${inPlant}. ${left}`;
   }
   return `Counts outages of ${inPlant}. Utility outages are not counted: no utility or generator is drawn${impliedLabels.length ? `, so the supply to ${impliedLabels.join(', ')} is taken as always available` : ''}. ${left}`;
 }
 
+/**
+ * How often a year these items cut the supply. Two that back each other up interrupt it when the second fails during the
+ * repair of the first: rate = l1 x l2 x (r1 + r2) / 8760, with l in failures a year and r in hours
+ * (C. Singh, people.engr.tamu.edu/c-singh/coursenotes/module_4-1.pdf). Both are then out for r1 x r2 / (r1 + r2), which
+ * gives the hours a year of the two unavailabilities multiplied, within rounding. It holds for independent failures and for repairs
+ * that are short beside the time between failures; with long repairs it is on the high side.
+ * @param {Array<{ failureFrequencyPerYear: number, mttr: number } | undefined>} stats of one item or two @param {boolean} pair
+ */
+function interruptionsPerYear([first, second], pair) {
+  if (!pair) return first?.failureFrequencyPerYear || 0;
+  if (!first || !second) return 0;
+  return first.failureFrequencyPerYear * second.failureFrequencyPerYear * (first.mttr + second.mttr) / HOURS_PER_YEAR;
+}
+
 function impactRecord(failed, impacted, probability, componentStats) {
   const impactedKw = impacted.reduce((sum, point) => sum + point.kw, 0);
   const criticalKw = impacted.filter(point => point.critical).reduce((sum, point) => sum + point.kw, 0);
-  const failureFrequencyPerYear = failed.length === 1
-    ? componentStats[failed[0]]?.failureFrequencyPerYear || 0
-    : 0;
+  const failureFrequencyPerYear = interruptionsPerYear(failed.map(id => componentStats[id]), failed.length > 1);
   return {
     failed,
     impacted: impacted.map(point => point.id),
@@ -206,12 +221,9 @@ function summarizeServiceMetrics(servicePoints, n1Impacts, n2Impacts) {
   const totalKw = servicePoints.reduce((sum, point) => sum + point.kw, 0);
   const weightedBase = servicePoints.reduce((sum, point) => sum + (point.kw || 1) * point.criticality, 0);
   const perPoint = servicePoints.map(point => {
-    const unavailability = Math.min(1, allImpacts
-      .filter(impact => impact.impacted.includes(point.id))
-      .reduce((sum, impact) => sum + impact.probability, 0));
-    const frequencyPerYear = n1Impacts
-      .filter(impact => impact.impacted.includes(point.id))
-      .reduce((sum, impact) => sum + impact.failureFrequencyPerYear, 0);
+    const own = allImpacts.filter(impact => impact.impacted.includes(point.id));
+    const unavailability = Math.min(1, own.reduce((sum, impact) => sum + impact.probability, 0));
+    const frequencyPerYear = own.reduce((sum, impact) => sum + impact.failureFrequencyPerYear, 0);
     return {
       ...point,
       availability: Math.max(0, 1 - unavailability),
@@ -417,6 +429,10 @@ export function runReliability(components = [], options = {}) {
   }
   if (outageCandidates.length > MAX_N2_CANDIDATES) {
     warnings.push(`Failures of two items at once were only looked at for the first ${MAX_N2_CANDIDATES} items.`);
+  }
+  const oftenOut = [...new Set(n2Impacts.flatMap(impact => impact.failed))].filter(id => availabilityMap[id]?.q > OFTEN_OUT);
+  if (ready && oftenOut.length) {
+    warnings.push(`The number of outages a year is on the high side, because these are out for more than ${OFTEN_OUT * 100}% of the time: ${oftenOut.map(id => componentStats[id].label).join(', ')}.`);
   }
   if (ready && !sourcesDrawn) {
     warnings.push('No utility or generator is drawn on the One-Line, so utility outages are not counted.');
