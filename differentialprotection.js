@@ -1,12 +1,30 @@
-import { chartColors, onThemeChange } from './src/components/chartColors.mjs';
-import { showModal } from './src/components/modal.js';
-import { runDifferentialStudy, ZONE_TYPES } from './analysis/differentialProtection.mjs';
-import { getStudies, getStudyAssessments, captureStudyRunContext } from './dataStore.mjs';
-import { saveShownStudy } from './src/saveShownStudy.mjs';
-import { initStudyApprovalPanel } from './src/components/studyApproval.js';
-import { downloadCSV } from './reports/reporting.mjs';
+import { tidyNumber } from './analysis/answerModel.mjs';
+import { ctRatioMismatch, runDifferentialStudy, TEST_CASES } from './analysis/differentialProtection.mjs';
 import { studyLifecycleMetadataRows } from './analysis/studyExportMetadata.mjs';
+import { captureStudyRunContext, getStudies, getStudyAssessments } from './dataStore.mjs';
+import { downloadCSV } from './reports/reporting.mjs';
+import { mountChart } from './src/components/chartKit.mjs';
 import { showInputError } from './src/components/fieldMessage.js';
+import { needNumber, readNumber, reportProblems } from './src/components/numberFields.js';
+import { mountProjectPicker } from './src/components/projectPicker.js';
+import { initStudyApprovalPanel } from './src/components/studyApproval.js';
+import { linkFieldsToProject } from './src/components/valueSourceTag.js';
+import { escapeHtml } from './src/htmlUtils.mjs';
+import { readProjectValues } from './src/projectValues.js';
+import { relayCurveModel } from './src/quality/differentialChart.mjs';
+import { zoneFields, zoneOptions, zoneTypeOf } from './src/quality/differentialProject.mjs';
+import { goToField, showStudyAnswer } from './src/quality/studyAnswer.mjs';
+import { usedStudies } from './src/quality/usedStudies.mjs';
+import { saveShownStudy } from './src/saveShownStudy.mjs';
+
+/** What to enter for the two currents in each case. */
+const CASE_HINTS = {
+  load: 'The current goes in at one side and out at the other: enter the second one with a minus. The relay must not trip.',
+  outside: 'The largest fault current that passes through the zone. Enter the second one with a minus. The relay must not trip.',
+  inrush: 'The current flows on the side that is switched on, and the other side is 0. The second harmonic must hold the relay back.',
+  inside: 'The fault current that comes from each side, both without a minus. A side with no supply is 0. The relay must trip.',
+  '': 'Without a case the page only says what the relay does, not whether that is right.',
+};
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -15,450 +33,236 @@ document.addEventListener('DOMContentLoaded', () => {
   initHelpModal('help-btn', 'help-modal', 'close-help-btn');
   initNavToggle();
 
-  // Theme changes repaint the last curve with the new theme's colors.
-  let charted = null;
-  onThemeChange(() => { if (charted) renderChart(charted); });
-
-  const form = document.getElementById('diff-form');
-  const resultsDiv = document.getElementById('results');
-  const exportBtn = document.getElementById('export-btn');
-  const zoneTypeSelect = document.getElementById('zone-type');
-  const harmonicFieldset = document.getElementById('harmonic-fieldset');
-  const secondHarmRow = document.getElementById('second-harm-row');
+  const byId = id => document.getElementById(id);
+  const form = byId('diff-form');
+  const resultsDiv = byId('results');
+  const exportBtn = byId('export-btn');
+  const zoneType = byId('zone-type');
+  const testCase = byId('test-case');
+  let shown = null;
+  let chart = null;
 
   initStudyApprovalPanel('differentialProtection');
 
-  // Restore previous results
+  // --- Restore the saved result ---
   const saved = getStudies().differentialProtection;
   if (saved) {
-    restoreForm({ ...saved.inputs, systemLabel: saved.systemLabel ?? saved.inputs?.systemLabel }, saved.zoneType);
-    renderResults(saved);
+    restoreForm({ ...saved.inputs, systemLabel: saved.systemLabel ?? saved.inputs?.systemLabel, zoneType: saved.zoneType ?? saved.inputs?.zoneType });
+    renderResults(saved, { restored: true });
   }
 
-  // Show/hide harmonic inputs based on zone type
-  function updateHarmonicVisibility() {
-    const zt = zoneTypeSelect.value;
-    harmonicFieldset.hidden = (zt === '87B');
-    secondHarmRow.hidden = (zt === '87G');
-  }
-  zoneTypeSelect.addEventListener('change', updateHarmonicVisibility);
-  updateHarmonicVisibility();
+  // --- Voltages from the One-Line and fault currents from Short Circuit ---
+  const values = readProjectValues();
+  const places = zoneOptions();
+  const savedPlace = places.some(place => place.value === saved?.inputs?.zoneItem) ? saved.inputs.zoneItem : '';
+  const link = linkFieldsToProject({ fields: zoneFields(values, savedPlace, testCase.value), keep: saved ? 'all' : [] });
+  const picker = mountProjectPicker({
+    host: byId('diff-project'), id: 'diff-project-item', label: 'Protected equipment', options: places, value: savedPlace,
+    hint: 'Fills the voltages, and the currents of the case you test. CT ratios are not in the project.',
+    onPick: (place, label) => {
+      byId('system-label').value = label;
+      if (place) zoneType.value = zoneTypeOf(place);
+      link.update(zoneFields(values, place, testCase.value), { force: true });
+      followZone();
+    },
+  });
+  testCase.addEventListener('change', () => {
+    // The currents belong to the case. What somebody typed stays, and its tag offers the project's value.
+    const next = zoneFields(values, picker.value, testCase.value);
+    link.update(Object.fromEntries(['ia-amps', 'ib-amps', 'second-harm-pct'].map(id => [id, next[id]])));
+    followInputs();
+  });
 
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    const inputs = readFormInputs();
-    if (!inputs) return;
+  zoneType.addEventListener('change', followZone);
+  form.addEventListener('input', followInputs);
+  byId('use-tap').addEventListener('click', () => {
+    const tap = byId('tap-setting');
+    tap.value = String(Number(nominalTap().toFixed(3)));
+    ['input', 'change'].forEach(type => tap.dispatchEvent(new Event(type, { bubbles: true })));
+  });
+  followZone();
 
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const problems = [];
+    const inputs = readInputs(problems);
+    if (reportProblems(problems)) return;
     let result;
     let runContext;
     try {
-      runContext = captureStudyRunContext('differentialProtection', { inputs, options: inputs });
+      runContext = captureStudyRunContext('differentialProtection', { inputs, options: inputs, dependencies: usedStudies(link.records()) });
       result = runDifferentialStudy(inputs);
-    } catch (err) {
-      showInputError(err, { title: 'Study not run', form });
+      result.inputs.zoneItem = inputs.zoneItem;
+    } catch (error) {
+      showInputError(error, { title: 'Study not run', form });
       return;
     }
-
     renderResults(result);
-    exportBtn.disabled = false;
     saveShownStudy('differentialProtection', result, runContext);
   });
 
-  exportBtn.addEventListener('click', () => {
-    const saved2 = getStudies().differentialProtection;
-    if (!saved2) return;
-    exportCSV(saved2);
-  });
+  exportBtn.addEventListener('click', () => { if (shown) exportCSV(shown); });
 
   // ---------------------------------------------------------------------------
 
-  function readFormInputs() {
-    const getF = id => parseFloat(document.getElementById(id).value);
-    const getS = id => document.getElementById(id).value;
-
-    const zoneType    = getS('zone-type');
-    const ct1Ratio    = getF('ct1-ratio');
-    const ct2Ratio    = getF('ct2-ratio');
-    const ctSecondary = getF('ct-secondary');
-    const tapSetting  = getF('tap-setting');
-    const slope1Pct   = getF('slope1');
-    const slope2Pct   = getF('slope2');
-    const minPickupPu = getF('min-pickup');
-    const breakpointPu = getF('breakpoint');
-    const voltage1Kv  = getF('voltage1-kv');
-    const voltage2Kv  = getF('voltage2-kv');
-    const unrestrainedPu = getF('unrestrained-pu');
-    const iaA         = getF('ia-amps');
-    const ibA         = getF('ib-amps');
-    const secondHarmPct = getF('second-harm-pct');
-    const fifthHarmPct  = getF('fifth-harm-pct');
-    const systemLabel = document.getElementById('system-label').value.trim();
-
-    if (!ct1Ratio || ct1Ratio <= 0) {
-      showInputError('CT₁ primary ratio must be greater than zero.', { field: 'ct1-ratio' });
-      return null;
-    }
-    if (!ct2Ratio || ct2Ratio <= 0) {
-      showInputError('CT₂ primary ratio must be greater than zero.', { field: 'ct2-ratio' });
-      return null;
-    }
-    if (!tapSetting || tapSetting <= 0) {
-      showInputError('Tap setting must be greater than zero.');
-      return null;
-    }
-    if (!slope1Pct || slope1Pct <= 0 || slope1Pct >= 100) {
-      showInputError('Slope 1 must be between 0% and 100%.');
-      return null;
-    }
-    if (!slope2Pct || slope2Pct <= slope1Pct) {
-      showInputError('Slope 2 must be greater than Slope 1.');
-      return null;
-    }
-    if (!minPickupPu || minPickupPu <= 0) {
-      showInputError('Minimum pickup must be greater than zero.');
-      return null;
-    }
-    if (!breakpointPu || breakpointPu <= 0) {
-      showInputError('Breakpoint must be greater than zero.');
-      return null;
-    }
-    if (isNaN(iaA)) {
-      showInputError('Terminal 1 current IA is required.', { field: 'ia-amps' });
-      return null;
-    }
-    if (isNaN(ibA)) {
-      showInputError('Terminal 2 current IB is required.', { field: 'ib-amps' });
-      return null;
-    }
-
-    return {
-      systemLabel,
-      zoneType,
-      ct1Ratio,
-      ct2Ratio,
-      ctSecondary,
-      tapSetting,
-      // Blank voltages mean a bus/generator zone: only the ratio V1/V2 matters, so equal values are used.
-      voltage1Kv: Number.isFinite(voltage1Kv) && Number.isFinite(voltage2Kv) ? voltage1Kv : 1,
-      voltage2Kv: Number.isFinite(voltage1Kv) && Number.isFinite(voltage2Kv) ? voltage2Kv : 1,
-      unrestrainedPu: Number.isFinite(unrestrainedPu) ? unrestrainedPu : null,
-      slope1: slope1Pct / 100,
-      slope2: slope2Pct / 100,
-      minPickupPu,
-      breakpointPu,
-      iaA,
-      ibA,
-      secondHarmPct: zoneType !== '87B' ? secondHarmPct : 0,
-      fifthHarmPct:  zoneType !== '87B' ? fifthHarmPct  : 0,
-    };
+  /** Shows the inputs that this kind of zone has. */
+  function followZone() {
+    byId('voltage-rows').hidden = zoneType.value !== '87T';
+    byId('harmonic-fieldset').hidden = zoneType.value === '87B';
+    byId('second-harm-row').hidden = zoneType.value === '87G';
+    followInputs();
   }
 
-  function restoreForm(inputs, zoneType) {
-    if (!inputs) return;
-    const set = (id, val) => {
-      const el = document.getElementById(id);
-      if (el && val !== undefined && val !== null) el.value = val;
+  /** The tap that fits the CT ratios and voltages, or null while one is missing. */
+  function nominalTap() {
+    const [ct1, ct2] = [readNumber('ct1-ratio'), readNumber('ct2-ratio')];
+    const [kv1, kv2] = zoneType.value === '87T' ? [readNumber('voltage1-kv'), readNumber('voltage2-kv')] : [1, 1];
+    return [ct1, ct2, kv1, kv2].every(value => value > 0) ? ctRatioMismatch(ct1, ct2, 1, kv1, kv2).nominalTap : null;
+  }
+
+  /** The tap that fits, and the curve with the test point, as the inputs change. */
+  function followInputs() {
+    byId('test-case-hint').textContent = CASE_HINTS[testCase.value] ?? CASE_HINTS[''];
+    const tap = nominalTap();
+    const off = tap && readNumber('tap-setting') > 0 ? ctRatioMismatch(readNumber('ct1-ratio'), readNumber('ct2-ratio'), readNumber('tap-setting'), ...(zoneType.value === '87T' ? [readNumber('voltage1-kv'), readNumber('voltage2-kv')] : [1, 1])).mismatchPct : null;
+    byId('nominal-tap').textContent = tap ? `The tap that fits is ${tidyNumber(tap, 3)}.${off === null ? '' : off > 5 ? ` Yours is ${tidyNumber(off, 1)}% off, and 5% is the limit.` : ` Yours is ${tidyNumber(off, 1)}% off.`}` : 'Enter the CT ratios and voltages to see the tap that fits.';
+    byId('use-tap').hidden = !tap || Number(tap.toFixed(3)) === readNumber('tap-setting');
+
+    const problems = [];
+    const inputs = readInputs(problems);
+    let model = null;
+    try { model = problems.length ? null : relayCurveModel(runDifferentialStudy(inputs)); } catch { /* the message comes with Run */ }
+    byId('diff-chart').hidden = !model;
+    byId('diff-chart-missing').hidden = Boolean(model);
+    if (!model) return;
+    if (chart) chart.update(model); else chart = mountChart(byId('diff-chart'), model);
+  }
+
+  function readInputs(problems) {
+    const above = (id, text) => needNumber(id, problems, text, value => value > 0);
+    const kind = zoneType.value;
+    const transformer = kind === '87T';
+    const inputs = {
+      systemLabel: byId('system-label').value.trim(),
+      zoneType: kind,
+      zoneItem: picker.value,
+      testCase: testCase.value,
+      ct1Ratio: above('ct1-ratio', 'Enter the primary current of the CT, such as 600 for 600:5.'),
+      ct2Ratio: above('ct2-ratio', 'Enter the primary current of the CT, such as 1000 for 1000:5.'),
+      ctSecondary: Number(byId('ct-secondary').value),
+      tapSetting: above('tap-setting', 'Enter a tap above 0.'),
+      // On a bus or a generator both sides have the same voltage, and only the ratio counts.
+      voltage1Kv: transformer ? above('voltage1-kv', 'Enter the voltage of this side in kV.') : 1,
+      voltage2Kv: transformer ? above('voltage2-kv', 'Enter the voltage of this side in kV.') : 1,
+      slope1: needNumber('slope1', problems, 'Enter a slope between 0 and 100%.', value => value > 0 && value < 100) / 100,
+      slope2: needNumber('slope2', problems, 'Enter a slope above slope 1.', value => value > (readNumber('slope1') ?? 0)) / 100,
+      minPickupPu: above('min-pickup', 'Enter a pickup above 0 pu.'),
+      breakpointPu: above('breakpoint', 'Enter a breakpoint above 0 pu.'),
+      unrestrainedPu: byId('unrestrained-pu').value.trim() ? above('unrestrained-pu', 'Enter a pickup above 0 pu, or leave it blank.') : null,
+      iaA: needNumber('ia-amps', problems, 'Enter the current at terminal 1. 0 is allowed.'),
+      ibA: needNumber('ib-amps', problems, 'Enter the current at terminal 2. 0 is allowed.'),
+      secondHarmPct: 0,
+      fifthHarmPct: 0,
     };
+    const percent = id => needNumber(id, problems, 'Enter 0 to 100%.', value => value >= 0 && value <= 100);
+    if (transformer) inputs.secondHarmPct = percent('second-harm-pct');
+    if (kind !== '87B') inputs.fifthHarmPct = percent('fifth-harm-pct');
+    return inputs;
+  }
+
+  function restoreForm(inputs) {
+    const set = (id, value) => { if (value !== undefined && value !== null) byId(id).value = value; };
+    const percent = value => Number((value * 100).toPrecision(6));
     set('system-label', inputs.systemLabel);
-    set('zone-type', zoneType || inputs.zoneType);
+    set('zone-type', inputs.zoneType);
+    // Studies saved before the case was asked for open without one.
+    byId('test-case').value = TEST_CASES[inputs.testCase] ? inputs.testCase : '';
     set('ct1-ratio', inputs.ct1Ratio);
     set('ct2-ratio', inputs.ct2Ratio);
     set('ct-secondary', inputs.ctSecondary);
     set('tap-setting', inputs.tapSetting);
-    if (inputs.voltage1Kv !== undefined && inputs.voltage1Kv !== inputs.voltage2Kv) {
-      set('voltage1-kv', inputs.voltage1Kv);
-      set('voltage2-kv', inputs.voltage2Kv);
-    }
-    set('unrestrained-pu', inputs.unrestrainedPu);
-    set('slope1', inputs.slope1 !== undefined ? (inputs.slope1 * 100).toFixed(0) : 25);
-    set('slope2', inputs.slope2 !== undefined ? (inputs.slope2 * 100).toFixed(0) : 65);
+    // Equal voltages of 1 stand for "none entered".
+    const entered = inputs.voltage1Kv !== undefined && !(inputs.voltage1Kv === 1 && inputs.voltage2Kv === 1);
+    byId('voltage1-kv').value = entered ? inputs.voltage1Kv : '';
+    byId('voltage2-kv').value = entered ? inputs.voltage2Kv : '';
+    byId('unrestrained-pu').value = inputs.unrestrainedPu ?? '';
+    if (inputs.slope1 !== undefined) set('slope1', percent(inputs.slope1));
+    if (inputs.slope2 !== undefined) set('slope2', percent(inputs.slope2));
     set('min-pickup', inputs.minPickupPu);
     set('breakpoint', inputs.breakpointPu);
     set('ia-amps', inputs.iaA);
     set('ib-amps', inputs.ibA);
     set('second-harm-pct', inputs.secondHarmPct);
     set('fifth-harm-pct', inputs.fifthHarmPct);
-    updateHarmonicVisibility();
   }
 
-  function renderResults(r) {
-    resultsDiv.innerHTML = '';
+  /** @param {{ restored?: boolean }} [options] `restored` for the result that was saved earlier */
+  function renderResults(result, { restored = false } = {}) {
+    shown = result;
     exportBtn.disabled = false;
-
-    const warningsHtml = r.warnings.length
-      ? `<ul class="drc-findings">${r.warnings.map(w =>
-          `<li class="drc-finding drc-warn"><span class="drc-msg">${escHtml(String(w ?? ''))}</span></li>`
-        ).join('')}</ul>`
-      : '';
-
-    const tripClass = r.tripResult.trip ? 'status-fail' : 'status-pass';
-    const tripLabel = r.tripResult.trip ? '⚡ TRIP' : '✓ NO TRIP';
-    const restrainHtml = r.harmonic.restrain
-      ? `<p class="field-hint">${escHtml(String(r.harmonic.reason ?? ''))}</p>`
-      : '';
-
-    const ctMismatchHtml = !r.ctMismatch.acceptable
-      ? `<p class="drc-finding drc-warn">CT mismatch ${r.ctMismatch.mismatchPct.toFixed(1)}% — exceeds 5% limit. Nominal tap = ${r.ctMismatch.nominalTap.toFixed(4)}</p>`
-      : `<p class="field-hint">CT mismatch: ${r.ctMismatch.mismatchPct.toFixed(1)}% ✓ (within 5% limit)</p>`;
-
-    resultsDiv.innerHTML = `
-      <section class="results-section" aria-label="Differential study results">
-        <h2>Results — ${escHtml(r.systemLabel || r.zoneLabel)}</h2>
-        ${warningsHtml}
-
-        <div class="results-grid">
-          <div class="result-card ${tripClass}">
-            <span class="result-label">Trip Determination</span>
-            <span class="result-value">${tripLabel}</span>
-          </div>
-          <div class="result-card">
-            <span class="result-label">I<sub>op</sub> (operating current)</span>
-            <span class="result-value">${r.currents.iOp.toFixed(4)} pu</span>
-          </div>
-          <div class="result-card">
-            <span class="result-label">I<sub>rst</sub> (restraint current)</span>
-            <span class="result-value">${r.currents.iRst.toFixed(4)} pu</span>
-          </div>
-          <div class="result-card">
-            <span class="result-label">Threshold at I<sub>rst</sub></span>
-            <span class="result-value">${r.tripResult.threshold.toFixed(4)} pu</span>
-          </div>
-          <div class="result-card">
-            <span class="result-label">Security margin</span>
-            <span class="result-value">${r.tripResult.marginPct.toFixed(1)}%</span>
-          </div>
-          <div class="result-card">
-            <span class="result-label">Harmonic restraint</span>
-            <span class="result-value">${r.harmonic.restrain ? 'ACTIVE — trip blocked' : 'Not active'}</span>
-          </div>
-        </div>
-
-        ${restrainHtml}
-        ${ctMismatchHtml}
-
-        <h3>CT and Current Details</h3>
-        <table class="results-table">
-          <thead><tr><th>Parameter</th><th>Value</th></tr></thead>
-          <tbody>
-            <tr><td>I₁ (CT₁ secondary normalised to tap, pu)</td><td>${r.currents.i1Pu.toFixed(4)}</td></tr>
-            <tr><td>I₂ (CT₂ secondary normalised to tap, pu)</td><td>${r.currents.i2Pu.toFixed(4)}</td></tr>
-            <tr><td>Nominal tap (V₁/V₂ × CT₁/CT₂)</td><td>${r.ctMismatch.nominalTap.toFixed(4)}</td></tr>
-            <tr><td>Set tap</td><td>${escHtml(String(r.inputs.tapSetting ?? ''))}</td></tr>
-            <tr><td>CT mismatch</td><td>${r.ctMismatch.mismatchPct.toFixed(2)}%</td></tr>
-            <tr><td>2nd harmonic</td><td>${r.harmonic.secondPct.toFixed(1)}%</td></tr>
-            <tr><td>5th harmonic</td><td>${r.harmonic.fifthPct.toFixed(1)}%</td></tr>
-          </tbody>
-        </table>
-
-        <h3>Dual-Slope Characteristic</h3>
-        <p class="field-hint">
-          Operating point: I<sub>rst</sub> = ${r.currents.iRst.toFixed(4)} pu,
-          I<sub>op</sub> = ${r.currents.iOp.toFixed(4)} pu.
-          ${r.tripResult.trip
-            ? 'The operating point is <strong>above</strong> the characteristic boundary — relay trips.'
-            : 'The operating point is <strong>below</strong> the characteristic boundary — relay does not trip.'
-          }
-        </p>
-        <canvas id="diff-chart" width="600" height="340"
-                aria-label="Differential protection dual-slope characteristic curve"
-                role="img" style="max-width:100%;display:block;margin:1rem 0;"></canvas>
-      </section>
-    `;
-
-    renderChart(r);
-  }
-
-  function renderChart(r) {
-    charted = r;
-    const canvas = document.getElementById('diff-chart');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-
-    const charLine = r.curve.charLine;
-    if (!charLine || !charLine.length) return;
-
-    const maxX = charLine[charLine.length - 1].irst;
-    const maxY = charLine[charLine.length - 1].threshold * 1.2;
-
-    const pad = { top: 30, right: 20, bottom: 50, left: 60 };
-    const W = canvas.width - pad.left - pad.right;
-    const H = canvas.height - pad.top - pad.bottom;
-
-    const scaleX = v => pad.left + (v / maxX) * W;
-    const scaleY = v => pad.top + H - (v / maxY) * H;
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    const colors = chartColors(canvas);
-    const { text: textColor, grid: gridColor, axis: axisColor } = colors;
-
-    // Grid lines
-    ctx.strokeStyle = gridColor;
-    ctx.lineWidth = 0.5;
-    for (let tick = 0; tick <= 4; tick++) {
-      const y = pad.top + (tick / 4) * H;
-      ctx.beginPath();
-      ctx.moveTo(pad.left, y);
-      ctx.lineTo(pad.left + W, y);
-      ctx.stroke();
-    }
-    for (let tick = 0; tick <= 4; tick++) {
-      const x = pad.left + (tick / 4) * W;
-      ctx.beginPath();
-      ctx.moveTo(x, pad.top);
-      ctx.lineTo(x, pad.top + H);
-      ctx.stroke();
-    }
-
-    // Operate (TRIP) region fill above characteristic
-    ctx.beginPath();
-    ctx.moveTo(scaleX(charLine[0].irst), scaleY(charLine[0].threshold));
-    charLine.forEach(pt => ctx.lineTo(scaleX(pt.irst), scaleY(pt.threshold)));
-    ctx.lineTo(scaleX(maxX), scaleY(maxY));
-    ctx.lineTo(scaleX(0), scaleY(maxY));
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(239,68,68,0.08)';
-    ctx.fill();
-
-    // Characteristic boundary (dual-slope)
-    ctx.beginPath();
-    ctx.strokeStyle = colors.fail;
-    ctx.lineWidth = 2.5;
-    charLine.forEach((pt, i) => {
-      if (i === 0) ctx.moveTo(scaleX(pt.irst), scaleY(pt.threshold));
-      else ctx.lineTo(scaleX(pt.irst), scaleY(pt.threshold));
-    });
-    ctx.stroke();
-
-    // Minimum pickup horizontal line
-    const minPu = r.inputs.minPickupPu;
-    const bpPu  = r.inputs.breakpointPu;
-    ctx.beginPath();
-    ctx.strokeStyle = colors.warn;
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([5, 3]);
-    ctx.moveTo(scaleX(0), scaleY(minPu));
-    ctx.lineTo(scaleX(Math.min(bpPu, maxX)), scaleY(minPu));
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Breakpoint vertical line
-    ctx.beginPath();
-    ctx.strokeStyle = axisColor;
-    ctx.lineWidth = 1;
-    ctx.setLineDash([4, 4]);
-    const bpX = scaleX(Math.min(bpPu, maxX));
-    ctx.moveTo(bpX, pad.top);
-    ctx.lineTo(bpX, pad.top + H);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Operating point
-    const ptX = scaleX(r.currents.iRst);
-    const ptY = scaleY(r.currents.iOp);
-    const ptColor = r.tripResult.trip ? colors.fail : colors.pass;
-    ctx.beginPath();
-    ctx.arc(ptX, ptY, 7, 0, Math.PI * 2);
-    ctx.fillStyle = ptColor;
-    ctx.fill();
-    ctx.strokeStyle = colors.surface;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Operating point label
-    ctx.fillStyle = textColor;
-    ctx.font = '12px sans-serif';
-    ctx.fillText(
-      `Op. Point (${r.currents.iRst.toFixed(2)}, ${r.currents.iOp.toFixed(2)})`,
-      Math.min(ptX + 10, canvas.width - 180),
-      Math.max(ptY - 8, 20)
-    );
-
-    // Axis lines
-    ctx.strokeStyle = axisColor;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(pad.left, pad.top);
-    ctx.lineTo(pad.left, pad.top + H);
-    ctx.lineTo(pad.left + W, pad.top + H);
-    ctx.stroke();
-
-    // Axis labels
-    ctx.fillStyle = textColor;
-    ctx.font = '12px sans-serif';
-    ctx.textAlign = 'center';
-
-    // X-axis ticks
-    for (let tick = 0; tick <= 4; tick++) {
-      const val = (tick / 4) * maxX;
-      ctx.fillText(val.toFixed(1), scaleX(val), pad.top + H + 18);
-    }
-    ctx.fillText('I_rst (pu — restraint current)', pad.left + W / 2, pad.top + H + 42);
-
-    // Y-axis ticks
-    ctx.textAlign = 'right';
-    for (let tick = 0; tick <= 4; tick++) {
-      const val = (tick / 4) * maxY;
-      ctx.fillText(val.toFixed(2), pad.left - 6, scaleY(val) + 4);
-    }
-
-    ctx.save();
-    ctx.translate(14, pad.top + H / 2);
-    ctx.rotate(-Math.PI / 2);
-    ctx.textAlign = 'center';
-    ctx.fillText('I_op (pu — operating current)', 0, 0);
-    ctx.restore();
-
-    // Legend
-    const legX = pad.left + W - 160;
-    const legY = pad.top + 10;
-    ctx.textAlign = 'left';
-    ctx.fillStyle = colors.fail;
-    ctx.fillRect(legX, legY, 18, 4);
-    ctx.fillStyle = textColor;
-    ctx.fillText('Trip boundary', legX + 24, legY + 7);
-
-    ctx.fillStyle = ptColor;
-    ctx.beginPath();
-    ctx.arc(legX + 9, legY + 20, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = textColor;
-    ctx.fillText(r.tripResult.trip ? 'Op. point (TRIP)' : 'Op. point (NO TRIP)', legX + 24, legY + 24);
-  }
-
-  function exportCSV(r) {
+    const { currents, tripResult, ctMismatch, harmonic, warnings = [] } = result;
+    const text = value => escapeHtml(String(value ?? '–'));
     const rows = [
-      ['Zone type', r.zoneType],
-      ['Zone label', r.zoneLabel],
-      ['System label', r.systemLabel || ''],
-      ['CT1 ratio', r.inputs.ct1Ratio],
-      ['CT2 ratio', r.inputs.ct2Ratio],
-      ['Tap setting', r.inputs.tapSetting],
-      ['Nominal tap', r.ctMismatch.nominalTap],
-      ['CT mismatch (%)', r.ctMismatch.mismatchPct],
-      ['Slope 1 (%)', (r.inputs.slope1 * 100).toFixed(0)],
-      ['Slope 2 (%)', (r.inputs.slope2 * 100).toFixed(0)],
-      ['Min pickup (pu)', r.inputs.minPickupPu],
-      ['Breakpoint (pu)', r.inputs.breakpointPu],
-      ['IA (A primary)', r.inputs.iaA],
-      ['IB (A primary)', r.inputs.ibA],
-      ['I_op (pu)', r.currents.iOp],
-      ['I_rst (pu)', r.currents.iRst],
-      ['Threshold at I_rst (pu)', r.tripResult.threshold],
-      ['Security margin (%)', r.tripResult.marginPct],
-      ['Harmonic restraint active', r.harmonic.restrain ? 'Yes' : 'No'],
-      ['Trip determination', r.tripResult.trip ? 'TRIP' : 'NO TRIP'],
-      ...studyLifecycleMetadataRows(r, { assessment: getStudyAssessments().differentialProtection })
-        .map(([key, value]) => [`Lifecycle: ${key}`, value]),
+      ['Relay', tripResult.trip ? 'Trips' : 'Does not trip'],
+      ['Operating current I<sub>op</sub>', `${currents.iOp.toFixed(4)} pu`],
+      ['Restraint current I<sub>rst</sub>', `${currents.iRst.toFixed(4)} pu`],
+      ['The relay trips above', `${tripResult.threshold.toFixed(4)} pu`],
+      ['Distance below the curve', tripResult.trip && tripResult.marginPct < 0 ? `None. ${Math.abs(tripResult.marginPct).toFixed(1)}% above it` : `${tripResult.marginPct.toFixed(1)}%`],
+      ['Harmonic restraint', harmonic.restrain ? `Active. ${text(harmonic.reason)}` : 'Not active'],
+      ['Current of side 1, times the tap', `${currents.i1Pu.toFixed(4)} pu`],
+      ['Current of side 2', `${currents.i2Pu.toFixed(4)} pu`],
+      ['Tap that fits (V<sub>1</sub>/V<sub>2</sub> × CT<sub>1</sub>/CT<sub>2</sub>)', ctMismatch.nominalTap.toFixed(4)],
+      ['Tap that is set', text(result.inputs.tapSetting)],
+      ['Mismatch of the tap', `${ctMismatch.mismatchPct.toFixed(2)}%`],
+      ['2nd harmonic', `${harmonic.secondPct.toFixed(1)}%`],
+      ['5th harmonic', `${harmonic.fifthPct.toFixed(1)}%`],
+    ];
+    resultsDiv.innerHTML = `
+      <div id="diff-answer"></div>
+      <section class="results-section" aria-label="Differential study numbers">
+        <h2>The numbers: ${text(result.systemLabel || result.zoneLabel)}</h2>
+        ${warnings.length ? `<ul class="drc-findings">${warnings.map(warning => `<li class="drc-finding drc-warn"><span class="drc-msg">${text(warning)}</span></li>`).join('')}</ul>` : ''}
+        <table class="results-table" aria-label="Currents, curve and tap"><tbody>${rows.map(([name, value]) => `<tr><th scope="row">${name}</th><td>${value}</td></tr>`).join('')}</tbody></table>
+        <p class="field-hint">1 pu is the rated secondary current of the CTs, ${text(result.inputs.ctSecondary)} A.</p>
+      </section>`;
+    showStudyAnswer(byId('diff-answer'), 'differentialProtection', result, {
+      restored,
+      onAction: action => {
+        if (action === 'tap' || action === 'case') return goToField(action === 'tap' ? 'tap-setting' : 'test-case');
+        testCase.value = action;
+        testCase.dispatchEvent(new Event('change', { bubbles: true }));
+        return goToField('ia-amps');
+      },
+    });
+  }
+
+  function exportCSV(result) {
+    const test = TEST_CASES[result.inputs.testCase];
+    const rows = [
+      ['Zone type', result.zoneType],
+      ['Zone label', result.zoneLabel],
+      ['System label', result.systemLabel || ''],
+      ['Case tested', test?.label || 'Not chosen'],
+      ['Relay does what it should', result.correct === true ? 'Yes' : result.correct === false ? 'No' : 'Not judged'],
+      ['CT1 ratio', result.inputs.ct1Ratio],
+      ['CT2 ratio', result.inputs.ct2Ratio],
+      ['Tap setting', result.inputs.tapSetting],
+      ['Nominal tap', result.ctMismatch.nominalTap],
+      ['CT mismatch (%)', result.ctMismatch.mismatchPct],
+      ['Slope 1 (%)', Number((result.inputs.slope1 * 100).toPrecision(6))],
+      ['Slope 2 (%)', Number((result.inputs.slope2 * 100).toPrecision(6))],
+      ['Min pickup (pu)', result.inputs.minPickupPu],
+      ['Breakpoint (pu)', result.inputs.breakpointPu],
+      ['IA (A primary)', result.inputs.iaA],
+      ['IB (A primary)', result.inputs.ibA],
+      ['I_op (pu)', result.currents.iOp],
+      ['I_rst (pu)', result.currents.iRst],
+      ['Threshold at I_rst (pu)', result.tripResult.threshold],
+      ['Security margin (%)', result.tripResult.marginPct],
+      ['Harmonic restraint active', result.harmonic.restrain ? 'Yes' : 'No'],
+      ['Trip determination', result.tripResult.trip ? 'TRIP' : 'NO TRIP'],
+      ...studyLifecycleMetadataRows(result, { assessment: getStudyAssessments().differentialProtection }).map(([key, value]) => [`Lifecycle: ${key}`, value]),
     ].map(([parameter, value]) => ({ parameter, value }));
     downloadCSV(['Parameter', 'Value'], rows, 'differential-protection.csv');
-  }
-
-  function escHtml(str) {
-    return String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
   }
 });

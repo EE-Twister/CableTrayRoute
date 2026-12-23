@@ -135,32 +135,32 @@ Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 H
         <a href="battery.html">Battery / UPS Sizing</a>.</p>
       </details>
 
+      <div id="ibr-project" hidden></div>
+      <div class="field-row">
+        <label for="pv-label">Study label (optional)</label>
+        <input type="text" id="pv-label" placeholder="e.g. Roof array, building A">
+      </div>
+      <p class="field-hint">All four tabs are about the same inverter, so its kVA rating is the same on each.</p>
+
       <!-- Tab navigation -->
-      <div class="tab-bar" role="tablist" aria-label="IBR study sections">
-        <button class="tab-btn active" role="tab" aria-selected="true" aria-controls="tab-pv" id="btn-pv" data-tab="pv">PV Array</button>
-        <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-bess" id="btn-bess" data-tab="bess">BESS</button>
-        <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-fault" id="btn-fault" data-tab="fault">Fault Contribution</button>
-        <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-voltvar" id="btn-voltvar" data-tab="voltvar">Volt-VAR</button>
+      <div class="tab-bar tool-tabs" role="tablist" aria-label="IBR study sections">
+        <button class="tab-btn active" role="tab" aria-selected="true" aria-controls="tab-pv" id="btn-pv" data-tab="pv">PV Array <span class="tab-btn__state" id="btn-pv-state">Not run</span></button>
+        <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-bess" id="btn-bess" data-tab="bess">BESS <span class="tab-btn__state" id="btn-bess-state">Not run</span></button>
+        <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-fault" id="btn-fault" data-tab="fault">Fault Contribution <span class="tab-btn__state" id="btn-fault-state">Not run</span></button>
+        <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-voltvar" id="btn-voltvar" data-tab="voltvar">Volt-VAR <span class="tab-btn__state" id="btn-voltvar-state">Not run</span></button>
       </div>
 
       <!-- === PV Array Tab === -->
       <section id="tab-pv" role="tabpanel" aria-labelledby="btn-pv">
-        <form id="pv-form" novalidate>
-          <fieldset>
-            <legend><strong>Study Identification (Optional)</strong></legend>
-            <div class="field-row">
-              <label for="pv-label">Study label</label>
-              <input type="text" id="pv-label" placeholder="e.g. Roof Array — Building A">
-            </div>
-          </fieldset>
-
+        <div class="tool-columns">
+        <form id="pv-form" class="tool-columns__inputs" novalidate>
           <fieldset>
             <legend><strong>PV Array Parameters</strong></legend>
             <div class="field-row">
               <label for="pv-pstc">P<sub>STC</sub> — Array DC rating at STC (kW)
                 <button type="button" class="helpBtn" aria-label="Help — array rating">?</button>
               </label>
-              <input type="number" id="pv-pstc" min="0.1" step="1" value="100" required
+              <input type="number" id="pv-pstc" min="0.1" step="any" value="1000" required
                      aria-describedby="pv-pstc-hint">
               <p id="pv-pstc-hint" class="field-hint">
                 Nameplate DC power rating of the array at Standard Test Conditions (1000 W/m², 25 °C).
@@ -172,7 +172,7 @@ Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 H
               <label for="pv-irradiance">G — Plane-of-array irradiance (W/m²)
                 <button type="button" class="helpBtn" aria-label="Help — irradiance">?</button>
               </label>
-              <input type="number" id="pv-irradiance" min="0" max="1400" step="10" value="1000" required
+              <input type="number" id="pv-irradiance" min="0" max="1400" step="any" value="1000" required
                      aria-describedby="pv-irr-hint">
               <p id="pv-irr-hint" class="field-hint">
                 Irradiance on the module surface. STC = 1000 W/m². Typical peak = 900–1100 W/m².
@@ -184,7 +184,7 @@ Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 H
               <label for="pv-temp">T — Cell temperature (°C)
                 <button type="button" class="helpBtn" aria-label="Help — cell temperature">?</button>
               </label>
-              <input type="number" id="pv-temp" min="-40" max="90" step="1" value="25" required
+              <input type="number" id="pv-temp" min="-40" max="90" step="any" value="25" required
                      aria-describedby="pv-temp-hint">
               <p id="pv-temp-hint" class="field-hint">
                 Module cell temperature (not ambient). Estimated as T<sub>amb</sub> + (G / 800) × (NOCT − 20).
@@ -196,7 +196,7 @@ Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 H
               <label for="pv-tempcoeff">&gamma;<sub>P</sub> — Temperature coefficient (%/°C)
                 <button type="button" class="helpBtn" aria-label="Help — temperature coefficient">?</button>
               </label>
-              <input type="number" id="pv-tempcoeff" min="-1" max="0" step="0.01" value="-0.35"
+              <input type="number" id="pv-tempcoeff" min="-1" max="0" step="any" value="-0.35"
                      aria-describedby="pv-tc-hint">
               <p id="pv-tc-hint" class="field-hint">
                 Power loss per °C above STC (25 °C). Typical mono-Si: −0.35 to −0.40 %/°C.
@@ -208,7 +208,7 @@ Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 H
               <label for="pv-inveff">&eta;<sub>inv</sub> — Inverter efficiency (%)
                 <button type="button" class="helpBtn" aria-label="Help — inverter efficiency">?</button>
               </label>
-              <input type="number" id="pv-inveff" min="50" max="100" step="0.1" value="97"
+              <input type="number" id="pv-inveff" min="50" max="100" step="any" value="97"
                      aria-describedby="pv-inveff-hint">
               <p id="pv-inveff-hint" class="field-hint">
                 CEC-weighted or peak efficiency. Modern string inverters: 96–98.5 %.
@@ -220,7 +220,7 @@ Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 H
               <label for="pv-srated">S<sub>rated</sub> — Inverter AC rating (kVA)
                 <button type="button" class="helpBtn" aria-label="Help — inverter rating">?</button>
               </label>
-              <input type="number" id="pv-srated" min="0.1" step="1" value="100"
+              <input type="number" id="pv-srated" min="0.1" step="any" value="1000"
                      aria-describedby="pv-srated-hint">
               <p id="pv-srated-hint" class="field-hint">
                 Inverter apparent power limit. DC:AC ratio = P<sub>STC</sub> / S<sub>rated</sub>.
@@ -235,22 +235,26 @@ Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 H
           </div>
         </form>
 
-        <div id="pv-results" data-study-result="ibr" class="results-panel hidden" aria-live="polite">
-          <h2>PV Array Results</h2>
-          <div class="result-cards" id="pv-result-cards"></div>
+        <div id="pv-results" data-study-result="ibr" class="results-panel hidden tool-columns__answer" aria-live="polite">
+          <div id="pv-results-answer"></div>
+          <div id="pv-results-chart" hidden></div>
+          <h2>The numbers</h2>
+          <div id="pv-result-cards"></div>
+        </div>
         </div>
       </section>
 
       <!-- === BESS Tab === -->
       <section id="tab-bess" role="tabpanel" aria-labelledby="btn-bess" hidden>
-        <form id="bess-form" novalidate>
+        <div class="tool-columns">
+        <form id="bess-form" class="tool-columns__inputs" novalidate>
           <fieldset>
             <legend><strong>BESS Parameters</strong></legend>
             <div class="field-row">
               <label for="bess-kw">P<sub>rated</sub> — Rated active power (kW)
                 <button type="button" class="helpBtn" aria-label="Help — rated power">?</button>
               </label>
-              <input type="number" id="bess-kw" min="1" step="10" value="1000" required
+              <input type="number" id="bess-kw" min="1" step="any" value="1000" required
                      aria-describedby="bess-kw-hint">
               <p id="bess-kw-hint" class="field-hint">
                 Continuous rated charge/discharge power in kW.
@@ -261,7 +265,7 @@ Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 H
               <label for="bess-kva">S<sub>rated</sub> — Inverter apparent power (kVA)
                 <button type="button" class="helpBtn" aria-label="Help — kVA rating">?</button>
               </label>
-              <input type="number" id="bess-kva" min="1" step="10" value="1000" required
+              <input type="number" id="bess-kva" min="1" step="any" value="1000" required
                      aria-describedby="bess-kva-hint">
               <p id="bess-kva-hint" class="field-hint">
                 Apparent power limit of the BESS inverter. Determines reactive power capability.
@@ -272,7 +276,7 @@ Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 H
               <label for="bess-soc">SOC — State of Charge (%)
                 <button type="button" class="helpBtn" aria-label="Help — SOC">?</button>
               </label>
-              <input type="number" id="bess-soc" min="0" max="100" step="1" value="80" required
+              <input type="number" id="bess-soc" min="0" max="100" step="any" value="80" required
                      aria-describedby="bess-soc-hint">
               <p id="bess-soc-hint" class="field-hint">
                 Current battery state of charge. Dispatch is blocked when SOC ≤ SOC<sub>min</sub>
@@ -298,7 +302,7 @@ Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 H
 
             <div class="field-row">
               <label for="bess-eff">Round-trip efficiency (%)</label>
-              <input type="number" id="bess-eff" min="50" max="100" step="0.5" value="92"
+              <input type="number" id="bess-eff" min="50" max="100" step="any" value="92"
                      aria-describedby="bess-eff-hint">
               <p id="bess-eff-hint" class="field-hint">
                 AC-AC round-trip efficiency. Li-Ion: 88–96 %. Lead-acid: 75–85 %.
@@ -308,7 +312,7 @@ Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 H
 
             <div class="field-row">
               <label for="bess-vbus">V<sub>bus</sub> — Bus voltage (pu) for Volt-VAR</label>
-              <input type="number" id="bess-vbus" min="0.8" max="1.2" step="0.01" value="1.0">
+              <input type="number" id="bess-vbus" min="0.8" max="1.2" step="any" value="1.0">
             </div>
           </fieldset>
 
@@ -318,22 +322,26 @@ Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 H
           </div>
         </form>
 
-        <div id="bess-results" data-study-result="ibr" class="results-panel hidden" aria-live="polite">
-          <h2>BESS Dispatch Results</h2>
-          <div class="result-cards" id="bess-result-cards"></div>
+        <div id="bess-results" data-study-result="ibr" class="results-panel hidden tool-columns__answer" aria-live="polite">
+          <div id="bess-results-answer"></div>
+          <div id="bess-results-chart" hidden></div>
+          <h2>The numbers</h2>
+          <div id="bess-result-cards"></div>
+        </div>
         </div>
       </section>
 
       <!-- === Fault Contribution Tab === -->
       <section id="tab-fault" role="tabpanel" aria-labelledby="btn-fault" hidden>
-        <form id="fault-form" novalidate>
+        <div class="tool-columns">
+        <form id="fault-form" class="tool-columns__inputs" novalidate>
           <fieldset>
             <legend><strong>IBR Fault Contribution Parameters</strong></legend>
             <div class="field-row">
               <label for="fault-srated">S<sub>rated</sub> — Inverter apparent power (kVA)
                 <button type="button" class="helpBtn" aria-label="Help — inverter rating">?</button>
               </label>
-              <input type="number" id="fault-srated" min="1" step="100" value="1000" required
+              <input type="number" id="fault-srated" min="1" step="any" value="1000" required
                      aria-describedby="fault-srated-hint">
               <p id="fault-srated-hint" class="field-hint">
                 Total inverter apparent power at the point of common coupling.
@@ -344,7 +352,7 @@ Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 H
               <label for="fault-vll">V<sub>LL</sub> — Bus line-to-line voltage (kV)
                 <button type="button" class="helpBtn" aria-label="Help — bus voltage">?</button>
               </label>
-              <input type="number" id="fault-vll" min="0.1" step="0.1" value="34.5" required
+              <input type="number" id="fault-vll" min="0.1" step="any" value="34.5" required
                      aria-describedby="fault-vll-hint">
               <p id="fault-vll-hint" class="field-hint">
                 Line-to-line voltage at the inverter terminals. Common: 0.48 kV, 4.16 kV, 12.47 kV, 34.5 kV.
@@ -353,14 +361,14 @@ Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 H
 
             <div class="field-row">
               <label for="fault-vbus">V<sub>pre</sub> — Pre-fault bus voltage (pu)</label>
-              <input type="number" id="fault-vbus" min="0.8" max="1.1" step="0.01" value="1.0">
+              <input type="number" id="fault-vbus" min="0.8" max="1.1" step="any" value="1.0">
             </div>
 
             <div class="field-row">
               <label for="fault-limit">k<sub>limit</sub> — Current limit factor (pu)
                 <button type="button" class="helpBtn" aria-label="Help — limit factor">?</button>
               </label>
-              <input type="number" id="fault-limit" min="1.0" max="1.5" step="0.05" value="1.1"
+              <input type="number" id="fault-limit" min="1.0" max="1.5" step="any" value="1.1"
                      aria-describedby="fault-limit-hint">
               <p id="fault-limit-hint" class="field-hint">
                 Ratio of fault current to rated current. IEEE 1547-2018 §6.4 default: 1.05–1.2.
@@ -386,22 +394,25 @@ Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 H
           </div>
         </form>
 
-        <div id="fault-results" data-study-result="ibr" class="results-panel hidden" aria-live="polite">
-          <h2>Fault Contribution Results</h2>
-          <div class="result-cards" id="fault-result-cards"></div>
+        <div id="fault-results" data-study-result="ibr" class="results-panel hidden tool-columns__answer" aria-live="polite">
+          <div id="fault-results-answer"></div>
+          <h2>The numbers</h2>
+          <div id="fault-result-cards"></div>
+        </div>
         </div>
       </section>
 
       <!-- === Volt-VAR Tab === -->
       <section id="tab-voltvar" role="tabpanel" aria-labelledby="btn-voltvar" hidden>
-        <form id="voltvar-form" novalidate>
+        <div class="tool-columns">
+        <form id="voltvar-form" class="tool-columns__inputs" novalidate>
           <fieldset>
             <legend><strong>Volt-VAR Parameters</strong></legend>
             <div class="field-row">
               <label for="vv-srated">S<sub>rated</sub> — Inverter apparent power (kVA)
                 <button type="button" class="helpBtn" aria-label="Help — inverter rating">?</button>
               </label>
-              <input type="number" id="vv-srated" min="1" step="100" value="1000" required aria-describedby="vv-srated-hint">
+              <input type="number" id="vv-srated" min="1" step="any" value="1000" required aria-describedby="vv-srated-hint">
               <p id="vv-srated-hint" class="field-hint">The kVA rating on the inverter nameplate. It limits how much reactive power is left beside the active power.</p>
             </div>
 
@@ -409,7 +420,7 @@ Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 H
               <label for="vv-pout">P<sub>out</sub> — Active power output (kW)
                 <button type="button" class="helpBtn" aria-label="Help — active power">?</button>
               </label>
-              <input type="number" id="vv-pout" min="0" step="10" value="800" required aria-describedby="vv-pout-hint">
+              <input type="number" id="vv-pout" min="0" step="any" value="800" required aria-describedby="vv-pout-hint">
               <p id="vv-pout-hint" class="field-hint">The active power the inverter makes at that moment. The closer it is to the kVA rating, the less reactive power is left.</p>
             </div>
 
@@ -417,7 +428,7 @@ Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 H
               <label for="vv-vbus">V<sub>bus</sub> — Bus voltage (pu)
                 <button type="button" class="helpBtn" aria-label="Help — bus voltage">?</button>
               </label>
-              <input type="number" id="vv-vbus" min="0.85" max="1.15" step="0.01" value="1.0" required aria-describedby="vv-vbus-hint">
+              <input type="number" id="vv-vbus" min="0.85" max="1.15" step="any" value="1.0" required aria-describedby="vv-vbus-hint">
               <p id="vv-vbus-hint" class="field-hint">The voltage at the inverter’s terminals or connection point, per unit of nominal. Take it from Load Flow.</p>
             </div>
 
@@ -443,11 +454,12 @@ Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 H
           </div>
         </form>
 
-        <div id="voltvar-results" data-study-result="ibr" class="results-panel hidden" aria-live="polite">
-          <h2>Volt-VAR Results</h2>
-          <div class="result-cards" id="vv-result-cards"></div>
-          <canvas id="vv-chart" width="600" height="300" aria-label="P-Q capability diagram" role="img"
-                  style="display:none; max-width:100%; margin-top:1rem;"></canvas>
+        <div id="voltvar-results" data-study-result="ibr" class="results-panel hidden tool-columns__answer" aria-live="polite">
+          <div id="voltvar-results-answer"></div>
+          <div id="voltvar-results-chart" hidden></div>
+          <h2>The numbers</h2>
+          <div id="vv-result-cards"></div>
+        </div>
         </div>
       </section>
 

@@ -101,9 +101,9 @@
       <details id="page-help" class="page-help" open>
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The kind of zone, both CT ratios, voltages, tap, slopes and pickup from the relay setting sheet, and the currents to test.</dd></div>
-          <div><dt>What you get</dt><dd>The relay’s operating curve with your test point on it, and whether the relay would trip.</dd></div>
-          <div><dt>What it means</dt><dd>A point above the curve trips. Test an outside fault, which must stay below, as well as an inside one, which must be above.</dd></div>
+          <div><dt>What to enter</dt><dd>The kind of zone, both CT ratios, the voltages of a transformer and the relay settings. Then the case to test and its currents.</dd></div>
+          <div><dt>What you get</dt><dd>The relay’s curve with your test point on it, the tap that fits, and whether the relay does the right thing in that case.</dd></div>
+          <div><dt>What it means</dt><dd>A relay must stay quiet for load, an outside fault and inrush, and trip for an inside fault. Test all four before you use the settings.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
@@ -136,7 +136,13 @@ Slope 2 region  (I_rst ≥ I_bp):
         <a href="arcFlash.html">Arc Flash</a>.</p>
       </details>
 
-      <form id="diff-form" novalidate>
+      <div class="tool-columns">
+      <div class="tool-columns__sketch">
+        <div id="diff-chart"></div>
+        <p id="diff-chart-missing" class="field-hint" hidden>Fill in the marked values to see the relay’s curve.</p>
+      </div>
+      <form id="diff-form" class="tool-columns__inputs" novalidate>
+        <div id="diff-project" hidden></div>
 
         <!-- Zone identification -->
         <fieldset>
@@ -159,11 +165,7 @@ Slope 2 region  (I_rst ≥ I_bp):
               <option value="87B">87B — Bus Differential (no harmonic restraint)</option>
               <option value="87G">87G — Generator Differential (harmonic restraint: 5th only)</option>
             </select>
-            <p id="zone-type-hint" class="field-hint">
-              87T is the most common. 87B is used for bus protection. 87G protects generators.
-              Harmonic restraint prevents false trips during transformer inrush (2nd harmonic)
-              and over-excitation (5th harmonic).
-            </p>
+            <p id="zone-type-hint" class="field-hint">A transformer relay is held back by the 2nd and 5th harmonic, a generator relay by the 5th, a bus relay by neither.</p>
           </div>
         </fieldset>
 
@@ -173,27 +175,22 @@ Slope 2 region  (I_rst ≥ I_bp):
 
           <div class="field-row">
             <label for="ct1-ratio">
-              CT₁ primary ratio (primary turns, e.g., 600 for 600:5)
+              CT₁ primary current (A)
               <button type="button" class="helpBtn" aria-label="Help — CT1 ratio">?</button>
             </label>
-            <input type="number" id="ct1-ratio" min="1" step="1" value="600"
+            <input type="number" id="ct1-ratio" min="1" step="any" value="300"
                    required aria-describedby="ct1-ratio-hint">
-            <p id="ct1-ratio-hint" class="field-hint">
-              Primary turns of CT on terminal 1 (high-voltage side of transformer, or line 1 of bus).
-              Enter the numerator of the ratio — e.g., enter 600 for a 600:5 CT.
-            </p>
+            <p id="ct1-ratio-hint" class="field-hint">CT on side 1: the high-voltage side of a transformer, or line 1 of a bus. Enter 600 for a 600:5 CT.</p>
           </div>
 
           <div class="field-row">
             <label for="ct2-ratio">
-              CT₂ primary ratio (primary turns, e.g., 100 for 100:5)
+              CT₂ primary current (A)
               <button type="button" class="helpBtn" aria-label="Help — CT2 ratio">?</button>
             </label>
-            <input type="number" id="ct2-ratio" min="1" step="1" value="100"
+            <input type="number" id="ct2-ratio" min="1" step="any" value="1000"
                    required aria-describedby="ct2-ratio-hint">
-            <p id="ct2-ratio-hint" class="field-hint">
-              Primary turns of CT on terminal 2 (low-voltage side of transformer, or line 2 of bus).
-            </p>
+            <p id="ct2-ratio-hint" class="field-hint">CT on side 2: the low-voltage side of a transformer, or line 2 of a bus.</p>
           </div>
 
           <div class="field-row">
@@ -204,30 +201,26 @@ Slope 2 region  (I_rst ≥ I_bp):
             </select>
           </div>
 
+          <div id="voltage-rows">
           <div class="field-row">
             <label for="voltage1-kv">Terminal 1 voltage (kV)</label>
-            <input type="number" id="voltage1-kv" min="0.001" step="any" placeholder="same as terminal 2" aria-describedby="voltage-hint">
+            <input type="number" id="voltage1-kv" min="0.001" step="any" value="13.8" aria-describedby="voltage-hint">
           </div>
           <div class="field-row">
             <label for="voltage2-kv">Terminal 2 voltage (kV)</label>
-            <input type="number" id="voltage2-kv" min="0.001" step="any" placeholder="same as terminal 1" aria-describedby="voltage-hint">
-            <p id="voltage-hint" class="field-hint">
-              Winding voltages for a transformer zone (leave both blank for a bus or generator zone). They set the nominal tap:
-              (V₁ / V₂) × (CT₁ / CT₂).
-            </p>
+            <input type="number" id="voltage2-kv" min="0.001" step="any" value="4.16" aria-describedby="voltage-hint">
+            <p id="voltage-hint" class="field-hint">The two winding voltages. They set the tap that fits.</p>
+          </div>
           </div>
           <div class="field-row">
             <label for="tap-setting">
               Relay tap setting
               <button type="button" class="helpBtn" aria-label="Help — tap setting">?</button>
             </label>
-            <input type="number" id="tap-setting" min="0.01" step="0.01" value="6"
+            <input type="number" id="tap-setting" min="0.01" step="any" value="1"
                    required aria-describedby="tap-setting-hint">
-            <p id="tap-setting-hint" class="field-hint">
-              Dimensionless compensation tap applied to terminal 1 so that a healthy through-current cancels. Nominal value = (V₁ / V₂) × (CT₁ / CT₂); for a bus zone (equal voltages) this is CT₁ / CT₂ (e.g., 600 / 100 = 6). The model handles magnitudes only; delta-wye phase shift and CT connection compensation are not modelled.
-              Set to the nearest available relay setting. Mismatch &gt; 5% triggers a warning
-              per IEEE C37.91.
-            </p>
+            <p id="tap-setting-hint" class="field-hint">Multiplies the current of side 1, so that current passing through cancels out. (V₁ / V₂) × (CT₁ / CT₂) fits exactly. Use the nearest setting of the relay, within 5% (IEEE C37.91). Phase shift of a delta-wye transformer is not modelled.</p>
+            <p class="field-hint"><span id="nominal-tap" role="status"></span> <button type="button" class="btn secondary-btn" id="use-tap" hidden>Use the tap that fits</button></p>
           </div>
         </fieldset>
 
@@ -240,12 +233,9 @@ Slope 2 region  (I_rst ≥ I_bp):
               Slope 1 (S₁, %)
               <button type="button" class="helpBtn" aria-label="Help — slope 1">?</button>
             </label>
-            <input type="number" id="slope1" min="5" max="50" step="1" value="25"
+            <input type="number" id="slope1" min="5" max="50" step="any" value="25"
                    required aria-describedby="slope1-hint">
-            <p id="slope1-hint" class="field-hint">
-              Through-fault restraint slope for low currents. Typical: 25%.
-              SEL relays commonly use 25% for Slope 1.
-            </p>
+            <p id="slope1-hint" class="field-hint">Share of the restraint current that the difference must exceed at low currents. Typical: 25%.</p>
           </div>
 
           <div class="field-row">
@@ -253,11 +243,9 @@ Slope 2 region  (I_rst ≥ I_bp):
               Slope 2 (S₂, %)
               <button type="button" class="helpBtn" aria-label="Help — slope 2">?</button>
             </label>
-            <input type="number" id="slope2" min="30" max="95" step="1" value="65"
+            <input type="number" id="slope2" min="30" max="95" step="any" value="65"
                    required aria-describedby="slope2-hint">
-            <p id="slope2-hint" class="field-hint">
-              High-current restraint slope (CT saturation region). Must be &gt; Slope 1. Typical: 65%.
-            </p>
+            <p id="slope2-hint" class="field-hint">The same above the breakpoint, where CTs may saturate. Must be above slope 1. Typical: 65%.</p>
           </div>
 
           <div class="field-row">
@@ -265,22 +253,17 @@ Slope 2 region  (I_rst ≥ I_bp):
               Minimum pickup I<sub>min</sub> (pu)
               <button type="button" class="helpBtn" aria-label="Help — minimum pickup">?</button>
             </label>
-            <input type="number" id="min-pickup" min="0.05" max="1.0" step="0.01" value="0.20"
+            <input type="number" id="min-pickup" min="0.05" max="1.0" step="any" value="0.20"
                    required aria-describedby="min-pickup-hint">
-            <p id="min-pickup-hint" class="field-hint">
-              Floor of the operate region. The relay will not trip below this differential current
-              regardless of restraint. Typical: 0.20 pu. Per-unit of the CT secondary rating (1 pu = 5 A on a 5 A CT).
-            </p>
+            <p id="min-pickup-hint" class="field-hint">The relay never trips below this difference. Typical: 0.20 pu. 1 pu is 5 A on a 5 A CT.</p>
           </div>
 
           <div class="field-row">
             <label for="unrestrained-pu">
               Unrestrained (high-set) pickup I<sub>87U</sub> (pu, optional)
             </label>
-            <input type="number" id="unrestrained-pu" min="0.5" step="0.1" placeholder="none" aria-describedby="unrestrained-hint">
-            <p id="unrestrained-hint" class="field-hint">
-              Differential current above which the relay trips regardless of restraint and harmonic blocking. Typical 8–10 pu for transformers. Leave blank to omit.
-            </p>
+            <input type="number" id="unrestrained-pu" min="0.5" step="any" aria-describedby="unrestrained-hint">
+            <p id="unrestrained-hint" class="field-hint">Above this difference the relay trips whatever the restraint and the harmonics. Typical: 8 to 10 pu for a transformer. Leave blank for none.</p>
           </div>
 
           <div class="field-row">
@@ -288,31 +271,36 @@ Slope 2 region  (I_rst ≥ I_bp):
               Breakpoint I<sub>bp</sub> (pu)
               <button type="button" class="helpBtn" aria-label="Help — breakpoint">?</button>
             </label>
-            <input type="number" id="breakpoint" min="0.5" max="10.0" step="0.1" value="3.0"
+            <input type="number" id="breakpoint" min="0.5" max="10.0" step="any" value="3.0"
                    required aria-describedby="breakpoint-hint">
-            <p id="breakpoint-hint" class="field-hint">
-              Restraint current (pu) at which the slope transitions from S₁ to S₂. Typically
-              set just above full-load through current to avoid CT saturation effects during
-              external faults. Typical: 3.0 pu.
-            </p>
+            <p id="breakpoint-hint" class="field-hint">Restraint current where slope 2 starts. Typical: 3.0 pu, just above full load.</p>
           </div>
         </fieldset>
 
         <!-- Operating currents -->
         <fieldset>
-          <legend><strong>Operating Currents</strong></legend>
+          <legend><strong>Case to test</strong></legend>
+
+          <div class="field-row">
+            <label for="test-case">What do the currents stand for?</label>
+            <select id="test-case" aria-describedby="test-case-hint">
+              <option value="load" selected>Load current through the zone</option>
+              <option value="outside">Fault outside the zone</option>
+              <option value="inrush">Transformer inrush</option>
+              <option value="inside">Fault inside the zone</option>
+              <option value="">Not chosen</option>
+            </select>
+            <p id="test-case-hint" class="field-hint"></p>
+          </div>
 
           <div class="field-row">
             <label for="ia-amps">
               I<sub>A</sub> — Terminal 1 current (A primary)
               <button type="button" class="helpBtn" aria-label="Help — terminal 1 current">?</button>
             </label>
-            <input type="number" id="ia-amps" min="0" step="1" value="500"
+            <input type="number" id="ia-amps" min="0" step="any" value="209"
                    required aria-describedby="ia-hint">
-            <p id="ia-hint" class="field-hint">
-              Current flowing <em>into</em> the protected zone at terminal 1 (A, primary side).
-              Use the fault study or load flow result for the condition being evaluated.
-            </p>
+            <p id="ia-hint" class="field-hint">Primary amperes into the zone at side 1.</p>
           </div>
 
           <div class="field-row">
@@ -320,13 +308,9 @@ Slope 2 region  (I_rst ≥ I_bp):
               I<sub>B</sub> — Terminal 2 current (A primary, negative = out-flow)
               <button type="button" class="helpBtn" aria-label="Help — terminal 2 current">?</button>
             </label>
-            <input type="number" id="ib-amps" step="1" value="-490"
+            <input type="number" id="ib-amps" step="any" value="-694"
                    required aria-describedby="ib-hint">
-            <p id="ib-hint" class="field-hint">
-              Current flowing into the zone at terminal 2. For normal through-current,
-              this is negative (current exits the zone). For an in-zone fault, both
-              currents flow in and should have the same sign.
-            </p>
+            <p id="ib-hint" class="field-hint">Primary amperes into the zone at side 2. A minus means that the current leaves the zone there.</p>
           </div>
         </fieldset>
 
@@ -339,12 +323,9 @@ Slope 2 region  (I_rst ≥ I_bp):
               2nd harmonic content (% of fundamental)
               <button type="button" class="helpBtn" aria-label="Help — 2nd harmonic">?</button>
             </label>
-            <input type="number" id="second-harm-pct" min="0" max="100" step="0.1" value="0"
+            <input type="number" id="second-harm-pct" min="0" max="100" step="any" value="0"
                    aria-describedby="second-harm-hint">
-            <p id="second-harm-hint" class="field-hint">
-              Present during transformer inrush. If ≥ 15%, the 87T relay blocks tripping
-              (IEEE C37.91). Measure with a power quality analyser or estimate from inrush studies.
-            </p>
+            <p id="second-harm-hint" class="field-hint">High when a transformer is switched on. From 15% an 87T relay is held back (IEEE C37.91).</p>
           </div>
 
           <div class="field-row" id="fifth-harm-row">
@@ -352,23 +333,23 @@ Slope 2 region  (I_rst ≥ I_bp):
               5th harmonic content (% of fundamental)
               <button type="button" class="helpBtn" aria-label="Help — 5th harmonic">?</button>
             </label>
-            <input type="number" id="fifth-harm-pct" min="0" max="100" step="0.1" value="0"
+            <input type="number" id="fifth-harm-pct" min="0" max="100" step="any" value="0"
                    aria-describedby="fifth-harm-hint">
-            <p id="fifth-harm-hint" class="field-hint">
-              Present during transformer over-excitation. If ≥ 35%, the 87T/87G relay blocks
-              tripping (IEEE C37.91). Enter the 5th harmonic percentage of the operating current.
-            </p>
+            <p id="fifth-harm-hint" class="field-hint">High when a transformer or generator is over-excited. From 35% the relay is held back (IEEE C37.91).</p>
           </div>
         </fieldset>
 
         <div class="form-actions">
-          <button type="submit" class="btn btn-primary" id="run-btn">Run Differential Study</button>
+          <button type="submit" class="btn btn-primary" id="run-btn">Test the relay</button>
           <button type="button" class="btn" id="export-btn" disabled>Export CSV</button>
         </div>
 
       </form>
 
-      <div id="results" aria-live="polite" aria-label="Study results"></div>
+      <div class="tool-columns__answer">
+        <div id="results" role="region" aria-live="polite" aria-label="Study results"></div>
+      </div>
+      </div>
       <div id="study-approval-panel"></div>
 
     </main>

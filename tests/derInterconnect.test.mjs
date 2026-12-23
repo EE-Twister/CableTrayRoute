@@ -22,6 +22,7 @@ import {
   FREQUENCY_RIDE_THROUGH,
   HARMONIC_CURRENT_LIMITS_PCT,
   harmonicLimitPct,
+  sourceImpedancePu,
 } from '../analysis/derInterconnect.mjs';
 
 // ---------------------------------------------------------------------------
@@ -482,13 +483,33 @@ describe('IEEE 1547-2018 Table 2 harmonic bands', () => {
   });
 });
 
+describe('the fault level and the impedance of one source', () => {
+  const at = (sc_MVA, r_pu, x_pu) => checkPCCVoltage({ der_rated_kW: 500, sc_MVA, r_pu, x_pu });
+  it('are held against each other', () => {
+    // |0.01 + j0.05| = 0.051, which is 19.6 MVA and not the 100 MVA beside it.
+    assert.strictEqual(at(100, 0.01, 0.05).source_agrees, false);
+    assert.ok(Math.abs(at(100, 0.01, 0.05).impedance_MVA - 19.6) < 0.05);
+    const { r_pu, x_pu } = sourceImpedancePu(100, 5);
+    assert.strictEqual(at(100, r_pu, x_pu).source_agrees, true);
+    assert.strictEqual(at(100, 0, 0).source_agrees, null);
+  });
+  it('a weaker source gives a larger voltage rise', () => {
+    // 0.5 MW x 0.196 = 9.8% at 1 MVA, 0.098% at 100 MVA
+    const rise = mva => { const { r_pu, x_pu } = sourceImpedancePu(mva, 5); return at(mva, r_pu, x_pu).delta_v_pct; };
+    assert.deepStrictEqual([rise(100), rise(1)], [0.098, 9.806]);
+  });
+});
+
 describe('the page starts with values that comply', () => {
   const html = readFileSync(new URL('../derinterconnect.html', import.meta.url), 'utf8');
   const value = id => Number(html.match(new RegExp(`id="${id}"[^>]*value="([^"]+)"`))[1]);
 
   it('Category B with 2.0 s was rejected before', () => {
+    // 100 MVA with X/R 5: R = 0.01 / sqrt(26) = 0.00196 pu on 1 MVA, X = 0.00981.
+    const { r_pu, x_pu } = sourceImpedancePu(value('sc-mva'), value('source-xr'));
+    assert.deepStrictEqual([r_pu.toFixed(5), x_pu.toFixed(5)], ['0.00196', '0.00981']);
     const start = runDERInterconnectStudy({
-      pcc_voltage: { v_pcc_pu: value('pcc-v-pu'), der_rated_kW: value('der-kw'), sc_MVA: value('sc-mva'), r_pu: value('line-r'), x_pu: value('line-x') },
+      pcc_voltage: { v_pcc_pu: value('pcc-v-pu'), der_rated_kW: value('der-kw'), sc_MVA: value('sc-mva'), r_pu, x_pu },
       fault_impact: { der_rated_kVA: value('der-kva'), v_ll_kV: value('pcc-kv'), existing_fault_kA: value('existing-fault-ka'), device_interrupting_kA: value('device-int-ka'), k_limit: value('k-limit') },
       anti_islanding: { trip_time_s: value('ai-trip-time'), agreed_limit_s: value('ai-agreed-limit') },
       ride_through: { category: 'I', v_rt_lo_pu: value('v-rt-lo'), v_rt_hi_pu: value('v-rt-hi'), f_rt_lo_hz: value('f-rt-lo'), f_rt_hi_hz: value('f-rt-hi') },

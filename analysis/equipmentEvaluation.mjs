@@ -33,12 +33,9 @@ import { governingFault } from './governingFault.mjs';
 import { PROTECTIVE_TYPES, clearingFor, createCableFaultEnds } from './cableFaultEnds.mjs';
 import { interruptingDuty } from './interruptingDuty.mjs';
 import { guardSpreadsheetText } from '../utils/csv.mjs';
+import { checkNotes, EVAL_STATUS } from './equipmentChecks.mjs';
 
-export const EVAL_STATUS = {
-  PASS:       'pass',
-  FAIL:       'fail',
-  INCOMPLETE: 'incomplete',
-};
+export { CHECK_NAMES, evaluationChecks, EVAL_STATUS } from './equipmentChecks.mjs';
 
 // ---------------------------------------------------------------------------
 // Check #1 — Interrupting Rating (AIC)
@@ -267,7 +264,7 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
     const checks = { aic, withstand, ...(sccr ? { sccr } : {}) };
     results.push({
       id:           comp.id,
-      label:        comp.props?.name ?? comp.props?.tag ?? comp.id,
+      label:        tagOf(comp),
       type:         comp.type,
       subtype:      comp.props?.subtype ?? comp.subtype ?? null,
       checks,
@@ -311,7 +308,7 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
       : { aic, withstand };
     results.push({
       id:           comp.id,
-      label:        props.name ?? props.tag ?? comp.id,
+      label:        tagOf(comp),
       type:         comp.type,
       subtype:      comp.subtype ?? null,
       checks,
@@ -330,7 +327,7 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
     const sizeStr  = props.size_awg_kcmil ?? props.conductor_size;
     const mm2      = numOrNull(props.conductor_mm2) ?? conductorSizeToMm2(sizeStr);
     const thermal  = _worstCableEnd(faultEnds.drawn(comp), mm2, cableDamageConstant(props, sizeStr));
-    results.push(_cableEntry(comp.id, props.tag ?? props.name ?? comp.id, props.cable_type, thermal));
+    results.push(_cableEntry(comp.id, tagOf(comp), props.cable_type, thermal));
   }
 
   for (const cable of (cables ?? [])) {
@@ -367,7 +364,7 @@ export function buildEquipmentReport(evaluations) {
     for (const [checkName, result] of Object.entries(entry.checks)) {
       if (!result) continue;
       const rating  = _checkRatingStr(checkName, result);
-      const notes   = _checkNotes(checkName, result);
+      const notes   = checkNotes(checkName, result);
       rows.push([
         guardSpreadsheetText(entry.id),
         guardSpreadsheetText(entry.label),
@@ -382,6 +379,27 @@ export function buildEquipmentReport(evaluations) {
     }
   }
   return rows;
+}
+
+/** How one device by itself is rated, as the drawing would describe it. */
+const SINGLE_DEVICES = Object.freeze({
+  'ul489-breaker': { type: 'breaker', subtype: 'molded case' }, 'power-breaker': { type: 'breaker', subtype: 'power breaker' }, 'lv-fuse': { type: 'fuse', subtype: 'fuse' },
+  'mv-breaker': { type: 'breaker', subtype: 'medium voltage' }, other: { type: 'switchboard', subtype: '' },
+});
+
+/**
+ * The same checks for one item that is typed in and not drawn. A blank is null. A check nobody gave a rating for is left out.
+ * @param {{ tag?: string, device?: string, faultKA: number|null, xr?: number|null, ratingKA?: number|null, withstandKA?: number|null, withstandCycles?: number|null, clearingTimeS?: number|null }} item
+ * @returns {EvalEntry[]} one entry, for evaluationChecks() and the answer
+ */
+export function evaluateOneItem({ tag = '', device = 'ul489-breaker', faultKA, xr = null, ratingKA = null, withstandKA = null, withstandCycles = null, clearingTimeS = null }) {
+  const component = SINGLE_DEVICES[device] ?? SINGLE_DEVICES.other;
+  const duty = faultKA === null ? null : interruptingDuty({ threePhaseKA: faultKA, asymXR: xr }, { component, ratingKA });
+  const checks = {
+    ...(ratingKA !== null || withstandKA === null ? { aic: { ...checkInterruptingRating(ratingKA, faultKA, duty), ..._note(duty?.note) } } : {}),
+    ...(withstandKA !== null ? { withstand: checkWithstand(withstandKA, withstandCycles, faultKA, clearingTimeS) } : {}),
+  };
+  return [{ id: 'one-item', label: tag || 'This item', type: component.type, subtype: component.subtype || null, checks, status: _worstStatus(checks), faultKA, clearingTimeS }];
 }
 
 /**
@@ -413,6 +431,11 @@ export function summariseEvaluation(evaluations) {
 // ---------------------------------------------------------------------------
 // Private helpers
 // ---------------------------------------------------------------------------
+
+/** What people call it: a name or tag that somebody entered, and its id on the drawing only when there is none. */
+function tagOf(comp) {
+  return [comp.props?.name, comp.props?.tag, comp.ref, comp.tag, comp.label, comp.id].map(name => String(name ?? '').trim()).find(Boolean) ?? '';
+}
 
 function numOrNull(v) {
   if (v === null || v === undefined || v === '') return null;
@@ -506,39 +529,5 @@ function _checkRatingStr(checkName, result) {
   if (checkName === 'withstand') return result.ratingKA     != null ? String(result.ratingKA)   : '';
   if (checkName === 'sccr')      return result.sccrKA       != null ? String(result.sccrKA)     : '';
   if (checkName === 'thermal')   return result.actualMm2    != null ? `${result.actualMm2} mm²` : '';
-  return '';
-}
-
-function _checkNotes(checkName, result) {
-  return [_checkReason(checkName, result), result.note].filter(Boolean).join(' ');
-}
-
-function _checkReason(checkName, result) {
-  if (result.status === EVAL_STATUS.INCOMPLETE) {
-    if (checkName === 'aic' && result.ratingKA == null)      return 'Interrupting rating not entered.';
-    if (checkName === 'aic' && result.faultKA == null)       return 'Short-circuit study not run.';
-    if (result.voltageGap)                                   return '';
-    // The note says why: the X/R or the voltage is outside what the rating covers.
-    if (checkName === 'aic')                                 return '';
-    if (result.durationMissing)                              return 'Withstand duration (cycles) not entered.';
-    if (checkName === 'withstand' && result.ratingKA == null) return 'Withstand rating not entered.';
-    if (checkName === 'sccr' && result.sccrKA == null)       return 'SCCR not specified.';
-    if (checkName === 'thermal' && result.actualMm2 == null)  return 'Conductor size not specified.';
-    if (checkName === 'thermal' && result.faultKA == null)    return 'No short-circuit data for cable route.';
-    if ((checkName === 'withstand' || checkName === 'thermal') && result.clearingTimeS == null && result.faultKA != null) return 'No clearing time.';
-    return 'Missing data.';
-  }
-  if (result.status === EVAL_STATUS.FAIL) {
-    if (checkName === 'aic')
-      return result.xrFactor > 1
-        ? `Fault ${result.faultKA} kA counts as ${result.dutyKA} kA at this X/R and exceeds device rating ${result.ratingKA} kA.`
-        : `Fault ${result.faultKA} kA exceeds device rating ${result.ratingKA} kA.`;
-    if (checkName === 'withstand')
-      return `Fault ${result.faultKA} kA exceeds adjusted withstand ${result.adjustedRatingKA} kA.`;
-    if (checkName === 'sccr')
-      return `Fault ${result.faultKA} kA exceeds SCCR ${result.sccrKA} kA.`;
-    if (checkName === 'thermal')
-      return `Conductor ${result.actualMm2} mm² < required ${result.minMm2} mm² for I²t duty.`;
-  }
   return '';
 }

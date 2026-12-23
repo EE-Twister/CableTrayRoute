@@ -233,9 +233,9 @@ export const PAGE_HELP = Object.freeze({
     open: false
   },
   'harmonics.html': {
-    enter: 'Loads with a harmonic spectrum on the One-Line, and the maximum demand current at the point of common coupling.',
-    get: 'Voltage and current distortion for each bus and branch, with the IEEE 519 limit beside it.',
-    means: 'IEEE 519 limits apply at the point of common coupling, not at each machine. If a bus is over its limit, look at the dominant order and at its local sources first.'
+    enter: 'For one load: voltage, fault level, current and the kind of drive. For a project: give loads a harmonic spectrum on the One-Line, and enter the maximum demand current here.',
+    get: 'Voltage distortion against the IEEE 519 limit, in total and for each order, at one bus or at every bus of the drawing.',
+    means: 'IEEE 519 limits apply at the supply point, not at each machine. If a bus is over its limit, start with its strongest order.'
   },
   'capacitorbank.html': {
     enter: 'Real power, present and target power factor, voltage, and the short-circuit MVA at the bus. Tick the harmonic orders that are present.',
@@ -243,14 +243,14 @@ export const PAGE_HELP = Object.freeze({
     means: 'Danger means that resonance is within 0.5 of an order that is present: use a detuned reactor. Too large a bank gives a leading power factor at light load.'
   },
   'frequencyscan.html': {
-    enter: 'Source strength and X/R at the bus, and each capacitor bank, filter and series cable.',
-    get: 'Impedance against harmonic order from the 1st to the 50th, with the resonant peaks marked.',
-    means: 'A peak within 0.5 of an order that your drives make will raise the voltage distortion. Move it with a detuning reactor or a different bank size.'
+    enter: 'Source strength and X/R at the bus, each capacitor bank, filter and series cable, and the harmonic orders that the loads make.',
+    get: 'Impedance against harmonic order, with each resonance named and its distance from the nearest order that is present.',
+    means: 'A resonance within 0.5 of an order that your loads make raises the voltage distortion. Move it with a detuned reactor or a different bank size.'
   },
   'voltageflicker.html': {
     enter: 'Short-circuit strength at the point of common coupling, and each load step with its size and how often it repeats.',
-    get: 'Short-term flicker (Pst) for the steps together, and long-term flicker (Plt) when you enter a measured series.',
-    means: 'Up to 0.8 is comfortable, up to 1.0 is marginal, and above 1.0 people will see the light flicker. Fewer or softer starts lower it.'
+    get: 'Short-term flicker (Pst) for the steps together, long-term flicker (Plt), and each step on the flicker curve.',
+    means: 'Up to 0.8 is comfortable, up to 1.0 is marginal, and above 1.0 people will see the light flicker. Smaller or rarer steps lower it.'
   },
   'busdust.html': {
     enter: 'Load current and power factor, run length, conductor, voltage, orientation, ambient temperature, stacked runs, and the fault current with the support span if you know them.',
@@ -279,8 +279,8 @@ export const PAGE_HELP = Object.freeze({
   },
   'derinterconnect.html': {
     enter: 'Rating of the resource, strength and voltage at the connection point, existing fault duty, trip settings and harmonic currents.',
-    get: 'A result for each of the six IEEE 1547 screens, with the limit and the calculated value.',
-    means: 'One failed screen usually leads the utility to ask for a detailed study. A pass here does not replace the utility’s own review.'
+    get: 'Six checks against IEEE 1547 and ANSI C84.1, the failed ones first and then those nearest to their limit.',
+    means: 'This is a screening. One failed check usually leads the utility to ask for a detailed study, and a pass here does not replace its own review.'
   },
   'motorStart.html': {
     enter: 'The largest voltage sag and acceleration time you accept, then for each motor its size, locked-rotor current, inertia, load torque and starter.',
@@ -343,14 +343,14 @@ export const PAGE_HELP = Object.freeze({
     means: 'The device needs a DC interrupting rating above the fault current at this voltage. A rating for AC does not count.'
   },
   'differentialprotection.html': {
-    enter: 'The kind of zone, both CT ratios, voltages, tap, slopes and pickup from the relay setting sheet, and the currents to test.',
-    get: 'The relay’s operating curve with your test point on it, and whether the relay would trip.',
-    means: 'A point above the curve trips. Test an outside fault, which must stay below, as well as an inside one, which must be above.'
+    enter: 'The kind of zone, both CT ratios, the voltages of a transformer and the relay settings. Then the case to test and its currents.',
+    get: 'The relay’s curve with your test point on it, the tap that fits, and whether the relay does the right thing in that case.',
+    means: 'A relay must stay quiet for load, an outside fault and inrush, and trip for an inside fault. Test all four before you use the settings.'
   },
   'equipmentevaluation.html': {
-    enter: 'Interrupting and withstand ratings on the One-Line, and a current Short Circuit result.',
-    get: 'Rating, fault current and margin for each device, with pass, fail or incomplete.',
-    means: 'A negative margin is equipment that is not rated for its place. Incomplete means that a rating or a result is missing, so it is not a pass.'
+    enter: 'Interrupting and withstand ratings on the One-Line, and a current Short Circuit result. For one breaker, open “Check one item” and type them.',
+    get: 'How much of each rating is used, the failed ones first, and a list of what could not be checked.',
+    means: 'Above 100 percent the equipment is not rated for its place. A check that needs a value is not a pass.'
   },
   'bessHazard.html': {
     enter: 'Capacity, chemistry and arrangement of the batteries, the room, the vent, and what stands nearby with its distance.',
@@ -408,8 +408,8 @@ export const PAGE_HELP = Object.freeze({
     means: 'A single failure at the top of the list is where redundancy helps most. The figures are only as good as the failure data, so record its source.'
   },
   'emf.html': {
-    enter: 'Phase current, number of cable sets, tray width, cable diameter and the distance from the tray.',
-    get: 'The magnetic field at that distance and a curve out to 120 inches.',
+    enter: 'Phase current, number of cable sets, tray width, cable diameter, and where the field is measured. In a project, pick a tray or a cable to fill them.',
+    get: 'The magnetic field at that point against both limits, and a curve of the field against distance.',
     means: 'The ICNIRP 2010 reference levels are 200 µT for the public and 1000 µT at work. A trefoil arrangement or more distance lowers the field.'
   },
   'transientstability.html': {

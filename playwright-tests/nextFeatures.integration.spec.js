@@ -16,7 +16,6 @@ import {
   runCEEstimate,
   runCEXlsxExport,
   runEMFCalculate,
-  runEMFProfile,
   getResultText,
   getEmfRmsMicroTesla,
 } from './nextFeatures.helpers.js';
@@ -328,32 +327,26 @@ test.describe('next features integration: emf acceptance cases', () => {
     await expect(page.locator('#results .status-badge')).toHaveText(['FAIL', 'FAIL']);
   });
 
-  test('acceptance EMF-03 [emf] [AT-EMF-03]: field profile starts hidden then renders a non-empty chart/path payload', async ({ page }) => {
+  test('acceptance EMF-03 [emf] [AT-EMF-03]: a run draws the field against distance, with both limits and a marker that moves by keyboard', async ({ page }) => {
     await setupEMFPage(page);
     await fillEMFInputs(page, EMF_CANONICAL_FIXTURE.defaultGeometry);
+    await expect(page.locator('#emf-profile')).toHaveCount(0);
 
-    const chartContainer = page.locator('#profile-container');
-    await expect(chartContainer).toBeHidden();
-    await expect(chartContainer).toHaveAttribute('hidden', '');
+    await runEMFCalculate(page);
 
-    await runEMFProfile(page);
-
-    await expect(chartContainer).toBeVisible();
-    await expect(chartContainer).not.toHaveAttribute('hidden');
-    await expect(chartContainer.locator('h2')).toHaveText('Field Profile vs. Distance from Tray Edge');
-    await expect(page.locator('#emf-chart')).toBeVisible();
-
-    const profilePolyline = page.locator('#emf-chart polyline').first();
-    await expect(profilePolyline).toBeVisible();
-    const points = await profilePolyline.getAttribute('points');
-    expect(points).toBeTruthy();
-    expect(points.trim().length).toBeGreaterThan(0);
-    expect(points.trim().split(/\s+/).length).toBeGreaterThan(1);
-    const labelCount = await page.locator('#emf-chart text').count();
-    expect(labelCount).toBeGreaterThan(0);
+    const chart = page.locator('#emf-profile');
+    await expect(chart.getByRole('heading', { name: 'Field against distance' })).toBeVisible();
+    await expect(chart.locator('svg')).toContainText('Public 200 µT');
+    await expect(chart.locator('svg')).toContainText('At work 1000 µT');
+    const curve = await chart.locator('.ck-line').first().getAttribute('d');
+    expect(curve.length).toBeGreaterThan(50);
+    const reading = chart.locator('.viz-figure__marker');
+    const before = await reading.innerText();
+    await chart.getByRole('slider').press('ArrowRight');
+    await expect(reading).not.toHaveText(before);
   });
 
-  test('acceptance EMF-04 [emf] [AT-EMF-04]: invalid current shows a dialog and hides the result of the earlier current', async ({ page }) => {
+  test('acceptance EMF-04 [emf] [AT-EMF-04]: invalid current is marked at its field and hides the result of the earlier current', async ({ page }) => {
     await setupEMFPage(page);
     await fillEMFInputs(page, EMF_CANONICAL_FIXTURE.defaultGeometry);
     await runEMFCalculate(page);
@@ -362,19 +355,15 @@ test.describe('next features integration: emf acceptance cases', () => {
 
     await fillEMFInputs(page, { loadCurrent: '0' });
     await runEMFCalculate(page);
-    const inputErrorDialog = page.getByRole('dialog');
-    await expect(inputErrorDialog).toContainText('Input Error');
-    await expect(inputErrorDialog).toContainText('Load current must be greater than zero.');
-    await inputErrorDialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page.locator('.field-message')).toHaveText('Enter a load current above 0 A.');
+    await expect(page.locator('#load-current')).toHaveAttribute('aria-invalid', 'true');
     await expect(page.locator('#results')).toBeHidden();
     await expect(page.locator('.result-outdated')).toContainText('Inputs changed. Run again.');
 
     await fillEMFInputs(page, { loadCurrent: '-25' });
     await runEMFCalculate(page);
-    const negativeValueDialog = page.getByRole('dialog');
-    await expect(negativeValueDialog).toContainText('Input Error');
-    await expect(negativeValueDialog).toContainText('Load current must be greater than zero.');
-    await negativeValueDialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page.locator('.field-message')).toHaveText('Enter a load current above 0 A.');
+    await expect(page.locator('#load-current')).toHaveAttribute('aria-invalid', 'true');
     await expect(page.locator('#results')).toBeHidden();
 
     await fillEMFInputs(page, EMF_CANONICAL_FIXTURE.defaultGeometry);
