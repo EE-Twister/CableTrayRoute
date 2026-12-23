@@ -2038,12 +2038,17 @@ async function initCableSchedule() {
       return;
     }
     if (invalidRows) {
-      validationSummary.textContent = `${invalidRows} cable${invalidRows === 1 ? '' : 's'} need required fields before saving or exporting. Power cables also require EGC size and OCPD rating.`;
+      validationSummary.textContent = `${invalidRows} ${invalidRows === 1 ? 'cable still lacks' : 'cables still lack'} a required field, marked in the table: Tag, From Tag, To Tag, Conductor Size or Length, and for a power cable also EGC Size or OCPD Rating.`;
       validationSummary.classList.add('is-warning');
     } else {
       validationSummary.textContent = 'Required fields are complete.';
       validationSummary.classList.add('is-success');
     }
+  }
+
+  /** Says what was done with the schedule. The summary goes on to name what is still missing. */
+  function reportDone(done) {
+    if (validationSummary) validationSummary.textContent = `${done} ${validationSummary.textContent}`.trim();
   }
 
   function validateRow(tr, options = {}){
@@ -2217,18 +2222,17 @@ async function initCableSchedule() {
     onSave:() => {
       scheduleEdits.flush();
       validationActive = true;
-      if (!validateAllRows({ showAll: true })) {
-        showAlertModal('Schedule Fields Missing', 'Complete Tag, From Tag, To Tag, Conductor Size, and Length before saving. Power cables also need an EGC Size and OCPD Rating. Raceway assignments can be completed later for routing.');
-        markUnsaved();
-        return;
-      }
+      // A half-finished schedule is saved as well, and the summary says what is still missing.
+      validateAllRows({ showAll: true });
       markSaved();
       tableData = table.getData();
       dataStore.setCables(tableData); // persist only when user saves
       // Log first so the saved version includes the entries (else Save shows "Unsaved changes").
       flushEditLog();
       recordCableChange('Saved schedule', `${tableData.length} cable${tableData.length === 1 ? '' : 's'} saved`);
-      dataStore.saveProject(projectId);
+      const saved = dataStore.saveProject(projectId);
+      // A save that another tab stopped has a message of its own.
+      reportDone(saved ? 'Saved.' : dataStore.hasNamedProjectContext() ? '' : 'Kept in this browser.');
     }
   });
   tableInstance = table;
@@ -2297,18 +2301,6 @@ async function initCableSchedule() {
   if (table.tbody) {
     table.tbody.addEventListener('focusout', e => markRequiredFieldTouched(e.target));
     table.tbody.addEventListener('change', e => markRequiredFieldTouched(e.target));
-  }
-
-  const saveScheduleBtn = document.getElementById('save-schedule-btn');
-  if (saveScheduleBtn) {
-    saveScheduleBtn.addEventListener('click', e => {
-      validationActive = true;
-      if (!validateAllRows({ showAll: true })) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        showAlertModal('Required Fields Missing', 'Complete Tag, From/To, Conductor Size, and Length before saving. Power cables also need an EGC Size and OCPD Rating. Raceway assignments can be completed later for routing.');
-      }
-    }, { capture: true });
   }
 
   const openNewCableEditor = templateValues => {
@@ -3198,10 +3190,7 @@ async function initCableSchedule() {
   table.exportXlsx = function(){
     validationActive = true;
     const mode = getReportMode();
-    if(mode !== 'missing-data' && !validateAllRows({ showAll: true })){
-      showAlertModal('Required Fields Missing', 'Complete Tag, From/To, Conductor Size, and Length before exporting. Power cables also need an EGC Size and OCPD Rating. Assign raceways before exporting a routing-ready report.');
-      return;
-    }
+    validateAllRows({ showAll: true });
     exportCableReport(mode);
   };
 

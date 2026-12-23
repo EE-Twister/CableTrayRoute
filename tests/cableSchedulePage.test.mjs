@@ -230,3 +230,20 @@ test('Route All says how many cables can be routed and opens Optimal Route', asy
   await page.wait(5);
   assert.match(String(globalThis.window.location.href), /optimalRoute\.html$/);
 });
+
+test('Save keeps a schedule with a half-finished cable, and says what is missing', async () => {
+  // Save refused the whole list while one cable had an empty field, and a refused export showed two boxes.
+  store.setCables([cable('s-1', { cable_type: 'Control', length: '95 ft', vendor_field: 'kept' }), { id: 's-2', tag: 'S-2', cable_type: 'Control' }]);
+  page.fire('ctr:remote-applied', {});
+  const dialogs = () => page.document.body.querySelectorAll('h2').length;
+  const open = dialogs();
+  const before = entered(store.getCables());
+  page.press('save-schedule-btn');
+  await page.wait(20);
+  assert.equal(dialogs(), open, 'no box in the way');
+  assert.match(page.document.getElementById('cable-validation-summary').textContent, /^Kept in this browser\. 1 cable still lacks a required field, marked in the table: Tag, From Tag, To Tag, Conductor Size or Length/);
+  assert.deepEqual(entered(store.getCables()), before);
+  assert.equal(store.getCables()[0].vendor_field, 'kept');
+  await page.type(TABLE, page.cell(TABLE, 1, 'notes'), 'later');
+  assert.match(page.document.getElementById('cable-validation-summary').textContent, /^1 cable still lacks/, 'an edit is not saved yet');
+});
