@@ -45,6 +45,23 @@ describe('Transfer sequence study', () => {
     assert.ok((study.worstCase.BA.marginKA ?? 0) < 0);
   });
 
+  // NEC 110.9 asks for an interrupting rating at least equal to the available current. Equipment Evaluation uses the
+  // lowest rating entered (docs/equipment-evaluation.md). With the tie closed each bus here sees about 44 kA.
+  it('uses the lowest rating entered, and the rating field of a switchboard', () => {
+    const rated = changes => runTransferStudy({
+      components: doubleEnded().map(({ interrupt_rating_ka, ...comp }) => (comp.id === 'BA' ? { ...comp, ...changes } : comp)),
+      steps: [{ operations: [{ id: 'TIE', state: 'closed' }] }]
+    }).worstCase.BA;
+    const twoFields = rated({ interrupting_rating_ka: 65, props: { interrupt_rating_ka: 42 } });
+    assert.ok(twoFields.kA > 42 && twoFields.kA < 65, String(twoFields.kA));
+    assert.equal(twoFields.ratingKA, 42);
+    assert.equal(twoFields.overDuty, true);
+    const switchboard = rated({ type: 'switchboard', subtype: 'switchboard', interrupting_ka: 42 });
+    assert.equal(switchboard.ratingKA, 42);
+    assert.equal(switchboard.overDuty, true);
+    assert.equal(rated({}).overDuty, null, 'no rating entered');
+  });
+
   it('marks a bus with no closed path to a source as de-energized, with no fault current', () => {
     const study = runTransferStudy({
       components: doubleEnded(),

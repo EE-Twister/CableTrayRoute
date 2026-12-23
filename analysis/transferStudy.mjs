@@ -15,6 +15,7 @@ import { runShortCircuit } from './shortCircuit.mjs';
 import { governingFault } from './governingFault.mjs';
 import { isSwitchOpen } from './switchState.mjs';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
+import { ENCLOSURE_INTERRUPTING_FIELDS, enteredValues } from './equipmentRatings.mjs';
 
 /**
  * @typedef {{ id: string, state: 'open' | 'closed' }} SwitchOperation
@@ -35,7 +36,8 @@ import { joinSheetLinks } from './sheetLinkJoin.mjs';
 
 const SWITCH_TYPES = new Set(['breaker', 'fuse', 'recloser', 'switch', 'contactor', 'disconnect']);
 const SOURCE_TYPES = new Set(['utility_source', 'generator', 'pv_inverter', 'ups', 'solar', 'pv', 'bess', 'bess_inverter', 'ibr']);
-const RATING_FIELDS = ['interrupting_rating_ka', 'interrupt_rating_ka', 'short_circuit_rating_ka'];
+/** The fields Equipment Evaluation reads for a bus or switchboard. */
+const RATING_FIELDS = Object.freeze([...ENCLOSURE_INTERRUPTING_FIELDS, 'short_circuit_rating_ka']);
 
 /** @param {any} comp */
 const isSource = comp => SOURCE_TYPES.has(`${comp?.type || ''}`.toLowerCase()) || SOURCE_TYPES.has(`${comp?.subtype || ''}`.toLowerCase());
@@ -45,16 +47,12 @@ const isBusLike = comp => comp?.subtype === 'Bus' || comp?.type === 'bus' || com
 const tagOf = comp => String(comp?.tag || comp?.ref || comp?.label || comp?.id);
 
 /**
+ * The interrupting rating of a bus. Where several fields hold one, the lowest counts, as in Equipment Evaluation.
+ *
  * @param {any} comp
  * @returns {number | null}
  */
-function ratingOf(comp) {
-  for (const field of RATING_FIELDS) {
-    const value = Number(comp?.[field] ?? comp?.props?.[field]);
-    if (Number.isFinite(value) && value > 0) return value;
-  }
-  return null;
-}
+const ratingOf = comp => enteredValues(comp, RATING_FIELDS)[0] ?? null;
 
 /**
  * A copy of the drawing with the given switch states written where the shared rule reads them.
