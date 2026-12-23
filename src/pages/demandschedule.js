@@ -138,7 +138,7 @@ document.addEventListener('DOMContentLoaded', () => {
       options,
       inputSources: {
         loads: 'dataStore.loadList',
-        standard: options.mode === 'iec' ? 'IEC 60439-1' : 'NEC 220',
+        standard: options.mode === 'iec' ? 'IEC screening diversity' : 'NEC 220',
       },
     });
   }
@@ -224,7 +224,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const overallDf = summary.totalConnectedKw > 0
       ? (summary.totalDemandKw / summary.totalConnectedKw)
       : 1;
-    const modeLabel = mode === 'iec' ? 'IEC 60439-1' : 'NEC 220';
+    const modeLabel = mode === 'iec' ? 'IEC, screening factor' : 'NEC 220';
     const profileLabel = mode === 'iec' ? 'Consumer Count' : result.profileLabel || DEMAND_PROFILES.commercial.label;
     summaryEl.hidden = false;
     summaryEl.innerHTML = `
