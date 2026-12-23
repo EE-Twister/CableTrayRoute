@@ -250,6 +250,27 @@ describe('voltageDropBusDuct()', () => {
 });
 
 // ---------------------------------------------------------------------------
+describe('busway weight', () => {
+  // lb/ft, three phases without a neutral, from 800 to 5000 A.
+  // Siemens Sentron, section 13 (assets.new.siemens.com ... s13-busway-systems.pdf) and ABB BuyLog, section 13
+  // (electrification.us.abb.com/catalog/buylog/13_BuyLog_Busway.pdf). Neither lists aluminum at 5000 A.
+  const siemens = { Cu: [9, 10, 12, 14, 17, 22, 30, 33, 43, 56], Al: [6, 7, 8, 9, 10, 13, 15, 17, 22] };
+  const abb = { Cu: [8, 10, 12, 14, 16, 21, 26, 32, 42, 52], Al: [6, 7, 8, 9, 10, 12, 17, 19, 25] };
+  it('is not lighter than either table, and copper takes the heavier one', () => {
+    STANDARD_BUSWAY_RATINGS.forEach((rating, index) => {
+      const { Cu, Al } = BUSWAY_LIBRARY[rating].weightLbPerFt;
+      assert.strictEqual(Cu, Math.max(siemens.Cu[index], abb.Cu[index]), `${rating} A copper`);
+      if (index < siemens.Al.length) assert.ok(Al >= Math.max(siemens.Al[index], abb.Al[index]), `${rating} A aluminum`);
+      assert.ok(Al < Cu);
+    });
+  });
+  it('follows the material in the study', () => {
+    const weight = material => runBusDuctStudy({ label: 'R', systemVoltageV: 480, currentA: 4800, lengthFt: 50, material, faultCurrentKA: 65 }).selectedBusway.weightLbPerFt;
+    assert.deepStrictEqual([weight('Cu'), weight('Al')], [56, 32]); // copper used to weigh 32 as well
+  });
+});
+
+// ---------------------------------------------------------------------------
 describe('busStressForcePerFt()', () => {
   it('returns 0 for zero spacing', () => {
     assert.strictEqual(busStressForcePerFt(65, 0), 0);
