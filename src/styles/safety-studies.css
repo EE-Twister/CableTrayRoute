@@ -1,0 +1,6 @@
+/* Lighting, grounding, lightning, corrosion, hazard and cyber pages. */
+
+/* Fields beside the drawing that shows them, and under each other when there is no room for both. */
+.safety-beside { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem 1.5rem; align-items: start; }
+.safety-beside > * { min-width: 0; }
+.safety-beside > .sketch { margin: 0; }

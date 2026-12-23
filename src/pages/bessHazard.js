@@ -1,6 +1,5 @@
 import {
   runBessHazardStudy,
-  CHEMISTRY_PARAMS,
   EXPOSURE_TYPES,
   withCurrentVentArea,
 } from '../../analysis/bessHazard.mjs';
@@ -8,18 +7,42 @@ import { getStudies, getStudyAssessments, getEquipment, getSiteProjectMeta, capt
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
+import { describeStudyAnswer } from '../../analysis/studyAnswers.mjs';
+import '../../analysis/answers/equipment.mjs';
+import { countOf, nothingChecked } from '../../analysis/answerModel.mjs';
+import { SPREAD_SCREEN_MIN, separationStatus } from '../../analysis/answers/bessHazardAnswer.mjs';
+import { renderAnswer } from '../components/answerStrip.mjs';
+import { barChartHtml, statusBadgeHtml } from '../components/resultViz.mjs';
+import { clearFieldMessages, showFieldMessages } from '../components/fieldMessage.js';
+import { createInputSketch } from '../components/inputSketch.mjs';
+import { mountSiteDataStrip } from '../components/siteDataStrip.js';
+import { siteFieldsFor } from '../siteFieldMap.mjs';
+import { drawBessDistances } from '../safety/bessDistanceSketch.mjs';
+import { measured, sayMeasure } from '../safety/measureField.mjs';
+import { inUnits, measureHtml, onUnitsChange } from '../units/unitLayer.mjs';
 import { studyLifecycleMetadataRows } from '../../analysis/studyExportMetadata.mjs';
 import {
   buildBessHazardProjectInputs,
   createStudyInputSnapshot,
   withStudyProvenance,
 } from '../../analysis/projectIntegration.mjs';
+import { missingValue } from '../../analysis/valueRecord.mjs';
+import { showValueSource } from '../components/valueSourceTag.js';
 import {
   applyLinkedValue,
   attachProjectSourceBadge,
   bindProjectField,
   renderProjectInputPanel,
 } from '../components/projectInputBinding.js';
+
+const SCREEN_WORDS = { pass: 'Above the screening value', warn: 'Close to the screening value', fail: 'Screening alert', na: 'Not checked' };
+const screenBadge = status => statusBadgeHtml(status, SCREEN_WORDS[status]);
+
+/** The study names its inputs in its own words. Each message goes under the field it is about. */
+const FIELD_OF_ERROR = [
+  [/capacity/i, 'rated-kwh'], [/chemistry/i, 'chemistry'], [/cells per module/i, 'cells-per-module'], [/modules per rack/i, 'modules-per-rack'],
+  [/ambient/i, 'ambient-c'], [/room volume/i, 'volume-m3'], [/P_stat/, 'pstat-kpa'], [/P_red/, 'pred-kpa'], [/K_G/, 'kg-barms'], [/vent area/i, 'provided-vent-m2'],
+];
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -35,10 +58,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const projectOverrides = new Set();
   let projectInputModel = null;
   let exposureCount = 0;
+  let lastResult = null;
 
   calculateBtn.addEventListener('click', calculate);
   exportBtn.addEventListener('click', exportCsv);
-  addExpBtn.addEventListener('click', () => addExposureRow());
+  addExpBtn.addEventListener('click', () => {
+    addExposureRow().querySelector('.exp-label').focus();
+    drawNearby();
+  });
 
   function readProjectInputModel() {
     return buildBessHazardProjectInputs({
@@ -48,9 +75,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function applyProjectInputs(force = false) {
     projectInputModel = readProjectInputModel();
+    // The highest ambient comes from the site data strip.
     const fields = {
-      ratedKwh: 'rated-kwh', chemistry: 'chemistry', cellsPerModule: 'cells-per-module',
-      modulesPerRack: 'modules-per-rack', ambientC: 'ambient-c',
+      ratedKwh: 'rated-kwh', chemistry: 'chemistry', cellsPerModule: 'cells-per-module', modulesPerRack: 'modules-per-rack',
     };
     Object.entries(fields).forEach(([fieldName, id]) => {
       const element = document.getElementById(id);
@@ -60,29 +87,71 @@ document.addEventListener('DOMContentLoaded', () => {
         attachProjectSourceBadge(element, binding.sourceLabel);
       }
     });
+    // Battery Sizing may say only "lithium-ion", and the types burn at very different speeds. Nobody chose one, so none is shown.
+    if (projectInputModel.chemistryUnclear && !projectOverrides.has('chemistry')) {
+      const element = document.getElementById('chemistry');
+      element.value = '';
+      showValueSource(element, missingValue('', projectInputModel.chemistryUnclear, 'Battery Sizing', 'battery.html'));
+    }
+    sketch?.refresh();
+  }
+
+  /** Fields that a saved study brought back: linked where they still hold the project's value. */
+  function tagRestoredInputs() {
+    projectInputModel = readProjectInputModel();
+    Object.entries({ ratedKwh: 'rated-kwh', chemistry: 'chemistry', cellsPerModule: 'cells-per-module', modulesPerRack: 'modules-per-rack' }).forEach(([name, id]) => {
+      const element = document.getElementById(id);
+      if (projectOverrides.has(name) || String(projectInputModel.inputs[name] ?? '') === element.value) {
+        applyLinkedValue(element, projectInputModel.inputs[name], projectOverrides, name, projectInputModel.bindings[name]);
+      }
+    });
+  }
+
+  // The drawing of the distances. Its fields follow the rows of the exposure list.
+  const nearby = () => Array.from(document.querySelectorAll('.exposure-row')).map(row => ({
+    key: `distance${row.dataset.exposureId}`, name: row.querySelector('.exp-label').value.trim(), type: row.querySelector('.exp-type').value,
+  }));
+  const sketchFields = { kwh: { input: '#rated-kwh', label: 'Total rated capacity', unit: 'kWh' } };
+  let sketch = null;
+
+  function drawNearby() {
+    Object.keys(sketchFields).filter(key => key !== 'kwh').forEach(key => { delete sketchFields[key]; });
+    nearby().forEach(({ key, name }, index) => {
+      const input = document.querySelectorAll('.exposure-row')[index].querySelector('.exp-dist');
+      sketchFields[key] = measured(input, `Distance to ${name || `item ${index + 1}`}`, 'm', { min: 0 });
+    });
+    sketch?.destroy();
+    sketch = createInputSketch({
+      host: document.getElementById('bess-sketch'), title: 'The battery and what stands nearby', fields: sketchFields,
+      draw: drawBessDistances({ things: nearby, measure: value => sayMeasure(value, 'm') }),
+    });
   }
 
   projectInputModel = readProjectInputModel();
   renderProjectInputPanel({
-    container: calculateBtn.closest('section') || calculateBtn.parentElement,
+    container: document.getElementById('bess-project-inputs'),
     title: 'BESS hazard inputs linked to this project',
     bindings: projectInputModel.bindings,
     missing: projectInputModel.missing,
     onRefresh: () => applyProjectInputs(true),
   });
 
+  const site = mountSiteDataStrip({ before: document.getElementById('bess-project-inputs'), fields: siteFieldsFor('bessHazard.html') });
+
   // Restore previously saved state
   const saved = withCurrentVentArea(getStudies().bessHazard);
   if (saved && saved._inputs) {
     (saved.projectLink?.overrides || []).forEach(field => projectOverrides.add(field));
     restoreInputs(saved._inputs);
+    site.restored();
+    tagRestoredInputs();
     renderResults(saved);
     exportBtn.disabled = false;
   } else {
     applyProjectInputs(false);
-    // Default: one occupied-building exposure row
-    addExposureRow({ label: 'Occupied building', type: 'occupied_building', actualDistM: 3 });
   }
+  drawNearby();
+  onUnitsChange(drawNearby);
 
   // -------------------------------------------------------------------
   // Exposure table management
@@ -108,20 +177,27 @@ document.addEventListener('DOMContentLoaded', () => {
         <select class="exp-type" aria-label="Exposure type">${typeOptions}</select>
       </label>
       <label>Distance (m)
-        <input type="number" class="exp-dist" value="${defaults.actualDistM ?? ''}" min="0" step="0.1" aria-label="Actual distance to exposure in metres">
+        <input type="number" class="exp-dist" data-base-unit="m" value="${defaults.actualDistM ?? ''}" min="0" step="any" aria-label="Actual distance to exposure in metres">
       </label>
       <button type="button" class="btn exp-remove-btn" aria-label="Remove this exposure" title="Remove">✕</button>`;
 
-    row.querySelector('.exp-remove-btn').addEventListener('click', () => row.remove());
+    row.querySelector('.exp-remove-btn').addEventListener('click', () => {
+      row.remove();
+      drawNearby();
+      container.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    row.querySelectorAll('.exp-label,.exp-type').forEach(field => field.addEventListener('change', drawNearby));
     container.appendChild(row);
+    return row;
   }
 
   function readExposures() {
     return Array.from(document.querySelectorAll('.exposure-row')).map(row => ({
       label:       row.querySelector('.exp-label').value.trim(),
       type:        row.querySelector('.exp-type').value,
-      actualDistM: parseFloat(row.querySelector('.exp-dist').value) || 0,
-    })).filter(e => e.actualDistM > 0 || e.label);
+      // Blank is not entered. It isn't zero, which would be an alert about a building that touches the battery.
+      actualDistM: row.querySelector('.exp-dist').value.trim() === '' ? null : Number(row.querySelector('.exp-dist').value),
+    })).filter(e => e.actualDistM !== null || e.label);
   }
 
   // -------------------------------------------------------------------
@@ -145,7 +221,7 @@ document.addEventListener('DOMContentLoaded', () => {
       pstatKpa:           parseFloat(document.getElementById('pstat-kpa').value),
       predKpa:            optionalNumber('pred-kpa'),
       kgBarMs:            optionalNumber('kg-barms'),
-      providedVentAreaM2: parseFloat(document.getElementById('provided-vent-m2').value),
+      providedVentAreaM2: optionalNumber('provided-vent-m2'),
       exposures:          readExposures(),
     };
   }
@@ -176,8 +252,13 @@ document.addEventListener('DOMContentLoaded', () => {
   // Calculate
   // -------------------------------------------------------------------
 
+  function showErrors(errors) {
+    showFieldMessages(errors.map(text => [document.getElementById(FIELD_OF_ERROR.find(([words]) => words.test(text))?.[1] || 'rated-kwh'), inUnits(text, 'degC kPa m3 m2')]));
+  }
+
   function calculate() {
     applyProjectInputs(false);
+    clearFieldMessages();
     const inputs = readInputs();
     const usesBatteryStudy = Object.entries(projectInputModel?.bindings || {}).some(([fieldName, binding]) => (
       !projectOverrides.has(fieldName) && binding?.sourcePath?.startsWith('studyResults.batterySizing')
@@ -188,12 +269,22 @@ document.addEventListener('DOMContentLoaded', () => {
       ...(usesBatteryStudy ? {} : { dependencies: [] }),
     });
     const result = runBessHazardStudy(inputs);
+    if (!result.valid) {
+      const results = document.getElementById('results');
+      results.hidden = false;
+      results.innerHTML = '<div id="bess-answer"></div>';
+      renderAnswer(document.getElementById('bess-answer'), nothingChecked(`Not worked out. ${countOf(result.errors.length, 'inputs')} above ${result.errors.length === 1 ? 'needs' : 'need'} another look.`));
+      exportBtn.disabled = true;
+      showErrors(result.errors);
+    }
 
     const snapshot = createStudyInputSnapshot('bessHazard', inputs, projectInputModel.bindings, projectOverrides);
     const toStore = withStudyProvenance({ ...result, _inputs: inputs }, snapshot);
-    renderResults(toStore);
-    exportBtn.disabled = !result.valid;
-    exportBtn.removeAttribute('aria-disabled');
+    if (result.valid) {
+      renderResults(toStore);
+      exportBtn.disabled = false;
+      exportBtn.removeAttribute('aria-disabled');
+    }
     saveShownStudy('bessHazard', toStore, runContext);
   }
 
@@ -201,201 +292,80 @@ document.addEventListener('DOMContentLoaded', () => {
   // Rendering
   // -------------------------------------------------------------------
 
-  function statusBadge(status) {
-    const map = {
-      review: ['fill-warn', 'Engineering review'],
-      'screening-alert': ['fill-over', 'Screening alert'],
-      incomplete: ['fill-warn', 'Not calculated'],
-      pass: ['fill-warn', 'Engineering review'],
-      warn: ['fill-warn', 'Engineering review'],
-      fail: ['fill-over', 'Screening alert'],
-    };
-    const [cls, label] = map[status] || ['fill-warn', status];
-    return `<span class="fill-badge ${cls}">${label}</span>`;
+  /** What the next steps of the answer do on this page. */
+  function goTo(action) {
+    if (action === 'nearby') { addExposureRow(); drawNearby(); }
+    const field = { vent: '#pred-kpa', fitted: '#provided-vent-m2', nearby: '.exposure-row:last-child .exp-label' }[action];
+    const element = field && document.querySelector(field);
+    element?.scrollIntoView({ block: 'center' });
+    element?.focus({ preventScroll: true });
   }
 
   function renderResults(result) {
-    renderWarnings(result);
-
+    if (!result.valid) return;
+    lastResult = result;
     const el = document.getElementById('results');
-    if (!result.valid) {
-      el.hidden = false;
-      el.innerHTML = `<div class="error-msg" role="alert"><strong>Input errors:</strong><ul>${
-        result.errors.map(e => `<li>${escapeHtml(e)}</li>`).join('')
-      }</ul></div>`;
-      return;
-    }
-
     const { summary, separationChecks, propagation, ventArea, providedVentAreaM2, chemistryName } = result;
-    const ventProvided = providedVentAreaM2 > 0;
     const ventCalculated = Number.isFinite(ventArea.ventAreaM2);
-    const ventStatus = !ventCalculated ? 'incomplete'
-      : providedVentAreaM2 < ventArea.ventAreaM2 ? 'screening-alert' : 'review';
-    const propagationMeetsScreening = summary.meetsScreeningPropagationThreshold
-      ?? propagation.moduleToRack_min >= 30;
-    const separationStatus = check => {
-      const meets = check.meetsScreeningDistance ?? check.actualDistM >= check.minDistM;
-      return meets ? 'review' : 'screening-alert';
-    };
+    const ventStatus = !ventCalculated || !Number.isFinite(providedVentAreaM2) ? 'na' : providedVentAreaM2 < ventArea.ventAreaM2 ? 'fail' : 'pass';
+    const spreadStatus = propagation.moduleToRack_min >= SPREAD_SCREEN_MIN ? 'pass' : 'fail';
+    const metres = value => (Number.isFinite(value) ? measureHtml(value, 'm', { digits: 2 }) : 'Not entered');
 
-    const overallCls = 'fill-warn';
-    const overallLabel = 'Engineering review required';
-
-    // Separation rows
-    const sepRows = separationChecks.length
-      ? separationChecks.map(c => `
+    const sepRows = separationChecks.map(check => `
           <tr>
-            <td>${escapeHtml(c.label)}</td>
-            <td>${escapeHtml(c.type.replace('_', ' '))}</td>
-            <td>${c.actualDistM} m (${c.actualDistFt} ft)</td>
-            <td>${c.minDistM} m (${c.minDistFt} ft)</td>
-            <td>${statusBadge(separationStatus(c))}</td>
-          </tr>`).join('')
-      : `<tr><td colspan="5" style="font-style:italic">No exposures entered — separation checks skipped.</td></tr>`;
+            <th scope="row">${escapeHtml(check.label)}</th>
+            <td>${escapeHtml(EXPOSURE_TYPES.find(type => type.value === check.type)?.label || check.type)}</td>
+            <td>${screenBadge(separationStatus(check))}</td>
+            <td>${metres(check.actualDistM)}</td>
+            <td>${metres(check.minDistM)}</td>
+          </tr>`).join('') || '<tr><td colspan="5">Nothing nearby was entered, so no distance was checked.</td></tr>';
 
     el.hidden = false;
     el.innerHTML = `
-      <!-- Overall screening summary card -->
-      <section class="field-group" aria-label="BESS screening status" style="margin-bottom:1.5rem">
-        <h2>BESS Screening Status</h2>
-        <p style="font-size:1.1rem">
-          <span class="fill-badge ${overallCls}" style="font-size:1rem; padding:.4rem .9rem">${overallLabel}</span>
-        </p>
-        <p class="hint">This result is a preliminary screening only. It does not establish code compliance or approve a Hazard Mitigation Analysis.</p>
-        <table class="results-table" aria-label="BESS screening summary">
-          <tbody>
-            <tr>
-              <td>Separation screening</td>
-              <td>${statusBadge(separationChecks.some(c => separationStatus(c) === 'screening-alert') ? 'screening-alert' : 'review')}</td>
-            </tr>
-            <tr>
-              <td>Deflagration-vent screening</td>
-              <td>${statusBadge(ventStatus)}</td>
-            </tr>
-            <tr>
-              <td>Generic propagation estimate</td>
-              <td>${statusBadge(propagationMeetsScreening ? 'review' : 'screening-alert')}</td>
-            </tr>
-            <tr>
-              <td>Chemistry</td>
-              <td>${escapeHtml(chemistryName)}</td>
-            </tr>
-            <tr>
-              <td>Rated capacity</td>
-              <td>${result.ratedKwh} kWh</td>
-            </tr>
-          </tbody>
-        </table>
-        ${summary.issues.length ? `
-          <div class="warning-panel" role="alert">
-            <strong>Engineering Review Notes</strong>
-            <ul>${summary.issues.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ul>
-          </div>` : ''}
-      </section>
+      <div id="bess-answer"></div>
 
-      <!-- Separation checks -->
-      <section class="field-group" aria-label="Separation distance results" style="margin-bottom:1.5rem">
-        <h2>Advisory Separation Screening</h2>
-        <p class="hint">These generic distances are review triggers, not NFPA 855 minimum clearances. Establish the required separation from the adopted code, listing, UL 9540A report, protection features, and AHJ decisions.</p>
-        <table class="results-table" aria-label="Advisory separation distance screening table">
-          <thead>
-            <tr>
-              <th>Label</th>
-              <th>Exposure type</th>
-              <th>Actual distance</th>
-              <th>Screening reference</th>
-              <th>Status</th>
-            </tr>
-          </thead>
+      <section class="field-group" aria-labelledby="bess-distances-title">
+        <h2 id="bess-distances-title">Distances</h2>
+        <p class="hint">These distances are generic review triggers, not NFPA 855 clearances. The adopted code, the listing, the UL 9540A report, the protection features and the authority decide what is required.</p>
+        <table class="results-table" aria-label="Distances against their review distance">
+          <thead><tr><th scope="col">What stands there</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Distance</th><th scope="col">Review distance</th></tr></thead>
           <tbody>${sepRows}</tbody>
         </table>
       </section>
 
-      <!-- Propagation timing -->
-      <section class="field-group" aria-label="Thermal runaway propagation results" style="margin-bottom:1.5rem">
-        <h2>Generic Thermal Runaway Estimate</h2>
-        <p class="hint">This sensitivity model is not a UL 9540A test result and cannot predict the listed system's propagation performance.</p>
-        <table class="results-table" aria-label="Propagation timing table">
-          <tbody>
-            <tr>
-              <td>Cell → adjacent cell</td>
-              <td><strong>${propagation.cellToCell_min} min</strong></td>
-              <td></td>
-            </tr>
-            <tr>
-              <td>Cell → full module (${result.cellsPerModule} cells)</td>
-              <td><strong>${propagation.cellToModule_min} min</strong></td>
-              <td></td>
-            </tr>
-            <tr>
-              <td>Module → full rack (${result.modulesPerRack} modules)</td>
-              <td><strong>${propagation.moduleToRack_min} min</strong></td>
-              <td>${statusBadge(propagationMeetsScreening ? 'review' : 'screening-alert')} ${propagationMeetsScreening ? '≥ 30 min screening threshold' : '&lt; 30 min screening threshold'}</td>
-            </tr>
-            <tr>
-              <td>Ambient temperature</td>
-              <td>${result.ambientC}°C</td>
-              <td></td>
-            </tr>
-          </tbody>
-        </table>
-        <p class="hint" style="font-size:.8em">Use the listed system's UL 9540A report to evaluate propagation, suppression, barriers, gas release, and installation limitations.</p>
+      <section class="field-group" aria-labelledby="bess-spread-title">
+        <h2 id="bess-spread-title">How a cell failure spreads</h2>
+        ${barChartHtml([
+          { label: 'To the next cell', value: propagation.cellToCell_min },
+          { label: `Through a module of ${result.cellsPerModule} cells`, value: propagation.cellToModule_min },
+          { label: `Through a rack of ${result.modulesPerRack} modules`, value: propagation.moduleToRack_min, limit: SPREAD_SCREEN_MIN, status: spreadStatus, badgeLabel: SCREEN_WORDS[spreadStatus] },
+        ].map(row => ({ ...row, valueLabel: `${row.value} min` })), { unit: 'min', sort: 'none', ariaLabel: 'Estimated minutes until the failure has spread' })}
+        <p class="hint">The upright line marks the ${SPREAD_SCREEN_MIN} min screening time. This generic estimate for ${escapeHtml(chemistryName)} at <span data-units-text="degC">${result.ambientC} °C</span> is not a UL 9540A test result and can't predict how the listed system behaves.</p>
       </section>
 
-      <!-- Deflagration vent -->
-      <section class="field-group" aria-label="Deflagration vent sizing results" style="margin-bottom:1.5rem">
-        <h2>Preliminary Deflagration-Vent Screening</h2>
-        <p class="hint">${ventCalculated ? 'Bartknecht K<sub>G</sub> correlation, preliminary only.' : 'Not calculated. The calculation notes above list what is missing.'} Final NFPA 68 design requires project-specific gas data and engineering review.</p>
-        <table class="results-table" aria-label="Vent area sizing table">
+      <section class="field-group" aria-labelledby="bess-vent-title">
+        <h2 id="bess-vent-title">Vent area for the room</h2>
+        <p class="hint">${ventCalculated ? 'From the Bartknecht K<sub>G</sub> correlation, preliminary only.' : 'Not calculated. The notes below list what is missing.'} The final NFPA 68 design needs gas data of the project and an engineer.</p>
+        <table class="results-table" aria-label="Vent area">
           <tbody>
-            <tr>
-              <td>Screening vent area (A<sub>v</sub>)</td>
-              <td><strong>${ventCalculated ? `${ventArea.ventAreaM2} m² (${ventArea.ventAreaFt2} ft²)` : 'Not calculated'}</strong></td>
-              <td></td>
-            </tr>
-            <tr>
-              <td>Installed vent area</td>
-              <td><strong>${providedVentAreaM2} m²</strong></td>
-              <td>${statusBadge(ventStatus)}${!ventProvided ? ' No vent panels entered' : ''}</td>
-            </tr>
-            <tr>
-              <td>Deflagration index K<sub>G</sub></td>
-              <td>${ventArea.kG_barMs == null ? 'Not entered' : `${ventArea.kG_barMs} bar·m/s`}</td>
-              <td></td>
-            </tr>
-            <tr>
-              <td>Reduced pressure P<sub>red</sub></td>
-              <td>${ventArea.pRed_bar == null ? 'Not entered' : `${(ventArea.pRed_bar * 100).toFixed(1)} kPa (${ventArea.pRed_bar} bar)`}</td>
-              <td></td>
-            </tr>
-            <tr>
-              <td>Vent opening pressure P<sub>stat</sub></td>
-              <td>${(ventArea.pStat_bar * 100).toFixed(1)} kPa (${ventArea.pStat_bar} bar)</td>
-              <td></td>
-            </tr>
-            <tr>
-              <td>Room volume</td>
-              <td>${result.volumeM3} m³</td>
-              <td></td>
-            </tr>
+            <tr><th scope="row">Vent area needed (A<sub>v</sub>)</th><td><strong>${ventCalculated ? measureHtml(ventArea.ventAreaM2, 'm2', { digits: 3 }) : 'Not calculated'}</strong></td></tr>
+            <tr><th scope="row">Vent area fitted</th><td><strong>${Number.isFinite(providedVentAreaM2) ? measureHtml(providedVentAreaM2, 'm2', { digits: 2 }) : 'Not entered'}</strong> ${screenBadge(ventStatus)}</td></tr>
+            <tr><th scope="row">Deflagration index K<sub>G</sub></th><td>${ventArea.kG_barMs == null ? 'Not entered' : `${ventArea.kG_barMs} bar·m/s`}</td></tr>
+            <tr><th scope="row">Reduced pressure P<sub>red</sub></th><td>${ventArea.pRed_bar == null ? 'Not entered' : measureHtml(ventArea.pRed_bar * 100, 'kPa', { digits: 1 })}</td></tr>
+            <tr><th scope="row">Vent opening pressure P<sub>stat</sub></th><td>${measureHtml(ventArea.pStat_bar * 100, 'kPa', { digits: 1 })}</td></tr>
+            <tr><th scope="row">Room volume</th><td>${measureHtml(result.volumeM3, 'm3', { digits: 0 })}</td></tr>
           </tbody>
         </table>
-        <p class="hint" style="font-size:.8em">Vent panels must be located per NFPA 68 §7.3 (accessible, unobstructed, direct outdoor discharge). Verify panel weight, deflection, and discharge trajectory with the manufacturer.</p>
-      </section>`;
-  }
+        <p class="hint">NFPA 68 also has rules for where vent panels go: reachable, unobstructed and straight to the outside. Check the panel's mass, movement and path with its maker.</p>
+      </section>
 
-  function renderWarnings(result) {
-    const el = document.getElementById('warnings-panel');
-    const w = [];
-    if (result.propagation) w.push(...(result.propagation.warnings || []));
-    if (result.ventArea)    w.push(...(result.ventArea.warnings || []));
-    if (w.length === 0) { el.hidden = true; return; }
-    el.hidden = false;
-    el.innerHTML = `
-      <div class="warning-panel">
-        <strong>⚠ Calculation Notes</strong>
-        <ul>${w.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
-      </div>`;
+      <details class="field-group" open>
+        <summary>Notes for the engineer's review (${summary.issues.length})</summary>
+        <ul data-units-text="m m2 m3 kPa degC">${summary.issues.map(issue => `<li>${escapeHtml(issue)}</li>`).join('')}</ul>
+      </details>`;
+    const answerHost = document.getElementById('bess-answer');
+    answerHost.dataset.unitsText = 'm m2';
+    renderAnswer(answerHost, describeStudyAnswer('bessHazard', result), { onAction: goTo });
   }
 
   // -------------------------------------------------------------------
@@ -403,8 +373,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // -------------------------------------------------------------------
 
   function exportCsv() {
-    const saved = withCurrentVentArea(getStudies().bessHazard);
-    if (!saved || !saved.valid) return;
+    const saved = lastResult;
+    if (!saved?.valid) return;
 
     const { separationChecks, propagation, ventArea, providedVentAreaM2, summary, ratedKwh, chemistryName } = saved;
     const rows = [
@@ -420,7 +390,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     for (const c of separationChecks) {
       const meetsScreening = c.meetsScreeningDistance ?? c.actualDistM >= c.minDistM;
-      rows.push(['Separation', c.label, c.actualDistM, 'm', meetsScreening ? 'REVIEW' : 'SCREENING ALERT']);
+      rows.push(['Separation', c.label, c.actualDistM ?? 'Not entered', 'm', c.actualDistM == null ? 'NOT CHECKED' : meetsScreening ? 'REVIEW' : 'SCREENING ALERT']);
       rows.push(['Separation', `${c.label} — advisory screening reference`, c.minDistM, 'm', '']);
     }
 
@@ -429,7 +399,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ['Propagation', 'Cell-to-module', propagation.cellToModule_min, 'min', ''],
       ['Propagation', 'Module-to-rack', propagation.moduleToRack_min, 'min', (summary.meetsScreeningPropagationThreshold ?? propagation.moduleToRack_min >= 30) ? 'REVIEW' : 'SCREENING ALERT'],
       ['Vent', 'Screening vent area', ventArea.ventAreaM2 ?? 'Not calculated', 'm²', ''],
-      ['Vent', 'Installed vent area', providedVentAreaM2, 'm²', ventArea.ventAreaM2 == null ? 'NOT CALCULATED' : providedVentAreaM2 >= ventArea.ventAreaM2 ? 'REVIEW' : 'SCREENING ALERT'],
+      ['Vent', 'Installed vent area', providedVentAreaM2 ?? 'Not entered', 'm²', ventArea.ventAreaM2 == null || providedVentAreaM2 == null ? 'NOT CALCULATED' : providedVentAreaM2 >= ventArea.ventAreaM2 ? 'REVIEW' : 'SCREENING ALERT'],
       ['Vent', 'K_G', ventArea.kG_barMs ?? 'Not entered', 'bar·m/s', ''],
       ['Vent', 'P_red', ventArea.pRed_bar ?? 'Not entered', 'bar', ''],
       ['Vent', 'P_stat', saved.pstatKpa, 'kPa', ''],

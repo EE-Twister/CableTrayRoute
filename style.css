@@ -33,6 +33,7 @@
 @import "./src/styles/dataManager.css" layer(pages);
 @import "./src/styles/designSynthesis.css" layer(pages);
 @import "./src/styles/groundgrid.css" layer(pages);
+@import "./src/styles/safety-studies.css" layer(pages);
 @import "./src/styles/fit.css" layer(utilities);
 @import "./src/styles/state.css" layer(utilities);
 @import "./src/styles/help.css" layer(utilities);

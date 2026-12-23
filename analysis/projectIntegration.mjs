@@ -912,17 +912,24 @@ export function buildBessHazardProjectInputs(project = {}) {
     : rawChemistry.includes('lead') ? 'lead-acid'
       : rawChemistry.includes('nca') ? 'NCA'
         : rawChemistry.includes('nmc') ? 'NMC'
-          : 'LFP';
+          : /lfp|lifepo|iron phosphate/.test(rawChemistry) ? 'LFP'
+            // "lithium-ion" alone doesn't say which, and the slowest one must not be assumed.
+            : null;
+  const chemistryUnclear = rawChemistry && !chemistry
+    ? `The project only says "${rawChemistry}". Choose the type from the battery's data sheet.` : '';
   const rack = battery.rackLayoutInputs || {};
   const cellsPerModule = finite(equipment.cellsPerModule, rack.cellsPerModule, Number.NaN);
   const modulesPerRack = finite(equipment.modulesPerRack, rack.modulesPerRack, Number.NaN);
   const hasBatterySource = Object.keys(battery).length > 0 || Boolean(equipment.id);
+  // The racks that Battery Sizing drew hold what will stand in the room, which is often more than the size it chose.
+  const installedKwh = finite(battery.rackLayoutSummary?.installedKwh, 0);
   const ratedKwh = finite(
     equipment.ratedKwh || equipment.capacityKwh || equipment.energyKwh
-      || battery.selectedBankKwh || battery.selectedKwh || battery.kwhSelected,
+      || installedKwh || battery.selectedBankKwh || battery.selectedKwh || battery.kwhSelected,
     0
   );
   return {
+    chemistryUnclear,
     inputs: {
       // Null with no battery in the project, so the page keeps the typed value.
       ratedKwh: ratedKwh || null,
@@ -932,8 +939,8 @@ export function buildBessHazardProjectInputs(project = {}) {
       ambientC: normalizeProjectMeta(project.projectMeta).maxAmbientTempC,
     },
     bindings: {
-      ratedKwh: { sourcePath: ratedKwh && equipment.id ? `equipment.${equipment.id}.ratedKwh` : 'studyResults.batterySizing.selectedBankKwh', sourceLabel: equipment.id ? 'Equipment' : 'Battery Sizing' },
-      chemistry: { state: rawChemistry ? undefined : 'default', sourcePath: equipment.id ? `equipment.${equipment.id}.chemistry` : 'studyResults.batterySizing.chemistry', sourceLabel: equipment.id ? 'Equipment' : 'Battery Sizing' },
+      ratedKwh: { sourcePath: ratedKwh && equipment.id ? `equipment.${equipment.id}.ratedKwh` : `studyResults.batterySizing.${installedKwh ? 'rackLayoutSummary.installedKwh' : 'selectedBankKwh'}`, sourceLabel: equipment.id ? 'Equipment' : 'Battery Sizing', detail: !equipment.id && installedKwh ? `Installed in the racks drawn there. The size chosen is ${battery.selectedBankKwh ?? 'not saved'} kWh.` : '' },
+      chemistry: { state: chemistry ? undefined : rawChemistry ? 'missing' : 'default', detail: chemistryUnclear, sourcePath: equipment.id ? `equipment.${equipment.id}.chemistry` : 'studyResults.batterySizing.chemistry', sourceLabel: equipment.id ? 'Equipment' : 'Battery Sizing' },
       cellsPerModule: { sourcePath: 'studyResults.batterySizing.rackLayoutInputs.cellsPerModule', sourceLabel: 'Battery rack layout' },
       modulesPerRack: { sourcePath: 'studyResults.batterySizing.rackLayoutInputs.modulesPerRack', sourceLabel: 'Battery rack layout' },
       ambientC: { sourcePath: 'siteData.ambientMaxC', sourceLabel: 'Maximum ambient' },

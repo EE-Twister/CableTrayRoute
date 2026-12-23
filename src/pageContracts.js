@@ -1045,6 +1045,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     projectInputs: [siteData, equipment, projectMeta, projectInput('studyResults.batterySizing', 'study-result', false, 'Battery sizing result used to seed energy and chemistry.'), designBasis, approvals],
     outputs: [
       output('studyResults.bessHazard', 'study-result', 'Saved BESS hazard, separation, propagation, and deflagration venting result.', ['projectreport.html']),
+      output('settings.siteData', 'setting', 'Highest ambient temperature entered in the site data strip.', ['battery.html', 'autosize.html']),
       studyApprovalOutput,
       exportOnly('BESS hazard reports.', ['projectreport.html'])
     ],

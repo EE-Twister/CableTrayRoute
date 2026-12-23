@@ -60,7 +60,8 @@ export const PAGE_SITE_FIELDS = Object.freeze({
 });
 
 /** Pages whose own strip fills their fields. */
-export const STRIP_PAGES = new Set(['windload.html', 'seismicbracing.html', 'structuralcombinations.html', 'supportspan.html']);
+export const STRIP_PAGES = new Set(['windload.html', 'seismicbracing.html', 'structuralcombinations.html', 'supportspan.html',
+  'besshazard.html', 'groundgrid.html', 'cathodicprotection.html']);
 /** Pages that fill these fields themselves, or where the value needs a choice on the page first. */
 const SELF_FILLED = new Set(['generatorsizing.html', 'battery.html', 'iec60287.html', 'iec60909.html', 'lightningprotection.html', 'ductbankroute.html', 'projectreport.html']);
 

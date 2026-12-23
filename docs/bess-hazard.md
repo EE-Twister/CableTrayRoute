@@ -15,6 +15,17 @@ UL 9540A and project-specific gas test data.
 | UL 9540A | Test method used to obtain system-specific fire-propagation and gas-release data. The app does not reproduce this test. |
 | Adopted fire/building/electrical codes | Must be identified for the project and coordinated with the Authority Having Jurisdiction (AHJ). |
 
+## What the page shows
+
+The answer comes first: each alert in words, then the closest thing against its review distance, the fitted vent area
+against the area needed, and the time a whole rack takes to burn against 30 minutes. It says which checks were left out
+and why. It never reads "Passes". The drawing beside the list shows each thing at its distance with the review distance
+shaded. The page doesn't know directions, so each thing has a row of its own.
+
+With Battery Sizing in the project, the capacity is that of the racks drawn there. When the project says only
+"lithium-ion", the chemistry stays blank until you choose the type. The page follows Settings > Units. Saved values and
+the CSV file stay in the units below.
+
 ## Study inputs
 
 | Input | Unit | Notes |
@@ -29,7 +40,7 @@ UL 9540A and project-specific gas test data.
 | Reduced pressure, P_red | kPa | Highest pressure the room may see while venting, set by its strength. Optional; without it no vent area is calculated |
 | Deflagration index, K_G | bar·m/s | From the project gas test. Optional; without it no vent area is calculated |
 | Installed vent area | m² | Used for a diagnostic comparison only |
-| Exposures | m | Property line, occupied building, or ignition-source distances |
+| What stands nearby | m | Property line, occupied building, or ignition-source distances. The list starts empty. A blank distance is not checked |
 
 ## Screening calculations
 

@@ -98,7 +98,7 @@
       <details id="page-help" class="page-help" open>
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Capacity, chemistry and arrangement of the batteries, the room, the vent, and the distance to each exposure.</dd></div>
+          <div><dt>What to enter</dt><dd>Capacity, chemistry and arrangement of the batteries, the room, the vent, and what stands nearby with its distance.</dd></div>
           <div><dt>What you get</dt><dd>Distances that need review, an estimate of how a cell failure spreads and a first vent area.</dd></div>
           <div><dt>What it means</dt><dd>These are triggers for review and not code clearances. The UL 9540A test report and the adopted fire code decide.</dd></div>
         </dl>
@@ -126,15 +126,18 @@
       <!-- Input form                                                          -->
       <!-- ------------------------------------------------------------------ -->
 
+      <div id="bess-project-inputs"></div>
+
       <section aria-label="ESS system parameters" class="field-group">
         <h2>Battery Energy Storage System</h2>
 
         <div class="field-row-inline">
           <label for="rated-kwh">Total rated capacity (kWh)
-            <input type="number" id="rated-kwh" value="200" min="1" step="1" aria-label="Total rated energy capacity in kilowatt-hours">
+            <input type="number" id="rated-kwh" value="200" min="1" step="any" aria-label="Total rated energy capacity in kilowatt-hours">
           </label>
           <label for="chemistry">Battery chemistry
             <select id="chemistry" aria-label="Battery chemistry">
+              <option value="">Choose the chemistry</option>
               <option value="LFP" selected>LiFePO₄ (LFP)</option>
               <option value="NMC">NMC (NiMnCo)</option>
               <option value="NCA">NCA (NiCoAl)</option>
@@ -152,7 +155,7 @@
             <input type="number" id="modules-per-rack" value="8" min="1" step="1" aria-label="Number of modules per rack">
           </label>
           <label for="ambient-c">Ambient temperature (°C)
-            <input type="number" id="ambient-c" value="25" min="-20" max="60" step="1" aria-label="Ambient temperature in Celsius">
+            <input type="number" id="ambient-c" data-base-unit="degC" value="25" min="-20" max="60" step="any" aria-label="Ambient temperature in Celsius">
           </label>
         </div>
       </section>
@@ -162,45 +165,43 @@
 
         <div class="field-row-inline">
           <label for="volume-m3">Room volume (m³)
-            <input type="number" id="volume-m3" value="50" min="1" step="1" aria-label="Room volume in cubic metres">
+            <input type="number" id="volume-m3" data-base-unit="m3" value="50" min="1" step="any" aria-label="Room volume in cubic metres">
           </label>
           <label for="pstat-kpa">Vent opening pressure P<sub>stat</sub> (kPa)
-            <input type="number" id="pstat-kpa" value="5" min="0.5" max="100" step="0.5" aria-label="Vent panel opening pressure in kilopascals">
+            <input type="number" id="pstat-kpa" data-base-unit="kPa" value="5" min="0.5" max="100" step="any" aria-label="Vent panel opening pressure in kilopascals">
           </label>
           <label for="pred-kpa">Reduced pressure P<sub>red</sub> (kPa)
-            <input type="number" id="pred-kpa" min="0" step="any" aria-label="Reduced pressure the room can withstand in kilopascals" aria-describedby="vent-inputs-hint">
+            <input type="number" id="pred-kpa" data-base-unit="kPa" min="0" step="any" aria-label="Reduced pressure the room can withstand in kilopascals" aria-describedby="vent-inputs-hint">
           </label>
           <label for="kg-barms">Deflagration index K<sub>G</sub> (bar·m/s)
             <input type="number" id="kg-barms" min="0" step="any" aria-label="Deflagration index from project gas test data in bar metres per second" aria-describedby="vent-inputs-hint">
           </label>
           <label for="provided-vent-m2">Installed vent area (m²)
-            <input type="number" id="provided-vent-m2" value="0" min="0" step="0.1" aria-label="Installed deflagration vent area in square metres (0 if none)">
+            <input type="number" id="provided-vent-m2" data-base-unit="m2" value="0" min="0" step="any" aria-label="Installed deflagration vent area in square metres (0 if none)">
           </label>
         </div>
         <p class="hint" id="vent-inputs-hint">P<sub>red</sub> is the highest pressure the room may see while venting, set by its structural strength. Take K<sub>G</sub> from the gas test for the listed battery system. Leave them blank if unknown: the vent area is then not calculated.</p>
         <p class="hint">Enter the total area of explosion-relief vent panels installed in the room. Enter 0 if the room has no dedicated deflagration venting.</p>
       </section>
 
-      <section aria-label="Exposure objects" class="field-group">
-        <h2>Exposure Objects</h2>
-        <p class="hint">Add nearby structures or hazard sources to compare against advisory review distances. Leave blank to skip this screening.</p>
-
-        <div id="exposures-container">
-          <!-- Exposure rows are added dynamically by bessHazard.js -->
+      <section aria-labelledby="bess-nearby-title" class="field-group">
+        <h2 id="bess-nearby-title">What stands nearby</h2>
+        <p class="hint">Add each building, property line and ignition source with its distance to the battery. With none, the distances are not checked.</p>
+        <div class="safety-beside">
+          <div>
+            <div id="exposures-container">
+              <!-- Rows are added by src/pages/bessHazard.js -->
+            </div>
+            <button type="button" id="add-exposure-btn" class="btn">+ Add what stands nearby</button>
+          </div>
+          <div id="bess-sketch" data-units-skip></div>
         </div>
-
-        <button type="button" id="add-exposure-btn" class="btn">+ Add Exposure</button>
       </section>
 
-      <div class="action-row" style="margin:1.5rem 0; display:flex; gap:.75rem; flex-wrap:wrap">
-        <button type="button" id="calculate-btn" class="btn btn--primary primary-btn">Run Hazard Screening</button>
+      <div class="main-actions">
+        <button type="button" id="calculate-btn" class="btn primary-btn">Run Hazard Screening</button>
         <button type="button" id="export-btn" class="btn" disabled aria-disabled="true">Export CSV</button>
       </div>
-
-      <!-- ------------------------------------------------------------------ -->
-      <!-- Warnings panel                                                      -->
-      <!-- ------------------------------------------------------------------ -->
-      <div id="warnings-panel" hidden aria-live="polite"></div>
 
       <!-- ------------------------------------------------------------------ -->
       <!-- Results                                                             -->
@@ -229,14 +230,14 @@
         <li><strong>P<sub>red</sub>:</strong> Reduced pressure the room can withstand, from the structural engineer. A weaker room needs a larger vent.</li>
         <li><strong>K<sub>G</sub>:</strong> Deflagration index from the project gas test data. There is no built-in value, because it depends on the tested battery.</li>
         <li><strong>Installed vent area:</strong> Total area of explosion-relief panels. Set to 0 if none are provided.</li>
-        <li><strong>Exposures:</strong> Add property lines, occupied buildings, or ignition sources for comparison with advisory review distances.</li>
+        <li><strong>What stands nearby:</strong> Add property lines, occupied buildings, or ignition sources for comparison with advisory review distances.</li>
       </ul>
       <h3>Results</h3>
       <ul>
         <li><strong>Separation screening:</strong> Flags distances below a generic advisory reference. It is not a code-compliance check.</li>
         <li><strong>Propagation estimate:</strong> Shows generic sensitivity timing, not UL 9540A test performance.</li>
         <li><strong>Deflagration-vent screening:</strong> Compares installed area with a correlation result when P<sub>red</sub> and K<sub>G</sub> are entered, and otherwise lists what is missing. Final NFPA 68 design needs project data.</li>
-        <li><strong>Status:</strong> Always requires engineering review. Screening alerts identify inputs that need prompt investigation, not code pass/fail decisions.</li>
+        <li><strong>Answer:</strong> Names each alert in words. It never says the installation passes, because an engineer always has to review it.</li>
       </ul>
       <button id="close-help-btn" class="btn">Close</button>
     </div>

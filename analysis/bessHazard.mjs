@@ -119,6 +119,9 @@ export function separationDistance(exposureType, ratedKwh) {
 export function checkSeparations(ratedKwh, exposures = []) {
   return exposures.map(exp => {
     const { minDistM, minDistFt } = separationDistance(exp.type, ratedKwh);
+    if (!Number.isFinite(exp.actualDistM)) {
+      return { label: exp.label || exp.type, type: exp.type, actualDistM: null, actualDistFt: null, minDistM, minDistFt, margin: null, pass: null, meetsScreeningDistance: null, status: 'not-checked' };
+    }
     const meetsScreeningDistance = exp.actualDistM >= minDistM;
     const margin = +(exp.actualDistM - minDistM).toFixed(2);
     return {
@@ -355,7 +358,9 @@ export function hmaSummary({ separationChecks, propagation, ventArea, providedVe
 
   // Separation failures
   for (const check of separationChecks) {
-    if (!check.meetsScreeningDistance) {
+    if (check.actualDistM === null) {
+      issues.push(`Separation to ${check.label}: no distance is entered, so it was not checked.`);
+    } else if (!check.meetsScreeningDistance) {
       meetsScreeningSeparation = false;
       issues.push(`Separation to ${check.label}: ${check.actualDistM} m is below the ${check.minDistM} m advisory screening distance; establish the project-specific requirement with the AHJ.`);
     } else if (check.margin < 0.3) {
@@ -419,8 +424,8 @@ export function hmaSummary({ separationChecks, propagation, ventArea, providedVe
  *   pstatKpa:           number,   — vent opening pressure (kPa)
  *   predKpa:            number,   — reduced pressure the room can withstand (kPa), optional
  *   kgBarMs:            number,   — K_G from project gas test data (bar·m/s), optional
- *   providedVentAreaM2: number,   — installed vent area (m²); use 0 if unvented
- *   exposures: Array<{label: string, type: string, actualDistM: number}>,
+ *   providedVentAreaM2: number|null, — installed vent area (m²); 0 if unvented, null when not entered
+ *   exposures: Array<{label: string, type: string, actualDistM: number|null}>, — null when no distance is entered
  * }} inputs
  * @returns {{ valid: boolean, errors: string[], ...results }}
  */
@@ -445,14 +450,16 @@ export function runBessHazardStudy(inputs) {
 
   // Validate
   if (!ratedKwh || ratedKwh <= 0)     errors.push('Rated energy capacity must be > 0 kWh.');
-  if (!CHEMISTRY_PARAMS[chemistry])   errors.push(`Unknown chemistry "${chemistry}". Valid: ${Object.keys(CHEMISTRY_PARAMS).join(', ')}.`);
+  if (!chemistry)                     errors.push('Choose the battery chemistry. The types burn at very different speeds.');
+  else if (!CHEMISTRY_PARAMS[chemistry]) errors.push(`Unknown chemistry "${chemistry}". Valid: ${Object.keys(CHEMISTRY_PARAMS).join(', ')}.`);
   if (!cellsPerModule || cellsPerModule < 1) errors.push('Cells per module must be ≥ 1.');
   if (!modulesPerRack || modulesPerRack < 1) errors.push('Modules per rack must be ≥ 1.');
-  if (ambientC < -20 || ambientC > 60) errors.push('Ambient temperature must be between −20°C and 60°C.');
+  if (!(ambientC >= -20 && ambientC <= 60)) errors.push('Ambient temperature must be between −20°C and 60°C.');
   if (!volumeM3 || volumeM3 <= 0)     errors.push('Room volume must be > 0 m³.');
-  if (pstatKpa <= 0)                  errors.push('Vent opening pressure (P_stat) must be > 0 kPa.');
+  if (!(pstatKpa > 0))                errors.push('Vent opening pressure (P_stat) must be > 0 kPa.');
   if (predKpa !== null && !(predKpa > 0)) errors.push('Reduced pressure (P_red) must be > 0 kPa, or blank.');
   if (kgBarMs !== null && !(kgBarMs > 0)) errors.push('Deflagration index (K_G) must be > 0 bar·m/s, or blank.');
+  if (exposures.some(exp => exp.actualDistM < 0)) errors.push('A distance cannot be negative.');
   if (providedVentAreaM2 < 0)         errors.push('Provided vent area cannot be negative.');
 
   if (errors.length) return { valid: false, errors };

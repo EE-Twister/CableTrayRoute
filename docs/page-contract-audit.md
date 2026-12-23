@@ -17,11 +17,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - Routes with undocumented writes: 0
 - Routes with declared inputs not statically read: 49
 - Routes with explicitly indirect project inputs: 48
-- Routes with declared outputs not statically written: 0
+- Routes with declared outputs not statically written: 1
 - Direct browser storage hits: 2
 - Unclassified direct browser storage hits: 0
 - Direct browser storage classifications: session-handoff=2
-- Actionable failures: 0
+- Actionable failures: 1
 - Warnings: 80
 
 ## Findings
@@ -3272,7 +3272,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Protection
-- Source files: `analysis/bessHazard.mjs`, `analysis/siteData.mjs`, `analysis/studyChanges.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `analysis/valueRecord.mjs`, `src/bessHazard.js`, `src/components/projectInputBinding.js`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/components/valueSourceTag.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/pages/bessHazard.js`, `src/quickCalculation.mjs`, `src/saveShownStudy.mjs`, `src/studyCases.mjs`
+- Source files: `analysis/answerModel.mjs`, `analysis/answers/bessHazardAnswer.mjs`, `analysis/answers/equipment.mjs`, `analysis/bessHazard.mjs`, `analysis/siteData.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `analysis/valueRecord.mjs`, `src/bessHazard.js`, `src/components/answerStrip.mjs`, `src/components/fieldMessage.js`, `src/components/inputSketch.mjs`, `src/components/projectInputBinding.js`, `src/components/resultViz.mjs`, `src/components/sketchParts.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/components/svgKit.mjs`, `src/components/valueSourceTag.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/pages/bessHazard.js`, `src/quickCalculation.mjs`, `src/safety/bessDistanceSketch.mjs`, `src/safety/measureField.mjs`, `src/saveShownStudy.mjs`, `src/siteFieldMap.mjs`, `src/studyCases.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `units.js`
 
 **Undocumented Reads**
 - None
@@ -3287,42 +3287,40 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.designBasis` - Broad workflow context; many pages declare design basis as a readiness/handoff input even when the page does not directly read it.
 
 **Declared Outputs Not Statically Written**
-- None
+- `settings.siteData`
 
 **Direct Browser Storage**
 - None
 
 **Detected Reads**
 - `equipment`
-  - src/pages/bessHazard.js:45 getEquipment()
+  - src/pages/bessHazard.js:62 getEquipment()
 - `settings.siteData`
-  - src/pages/bessHazard.js:45 getSiteProjectMeta()
+  - src/pages/bessHazard.js:62 getSiteProjectMeta()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - src/pages/bessHazard.js:185 captureStudyRunContext()
-  - src/pages/bessHazard.js:441 getStudyAssessments()
-  - src/pages/bessHazard.js:45 getStudyAssessments()
+  - src/pages/bessHazard.js:262 captureStudyRunContext()
+  - src/pages/bessHazard.js:404 getStudyAssessments()
+  - src/pages/bessHazard.js:62 getStudyAssessments()
 - `studyResults`
-  - src/pages/bessHazard.js:406 getStudies()
-  - src/pages/bessHazard.js:441 getStudyAssessments()
-  - src/pages/bessHazard.js:45 getStudies()
-  - src/pages/bessHazard.js:45 getStudyAssessments()
-  - src/pages/bessHazard.js:75 getStudies()
+  - src/pages/bessHazard.js:132 getStudies()
+  - src/pages/bessHazard.js:404 getStudyAssessments()
+  - src/pages/bessHazard.js:62 getStudies()
+  - src/pages/bessHazard.js:62 getStudyAssessments()
 - `studyResults.bessHazard`
-  - src/pages/bessHazard.js:406 getStudies().bessHazard
-  - src/pages/bessHazard.js:75 getStudies().bessHazard
+  - src/pages/bessHazard.js:132 getStudies().bessHazard
 
 **Detected Writes**
 - `settings.studyApprovals`
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - src/pages/bessHazard.js:197 saveShownStudy()
+  - src/pages/bessHazard.js:278 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 - `studyResults`
-  - src/pages/bessHazard.js:197 saveShownStudy()
+  - src/pages/bessHazard.js:278 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 

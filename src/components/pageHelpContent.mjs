@@ -353,7 +353,7 @@ export const PAGE_HELP = Object.freeze({
     means: 'A negative margin is equipment that is not rated for its place. Incomplete means that a rating or a result is missing, so it is not a pass.'
   },
   'bessHazard.html': {
-    enter: 'Capacity, chemistry and arrangement of the batteries, the room, the vent, and the distance to each exposure.',
+    enter: 'Capacity, chemistry and arrangement of the batteries, the room, the vent, and what stands nearby with its distance.',
     get: 'Distances that need review, an estimate of how a cell failure spreads and a first vent area.',
     means: 'These are triggers for review and not code clearances. The UL 9540A test report and the adopted fire code decide.'
   },
