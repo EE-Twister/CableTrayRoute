@@ -8,6 +8,7 @@ import {
   motorFlcUnavailableReason,
   minimizeCostConductors,
 } from '../../analysis/autoSize.mjs';
+import { initAutoSizeProject } from './autosizeProject.js';
 import { recalculateOnInput } from '../components/resultFreshness.js';
 
 const INSTALLATION_LABELS = {
@@ -72,6 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     renderFeederResult('feeder-results', result);
+    feederProject.offer(result, document.getElementById('feeder-results'));
 
     if (!result.error && result.requiredAmps) {
       const costOptions = minimizeCostConductors(result.requiredAmps, tempRating, {
@@ -92,6 +94,7 @@ document.addEventListener('DOMContentLoaded', () => {
     e.preventDefault();
     runFeeder();
   });
+  const feederProject = initAutoSizeProject('feeder');
   recalculateOnInput({ inputs: '#feeder-form', regions: ['feeder-results'], companions: ['feeder-cost-comparison'], recalculate: runFeeder });
 
   // -------------------------------------------------------------------------
@@ -119,11 +122,13 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     renderMotorResult('motor-results', result);
+    motorProject.offer(result, document.getElementById('motor-results'));
   }
   document.getElementById('motor-form').addEventListener('submit', e => {
     e.preventDefault();
     runMotor();
   });
+  const motorProject = initAutoSizeProject('motor');
   recalculateOnInput({ inputs: '#motor-form', regions: ['motor-results'], recalculate: runMotor });
 
   // FLC preview on input change

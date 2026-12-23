@@ -2,6 +2,14 @@
 
 Auto-Size picks conductors, breakers and transformer protection from selected NEC 2023 rules. Results are an engineering aid and need review by the engineer and the AHJ.
 
+## Values from the project
+
+With a project open, **Fill from the project** lists its circuits, loads and motors. Picking one fills the form, and each field says where its value comes from. A field you change says **Typed here** and can go back to the project's value. Continuous comes from the duty in the Load List, or from the design basis where no duty is entered. In a conduit the number of conductors counts every power cable that shares it. Motors on a voltage that the NEC tables do not list, such as 400 V, are not offered.
+
+**Send this size to** the picked cable writes the conductor size, material, one set, the breaker and the ground conductor to the Cable Schedule. You see the old and new values first, and only what you tick is written. The ground conductor is the NEC Table 250.122 size for the breaker, and no larger than the circuit conductor (250.122(A)).
+
+Without a project the page works from typed values alone.
+
 ## Feeders and branch circuits
 
 - The breaker is the next standard rating at or above 125% of a continuous load (100% of a non-continuous one).

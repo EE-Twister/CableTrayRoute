@@ -29,7 +29,7 @@
  *   B-Line series 24A/34A straight sections, load table
  */
 
-import { cableConductorCount, cableVoltageRatingV, TRAY_FILL_MV_THRESHOLD_V } from './trayFill.mjs';
+import { cableConductorCount, cableVoltageRatingV, trayInsideWidthIn, TRAY_FILL_MV_THRESHOLD_V } from './trayFill.mjs';
 import { physicalCableCount } from './conduitFill.mjs';
 import { normalizePullCable } from './pullCards.mjs';
 import { normalizeSizeToken } from '../src/necTable9.mjs';
@@ -323,7 +323,7 @@ const TRAY_SELF_WEIGHT_24IN_LB_FT = { aluminum: 3.34, steel: 5.93 };
  */
 export function estimateTraySelfWeight(tray = {}) {
   const material = String(tray.material ?? tray.tray_material ?? tray.raceway_material ?? '');
-  const width = Number.parseFloat(tray.inside_width ?? tray.width) || 24;
+  const width = trayInsideWidthIn(tray) || 24;
   const base = /alum/i.test(material) ? TRAY_SELF_WEIGHT_24IN_LB_FT.aluminum : TRAY_SELF_WEIGHT_24IN_LB_FT.steel;
   return base * Math.max(1, width / 24);
 }

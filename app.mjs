@@ -82,7 +82,10 @@ function whenPresent(selector, cb, timeoutMs = 5000) {
   };
   poll();
 }
-import { getItem, setItem, setSessionItem, removeItem, getProjectInputFingerprint, getTrays, getCables, getDuctbanks, getConduits, exportProject, importProject, keys, setCables, hasNamedProjectContext } from './dataStore.mjs';
+import { designLimits } from './analysis/designLimits.mjs';
+import { typedValue } from './analysis/valueRecord.mjs';
+import { showValueSource } from './src/components/valueSourceTag.js';
+import { getDesignBasis, getItem, setItem, setSessionItem, removeItem, getProjectInputFingerprint, getTrays, getCables, getDuctbanks, getConduits, exportProject, importProject, keys, setCables, hasNamedProjectContext } from './dataStore.mjs';
 import { buildSegmentRows, buildSummaryRows, buildBOM, buildTrayHardwareBOM } from './resultsExport.mjs';
 import { trayCableLoad } from './analysis/supportSpan.mjs';
 import './site.js';
@@ -108,6 +111,7 @@ import {
 } from './src/routing/routeReviewView.mjs';
 import { createRoutingState } from './src/routing/routingState.mjs';
 import { ROUTE_CACHE_PREFIX, routingCacheKey, routingInputsHash, routingResultHash } from './src/routing/projectHash.mjs';
+import { sendRoutedLengths } from './src/routing/sendRoutedLengths.mjs';
 import { applyResultToCable, buildTrayCableMap, cableForRow, rowIndexForCable, sizeSharedRoutes } from './src/routing/routeResultRows.mjs';
 import { runRebalance, startBatchRun } from './src/routing/routingRunner.mjs';
 import { containedText, countFieldJumps, describeRouteNotices, enteredPointText, localizeBreakdown, localizeDistances, pointText, routingOutcomeText } from './src/routing/routeNotices.mjs';
@@ -1157,9 +1161,14 @@ async function initializeApp() {
 
     let applyingRoutePreset = false;
 
+    const projectFillLimit = designLimits(getDesignBasis()).fillLimitPct;
+    if (projectFillLimit.state === 'project') elements.fillLimitIn.value = projectFillLimit.value;
     const updateFillLimitDisplay = () => {
         elements.fillLimitOut.textContent = `${elements.fillLimitIn.value}%`;
+        const own = Number(elements.fillLimitIn.value) === Number(projectFillLimit.value);
+        showValueSource(elements.fillLimitIn, own ? projectFillLimit : typedValue(elements.fillLimitIn.value, '%', `The project's limit is ${projectFillLimit.value}%.`));
     };
+    updateFillLimitDisplay();
 
     const setNumberInputValue = (id, value) => {
         const input = document.getElementById(id);
@@ -4073,6 +4082,13 @@ Plotly.newPlot(document.getElementById('plot'), data, layout, ${safeJson(plotCon
     elements.importCablesBtn.addEventListener('click', () => elements.importCablesFile.click());
     elements.importCablesFile.addEventListener('change', importCableOptions);
     elements.exportCsvBtn.addEventListener('click', exportRouteXLSX);
+    document.getElementById('send-routed-lengths-btn')?.addEventListener('click', async () => {
+        const wasStale = routeResultsAreStale();
+        // A length is no routing input, so the routes stay current.
+        if (!await sendRoutedLengths({ rows: state.latestRouteData, cables: state.cableList, sample: state.sampleDataMode, notify: showToast })) return;
+        if (state.resultsRun && !wasStale) state.resultsRun = describeRun();
+        storeLatestRouteResults(state.latestRouteData, { trayCableMap: state.trayCableMap, finalTrays: state.finalTrays, updatedUtilData: state.updatedUtilData });
+    });
     if (elements.exportRoutesBtn) {
         elements.exportRoutesBtn.addEventListener('click', exportRoutesJSON);
     }

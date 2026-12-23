@@ -124,7 +124,7 @@
                     </span>
                  </label>
                  <div class="range-field">
-                    <input type="range" id="fill-limit" min="20" max="80" value="40" step="5">
+                    <input type="range" id="fill-limit" min="20" max="80" value="40" step="1">
                     <span id="fill-limit-value">40%</span>
                  </div>
 
@@ -609,6 +609,7 @@
 
                 <details id="updated-utilization-details">
                     <summary>Updated Raceway Utilization</summary>
+                    <p class="field-hint">Before and After show the routing capacity used: the filled cross-section as a share of the fill limit set above. At 100% no more cables are sent here. It is not the NEC 392.22 allowance that Tray Fill shows.</p>
                     <div id="updated-utilization-container"></div>
                 </details>
 
@@ -618,6 +619,10 @@
                 </details>
 
                 <div class="route-action-groups" aria-label="Post-route actions">
+                    <div class="route-action-group">
+                        <h3>Use the Results</h3>
+                        <button id="send-routed-lengths-btn">Send Lengths to Cable Schedule</button>
+                    </div>
                     <div class="route-action-group">
                         <h3>Export</h3>
                         <button id="export-csv-btn">Download Route Data (XLSX)</button>

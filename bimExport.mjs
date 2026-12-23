@@ -13,6 +13,7 @@
  */
 
 import { Drawing } from './exporters/simpleDxf.js';
+import { trayInsideWidthIn } from './analysis/trayFill.mjs';
 
 // ---------------------------------------------------------------------------
 // Revit-friendly JSON export (unchanged)
@@ -183,7 +184,7 @@ export function buildIFC(panels = [], cables = [], trays = []) {
     const placeId  = addLocalPlacement(x0, y0, z0, storeyLocalPlaceId);
     const repId    = addPolylineRep(x0, y0, z0, x1, y1, z1);
     const trayEId  = next();
-    const w = (parseFloat(tray.inside_width) || 12) / 12; // inches → feet
+    const w = (trayInsideWidthIn(tray) || 12) / 12; // inches → feet
     const d = (parseFloat(tray.tray_depth)   || 4)  / 12;
     lines.push(`${trayEId}=IFCCABLECARRIERSEGMENT('${guid}',${ownerHistoryRef},'${tag}','${tray.tray_type || 'Ladder'}','W=${(w*0.3048).toFixed(3)}m D=${(d*0.3048).toFixed(3)}m',${placeId},${repId},$,.CABLETRAYSEGMENT.);`);
     storeyElements.push(trayEId);

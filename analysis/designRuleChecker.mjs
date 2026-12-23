@@ -44,7 +44,7 @@ import { awgSizeProblem, conductorMaterialOf, conductorSizeLabel, parseConductor
 import { collectMotorTags, isMotorCircuitCable } from './motorCircuit.mjs';
 import { cableGroupKey } from './cableGroups.mjs';
 import { checkedCountText, createRuleCoverage, DRC_RULE_STATUS_TEXT, overallCoverage, summarizeRuleCoverage } from './designRuleCoverage.mjs';
-import { evaluateTrayFill, evaluateTrayFillWithCompartments, summarizeTrayFillResult, trayFillTableReference, traySlotCount } from './trayFill.mjs';
+import { evaluateTrayFill, evaluateTrayFillWithCompartments, summarizeTrayFillResult, trayFillTableReference, trayInsideWidthIn, traySlotCount, trayUsableDepthIn } from './trayFill.mjs';
 
 // ---------------------------------------------------------------------------
 // Severity constants
@@ -153,8 +153,8 @@ const TERMINAL_TEMP_FIELDS = [
  * @returns {number|null}  Fill percentage, or null if dimensions are unknown.
  */
 export function trayFillPercent(tray, fillInSqIn) {
-  const width = parseFloat(tray.inside_width ?? tray.width) || 0;
-  const depth = parseFloat(tray.tray_depth ?? tray.height) || 0;
+  const width = trayInsideWidthIn(tray) || 0;
+  const depth = trayUsableDepthIn(tray) || 0;
   if (width <= 0 || depth <= 0) return null;
   const numSlots = Math.max(1, parseInt(tray.num_slots) || 1);
   const totalArea = (width * depth) / numSlots;
@@ -171,8 +171,8 @@ export function trayFillPercent(tray, fillInSqIn) {
  * @returns {number|null}  Fill percentage, or null if dimensions are unknown.
  */
 export function traySlotFillPercent(tray, slotIndex, slotFillSqIn) {
-  const width = parseFloat(tray.inside_width ?? tray.width) || 0;
-  const depth = parseFloat(tray.tray_depth ?? tray.height) || 0;
+  const width = trayInsideWidthIn(tray) || 0;
+  const depth = trayUsableDepthIn(tray) || 0;
   if (width <= 0 || depth <= 0) return null;
   const numSlots = Math.max(1, parseInt(tray.num_slots) || 1);
   if (slotIndex < 0 || slotIndex >= numSlots) return null;
@@ -527,7 +527,7 @@ function checkTrayFill(trays, trayCableMap, options, track) {
       pct,
       limit,
       trayId,
-      `Inside width: ${tray.inside_width ?? tray.width ?? '?'} in, depth: ${tray.tray_depth ?? tray.height ?? '?'} in, aggregate fill: ${parseFloat(tray.current_fill).toFixed(2)} in².`
+      `Inside width: ${trayInsideWidthIn(tray) ?? '?'} in, depth: ${trayUsableDepthIn(tray) ?? '?'} in, aggregate fill: ${parseFloat(tray.current_fill).toFixed(2)} in².`
     );
     if (finding) findings.push(finding);
   }

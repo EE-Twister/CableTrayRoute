@@ -1,4 +1,46 @@
+import { VALUE_SOURCE_PAGES, projectValue, defaultValue, missingValue, typedValue } from '../../analysis/valueRecord.mjs';
+import { showValueSource } from './valueSourceTag.js';
+
 const STYLE_ID = 'project-input-binding-styles';
+
+/** The page name in a label such as 'Load List (10 loads)' or 'Motor Start · Pump'. */
+const pageOf = label => String(label || '').split(/ \(| · /)[0];
+
+/**
+ * The value record of a bound field. A binding can say `state` itself: 'default' for a built-in number that the
+ * project only repeats. Without it, a value that was filled in came from the project.
+ */
+function recordOf(element, binding, state) {
+  const label = binding?.sourceLabel || '';
+  const href = binding?.href ?? VALUE_SOURCE_PAGES[pageOf(label)] ?? '';
+  const detail = binding?.detail || '';
+  if (state === 'typed') return typedValue(element.value, '', label && label !== 'Manual input' ? `The project's value comes from ${label}.` : '');
+  if (state === 'default') return defaultValue(element.value, '', detail || 'The number this page starts with. The project has none.', label === 'Manual input' ? '' : label, href);
+  if (state === 'missing') return missingValue('', detail, label, href);
+  return projectValue(element.value, '', label, detail, href);
+}
+
+/** What the project last had for a field, for the way back from a typed value. @type {WeakMap<Element, { value: any, back: () => void }>} */
+const offered = new WeakMap();
+
+function tagField(element, binding, state) {
+  const offer = state === 'typed' ? offered.get(element) : null;
+  return showValueSource(element, recordOf(element, binding, state), offer ? { label: 'Use project value', run: offer.back } : null);
+}
+
+function offerProjectValue(element, value, overrides, fieldName, binding) {
+  offered.set(element, {
+    value,
+    back() {
+      applyLinkedValue(element, value, overrides, fieldName, binding, { force: true });
+      // The page recalculates on 'input', and the flag keeps that from counting as typing.
+      element.dataset.projectApplying = 'true';
+      ['input', 'change'].forEach(type => element.dispatchEvent?.(new Event(type, { bubbles: true })));
+      delete element.dataset.projectApplying;
+    },
+  });
+}
+const isBlank = value => value === null || value === undefined || value === '';
 
 function ensureStyles() {
   if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
@@ -9,7 +51,7 @@ function ensureStyles() {
     .project-input-panel__header{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
     .project-input-panel__title{font-weight:700;margin:0}.project-input-panel__summary{margin:.2rem 0 0;font-size:.875rem;color:var(--muted-text,#596579)}
     .project-input-panel__sources{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.65rem}.project-input-chip{display:inline-flex;align-items:center;gap:.3rem;border:1px solid var(--border-color,#d1d5db);border-radius:999px;padding:.18rem .55rem;font-size:.75rem;background:var(--surface-color,#fff)}
-    .project-input-chip::before{content:'✓';font-weight:700;color:#16803c}.project-input-panel--missing{border-left-color:#b45309}.project-input-panel__missing{margin:.55rem 0 0;color:#92400e;font-size:.82rem}
+    .project-input-chip[data-state="project"]::before,.project-input-chip[data-state="study"]::before{content:'✓';font-weight:700;color:#16803c}.project-input-chip[data-state="default"]::before{content:'○';font-weight:700}.project-input-chip[data-state="missing"]{border-style:dashed}.project-input-chip[data-state="missing"]::before{content:'!';font-weight:700}.project-input-panel--missing{border-left-color:#b45309}.project-input-panel__missing{margin:.55rem 0 0;color:#92400e;font-size:.82rem}
     [data-project-input-state="linked"]{border-left:3px solid #16803c!important;background-image:linear-gradient(90deg,rgba(22,128,60,.06),transparent 35%)}
     [data-project-input-state="override"]{border-left:3px solid #b45309!important;background-image:linear-gradient(90deg,rgba(180,83,9,.07),transparent 35%)}
     .study-stale-banner{border:1px solid #d97706;border-radius:7px;padding:.65rem .8rem;margin:0 0 1rem;background:rgba(245,158,11,.1);color:var(--text-color,#4b2e05)}
@@ -17,9 +59,22 @@ function ensureStyles() {
   document.head.appendChild(style);
 }
 
+/**
+ * One chip per source. A source is ticked only when a field took a value from it; before, the tick also stood on
+ * sources that were empty.
+ */
 function uniqueSources(bindings = {}) {
-  return [...new Set(Object.values(bindings).map(binding => binding?.sourceLabel).filter(Boolean))];
+  const strongest = ['missing', 'default', 'study', 'project'];
+  const sources = new Map();
+  Object.values(bindings).forEach(binding => {
+    if (!binding?.sourceLabel || binding.sourceLabel === 'Manual input') return;
+    const state = binding.state || '';
+    const known = sources.get(binding.sourceLabel);
+    if (known === undefined || strongest.indexOf(state) > strongest.indexOf(known)) sources.set(binding.sourceLabel, state);
+  });
+  return [...sources];
 }
+const CHIP_WORDS = { default: 'default, not entered in the project', missing: 'nothing entered' };
 
 export function renderProjectInputPanel({ container, title = 'Using project data', summary = '', bindings = {}, missing = [], onRefresh = null } = {}) {
   if (!container || typeof document === 'undefined') return null;
@@ -49,10 +104,11 @@ export function renderProjectInputPanel({ container, title = 'Using project data
   panel.appendChild(header);
   const sources = document.createElement('div');
   sources.className = 'project-input-panel__sources';
-  uniqueSources(bindings).forEach(label => {
+  uniqueSources(bindings).forEach(([label, state]) => {
     const chip = document.createElement('span');
     chip.className = 'project-input-chip';
-    chip.textContent = label;
+    if (state) chip.dataset.state = state;
+    chip.textContent = CHIP_WORDS[state] ? `${label}: ${CHIP_WORDS[state]}` : label;
     sources.appendChild(chip);
   });
   if (sources.childElementCount) panel.appendChild(sources);
@@ -81,28 +137,29 @@ export function bindProjectField(element, binding, overrides, fieldName) {
     overrides.add(fieldName);
     event.currentTarget.dataset.projectInputState = 'override';
     event.currentTarget.title = `Manual override; originally linked to ${binding.sourceLabel || binding.sourcePath}`;
+    tagField(event.currentTarget, binding, 'typed');
   });
 }
 
+/** The tag of a field that applyLinkedValue filled. That call draws it already; this one stays for its callers. */
 export function attachProjectSourceBadge(element, label) {
-  if (!element || !label || typeof document === 'undefined' || element.dataset.projectSourceBadge === 'true') return null;
-  ensureStyles();
-  const badge = document.createElement('span');
-  badge.className = 'project-input-chip';
-  badge.style.margin = '.25rem 0 .25rem .35rem';
-  badge.textContent = label;
-  badge.setAttribute('aria-label', `Linked source: ${label}`);
-  element.insertAdjacentElement('afterend', badge);
+  if (!element || !label || typeof document === 'undefined') return null;
   element.dataset.projectSourceBadge = 'true';
-  return badge;
+  if (element.dataset.valueState) return null;
+  return tagField(element, { sourceLabel: label }, 'project');
 }
 
 export function applyLinkedValue(element, value, overrides, fieldName, binding, { force = false } = {}) {
   if (!element) return false;
   bindProjectField(element, binding, overrides, fieldName);
-  if (overrides.has(fieldName) && !force) return false;
+  if (isBlank(value)) offered.delete(element);
+  else offerProjectValue(element, value, overrides, fieldName, binding);
+  if (overrides.has(fieldName) && !force) {
+    tagField(element, binding, 'typed');
+    return false;
+  }
   if (force) overrides.delete(fieldName);
-  if (value === null || value === undefined || value === '') {
+  if (isBlank(value)) {
     // Preserve the authored/manual value until this field has actually been
     // populated from a project source.  This matters on an empty project:
     // the HTML form default remains a legitimate manual input.  Once a
@@ -112,6 +169,8 @@ export function applyLinkedValue(element, value, overrides, fieldName, binding, 
       if (binding && typeof binding === 'object') {
         binding.sourcePath = `manual.${fieldName}`;
         binding.sourceLabel = 'Manual input';
+        binding.state = String(element.value ?? '').trim() ? 'default' : 'missing';
+        tagField(element, { detail: binding.detail }, binding.state);
       }
       element.dataset.projectInputState = 'manual';
       delete element.dataset.projectSource;
@@ -123,6 +182,8 @@ export function applyLinkedValue(element, value, overrides, fieldName, binding, 
     element.value = '';
     element.dataset.projectInputState = 'linked';
     delete element.dataset.projectApplying;
+    if (binding) binding.state = 'missing';
+    tagField(element, binding, 'missing');
     return false;
   }
   element.dataset.projectApplying = 'true';
@@ -131,6 +192,8 @@ export function applyLinkedValue(element, value, overrides, fieldName, binding, 
   element.dataset.projectInputState = 'linked';
   element.title = `Linked to ${binding?.sourceLabel || binding?.sourcePath || 'project data'}`;
   delete element.dataset.projectApplying;
+  if (binding && !['default', 'study'].includes(binding.state)) binding.state = 'project';
+  tagField(element, binding, binding?.state === 'default' ? 'default' : 'project');
   return true;
 }
 
@@ -150,6 +213,8 @@ export function showProjectValueNote(element, message) {
     holder?.append(note);
   }
   note.textContent = message || '';
+  // A page can blank a field after it was bound; the tag must not go on naming a value.
+  if (message && element.dataset.valueState && isBlank(element.value)) showValueSource(element, missingValue());
 }
 
 export function renderStudyStaleBanner(container, staleness, onRefresh = null) {

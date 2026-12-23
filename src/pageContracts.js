@@ -98,6 +98,13 @@ const voltVarResult = projectInput('studyResults.voltVarResult', 'study-result',
 const studyApprovalOutput = output('settings.studyApprovals', 'setting', 'Engineer approval records written by the shared study approval panel.', ['projectreport.html']);
 
 const coreProjectInputs = [equipment, loads, oneLine, panels, cables, trays, conduits, ductbanks, studies, designBasis];
+/**
+ * What a page reads through readProjectValues() (src/projectValues.js). None of it is required: such a page also works
+ * from typed values alone. Add it with `...optionalUnless(sharedValueInputs, [keys the page declares itself])`.
+ */
+const sharedValueInputs = [equipment, loads, oneLine, cables, trays, conduits, ductbanks, studies, studyProvenance, designBasis]
+  .map(input => ({ ...input, required: false }));
+const optionalUnless = (inputs, declared) => inputs.filter(input => !declared.some(item => item.key === input.key));
 const racewayInputs = [cables, trays, conduits, ductbanks, designBasis];
 const powerModelInputs = [equipment, loads, oneLine, cables, studies, tccSettings, designBasis];
 const drcAcceptedFindings = projectInput('settings.drcAcceptedFindings', 'setting', false, 'Accepted design rule findings, so every page counts the same open errors.');
@@ -220,7 +227,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     workflowStep: 'oneLineDiagram',
     standaloneInputs: ['Manual diagram drawing, palette components, and imported sample diagrams within the active project.'],
     projectInputs: [
-      equipment, loads, panels, cables, trays, conduits, studies, tccSettings, designSynthesisReviewDraft,
+      equipment, loads, panels, cables, trays, conduits, studies, tccSettings, designSynthesisReviewDraft, designBasis,
       projectInput('settings.manufacturerDefaults', 'setting', false, 'Manufacturer default selections for one-line component properties.'),
       projectInput('settings.diagramScale', 'setting', false, 'Diagram scale setting.'),
       projectInput('settings.oneLineCableLengthsReviewed', 'setting', false, 'Scenarios whose cable lengths were checked for values taken from the drawing.'),
@@ -1137,8 +1144,9 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'autosize.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Load current, motor/transformer/feed type, installation conditions, conductor material, and equipment rating.'],
-    projectInputs: [loads, cables, designBasis],
+    projectInputs: [loads, cables, ...optionalUnless(sharedValueInputs, [loads, cables])],
     outputs: [
+      output('cableSchedule', 'schedule', 'Conductor size, sets, breaker and ground conductor that the user ticked for the picked cable.', ['cableschedule.html', 'voltagedropstudy.html']),
       exportOnly('NEC auto-size recommendations and sizing reports.', ['cableschedule.html', 'projectreport.html'])
     ],
     readiness: ready('Ready when load and installation conditions are valid.', ['Missing load current, invalid equipment type, or unsupported conductor settings.']),
@@ -1188,7 +1196,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'transientstability.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Generator inertia, mechanical power, clearing time, transfer reactance, and fault profile inputs.'],
-    projectInputs: [oneLine, equipment, projectInput('studyResults.loadFlow', 'study-result', false, 'Prefault operating point context.'), projectInput('studyResults.shortCircuit', 'study-result', false, 'Fault context for clearing checks.'), projectMeta, designBasis],
+    projectInputs: [oneLine, equipment, projectInput('studyResults.loadFlow', 'study-result', false, 'Prefault operating point context.'), projectInput('studyResults.shortCircuit', 'study-result', false, 'Fault context for clearing checks.'), projectInput('studyResults.arcFlash', 'study-result', false, 'Clearing time of the device at the generator bus.'), projectMeta, designBasis],
     outputs: [
       output('studyResults.transientStability', 'study-result', 'Saved OMIB simulation, equal-area screen, and numerical critical-clearing-time result.', ['projectreport.html']),
       exportOnly('Transient stability plots and reports.', ['projectreport.html'])

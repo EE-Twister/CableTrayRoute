@@ -38,6 +38,7 @@ async function fetchCableTemplates() {
  * @param {(comp: any) => string} deps.getComponentTag
  * @param {(load: any, params: any) => any} deps.sizeConductor
  * @param {(title: string, message: string) => unknown} deps.showAlertModal
+ * @param {() => number} [deps.getDropLimitPct] the project's voltage-drop limit
  * @param {Record<string, { label?: string, help?: string }>} [deps.cablePropertyMetadata]
  */
 export function createCableChooser({
@@ -50,6 +51,7 @@ export function createCableChooser({
   getComponentTag,
   sizeConductor,
   showAlertModal,
+  getDropLimitPct = () => 3,
   cablePropertyMetadata = {}
 }) {
   const createOption = (value, text) => {
@@ -145,7 +147,7 @@ export function createCableChooser({
         if (!inputs.ocpd_rating.value) inputs.ocpd_rating.value = sourceDeviceRating(source);
       };
       sizeBtn.addEventListener('click', () => {
-        const { load, params } = buildSizingRequest(source, target, readValues(), baseCable);
+        const { load, params } = buildSizingRequest(source, target, readValues(), baseCable, getDropLimitPct());
         const res = sizeConductor(load, params);
         const { ok, sizing } = sizingStateFromResult(res);
         if (ok) sizeInput.value = res.size;

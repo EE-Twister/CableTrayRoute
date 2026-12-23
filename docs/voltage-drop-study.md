@@ -14,6 +14,10 @@ The cable's insulation rating (for example 600 V or 5 kV) is not an operating vo
 
 When current is derived from kW, a one- or two-phase circuit uses single-phase current (P / (V × PF), with V line to line for two phases); a three-phase circuit uses P / (√3 × V × PF).
 
+The current is worked out from the electrical input of the load, which is its kW divided by its efficiency. The power factor of the load goes into the drop as well.
+
+The limits for a feeder and for a branch circuit come from the Design Basis on the Dashboard, 3% each when none is saved. The limit for both together is 5%, or the project's limit where that is higher.
+
 The result records the current source for every cable. A missing source leaves the cable not evaluated instead of substituting an unexplained default.
 
 ## Calculations

@@ -1,4 +1,5 @@
 // @ts-check
+import { cableRacewayPlaces } from './racewayAssignments.mjs';
 import { parseConductorSize } from '../utils/conductorSize.mjs';
 import { cableGroupKey } from './cableGroups.mjs';
 import {
@@ -157,19 +158,25 @@ export function isChannelTrayConstruction(construction) {
   return construction === 'ventilated-channel' || construction === 'solid-channel';
 }
 
+/** @param {any} record @param {string[]} fields @returns {number|null} */
+function firstPositive(record, fields) {
+  for (const field of fields) {
+    const value = parsePositiveNumber(record?.[field]);
+    if (value) return value;
+  }
+  return null;
+}
+
+/**
+ * Inside width in inches. The Raceway Schedule edits `inside_width`; `width` is an older copy that stays behind,
+ * so it only fills in where the edited field is blank. The depth is read the same way.
+ */
 export function trayInsideWidthIn(tray = {}) {
-  return parsePositiveNumber(tray.inside_width ?? tray.insideWidth ?? tray.width);
+  return firstPositive(tray, ['inside_width', 'insideWidth', 'width']);
 }
 
 export function trayUsableDepthIn(tray = {}) {
-  return parsePositiveNumber(
-    tray.usable_inside_depth
-      ?? tray.usableInsideDepth
-      ?? tray.tray_depth
-      ?? tray.load_depth
-      ?? tray.height
-      ?? tray.depth
-  );
+  return firstPositive(tray, ['usable_inside_depth', 'usableInsideDepth', 'tray_depth', 'load_depth', 'height', 'depth']);
 }
 
 /**
@@ -654,17 +661,18 @@ export function summarizeTrayFillResult(result = {}) {
 }
 
 /**
- * Cables assigned to a tray through route_preference, raceway or raceway_ids.
+ * Cables that lie in a tray: assigned in the Cable Schedule (route_preference, raceway or raceway_ids), or put
+ * there by Optimal Route. Without the routes, an auto-routed project had empty trays in every structural check.
  */
 export function cablesAssignedToTray(tray = {}, cables = []) {
-  const id = String(tray.tray_id ?? tray.id ?? '').trim();
+  const id = trayId(tray).toLowerCase();
   if (!id) return [];
   return (Array.isArray(cables) ? cables : []).filter(cable => {
-    const ids = [
+    const assigned = [
       ...extractRacewayIds(cable),
       ...String(cable?.route_preference ?? '').split(/[,;|>\n]+/).map(value => value.trim()).filter(Boolean),
     ];
-    return ids.includes(id);
+    return cableRacewayPlaces(cable, assigned).ids.some(place => place.toLowerCase() === id);
   });
 }
 

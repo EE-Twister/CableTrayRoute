@@ -2,6 +2,7 @@ const d3 = globalThis.d3;
 import { getOneLine, getStudies, captureStudyRunContext, assertStudyRunContextCurrent, keepSavedState, saveStudyResult } from '../dataStore.mjs';
 import { resolveCtForComponent } from './ctMetadata.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
+import { loadPower } from './loadPower.mjs';
 
 const loadNetworkHarmonics = () => import('../src/harmonicNetwork.lazy.js');
 
@@ -96,11 +97,9 @@ function truthyStudyFlag(value) {
 
 function readLoadKw(comp) {
   const load = pickValue(comp, 'load');
-  const direct = Number(load?.kw ?? load?.P ?? pickFirst(comp, ['kw', 'kW', 'load_kw', 'rated_kw', 'output_kw']));
-  if (Number.isFinite(direct) && direct > 0) return direct;
-  const hp = Number(pickFirst(comp, ['hp', 'horsepower']));
-  if (Number.isFinite(hp) && hp > 0) return hp * 0.746;
-  return 0;
+  // The `load` of a drawn motor is its electrical input; a bare kW or hp is what it delivers.
+  const drawn = Number(load?.kw ?? load?.P);
+  return drawn > 0 ? drawn : loadPower({ ...comp, kw: pickFirst(comp, ['kw', 'kW', 'load_kw', 'rated_kw', 'output_kw']) }).inputKw;
 }
 
 function readVoltage(comp) {

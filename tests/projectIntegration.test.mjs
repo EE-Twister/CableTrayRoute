@@ -111,7 +111,8 @@ assert.equal(staleGeneratorMotor.inputs.motorHp, 0,
 const inferredMotor = buildGeneratorProjectInputs({
   loads: [{ tag: 'PMP-101', description: 'Cooling water pump motor', loadType: 'Motor', kw: 18.6, powerFactor: 85, efficiency: 92 }],
 });
-assert.equal(inferredMotor.inputs.motorHp, 22.9);
+// The Load List kW is shaft output: 18.6 / 0.746 = 24.9, a 25 hp pump.
+assert.equal(inferredMotor.inputs.motorHp, 24.9);
 assert.equal(inferredMotor.inputs.motorPf, 0.85);
 assert.equal(inferredMotor.inputs.motorEff, 0.92);
 

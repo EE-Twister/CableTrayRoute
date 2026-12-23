@@ -32,7 +32,7 @@ import {
 } from './studyResultContext.mjs';
 import { evaluateConduitFill, recordId as conduitRecordId } from './conduitFill.mjs';
 import { assignConduitCables } from './conduitCableAssignments.mjs';
-import { cablesAssignedToTray, evaluateTrayFillWithCompartments, summarizeTrayFillResult } from './trayFill.mjs';
+import { cablesAssignedToTray, evaluateTrayFillWithCompartments, summarizeTrayFillResult, trayInsideWidthIn } from './trayFill.mjs';
 import { assessArcFlashResultPlausibility } from './arcFlashResultUnits.mjs';
 import { normalizeRouteResultState } from './routeResults.mjs';
 import { parseTradeSize } from './pullBoxSizing.mjs';
@@ -183,7 +183,7 @@ const round2 = value => (Number.isFinite(value) ? +value.toFixed(2) : null);
 function buildTrayFillRow(tray, cables) {
   const id = tray.tray_id || tray.id || '—';
   const type = tray.tray_type || '—';
-  const widthIn = parseFloat(tray.inside_width ?? tray.width) || null;
+  const widthIn = trayInsideWidthIn(tray);
   const assigned = cablesAssignedToTray(tray, cables);
   if (!assigned.length) {
     return { id, type, widthIn, areaIn2: null, fillIn2: null, usedPct: 0, limitPct: 100, status: 'ok', basis: 'No cables assigned', note: '' };

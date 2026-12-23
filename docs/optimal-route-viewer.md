@@ -84,6 +84,10 @@ Voltage-drop metadata is optional for routing. If a cable has missing or unsuppo
 
 Routing merges calculated segments and voltage-drop metadata into the matching Cable Schedule records. Existing tags, terminations, coordinates, engineering inputs, and custom fields survive recalculation and reload. Explicit edits to project cables in the routing table update only the edited fields; built-in routing samples remain isolated from the project schedule. Locking a route returns to Routing Setup after rendering finishes so **Run Routing** remains available.
 
+**Send Lengths to Cable Schedule** offers the routed length of every cable, to a tenth of a foot, with the length that the schedule has now. Cables with no length are ticked, a length that somebody entered is not. The routed length has no allowance for terminations or slack. The routes stay current afterwards, because a length is no routing input. Routes of a built-in sample cannot be sent.
+
+The fill limit starts from the Design Basis on the Dashboard. **Before** and **After** in the updated utilization show the routing capacity used: the filled cross-section as a share of that limit. Tray Fill shows the share of the NEC 392.22 allowance, which is another number.
+
 Route CSV and workbook downloads include a row for each calculated segment, with its raceway identity, endpoint coordinates, length, and cumulative length. The workbook also contains cable summaries. Route JSON and DXF exports retain the calculated geometry, in feet with Z up.
 
 `route_data.csv` and `route_data.xlsx` always write lengths and coordinates in **feet**, the routing model's unit, even when the page displays metres. The length headers say so: `Length (ft)` and `Cumulative Length (ft)` on the Segments sheet and in the CSV, and `Total Length (ft)` and `Field Length (ft)` on the Summary sheet. The coordinate columns keep the names `start_x` … `end_z`, which Pull Cards needs to read them, and are also in feet. Pull Cards imports both files directly.

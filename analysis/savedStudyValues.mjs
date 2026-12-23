@@ -9,7 +9,10 @@ import { governingFault } from './governingFault.mjs';
 
 /** @typedef {{ usable: boolean, state: 'current' | 'missing' | 'stale' | 'incomplete', reason: string }} SavedStudyState */
 
-const STUDY_NAMES = /** @type {Record<string, string>} */ ({ shortCircuit: 'Short Circuit', iec60909: 'IEC 60909', loadFlow: 'Load Flow' });
+const STUDY_NAMES = /** @type {Record<string, string>} */ ({
+  shortCircuit: 'Short Circuit', iec60909: 'IEC 60909', loadFlow: 'Load Flow', arcFlash: 'Arc Flash', motorStart: 'Motor Start',
+  batterySizing: 'Battery Sizing', demandSchedule: 'Demand Schedule', groundGrid: 'Ground Grid', voltageDropStudy: 'Voltage Drop',
+});
 const FAULT_STUDIES = ['shortCircuit', 'iec60909'];
 // Short Circuit and IEC 60909 save threePhaseKA. The other names are from imported and older results.
 const FAULT_FIELDS = ['threePhaseKA', 'availableFaultKa', 'availableFaultKA', 'faultCurrentKA', 'faultKa', 'ikssKA', 'ikKA'];
@@ -55,9 +58,10 @@ export function savedStudyState(studyKey, studies, assessments = {}, { allowUnas
 
 /**
  * @typedef {{
- *   kA: number | null, highestKA: number | null, highestKind: string, xrRatio: number | null, supplyKva: number | null, supplyXr: number | null,
+ *   kA: number | null, earthKA: number | null, prefaultKV: number | null, supplyR: number | null, supplyX: number | null, highestKA: number | null, highestKind: string, xrRatio: number | null, supplyKva: number | null, supplyXr: number | null,
  *   location: string, studyKey: string, studyName: string, reason: string
  * }} SavedFault
+ * `earthKA` is the line-to-ground fault. `supplyR` and `supplyX` are the path from the source to here, in ohms.
  * `highestKA` is the largest of the three-phase and earth faults, for whatever has to withstand the current; a
  * transformer secondary can see more to ground than between phases.
  * `kA` and `xrRatio` are as Short Circuit reports them, running motors included. `supplyKva` and `supplyXr` are
@@ -73,7 +77,7 @@ export function savedStudyState(studyKey, studies, assessments = {}, { allowUnas
  */
 export function savedFaultAt(studies, locations, { assessments = {}, allowUnassessed = false } = {}) {
   const wanted = (Array.isArray(locations) ? locations : [locations]).map(value => String(value ?? '').trim()).filter(Boolean);
-  const nothing = { kA: null, highestKA: null, highestKind: '', xrRatio: null, supplyKva: null, supplyXr: null, location: wanted[0] || '', studyKey: '', studyName: '', reason: '' };
+  const nothing = { kA: null, earthKA: null, prefaultKV: null, supplyR: null, supplyX: null, highestKA: null, highestKind: '', xrRatio: null, supplyKva: null, supplyXr: null, location: wanted[0] || '', studyKey: '', studyName: '', reason: '' };
   const states = FAULT_STUDIES.map(studyKey => ({ studyKey, ...savedStudyState(studyKey, studies, assessments, { allowUnassessed }) }));
   const usable = states.filter(state => state.usable);
   const act = 'Run Short Circuit, or enter the available fault current.';
@@ -91,7 +95,7 @@ export function savedFaultAt(studies, locations, { assessments = {}, allowUnasse
       const kA = match ? firstPositive(match[1], FAULT_FIELDS) : null;
       if (!match || kA === null) continue;
       const governing = governingFault(match[1]);
-      return { ...nothing, kA, highestKA: Math.max(kA, governing?.kA ?? 0), highestKind: governing?.kind ?? '', xrRatio: firstPositive(match[1], XR_FIELDS), ...supplyLevel(match[1]), location, studyKey, studyName: STUDY_NAMES[studyKey] };
+      return { ...nothing, kA, earthKA: firstPositive(match[1], ['lineToGroundKA', 'ik1KA']), prefaultKV: firstPositive(match[1], ['prefaultKV']), highestKA: Math.max(kA, governing?.kA ?? 0), highestKind: governing?.kind ?? '', xrRatio: firstPositive(match[1], XR_FIELDS), ...supplyLevel(match[1]), location, studyKey, studyName: STUDY_NAMES[studyKey] };
     }
     // One figure for the whole project, as an imported result can hold.
     const kA = firstPositive(study, FAULT_FIELDS);
@@ -107,12 +111,16 @@ export function savedFaultAt(studies, locations, { assessments = {}, allowUnasse
  * @param {any} row
  */
 function supplyLevel(row) {
-  const motors = row?.provenance?.impedance?.network?.motors;
+  const impedance = row?.provenance?.impedance;
+  const motors = impedance?.network?.motors;
   const kV = Number(row?.prefaultKV);
-  if (!motors || !(kV > 0)) return { supplyKva: null, supplyXr: null };
+  // With no motors on the network, its total is the path from the source.
+  const path = motors ? motors.sourcePath : impedance?.network ? { r: impedance.totalR, x: impedance.totalX } : null;
+  const known = Math.hypot(Number(path?.r), Number(path?.x)) > 0 ? { supplyR: Number(path.r), supplyX: Number(path.x) } : {};
+  if (!motors || !(kV > 0)) return { supplyKva: null, supplyXr: null, ...known };
   const r = Number(motors.sourcePath?.r);
   const x = Number(motors.sourcePath?.x);
-  if (Math.hypot(r, x) > 0) return { supplyKva: (kV * kV * 1000) / Math.hypot(r, x), supplyXr: r > 0 && x > 0 ? x / r : null };
+  if (Math.hypot(r, x) > 0) return { supplyKva: (kV * kV * 1000) / Math.hypot(r, x), supplyXr: r > 0 && x > 0 ? x / r : null, ...known };
   const share = Number(motors.sharePct);
   const kA = firstPositive(row, FAULT_FIELDS);
   return { supplyKva: share > 0 && share < 100 && kA ? Math.sqrt(3) * kV * kA * 1000 * (1 - share / 100) : null, supplyXr: null };
@@ -129,4 +137,14 @@ export function savedLoadFlow(studies, assessments = {}) {
   if (!state.usable) return { result: null, reason: state.reason };
   if (studies.loadFlow.converged !== true) return { result: null, reason: 'The saved Load Flow study did not converge, so its values are not used.' };
   return { result: studies.loadFlow, reason: '' };
+}
+
+/**
+ * A saved study of any kind when it can be relied on now, or the reason why not.
+ * @param {string} studyKey @param {any} studies @param {Record<string, any>} [assessments] @param {{ allowUnassessed?: boolean }} [options]
+ * @returns {{ result: any, name: string, reason: string }}
+ */
+export function savedStudyResult(studyKey, studies, assessments = {}, options = {}) {
+  const state = savedStudyState(studyKey, studies, assessments, options);
+  return { result: state.usable ? studies[studyKey] : null, name: STUDY_NAMES[studyKey] || studyKey, reason: state.reason };
 }

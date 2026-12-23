@@ -42,6 +42,36 @@ Changing the selected scope refreshes linked fields. An engineer can edit any li
 
 MCC Lineups use the same linked-input pattern for procurement requirements. A lineup matched by Equipment Tag or Tag can reuse ratings from Equipment List or One-Line, available fault current from Short Circuit, conductor interfaces from Cable Schedule, environmental and report data from Project Metadata, and code-basis data from Design Basis. Blank, already linked, and untouched generic starting values update automatically; manual edits and deliberately applied MCC profiles are preserved as overrides until the user explicitly selects **Refresh from project**. All fields also accept standalone manual entry when upstream workflow records do not exist.
 
+## Where each value comes from
+
+A field that is linked to the project has a tag beside it:
+
+- **From Cable Schedule** (or another page) means that the value was entered there, or comes from a saved study that still matches the project. The tag links to that page.
+- **Typed here** means that somebody changed the value on this page. **Use project value** in the tag puts the project's value back.
+- **Default** means that nobody entered a value and the page uses a built-in one. It is never shown as a project value.
+- **Missing** means that the page needs a value that is not entered anywhere. The field stays blank and the tag says where to enter it.
+
+Every page reads a shared value the same way, whatever name an imported file or a sample gives it:
+
+- **Load kW.** The kW of a Load List row is what the load delivers. What it draws from the supply is that kW divided by its efficiency. An 18.6 kW motor at 92% draws 20.2 kW, which is 28.6 A at 480 V and a power factor of 0.85. The Equipment List column **Electrical Input (kW)** is already the input. Load Flow, Voltage Drop, Motor Starting, Battery Sizing, Generator Sizing, harmonics and automatic cable sizing use the input. The load factor is not applied to the current.
+- **Tray and conduit contents.** Cables assigned in the Cable Schedule and cables that Optimal Route put there both count. Where a route uses none of the assigned raceways, the assignment counts.
+- **Tray size, cable diameter and weight.** The columns that the schedules show come first. Older names count only where those are blank.
+- **Voltage.** 480/277 is 480 V line to line and 277 V to ground. The cable's own voltage comes first for a cable, then the Load List, then the Equipment List.
+- **Fault current.** A cable or bus duct is checked for the fault at the end it is fed from.
+- **Clearing time.** It comes from Arc Flash. A time that Arc Flash only assumed is not used.
+
+## Limits from the design basis
+
+The **Design Basis** on the Dashboard holds the limits of the project. The voltage-drop limit is used by Voltage Drop, the Cable Schedule, the One-Line and the Design Coach. The tray fill limit is used by Optimal Route, the Design Rule Checker, the project report and the submittal. Auto-Size starts from the conductor material, temperature rating, installation and power factor. With no design basis saved, the limits are 3% for a feeder or a branch, 5% for both together, and 40% tray fill. The limit for both together stays at 5% unless the project allows more in one circuit.
+
+## Sending results back to the Cable Schedule
+
+Optimal Route can send routed lengths and Auto-Size can send the size, breaker and ground conductor to the Cable Schedule. A list shows each value as it is now and as it would become. Only the ticked rows are written. For routed lengths, only cables with no length are ticked at the start. A cell that was changed since the list was made is left alone and named. When a conductor size changes, the outside diameter and weight of the earlier cable are removed, because they describe another cable.
+
+## Renaming equipment
+
+A new tag in the Equipment List goes to cable ends, One-Line symbols, load sources, and the Load List row that is linked to the equipment and had the same tag. A load with a tag of its own keeps it.
+
 ## Linked study inputs
 
 A linked study field has one of three states:

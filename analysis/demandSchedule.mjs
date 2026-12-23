@@ -20,6 +20,8 @@
  *   Table B.1  Diversity factors by consumer count
  */
 
+import { enteredPowerFactor, loadPower } from './loadPower.mjs';
+
 // ---------------------------------------------------------------------------
 // NEC 220 demand-factor library
 // ---------------------------------------------------------------------------
@@ -253,13 +255,7 @@ export function normalizeDemandProfile(profile) {
  * @returns {number}
  */
 function connectedKw(load) {
-  const kw  = parseFloat(load.kw)       || 0;
-  const lf  = parseFloat(load.loadFactor);
-  const eff = parseFloat(load.efficiency);
-  let base  = kw;
-  if (!isNaN(lf))          base *= lf / 100;
-  if (!isNaN(eff) && eff)  base /= eff / 100;
-  return base;
+  return loadPower({ ...load, hp: '', kva: '' }).runningKw;
 }
 
 /**
@@ -291,7 +287,7 @@ export function buildDemandSchedule(loads, options = {}) {
       ? load.necCategory
       : categorise(load.loadType);
     const connKw   = connectedKw(load);
-    const pf       = parseFloat(load.powerFactor) || 1;
+    const pf       = enteredPowerFactor(load) ?? 1;
     const connKva  = pf ? connKw / pf : connKw;
     return { load, category, connKw, connKva, pf };
   });

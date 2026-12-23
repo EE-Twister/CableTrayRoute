@@ -1,3 +1,4 @@
+import { clearingFor } from './cableFaultEnds.mjs';
 import { fingerprintStudySource } from './studyResultReadiness.mjs';
 
 function finite(...values) {
@@ -20,7 +21,9 @@ function labelOf(component) {
 export function buildTransientStabilityProjectInputs(oneLine = {}, studies = {}, options = {}) {
   const shortCircuitAssessment = options.studyAssessments?.shortCircuit;
   const shortCircuitEligible = !shortCircuitAssessment || shortCircuitAssessment.eligible === true;
-  const sourceStudies = { shortCircuit: studies.shortCircuit || null };
+  const arcFlashAssessment = options.studyAssessments?.arcFlash;
+  const arcFlashEligible = !arcFlashAssessment || arcFlashAssessment.eligible === true;
+  const sourceStudies = { shortCircuit: studies.shortCircuit || null, ...(studies.arcFlash ? { arcFlash: studies.arcFlash } : {}) };
   const components = (Array.isArray(oneLine.sheets) ? oneLine.sheets : [])
     .flatMap(sheet => Array.isArray(sheet?.components) ? sheet.components : []);
   const generators = components.filter(component => {
@@ -53,7 +56,17 @@ export function buildTransientStabilityProjectInputs(oneLine = {}, studies = {},
   const baseMva = finite(props.rated_mva, props.kva != null ? Number(props.kva) / 1000 : null);
   const pm = pmaxMw > 0 && operatingMw > 0 ? Math.min(0.95, operatingMw / pmaxMw) : null;
   const shortCircuit = shortCircuitEligible ? (studies.shortCircuit || {}) : {};
+  // Arc Flash works out how long the device at each bus takes. Short Circuit only holds a time that was imported with it.
+  const terminals = components.filter(component => component !== generator && (
+    (generator.connections || []).some(link => link?.target === component.id)
+    || (component.connections || []).some(link => link?.target === generator.id)
+  ));
+  const arcFlash = arcFlashEligible ? (studies.arcFlash || {}) : {};
+  const atTerminals = [...terminals, generator]
+    .map(component => clearingFor(component, arcFlash[component.id]).seconds)
+    .find(seconds => seconds !== null) ?? undefined;
   const clearingSeconds = finite(
+    atTerminals,
     shortCircuit.clearingTimeSeconds,
     shortCircuit.summary?.clearingTimeSeconds,
     shortCircuit.inputs?.clearingTimeSeconds
@@ -75,9 +88,9 @@ export function buildTransientStabilityProjectInputs(oneLine = {}, studies = {},
   ];
   if (!Number.isFinite(inputs.H)) warnings.push('Generator inertia constant H is missing.');
   if (!Number.isFinite(inputs.Pm)) warnings.push('Generator operating power could not be normalized to its maximum output.');
-  if (!Number.isFinite(inputs.t_clear)) warnings.push(shortCircuitAssessment && !shortCircuitEligible
-    ? 'Saved Short Circuit result is not eligible for this scenario; provide an independent clearing time.'
-    : 'No clearing time was found in the saved Short Circuit result.');
+  if (!Number.isFinite(inputs.t_clear)) warnings.push(studies.arcFlash && !arcFlashEligible
+    ? 'The saved Arc Flash study is out of date or incomplete, so its clearing time is not used. Run it again, or enter the clearing time.'
+    : `Arc Flash has no clearing time at ${terminals[0] ? labelOf(terminals[0]) : labelOf(generator)}. Link a protective device there and run Arc Flash, or enter the clearing time.`);
 
   return {
     inputs,

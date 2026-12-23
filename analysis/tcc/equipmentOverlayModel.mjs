@@ -334,7 +334,7 @@ export function collectMotorOperatingData(
   if (!Number.isFinite(fla) || fla <= 0) {
     const hp = getNumericValue(motor, ['hp', 'horsepower']);
     const kw = getNumericValue(motor, ['kw', 'power_kw', 'load_kw', 'output_kw']);
-    let pf = getNumericValue(motor, ['pf', 'power_factor']);
+    let pf = getNumericValue(motor, ['pf', 'power_factor', 'powerFactor']);
     if (!Number.isFinite(pf) || pf <= 0) pf = 0.85;
     let eff = getNumericValue(motor, ['efficiency', 'eff']);
     if (Number.isFinite(eff)) {

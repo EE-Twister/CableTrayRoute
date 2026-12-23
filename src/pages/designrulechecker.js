@@ -8,8 +8,10 @@ import { stackedBarHtml } from '../components/resultViz.mjs';
 import { ruleCoverageTableHtml, ruleOutcomeBarHtml } from '../components/ruleCoverageView.mjs';
 import { showAlertModal } from '../components/modal.js';
 import { runDRC, formatDrcReport, DRC_SEVERITY, DRC_STATUS_TEXT } from '../../analysis/designRuleChecker.mjs';
-import { getTrays, getConduits, getDuctbanks, getCables, getLoads, getEquipment, getItem, getDrcAcceptedFindings, setDrcAcceptedFindings } from '../../dataStore.mjs';
+import { getTrays, getConduits, getDesignBasis, getDuctbanks, getCables, getLoads, getEquipment, getItem, getDrcAcceptedFindings, setDrcAcceptedFindings } from '../../dataStore.mjs';
 import { openModal } from '../components/modal.js';
+import { linkFieldsToProject } from '../components/valueSourceTag.js';
+import { designLimits } from '../../analysis/designLimits.mjs';
 import { buildOneLineProbeUrl } from '../crossProbe.js';
 import { normalizeRouteResultState } from '../../analysis/routeResults.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
@@ -30,6 +32,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const skipConduitChk = document.getElementById('drc-skip-conduit-fill');
   const resultsDiv    = document.getElementById('drc-results');
   const summaryDiv    = document.getElementById('drc-summary');
+
+  linkFieldsToProject({ fields: { 'drc-fill-limit': designLimits(getDesignBasis()).fillLimitPct } });
 
   let lastResult       = null;
   let acceptedFindings = getDrcAcceptedFindings();

@@ -260,7 +260,7 @@ export function sourceDeviceRating(source) {
  * @param {{ length?: string, conductor_material?: string, conductor_size?: string, ambient_temp?: string, conductors?: string, phases?: string, parallel_count?: string, ocpd_rating?: string }} values
  * @param {Record<string, any>|null} [cable] the cable being edited, for what the form does not show
  */
-export function buildSizingRequest(source, target, values, cable = null) {
+export function buildSizingRequest(source, target, values, cable = null, dropLimitPct = 3) {
   return {
     load: {
       current: parseFloat(target?.current) || 0,
@@ -272,7 +272,7 @@ export function buildSizingRequest(source, target, values, cable = null) {
       material: conductorMaterialOf(values.conductor_material, values.conductor_size) || 'cu',
       insulation_rating: parseFloat(cable?.insulation_rating) || parseFloat(target?.insulation_rating) || 90,
       ambient: parseFloat(values.ambient_temp || '') || parseFloat(source?.ambient) || 30,
-      maxVoltageDrop: parseFloat(target?.maxVoltageDrop) || 3,
+      maxVoltageDrop: parseFloat(target?.maxVoltageDrop) || dropLimitPct,
       conductors: parseInt(values.conductors || '') || 1,
       code: target?.code || 'NEC',
       ocpd_rating: values.ocpd_rating,
