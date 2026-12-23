@@ -155,7 +155,7 @@ const buildBundleCable = (entries, options) => {
     sum + Math.pow(item.diameter || 0, 2)
   ), 0));
   const share = item => combinedWeight > EPSILON ? (item.weight || 0) / combinedWeight : 0;
-  const tensionLimitFactor = bundleTensionFactor(entries.reduce((sum, entry) => sum + (cableConductorCount(entry.cable) || 1), 0));
+  const tensionLimitFactor = bundleTensionFactor(entries.map(entry => cableConductorCount(entry.cable)));
   const groupTensionLimit = tensionLimitFactor * Math.min(...properties.map(item => {
     const fraction = share(item);
     return item.maxTension && fraction > EPSILON ? item.maxTension / fraction : Number.POSITIVE_INFINITY;
@@ -252,7 +252,7 @@ const createGroup = (entries, sequence, options) => {
           `All cables are assigned to the ${entries[0].className} circuit class.`,
           `The combined pull remains within the configured screening limits using ${plan.sections.length} pull section${plan.sections.length === 1 ? '' : 's'}.`,
           plan.assumptions.sidewallShare.note,
-          ...(bundleCable.tensionLimitFactor < 1 ? ['The tension limit of the set is 20% below the sum of its cables, as cable makers ask when more than three conductors are pulled together.'] : [])
+          ...(bundleCable.tensionLimitFactor < 1 ? ['The tension limit of the set is 20% below the sum of its cables, as cable makers ask when more than three conductors are pulled together or the count is not known.'] : [])
         ]
       : [
           missingInputs.length ? `Missing bundle inputs: ${missingInputs.join(', ')}.` : 'The combined pull exceeds at least one configured screening or equipment limit.',

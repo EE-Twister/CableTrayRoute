@@ -79,14 +79,14 @@ export function pullBoxTablesHtml(boxes) {
 
 /** The schedule for the shop, in inches. */
 export function bendCsv(runs) {
-  const rows = [['Run', 'Trade Size (in)', 'Conduit', 'Bend #', 'Type', 'Height (in)', 'Degrees', 'Mark Spacing (in)', 'Shrink (in)', 'Total Degrees', 'NEC 358.26', 'Notes']];
+  const rows = [['Run', 'Trade Size (in)', 'Bend #', 'Type', 'Height (in)', 'Degrees', 'Mark Spacing (in)', 'Shrink (in)', 'Total Degrees', 'NEC 358.26', 'Notes', 'Conduit']];
   runs.forEach(run => {
     const conduit = BEND_CONDUIT_TYPES[run.conduitType] || BEND_CONDUIT_TYPES.emt;
     const verdict = run.nec358_24Pass ? 'Pass' : 'FAIL';
-    if (!run.bends.length) rows.push([run.label, run.tradeSize, conduit, '', '', '', '', '', '', run.totalDegrees, verdict, run.nec358_24Message]);
+    if (!run.bends.length) rows.push([run.label, run.tradeSize, '', '', '', '', '', '', run.totalDegrees, verdict, run.nec358_24Message, conduit]);
     run.bends.forEach((bend, index) => {
       const last = index === run.bends.length - 1;
-      rows.push([run.label, run.tradeSize, conduit, index + 1, bend.type, bend.dimension, bend.degrees, bend.markSpacing ?? '', bend.shrink ?? '', last ? run.totalDegrees : '', last ? verdict : '', bend.note]);
+      rows.push([run.label, run.tradeSize, index + 1, bend.type, bend.dimension, bend.degrees, bend.markSpacing ?? '', bend.shrink ?? '', last ? run.totalDegrees : '', last ? verdict : '', bend.note, conduit]);
     });
   });
   return rows.map(row => row.map(csvCell).join(',')).join('\n');

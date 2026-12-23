@@ -88,31 +88,42 @@ export function cablesAlike(diametersIn) {
  *
  *   1 cable                          share = 1
  *   2 cables, and 3 in a triangle    share = w / 2
- *   3 cables, cradled                share = (3w − 2) / 3, the middle cable
- *   4 or more cables                 share = w / 2
+ *   3 cables, cradled                share = (3w − 2) / 3, the middle cable, and never less than in a triangle
+ *   4 or more cables                 share = 1
  *
- * The formulas hold for like cables in a conduit. For cables that differ by more than 10% in diameter
- * and for cables in tray no formula was found, so the whole tension is taken on one cable (share = 1).
+ * In a conduit wider than about 3.5 cables the triangle presses harder than the cradle, and nothing keeps
+ * three cables from lying in one, so the larger share is taken.
+ *
+ * The formulas hold for like cables in a conduit. The whole tension is taken on one cable (share = 1) for
+ * cables that differ by more than 10% in diameter, for cables in tray, and for four or more. Only Polywater
+ * gives a formula for four or more (w / 2 = 0.7); Southwire, Okonite and Cerrowire give none.
  *
  * Sources:
- *   Polywater, all five arrangements: https://www.polywater.com/en/knowledge-hub/coefficient-in-cable-pulling-part-4/
+ *   Polywater, one, two and three cables: https://www.polywater.com/en/knowledge-hub/coefficient-in-cable-pulling-part-4/
  *   Okonite Technical bulletin 5, one cable, cradled and triangular, against the limit of one cable:
  *     https://okonite.com/media/wysiwyg/Engineering Technical Center/Tech_05.pdf
  *   Cerrowire installation information, cradled:
  *     https://www.cerrowire.com/wp-content/uploads/2018/09/Cerrowire_Installation-Information_2013.pdf
  *
- * @param {{ factor: number|null, configuration: string }} correction a result of pullWeightCorrection
+ * The limit is that of one cable with T / R. Okonite prints 1,000 lbf/ft for two or more cables, for use with T / R of
+ * the whole pull only, and 500 lbf/ft with these formulas.
+ *
+ * @param {{ factor: number|null, configuration: string, ratio?: number|null }} correction a result of pullWeightCorrection
  * @param {boolean} alike true when the cables have about the same diameter, see cablesAlike
  * @returns {{ share: number, note: string }}
  */
-export function sidewallPressureShare({ factor, configuration }, alike) {
+export function sidewallPressureShare({ factor, configuration, ratio = null }, alike) {
   if (configuration === 'single') return { share: 1, note: 'Sidewall pressure is the tension leaving the bend divided by its radius.' };
   if (configuration === 'tray' || factor === null) return { share: 1, note: 'Sidewall pressure takes the whole tension on one cable, because the published formulas for several cables are for conduit.' };
   if (!alike) return { share: 1, note: 'Sidewall pressure takes the whole tension on one cable, because the cables are not known to be alike in diameter.' };
-  const cradled = configuration === 'cradled';
-  const share = cradled ? (3 * factor - 2) / 3 : factor / 2;
+  if (configuration === 'complex') return { share: 1, note: 'Sidewall pressure takes the whole tension on one cable, because cable makers give no formula for four or more cables.' };
+  const cradle = configuration === 'cradled' ? (3 * factor - 2) / 3 : 0;
+  // The factor of the same cables in a triangle.
+  const triangle = (configuration === 'cradled' ? (ratio ? 1 / Math.sqrt(1 - 1 / (ratio - 1) ** 2) : 1) : factor) / 2;
+  const cradled = cradle >= triangle;
+  const share = Math.max(cradle, triangle);
   const formula = cradled ? '(3w − 2)/3 of the tension' : 'w/2 of the tension';
-  const arrangement = { cradled: 'three cradled cables', triangular: 'three cables in a triangle', 'two-cable': 'two cables', complex: 'four or more cables' }[configuration] || configuration;
+  const arrangement = configuration === 'two-cable' ? 'two cables' : cradled ? 'three cradled cables' : 'three cables in a triangle';
   return { share, note: `Sidewall pressure is that on the cable pressed hardest: ${formula} for ${arrangement}, ${share.toFixed(2)} here, divided by the bend radius. Bends in tray take the whole tension.` };
 }
 
@@ -124,9 +135,11 @@ export function sidewallPressureShare({ factor, configuration }, alike) {
  *   https://usawire-cable.com/wp-content/uploads/bending-radii-and-pulling-tensions.pdf
  *   https://www.prioritywire.com/techdocs/bending.pdf
  *
- * @param {number} conductorCount conductors of all the cables in the pull
+ * @param {Array<number|null|undefined>} conductorCounts conductors of each cable in the pull. When one is not
+ *   known, the lower limit applies.
  * @returns {number}
  */
-export function bundleTensionFactor(conductorCount) {
-  return conductorCount > 3 ? 0.8 : 1;
+export function bundleTensionFactor(conductorCounts) {
+  const total = conductorCounts.map(count => (Number(count) > 0 ? Number(count) : Infinity)).reduce((sum, count) => sum + count, 0);
+  return total <= 3 ? 1 : 0.8;
 }

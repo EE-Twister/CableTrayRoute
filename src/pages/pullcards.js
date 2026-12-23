@@ -537,7 +537,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="pull-engineering-header">
           <div>
             <h3 id="pull-engineering-title-${pull.pull_number}">Limits and assumptions</h3>
-            <p class="field-hint">For this pull only. The limits come from the cable maker. The tension limit is compared with the tension of all the cables together, and the sidewall pressure limit is that of one cable. Applying them saves the pull plan in the project.</p>
+            <p class="field-hint">For this pull only. The limits come from the cable maker. The tension limit is compared with the tension of all the cables together, and the sidewall pressure limit is that of one cable. Don’t use a higher limit that a maker prints for two or more cables. Applying them saves the pull plan in the project.</p>
           </div>
           ${pullVerdictHtml(pull)}
         </div>
@@ -838,9 +838,9 @@ document.addEventListener('DOMContentLoaded', () => {
       'Jam Ratio': p.jam_check?.ratio ?? '',
       'Weight Correction Factor': p.weight_correction?.factor ?? '',
       'Weight Correction Basis': p.weight_correction?.note || '',
+      'Warnings': (p.coverage_warnings || []).join('; '),
       'Sidewall Pressure Share': p.sidewall_share?.share ?? '',
       'Sidewall Pressure Basis': p.sidewall_share?.note || '',
-      'Warnings': (p.coverage_warnings || []).join('; '),
     }));
     const wsEngineering = XLSX.utils.json_to_sheet(engineeringRows);
     XLSX.utils.book_append_sheet(wb, wsEngineering, 'Engineering Inputs');

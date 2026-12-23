@@ -291,7 +291,8 @@ export function sizePullBox(input) {
   // An angle pull saved with every conduit on one wall was a U pull: the page had one choice for both.
   const oneWall = wallA.length === 0 || wallB.length === 0;
   if (pullType === 'u' || oneWall) {
-    const wall = wallA.length ? wallA : wallB;
+    // Every conduit of a U pull is on the one wall, however they were listed.
+    const wall = [...wallA, ...wallB];
     if (wall.length < 2) {
       throw new Error(pullType === 'u'
         ? 'A U pull needs both conduits on the wall, the one in and the one out.'

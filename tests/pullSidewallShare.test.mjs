@@ -5,15 +5,18 @@ import { cablesAlike, pullWeightCorrection, sidewallPressureShare } from '../ana
 
 const close = (actual, expected, tolerance, label) => assert.ok(Math.abs(actual - expected) <= tolerance, `${label}: ${actual} should be ${expected}`);
 
-// Pressure on the worst cable, by arrangement: one T/R, two and triangular wT/2R, cradled (3w-2)T/3R, four or more wT/2R.
+// Pressure on the worst cable, by arrangement: one T/R, two and triangular wT/2R, cradled (3w-2)T/3R.
 // https://www.polywater.com/en/knowledge-hub/coefficient-in-cable-pulling-part-4/
 const share = (configuration, factor, alike = true) => sidewallPressureShare({ configuration, factor }, alike).share;
 assert.equal(share('single', 1), 1);
 close(share('two-cable', 1.32), 0.66, 1e-9, 'two cables');
 close(share('triangular', 1.5), 0.75, 1e-9, 'triangle');
 close(share('cradled', 1.25), 1.75 / 3, 1e-9, 'cradled');
-close(share('complex', 1.4), 0.7, 1e-9, 'four cables');
-// No published formula: the whole tension on one cable.
+// A wide conduit, D/d = 5: cradled w = 1 + 4/3 x (1/4)^2 = 1.0833 and (3w - 2)/3 = 0.417, but in a triangle w = 1 / sqrt(1 - 1/16)
+// = 1.0328 and w/2 = 0.516. Nothing keeps the cables out of the triangle, so the larger one counts.
+close(sidewallPressureShare(pullWeightCorrection({ cableCount: 3, cableDiameterIn: 1, conduitInnerDiameterIn: 5 }), true).share, 0.516, 0.001, 'wide conduit');
+// No formula, or one source only (four or more cables): the whole tension on one cable.
+assert.equal(share('complex', 1.4), 1);
 assert.equal(share('cradled', 1.25, false), 1);
 assert.equal(share('tray', 1), 1);
 assert.equal(cablesAlike([1, 1.1]), true);
@@ -81,4 +84,5 @@ close(limitOf(set('conduit', 3)), 5078.4, 0.01, 'three conductors: 3 x 1,692.8')
 close(limitOf(set('conduit', 4)), 5416.96, 0.01, 'four conductors: 0.8 x 4 x 1,692.8, it was 6,771');
 close(limitOf(set('conduit', 2, [], '3/C')), 0.8 * 2 * 1692.8, 0.01, 'two cables of three conductors are six conductors');
 assert.match(set('tray', 4).reasons.join(' '), /20% below/);
+close(limitOf(set('conduit', 2, [], '')), 0.8 * 2 * 1692.8, 0.01, 'a missing conductor count takes the lower limit');
 console.log('tension limit of pull sets: ok');
