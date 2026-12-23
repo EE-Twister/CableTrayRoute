@@ -12,4 +12,16 @@ export default {
     shows: [/The room needs about 8\.1 m² of vent panels, and 5 m² is fitted\. Office is 2\.5 m away, and the review distance is 3 m/, /20\.0 kPa/, /at 35 °C/],
     neverShows: [/\d (ft|psi|°F)/]
   },
+  hazareaclassification: {
+    press: '#run-study-btn',
+    start: page => page.byId('haz-example-btn').click(),
+    type: {
+      'haz-layout-width': ['100', '30.48'], 'haz-layout-height': ['50', '15.24'], 'haz-layout-elevation': ['20', '6.096'], 'haz-layout-grid': ['10', '3.048'],
+      '.area-geometry-x': ['50', '15.24'], '.area-geometry-radius': ['10', '3.048'], '.area-geometry-z-max': ['12', '3.6576'], '.equip-map-x': ['55', '16.764'], '.equip-map-z': ['5', '1.524'],
+    },
+    regions: ['equipment-results', 'haz-map-inspector', 'haz-map-canvas'],
+    // The device stands at 55 ft = 16.8 m, 5 ft = 1.52 m up. The area is 0 to 12 ft high, 3.7 m. The grid is 3 m apart.
+    shows: [/Position 16\.8 m X, 7\.62 m Y/, /Elevation 1\.52 m/, /0 to 3\.7 m elev\./, /Areas and devices, in m/, /Z 6\.1 m/],
+    neverShows: [/\d ft/]
+  },
 };

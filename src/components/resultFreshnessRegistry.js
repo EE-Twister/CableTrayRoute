@@ -57,8 +57,8 @@ const RESULT_SCOPES = Object.freeze({
   'cybercompliance.html': page(['run-cyber-study-btn'], {
     inputs: '#cyber-assets', regions: ['cyber-results-body'], companions: ['cyber-summary'], noted: ['cyber-summary'],
   }),
-  'hazareaclassification.html': page(['run-study-btn', 'check-equip-btn'], {
-    regions: ['area-results', 'equipment-results'], companions: ['warnings-panel'],
+  'hazareaclassification.html': page(['run-study-btn'], {
+    regions: ['equipment-results', 'area-results'], companions: ['warnings-panel'],
   }),
 
   // Pages with several calculations.

@@ -902,6 +902,44 @@ export function classificationReport(areas, equipment, checkResult) {
   };
 }
 
+const STATUS_RANK = ['PASS', 'WARN', 'INCOMPLETE', 'FAIL'];
+/** @param {string[]} statuses @param {string} none what to say when nothing was checked */
+const worstOf = (statuses, none) => STATUS_RANK[Math.max(-1, ...statuses.map(status => STATUS_RANK.indexOf(status)))] || none;
+
+/** The status of one device. Results saved before each device had one are read the same way. */
+export function equipmentStatus(row, result = null) {
+  return row.status || result?.mapModel?.equipment?.find(item => item.id === row.equipId)?.status
+    || (row.pass === false ? 'FAIL' : row.incomplete ? 'INCOMPLETE' : row.pass === null || row.warnings?.length ? 'WARN' : 'PASS');
+}
+
+/**
+ * Gives each device one status and carries the worst one up to its area and to the study, so that the map, the tables
+ * and the answer say the same. Changes the result it is given.
+ */
+function withOneStatus(result) {
+  result.equipment.forEach(row => { row.status = equipmentStatus(row, result); });
+  result.areas.forEach(area => {
+    area.status = worstOf(result.equipment.filter(row => row.areaId === area.id).map(row => row.status), 'INFO');
+    const mapped = result.mapModel.areas.find(item => item.id === area.id);
+    if (mapped) mapped.status = area.status;
+  });
+  result.summary.status = worstOf(result.equipment.map(row => row.status), 'NOT CHECKED');
+}
+
+/** The zones whose equipment an area asks for: the gas zone, the dust zone, or null. @param {object} area normalised, or a row of the report */
+export function zonesNeeded(area = {}) {
+  if (area.standard !== 'NEC') return { gas: area.iecZone || null, dust: area.dustZone || null };
+  if (area.necClass === 'III') return { gas: null, dust: CLASS_III_DUST_ZONE[area.necDivision] || '20' };
+  const [strictest = null] = [...(NEC_DIV_TO_IEC_ZONE[`${area.necClass}-${area.necDivision}`] || [])].sort();
+  return area.necClass === 'II' ? { gas: null, dust: strictest } : { gas: strictest, dust: null };
+}
+
+/** The protection types that may stand in an area, by their zone alone. Group and T-rating come on top. */
+export function protectionTypesFor(area) {
+  const { gas, dust } = zonesNeeded(area);
+  return EX_PROTECTION_TYPES.filter(type => (!gas || type.zones.includes(gas)) && (!dust || type.dustZones.includes(dust)));
+}
+
 /** Format a short human-readable designation string for an area. */
 function _areaDesignation(area) {
   if (area.standard === 'NEC') {
@@ -959,6 +997,7 @@ export function runHazAreaStudy(inputs) {
     _inputs: inputs,
   };
   result.mapModel = buildHazAreaMapModel(inputs, result);
+  withOneStatus(result);
 
   return {
     valid:   true,

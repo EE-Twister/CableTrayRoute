@@ -62,6 +62,9 @@ const RUN_BUTTONS = {
   windload: '#calc-btn',
 };
 
+/** Pages that start empty and offer an example. */
+const EXAMPLE_BUTTONS = { hazareaclassification: '#haz-example-btn' };
+
 async function openBlank(page, name) {
   await page.goto(`${base}/${name}.html`);
   await page.waitForFunction(() => Boolean(window.dataStore));
@@ -73,6 +76,7 @@ const result = page => page.locator('#unsaved-result-line + *');
 for (const [name, button] of Object.entries(RUN_BUTTONS)) {
   test(`${name} shows its result with no project open`, async ({ page }) => {
     await openBlank(page, name);
+    if (EXAMPLE_BUTTONS[name]) await page.locator(EXAMPLE_BUTTONS[name]).click();
     await page.locator(button).first().click();
     await expect(line(page)).toContainText('Not saved. This result is lost when you leave this page.');
     await expect(result(page)).toBeVisible();

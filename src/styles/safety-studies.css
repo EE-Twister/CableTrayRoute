@@ -4,3 +4,12 @@
 .safety-beside { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem 1.5rem; align-items: start; }
 .safety-beside > * { min-width: 0; }
 .safety-beside > .sketch { margin: 0; }
+
+/* Hazardous areas: several short boxes to a row, and the zone a device stands in. */
+.hazarea-page :is(.area-row, .equip-row) .field-row-inline:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: 0.6rem 1rem; align-items: start; }
+.hazarea-page :is(.area-row, .equip-row) label { display: grid; gap: 0.2rem; margin: 0; }
+.hazarea-page :is(.area-row, .equip-row) label[hidden] { display: none; }
+.hazarea-page :is(.area-row, .equip-row) :is(input, select) { width: 100%; max-width: 100%; box-sizing: border-box; }
+.haz-from-list { margin: 0 0 1rem; }
+.haz-from-list__items { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 0.35rem 1rem; max-height: 14rem; margin: 0.5rem 0; overflow: auto; }
+.haz-zones__here { outline: 2px solid var(--color-text); outline-offset: -2px; }

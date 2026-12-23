@@ -55,7 +55,7 @@ const HELD = [
   ['sustainability.html', 'src/pages/sustainability.js', 'calculate-btn', 'results', 'project-life', '10'],
   ['transientstability.html', 'src/pages/transientstability.js', 'calc-btn', 'results', 't-clear', '0.8'],
   ['ibr.html', 'src/pages/ibr.js', 'pv-run-btn', 'pv-results', 'pv-temp', '50'],
-  ['hazareaclassification.html', 'src/pages/hazareaclassification.js', 'run-study-btn', 'area-results', 'haz-layout-width', '90'],
+  ['hazareaclassification.html', 'src/pages/hazareaclassification.js', 'run-study-btn', 'area-results', 'haz-layout-width', '90', { 'haz-example-btn': 'click' }],
 ];
 
 async function inPage([html, script, button, result, input, value, fill], live) {
@@ -153,26 +153,25 @@ const EXTRA = {
   async hazardousArea() {
     const { openPage } = await import('./helpers/calculatorPage.mjs');
     const page = await openPage('hazareaclassification.html', 'src/pages/hazareaclassification.js', { registry: true });
+    await page.click('haz-example-btn');
     await page.click('run-study-btn');
-    assert.match(page.shown('area-results'), /PASS/);
+    // The example has no certificate number, so its one status is "To check", in both tables.
+    assert.match(page.shown('area-results'), /To check/);
+    assert.match(page.shown('equipment-results'), /Suitable, see the note.*To check/s);
     // The review's case: the junction box turns into a type that zone 1 doesn't allow.
     const protection = page.document.querySelector('.equip-protection');
     const first = protection.value;
     await page.set(protection, 'nA');
     assert.equal(page.shown('area-results') + page.shown('equipment-results'), '');
-    await page.click('tab-equipment');
-    await page.click('check-equip-btn');
-    assert.match(page.shown('equipment-results'), /FAIL/);
-    await page.click('tab-areas');
-    assert.equal(page.shown('area-results'), '', 'the area list was not drawn again');
     await page.click('run-study-btn');
-    assert.match(page.shown('area-results'), /FAIL/);
+    assert.match(page.shown('equipment-results'), /Junction Box may not stand in Pump Room.*Here, not allowed/s);
+    assert.match(page.shown('area-results'), /Fail/);
     assert.deepEqual(page.notes(), []);
     await page.set(protection, first);
     // A run without an area is refused. It draws no result, and the old one stays hidden.
     page.document.querySelector('.area-remove-btn').click();
     await page.click('run-study-btn');
-    assert.match(page.shown('warnings-panel'), /Input errors/);
+    assert.match(page.shown('warnings-panel'), /Not checked.*Add a classified area first/s);
     assert.equal(page.shown('area-results') + page.shown('equipment-results'), '');
   },
   async harmonicDemand() {

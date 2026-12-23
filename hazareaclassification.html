@@ -134,23 +134,23 @@
       <section class="field-group haz-map-panel" aria-labelledby="haz-map-title">
         <div class="haz-map-panel__header">
           <div>
-            <h2 id="haz-map-title">Visual Layout</h2>
-            <p class="hint">A schematic 3D volume view of classified areas and equipment positions. Geometry fields are optional; legacy studies receive generated default volumes until real coordinates are entered.</p>
+            <h2 id="haz-map-title">Areas and devices</h2>
+            <p class="hint">The areas and devices as you enter them. Positions are optional: an area without one gets a place in the drawing, and a device without one stands in the middle of its area.</p>
           </div>
           <div id="haz-map-summary" class="haz-map-summary" aria-live="polite"></div>
         </div>
         <div class="haz-layout-controls" aria-label="Facility layout dimensions">
           <label>Facility Width (ft)
-            <input type="number" id="haz-layout-width" value="80" min="1" step="1" inputmode="decimal" aria-label="Facility width in feet">
+            <input type="number" id="haz-layout-width" data-base-unit="ft" value="80" min="1" step="any" inputmode="decimal" aria-label="Facility width (ft)">
           </label>
           <label>Facility Height (ft)
-            <input type="number" id="haz-layout-height" value="50" min="1" step="1" inputmode="decimal" aria-label="Facility height in feet">
+            <input type="number" id="haz-layout-height" data-base-unit="ft" value="50" min="1" step="any" inputmode="decimal" aria-label="Facility height (ft)">
           </label>
           <label>Grid Spacing (ft)
-            <input type="number" id="haz-layout-grid" value="10" min="1" step="1" inputmode="decimal" aria-label="Grid spacing in feet">
+            <input type="number" id="haz-layout-grid" data-base-unit="ft" value="10" min="1" step="any" inputmode="decimal" aria-label="Grid spacing (ft)">
           </label>
           <label>Vertical Limit (ft)
-            <input type="number" id="haz-layout-elevation" value="20" min="1" step="1" inputmode="decimal" aria-label="Facility vertical limit in feet">
+            <input type="number" id="haz-layout-elevation" data-base-unit="ft" value="20" min="1" step="any" inputmode="decimal" aria-label="Facility vertical limit (ft)">
           </label>
         </div>
         <div class="haz-map-workspace">
@@ -169,10 +169,10 @@
               <button type="button" id="haz-map-reset-view" class="btn haz-map-view-btn" aria-label="Reset map view" title="Reset view">&#8962;</button>
               <span id="haz-map-view-readout" class="haz-map-view-readout" aria-live="polite"></span>
             </div>
-            <div id="haz-map-canvas" class="haz-map-canvas" role="img" aria-label="Hazardous area classification plan map"></div>
+            <div id="haz-map-canvas" data-units-skip class="haz-map-canvas" role="img" aria-label="Hazardous area classification plan map"></div>
             <div id="haz-map-legend" class="haz-map-legend" aria-label="Map legend"></div>
           </div>
-          <aside id="haz-map-inspector" class="haz-map-inspector" aria-live="polite"></aside>
+          <aside id="haz-map-inspector" data-units-text="ft" class="haz-map-inspector" aria-live="polite"></aside>
         </div>
       </section>
 
@@ -184,7 +184,7 @@
           Classified Areas
         </button>
         <button role="tab" id="tab-equipment" aria-controls="panel-equipment" aria-selected="false" class="tab-btn">
-          Equipment Checker
+          Devices
         </button>
       </div>
 
@@ -196,7 +196,7 @@
         <section aria-label="Classified areas" class="field-group">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.5rem; margin-bottom:.75rem">
             <h2 style="margin:0">Classified Areas</h2>
-            <button type="button" id="add-area-btn" class="btn">+ Add Area</button>
+            <button type="button" id="add-area-btn" class="btn">+ Add area</button>
           </div>
           <p class="hint">Define each hazardous area. Assign a unique ID (used to link equipment). Choose NEC Class/Division or IEC Zone classification.</p>
 
@@ -204,17 +204,6 @@
             <!-- Area rows inserted dynamically by hazareaclassification.js -->
           </div>
         </section>
-
-        <div class="action-row" style="margin:1.5rem 0; display:flex; gap:.75rem; flex-wrap:wrap">
-          <button type="button" id="run-study-btn" class="btn btn--primary primary-btn">Run Classification Check</button>
-          <button type="button" id="export-csv-btn" class="btn" disabled aria-disabled="true">Export CSV</button>
-        </div>
-
-        <div id="warnings-panel" hidden aria-live="polite"></div>
-
-        <!-- Area map summary table (rendered after study run) -->
-        <section id="area-results" data-study-result="hazAreaClassification" hidden aria-label="Area classification results"></section>
-
       </div>
 
       <!-- ================================================================== -->
@@ -224,23 +213,28 @@
 
         <section aria-label="Ex-rated equipment" class="field-group">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.5rem; margin-bottom:.75rem">
-            <h2 style="margin:0">Ex-Rated Equipment</h2>
-            <button type="button" id="add-equip-btn" class="btn">+ Add Equipment</button>
+            <h2 style="margin:0">Devices in classified areas</h2>
+            <button type="button" id="add-equip-btn" class="btn">+ Add device</button>
           </div>
-          <p class="hint">Enter each device installed in a classified area. Assign it to an Area ID defined on the Classified Areas tab. The checker verifies Ex protection type, equipment group, and T-rating against the area's requirements.</p>
+          <p class="hint">Enter each device that stands in a classified area and choose its area. The check compares its protection type, group and T-rating with what the area asks for.</p>
+          <div id="haz-from-list"></div>
+          <datalist id="haz-area-ids"></datalist>
 
           <div id="equipment-container" aria-label="Equipment list">
             <!-- Equipment rows inserted dynamically -->
           </div>
         </section>
-
-        <div class="action-row" style="margin:1.5rem 0; display:flex; gap:.75rem; flex-wrap:wrap">
-          <button type="button" id="check-equip-btn" class="btn btn--primary">Check Equipment</button>
-        </div>
-
-        <section id="equipment-results" data-study-result="hazAreaClassification" hidden aria-label="Equipment compatibility results"></section>
-
       </div>
+
+      <div class="main-actions">
+        <button type="button" id="run-study-btn" class="btn primary-btn">Check the devices</button>
+        <button type="button" id="haz-example-btn" class="btn">Load an example</button>
+        <button type="button" id="export-csv-btn" class="btn" disabled aria-disabled="true">Export CSV</button>
+      </div>
+
+      <div id="warnings-panel" hidden aria-live="polite"></div>
+      <section id="equipment-results" data-study-result="hazAreaClassification" hidden aria-label="Device check"></section>
+      <section id="area-results" data-study-result="hazAreaClassification" hidden aria-label="Classified areas"></section>
 
       <!-- ================================================================== -->
       <!-- Engineer review / approval panel                                   -->
@@ -264,7 +258,7 @@
         <li><strong>Gas / Dust Group:</strong> Identifies the specific hazardous substance class. Equipment must be rated for the group.</li>
         <li><strong>T-Rating:</strong> Minimum T-class required by the area (based on the substance's auto-ignition temperature). T6 = 85 °C (most restrictive); T1 = 450 °C (least restrictive).</li>
       </ul>
-      <h3>Visual Layout</h3>
+      <h3>Areas and devices drawing</h3>
       <ul>
         <li><strong>Facility dimensions:</strong> Set the schematic volume width, height, and grid spacing in feet.</li>
         <li><strong>Vertical limit:</strong> Set the elevation scale used by the 3D volume map.</li>
@@ -275,21 +269,21 @@
         <li><strong>Map Position:</strong> Place equipment markers by X/Y/elevation coordinate. Blank equipment positions default to the assigned area center.</li>
         <li><strong>Markers:</strong> Green circles pass, red diamonds fail, amber triangles warn, and blue squares show unchecked equipment.</li>
       </ul>
-      <h3>Equipment Checker Tab</h3>
+      <h3>Devices Tab</h3>
       <ul>
-        <li><strong>Area ID:</strong> Must match an Area ID defined on the Classified Areas tab.</li>
+        <li><strong>Area ID:</strong> The area the device stands in. The box offers the IDs of the Classified Areas tab and says so when one doesn't exist.</li>
         <li><strong>Ex Protection Type:</strong> IEC 60079 protection method (d = flameproof, e = increased safety, ia/ib = intrinsic safety, ta/tb/tc = dust enclosure, etc.). Method &amp; Standards lists the zones each type suits.</li>
         <li><strong>Equipment Group:</strong> IEC group stamped on the nameplate (IIA/IIB/IIC for gas; IIIA/IIIB/IIIC for dust).</li>
         <li><strong>T-Rating:</strong> Maximum surface temperature class stamped on the nameplate (T1–T6). Must be ≤ area requirement.</li>
         <li><strong>Cert Number:</strong> ATEX, IECEx, or NEC listing certificate reference for traceability.</li>
       </ul>
-      <h3>Result Codes</h3>
+      <h3>Results</h3>
       <ul>
-        <li><strong>PASS:</strong> All checks satisfied — equipment is suitable for the assigned area.</li>
-        <li><strong>FAIL:</strong> One or more compatibility failures — do not install without resolution.</li>
-        <li><strong>INCOMPLETE:</strong> Something needed for the check is missing, so it is not a pass. The issue list names it.</li>
-        <li><strong>NOT CHECKED:</strong> No equipment is assigned to an area yet.</li>
-        <li><strong>WARN:</strong> Missing data (no cert number, no T-rating declared) — verify before installation.</li>
+        <li><strong>Pass:</strong> The device suits its area.</li>
+        <li><strong>Fail:</strong> The device may not stand there. The reason names what doesn't fit.</li>
+        <li><strong>Incomplete:</strong> Something needed for the check is missing, so it is not a pass. The list names it.</li>
+        <li><strong>To check:</strong> The device suits its area, but something is still open, such as a certificate number.</li>
+        <li><strong>Not checked:</strong> The check hasn't run since the last change, or the area has no device.</li>
       </ul>
       <button id="close-help-btn" class="btn">Close</button>
     </div>

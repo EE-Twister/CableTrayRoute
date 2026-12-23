@@ -15,14 +15,14 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - Routes without source files: 0
 - Routes with undocumented reads: 0
 - Routes with undocumented writes: 0
-- Routes with declared inputs not statically read: 49
+- Routes with declared inputs not statically read: 48
 - Routes with explicitly indirect project inputs: 48
 - Routes with declared outputs not statically written: 1
 - Direct browser storage hits: 2
 - Unclassified direct browser storage hits: 0
 - Direct browser storage classifications: session-handoff=2
 - Actionable failures: 1
-- Warnings: 80
+- Warnings: 79
 
 ## Findings
 
@@ -3272,7 +3272,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Protection
-- Source files: `analysis/answerModel.mjs`, `analysis/answers/bessHazardAnswer.mjs`, `analysis/answers/equipment.mjs`, `analysis/bessHazard.mjs`, `analysis/siteData.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `analysis/valueRecord.mjs`, `src/bessHazard.js`, `src/components/answerStrip.mjs`, `src/components/fieldMessage.js`, `src/components/inputSketch.mjs`, `src/components/projectInputBinding.js`, `src/components/resultViz.mjs`, `src/components/sketchParts.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/components/svgKit.mjs`, `src/components/valueSourceTag.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/pages/bessHazard.js`, `src/quickCalculation.mjs`, `src/safety/bessDistanceSketch.mjs`, `src/safety/measureField.mjs`, `src/saveShownStudy.mjs`, `src/siteFieldMap.mjs`, `src/studyCases.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `units.js`
+- Source files: `analysis/answerModel.mjs`, `analysis/answers/bessHazardAnswer.mjs`, `analysis/answers/equipment.mjs`, `analysis/answers/hazAreaAnswer.mjs`, `analysis/bessHazard.mjs`, `analysis/hazAreaClassification.mjs`, `analysis/siteData.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `analysis/valueRecord.mjs`, `src/bessHazard.js`, `src/components/answerStrip.mjs`, `src/components/fieldMessage.js`, `src/components/inputSketch.mjs`, `src/components/projectInputBinding.js`, `src/components/resultViz.mjs`, `src/components/sketchParts.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/components/svgKit.mjs`, `src/components/valueSourceTag.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/pages/bessHazard.js`, `src/quickCalculation.mjs`, `src/safety/bessDistanceSketch.mjs`, `src/safety/measureField.mjs`, `src/saveShownStudy.mjs`, `src/siteFieldMap.mjs`, `src/studyCases.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `units.js`
 
 **Undocumented Reads**
 - None
@@ -3294,33 +3294,33 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `equipment`
-  - src/pages/bessHazard.js:62 getEquipment()
+  - src/pages/bessHazard.js:72 getEquipment()
 - `settings.siteData`
-  - src/pages/bessHazard.js:62 getSiteProjectMeta()
+  - src/pages/bessHazard.js:72 getSiteProjectMeta()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - src/pages/bessHazard.js:262 captureStudyRunContext()
-  - src/pages/bessHazard.js:404 getStudyAssessments()
-  - src/pages/bessHazard.js:62 getStudyAssessments()
+  - src/pages/bessHazard.js:266 captureStudyRunContext()
+  - src/pages/bessHazard.js:411 getStudyAssessments()
+  - src/pages/bessHazard.js:72 getStudyAssessments()
 - `studyResults`
-  - src/pages/bessHazard.js:132 getStudies()
-  - src/pages/bessHazard.js:404 getStudyAssessments()
-  - src/pages/bessHazard.js:62 getStudies()
-  - src/pages/bessHazard.js:62 getStudyAssessments()
+  - src/pages/bessHazard.js:142 getStudies()
+  - src/pages/bessHazard.js:411 getStudyAssessments()
+  - src/pages/bessHazard.js:72 getStudies()
+  - src/pages/bessHazard.js:72 getStudyAssessments()
 - `studyResults.bessHazard`
-  - src/pages/bessHazard.js:132 getStudies().bessHazard
+  - src/pages/bessHazard.js:142 getStudies().bessHazard
 
 **Detected Writes**
 - `settings.studyApprovals`
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - src/pages/bessHazard.js:278 saveShownStudy()
+  - src/pages/bessHazard.js:288 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 - `studyResults`
-  - src/pages/bessHazard.js:278 saveShownStudy()
+  - src/pages/bessHazard.js:288 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 
@@ -3328,7 +3328,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Protection
-- Source files: `analysis/hazAreaClassification.mjs`, `analysis/siteData.mjs`, `analysis/studyChanges.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/hazareaclassification.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/pages/hazareaclassification.js`, `src/quickCalculation.mjs`, `src/saveShownStudy.mjs`, `src/studyCases.mjs`, `utils/csv.mjs`
+- Source files: `analysis/answerModel.mjs`, `analysis/answers/bessHazardAnswer.mjs`, `analysis/answers/equipment.mjs`, `analysis/answers/hazAreaAnswer.mjs`, `analysis/hazAreaClassification.mjs`, `analysis/siteData.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `src/components/answerStrip.mjs`, `src/components/fieldMessage.js`, `src/components/resultViz.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/hazareaclassification.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/pages/hazareaclassification.js`, `src/quickCalculation.mjs`, `src/saveShownStudy.mjs`, `src/studyCases.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `units.js`, `utils/csv.mjs`
 
 **Undocumented Reads**
 - None
@@ -3337,7 +3337,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - None
 
 **Declared Inputs Not Statically Read**
-- `equipment` - No static read/write evidence was detected for this declared input.
+- None
 
 **Declared Indirect Workflow Inputs**
 - `settings.designBasis` - Broad workflow context; many pages declare design basis as a readiness/handoff input even when the page does not directly read it.
@@ -3349,32 +3349,29 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - None
 
 **Detected Reads**
+- `equipment`
+  - src/pages/hazareaclassification.js:300 getEquipment()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - src/pages/hazareaclassification.js:1349 getStudyAssessments()
-  - src/pages/hazareaclassification.js:537 captureStudyRunContext()
-  - src/pages/hazareaclassification.js:556 captureStudyRunContext()
+  - src/pages/hazareaclassification.js:1398 getStudyAssessments()
+  - src/pages/hazareaclassification.js:583 captureStudyRunContext()
 - `studyResults`
-  - src/pages/hazareaclassification.js:101 getStudies()
-  - src/pages/hazareaclassification.js:1277 getStudies()
-  - src/pages/hazareaclassification.js:1349 getStudyAssessments()
+  - src/pages/hazareaclassification.js:125 getStudies()
+  - src/pages/hazareaclassification.js:1398 getStudyAssessments()
 - `studyResults.hazAreaClassification`
-  - src/pages/hazareaclassification.js:101 getStudies().hazAreaClassification
-  - src/pages/hazareaclassification.js:1277 getStudies().hazAreaClassification
+  - src/pages/hazareaclassification.js:125 getStudies().hazAreaClassification
 
 **Detected Writes**
 - `settings.studyApprovals`
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - src/pages/hazareaclassification.js:537 saveShownStudy()
-  - src/pages/hazareaclassification.js:556 saveShownStudy()
+  - src/pages/hazareaclassification.js:583 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 - `studyResults`
-  - src/pages/hazareaclassification.js:537 saveShownStudy()
-  - src/pages/hazareaclassification.js:556 saveShownStudy()
+  - src/pages/hazareaclassification.js:583 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 

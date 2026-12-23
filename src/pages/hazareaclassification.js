@@ -11,13 +11,32 @@ import {
   T_RATINGS,
   buildHazAreaMapModel,
   normalizeHazAreaLayout,
+  equipmentStatus,
+  protectionTypesFor,
+  zonesNeeded,
 } from '../../analysis/hazAreaClassification.mjs';
-import { getStudies, getStudyAssessments, captureStudyRunContext } from '../../dataStore.mjs';
+import { getEquipment, getStudies, getStudyAssessments, captureStudyRunContext } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
 import { studyLifecycleMetadataRows } from '../../analysis/studyExportMetadata.mjs';
 import { csvCell } from '../../utils/csv.mjs';
+import { describeStudyAnswer } from '../../analysis/studyAnswers.mjs';
+import '../../analysis/answers/equipment.mjs';
+import { countOf } from '../../analysis/answerModel.mjs';
+import { renderAnswer } from '../components/answerStrip.mjs';
+import { stackedBarHtml, statusBadgeHtml } from '../components/resultViz.mjs';
+import { clearFieldMessages, showFieldMessages } from '../components/fieldMessage.js';
+import { measure, onUnitsChange, unitLabel } from '../units/unitLayer.mjs';
+
+/** The one status of a device or an area, in the words and the badge that every page uses. */
+const STATUS_WORDS = { PASS: ['pass', 'Pass'], FAIL: ['fail', 'Fail'], WARN: ['warn', 'To check'], INCOMPLETE: ['warn', 'Incomplete'] };
+const statusBadge = status => statusBadgeHtml(...(STATUS_WORDS[status] || ['na', 'Not checked']));
+
+const EXAMPLE = {
+  area: { id: 'zone-1', label: 'Pump Room', standard: 'IEC', iecZone: '1', gasGroup: 'IIB', tRating: 'T3', geometry: { shape: 'circle', xFt: 40, yFt: 25, radiusFt: 12, zMinFt: 0, zMaxFt: 12 } },
+  device: { id: 'e1', label: 'Junction Box', hazAreaId: 'zone-1', exProtection: 'e', exGroup: 'IIB', tRating: 'T3', xFt: 40, yFt: 25, zFt: 4 },
+};
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -83,11 +102,16 @@ document.addEventListener('DOMContentLoaded', () => {
     handleStudyInputChanged();
   });
   document.getElementById('add-equip-btn').addEventListener('click', () => {
-    addEquipRow();
+    const areaIds = readAreas().map(area => area.id).filter(Boolean);
+    addEquipRow({ hazAreaId: areaIds.length === 1 ? areaIds[0] : '' });
     handleStudyInputChanged();
   });
   document.getElementById('run-study-btn').addEventListener('click', runStudy);
-  document.getElementById('check-equip-btn').addEventListener('click', checkEquipment);
+  document.getElementById('haz-example-btn').addEventListener('click', () => {
+    addAreaRow(EXAMPLE.area);
+    addEquipRow(EXAMPLE.device);
+    handleStudyInputChanged();
+  });
   exportBtn.addEventListener('click', exportCsv);
 
   [layoutWidthInput, layoutHeightInput, layoutGridInput, layoutElevationInput].forEach((input) => {
@@ -108,28 +132,10 @@ document.addEventListener('DOMContentLoaded', () => {
     renderMapPreview(saved);
   } else {
     setLayoutInputs();
-    addAreaRow({
-      id: 'zone-1',
-      label: 'Pump Room',
-      standard: 'IEC',
-      iecZone: '1',
-      gasGroup: 'IIB',
-      tRating: 'T3',
-      geometry: { shape: 'circle', xFt: 40, yFt: 25, radiusFt: 12, zMinFt: 0, zMaxFt: 12 }
-    });
-    addEquipRow({
-      id: 'e1',
-      label: 'Junction Box',
-      hazAreaId: 'zone-1',
-      exProtection: 'e',
-      exGroup: 'IIB',
-      tRating: 'T3',
-      xFt: 40,
-      yFt: 25,
-      zFt: 4
-    });
     renderMapPreview();
   }
+  drawListPicker();
+  onUnitsChange(() => renderMapPreview());
 
   function setLayoutInputs(layout = {}) {
     const normalized = normalizeHazAreaLayout(layout);
@@ -278,6 +284,32 @@ document.addEventListener('DOMContentLoaded', () => {
   function handleStudyInputChanged() {
     latestStudyResult = null;
     renderMapPreview();
+    drawListPicker();
+  }
+
+  /** The IDs a device can name, the way in from the Equipment List, and the example while there is nothing else. */
+  function drawListPicker() {
+    const areaIds = readAreas().map(area => area.id).filter(Boolean);
+    document.getElementById('haz-area-ids').innerHTML = [...new Set(areaIds)].map(id => `<option value="${escapeHtml(id)}"></option>`).join('');
+    document.getElementById('haz-example-btn').hidden = areaIds.length > 0 || document.querySelector('.equip-row') !== null;
+    document.querySelectorAll('.equip-row').forEach(row => {
+      const named = row.querySelector('.equip-area-id').value.trim();
+      row.querySelector('.equip-area-problem').textContent = named && !areaIds.includes(named) ? 'No area has this ID.' : '';
+    });
+    const here = new Set(readEquipment().map(item => item.id));
+    const listed = getEquipment().map(item => ({ tag: String(item.tag || item.id || ''), description: item.description || '' })).filter(item => item.tag && !here.has(item.tag));
+    const host = document.getElementById('haz-from-list');
+    const open = host.querySelector('details')?.open;
+    host.innerHTML = listed.length ? `<details${open ? ' open' : ''} class="haz-from-list">
+      <summary>Add from the Equipment List (${countOf(listed.length, 'items')} not in this check)</summary>
+      <div class="haz-from-list__items" data-study-lifecycle-ignore="true">${listed.map(item => `<label><input type="checkbox" value="${escapeHtml(item.tag)}"> ${escapeHtml(item.tag)}${item.description ? `, ${escapeHtml(item.description)}` : ''}</label>`).join('')}</div>
+      <button type="button" class="btn" id="haz-add-listed-btn">Add the ticked items</button>
+    </details>` : '';
+    host.querySelector('#haz-add-listed-btn')?.addEventListener('click', () => {
+      const ticked = new Set([...host.querySelectorAll('input:checked')].map(box => box.value));
+      listed.filter(item => ticked.has(item.tag)).forEach(item => addEquipRow({ id: item.tag, label: item.description || item.tag, hazAreaId: areaIds.length === 1 ? areaIds[0] : '' }));
+      if (ticked.size) handleStudyInputChanged();
+    });
   }
 
   function enableExport() {
@@ -357,13 +389,13 @@ document.addEventListener('DOMContentLoaded', () => {
               <option value="rect"${shape === 'rect' ? ' selected' : ''}>Rectangle</option>
             </select>
           </label>
-          <label>Center X (ft) <input type="number" class="area-geometry-x" value="${formatNumberValue(geometry.xFt)}" step="1" inputmode="decimal" aria-label="Area center X in feet"></label>
-          <label>Center Y (ft) <input type="number" class="area-geometry-y" value="${formatNumberValue(geometry.yFt)}" step="1" inputmode="decimal" aria-label="Area center Y in feet"></label>
-          <label class="area-circle-field">Radius (ft) <input type="number" class="area-geometry-radius" value="${formatNumberValue(geometry.radiusFt)}" min="1" step="1" inputmode="decimal" aria-label="Area radius in feet"></label>
-          <label class="area-rect-field">Width (ft) <input type="number" class="area-geometry-width" value="${formatNumberValue(geometry.widthFt)}" min="1" step="1" inputmode="decimal" aria-label="Area width in feet"></label>
-          <label class="area-rect-field">Height (ft) <input type="number" class="area-geometry-height" value="${formatNumberValue(geometry.heightFt)}" min="1" step="1" inputmode="decimal" aria-label="Area height in feet"></label>
-          <label>Bottom Elev. (ft) <input type="number" class="area-geometry-z-min" value="${formatNumberValue(geometry.zMinFt)}" min="0" step="1" inputmode="decimal" aria-label="Area bottom elevation in feet"></label>
-          <label>Top Elev. (ft) <input type="number" class="area-geometry-z-max" value="${formatNumberValue(geometry.zMaxFt)}" min="0" step="1" inputmode="decimal" aria-label="Area top elevation in feet"></label>
+          <label>Center X (ft) <input type="number" class="area-geometry-x" data-base-unit="ft" value="${formatNumberValue(geometry.xFt)}" step="any" inputmode="decimal" aria-label="Area center X (ft)"></label>
+          <label>Center Y (ft) <input type="number" class="area-geometry-y" data-base-unit="ft" value="${formatNumberValue(geometry.yFt)}" step="any" inputmode="decimal" aria-label="Area center Y (ft)"></label>
+          <label class="area-circle-field">Radius (ft) <input type="number" class="area-geometry-radius" data-base-unit="ft" value="${formatNumberValue(geometry.radiusFt)}" min="1" step="any" inputmode="decimal" aria-label="Area radius (ft)"></label>
+          <label class="area-rect-field">Width (ft) <input type="number" class="area-geometry-width" data-base-unit="ft" value="${formatNumberValue(geometry.widthFt)}" min="1" step="any" inputmode="decimal" aria-label="Area width (ft)"></label>
+          <label class="area-rect-field">Height (ft) <input type="number" class="area-geometry-height" data-base-unit="ft" value="${formatNumberValue(geometry.heightFt)}" min="1" step="any" inputmode="decimal" aria-label="Area height (ft)"></label>
+          <label>Bottom Elev. (ft) <input type="number" class="area-geometry-z-min" data-base-unit="ft" value="${formatNumberValue(geometry.zMinFt)}" min="0" step="any" inputmode="decimal" aria-label="Area bottom elevation (ft)"></label>
+          <label>Top Elev. (ft) <input type="number" class="area-geometry-z-max" data-base-unit="ft" value="${formatNumberValue(geometry.zMaxFt)}" min="0" step="any" inputmode="decimal" aria-label="Area top elevation (ft)"></label>
         </div>
       </div>`;
 
@@ -455,15 +487,15 @@ document.addEventListener('DOMContentLoaded', () => {
     row.innerHTML = `
       <div class="haz-row-header">
         <div class="haz-row-title-block">
-          <strong>Equipment ${id}</strong>
+          <strong>Device ${id}</strong>
           <span class="haz-row-status-pill" data-role="map-status">Map pending</span>
         </div>
         <button type="button" class="btn equip-remove-btn" aria-label="Remove equipment ${id}" title="Remove">x</button>
       </div>
       <div class="field-row-inline">
-        <label>Equipment ID <input type="text" class="equip-id" value="${escapeHtml(defaults.id || `equip-${id}`)}" placeholder="e.g. JB-101" aria-label="Equipment ID"></label>
-        <label>Label / Description <input type="text" class="equip-label" value="${escapeHtml(defaults.label || '')}" placeholder="e.g. Junction Box" aria-label="Equipment label"></label>
-        <label>Assigned Area ID <input type="text" class="equip-area-id" value="${escapeHtml(defaults.hazAreaId || '')}" placeholder="e.g. pump-room" aria-label="Assigned area ID"></label>
+        <label>Device ID <input type="text" class="equip-id" value="${escapeHtml(defaults.id || `equip-${id}`)}" placeholder="e.g. JB-101" aria-label="Equipment ID"></label>
+        <label>Label / Description <input type="text" class="equip-label" value="${escapeHtml(defaults.label || '')}" placeholder="e.g. Junction box" aria-label="Equipment label"></label>
+        <label>Area it stands in <input type="text" class="equip-area-id" list="haz-area-ids" value="${escapeHtml(defaults.hazAreaId || '')}" placeholder="e.g. pump-room" aria-label="Assigned area ID"> <span class="equip-area-problem field-hint" role="status"></span></label>
       </div>
       <div class="field-row-inline">
         <label>Ex Protection Type <select class="equip-protection" aria-label="Ex protection type">${protOpts}</select></label>
@@ -474,9 +506,9 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="haz-map-row-block">
         <div class="haz-map-row-heading">Map Position</div>
         <div class="field-row-inline haz-map-input-grid">
-          <label>X (ft) <input type="number" class="equip-map-x" value="${formatNumberValue(defaults.xFt)}" step="1" inputmode="decimal" aria-label="Equipment X position in feet"></label>
-          <label>Y (ft) <input type="number" class="equip-map-y" value="${formatNumberValue(defaults.yFt)}" step="1" inputmode="decimal" aria-label="Equipment Y position in feet"></label>
-          <label>Elevation (ft) <input type="number" class="equip-map-z" value="${formatNumberValue(defaults.zFt)}" step="1" inputmode="decimal" aria-label="Equipment elevation in feet"></label>
+          <label>X (ft) <input type="number" class="equip-map-x" data-base-unit="ft" value="${formatNumberValue(defaults.xFt)}" step="any" inputmode="decimal" aria-label="Equipment X position (ft)"></label>
+          <label>Y (ft) <input type="number" class="equip-map-y" data-base-unit="ft" value="${formatNumberValue(defaults.yFt)}" step="any" inputmode="decimal" aria-label="Equipment Y position (ft)"></label>
+          <label>Elevation (ft) <input type="number" class="equip-map-z" data-base-unit="ft" value="${formatNumberValue(defaults.zFt)}" step="any" inputmode="decimal" aria-label="Equipment elevation (ft)"></label>
         </div>
       </div>`;
 
@@ -514,17 +546,31 @@ document.addEventListener('DOMContentLoaded', () => {
     })).filter(e => e.id || e.label);
   }
 
-  function runStudy() {
-    const inputs = readStudyInputs();
-    const areaRes = document.getElementById('area-results');
-    const { valid, errors, result } = runHazAreaStudy(inputs);
+  /** The first empty or wrong field of each area, with what it needs. */
+  function areaProblems() {
+    return Array.from(document.querySelectorAll('.area-row')).flatMap(row => {
+      const [gas, dust] = [row.querySelector('.area-iec-zone'), row.querySelector('.area-dust-zone')];
+      if (!row.querySelector('.area-id').value.trim()) return [[row.querySelector('.area-id'), 'Give the area an ID, so that devices can name it.']];
+      return row.querySelector('.area-standard').value === 'IEC' && !gas.value && !dust.value ? [[gas, 'Choose a gas zone or a dust zone.']] : [];
+    });
+  }
 
+  function runStudy() {
+    clearFieldMessages();
+    const inputs = readStudyInputs();
+    const { valid, errors, result } = runHazAreaStudy(inputs);
     if (!valid) {
       latestStudyResult = null;
       renderMapPreview();
+      const problems = areaProblems();
+      if (problems.length) {
+        activateTab('areas');
+        showFieldMessages(problems);
+      }
       warningsPanel.hidden = false;
-      warningsPanel.innerHTML = `<div class="drc-error"><strong>Input errors:</strong><ul>${errors.map(e => `<li>${escapeHtml(e)}</li>`).join('')}</ul></div>`;
-      areaRes.hidden = true;
+      warningsPanel.innerHTML = `<div class="warning-panel" role="alert"><strong>Not checked.</strong> ${inputs.areas.length ? `<ul>${errors.map(e => `<li>${escapeHtml(e)}</li>`).join('')}</ul>` : 'Add a classified area first, or load the example.'}</div>`;
+      document.getElementById('area-results').hidden = true;
+      document.getElementById('equipment-results').hidden = true;
       return;
     }
 
@@ -537,97 +583,95 @@ document.addEventListener('DOMContentLoaded', () => {
     saveShownStudy('hazAreaClassification', result, captureStudyRunContext('hazAreaClassification', { inputs, options: {} }));
   }
 
-  function checkEquipment() {
-    const inputs = readStudyInputs();
-    const { valid, errors, result } = runHazAreaStudy(inputs);
-    if (!valid) {
-      latestStudyResult = null;
-      renderMapPreview();
-      const equipRes = document.getElementById('equipment-results');
-      equipRes.hidden = false;
-      equipRes.innerHTML = `<div class="drc-error"><strong>Fix classified areas first:</strong><ul>${errors.map(e => `<li>${escapeHtml(e)}</li>`).join('')}</ul></div>`;
-      return;
-    }
-
-    latestStudyResult = result;
-    renderEquipResults(result);
-    renderMapPreview(result);
-    enableExport();
-    saveShownStudy('hazAreaClassification', result, captureStudyRunContext('hazAreaClassification', { inputs, options: {} }));
-  }
-
-  function statusBadge(status) {
-    const cls = status === 'PASS' ? 'drc-pass' : status === 'FAIL' ? 'drc-error' : status === 'WARN' || status === 'INCOMPLETE' ? 'drc-warning' : 'haz-status-info';
-    return `<span class="${cls}">${escapeHtml(status)}</span>`;
-  }
-
   function renderAreaResults(result) {
     const el = document.getElementById('area-results');
     if (!result || !result.areas) return;
-
-    const { summary, areas } = result;
-    const mapAreas = new Map((result.mapModel?.areas || []).map(area => [area.id, area]));
-    const areaRows = areas.map((a) => {
-      const mapped = mapAreas.get(a.id);
-      return `
-      <tr class="haz-result-row haz-result-row--area" style="--haz-row-accent:${mapped?.stroke || '#64748b'}">
-        <td><code>${escapeHtml(a.id)}</code></td>
+    const areaRows = result.areas.map(a => `
+      <tr>
+        <th scope="row"><code>${escapeHtml(a.id)}</code></th>
         <td>${escapeHtml(a.label)}</td>
-        <td><code>${escapeHtml(a.standard)}</code></td>
+        <td>${statusBadge(a.status)}</td>
+        <td>${a.equipCount}</td>
+        <td>${escapeHtml(a.standard)}</td>
         <td>${escapeHtml(a.designation)}</td>
         <td>${escapeHtml(a.gasGroup)}</td>
         <td>${escapeHtml(a.tRating)}</td>
-        <td>${a.equipCount}</td>
-        <td>${statusBadge(a.status)}</td>
-      </tr>`;
-    }).join('');
-
+        <td>${escapeHtml(protectionTypesFor(a).map(type => `Ex ${type.value}`).join(', ') || 'None in this list')}</td>
+      </tr>`).join('');
     el.hidden = false;
     el.innerHTML = `
-      <h2>Classification Summary</h2>
-      <p>Overall status: ${statusBadge(summary.status)} - ${summary.totalAreas} areas, ${summary.totalEquipment} equipment items checked (${summary.passCount} pass, ${summary.failCount} fail, ${summary.incompleteCount || 0} incomplete, ${summary.warnCount} with warnings)</p>
-      <table class="results-table" aria-label="Classified area summary">
+      <h2 id="haz-suits" tabindex="-1">Areas, and what suits them</h2>
+      <p class="field-hint">The last column goes by the zone alone. The group and the T-rating of the device must fit as well. A NEC division is read as the strictest zone it covers.</p>
+      <table class="results-table" data-no-auto-summary aria-label="Classified area summary">
         <thead>
           <tr>
-            <th>Area ID</th><th>Area</th><th>Standard</th><th>Designation</th>
-            <th>Group</th><th>T-Rating</th><th>Equipment</th><th>Status</th>
+            <th scope="col">Area ID</th><th scope="col">Area</th><th scope="col">Status</th><th scope="col">Devices</th><th scope="col">Standard</th><th scope="col">Designation</th>
+            <th scope="col">Group</th><th scope="col">T-rating</th><th scope="col">Protection types that suit the zone</th>
           </tr>
         </thead>
         <tbody>${areaRows}</tbody>
       </table>`;
   }
 
+  /** Where each device may stand, with the zone it stands in marked: what is allowed instead? */
+  function zoneTable(result) {
+    const areas = new Map(result.areas.map(area => [area.id, area]));
+    const inputs = new Map((result._inputs?.equipment || []).map(item => [item.id, item]));
+    const devices = result.equipment.map(row => ({ row, area: areas.get(row.areaId), type: EX_PROTECTION_TYPES.find(type => type.value === inputs.get(row.equipId)?.exProtection) })).filter(item => item.area && item.type);
+    if (!devices.length) return '';
+    const needs = devices.map(item => zonesNeeded(item.area));
+    const columns = [...(needs.some(need => need.gas) ? ['0', '1', '2'] : []), ...(needs.some(need => need.dust) ? ['20', '21', '22'] : [])];
+    return `<h3>Where each device may stand</h3>
+      <table class="results-table haz-zones" data-no-auto-summary aria-label="Zones that each device is made for">
+        <thead><tr><th scope="col">Device</th><th scope="col">Protection</th>${columns.map(zone => `<th scope="col">Zone ${zone}</th>`).join('')}</tr></thead>
+        <tbody>${devices.map(({ row, type }, index) => `<tr><th scope="row">${escapeHtml(row.label || row.equipId)}</th><td>Ex ${escapeHtml(type.value)}</td>${columns.map(zone => {
+          const fits = [...type.zones, ...type.dustZones].includes(zone);
+          const unknown = !fits && [...(type.bestLevel?.zones || []), ...(type.bestLevel?.dustZones || [])].includes(zone);
+          const stands = Object.values(needs[index]).includes(zone);
+          return `<td${stands ? ' class="haz-zones__here"' : ''}>${stands ? statusBadgeHtml(fits ? 'pass' : unknown ? 'warn' : 'fail', fits ? 'Here, allowed' : unknown ? 'Here, level unknown' : 'Here, not allowed') : fits ? 'Allowed' : '–'}</td>`;
+        }).join('')}</tr>`).join('')}</tbody>
+      </table>`;
+  }
+
+  function goTo(action) {
+    if (action === 'device') document.getElementById('add-equip-btn').click();
+    if (action !== 'suits') activateTab('equipment');
+    const target = action === 'suits' ? document.getElementById('haz-suits') : action === 'device' ? document.querySelector('.equip-row:last-child .equip-id') : equipmentContainer.querySelector('select,input');
+    target?.scrollIntoView({ block: 'center' });
+    target?.focus({ preventScroll: true });
+  }
+
   function renderEquipResults(result) {
     const el = document.getElementById('equipment-results');
     if (!result || !result.equipment) return;
     const mapEquipment = new Map((result.mapModel?.equipment || []).map(item => [item.id, item]));
-
-    const rows = result.equipment.map(r => {
-      const mapped = mapEquipment.get(r.equipId);
-      const status = mapped ? mapped.status : r.incomplete ? 'INCOMPLETE' : r.pass === null ? 'WARN' : r.pass ? 'PASS' : 'FAIL';
-      const issues = [
-        ...(r.failures || []),
-        ...(r.warnings || []),
-        ...(mapped?.geometryWarnings || [])
-      ];
+    const devices = result.equipment.map(row => ({ ...row, status: equipmentStatus(row, result) }));
+    const order = ['FAIL', 'INCOMPLETE', 'WARN', 'PASS'];
+    const rows = [...devices].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status)).map(r => {
+      const issues = [...(r.failures || []), ...(r.warnings || []), ...(mapEquipment.get(r.equipId)?.geometryWarnings || [])];
       return `
-        <tr class="haz-result-row haz-result-row--equipment" style="--haz-row-accent:${mapped?.color || '#64748b'}">
-          <td><code>${escapeHtml(r.equipId)}</code> ${escapeHtml(r.label || '')}</td>
-          <td><code>${escapeHtml(r.areaId || '')}</code> ${escapeHtml(r.areaLabel || '')}</td>
-          <td>${statusBadge(status)}</td>
-          <td>${issues.length > 0
-              ? `<ul class="compact-list">${issues.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ul>`
-              : '-'}</td>
+        <tr>
+          <th scope="row"><code>${escapeHtml(r.equipId)}</code> ${escapeHtml(r.label || '')}</th>
+          <td>${statusBadge(r.status)}</td>
+          <td>${escapeHtml(r.areaLabel || r.areaId || 'None')}</td>
+          <td>${issues.length ? `<ul class="compact-list">${issues.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ul>` : 'Nothing to add'}</td>
         </tr>`;
     }).join('');
+    const count = (...statuses) => devices.filter(item => statuses.includes(item.status)).length;
 
     el.hidden = false;
     el.innerHTML = `
-      <h2>Equipment Compatibility Results</h2>
-      <table class="results-table" aria-label="Equipment compatibility results">
-        <thead><tr><th>Equipment</th><th>Area</th><th>Status</th><th>Issues</th></tr></thead>
-        <tbody>${rows || '<tr><td colspan="4">No equipment to check.</td></tr>'}</tbody>
-      </table>`;
+      <div id="haz-answer"></div>
+      ${devices.length ? `${stackedBarHtml([
+        { label: 'Pass', count: count('PASS'), status: 'pass' }, { label: 'To check or incomplete', count: count('WARN', 'INCOMPLETE'), status: 'warn' }, { label: 'Fail', count: count('FAIL'), status: 'fail' },
+      ], { ariaLabel: 'Devices by result' })}
+      <h2>Each device, the worst first</h2>
+      <table class="results-table" data-no-auto-summary aria-label="Equipment compatibility results">
+        <thead><tr><th scope="col">Device</th><th scope="col">Status</th><th scope="col">Area</th><th scope="col">Why</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      ${zoneTable(result)}` : ''}`;
+    renderAnswer(document.getElementById('haz-answer'), describeStudyAnswer('hazAreaClassification', result), { onAction: goTo });
   }
 
   function renderMapPreview(result = latestStudyResult) {
@@ -722,7 +766,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderIssueList(issues) {
-    if (!issues.length) return '<p class="haz-inspector-empty">No open map or compatibility issues.</p>';
+    if (!issues.length) return '<p class="haz-inspector-empty">Nothing to look at.</p>';
     return `<ul class="compact-list haz-inspector-issues">${issues.map(issue => `<li>${escapeHtml(issue)}</li>`).join('')}</ul>`;
   }
 
@@ -800,7 +844,7 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>
       <div class="haz-inspector-section">
         <h4>Issues</h4>
-        ${renderIssueList(issues)}
+        ${!issues.length && !STATUS_WORDS[equipment.status] ? '<p class="haz-inspector-empty">Not checked yet.</p>' : renderIssueList(issues)}
       </div>`;
   }
 
@@ -815,7 +859,7 @@ document.addEventListener('DOMContentLoaded', () => {
       row.classList.toggle('haz-linked-row--selected', isSelectedMapObject('area', id));
       row.style.setProperty('--haz-row-accent', area?.stroke || '#64748b');
       row.dataset.mapSeverity = area ? areaSeverityKey(area) : 'general';
-      updateRowStatusPill(row, area ? area.severityLabel : 'Missing map ID', area ? areaSeverityKey(area) : 'general');
+      updateRowStatusPill(row, area ? area.severityLabel : 'No ID yet', area ? areaSeverityKey(area) : 'general');
     });
 
     document.querySelectorAll('.equip-row').forEach((row) => {
@@ -825,7 +869,7 @@ document.addEventListener('DOMContentLoaded', () => {
       row.classList.toggle('haz-linked-row--selected', isSelectedMapObject('equipment', id));
       row.style.setProperty('--haz-row-accent', equipment?.color || '#64748b');
       row.dataset.mapStatus = equipment?.status || 'INFO';
-      updateRowStatusPill(row, equipment ? equipment.status : 'Missing map ID', equipment ? mapStatusClass(equipment.status) : 'info');
+      updateRowStatusPill(row, equipment ? (STATUS_WORDS[equipment.status]?.[1] || 'Not checked') : 'No ID yet', equipment ? mapStatusClass(equipment.status) : 'info');
     });
   }
 
@@ -857,7 +901,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const markers = model.equipment
       .map(item => renderEquipmentVolumeMarker(item, model.layout, projector))
       .join('');
-    const emptyText = model.areas.length ? '' : `<text class="haz-map-empty" x="${viewWidth / 2}" y="${viewHeight / 2}" text-anchor="middle">Add classified areas to build a 3D volume map.</text>`;
+    const emptyText = model.areas.length ? '' : `<text class="haz-map-empty" x="${viewWidth / 2}" y="${viewHeight / 2}" text-anchor="middle">Add a classified area to see it here.</text>`;
     const svgViewBox = applyMapViewPan(mapSvgViewBox(model, projector, viewWidth, viewHeight));
     const bgBox = {
       x: svgViewBox.x - 24,
@@ -871,7 +915,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <title id="haz-map-svg-title">Hazardous area classified volume layout</title>
         <desc id="haz-map-svg-desc">Isometric classified volume schematic with floor footprint, vertical extent, and equipment elevation markers.</desc>
         <rect class="haz-map-bg" x="${bgBox.x}" y="${bgBox.y}" width="${bgBox.width}" height="${bgBox.height}"></rect>
-        <text class="haz-map-view-title" x="58" y="44">3D classified volume schematic</text>
+        <text class="haz-map-view-title" x="58" y="44">Areas and devices, in ${unitLabel('ft')}</text>
         ${renderMiniAxisWidget(svgViewBox)}
         <polygon class="haz-map-floor" points="${points(floor)}"></polygon>
         ${gridLines.join('')}
@@ -1003,6 +1047,11 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
+  /** A number of the drawing in the chosen unit. The unit stands in the drawing's title and beside the heights. */
+  function shownFeet(value) {
+    return String(Number(measure(value, 'ft').value.toFixed(1)));
+  }
+
   function roundLabel(value) {
     return String(Number(value.toFixed(1)));
   }
@@ -1079,13 +1128,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const a = projector.project(x, 0, 0);
       const b = projector.project(x, layout.heightFt, 0);
       gridLines.push(`<line class="haz-map-iso-grid" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"></line>`);
-      gridLines.push(`<text class="haz-map-axis-label" x="${a.x}" y="${a.y + 18}" text-anchor="middle">${roundLabel(x)}</text>`);
+      gridLines.push(`<text class="haz-map-axis-label" x="${a.x}" y="${a.y + 18}" text-anchor="middle">${shownFeet(x)}</text>`);
     }
     for (let y = 0; y <= layout.heightFt + 0.001; y += layout.gridFt) {
       const a = projector.project(0, y, 0);
       const b = projector.project(layout.widthFt, y, 0);
       gridLines.push(`<line class="haz-map-iso-grid" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"></line>`);
-      gridLines.push(`<text class="haz-map-axis-label" x="${a.x - 10}" y="${a.y + 4}" text-anchor="end">${roundLabel(y)}</text>`);
+      gridLines.push(`<text class="haz-map-axis-label" x="${a.x - 10}" y="${a.y + 4}" text-anchor="end">${shownFeet(y)}</text>`);
     }
     return gridLines;
   }
@@ -1102,7 +1151,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <line x1="${origin.x}" y1="${origin.y}" x2="${zEnd.x}" y2="${zEnd.y - 22}"></line>
         <text x="${xEnd.x + 34}" y="${xEnd.y + 4}">X</text>
         <text x="${yEnd.x - 22}" y="${yEnd.y - 14}">Y</text>
-        <text x="${zEnd.x - 5}" y="${zEnd.y - 30}">Z ${roundLabel(layout.elevationFt)} ft</text>
+        <text x="${zEnd.x - 5}" y="${zEnd.y - 30}">Z ${shownFeet(layout.elevationFt)} ${unitLabel('ft')}</text>
       </g>`;
   }
 
@@ -1177,7 +1226,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <text class="haz-volume-label" x="${labelX}" y="${labelY}" text-anchor="${anchor}">
           <tspan>${escapeHtml(area.id)}</tspan>
           <tspan x="${labelX}" dy="14">${escapeHtml(area.designation)}</tspan>
-          <tspan x="${labelX}" dy="14">${escapeHtml(`${roundLabel(geometry.zMinFt)}-${roundLabel(geometry.zMaxFt)} ft elev.`)}</tspan>
+          <tspan x="${labelX}" dy="14">${escapeHtml(`${shownFeet(geometry.zMinFt)} to ${shownFeet(geometry.zMaxFt)} ${unitLabel('ft')} elev.`)}</tspan>
         </text>
       </g>`;
   }
@@ -1219,7 +1268,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <text class="haz-volume-label" x="${labelX}" y="${labelY}" text-anchor="${anchor}">
           <tspan>${escapeHtml(area.id)}</tspan>
           <tspan x="${labelX}" dy="14">${escapeHtml(area.designation)}</tspan>
-          <tspan x="${labelX}" dy="14">${escapeHtml(`${roundLabel(z1)}-${roundLabel(z2)} ft elev.`)}</tspan>
+          <tspan x="${labelX}" dy="14">${escapeHtml(`${shownFeet(z1)} to ${shownFeet(z2)} ${unitLabel('ft')} elev.`)}</tspan>
         </text>
       </g>`;
   }
@@ -1248,7 +1297,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     return `
       <g class="haz-equip-marker haz-equip-marker--${item.status.toLowerCase()}${selectedClass}" data-map-type="equipment" data-map-id="${escapeHtml(item.id)}" role="button" tabindex="0" aria-label="Select equipment ${escapeHtml(item.id)}">
-        <title>${escapeHtml(item.id)} ${escapeHtml(item.status)}</title>
+        <title>${escapeHtml(item.id)} ${escapeHtml(STATUS_WORDS[item.status]?.[1] || 'Not checked')}</title>
         <line class="haz-equip-leader" x1="${floor.x}" y1="${floor.y}" x2="${cx}" y2="${cy}"></line>
         <rect class="haz-equip-hit-target" x="${cx - 18}" y="${cy - 20}" width="72" height="40" rx="8"></rect>
         ${marker}
@@ -1274,7 +1323,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function exportCsv() {
-    const saved = getStudies().hazAreaClassification;
+    const saved = latestStudyResult;
     if (!saved) return;
 
     const inputs = saved._inputs || {};
@@ -1324,7 +1373,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ...(saved.equipment || []).map((row) => {
         const mapped = mapEquipment.get(row.equipId);
         const inputItem = inputEquipment.get(row.equipId) || {};
-        const status = mapped ? mapped.status : row.incomplete ? 'INCOMPLETE' : row.pass === null ? 'WARN' : row.pass ? 'PASS' : 'FAIL';
+        const status = equipmentStatus(row, saved);
         const issues = [
           ...(row.failures || []),
           ...(row.warnings || []),

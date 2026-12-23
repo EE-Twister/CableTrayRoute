@@ -78,6 +78,58 @@ const cases = {
     assert.match(answer(page), /generic estimate for NMC/);
     assert.deepEqual(page.problems, []);
   },
+
+  async hazarea() {
+    const page = await open('hazareaclassification', { project: 'Plant', before: store => store.setEquipment([{ tag: 'JB-101', description: 'Pump junction box' }, { tag: 'MCC-1', description: 'Motor control center' }]) });
+    const set = (field, value) => { field.value = value; ['input', 'change'].forEach(type => field.dispatchEvent(new Event(type, { bubbles: true }))); };
+    const find = selector => page.document.querySelector(selector);
+    // Nothing made up: the page starts empty, and a check without an area says what to do.
+    assert.equal(page.document.querySelectorAll('.area-row,.equip-row').length, 0);
+    page.byId('run-study-btn').click();
+    assert.match(text(page.byId('warnings-panel')), /Not checked\. Add a classified area first/);
+    page.byId('add-area-btn').click();
+    set(find('.area-id'), 'pumps');
+    set(find('.area-label'), 'Pump room');
+    set(find('.area-standard'), 'IEC');
+    page.byId('run-study-btn').click();
+    assert.match(text(find('.area-iec-zone').closest('label').nextElementSibling), /Choose a gas zone or a dust zone/);
+    set(find('.area-iec-zone'), '0');
+    set(find('.area-iec-group'), 'IIB');
+    set(find('.area-t-rating'), 'T3');
+    // An area without a device was not checked, and doesn't pass.
+    page.byId('run-study-btn').click();
+    await page.wait(20);
+    assert.match(answer(page), /Not checked 1 area is defined, and no device is entered/);
+    // From the Equipment List, into the only area there is.
+    assert.match(text(page.byId('haz-from-list')), /2 items not in this check.*JB-101, Pump junction box/);
+    find('#haz-from-list input').checked = true;
+    page.byId('haz-add-listed-btn').click();
+    assert.deepEqual([find('.equip-id').value, find('.equip-label').value, find('.equip-area-id').value], ['JB-101', 'Pump junction box', 'pumps']);
+    assert.match(text(page.byId('haz-from-list')), /1 item not in this check/);
+    set(find('.equip-area-id'), 'pump');
+    assert.equal(text(find('.equip-area-problem')), 'No area has this ID.');
+    set(find('.equip-area-id'), 'pumps');
+    assert.match(text(page.byId('haz-map-inspector')), /–Not checked/);
+    set(find('.equip-protection'), 'd');
+    set(find('.equip-group'), 'IIB');
+    set(find('.equip-t-rating'), 'T4');
+    page.byId('run-study-btn').click();
+    await page.wait(20);
+    // Ex d is for Zones 1 and 2. The area list, the device list and the answer say the same.
+    assert.match(answer(page), /Not allowed Pump junction box may not stand in Pump room\..*Ex d is not rated for Zone 0 \(permitted zones: 1, 2\)/);
+    assert.match(text(find('.haz-zones')), /Ex d ?✕ ?Here, not allowed ?Allowed ?Allowed/);
+    assert.match(text(page.byId('area-results')), /pumps ?Pump room ?✕ ?Fail 1.*Ex ia, Ex ma/);
+    set(find('.equip-protection'), 'ia');
+    page.byId('run-study-btn').click();
+    await page.wait(20);
+    assert.match(answer(page), /Suitable, see the note Pump junction box suits its area\. One thing still to look at/);
+    assert.match(text(page.byId('area-results')), /! ?To check/, 'one device, one status, also for its area');
+    set(find('.equip-cert'), 'IECEx UL 22.0001');
+    page.byId('run-study-btn').click();
+    await page.wait(20);
+    assert.match(answer(page), /^✓ ?Suitable Pump junction box suits its area\. What/);
+    assert.deepEqual(page.problems, []);
+  },
 };
 
 if (process.argv[2] in cases) {

@@ -32,6 +32,7 @@ test.describe('a result never stays on screen for other inputs', () => {
 
   test('Hazardous Area hides both result lists', async ({ page }) => {
     await navigateForE2E(page, 'hazareaclassification.html');
+    await page.locator('#haz-example-btn').click();
     await page.locator('#run-study-btn').click();
     await expect(page.locator('#area-results')).toBeVisible();
     await page.locator('#haz-layout-width').fill('90');
