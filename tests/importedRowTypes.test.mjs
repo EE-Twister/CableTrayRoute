@@ -33,3 +33,13 @@ test('a file gives a number with a space between the thousands, and a length wit
   assert.equal(cableLengthFt({ length: '1 1/2' }), 1);
   assert.equal(racewayLengthFt({ length_ft: '1 200' }), 1200);
 });
+
+test('a voltage with a space between the thousands is one number, and two voltages stay two', async () => {
+  const { readSystemVoltage } = await import('../analysis/systemVoltage.mjs');
+  const { equipmentVolts } = await import('../src/equipmentWorkingSpace.mjs');
+  const { componentVoltageKv } = await import('../analysis/oneLineComponentRatings.mjs');
+  // Before: '13 800' was 13 V and '4 160 V' was 4 V.
+  assert.deepEqual(['13 800', '4 160 V', '13,800', '480 277', '480Y/277', '12.47/7.2 kV'].map(value => readSystemVoltage(value).volts), [13800, 4160, 13800, 480, 480, 12470]);
+  assert.deepEqual(['13 800 V', '480 277'].map(equipmentVolts), [13800, 480]);
+  assert.equal(componentVoltageKv({ type: 'bus', voltage: '13 800' }), 13.8);
+});

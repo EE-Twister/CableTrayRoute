@@ -13,14 +13,13 @@ const text = value => String(value ?? '').trim();
 
 /**
  * Every raceway a cable names, or was routed through. Samples and imported files can give the ductbank and the conduit
- * in two fields: together they are the full name of the conduit.
- * @param {any} cable @returns {string[]}
+ * apart, in two fields or side by side in one list: `parents` are the names that can be that ductbank.
+ * @param {any} cable @returns {{ names: string[], parents: string[] }}
  */
 function racewayNames(cable) {
   const { ids } = cableRacewayPlaces(cable, extractRacewayIds(cable));
   const conduits = [cable?.conduit_id, cable?.conduitId, cable?.conduit].map(text).filter(Boolean);
-  const parents = [...ids, text(cable?.ductbankTag), text(cable?.ductbank_id)].filter(Boolean);
-  return [...new Set([...ids, ...conduits, ...conduits.flatMap(id => parents.map(parent => `${parent}-${id}`))])];
+  return { names: [...new Set([...ids, ...conduits])], parents: [...ids, text(cable?.ductbankTag), text(cable?.ductbank_id)].filter(Boolean) };
 }
 
 /**
@@ -53,10 +52,14 @@ export function assignConduitCables({ conduits = [], ductbanks = [], cables = []
   const unclear = new Map();
   if (!explicit) {
     cables.forEach(cable => {
-      const matches = racewayNames(cable).map(name => ({ name, labels: [...(byName.get(key(name)) ?? [])] }));
+      const { names, parents } = racewayNames(cable);
+      const matches = names.map(name => ({ name, labels: [...(byName.get(key(name)) ?? [])] }));
       const found = new Set(matches.filter(({ labels }) => labels.length === 1).map(({ labels }) => labels[0]));
       // A second field of the cable, such as "DB-1-C1" beside "C1", can say which one is meant.
       matches.filter(({ labels }) => labels.length > 1 && !labels.some(label => found.has(label))).forEach(({ name, labels }) => {
+        // So can the ductbank, named beside it.
+        const beside = parents.flatMap(parent => [...(byName.get(key(`${parent}-${name}`)) ?? [])]);
+        if (beside.length) { beside.forEach(label => found.add(label)); return; }
         unclear.set(name, [...(unclear.get(name) ?? []), cable]);
         labels.filter(label => key(label) === key(name)).forEach(label => found.add(label));
       });
@@ -74,7 +77,7 @@ export function assignConduitCables({ conduits = [], ductbanks = [], cables = []
  * @returns {string[]}
  */
 export function ductbanksWithoutConduit(ductbanks = [], cables = [], conduitNames = new Set()) {
-  const assigned = cables.map(cable => extractRacewayIds(cable).map(key));
+  const assigned = cables.map(cable => racewayNames(cable).names.map(key));
   return ductbanks.flatMap(bank => {
     const names = [bank?.tag, bank?.ductbank_id, bank?.id].map(value => String(value ?? '').trim()).filter(Boolean);
     const open = assigned.some(ids => ids.some(id => names.some(name => key(name) === id)) && !ids.some(id => conduitNames.has(id)));

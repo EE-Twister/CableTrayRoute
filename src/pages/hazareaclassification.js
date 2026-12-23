@@ -168,6 +168,7 @@ document.addEventListener('DOMContentLoaded', () => {
     mapPanDownBtn?.addEventListener('click', () => changeMapView({ panY: mapView.panY + 36 }));
     mapResetViewBtn?.addEventListener('click', () => {
       mapView = { yawDeg: 0, panX: 0, panY: 0 };
+      mapCanvasEl.scrollLeft = 0;
       renderMapPreview();
     });
   }
@@ -911,6 +912,8 @@ document.addEventListener('DOMContentLoaded', () => {
       height: svgViewBox.height + 48
     };
 
+    // In a narrow window the map scrolls in its box. Choosing something in it leaves it where it was scrolled to.
+    const { scrollLeft } = mapCanvasEl;
     mapCanvasEl.innerHTML = `
       <svg class="haz-map-svg" viewBox="${svgViewBox.x} ${svgViewBox.y} ${svgViewBox.width} ${svgViewBox.height}" role="img" aria-labelledby="haz-map-svg-title haz-map-svg-desc">
         <title id="haz-map-svg-title">Hazardous area classified volume layout</title>
@@ -926,7 +929,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ${emptyText}
       </svg>`;
 
-    mapCanvasEl.scrollLeft = 0;
+    mapCanvasEl.scrollLeft = scrollLeft;
     renderMapViewReadout();
   }
 

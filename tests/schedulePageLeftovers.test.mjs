@@ -12,6 +12,20 @@ function change(field, value) {
 const byTag = (rows, tag) => rows.find(row => String(row.tag).toUpperCase() === tag);
 
 await runPageCases(import.meta.url, {
+  /** The rated voltage of a breaker is its own. Before: 17.5 kV typed here became 17500 V in the Equipment List. */
+  async 'datamanager: a breaker with a row'() {
+    const page = await openOnSample({ html: 'datamanager.html', scripts: ['src/oneLineDataManager.js'], change: async store => {
+      store.setEquipment([...store.getEquipment(), { id: 'brk-row', tag: 'BRK-9', voltage: '13800' }]);
+      const oneLine = structuredClone(store.getOneLine());
+      oneLine.sheets[0].components.push({ id: 'brk', type: 'breaker', entityId: 'brk-row', tag: 'BRK-9', label: 'BRK-9', props: { rated_voltage_kv: 15 } });
+      store.setOneLine(oneLine);
+    } });
+    change(page.document.querySelector('tr[data-component-id="brk"] input[data-dm-field="voltageKv"]'), '17.5');
+    assert.equal(page.store.getOneLine().sheets[0].components.find(item => item.id === 'brk').props.rated_voltage_kv, 17.5);
+    assert.equal(byTag(page.store.getEquipment(), 'BRK-9').voltage, '13800');
+    assert.doesNotMatch(text(page.document.getElementById('dm-status')), /Equipment List/);
+  },
+
   /** A voltage or a tag changed in the Data Manager is the schedules' own value and reaches Load Flow. */
   async datamanager() {
     const page = await openOnSample({ html: 'datamanager.html', scripts: ['src/oneLineDataManager.js'] });

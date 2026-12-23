@@ -91,8 +91,9 @@ export function normalizeProjectMeta(input = {}, fallbackName = '') {
   const altitude = entered(source.altitudeFt);
   return {
     ...PROJECT_META_DEFAULTS,
-    name: text(source.name, fallbackName),
-    number: text(source.number || source.projectNumber),
+    // An older Submittal page stored these two beside the others. The report's page never kept them, so they are the later ones.
+    name: text(source.projectName || source.name, fallbackName),
+    number: text(source.projectNumber || source.number),
     client: text(source.client || source.owner),
     site: text(source.site),
     location: text(source.location),

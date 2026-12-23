@@ -21,6 +21,19 @@ if (!(process.send && process.argv[2])) {
     assert.equal(reviewProblem({ status: 'pending', reviewedBy: '' }, run('2026-12-01')), '', 'nobody has reviewed it');
   });
 
+  it('keeps a review dated by the clock here when it is a day further in UTC', () => {
+    const before = process.env.TZ;
+    process.env.TZ = 'America/Chicago';
+    try {
+      // Run at 7:30 PM on December 22 in Chicago, and reviewed that day. Before: "The study was run again after this review".
+      const review = { status: 'reviewed', reviewedBy: 'A. Reviewer', approvedAt: '2026-12-22' };
+      assert.equal(reviewProblem(review, { capturedAt: '2026-12-23T01:30:00.000Z' }), '');
+      assert.equal(reviewProblem(review, { capturedAt: '2026-12-23T15:00:00.000Z' }), REVIEW_BEFORE_RUN);
+    } finally {
+      if (before === undefined) delete process.env.TZ; else process.env.TZ = before;
+    }
+  });
+
   it('says that a later run gave no result', () => {
     const current = { present: true, freshness: 'current', eligible: true, provenance: { capturedAt: '2026-12-01T10:00:00.000Z' } };
     assert.equal(describeStudyChanges(current).text, 'Up to date.');
@@ -88,6 +101,15 @@ await runPageCases(import.meta.url, {
     page.type('rpt-client', '');
     assert.doesNotMatch(await cover(), /Old client/);
     assert.equal(page.store.getProjectMeta().client, '');
+  },
+
+  async 'the name and number that an older Submittal page stored'() {
+    const page = await openOnSample({ ...report, change: async store => { store.setProjectMeta({ name: 'Plant', projectName: 'Plant, phase 2', projectNumber: 'P-9' }); } });
+    // Before: the report said "Plant", the Submittal said "Plant, phase 2", and one edit here dropped the second name.
+    assert.equal(page.byId('rpt-project-name').value, 'Plant, phase 2');
+    page.type('rpt-client', 'A client');
+    const { name, number, projectName } = page.store.getProjectMeta();
+    assert.deepEqual([name, number, projectName], ['Plant, phase 2', 'P-9', undefined]);
   },
 
   async 'the conduits of a ductbank in a released package'() {

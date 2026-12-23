@@ -248,6 +248,28 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'route: a cable typed with no project stays beside those of the schedule, and is gone once deleted there'() {
+    const typed = { conductors: 3, conductor_size: '#4 AWG', diameter: 1, weight: 1, cable_type: 'Power', allowed_cable_group: '', raceway_ids: [], typedWithoutProject: true };
+    const page = await open('optimalRoute', { run: store => {
+      store.setCables([{ id: 's-1', tag: 'S-1', conductors: 3, conductor_size: '#4 AWG', diameter: 1, start_x: 0, start_y: 5, start_z: 10, end_x: 80, end_y: 5, end_z: 10 }]);
+      store.setItem('ctrSession', {
+        cableList: [{ ...typed, name: 'R-1', start: [0, 5, 10], end: [80, 5, 10] }],
+        manualTrays: [{ tray_id: 'T-1', start_x: 0, start_y: 0, start_z: 10, end_x: 80, end_y: 0, end_z: 10, width: 12, height: 4, current_fill: 0, shape: 'STR', raceway_type: 'tray', typedWithoutProject: true }],
+      });
+    } });
+    await page.wait(200);
+    const { store } = page;
+    // Before: only S-1 was left, and R-1 was gone for good when the page was closed.
+    assert.deepEqual(store.getItem('ctrSession').cableList.length && [...page.document.querySelectorAll('#cable-list-container tbody tr')].length, 2);
+    await press(page, 'calculate-route-btn', 3000);
+    assert.deepEqual(store.getCables().map(cable => [cable.tag, cable.typedWithoutProject]), [['S-1', undefined], ['R-1', undefined]]);
+    // Before: the page still held it as typed, so it came back in the project.
+    store.setCables(store.getCables().filter(cable => cable.tag !== 'R-1'));
+    assert.equal(store.saveScratchAsProject('Mine'), true);
+    assert.deepEqual([store.getCables().map(cable => cable.tag), store.getTrays().map(tray => tray.tray_id)], [['S-1'], ['T-1']]);
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'route: the answer of a run stands above the routes, with the use of each raceway in words'() {
     const page = await open('optimalRoute', { sample: true });
     await page.wait(200);
@@ -550,6 +572,30 @@ const CASES = {
     await page.wait(40);
     assert.deepEqual(savedRuns(), ['Example run'], 'a changed example is the person\u2019s own run');
     assert.equal(page.byId('example-note').hidden, true);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'hazard map: choosing an area leaves the map where it was scrolled to'() {
+    const page = await open('hazareaclassification');
+    await press(page, 'haz-example-btn');
+    const map = page.byId('haz-map-canvas');
+    map.scrollLeft = 200;
+    map.querySelector('[data-map-type][data-map-id]').dispatchEvent(new Event('click', { bubbles: true }));
+    await page.wait(20);
+    // At 500 px the map is wider than its box. Before: each choice sent it back to its left edge.
+    assert.equal(map.scrollLeft, 200);
+    await press(page, 'haz-map-reset-view');
+    assert.equal(map.scrollLeft, 0);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'bend: an example with a bend less is saved too'() {
+    const page = await open('conduitbend', { project: 'Plant' });
+    await press(page, 'example-btn');
+    page.document.querySelector('[data-example] .remove-bend-btn').click();
+    // Before: the note still said that nothing is saved until the example is changed, and nothing was.
+    await press(page, 'run-btn');
+    assert.deepEqual([page.store.getStudies().conduitBendSchedule?.runs?.[0].bends.length, page.byId('example-note').hidden], [1, true]);
     assert.deepEqual(page.problems, []);
   },
 

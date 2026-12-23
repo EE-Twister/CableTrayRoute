@@ -7,6 +7,14 @@
 export const REVIEW_BEFORE_RUN = 'The study was run again after this review, so the result needs a new review.';
 export const REVIEW_NOT_CURRENT = 'The result is not confirmed as current, so it needs a new review.';
 
+/** The day of a run, the earlier one where the clock here and UTC are on two days: a review can be dated by either. @param {string} run */
+function runDay(run) {
+  const utc = String(run).slice(0, 10);
+  const time = new Date(run);
+  const here = Number.isNaN(time.getTime()) ? utc : time.toLocaleDateString('en-CA');
+  return here < utc ? here : utc;
+}
+
 /**
  * @param {any} approval from getStudyApprovals(). `reviewedRun` is the time of the run that was reviewed; reviews saved
  *   before it was kept have only a day.
@@ -20,7 +28,7 @@ export function reviewProblem(approval, provenance, assessment = null) {
   const runLater = approval.reviewedRun !== undefined
     ? run !== approval.reviewedRun
     // On the day of the review the two can't be told apart, so the review keeps standing.
-    : Boolean(run && approval.approvedAt) && String(run).slice(0, 10) > String(approval.approvedAt).slice(0, 10);
+    : Boolean(run && approval.approvedAt) && runDay(run) > String(approval.approvedAt).slice(0, 10);
   if (runLater) return REVIEW_BEFORE_RUN;
   return assessment && assessment.eligible !== true ? REVIEW_NOT_CURRENT : '';
 }

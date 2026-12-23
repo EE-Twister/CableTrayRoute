@@ -68,6 +68,26 @@ describe('conduit fill project adapter', () => {
     assert.deepEqual(['C1', 'DB-2-C1'].map(selectedConduitId => buildProjectConduitFillContext({ ...alone, selectedConduitId }).conduitId), ['C1', 'C1']);
   });
 
+  it('is found by the ductbank that the cable names beside it, for the fill and for the rule check', async () => {
+    const { runDRC } = await import('../analysis/designRuleChecker.mjs');
+    const bank = (tag, ids) => ({ tag, conduits: ids.map(id => ({ conduit_id: id, type: 'EMT', trade_size: '4' })) });
+    const ductbanks = [bank('DB-1', ['C1', 'C2']), bank('DB-2', ['C1', 'C2'])];
+    const read = place => {
+      const cables = [{ tag: 'A', diameter: 1, conductor_size: '#4 AWG', conductors: 3, ...place }];
+      const rule = runDRC({ ductbanks, cables }).coverage.find(entry => entry.ruleId === 'DRC-10');
+      const context = buildProjectConduitFillContext({ ductbanks, cables });
+      return [context.availableConduits.filter(row => row.cableCount).map(row => row.id), rule.checkedItems, rule.missed.map(entry => entry.item)];
+    };
+    const inOne = [['DB-1-C1'], ['DB-1-C1'], []];
+    // Before: this conduit was checked, and the rule still said that no conduit of DB-1 is named.
+    assert.deepEqual(read({ raceway_ids: ['DB-1'], conduit_id: 'C1' }), inOne);
+    // Before: IEC 60287 rated this cable in DB-1-C1, and the fill said that nobody knows which C1 it is.
+    assert.deepEqual(read({ raceway_ids: ['DB-1', 'C1'] }), inOne);
+    // A route through C1 of one and C2 of the other is in no third conduit.
+    const segment = (tag, id) => ({ type: 'conduit', ductbankTag: tag, conduit_id: id, tray_id: `${tag}-${id}` });
+    assert.deepEqual(read({ route_segments: [segment('DB-1', 'C1'), segment('DB-2', 'C2')] })[0], ['DB-1-C1', 'DB-2-C2']);
+  });
+
   it('draws both in the Design Rule Checker, with the ductbank to open', async () => {
     const { fixLinks, racewayFillRows, readKnownRows } = await import('../src/design-rule-checker/insights.js');
     const bank = (tag, size) => ({ tag, conduits: [{ conduit_id: 'C1', type: 'EMT', trade_size: size }] });

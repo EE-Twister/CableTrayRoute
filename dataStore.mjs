@@ -2242,7 +2242,12 @@ export function saveScratchAsProject(projectId, unsaved = { studies: {}, provena
     // Cables and trays that only Optimal Route holds go to the schedules of the project.
     const schedules = { cables: getCables(), trays: getTrays() };
     const full = withTypedRoutingRows(schedules, getItem('ctrSession', null));
-    if (full !== schedules && [setCables(full.cables), setTrays(full.trays)].includes(false)) throw new Error('This browser has no room for it.');
+    if (full !== schedules) {
+      setCables(full.cables);
+      setTrays(full.trays);
+      // A setter also answers false for rows that are there already, so count what is stored.
+      if (getCables().length < full.cables.length || getTrays().length < full.trays.length) throw new Error('This browser has no room for it.');
+    }
     setProjectState({ ...getProjectState(), name: projectName }, { captureUndo: false });
     if (typeof window !== 'undefined') window.currentProjectId = projectName;
     // The results already kept beside the rows belong to the project from now on.

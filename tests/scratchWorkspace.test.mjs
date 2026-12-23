@@ -70,6 +70,13 @@ describe('work typed with no project open', () => {
     assert.equal(await tab(({ store }) => store.scratch.describe()), null);
   });
 
+  it('saves trays typed on Optimal Route beside cables that the Cable Schedule has already', async () => {
+    const tray = { tray_id: 'T-1', start_x: 0, width: 12, height: 4, shape: 'STR', raceway_type: 'tray', typedWithoutProject: true };
+    // Before: refused with "This browser has no room for it.", because the cables had not changed.
+    assert.equal(await tab(({ store }, row) => { store.setItem('ctrSession', { manualTrays: [row] }); return store.saveScratchAsProject('Mine'); }, tray), true);
+    assert.deepEqual(await tab(({ storage }) => { const { cables, trays } = storage.readSavedProject('Mine'); return [cables.map(cable => cable.tag), trays.map(row => row.tray_id)]; }), [['S-1'], ['T-1']]);
+  });
+
   it('closing a project takes its rows off Optimal Route, and keeps the settings of the page', async () => {
     await tab(({ store }) => { store.setCables([]); store.loadProject('P'); store.setItem('ctrSession', { fillLimit: 30, cableList: [{ name: 'P-1' }], manualTrays: [{ tray_id: 'P-T' }] }); store.closeProject(); });
     assert.deepEqual(await tab(({ storage }) => storage.getProjectState().settings.session), { fillLimit: 30 });
