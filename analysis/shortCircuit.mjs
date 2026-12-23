@@ -1916,6 +1916,10 @@ function solveFaults(comps, cables, opts, only = null) {
     if (cableMissingTargets.has(comp.id) || cablesMissingImpedance.has(comp.id)) {
       missingInputs.push('Connected cable or busway impedance data is incomplete.');
     }
+    // One path cannot stand for a loop or for several infeeds: the current it gives leaves the others out.
+    const unsolvedNote = network?.notes.get(comp.id);
+    const pathsLeftOut = Boolean(unsolvedNote && network?.severalFeedsIds.has(comp.id) && !comp.z1);
+    if (pathsLeftOut && !missingInputs.length) missingInputs.push(`${unsolvedNote} Until then the network can't be solved, and more than one path or source feeds this point.`);
     let incomplete = missingInputs.length > 0;
     if (method === 'IEC') {
       // Near-to-generator decay (IEC 60909-0 §8): when the terminal infeed is a
@@ -2177,8 +2181,8 @@ function solveFaults(comps, cables, opts, only = null) {
           ...(isFiniteNumber(radialZ?.r) && isFiniteNumber(radialZ?.x) && !networkNode.meshed ? { sourcePath: { r: radialZ.r, x: radialZ.x } } : {})
         };
       }
-    } else if (network?.notes.has(comp.id)) {
-      entry.warnings = [...new Set([...(entry.warnings || []), `Solved radially: ${network.notes.get(comp.id)}`])];
+    } else if (network?.notes.has(comp.id) && !pathsLeftOut) {
+      entry.warnings = [...new Set([...(entry.warnings || []), `Solved radially${motorsPresent ? ', without the running motors' : ''}: ${network.notes.get(comp.id)}`])];
       // Said in the calculation, not as a further warning (a warning would replace the duty verdict).
       if (motorsPresent) entry.impedanceProvenance.motorContribution = { included: false, reason: network.notes.get(comp.id) };
     }

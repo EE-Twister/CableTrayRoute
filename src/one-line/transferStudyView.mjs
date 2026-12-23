@@ -102,10 +102,11 @@ function drawResults(doc, target, summary) {
     target.appendChild(textElement(doc, 'h3', 'Worst case by bus'));
     target.appendChild(dataTable(doc, ['Bus', 'Worst duty', 'At step', 'Rating', 'Margin', 'Status'], summary.worstRows, 'Worst-case duty by bus'));
   }
-  if (summary.issues.length) {
-    target.appendChild(textElement(doc, 'h3', 'Skipped operations'));
+  for (const [heading, messages] of /** @type {Array<[string, string[]]>} */ ([['Not calculated', summary.unevaluated], ['Skipped operations', summary.issues]])) {
+    if (!messages.length) continue;
+    target.appendChild(textElement(doc, 'h3', heading));
     const list = doc.createElement('ul');
-    summary.issues.forEach(message => list.appendChild(textElement(doc, 'li', message)));
+    messages.forEach(message => list.appendChild(textElement(doc, 'li', message)));
     target.appendChild(list);
   }
   target.appendChild(textElement(doc, 'p', TRANSFER_STUDY_TEXT.limitsText, 'transfer-limits'));

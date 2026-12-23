@@ -142,7 +142,7 @@ describe('Network solver on meshed systems', () => {
     }
   });
 
-  it('refuses to guess when winding voltages disagree around a loop', () => {
+  it('gives no result when a winding voltage in a loop is a wrong entry', () => {
     const plant = [
       utility('U', [{ target: 'MV' }]),
       mediumBus('MV', [{ target: 'T1', targetPort: 0 }, { target: 'T2', targetPort: 0 }]),
@@ -152,7 +152,9 @@ describe('Network solver on meshed systems', () => {
     ];
     const results = runShortCircuit(structuredClone(plant), {});
     assert.equal(results.LV.impedanceProvenance.solver, undefined);
-    assert.ok((results.LV.warnings || []).some(message => /Solved radially/.test(message)), JSON.stringify(results.LV.warnings));
+    assert.equal(results.LV.threePhaseKA, null, 'the current through one of the two units is not shown as the bus current');
+    assert.equal(results.LV.calculationStatus, 'incomplete');
+    assert.ok(results.LV.requiredInputs.some(message => /^T2 has a winding rated 0\.6 kV where the network is at 0\.48 kV/.test(message)), JSON.stringify(results.LV.requiredInputs));
   });
 
   it('removes an open device and keeps a closed one', () => {

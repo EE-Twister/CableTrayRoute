@@ -17,10 +17,15 @@ which path the study took depended on the order the components were drawn in.
   device marked `normally_open` is open; any explicit state wins. This is the same rule the One-Line
   uses to draw energization (`analysis/switchState.mjs`).
 - The positive-sequence admittance matrix is built in per unit on a 100 MVA base, with a base voltage
-  per node taken from the sources and carried across transformer windings, and inverted. The diagonal
-  entry for a bus is the impedance the study uses there.
+  per voltage level taken from the first source and carried across each transformer by its rated ratio,
+  and inverted. The diagonal entry for a bus is the impedance the study uses there.
+- A transformer may be rated off the system voltage (13.2 kV on a 13.8 kV bus, 120 kV on 110 kV). Its rated
+  ratio is used, as on a radial feed. Where transformers in a loop or in parallel have different ratios, the
+  one that closes the loop is a branch with an ideal off-nominal ratio in the matrix. The current that would
+  circulate before the fault is not part of the method.
 - A source's share of the fault current at a bus is Z(source, bus) divided by that source's own
-  impedance. The shares are shown in the calculation provenance (`impedanceProvenance.network`).
+  impedance. With different ratios round a loop those shares do not add to exactly one, so what reaches the
+  bus across a transformer is scaled to make up the whole. The shares are shown in the calculation provenance (`impedanceProvenance.network`).
 
 ## When it is used
 
@@ -29,9 +34,13 @@ counting open devices as present, so a plain radial tree keeps the radial walk (
 the radial result exactly on a tree; the tests check this). Set `solver: 'radial'` to force the old
 walk, or `solver: 'network'` to solve every part as a network.
 
-Where the network cannot be built, the bus is solved radially and a warning says why: a source with no
-voltage or impedance, winding voltages that disagree around a loop, a three-winding transformer, more
-than 700 nodes, or a singular network.
+Some networks cannot be built: a source with no voltage or impedance, a transformer with no winding voltage,
+a winding or source more than 1.2 times above or below the voltage it is wired to (read as a wrong entry; the
+limit is the app's own), a three-winding transformer with missing data, more than 700 nodes, or a singular
+network. Where that part of the drawing has a loop, more than one source or converter, or running motors, one
+path cannot stand for it, so every result in it is incomplete and says what to correct. Only a plain radial
+feed is then solved radially, with a warning that says why. A plain radial plant with motors that is only too
+large is also solved radially, without the motors, and the warning says so.
 
 ## What each component adds in series
 
@@ -155,7 +164,7 @@ its feeder cable, and through any transformer between the motor and the fault.
   shown on its own and the total with motors in parallel, in Show calculation
   (`impedanceProvenance.network.motors`). The assumptions above are listed there, not as warnings.
 - Pass `motorContribution: 'off'` to leave motors out. If the network cannot be built for a part of the
-  drawing (see above), motors are left out of it and the calculation says so.
+  drawing with running motors, its results are incomplete (see above).
 - Motors add no zero-sequence path and no ground-fault current of their own; negative sequence is taken
   equal to positive, so a line-to-ground current moves with the positive-sequence impedance only.
 

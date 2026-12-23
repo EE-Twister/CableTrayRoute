@@ -29,7 +29,8 @@ import { ENCLOSURE_INTERRUPTING_FIELDS, enteredValues } from './equipmentRatings
  *   index: number, label: string, operations: SwitchOperation[], states: Record<string, 'open' | 'closed'>,
  *   regions: EnergizedRegion[], paralleled: boolean, deEnergized: string[], buses: Record<string, BusDuty>
  * }} StepResult
- * @typedef {{ kA: number, stepIndex: number, stepLabel: string, ratingKA: number | null, overDuty: boolean | null, marginKA: number | null }} WorstCase
+ * @typedef {{ kA: number, stepIndex: number, stepLabel: string, ratingKA: number | null, overDuty: boolean | null, marginKA: number | null, incomplete?: boolean }} WorstCase
+ *   `incomplete`: at some step the bus was energized but the study could give it no current, so the worst case is not known
  * @typedef {{ code: string, message: string, stepIndex?: number, id?: string }} TransferIssue
  * @typedef {{ steps: StepResult[], worstCase: Record<string, WorstCase>, issues: TransferIssue[] }} TransferStudyResult
  */
@@ -151,6 +152,9 @@ export function runTransferStudy({ components, steps, cables = [], options = {},
   /** @type {Record<string, WorstCase>} */
   const worstCase = {};
 
+  /** @type {Set<string>} */
+  const unevaluated = new Set();
+
   sequence.forEach((step, index) => {
     const label = step.label || (index === 0 ? 'Initial state' : `Step ${index}`);
     for (const operation of step.operations || []) {
@@ -189,6 +193,11 @@ export function runTransferStudy({ components, steps, cables = [], options = {},
       const governing = governingFault(study[comp.id]);
       const kA = governing ? governing.kA : null;
       buses[comp.id] = { energized: true, tag: tagOf(comp), kA, kind: governing ? governing.kind : null, ratingKA: rating, overDuty: kA !== null && rating !== null ? kA > rating : null };
+      if (kA === null) {
+        unevaluated.add(comp.id);
+        const reason = (study[comp.id]?.requiredInputs || [])[0];
+        issues.push({ code: 'NOT_EVALUATED', message: `${label}: no fault current for ${tagOf(comp)}.${reason ? ` ${reason}` : ''}`, stepIndex: index, id: comp.id });
+      }
       if (kA !== null && (!worstCase[comp.id] || kA > worstCase[comp.id].kA)) {
         worstCase[comp.id] = { kA, stepIndex: index, stepLabel: label, ratingKA: rating, overDuty: rating !== null ? kA > rating : null, marginKA: rating !== null ? rating - kA : null };
       }
@@ -203,6 +212,11 @@ export function runTransferStudy({ components, steps, cables = [], options = {},
       deEnergized,
       buses
     });
+  });
+  // A step with no result may be the worst one, so the others can show a bus over its rating but not within it.
+  unevaluated.forEach(id => {
+    const worst = worstCase[id];
+    if (worst) worstCase[id] = { ...worst, incomplete: true, overDuty: worst.overDuty === true ? true : null };
   });
   return { steps: results, worstCase, issues };
 }
