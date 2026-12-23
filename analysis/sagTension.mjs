@@ -46,12 +46,14 @@ export const NESC_DISTRICTS = {
  * Saved studies hold a conductor's position in this list, so add new ones at the end.
  * AAAC (6201 alloy) sizes, weights and strengths:
  * https://na.prysmian.com/sites/na.prysmian.com/files/media/documents/TransPowr%C2%AE%20AAAC%20Bare%20Overhead%20Conductor%20%28US%29.pdf
+ * AAC Cosmos (19 strands): 0.792 in and 8,360 lb,
+ * https://na.prysmian.com/sites/na.prysmian.com/files/media/documents/TransPowr%C2%AE%20AAC%20Bare%20Overhead%20Conductor%20%28US%29.pdf
  */
 export const CONDUCTOR_LIBRARY = [
   { name: 'ACSR Drake 795 kcmil 26/7',  diameter: 1.108, area: 0.7264, weight: 1.094, uts: 31500, e: 11.2e6, alpha: 10.6e-6 },
-  { name: 'ACSR Linnet 336.4 kcmil 26/7', diameter: 0.720, area: 0.3326, weight: 0.463, uts: 14100, e: 11.2e6, alpha: 10.9e-6 },
-  { name: 'ACSR Hawk 477 kcmil 26/7',   diameter: 0.858, area: 0.4596, weight: 0.657, uts: 19500, e: 11.2e6, alpha: 10.7e-6 },
-  { name: 'AAC 477 kcmil Cosmos',       diameter: 0.795, area: 0.3744, weight: 0.4476, uts: 7890, e: 10.0e6, alpha: 12.8e-6 },
+  { name: 'ACSR Linnet 336.4 kcmil 26/7', diameter: 0.720, area: 0.3070, weight: 0.463, uts: 14100, e: 11.2e6, alpha: 10.9e-6 },
+  { name: 'ACSR Hawk 477 kcmil 26/7',   diameter: 0.858, area: 0.4354, weight: 0.657, uts: 19500, e: 11.2e6, alpha: 10.7e-6 },
+  { name: 'AAC 477 kcmil Cosmos',       diameter: 0.792, area: 0.3744, weight: 0.4476, uts: 8360, e: 10.0e6, alpha: 12.8e-6 },
   { name: 'AAAC 927.2 kcmil Greeley',   diameter: 1.108, area: 0.7282, weight: 0.8651, uts: 30500, e: 10.4e6, alpha: 12.96e-6 },
   { name: 'AAAC 465.4 kcmil Cairo',     diameter: 0.782, area: 0.3655, weight: 0.4328, uts: 15600, e: 10.4e6, alpha: 12.96e-6 },
 ];
