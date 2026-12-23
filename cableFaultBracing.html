@@ -20,67 +20,15 @@
   <meta name="color-scheme" content="light dark">
   <link rel="stylesheet" href="style.css" />
   <style>
-    .units-toggle { display: inline-flex; gap: 0.5rem; border: 1px solid var(--border-color, #cbd5e1); border-radius: 999px; padding: 0.25rem; }
-    .unit-pill { border: 0; border-radius: 999px; padding: 0.4rem 0.9rem; cursor: pointer; background: transparent; color: inherit; font-weight: 600; }
-    .unit-pill[aria-pressed="true"] { background: var(--button-bg); color: var(--button-text); }
-    .arrangement-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; margin-top: 0.25rem; }
-    .arrangement-card { border: 1px solid var(--border-color, #cbd5e1); border-radius: 10px; padding: 0.7rem; background: var(--secondary-color, #f8fafc); cursor: pointer; text-align: left; display: grid; justify-items: center; gap: 0.4rem; }
-    .arrangement-card.active { border-color: var(--color-accent-strong); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color, #2563eb) 18%, transparent); background: color-mix(in srgb, var(--primary-color, #2563eb) 8%, var(--secondary-color, #f8fafc)); }
-    .arrangement-card svg { width: min(100%, 230px); height: auto; display: block; margin: 0 auto; }
-    .phase-label { font-size: 14px; font-weight: 700; }
-    .force-vectors { margin-top: 0.5rem; border: 1px solid var(--border-color, #cbd5e1); border-radius: 10px; padding: 0.75rem; background: var(--secondary-color, #f8fafc); }
-    .force-vectors svg { width: 100%; max-width: 500px; height: auto; display: block; }
-    .result-configuration-diagram { margin: 1rem 0; }
-    .result-configuration-diagram figcaption { font-weight: 600; margin-bottom: 0.5rem; }
-    .result-configuration-diagram svg { width: min(100%, 540px); height: auto; border: 1px solid var(--border-color, #cbd5e1); border-radius: 8px; background: var(--secondary-color, #f8fafc); }
-    .cablefaultbracing-page .page-header p { margin: 0.35rem 0 0; color: var(--color-text-muted, #64748b); max-width: 72ch; }
-    .fault-bracing-review { margin: 1rem 0; padding: 0.9rem; border: 1px solid var(--border-color, #cbd5e1); border-radius: 8px; background: var(--color-surface-strong, #fff); box-shadow: var(--elevation-sm, 0 1px 2px rgba(15, 23, 42, 0.06)); }
-    .fault-bracing-review-header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
-    .fault-bracing-review-header h2 { margin: 0; font-size: 1rem; }
-    .fault-bracing-mode-badge { display: inline-flex; align-items: center; min-height: 1.7rem; padding: 0.2rem 0.65rem; border: 1px solid color-mix(in srgb, var(--primary-color, #2563eb) 40%, var(--border-color, #cbd5e1)); border-radius: 999px; color: var(--color-accent-strong); background: color-mix(in srgb, var(--primary-color, #2563eb) 9%, transparent); font-size: 0.8rem; font-weight: 700; }
-    .fault-bracing-review-grid, .fault-bracing-kpi-grid, .fault-bracing-schedule-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.55rem; margin: 0; }
-    .fault-bracing-review-grid > div, .fault-bracing-kpi, .fault-bracing-schedule-summary > div { min-width: 0; padding: 0.65rem; border: 1px solid color-mix(in srgb, var(--border-color, #cbd5e1) 82%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--secondary-color, #f8fafc) 88%, transparent); }
-    .fault-bracing-review-grid dt, .fault-bracing-kpi span, .fault-bracing-schedule-summary span { display: block; margin-bottom: 0.25rem; color: var(--color-text-muted, #64748b); font-size: 0.72rem; font-weight: 700; letter-spacing: 0; text-transform: uppercase; }
-    .fault-bracing-review-grid dd, .fault-bracing-kpi strong, .fault-bracing-schedule-summary strong { margin: 0; color: var(--text-color, #0f172a); font-size: 1rem; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
-    .fault-bracing-review-note { margin: 0.75rem 0 0; color: var(--color-text-muted, #64748b); font-size: 0.88rem; }
-    .fault-bracing-decision { margin-bottom: 0.75rem; padding: 0.8rem 0.9rem; border: 1px solid var(--border-color, #cbd5e1); border-left-width: 4px; border-radius: 8px; background: var(--color-surface-strong, #fff); }
-    .fault-bracing-decision span { display: block; margin-bottom: 0.2rem; color: var(--color-text-muted, #64748b); font-size: 0.72rem; font-weight: 800; letter-spacing: 0; text-transform: uppercase; }
-    .fault-bracing-decision strong { display: block; color: var(--text-color, #0f172a); font-size: 1.1rem; }
-    .fault-bracing-decision p { margin: 0.35rem 0 0; color: var(--color-text-muted, #64748b); }
-    .fault-bracing-decision--pass { border-left-color: var(--chart-pass); }
-    .fault-bracing-decision--fail { border-left-color: var(--chart-fail); }
-    .fault-bracing-decision--info { border-left-color: var(--color-accent-strong); }
-    .fault-bracing-result { margin-top: 1rem; padding: 1rem; border: 1px solid var(--border-color, #cbd5e1); border-top: 4px solid var(--primary-color, #2563eb); border-radius: 8px; background: var(--color-surface-strong, #fff); }
-    .fault-bracing-result--ok { border-top-color: var(--chart-pass); }
-    .fault-bracing-result--fail { border-top-color: var(--chart-fail); }
-    .fault-bracing-kpi-grid { margin-bottom: 0.85rem; }
-    .fault-bracing-table-wrap { overflow-x: auto; border: 1px solid var(--border-color, #cbd5e1); border-radius: 8px; }
-    .fault-bracing-table-wrap .result-table { margin: 0; min-width: 820px; }
-    .schedule-source { display: inline-flex; align-items: center; min-height: 1.5rem; padding: 0.12rem 0.5rem; border-radius: 999px; background: var(--info-bg); color: var(--link-color); font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
-    .schedule-source--lookup { background: var(--success-bg); color: var(--success-text); }
-    .schedule-source--assumed { background: var(--warning-bg); color: var(--warning-text); }
-    .schedule-source--error { background: var(--error-bg); color: var(--error-text); }
-    .schedule-row--assumed td { background: var(--warning-bg); }
-    .schedule-row--error td { background: var(--error-bg); }
-    .fault-bracing-preset-row, .fault-bracing-result-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; margin: 0.45rem 0 0.65rem; }
-    .fault-bracing-preset-row .field-hint { flex: 1 0 100%; margin: 0 0 0.15rem; }
-    .fault-bracing-chip-btn, .fault-bracing-ghost-btn { min-height: 2rem; margin: 0; padding: 0.25rem 0.65rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; }
-    .fault-bracing-chip-btn { border: 1px solid color-mix(in srgb, var(--primary-color, #2563eb) 38%, var(--border-color, #cbd5e1)); color: var(--color-accent-strong); background: color-mix(in srgb, var(--primary-color, #2563eb) 7%, var(--color-surface-strong, #fff)); }
-    .fault-bracing-chip-btn:hover, .fault-bracing-chip-btn:focus-visible { background: color-mix(in srgb, var(--primary-color, #2563eb) 14%, var(--color-surface-strong, #fff)); }
-    .fault-bracing-ghost-btn { border: 1px solid var(--border-color, #cbd5e1); color: var(--text-color, #0f172a); background: var(--color-surface-strong, #fff); }
-    .fault-bracing-ghost-btn:hover, .fault-bracing-ghost-btn:focus-visible { border-color: var(--color-accent-strong); color: var(--color-accent-strong); }
-    .fault-bracing-action-status { min-height: 1.25rem; margin: 0.25rem 0 0; color: var(--color-text-muted, #64748b); font-size: 0.86rem; }
-    body.dark-mode .fault-bracing-review, body.dark-mode .fault-bracing-decision, body.dark-mode .fault-bracing-result { background: var(--color-surface-strong, #1e293b); }
-    body.dark-mode .fault-bracing-review-grid > div, body.dark-mode .fault-bracing-kpi, body.dark-mode .fault-bracing-schedule-summary > div { background: color-mix(in srgb, var(--color-surface-strong, #1e293b) 86%, transparent); }
-    body.dark-mode .fault-bracing-review-grid dd, body.dark-mode .fault-bracing-kpi strong, body.dark-mode .fault-bracing-schedule-summary strong, body.dark-mode .fault-bracing-decision strong { color: var(--text-color, #f8fafc); }
-    body.dark-mode .fault-bracing-chip-btn, body.dark-mode .fault-bracing-ghost-btn { background: var(--color-surface-strong, #1e293b); }
-    @media (max-width: 700px) {
-      .fault-bracing-review { padding: 0.75rem; }
-      .fault-bracing-review-grid, .fault-bracing-kpi-grid, .fault-bracing-schedule-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-    @media (max-width: 460px) {
-      .fault-bracing-review-grid, .fault-bracing-kpi-grid, .fault-bracing-schedule-summary { grid-template-columns: 1fr; }
-    }
+    .arrangement-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 0.75rem; margin-top: 0.25rem; }
+    .arrangement-card, .arrangement-card:hover { display: grid; justify-items: center; gap: 0.4rem; width: 100%; margin: 0; padding: 0.7rem; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface-strong); color: var(--color-text); font-weight: 600; cursor: pointer; }
+    .arrangement-card.active { border: 2px solid var(--color-accent-strong); }
+    .arrangement-card.active span::before { content: "✓ "; }
+    .arrangement-card svg { width: min(100%, 150px); height: auto; }
+    .arrangement-card .phase-label { font-size: 16px; font-weight: 700; fill: var(--color-text); }
+    .fault-bracing-preset-row, .result-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; margin: 0.45rem 0 0.65rem; }
+    .fault-bracing-preset-row .field-hint { flex: 1 0 100%; margin: 0; }
+    .fault-bracing-action-status { min-height: 1.25rem; margin: 0.25rem 0 0; color: var(--color-text-muted); font-size: 0.86rem; }
   </style>
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/cableFaultBracing.js" defer></script>
@@ -155,8 +103,8 @@
       <details id="page-help" class="page-help" open>
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Symmetrical fault current and X/R from Short Circuit, the cable arrangement and spacing, and the distance between cleats.</dd></div>
-          <div><dt>What you get</dt><dd>Peak current, the force between the cables and the cleat strength that is needed with its safety factor.</dd></div>
+          <div><dt>What to enter</dt><dd>Fault current and X/R from Short Circuit, how the cables lie, the distance between cleats and, if you have one, the cleat’s rating. A cable of the project fills them in.</dd></div>
+          <div><dt>What you get</dt><dd>The strength a cleat needs with its safety factor, a pass or a fail against its rating, and how far apart it may stand. Or the same for every cable of the project.</dd></div>
           <div><dt>What it means</dt><dd>The cleat’s rated strength must be at least the strength shown. If it is not, put the cleats closer together or choose a stronger one: the force grows with the square of the current.</dd></div>
         </dl>
       </details>
@@ -208,249 +156,144 @@ Three-phase:    F = √3×10⁻⁷ × i_peak² / d  [N/m]</pre>
         </p>
       </details>
 
-      <!-- Fault system parameters -->
-      <fieldset>
-        <legend><strong>Fault System Parameters</strong></legend>
-        <div class="field-row">
-          <label>Calculator units</label>
-          <div class="units-toggle" role="group" aria-label="Calculator units toggle">
-            <button id="unitsImperial" type="button" class="unit-pill" aria-pressed="false">Imperial</button>
-            <button id="unitsMetric" type="button" class="unit-pill" aria-pressed="true">Metric</button>
-          </div>
-          <p class="field-hint">Switch spacing and cleat span entry labels between imperial and metric units.</p>
-        </div>
+      <div class="tool-columns">
+      <div class="tool-columns__sketch"><div id="bracing-sketch"></div></div>
+      <div class="tool-columns__inputs">
 
+      <fieldset>
+        <legend><strong>What to check</strong></legend>
+        <label>
+          <input type="radio" name="evalMode" id="modeSingle" value="single" checked>
+          One cable, with the values below
+        </label>
+        <label>
+          <input type="radio" name="evalMode" id="modeSchedule" value="schedule">
+          From Project: every cable in the Cable Schedule, each at the fault current of its own bus
+        </label>
+      </fieldset>
+
+      <section id="cable-pick" class="tray-pick" aria-label="Values from this project" hidden></section>
+
+      <fieldset>
+        <legend><strong>Fault</strong></legend>
+        <p id="fault-role" class="field-hint"></p>
         <div class="field-row">
           <label for="faultCurrent">
-            I<sub>sc</sub> — Symmetrical RMS fault current (kA)
-            <button class="helpBtn" data-doc="docs/standards.html#fault-current"
-                    aria-label="Help — fault current">?</button>
+            I<sub>sc</sub>: symmetrical RMS fault current (kA)
+            <button class="helpBtn" data-doc="docs/standards.html#fault-current" aria-label="Help, fault current">?</button>
           </label>
-          <input type="number" id="faultCurrent" min="0.1" max="250" step="0.1"
-                 value="25" aria-describedby="faultCurrentHint" aria-required="true">
+          <input type="number" id="faultCurrent" min="0.1" max="250" step="any" placeholder="From Short Circuit" aria-describedby="faultCurrentHint" aria-required="true">
           <p id="faultCurrentHint" class="field-hint">
-            Obtain from a short-circuit study at the fault location.
-            Typical values: LV (≤1 kV) 10–25 kA; MV (1–36 kV) 16–50 kA;
-            HV (&gt;36 kV) up to 85 kA.  Use the prospective (maximum) fault
-            current for a conservative cleat selection.
+            The highest current where the cable is fed, from <a href="shortCircuit.html">Short Circuit</a>.
           </p>
-          <div class="fault-bracing-preset-row" aria-label="Common fault current presets">
-            <span class="field-hint">Common starting points:</span>
-            <button type="button" class="fault-bracing-chip-btn" data-fault-preset data-fault-current="25" data-xr-ratio="5">LV switchboard</button>
-            <button type="button" class="fault-bracing-chip-btn" data-fault-preset data-fault-current="31.5" data-xr-ratio="15">MV feeder</button>
-            <button type="button" class="fault-bracing-chip-btn" data-fault-preset data-fault-current="50" data-xr-ratio="25">Transformer terminals</button>
+          <div class="fault-bracing-preset-row" role="group" aria-label="Typical fault currents">
+            <span class="field-hint">Not known yet? Start from a typical value:</span>
+            <button type="button" class="btn" data-fault-preset data-fault-current="25" data-xr-ratio="5">LV switchboard</button>
+            <button type="button" class="btn" data-fault-preset data-fault-current="31.5" data-xr-ratio="15">MV feeder</button>
+            <button type="button" class="btn" data-fault-preset data-fault-current="50" data-xr-ratio="25">Transformer terminals</button>
           </div>
         </div>
-
         <div class="field-row">
-          <label for="xrRatio">
-            X/R — Reactance-to-resistance ratio at fault point
-          </label>
-          <input type="number" id="xrRatio" min="0" max="100" step="0.5"
-                 value="10" aria-describedby="xrRatioHint" aria-required="true">
+          <label for="xrRatio">X/R at the same place</label>
+          <input type="number" id="xrRatio" min="0" max="100" step="any" placeholder="From Short Circuit" aria-describedby="xrRatioHint kappa-preview" aria-required="true">
           <p id="xrRatioHint" class="field-hint">
-            Determines the DC offset (asymmetry) of the fault current.
-            Typical: LV distribution board 2–10; MV cable system 10–25;
-            MV/HV transformer terminals 15–40.  A higher X/R gives a higher
-            peak current (more conservative).
+            It sets how high the first peak is. Typical: LV distribution board 2 to 10, MV cable system 10 to 25, transformer terminals 15 to 40.
           </p>
+          <p id="kappa-preview" class="field-hint" role="status"></p>
         </div>
-
-        <div class="field-row">
+        <div class="field-row" id="systemTypeRow">
           <label for="systemType">System type</label>
           <select id="systemType" aria-describedby="systemTypeHint">
             <option value="three-phase" selected>Three-phase AC</option>
-            <option value="single-phase">Single-phase / DC (2-conductor)</option>
+            <option value="single-phase">Single-phase or DC, two conductors</option>
           </select>
           <p id="systemTypeHint" class="field-hint">
-            Three-phase: uses √3×10⁻⁷ coefficient (worst-case conductor).
-            Single-phase or DC 2-conductor: uses 2×10⁻⁷ coefficient.
+            Three-phase uses the factor √3×10⁻⁷ for the conductor with the highest force. Two conductors use 2×10⁻⁷.
           </p>
         </div>
-
         <div class="field-row" id="arrangementRow">
-          <label>Cable arrangement in raceway</label>
+          <span id="arrangementLabel" class="field-label">How the cables lie</span>
           <input type="hidden" id="arrangement" value="trefoil">
-          <div class="arrangement-gallery" id="arrangementGallery" role="radiogroup" aria-label="Cable arrangement selector">
+          <div class="arrangement-gallery" id="arrangementGallery" role="radiogroup" aria-labelledby="arrangementLabel">
             <button class="arrangement-card active" id="arrangementTrefoil" type="button" data-arrangement="trefoil" role="radio" aria-checked="true">
               <svg viewBox="0 0 180 120" aria-hidden="true">
-                <circle cx="90" cy="34" r="20" fill="var(--info-bg)" stroke="var(--chart-1)" stroke-width="1.6"></circle><circle cx="70" cy="68.6" r="20" fill="var(--success-bg)" stroke="var(--chart-6)" stroke-width="1.6"></circle><circle cx="110" cy="68.6" r="20" fill="var(--error-bg)" stroke="var(--chart-fail)" stroke-width="1.6"></circle>
+                <circle cx="90" cy="34" r="20" fill="none" stroke="currentColor" stroke-width="2"></circle><circle cx="70" cy="68.6" r="20" fill="none" stroke="currentColor" stroke-width="2"></circle><circle cx="110" cy="68.6" r="20" fill="none" stroke="currentColor" stroke-width="2"></circle>
                 <text x="90" y="40" text-anchor="middle" class="phase-label">A</text><text x="70" y="74.6" text-anchor="middle" class="phase-label">B</text><text x="110" y="74.6" text-anchor="middle" class="phase-label">C</text>
               </svg>
               <span>Trefoil (touching)</span>
             </button>
             <button class="arrangement-card" id="arrangementFlat" type="button" data-arrangement="flat" role="radio" aria-checked="false">
               <svg viewBox="0 0 180 120" aria-hidden="true">
-                <circle cx="52" cy="62" r="20" fill="var(--info-bg)" stroke="var(--chart-1)" stroke-width="1.6"></circle><circle cx="92" cy="62" r="20" fill="var(--success-bg)" stroke="var(--chart-6)" stroke-width="1.6"></circle><circle cx="132" cy="62" r="20" fill="var(--error-bg)" stroke="var(--chart-fail)" stroke-width="1.6"></circle>
+                <circle cx="52" cy="62" r="20" fill="none" stroke="currentColor" stroke-width="2"></circle><circle cx="92" cy="62" r="20" fill="none" stroke="currentColor" stroke-width="2"></circle><circle cx="132" cy="62" r="20" fill="none" stroke="currentColor" stroke-width="2"></circle>
                 <text x="52" y="68" text-anchor="middle" class="phase-label">A</text><text x="92" y="68" text-anchor="middle" class="phase-label">B</text><text x="132" y="68" text-anchor="middle" class="phase-label">C</text>
               </svg>
               <span>Flat / single-layer</span>
             </button>
           </div>
           <p id="arrangementHint" class="field-hint">
-            The peak force per metre is (&radic;3/2)&middot;(&mu;&#8320;/2&pi;)&middot;i&#8346;&sup2;/d for trefoil
-            and for the middle cable of a flat single layer (IEC 61914 / IEC 60865-1), so both need the
-            same cleat strength at the same spacing. The two outer cables of a flat layer see about 7% less.
-            For touching cables, spacing equals the cable OD.
+            Both need the same cleat strength at the same spacing (IEC 61914, IEC 60865-1). The two outer cables of a flat layer see about 7% less.
           </p>
         </div>
       </fieldset>
 
-      <!-- Cable geometry -->
-      <fieldset>
-        <legend><strong>Cable Geometry</strong></legend>
-
-        <div class="field-row">
-          <label>
-            Spacing input method
-          </label>
-          <label style="display:inline-flex;align-items:center;gap:0.4em">
-            <input type="radio" name="spacingMode" id="spacingDirect" value="direct" checked>
-            Enter centre-to-centre spacing directly
-          </label>
-          <label style="display:inline-flex;align-items:center;gap:0.4em">
-            <input type="radio" name="spacingMode" id="spacingFromOD" value="od">
-            Cables touching — derive from cable OD
-          </label>
-        </div>
-
+      <fieldset id="geometry">
+        <legend><strong>Cables</strong></legend>
+        <label>
+          <input type="radio" name="spacingMode" id="spacingFromOD" value="od">
+          The cables touch: use the cable diameter
+        </label>
+        <label>
+          <input type="radio" name="spacingMode" id="spacingDirect" value="direct" checked>
+          The cables stand apart: enter the distance between their centers
+        </label>
         <div class="field-row" id="spacingDirectRow">
-          <label for="spacing">
-            d — Centre-to-centre cable spacing (<span id="spacingUnitLabel">mm</span>)
-          </label>
-          <input type="number" id="spacing" min="1" max="2000" step="any"
-                 value="50" aria-describedby="spacingHint" aria-required="true">
-          <p id="spacingHint" class="field-hint">
-            Distance between the centres of adjacent conductors.  For touching
-            cables this equals the cable OD.  For separated cables use the
-            actual centre-to-centre distance.  Smaller spacing increases the
-            force (more conservative).
-          </p>
+          <label for="spacing">d: distance between cable centers (mm)</label>
+          <input type="number" id="spacing" data-base-unit="mm" min="1" max="2000" step="any" placeholder="e.g. 50" aria-describedby="spacingHint" aria-required="true">
+          <p id="spacingHint" class="field-hint">Cables that are closer together push harder.</p>
         </div>
-
         <div class="field-row hidden" id="spacingODRow">
-          <label for="cableOD">
-            Cable outer diameter (<span id="odUnitLabel">mm</span>)
-          </label>
-          <input type="number" id="cableOD" min="1" max="500" step="any"
-                 value="40" aria-describedby="cableODHint">
-          <p id="cableODHint" class="field-hint">
-            For touching cables the centre-to-centre spacing equals the OD.
-            Check the manufacturer data sheet or use the
-            <a href="cableschedule.html">Cable Schedule</a>.
-          </p>
+          <label for="cableOD">Cable outside diameter (mm)</label>
+          <input type="number" id="cableOD" data-base-unit="mm" min="1" max="500" step="any" placeholder="e.g. 40" aria-describedby="cableODHint">
+          <p id="cableODHint" class="field-hint">From the maker's data sheet or the <a href="cableschedule.html">Cable Schedule</a>.</p>
         </div>
-
-        <p id="derivedSpacingNote" class="field-hint hidden"></p>
       </fieldset>
 
-      <!-- Cleat parameters -->
       <fieldset>
-        <legend><strong>Cleat / Securing Device Parameters</strong></legend>
-
+        <legend><strong>Cleats</strong></legend>
         <div class="field-row">
           <label for="cleatSpacing">
-            L — Cleat spacing / support interval (<span id="cleatUnitLabel">mm</span>)
-            <button class="helpBtn" data-doc="docs/standards.html#cleat-spacing"
-                    aria-label="Help — cleat spacing">?</button>
+            L: distance between cleats (mm)
+            <button class="helpBtn" data-doc="docs/standards.html#cleat-spacing" aria-label="Help, cleat spacing">?</button>
           </label>
-          <input type="number" id="cleatSpacing" min="1" max="10000" step="any"
-                 value="900" aria-describedby="cleatSpacingHint" aria-required="true">
-          <p id="cleatSpacingHint" class="field-hint">
-            Distance between adjacent cleats along the cable run.  Each cleat
-            must resist the cumulative force over this span.  Shorter spacing
-            reduces the load per cleat.  Typical range: 300–1500 mm.
-          </p>
+          <input type="number" id="cleatSpacing" data-base-unit="mm" min="1" max="10000" step="any" value="914.4" aria-describedby="cleatSpacingHint" aria-required="true">
+          <p id="cleatSpacingHint" class="field-hint">Along the run. Usually 300 to 1500 mm. Half the distance is half the load on each cleat.</p>
         </div>
-
         <div class="field-row">
-          <label for="safetyFactor">
-            Safety factor (IEC 61914 default: 2.5)
-          </label>
-          <input type="number" id="safetyFactor" min="1" max="10" step="0.1"
-                 value="2.5" aria-describedby="safetyFactorHint" aria-required="true">
-          <p id="safetyFactorHint" class="field-hint">
-            IEC 61914:2015 requires cleats to be proof-tested to 2.5× their
-            rated load.  The calculated cleat load is multiplied by this factor
-            to give the minimum rated strength to specify.
-          </p>
+          <label for="safetyFactor">Safety factor</label>
+          <input type="number" id="safetyFactor" min="1" max="10" step="any" value="2.5" aria-describedby="safetyFactorHint" aria-required="true">
+          <p id="safetyFactorHint" class="field-hint">The load on a cleat is multiplied by it to give the strength to ask for. 2.5 is the page's value for IEC 61914.</p>
         </div>
-
         <div class="field-row">
-          <label for="cleatRating">
-            Known cleat rated strength (kN) — optional, for pass/fail check
-          </label>
-          <input type="number" id="cleatRating" min="0" step="0.1"
-                 placeholder="e.g. 5.0" aria-describedby="cleatRatingHint">
-          <p id="cleatRatingHint" class="field-hint">
-            If you have already selected a cleat, enter its IEC 61914 rated
-            tensile strength to see whether it is adequate.  Leave blank to
-            skip the pass/fail check.
-          </p>
+          <label for="cleatRating">Rated strength of the cleat you plan (kN, optional)</label>
+          <input type="number" id="cleatRating" data-base-unit="kN&gt;lbf" min="0" step="any" placeholder="e.g. 20" aria-describedby="cleatRatingHint">
+          <p id="cleatRatingHint" class="field-hint">Its tensile strength to IEC 61914. With it the page says pass or fail.</p>
+        </div>
+        <div id="scheduleSection" hidden>
+          <label><input type="checkbox" id="include-control"> Include control and signal cables</label>
+          <p class="field-hint">They are left out at first, because their circuits carry far less fault current than the bus.</p>
         </div>
       </fieldset>
 
-      <!-- Mode toggle -->
-      <fieldset>
-        <legend><strong>Evaluation Mode</strong></legend>
-        <label>
-          <input type="radio" name="evalMode" id="modeSingle" value="single" checked>
-          Single cable — enter parameters above
-        </label>
-        <label>
-          <input type="radio" name="evalMode" id="modeSchedule" value="schedule">
-          From Project — evaluate all cables in the Cable Schedule
-        </label>
-      </fieldset>
-
-      <section class="fault-bracing-review" id="inputReview" aria-label="Calculation setup review">
-        <div class="fault-bracing-review-header">
-          <h2>Calculation Setup</h2>
-          <span class="fault-bracing-mode-badge" id="reviewModeBadge">Single Cable</span>
-        </div>
-        <dl class="fault-bracing-review-grid">
-          <div>
-            <dt>Peak Multiplier</dt>
-            <dd id="reviewPeakMultiplier">-</dd>
-          </div>
-          <div>
-            <dt>Spacing Source</dt>
-            <dd id="reviewSpacingSource">-</dd>
-          </div>
-          <div>
-            <dt>Cleat Interval</dt>
-            <dd id="reviewCleatInterval">-</dd>
-          </div>
-          <div>
-            <dt>Safety Factor</dt>
-            <dd id="reviewSafetyFactor">-</dd>
-          </div>
-        </dl>
-        <p class="fault-bracing-review-note" id="reviewGuidance">Review the inputs above before calculating.</p>
-      </section>
-
-      <!-- Schedule mode section -->
-      <section id="scheduleSection" hidden aria-label="Schedule evaluation">
-        <p>This mode reads cables from the Cable Schedule and evaluates the
-        required cleat strength for each cable using the fault system parameters
-        entered above.  Cable spacing is derived from the cable OD in the
-        schedule where available.</p>
-        <button type="button" id="loadScheduleBtn" hidden>Evaluate Cables from Schedule</button>
-        <div id="scheduleResults" role="region" aria-live="polite"
-             aria-label="Schedule fault bracing results"></div>
-      </section>
-
-      <div id="controls">
+      <div id="controls" class="main-actions">
         <button class="btn primary-btn" id="calcBtn" type="button">Calculate Required Cleat Strength</button>
-        <p class="fault-bracing-action-status" id="faultBracingActionStatus" role="status" aria-live="polite"></p>
       </div>
-
-      <div id="results" role="region" aria-live="polite" aria-label="Fault bracing results"></div>
-      <div class="force-vectors hidden" id="forceVectorsPanel">
-        <h2>Fault Force Vector Preview</h2>
-        <p class="field-hint" id="vectorLegend"></p>
-        <svg id="forceVectorSvg" viewBox="0 0 420 240" role="img" aria-label="Cable phase force vector diagram"></svg>
+      <p class="fault-bracing-action-status" id="faultBracingActionStatus" role="status"></p>
       </div>
+      <div class="tool-columns__answer">
+      <div id="results" data-units-text="mm N/m kN&gt;lbf" role="region" aria-live="polite" aria-label="Fault bracing results"></div>
+      </div>
+      </div>
+      <div id="scheduleResults" data-units-text="mm N/m kN&gt;lbf" role="region" aria-live="polite" aria-label="Fault bracing results for every cable"></div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="seismicBracing.html" class="step-nav-prev">&#8592; Seismic Bracing</a>
@@ -466,10 +309,11 @@ Three-phase:    F = √3×10⁻⁷ × i_peak² / d  [N/m]</pre>
       <h2 id="help-title">Cable Fault Bracing Help</h2>
       <p>This calculator determines the tensile strength required of cable cleats
       or securing ties in a raceway during a short-circuit fault event.</p>
-      <p><strong>Single cable mode:</strong> enter the fault system parameters and
-      cable geometry, then click <em>Calculate Required Cleat Strength</em>.</p>
-      <p><strong>Schedule mode:</strong> reads cables from the current project and
-      evaluates each cable using the same fault current and X/R ratio.</p>
+      <p><strong>One cable:</strong> enter the fault current, X/R and how the cables lie, or take them from
+      a cable of the project. Then click <em>Calculate Required Cleat Strength</em>.</p>
+      <p><strong>From Project:</strong> checks every power cable of the Cable Schedule at the fault current
+      that Short Circuit found where the cable is fed. A current typed on the page is used only for
+      cables that the study has no result for, and the result says which.</p>
       <p>Obtain the fault current (I<sub>sc</sub>) and X/R ratio from a short-circuit
       study — use the <a href="shortCircuit.html">Short Circuit</a> page.
       Select a cleat whose IEC 61914 rated strength meets or exceeds the

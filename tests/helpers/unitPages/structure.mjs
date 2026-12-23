@@ -29,6 +29,14 @@ export default {
     shows: [/Weight \(D\) ?43[78](\.\d)? N\/m/, /Support holds 87[56](\.6)? N\/m/, /3\.05 m spans/],
     neverShows: [/Demand \(lbs/]
   },
+  cableFaultBracing: {
+    press: '#calcBtn',
+    type: { faultCurrent: '25', xrRatio: '10', spacing: ['2', '50.8'], cleatSpacing: ['36', '914.4'], cleatRating: ['4496.17886198', '20'] },
+    regions: ['results'],
+    // 50.8 mm and 914.4 mm between cleats at 25 kA and X/R 10 need 29.70 kN, in the review's words. 20 kN is 4496 lbf.
+    shows: [/cleat is too weak: [\d.]+ kN is needed/, /Cable spacing \(d\)50\.8 mm/, /N\/m/],
+    neverShows: [/lbf/]
+  },
   sagtension: {
     press: '#st-form',
     type: { spans: ['500, 600, 550', '152.4, 182.88, 167.64'], 'temp-min': ['14', '-10'], 'temp-max': ['104', '40'], 'temp-step': ['18', '10'] },

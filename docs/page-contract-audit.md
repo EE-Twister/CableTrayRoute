@@ -15,14 +15,14 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - Routes without source files: 0
 - Routes with undocumented reads: 0
 - Routes with undocumented writes: 0
-- Routes with declared inputs not statically read: 49
-- Routes with explicitly indirect project inputs: 48
+- Routes with declared inputs not statically read: 48
+- Routes with explicitly indirect project inputs: 47
 - Routes with declared outputs not statically written: 0
 - Direct browser storage hits: 2
 - Unclassified direct browser storage hits: 0
 - Direct browser storage classifications: session-handoff=2
 - Actionable failures: 0
-- Warnings: 80
+- Warnings: 78
 
 ## Findings
 
@@ -1049,38 +1049,6 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
   - src/structuralSave.mjs:22 saveShownStudy()
-
-### Cable Fault Bracing (`cableFaultBracing.html`)
-
-- Section: Workflow
-- Group: Cable
-- Source files: `analysis/cableFaultBracing.mjs`, `analysis/conduitFill.mjs`, `analysis/racewayAssignments.mjs`, `data/cableSizes.json`, `src/cableFaultBracing.js`, `src/components/resultFreshness.js`, `src/components/resultFreshnessRegistry.js`, `src/pages/cableFaultBracing.js`, `src/projectManagerEntry.js`, `src/routing/cableOdEstimate.mjs`, `utils/conductorSize.mjs`, `utils/csv.mjs`
-
-**Undocumented Reads**
-- None
-
-**Undocumented Writes**
-- None
-
-**Declared Inputs Not Statically Read**
-- `studyResults.shortCircuit` - No static read/write evidence was detected for this declared input.
-- `settings.studyProvenance` - No static read/write evidence was detected for this declared input.
-
-**Declared Indirect Workflow Inputs**
-- `settings.designBasis` - Broad workflow context; many pages declare design basis as a readiness/handoff input even when the page does not directly read it.
-
-**Declared Outputs Not Statically Written**
-- None
-
-**Direct Browser Storage**
-- None
-
-**Detected Reads**
-- `cableSchedule`
-  - src/pages/cableFaultBracing.js:694 getCables()
-
-**Detected Writes**
-- None
 
 ### Tray Hardware BOM (`trayhardwarebom.html`)
 

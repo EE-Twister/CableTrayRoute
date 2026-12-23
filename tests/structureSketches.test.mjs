@@ -7,12 +7,17 @@ import { test } from 'node:test';
 import { readSketchField, sketchNode } from '../src/components/inputSketch.mjs';
 import { toMarkup } from '../src/components/svgKit.mjs';
 import { findLayoutProblems } from '../src/components/svgLayoutCheck.mjs';
+import { bracingSketch, strengthChart } from '../src/cable-fault-bracing/drawing.mjs';
+import { chartNode } from '../src/components/chartKit.mjs';
+import { calcCableFaultBracing } from '../analysis/cableFaultBracing.mjs';
 import { combinationsSketch, seismicSketch, spanSketch, windSketch } from '../src/structural/structuralSketches.mjs';
 
 const WIDTHS = [280, 320, 500, 540, 640];
-const valuesOf = (sketch, given) => Object.fromEntries(Object.entries(sketch.fields).map(([key, field]) => [key, readSketchField(key, {
-  ...field, optional: field.optional, input: undefined, value: key === 'everyTray' ? Boolean(given[key]) : given[key],
-})]));
+/** What the page's own ticks and lists would give; a tick is read from its element. */
+const TICKS = ['everyTray', 'fromDiameter'];
+const valuesOf = (sketch, given) => Object.fromEntries(Object.entries(sketch.fields).map(([key, field]) => [key, TICKS.includes(key)
+  ? readSketchField(key, { ...field, input: undefined }, { type: 'checkbox', checked: Boolean(given[key]) })
+  : readSketchField(key, { ...field, optional: field.optional, input: undefined, value: given[key] })]));
 const words = (sketch, given, width = 640) => toMarkup(sketchNode({ ...sketch, width }, valuesOf(sketch, given)));
 
 const CASES = {
@@ -36,6 +41,12 @@ const CASES = {
     { speed: 300, sds: 3.111, height: 1000, roof: 1000, width: 60, span: 60, tray: 88, cables: 2222, snow: 2000, cover: 'solid', fill: 'full', down: 12345.6, side: 12345.6 },
     { speed: 0, sds: 0, height: 0, roof: 10, width: 1, span: 0.5, tray: 0, cables: 0, snow: 0, cover: 'none', fill: 'empty', everyTray: true },
   ]],
+  bracingSketch: [bracingSketch, [
+    { current: 25, xr: 10, system: 'three-phase', arrangement: 'trefoil', fromDiameter: false, spacing: 50, diameter: 40, interval: 900, factor: 2.5, rating: 20 },
+    { current: 25, xr: 10, system: 'three-phase', arrangement: 'flat', fromDiameter: true, spacing: '', diameter: 40, interval: 900, factor: 2.5, rating: '' },
+    { current: 250, xr: 100, system: 'single-phase', arrangement: 'flat', fromDiameter: false, spacing: 1, diameter: 1, interval: 10000, factor: 10, rating: 99999.9 },
+    { current: 250, xr: 100, system: 'three-phase', arrangement: 'flat', fromDiameter: false, spacing: 2000, diameter: '', interval: 10000, factor: 10, rating: 1 },
+  ]],
 };
 
 for (const [name, [sketch, cases]] of Object.entries(CASES)) {
@@ -56,4 +67,11 @@ test('the drawings show what the pages work out', () => {
   // Category A needs no braces.
   assert.match(words(seismicSketch, CASES.seismicSketch[1][2]), /No braces needed in category A/);
   assert.match(words(windSketch, {}), /\? mph/);
+});
+
+test('the strength chart says how far apart a cleat can go', () => {
+  const result = calcCableFaultBracing({ faultCurrent_kA: 25, xrRatio: 10, systemType: 'three-phase', arrangement: 'trefoil', spacing_mm: 50, cleatSpacing_mm: 900, safetyFactor: 2.5 });
+  for (const rating of [null, 5, 20, 500]) {
+    for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(chartNode(strengthChart(result, { cleatSpacing_mm: 900, rating_kN: rating }), { width })), [], `${rating} kN at ${width}`);
+  }
 });

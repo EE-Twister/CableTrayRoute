@@ -131,8 +131,8 @@ export const PAGE_HELP = Object.freeze({
     means: 'Multiply the force per foot by the brace spacing to get the load on one brace, then choose the brace and its anchor for that load. The method is ASCE 7-16.'
   },
   'cableFaultBracing.html': {
-    enter: 'Symmetrical fault current and X/R from Short Circuit, the cable arrangement and spacing, and the distance between cleats.',
-    get: 'Peak current, the force between the cables and the cleat strength that is needed with its safety factor.',
+    enter: 'Fault current and X/R from Short Circuit, how the cables lie, the distance between cleats and, if you have one, the cleat’s rating. A cable of the project fills them in.',
+    get: 'The strength a cleat needs with its safety factor, a pass or a fail against its rating, and how far apart it may stand. Or the same for every cable of the project.',
     means: 'The cleat’s rated strength must be at least the strength shown. If it is not, put the cleats closer together or choose a stronger one: the force grows with the square of the current.'
   },
   'trayhardwarebom.html': {

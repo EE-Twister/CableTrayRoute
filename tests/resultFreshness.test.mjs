@@ -20,11 +20,11 @@ const OUTDATED = 'Inputs changed. Run again.';
 // Pages that calculate again on every change: [page, script, button, result, input, new value, first fill].
 const LIVE = [
   ['emf.html', 'src/pages/emf.js', 'calc-btn', 'results', 'load-current', '20000'],
-  ['structuralcombinations.html', 'src/pages/structuralcombinations.js', 'calc-btn', 'results', 'wind-speed', '180'],
-  ['windload.html', 'src/pages/windload.js', 'calc-btn', 'results', 'wind-speed', '180'],
-  ['seismicBracing.html', 'src/pages/seismicBracing.js', 'calcBtn', 'results', 'sds', '1.2'],
-  ['supportspan.html', 'src/pages/supportspan.js', 'calcBtn', 'results', 'cableWeightPerFt', '180'],
-  ['cableFaultBracing.html', 'src/pages/cableFaultBracing.js', 'calcBtn', 'results', 'faultCurrent', '80'],
+  ['structuralcombinations.html', 'src/pages/structuralcombinations.js', 'calc-btn', 'results', 'wind-speed', '180', { 'wind-speed': '115', sds: '0.5', sd1: '0.2' }],
+  ['windload.html', 'src/pages/windload.js', 'calc-btn', 'results', 'wind-speed', '180', { 'wind-speed': '115' }],
+  ['seismicBracing.html', 'src/pages/seismicBracing.js', 'calcBtn', 'results', 'sds', '1.2', { sds: '0.5', sd1: '0.2' }],
+  ['supportspan.html', 'src/pages/supportspan.js', 'calcBtn', 'results', 'cableWeightPerFt', '180', { cableWeightPerFt: '30' }],
+  ['cableFaultBracing.html', 'src/pages/cableFaultBracing.js', 'calcBtn', 'results', 'faultCurrent', '80', { faultCurrent: '25', xrRatio: '10', spacing: '50' }],
   ['intlCableSize.html', 'src/pages/intlCableSize.js', 'calcBtn', 'results', 'loadAmps', '300', { loadAmps: '60' }],
   ['productconfig.html', 'src/pages/productconfig.js', 'configure-btn', 'results-section', 'span', '20', { 'cable-weight': '20', 'cable-csa': '10' }],
   ['autosize.html', 'src/pages/autosize.js', '#feeder-form [type="submit"]', 'feeder-results', 'feeder-amps', '300', { 'feeder-amps': '60' }],
@@ -125,6 +125,7 @@ const EXTRA = {
     store.setTrays([{ tray_id: 'TR-1', inside_width: 12, tray_depth: 4 }]);
     page.byId('mode-schedule').checked = true;
     await page.set('mode-schedule', true);
+    for (const [id, value] of [['wind-speed', '115'], ['sds', '0.5'], ['sd1', '0.2']]) await page.set(id, value);
     await page.click('schedule-btn');
     const first = page.shown('schedule-results');
     assert.match(first, /TR-1/);
@@ -132,7 +133,7 @@ const EXTRA = {
     assert.notEqual(page.shown('schedule-results'), first);
     await page.set('wind-speed', '');
     assert.equal(page.shown('schedule-results'), '', 'a blank wind speed is not zero wind');
-    assert.match(page.notes()[0], /Enter a basic wind speed/);
+    assert.match(page.notes()[0], /Enter the basic wind speed/);
   },
   async exportsAndRows() {
     const { openPage } = await import('./helpers/calculatorPage.mjs');

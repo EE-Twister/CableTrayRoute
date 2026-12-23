@@ -473,7 +473,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'cableFaultBracing.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Fault current, cable spacing, cleat spacing, system type, and safety factor inputs.'],
-    projectInputs: [cables, projectInput('studyResults.shortCircuit', 'study-result', false, 'Fault current results used to seed bracing current inputs.'), designBasis],
+    projectInputs: [cables, designBasis, ...optionalUnless(sharedValueInputs, [cables, designBasis])],
     outputs: [
       exportOnly('Fault cable bracing requirements and cleat force reports.', ['projectreport.html'])
     ],
