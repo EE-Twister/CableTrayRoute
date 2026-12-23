@@ -32,7 +32,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // --- Restore previous results from project store ---
   const saved = getStudies().capacitorBank;
   if (saved) {
-    restoreFormInputs(getStudyProvenance().capacitorBank?.inputsSnapshot);
+    // A study from before runs were recorded holds its own inputs. The page's example must not stand beside its result.
+    restoreFormInputs(getStudyProvenance().capacitorBank?.inputsSnapshot || saved);
     renderResults(saved, { restored: true });
   }
 
@@ -89,7 +90,6 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  /** The result holds no form values; the record of its run does. */
   function restoreFormInputs(inputs) {
     if (!inputs) return;
     const fields = {
@@ -99,8 +99,9 @@ document.addEventListener('DOMContentLoaded', () => {
     Object.entries(fields).forEach(([id, value]) => {
       if (value !== null && value !== undefined) document.getElementById(id).value = value;
     });
-    document.querySelectorAll('.harmonic-cb').forEach(checkbox => {
-      checkbox.checked = (inputs.dominantHarmonics || []).includes(parseInt(checkbox.value, 10));
+    // Older results don't say which orders they looked at.
+    if (Array.isArray(inputs.dominantHarmonics)) document.querySelectorAll('.harmonic-cb').forEach(checkbox => {
+      checkbox.checked = inputs.dominantHarmonics.includes(parseInt(checkbox.value, 10));
     });
   }
 

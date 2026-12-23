@@ -33,6 +33,23 @@ export default {
       page.clean();
     },
   },
+  flickerTypedOverLinked: {
+    title: 'Voltage Flicker shows a linked X/R on opening, and keeps the one typed over it on the first run',
+    async run() {
+      // An imported fault study with one figure for the plant, and no load that could give a step.
+      const page = await openPage('voltageflicker', store => store.saveStudyResult('shortCircuit', { calculationStatus: 'evaluated', availableFaultKa: 20, xrRatio: 6 }, store.captureStudyRunContext('shortCircuit', { inputs: {}, options: {} })));
+      assert.equal(page.byId('xr-ratio').value, '6');
+      assert.match(page.tag('xr-ratio'), /^From Short Circuit/);
+      page.type('system-kva', '30000');
+      page.type('xr-ratio', '8');
+      await page.run('#flicker-form');
+      assert.deepEqual([page.byId('system-kva').value, page.byId('xr-ratio').value], ['30000', '8']);
+      const { inputs, projectLink } = page.store.getStudies().voltageFlicker;
+      assert.deepEqual([inputs.systemKva, inputs.xrRatio], [30000, 8]);
+      assert.ok(projectLink.overrides.includes('xrRatio'));
+      page.clean();
+    },
+  },
   flickerNothingTyped: {
     title: 'Voltage Flicker keeps its starting fault level where the project has none, and says that it is a default',
     async run() {
@@ -74,6 +91,20 @@ export default {
       page.type('kva-sc-mva', '');
       await page.run('#cap-bank-form');
       assert.match(page.headline(), /because the short-circuit MVA is missing/);
+      page.clean();
+    },
+  },
+  capacitorOldStudy: {
+    title: 'Capacitor Bank opens an old study with the inputs it was run with, and not with the page’s example',
+    async run() {
+      const page = await openPage('capacitorbank', async store => {
+        const { runCapacitorBankAnalysis } = await import('../../../analysis/capacitorBank.mjs');
+        // Saved before the app kept a record of each run.
+        store.setStudies({ capacitorBank: runCapacitorBankAnalysis({ busLabel: 'MCC-1', pKw: 600, pfExisting: 0.78, pfTarget: 0.92, voltageKv: 4.16, kvaScMva: 40, dominantHarmonics: [5, 11] }) });
+      });
+      assert.deepEqual(['bus-label', 'p-kw', 'pf-existing', 'pf-target', 'voltage-kv', 'kva-sc-mva'].map(id => page.byId(id).value), ['MCC-1', '600', '0.78', '0.92', '4.16', '40']);
+      assert.deepEqual(page.all('.harmonic-cb').filter(box => box.checked).map(box => box.value), ['5', '11']);
+      assert.match(text(page.byId('results')), /= 600 ×/);
       page.clean();
     },
   },
