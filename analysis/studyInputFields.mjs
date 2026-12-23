@@ -234,7 +234,7 @@ const FIELD_NAMES = /** @type {Record<string, FieldName>} */ ({
   operating_temp: ['operating temperature', '°C'], terminal_temp_rating: ['terminal temperature', '°C'],
   operating_voltage: ['operating voltage', 'V'], voltage: ['voltage', 'V'], phases: ['phases'], load_type: ['load type'], loadType: ['load type'],
   est_load: ['estimated load', 'A'], power_factor: ['power factor'], powerFactor: ['power factor'], pf: ['power factor'],
-  ocpd_rating: ['breaker or fuse rating', 'A'], duty_cycle: ['duty cycle', '%'], duty: ['duty'],
+  continuous_load: ['continuous load'], ocpd_rating: ['breaker or fuse rating', 'A'], duty_cycle: ['duty cycle', '%'], duty: ['duty'],
   routed_raceways: ['raceway from Optimal Route'], impedance: ['resistance override'], 'impedance.r': ['resistance', 'Ω'], 'impedance.x': ['reactance', 'Ω'],
   resistance_per_km: ['resistance', 'Ω/km'], reactance_per_km: ['reactance', 'Ω/km'],
   kw: ['power', 'kW'], power: ['power', 'kW'], watts: ['power', 'W'], kva: ['rating', 'kVA'], kVA: ['rating', 'kVA'], mva: ['rating', 'MVA'],

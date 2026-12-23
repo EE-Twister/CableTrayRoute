@@ -253,7 +253,7 @@ export function buildCableSpecFromComponent(comp, allComps, {
     code: target?.code || 'NEC',
     power_factor: spec.power_factor, parallel_count: spec.parallel_count,
     conduit_material: withConduit(spec).conduit_material,
-    terminal_rating: spec.terminal_temp_rating, ocpd_rating: spec.ocpd_rating, motor: isDrawnMotorCable(spec, target)
+    terminal_rating: spec.terminal_temp_rating, ocpd_rating: spec.ocpd_rating, continuous_load: spec.continuous_load, motor: isDrawnMotorCable(spec, target)
   };
   const result = sizeConductor(load, params);
   const installedSize = String(spec.conductor_size ?? '').trim();

@@ -779,11 +779,23 @@ function trayRuleText(installationType, size) {
 }
 
 /**
+ * How much of a load runs for 3 hours or more: none, all, or the part entered.
+ * @param {number} load @param {{ continuous?: boolean, continuousPart?: number | null }} duty @returns {number}
+ */
+function continuousPartOf(load, { continuous, continuousPart }) {
+  if (!continuous) return 0;
+  if (continuousPart == null) return load;
+  if (!Number.isFinite(continuousPart) || continuousPart < 0) throw new Error('Continuous part must be zero or a positive number');
+  // A part worked out from kW can miss the whole by round-off.
+  if (continuousPart > load * (1 + 1e-9)) throw new Error('Continuous part must not be more than the whole load');
+  return Math.min(continuousPart, load);
+}
+
+/**
  * Size a feeder or branch circuit for a general load (NEC 210.20 / 215.3 / 240.4).
  *
  * Rules applied:
- *   - If continuous: required ampacity = 125% of load current (NEC 210.20/215.3)
- *   - If non-continuous: required ampacity = 100% of load current
+ *   - Required ampacity = 125% of the continuous part of the load and 100% of the rest (NEC 210.20/215.3)
  *   - Conductor: smallest size whose ampacity is at least the required ampacity before
  *     ambient (NEC 310.15(B)(1)(a)) and bundling (NEC 310.15(C)(1)) factors, at least the
  *     load current after them, and protected by the OCPD (NEC 240.4)
@@ -791,7 +803,8 @@ function trayRuleText(installationType, size) {
  *
  * @param {object} params
  * @param {number} params.loadAmps              Load current (A)
- * @param {boolean} [params.continuous]         True if load is continuous (≥3 hours). Default: true
+ * @param {boolean} [params.continuous]         True if the load, or a part of it, is continuous (≥3 hours). Default: true
+ * @param {number|null} [params.continuousAmps] The part of the load current that is continuous; blank means all of it
  * @param {'copper'|'aluminum'} [params.material]  Conductor material. Default: 'copper'
  * @param {60|75|90} [params.tempRating]        Conductor temperature rating. Default: 75
  * @param {number} [params.ambientTempC]        Ambient temperature in °C. Default: 30
@@ -805,6 +818,7 @@ export function sizeFeeder(params) {
   const {
     loadAmps,
     continuous = true,
+    continuousAmps = null,
     material = 'copper',
     tempRating = 75,
     ambientTempC = 30,
@@ -816,7 +830,8 @@ export function sizeFeeder(params) {
 
   requirePositive(loadAmps, 'Load current');
 
-  const requiredAmps = continuous ? loadAmps * 1.25 : loadAmps;
+  const continuousPart = continuousPartOf(loadAmps, { continuous, continuousPart: continuousAmps });
+  const requiredAmps = loadAmps + 0.25 * continuousPart;
   const ocpd = nextStandardOcpd(requiredAmps);
   // With no equipment rating entered, the feeder OCPD is the equipment rating
   // that governs the NEC 110.14(C)(1) terminal temperature screen.
@@ -853,6 +868,8 @@ export function sizeFeeder(params) {
     return {
       error: 'Load exceeds maximum single-conductor capacity; use parallel conductors',
       loadAmps,
+      continuousAmps: continuousPart,
+      requiredAmps: Math.round(requiredAmps * 100) / 100,
       ocpdRating: ocpd,
       parallelSuggestion,
     };
@@ -862,7 +879,8 @@ export function sizeFeeder(params) {
 
   return {
     loadAmps,
-    continuous,
+    continuous: continuousPart > 0,
+    continuousAmps: continuousPart,
     requiredAmps: Math.round(requiredAmps * 100) / 100,
     conductorSize: conductor.size,
     conductorAmpacity: conductor.ampacity,
@@ -881,9 +899,9 @@ export function sizeFeeder(params) {
     tempRating,
     ocpdRating: ocpd,
     nec: {
-      continuousRule: 'NEC 210.20(A) / 215.3 — 125% of continuous load',
+      continuousRule: 'NEC 210.20(A) / 215.3 — 125% of the continuous load and 100% of the rest',
       conductorRule: `NEC Table ${conductor.ampacityTable} — ${conductor.insulationTempRating}C insulation data with NEC 110.14(C) ${conductor.terminalTempRating}C terminal cap (Table 310.16)`,
-      adjustmentRule: conductor.deratingFactor < 1 && continuous ? 'NEC 210.19(A)(1) / 215.2(A)(1) — 125% of the continuous load before ambient and bundling factors, 100% of it after' : null,
+      adjustmentRule: conductor.deratingFactor < 1 && continuousPart > 0 ? 'NEC 210.19(A)(1) / 215.2(A)(1) — 125% of the continuous load before ambient and bundling factors, 100% of it after' : null,
       terminalRule: `NEC 110.14(C) — conductor ampacity limited by ${conductor.terminalTempRating}C equipment termination rating`,
       ambientRule: ambientTempC !== 30 ? `NEC 310.15(B)(1)(a) — ambient ${ambientTempC}°C correction factor ${ambientTempFactor(ambientTempC, conductor.insulationTempRating).toFixed(2)}` : null,
       bundlingRule: bundledConductors > 3 && !isSingleConductorTray(installationType) ? `NEC 310.15(C)(1) — ${bundledConductors} conductors bundling factor ${bundlingFactor(bundledConductors).toFixed(2)}` : null,
@@ -1233,6 +1251,7 @@ export function sizeTransformer(params) {
  * @param {number} params.voltage         Line-to-line voltage (V)
  * @param {'3ph'|'1ph'|number|string} [params.phase]   Default '3ph'; 1 or 2 phases (line to line) size as '1ph'
  * @param {boolean} [params.continuous]   Default: true
+ * @param {number|null} [params.continuousKw]  The part of the kW that is continuous; blank means all of it
  * @param {'copper'|'aluminum'} [params.material]
  * @param {60|75|90} [params.tempRating]
  * @returns {object}
@@ -1243,6 +1262,7 @@ export function sizeFeederFromKw(params) {
     pf = 0.85,
     voltage,
     phase: phaseInput = '3ph',
+    continuousKw = null,
     ...rest
   } = params;
   // A two-phase (line-to-line) load is single phase: I = P / (V · pf).
@@ -1255,8 +1275,10 @@ export function sizeFeederFromKw(params) {
   const sqrtPhase = phase === '3ph' ? Math.sqrt(3) : 1;
   const loadAmps = (kw * 1000) / (sqrtPhase * voltage * pf);
 
+  const continuousAmps = continuousKw == null ? null : loadAmps * continuousKw / kw;
+
   return {
-    ...sizeFeeder({ loadAmps, ...rest }),
+    ...sizeFeeder({ loadAmps, continuousAmps, ...rest }),
     kw,
     pf,
     voltage,

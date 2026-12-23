@@ -140,7 +140,8 @@
         <details class="method-panel">
           <summary>Method — NEC 210.20 / 215.3 / 240.4 / 310.15 / 392.80</summary>
           <p>For <strong>continuous loads</strong> (≥3 hours): conductor ampacity and OCPD rating
-          must be at least 125% of the load current (NEC 210.20(A), 215.3).</p>
+          must be at least 125% of the load current (NEC 210.20(A), 215.3). Where only a part is continuous, that part
+          takes the 125% and the rest 100%.</p>
           <p>Conductor size is selected from NEC Table 310.16 ampacity values (formerly Table 310.15(B)(16)).
           The 125% for continuous load is checked before the ambient temperature and bundling factors
           (NEC 310.15(B)(1)(a), 310.15(C)(1)); after those factors the ampacity must still carry the load itself
@@ -211,6 +212,11 @@
                 <input type="checkbox" id="feeder-continuous" checked>
                 Continuous load (≥3 hours) — applies 125% factor per NEC 210.20(A)
               </label>
+            </div>
+            <div class="field-row" id="row-continuous-part">
+              <label for="feeder-continuous-part">Continuous part (<span id="feeder-continuous-unit">A</span>)</label>
+              <input type="number" id="feeder-continuous-part" min="0" step="any" placeholder="All of it" aria-describedby="feeder-continuous-part-hint">
+              <small id="feeder-continuous-part-hint" class="field-hint">Fill this in when only a part of the load runs 3 hours or more. That part takes the 125% and the rest counts as it is.</small>
             </div>
 
             <div class="field-row">
@@ -503,7 +509,7 @@
       <p>With a project open, pick a circuit, load or motor to fill the form. After sizing you can send the size,
       breaker and ground conductor to the cable. You see the old and new values first, and only what you tick is written.</p>
       <h3>Feeder / Branch Circuit</h3>
-      <p>Enter the load current (or kW/PF), check if the load is continuous, and select
+      <p>Enter the load current (or kW/PF), check if the load is continuous, enter how much of it if not all is, and select
       conductor material and temperature rating. The tool selects the smallest conductor from
       NEC Table 310.16 baseline values and the next standard OCPD from NEC 240.6(A), within the
       entered assumptions.</p>

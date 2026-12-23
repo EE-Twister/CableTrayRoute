@@ -1803,7 +1803,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/projectValues.js:24 getStudies()
   - src/projectValues.js:25 getStudyAssessments()
 - `studyResults.loadFlow`
-  - analysis/projectValues.mjs:252 studies.loadFlow
+  - analysis/projectValues.mjs:257 studies.loadFlow
   - analysis/savedStudyValues.mjs:142 studies.loadFlow
   - analysis/savedStudyValues.mjs:143 studies.loadFlow
 - `traySchedule`
@@ -1950,7 +1950,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/projectValues.js:25 getStudyAssessments()
   - src/sizing/studyAnswerView.mjs:17 getStudyAssessment()
 - `studyResults.loadFlow`
-  - analysis/projectValues.mjs:252 studies.loadFlow
+  - analysis/projectValues.mjs:257 studies.loadFlow
   - analysis/savedStudyValues.mjs:142 studies.loadFlow
   - analysis/savedStudyValues.mjs:143 studies.loadFlow
 - `traySchedule`
@@ -2016,7 +2016,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/projectValues.js:24 getStudies()
   - src/projectValues.js:25 getStudyAssessments()
 - `studyResults.loadFlow`
-  - analysis/projectValues.mjs:252 studies.loadFlow
+  - analysis/projectValues.mjs:257 studies.loadFlow
   - analysis/savedStudyValues.mjs:142 studies.loadFlow
   - analysis/savedStudyValues.mjs:143 studies.loadFlow
 - `traySchedule`
@@ -2591,7 +2591,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults.ibr`
   - src/pages/derinterconnect.js:173 getStudies().ibr
 - `studyResults.loadFlow`
-  - analysis/projectValues.mjs:252 studies.loadFlow
+  - analysis/projectValues.mjs:257 studies.loadFlow
   - analysis/savedStudyValues.mjs:142 studies.loadFlow
   - analysis/savedStudyValues.mjs:143 studies.loadFlow
 - `traySchedule`
@@ -3015,7 +3015,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults.arcFlash`
   - analysis/equipmentEvaluation.mjs:235 studies?.arcFlash
 - `studyResults.loadFlow`
-  - analysis/projectValues.mjs:252 studies.loadFlow
+  - analysis/projectValues.mjs:257 studies.loadFlow
   - analysis/savedStudyValues.mjs:142 studies.loadFlow
   - analysis/savedStudyValues.mjs:143 studies.loadFlow
 - `studyResults.shortCircuit`
@@ -3196,7 +3196,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults.insulationCoordination`
   - src/pages/insulationcoordination.js:61 getStudies().insulationCoordination
 - `studyResults.loadFlow`
-  - analysis/projectValues.mjs:252 studies.loadFlow
+  - analysis/projectValues.mjs:257 studies.loadFlow
   - analysis/savedStudyValues.mjs:142 studies.loadFlow
   - analysis/savedStudyValues.mjs:143 studies.loadFlow
 - `traySchedule`
@@ -3316,7 +3316,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/projectValues.js:24 getStudies()
   - src/projectValues.js:25 getStudyAssessments()
 - `studyResults.loadFlow`
-  - analysis/projectValues.mjs:252 studies.loadFlow
+  - analysis/projectValues.mjs:257 studies.loadFlow
   - analysis/savedStudyValues.mjs:142 studies.loadFlow
   - analysis/savedStudyValues.mjs:143 studies.loadFlow
 - `traySchedule`
@@ -3493,7 +3493,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/projectValues.js:24 getStudies()
   - src/projectValues.js:25 getStudyAssessments()
 - `studyResults.loadFlow`
-  - analysis/projectValues.mjs:252 studies.loadFlow
+  - analysis/projectValues.mjs:257 studies.loadFlow
   - analysis/savedStudyValues.mjs:142 studies.loadFlow
   - analysis/savedStudyValues.mjs:143 studies.loadFlow
 - `traySchedule`
@@ -3680,7 +3680,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/projectValues.js:24 getStudies()
   - src/projectValues.js:25 getStudyAssessments()
 - `studyResults.loadFlow`
-  - analysis/projectValues.mjs:252 studies.loadFlow
+  - analysis/projectValues.mjs:257 studies.loadFlow
   - analysis/savedStudyValues.mjs:142 studies.loadFlow
   - analysis/savedStudyValues.mjs:143 studies.loadFlow
 - `traySchedule`

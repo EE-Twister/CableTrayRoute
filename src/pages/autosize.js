@@ -68,9 +68,23 @@ document.addEventListener('DOMContentLoaded', () => {
   // -------------------------------------------------------------------------
   // Tab 1: Feeder / Branch Circuit
   // -------------------------------------------------------------------------
+  const partField = document.getElementById('feeder-continuous-part');
+  const feederMode = () => document.querySelector('input[name="feeder-mode"]:checked').value;
+  /** The part is in the unit of the load above it. An older part says nothing about a load entered another way. */
+  const showContinuousPart = ({ clear = false } = {}) => {
+    if (clear) partField.value = '';
+    document.getElementById('row-continuous-part').hidden = !document.getElementById('feeder-continuous').checked;
+    document.getElementById('feeder-continuous-unit').textContent = feederMode() === 'amps' ? 'A' : 'kW';
+  };
+  document.getElementById('feeder-continuous').addEventListener('change', () => showContinuousPart());
+  document.querySelectorAll('input[name="feeder-mode"]').forEach(radio => radio.addEventListener('change', () => showContinuousPart({ clear: true })));
+  showContinuousPart();
+
   function runFeeder() {
-    const mode = document.querySelector('input[name="feeder-mode"]:checked').value;
+    showContinuousPart();
+    const mode = feederMode();
     const continuous = document.getElementById('feeder-continuous').checked;
+    const continuousPart = continuous && partField.value.trim() !== '' ? parseFloat(partField.value) : null;
     const material = document.getElementById('feeder-material').value;
     const tempRating = parseInt(document.getElementById('feeder-temp').value, 10);
     const terminalTempValue = document.getElementById('feeder-terminal-temp').value;
@@ -83,13 +97,13 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       if (mode === 'amps') {
         const loadAmps = parseFloat(document.getElementById('feeder-amps').value);
-        result = sizeFeeder({ loadAmps, continuous, material, tempRating, terminalTempRating, ambientTempC, bundledConductors, installationType });
+        result = sizeFeeder({ loadAmps, continuous, continuousAmps: continuousPart, material, tempRating, terminalTempRating, ambientTempC, bundledConductors, installationType });
       } else {
         const kw = parseFloat(document.getElementById('feeder-kw').value);
         const pf = parseFloat(document.getElementById('feeder-pf').value);
         const voltage = parseFloat(document.getElementById('feeder-voltage').value);
         const phase = document.getElementById('feeder-phase').value;
-        result = sizeFeederFromKw({ kw, pf, voltage, phase, continuous, material, tempRating, terminalTempRating, ambientTempC, bundledConductors, installationType });
+        result = sizeFeederFromKw({ kw, pf, voltage, phase, continuous, continuousKw: continuousPart, material, tempRating, terminalTempRating, ambientTempC, bundledConductors, installationType });
       }
     } catch (err) {
       renderError('feeder-results', err.message);
@@ -97,7 +111,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     if (result.error) {
-      const asked = { loadAmps: result.loadAmps, continuous, material, ocpdRating: result.ocpdRating, installationType, ambientTempC };
+      const asked = { loadAmps: result.loadAmps, continuous: result.continuousAmps > 0, continuousAmps: result.continuousAmps, requiredAmps: result.requiredAmps, material, ocpdRating: result.ocpdRating, installationType, ambientTempC };
       result = parallelFeederResult(result, asked) || result;
     }
     renderFeederResult('feeder-results', result);
@@ -232,7 +246,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <tbody>
             ${r.kw !== undefined ? row('Load (kW)', `${r.kw} kW @ PF ${r.pf}`) : ''}
             ${row('Load Current', `${(r.loadAmps).toFixed(1)} A`)}
-            ${row('Continuous load', r.continuous ? 'Yes (125% factor applied)' : 'No')}
+            ${row('Continuous load', !r.continuous ? 'No' : r.continuousAmps < r.loadAmps - 0.05 ? `${r.continuousAmps.toFixed(1)} A of it (125% factor applied to that part)` : 'Yes (125% factor applied)')}
             ${row('Required ampacity', `${r.requiredAmps} A`)}
             ${r.ambientTempC !== 30 ? row('Ambient temperature', `${r.ambientTempC}°C (derating applied)`) : ''}
             ${r.bundledConductors > 3 && r.ampacityTable !== '310.17' ? row('Bundled conductors', `${r.bundledConductors} (derating applied)`) : ''}
