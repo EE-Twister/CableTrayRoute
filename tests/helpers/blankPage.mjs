@@ -40,6 +40,7 @@ function memoryStorage(saved = []) {
 export async function openBlankPage({ html, scripts, project = '', before = quiet, storage = null }) {
   const document = new MiniDocument(fs.readFileSync(new URL(html, root), 'utf8'));
   const windowTarget = new MiniElement('window', document);
+  document.windowTarget = windowTarget;
   const events = [];
   document.addEventListener('ctr:study-unsaved', event => events.push(event), true);
   document.addEventListener('ctr:project-required', event => events.push(event), true);

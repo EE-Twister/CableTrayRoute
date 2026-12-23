@@ -115,6 +115,8 @@
         </p>
       </details>
 
+      <div id="site-strip-place"></div>
+
       <!-- Common: load class selector (used by both modes) -->
       <fieldset>
         <legend><strong>Tray Load Class</strong></legend>
@@ -128,6 +130,17 @@
           In traditional NEMA classes, the number is the rated span and A/B/C
           correspond to 50/75/100 lbs/ft. For example, 12A is 50 lbs/ft at 12 ft.
         </p>
+        <div class="field-row">
+          <label for="planned-span">Planned span (ft, optional)</label>
+          <input type="number" id="planned-span" min="0.5" step="any" placeholder="Leave blank for the longest span" aria-describedby="plannedSpanHint">
+          <p id="plannedSpanHint" class="field-hint">The support spacing you intend to use. The page then says whether it is close enough.</p>
+        </div>
+        <div class="field-row">
+          <label for="other-load">Snow, ice or other load on the tray (lbs/ft)</label>
+          <input type="number" id="other-load" min="0" step="any" value="0" aria-describedby="otherLoadHint weather-load-hint">
+          <p id="otherLoadHint" class="field-hint">Counted with the cables against the load class. Leave 0 indoors.</p>
+          <p id="weather-load-hint" class="field-hint" hidden></p>
+        </div>
       </fieldset>
 
       <!-- Mode toggle -->
@@ -191,7 +204,7 @@
           <button id="calcBtn" type="button">Calculate Span</button>
         </div>
 
-        <div id="results" role="region" aria-live="polite" aria-label="Span results"></div>
+        <div id="results" role="region" aria-live="polite" aria-label="Span results" data-study-result="supportSpan"></div>
       </section>
 
       <!-- Schedule mode section -->
@@ -205,7 +218,7 @@
         results. A tray with a cable whose weight isn't known shows
         <strong>WEIGHT MISSING</strong> and gets no span.</p>
         <button type="button" id="loadScheduleBtn">Evaluate Trays from Schedule</button>
-        <div id="scheduleResults" role="region" aria-live="polite"
+        <div id="scheduleResults" data-study-result="supportSpan" role="region" aria-live="polite"
              aria-label="Schedule evaluation results"></div>
       </section>
 
@@ -227,6 +240,9 @@
       then click <em>Calculate Span</em>.</p>
       <p><strong>Schedule mode:</strong> reads trays and cables from the current project
       and evaluates every tray at once.</p>
+      <p><strong>Planned span:</strong> enter the span you plan to see whether it is short enough.
+      Snow, ice and other loads count with the cables. The result is kept for
+      <a href="structuralcombinations.html">Load Combinations</a> and the report.</p>
       <p><button class="helpBtn" data-doc="docs/standards.html">Standards Reference</button></p>
     </div>
   </div>

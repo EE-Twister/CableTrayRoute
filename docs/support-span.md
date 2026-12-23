@@ -1,8 +1,8 @@
 # Support Span and Cable Weights
 
 The Support Span page (`supportspan.html`) compares the cable load in a tray with a NEMA VE 1
-load class. Tray Hardware BOM uses the same span. The Wind Load, Seismic Bracing and Seismic and
-Wind Combined pages use the same cable weights. All of it lives in `analysis/supportSpan.mjs`.
+load class. Tray Hardware BOM uses the same span. The Wind Load, Seismic Bracing and Load
+Combinations pages use the same cable weights. All of it lives in `analysis/supportSpan.mjs`.
 
 ## Maximum span
 
@@ -25,6 +25,24 @@ max_span = L_rated × min(1, √(w_rated / w_actual))
 | 50 lb/ft | 16 ft | OK |
 | 100 lb/ft | 11.31 ft | OVERLOADED |
 
+## Planned span
+
+Enter the span you plan and the page says whether it is short enough: planned span against the
+longest one allowed. Leave it blank to see only the longest span. The Load Combinations page offers
+the planned span as its own span.
+
+## Snow, ice and other loads
+
+The B-Line guide adds ice, snow and other loads on the tray to the cable load before the load class
+is chosen. **Snow, ice or other load** is counted with the cables, on every tray in schedule mode.
+It is 0 until you enter it. When the site data has ground snow or ice, the page shows the load it
+gives on a 24 in tray:
+
+- Ice: width × thickness / 144 × 57 lb/ft³. Half an inch on 24 in is 4.75 lb/ft, the guide's example.
+- Snow: 0.7 × pg × width, with Ce and Ct 1.0. Drift and sheltering by other trays are not in it.
+
+Example: class 16A, 40 lb/ft of cable and 40 lb/ft of snow. 16 × √(50 / 80) = 12.65 ft.
+
 ## Tray self-weight
 
 The rated load is cable load only. VE 1 §5.2.8 counts the loading material placed on the tray and
@@ -32,7 +50,7 @@ The rated load is cable load only. VE 1 §5.2.8 counts the loading material plac
 to the load that is compared with the class. It does load the supports, so add it when you size
 hangers and braces.
 
-The Seismic Bracing and Combined pages add an estimate in schedule mode, from the Chalfant ladder
+The Seismic Bracing and Load Combinations pages add an estimate in schedule mode, from the Chalfant ladder
 tray catalog CH-117O (24 in wide, 9 in rung spacing, trays that carry NEMA 20C): 3.34 lb/ft for
 aluminum and 5.93 lb/ft for steel and other materials. Trays up to 24 in wide use that figure, which
 errs heavy for narrow trays, and wider trays are scaled by width. Solid bottoms, covers and dividers
@@ -71,4 +89,5 @@ final design.
 - [Southwire SPEC 45002](https://cabletechsupport.southwire.com/tile/1/spec/45002/?country=US) and [SPEC 10000](https://cabletechsupport.southwire.com/tile/3/spec/10000/?country=US), single conductor
 - [Chalfant ladder tray catalog](https://chalfant-obo.com/content/assets/chalfant-manufacturing-ladder-tray-catalog.pdf)
 - [B-Line series 24A/34A load table](https://susacdn.azureedge.net/specsheets/B-Line/24A_H24A_34A-Series.pdf)
+- [B-Line cable tray design considerations](https://www.standardelectricsupply.com/userfiles/b-line-cable-tray-design-considerations.pdf), ice and snow loads
 - NEMA VE 1-2017, Metal Cable Tray Systems

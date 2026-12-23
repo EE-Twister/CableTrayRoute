@@ -1,6 +1,6 @@
 import { showModal } from '../components/modal.js';
 import { runGeneratorSizingAnalysis, NFPA110_TYPES } from '../../analysis/generatorSizing.mjs';
-import { getStudies, getStudyAssessments, getLoads, getEquipment, getProjectMeta, captureStudyRunContext } from '../../dataStore.mjs';
+import { getStudies, getStudyAssessments, getLoads, getEquipment, getSiteProjectMeta, captureStudyRunContext } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import {
@@ -38,7 +38,7 @@ document.addEventListener('DOMContentLoaded', () => {
       equipment: getEquipment(),
       studies: getStudies(),
       studyAssessments: getStudyAssessments(),
-      projectMeta: getProjectMeta(),
+      projectMeta: getSiteProjectMeta(),
     });
   }
 

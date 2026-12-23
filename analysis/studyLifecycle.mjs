@@ -41,7 +41,7 @@ const STUDY_KEYS = [
   'tcc', 'transientStability', 'voltageDropStudy', 'voltageFlicker',
   'cableThermalDetailed',
   'voltageStability', 'groundGrid', 'cableThermalEnvironment', 'duty',
-  'demandSchedule', 'windLoad',
+  'demandSchedule', 'windLoad', 'seismicBracing', 'supportSpan', 'structuralCombinations',
 ];
 
 const DEPENDENCIES = {
@@ -89,6 +89,9 @@ const CORRECTED_CALCULATION_REVISIONS = {
   hazAreaClassification: 'hazardous-area-calculation-v3',
   lightningProtection: 'lightning-protection-calculation-v3',
   windLoad: 'wind-load-calculation-v2',
+  seismicBracing: 'seismic-bracing-calculation-v1',
+  supportSpan: 'support-span-calculation-v1',
+  structuralCombinations: 'structural-combinations-calculation-v1',
   harmonicNetwork: 'harmonic-network-calculation-v4',
   harmonics: 'harmonics-calculation-v2',
   motorStart: 'motor-start-calculation-v2',

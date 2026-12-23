@@ -81,9 +81,10 @@ function readinessFor(data, assessment) {
  * lifecycle assessment and approval lookup; `key` is the report section key.
  * `identityKeys` stay visible when the row values are withheld.
  */
-/** @param {{ key: string, studyKey: string, data: any, approvals?: object, headers: Array<{key: string, label: string}>, rows?: object[], summary?: object, warnings?: string[], identityKeys?: string[], options?: Record<string, any> }} section */
-function studySection({
+/** @param {{ key: string, title?: string, studyKey: string, data: any, approvals?: object, headers: Array<{key: string, label: string}>, rows?: object[], summary?: object, warnings?: string[], identityKeys?: string[], options?: Record<string, any> }} section */
+export function studySection({
   key,
+  title = SECTION_TITLES[key],
   studyKey,
   data,
   approvals = {},
@@ -94,7 +95,6 @@ function studySection({
   identityKeys = [],
   options = {},
 }) {
-  const title = SECTION_TITLES[key];
   const assessment = assessStudyResult(studyKey, data, options.studyProvenance?.[studyKey], options);
   const cleanSummary = compactSummary(summary);
   const visibleSummary = assessment.eligible

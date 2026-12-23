@@ -24,6 +24,8 @@ const ignoredSourceFiles = new Set([
   'src/projectManager.js',
   'src/scenarios.js',
   'src/components/navigation.js',
+  // Pages that show the strip declare settings.siteData. Its other reads only fill a list of suggestions.
+  'src/components/siteDataStrip.js',
   'src/components/modal.js'
 ]);
 
@@ -68,6 +70,9 @@ const dataStoreCalls = {
   getProcurementRegister: ['read', 'settings.procurementRegister'],
   setProcurementRegister: ['write', 'settings.procurementRegister'],
   getProjectMeta: ['read', 'settings.projectMeta'],
+  getSiteData: ['read', 'settings.siteData'],
+  updateSiteData: ['write', 'settings.siteData'],
+  getSiteProjectMeta: ['read', 'settings.siteData'],
   setProjectMeta: ['write', 'settings.projectMeta'],
   getDesignBasis: ['read', 'settings.designBasis'],
   setDesignBasis: ['write', 'settings.designBasis'],

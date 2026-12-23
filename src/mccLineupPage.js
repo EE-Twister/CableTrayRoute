@@ -184,7 +184,7 @@ function cloneLineup(lineup) {
 function mccProjectSuggestions(lineup) {
   return buildMccProjectInputSuggestions({
     lineup,
-    projectMeta: dataStore.getProjectMeta(),
+    projectMeta: dataStore.getSiteProjectMeta(),
     designBasis: dataStore.getDesignBasis(),
     equipment: dataStore.getEquipment(),
     oneLine: dataStore.getOneLine(),

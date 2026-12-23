@@ -21,8 +21,6 @@ const OUTDATED = 'Inputs changed. Run again.';
 const LIVE = [
   ['emf.html', 'src/pages/emf.js', 'calc-btn', 'results', 'load-current', '20000'],
   ['structuralcombinations.html', 'src/pages/structuralcombinations.js', 'calc-btn', 'results', 'wind-speed', '180'],
-  ['seismicwindcombined.html', 'src/seismicwindcombined.js', 'calc-btn', 'results', 'wind-speed', '180'],
-  ['loadcombinations.html', 'loadcombinations.js', 'calcBtn', 'results', 'windSpeed', '180'],
   ['windload.html', 'src/pages/windload.js', 'calc-btn', 'results', 'wind-speed', '180'],
   ['seismicBracing.html', 'src/pages/seismicBracing.js', 'calcBtn', 'results', 'sds', '1.2'],
   ['supportspan.html', 'src/pages/supportspan.js', 'calcBtn', 'results', 'cableWeightPerFt', '180'],
@@ -123,7 +121,7 @@ const EXTRA = {
   async schedules() {
     const { openPage } = await import('./helpers/calculatorPage.mjs');
     const store = await import('../dataStore.mjs');
-    const page = await openPage('seismicwindcombined.html', 'src/seismicwindcombined.js');
+    const page = await openPage('structuralcombinations.html', 'src/pages/structuralcombinations.js');
     store.setTrays([{ tray_id: 'TR-1', inside_width: 12, tray_depth: 4 }]);
     page.byId('mode-schedule').checked = true;
     await page.set('mode-schedule', true);

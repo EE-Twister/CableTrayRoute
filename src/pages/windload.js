@@ -10,9 +10,14 @@ import {
   normalizeTrayConstruction,
   NEMA_LOAD_CLASSES,
 } from '../../analysis/windLoad.mjs';
-import { getTrays, getCables } from '../../dataStore.mjs';
-import { missingWeightMessage, trayCableLoad } from '../../analysis/supportSpan.mjs';
-import { cablesAssignedToTray } from '../../analysis/trayFill.mjs';
+import { getTrays, getCables, getStudies } from '../../dataStore.mjs';
+import { missingWeightMessage } from '../../analysis/supportSpan.mjs';
+import { projectTrayLoads, trayCountSentence } from '../../analysis/projectTrayLoads.mjs';
+import { describeWindLoad } from '../../analysis/structuralAnswers.mjs';
+import { mountSiteDataStrip } from '../components/siteDataStrip.js';
+import { answerBoxHtml } from '../components/structuralAnswerBox.mjs';
+import { createStructuralSaver } from '../structuralSave.mjs';
+import { siteFieldsFor } from '../siteFieldMap.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -39,10 +44,18 @@ document.addEventListener('DOMContentLoaded', () => {
     nemaSel.appendChild(opt);
   });
 
-  // Mode toggle
+  const site = mountSiteDataStrip({
+    before: document.getElementById('site-strip-place'),
+    fields: siteFieldsFor('windload.html'),
+    extra: ['windSpeedBasis'],
+  });
+  const saver = createStructuralSaver('windLoad');
+
+  // Mode toggle. Each mode has its own button.
   function updateMode() {
     const isSingle = singleModeRadio.checked;
     scheduleSection.hidden = isSingle;
+    calcBtn.hidden = !isSingle;
     resultsDiv.innerHTML = '';
     if (scheduleResultsDiv) scheduleResultsDiv.innerHTML = '';
   }
@@ -55,9 +68,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const V   = parseFloat(document.getElementById('wind-speed').value);
     const z   = parseFloat(document.getElementById('tray-height').value);
     const exp = document.getElementById('exposure').value;
+    const K_zt = parseFloat(document.getElementById('k-zt').value) || 1.0;
     if (!Number.isFinite(V) || !Number.isFinite(z)) return;
     try {
-      const q = calcVelocityPressure({ V, z_ft: z, exposure: exp });
+      const q = calcVelocityPressure({ V, z_ft: z, exposure: exp, K_zt });
       const Kz = calcKz(z, exp);
       let preview = document.getElementById('qz-preview');
       if (!preview) {
@@ -68,11 +82,11 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       preview.textContent =
         `K_z = ${Kz.toFixed(4)}, velocity pressure q_z = ${q.toFixed(2)} lbs/ft² ` +
-        `(V = ${V} mph, z = ${z} ft, Exposure ${exp})`;
+        `(V = ${V} mph, z = ${z} ft, Exposure ${exp}${K_zt === 1 ? '' : `, K_zt = ${K_zt}`})`;
     } catch { /* ignore preview errors */ }
   }
 
-  ['wind-speed', 'tray-height', 'exposure'].forEach(id => {
+  ['wind-speed', 'tray-height', 'exposure', 'k-zt'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('input', updateQzPreview);
   });
@@ -123,7 +137,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ---- Single tray mode ----
-  function calculate(fail = showAlertModal) {
+  function calculate(fail = showAlertModal, { save = 'later' } = {}) {
     const V           = parseFloat(document.getElementById('wind-speed').value);
     const z_ft        = parseFloat(document.getElementById('tray-height').value);
     const exposure    = document.getElementById('exposure').value;
@@ -174,16 +188,24 @@ document.addEventListener('DOMContentLoaded', () => {
       spanLength_ft: spanLength,
     });
 
-    renderSingleResult(result, capacity, { V, z_ft, exposure, trayWidth, spanLength, cableWeight, nemaClass });
+    const inputs = { mode: 'single', V, z_ft, exposure, K_zt, trayWidth_in: trayWidth, spanLength_ft: spanLength, ...aerodynamicInputs, cableWeight_lbs_ft: cableWeight, nemaClass };
+    const saved = { mode: 'single', inputs, ...result, capacity };
+    renderSingleResult(saved);
+    saver[save](saved, inputs);
   }
-  calcBtn.addEventListener('click', () => calculate());
+  calcBtn.addEventListener('click', () => calculate(showAlertModal, { save: 'now' }));
   recalculateOnInput({ regions: ['results'], run: ['calc-btn'], recalculate: calculate });
 
-  function renderSingleResult(r, cap, params) {
-    const overload = cap.overCapacity || cap.beyondRatedSpan;
-    const cardClass = overload ? 'result-fail' : 'result-ok';
+  function renderSingleResult(r) {
+    const cap = r.capacity;
+    const params = { ...r.inputs, trayWidth: r.inputs.trayWidth_in, spanLength: r.inputs.spanLength_ft, cableWeight: r.inputs.cableWeight_lbs_ft };
+    // Without a cable load there is nothing to hold against the rating, and no limit is known for the wind itself.
+    const checked = params.cableWeight > 0;
+    const overload = checked && (cap.overCapacity || cap.beyondRatedSpan);
+    const cardClass = overload ? 'result-fail' : '';
 
     resultsDiv.innerHTML = `
+      ${answerBoxHtml(describeWindLoad(r))}
       <div class="result-card ${cardClass}" role="status" aria-live="polite">
         <h2>Wind Load Results</h2>
         <table class="result-table" aria-label="Wind load results">
@@ -209,16 +231,17 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr><th scope="row">NEMA ${esc(params.nemaClass)} Capacity (at ${esc(String(params.spanLength))} ft span)</th>
                 <td>${cap.verticalCapacity_lbs_ft.toFixed(1)} lbs/ft</td></tr>
             <tr><th scope="row">Vertical Load (cable weight)</th>
-                <td class="status-badge ${overload ? 'result-fail' : 'result-ok'}">${cap.verticalLoad_lbs_ft.toFixed(1)} lbs/ft
-                (${((cap.verticalUtilization || 0) * 100).toFixed(1)}% utilized)</td></tr>` : ''}
+                <td class="status-badge ${!checked ? 'result-na' : overload ? 'result-fail' : 'result-ok'}">${checked
+    ? `${cap.verticalLoad_lbs_ft.toFixed(1)} lbs/ft (${((cap.verticalUtilization || 0) * 100).toFixed(1)}% utilized)`
+    : 'Not entered, not checked'}</td></tr>` : ''}
           </tbody>
         </table>
-        <div class="result-recommendation">${esc(cap.note)}</div>
+        <div class="result-recommendation">${checked ? esc(cap.note) : 'Enter the cable load to check it against the NEMA load class.'}</div>
         <details class="method-note">
           <summary>How this was calculated</summary>
           <p>Per ASCE 7-22 Eq. 26.10-1:</p>
           <pre>q_z = 0.00256 × K_z × K_zt × K_e × V²
-    = 0.00256 × ${r.Kz.toFixed(4)} × 1.0 × 1.0 × ${params.V}²
+    = 0.00256 × ${r.Kz.toFixed(4)} × ${params.K_zt} × 1.0 × ${params.V}²
     = ${r.q_z_psf.toFixed(2)} lbs/ft²</pre>
           <p>Design wind force (ASCE 7-22 §29.4):</p>
           <pre>F = q_z × G × C_f × A_f
@@ -231,9 +254,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---- Schedule mode ----
   if (scheduleBtn) {
-    const evaluateSchedule = (fail = showAlertModal) => {
-      const trays  = getTrays();
-      const cables = getCables();
+    const evaluateSchedule = (fail = showAlertModal, { save = 'later' } = {}) => {
+      const trays = projectTrayLoads(getTrays(), getCables());
 
       if (!trays.length) {
         fail('No Data', 'No trays found in the Raceway Schedule. Please add trays first.');
@@ -257,8 +279,9 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      const rows = trays.map(tray => {
-        const trayWidth = parseFloat(tray.inside_width) || 12;
+      const defaultWidth = parseFloat(document.getElementById('tray-width').value) || 12;
+      const rows = trays.map(({ tray, load, trayWidth_in }) => {
+        const trayWidth = trayWidth_in ?? defaultWidth;
         const aerodynamicInputs = scheduleAerodynamicInputs(tray, aerodynamicDefaults);
         let result = null;
         try {
@@ -272,7 +295,6 @@ document.addEventListener('DOMContentLoaded', () => {
             ...aerodynamicInputs,
           });
         } catch { /* skip trays with invalid data */ }
-        const load = trayCableLoad(cablesAssignedToTray(tray, cables));
         const cableWeight = load.loadPerFt;
         const capacity = result ? checkNemaCapacity({
           cableWeight_lbs_ft: cableWeight,
@@ -283,13 +305,24 @@ document.addEventListener('DOMContentLoaded', () => {
         return { tray, trayWidth, result, capacity, cableWeight, load, aerodynamicInputs };
       });
 
-      renderScheduleResults(rows, { V, z_ft, exposure, spanLength, nemaClass });
+      renderScheduleResults(rows, { V, z_ft, exposure, spanLength, nemaClass }, trays);
+      const done = rows.filter(row => row.result);
+      const inputs = { mode: 'schedule', V, z_ft, exposure, K_zt, spanLength_ft: spanLength, ...aerodynamicDefaults, nemaClass };
+      const saved = {
+        mode: 'schedule', inputs, trayCount: rows.length,
+        trays: done.map(({ tray, trayWidth, result, capacity, cableWeight, load }) => ({
+          tray_id: `${tray.tray_id ?? tray.id ?? '?'}`, trayWidth_in: trayWidth, windForce_per_ft: result.windForce_per_ft, windForce_lbs: result.windForce_lbs, q_z_psf: result.q_z_psf, Cf: result.Cf,
+          cableWeight_lbs_ft: cableWeight, cableCount: load.cableCount, weightMissing: load.missing.length > 0, capacityStatus: capacityStatus(capacity, load),
+        })),
+      };
+      scheduleResultsDiv.insertAdjacentHTML('afterbegin', answerBoxHtml(describeWindLoad(saved)));
+      saver[save](saved, inputs);
     };
-    scheduleBtn.addEventListener('click', () => evaluateSchedule());
+    scheduleBtn.addEventListener('click', () => evaluateSchedule(showAlertModal, { save: 'now' }));
     recalculateOnInput({ regions: ['schedule-results'], run: ['schedule-btn'], recalculate: evaluateSchedule });
   }
 
-  function renderScheduleResults(rows, params) {
+  function renderScheduleResults(rows, params, loads) {
     const tableRows = rows.map(({ tray, trayWidth, result, capacity, cableWeight, load }) => {
       if (!result) {
         return `<tr>
@@ -299,7 +332,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </tr>`;
       }
       const status = capacityStatus(capacity, load);
-      const rowClass = status === 'OK' || status === '—' ? 'result-ok' : 'result-fail';
+      const rowClass = status === 'OK' ? 'result-ok' : ['—', 'No cables'].includes(status) ? 'result-na' : 'result-fail';
       return `<tr class="${rowClass}">
         <td>${esc(tray.tray_id)}</td>
         <td>${esc(String(trayWidth))}"</td>
@@ -341,16 +374,40 @@ document.addEventListener('DOMContentLoaded', () => {
       <p class="method-note">Wind force per ASCE 7-22 §29.4 at z = ${esc(String(params.z_ft))} ft, span = ${esc(String(params.spanLength))} ft.
       Construction is inferred from Raceway Schedule tray type; cover is read from Raceway Schedule when present and otherwise uses the page default.
       Vertical cable load is the entered cable weights, or published 600 V copper cable weights by conductor count and size, for the cables assigned to each tray; verify with cable data sheets.</p>
+      ${trayCountSentence(loads) ? `<p class="alert warning">${esc(trayCountSentence(loads))}</p>` : ''}
       ${missingWeights.length ? `<h3>Cable weights to enter</h3><ul>${missingWeights.join('')}</ul>` : ''}`;
   }
 
   // A cable without a weight, or a span the class isn't rated for, is not an OK.
   function capacityStatus(capacity, load) {
     if (!capacity) return '—';
+    if (!load.cableCount && !load.missing.length) return 'No cables';
     if (capacity.overCapacity) return 'Over';
     if (load.missing.length) return 'Weight missing';
     if (capacity.beyondRatedSpan) return 'Beyond rated span';
     return 'OK';
+  }
+
+  // ---- The saved result ----
+  const RESTORED = {
+    V: 'wind-speed', z_ft: 'tray-height', exposure: 'exposure', K_zt: 'k-zt', trayWidth_in: 'tray-width', spanLength_ft: 'span-length',
+    trayConstruction: 'tray-construction', fillLevel: 'fill-level', coverCondition: 'cover-condition',
+    forceCoefficientOverride: 'force-coefficient-override', projectedAreaFactor: 'projected-area-factor',
+    cableWeight_lbs_ft: 'cable-weight', nemaClass: 'nema-class',
+  };
+  const stored = getStudies().windLoad;
+  if (stored?.inputs?.V !== undefined) {
+    Object.entries(RESTORED).forEach(([key, id]) => {
+      const value = stored.inputs[key];
+      if (value !== undefined && value !== null) document.getElementById(id).value = value;
+    });
+    site.restored();
+    scheduleModeRadio.checked = stored.mode === 'schedule';
+    singleModeRadio.checked = stored.mode !== 'schedule';
+    updateMode();
+    updateQzPreview();
+    if (stored.mode !== 'schedule') renderSingleResult(stored);
+    else scheduleResultsDiv.innerHTML = `${answerBoxHtml(describeWindLoad(stored))}<p class="field-hint">This is the saved answer. Press Evaluate Trays from Schedule for the full table.</p>`;
   }
 
   function esc(s) {

@@ -1,11 +1,12 @@
 import { applyRemoteDiagramEdit } from './src/one-line/remoteEditSync.mjs';
+import { siteValue } from './analysis/siteData.mjs';
 import { createEntityIdFactory } from './src/one-line/entityIds.mjs';
 import { bootstrapPage } from './src/lifecycle/pageBootstrap.js';
 import { scheduleNoncriticalWork } from './src/one-line/deferredStartup.js';
 import { createBoxSpatialIndex, createOneLineRenderPerformance, prepareAtomicRenderLayer, snapComponentsToGrid } from './src/one-line/renderPerformance.js';
 import { createProtectiveDeviceCatalogLoader } from './src/protectiveDevices/catalogLoader.mjs';
 import { loadReferencedProtectiveDevices } from './src/protectiveDevices/calculationCatalog.mjs';
-import { getOneLine, setOneLine, getEquipment, setEquipment, getPanels, setPanels, getLoads, setLoads, getCables, getOneLineScheduleCollections, setCables, setProjectEntityCollections, addRaceway, getItem, setItem, migrateLegacyItem, getStudies, setStudies, getDesignBasis, getStudyAssessment, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudyProjectIdentity, on, getCurrentScenario, switchScenario, STORAGE_KEYS, openProject, saveProject, keepSavedState, isRemoteChange, haveRunInputsChanged, rebaseStudyRunContext } from './dataStore.mjs';
+import { getOneLine, setOneLine, getEquipment, setEquipment, getPanels, setPanels, getLoads, setLoads, getCables, getOneLineScheduleCollections, setCables, setProjectEntityCollections, addRaceway, getItem, setItem, migrateLegacyItem, getStudies, setStudies, getDesignBasis, getStudyAssessment, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudyProjectIdentity, on, getCurrentScenario, switchScenario, STORAGE_KEYS, openProject, saveProject, keepSavedState, isRemoteChange, haveRunInputsChanged, rebaseStudyRunContext, getSiteData } from './dataStore.mjs';
 import { projectNameFromHash } from './src/projectContext.js';
 import { buildStudyProvenance, fingerprintStudyValue } from './analysis/studyLifecycle.mjs';
 import { previewScheduleReconcile, applyScheduleReconcilePreview } from './analysis/scheduleReconcile.mjs';
@@ -3207,6 +3208,7 @@ const studyExecutionController = createStudyExecutionController({
   loadReferencedProtectiveDevices,
   getCables,
   getTccSettings: () => getItem('tccSettings', null),
+  getSiteFrequencyHz: () => siteValue(getSiteData(), 'frequencyHz'),
   runLoadFlow: runLoadFlowOffMain,
   runShortCircuitOffMain,
   runShortCircuit,

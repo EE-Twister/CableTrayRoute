@@ -1885,6 +1885,8 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     'frequencyScan', 'transientStability', 'optimalPowerFlow', 'reliability',
     // analysis/reportSupplementalSections.mjs builds these in the same shape.
     'sustainability', 'tccSettings', 'hazAreaClass', 'insulationCoord', 'lighting',
+    // analysis/reportStructuralSections.mjs too.
+    'windLoad', 'seismicBracing', 'supportSpan', 'structuralCombinations',
   ];
   for (const key of advancedStudyKeys) {
     const s = sections[key];

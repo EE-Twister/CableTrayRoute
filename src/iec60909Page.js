@@ -2,12 +2,13 @@ import { initStudyApprovalPanel } from './components/studyApproval.js';
 import { initStudyBasisPanel } from './components/studyBasis.js';
 import { usedVoltageFactors } from '../analysis/iec60909.mjs';
 import { runShortCircuit } from '../analysis/shortCircuit.mjs';
-import { getCables, getOneLine, getStudies, getStudyAssessments, captureStudyRunContext, getProjectInputFingerprint } from '../dataStore.mjs';
+import { getCables, getOneLine, getStudies, getStudyAssessments, captureStudyRunContext, getProjectInputFingerprint, getSiteData } from '../dataStore.mjs';
 import { isStudyResultStale, staleResultWords } from '../analysis/studyResultReadiness.mjs';
 import { saveShownStudy } from './saveShownStudy.mjs';
 import { barChartHtml, shortCircuitBarRows } from './components/resultViz.mjs';
 import { downloadIEC60909PDF } from '../reports/iec60909Report.mjs';
 import { drawnFrequencyHz } from '../analysis/systemFrequency.mjs';
+import { siteValue } from '../analysis/siteData.mjs';
 import { faultResultRows } from '../analysis/transformerFaultSides.mjs';
 import { loadReferencedProtectiveDevices } from './protectiveDevices/calculationCatalog.mjs';
 
@@ -239,7 +240,8 @@ if (savedResults && typeof savedResults === 'object') {
 } else {
   const { sheets = [] } = getOneLine();
   const drawnHz = drawnFrequencyHz(Array.isArray(sheets[0]?.components) ? sheets.flatMap(sheet => sheet.components || []) : sheets);
-  if ([50, 60].includes(drawnHz)) form.elements.namedItem('freqHz').value = String(drawnHz);
+  const systemHz = siteValue(getSiteData(), 'frequencyHz') ?? drawnHz;
+  if ([50, 60].includes(systemHz)) form.elements.namedItem('freqHz').value = String(systemHz);
 }
 
 ['cMode', 'lvTolerancePct', 'faultDurationS', 'freqHz', 'minTimeDelayS'].forEach(key => {

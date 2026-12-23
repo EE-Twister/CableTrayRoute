@@ -11,7 +11,7 @@ import { renderPageShell } from '../src/pageShell/pageShellTemplate.mjs';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // Sign-in and offline pages have their own minimal layout without the app shell.
-const PAGES_WITHOUT_SHELL = ['forgot-password.html', 'login.html', 'offline.html', 'oidc-relay.html', 'reset-password.html'];
+const PAGES_WITHOUT_SHELL = ['forgot-password.html', 'loadcombinations.html', 'login.html', 'offline.html', 'oidc-relay.html', 'reset-password.html', 'seismicwindcombined.html'];
 
 const ids = html => [...html.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]);
 

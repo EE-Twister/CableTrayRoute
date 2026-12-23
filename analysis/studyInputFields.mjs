@@ -12,14 +12,16 @@
  *                 nuisance, one too few is a wrong number that looks right.
  */
 
+import { SITE_KEYS_BY_STUDY } from './siteData.mjs';
+
 /** @typedef {'equipment'|'equipmentCyber'|'loads'|'panels'|'cables'|'trays'|'conduits'|'ductbanks'|'oneLine'} RowPart */
-/** @typedef {'projectMeta'|'designBasis'} ValuePart */
+/** @typedef {'projectMeta'|'designBasis'|'siteData'} ValuePart */
 /** @typedef {RowPart | ValuePart} InputPart */
 
 /** @type {readonly RowPart[]} */
 export const ROW_PARTS = Object.freeze(['equipment', 'equipmentCyber', 'loads', 'panels', 'cables', 'trays', 'conduits', 'ductbanks', 'oneLine']);
 /** @type {readonly ValuePart[]} */
-export const VALUE_PARTS = Object.freeze(['projectMeta', 'designBasis']);
+export const VALUE_PARTS = Object.freeze(['projectMeta', 'designBasis', 'siteData']);
 /** @type {readonly InputPart[]} */
 export const ALL_PARTS = Object.freeze([...ROW_PARTS, ...VALUE_PARTS]);
 
@@ -36,6 +38,7 @@ export const PART_NAMES = /** @type {Record<InputPart, { where: string, one: str
   oneLine: { where: 'One-Line', one: 'item', many: 'items' },
   projectMeta: { where: 'project details', one: 'value', many: 'values' },
   designBasis: { where: 'Design Basis', one: 'value', many: 'values' },
+  siteData: { where: 'site data', one: 'value', many: 'values' },
 }));
 
 /** @type {InputPart[]} */
@@ -43,7 +46,10 @@ const NETWORK = ['cables', 'oneLine'];
 /** @type {InputPart[]} */
 const SCHEDULED_LOAD = ['cables', 'equipment', 'loads'];
 
-/** The project data each study reads. An empty list: the study runs on what is typed on its own page. */
+/**
+ * The project data each study reads. An empty list: the study runs on what is typed on its own page. The site data
+ * (wind, soil, ambient, frequency, ...) is not listed here: SITE_KEYS_BY_STUDY in siteData.mjs names the values.
+ */
 export const STUDY_INPUTS = /** @type {Record<string, InputPart[]>} */ (Object.freeze({
   // The drawn network, with the schedule rows of its cables
   loadFlow: NETWORK,
@@ -79,6 +85,9 @@ export const STUDY_INPUTS = /** @type {Record<string, InputPart[]>} */ (Object.f
   sustainabilityFootprint: ['cables', 'trays', 'conduits', 'ductbanks'],
   iec60287: [...SCHEDULED_LOAD, 'trays', 'conduits', 'ductbanks', 'designBasis', 'projectMeta'],
   windLoad: ['equipment', 'trays', 'projectMeta'],
+  seismicBracing: ['cables', 'trays'],
+  supportSpan: ['cables', 'trays'],
+  structuralCombinations: ['cables', 'trays'],
   // What is typed on the page
   cableThermalDetailed: [],
   cableThermalEnvironment: [],
@@ -100,7 +109,7 @@ export const STUDY_INPUTS = /** @type {Record<string, InputPart[]>} */ (Object.f
   sagTension: [],
 }));
 
-const BATTERY_ROOM = ['minAmbientTempC', 'batteryAmbientTempC', 'batteryRuntimeHours'];
+const BATTERY_ROOM = ['batteryAmbientTempC', 'batteryRuntimeHours'];
 /**
  * Project details and Design Basis values a study is known not to read, though it reads others. A name ending in a
  * dot stands for the whole section. The readers are the build...ProjectInputs() functions in projectIntegration.mjs.
@@ -111,21 +120,24 @@ const UNREAD_VALUES = /** @type {Record<string, string[]>} */ ({
     'codeBasis.', 'routingDefaults.', 'sizingDefaults.conductorMaterial', 'sizingDefaults.insulationType', 'sizingDefaults.temperatureRatingC',
     'sizingDefaults.installationType', 'sizingDefaults.defaultPowerFactor', 'sizingDefaults.continuousLoadPolicy',
   ],
-  batterySizing: ['maxAmbientTempC', 'altitudeFt', 'codeBasis.', 'routingDefaults.'],
+  batterySizing: ['codeBasis.', 'routingDefaults.'],
   generatorSizing: BATTERY_ROOM,
-  busDuctSizing: [...BATTERY_ROOM, 'altitudeFt'],
-  bessHazard: [...BATTERY_ROOM, 'altitudeFt'],
-  insulationCoordination: [...BATTERY_ROOM, 'maxAmbientTempC'],
-  iec60287: [...BATTERY_ROOM, 'altitudeFt', 'codeBasis.', 'routingDefaults.'],
-  windLoad: [...BATTERY_ROOM, 'maxAmbientTempC'],
+  busDuctSizing: BATTERY_ROOM,
+  bessHazard: BATTERY_ROOM,
+  insulationCoordination: BATTERY_ROOM,
+  iec60287: [...BATTERY_ROOM, 'codeBasis.', 'routingDefaults.'],
+  windLoad: BATTERY_ROOM,
 });
 
-/** Whether a study reads a value of the project details or the Design Basis. @param {string} studyKey @param {string} field */
-export const readsValue = (studyKey, field) => !(UNREAD_VALUES[studyKey] || []).some(name => (name.endsWith('.') ? field.startsWith(name) : field === name));
+/** Whether a study reads a value of the project details, the Design Basis or the site data. @param {string} studyKey @param {string} field @param {string} [part] */
+export const readsValue = (studyKey, field, part = '') => (part === 'siteData'
+  ? Boolean(SITE_KEYS_BY_STUDY[studyKey]?.includes(field))
+  : !(UNREAD_VALUES[studyKey] || []).some(name => (name.endsWith('.') ? field.startsWith(name) : field === name)));
 
 /** @param {string} studyKey @returns {readonly InputPart[]} */
 export function studyInputParts(studyKey) {
-  return Object.prototype.hasOwnProperty.call(STUDY_INPUTS, studyKey) ? STUDY_INPUTS[studyKey] : ALL_PARTS;
+  if (!Object.prototype.hasOwnProperty.call(STUDY_INPUTS, studyKey)) return ALL_PARTS;
+  return SITE_KEYS_BY_STUDY[studyKey]?.length ? [...STUDY_INPUTS[studyKey], 'siteData'] : STUDY_INPUTS[studyKey];
 }
 
 // ---------------------------------------------------------------------------
@@ -176,7 +188,10 @@ export const IGNORED = /** @type {Record<InputPart, ReadonlySet<string>>} */ (Ob
     ...REMARKS, 'schemaVersion', 'id', 'projectId', 'name', 'projectName', 'number', 'projectNumber', 'client', 'owner', 'site', 'location',
     'engineer', 'engineerOfRecord', 'responsibleEngineer', 'license', 'licenseNumber', 'preparedBy', 'checkedBy', 'approvedBy',
     'revision', 'revisionNumber', 'issueDate', 'issueStatus', 'date', 'coverNotes', 'title', 'description',
+    // Read through the site data, which starts from these
+    'altitudeFt', 'ambientTempC', 'minAmbientTempC', 'maxAmbientTempC',
   ]),
+  siteData: new Set(),
   designBasis: new Set([
     ...REMARKS, 'schemaVersion', 'codeBasis.jurisdiction', 'codeBasis.ahj', 'codeBasis.unitSystem', 'studyPrerequisites', 'approvalRules',
   ]),
@@ -222,8 +237,13 @@ const FIELD_NAMES = /** @type {Record<string, FieldName>} */ ({
   start_x: ['start X', 'ft'], start_y: ['start Y', 'ft'], start_z: ['start Z', 'ft'], end_x: ['end X', 'ft'], end_y: ['end Y', 'ft'], end_z: ['end Z', 'ft'],
   busRating: ['bus rating', 'A'], percent_z: ['impedance', '%'], z_percent: ['impedance', '%'], xr_ratio: ['X/R ratio'], tccId: ['protective device'],
   volts_primary: ['primary voltage', 'V'], volts_secondary: ['secondary voltage', 'V'], thevenin_mva: ['source strength', 'MVA'], baseKV: ['base voltage', 'kV'],
-  altitudeFt: ['altitude', 'ft'], ambientTempC: ['ambient temperature', '°C'], minAmbientTempC: ['lowest ambient temperature', '°C'],
-  maxAmbientTempC: ['highest ambient temperature', '°C'], batteryAmbientTempC: ['battery room temperature', '°C'], batteryRuntimeHours: ['battery runtime', 'hours'],
+  altitudeFt: ['altitude', 'ft'], ambientTempC: ['ambient temperature', '°C'],
+  windSpeedMph: ['wind speed', 'mph'], windSpeedBasis: ['wind speed map'], windExposure: ['wind exposure'], windKzt: ['topographic factor Kzt'],
+  groundSnowPsf: ['ground snow load', 'psf'], groundSnowBasis: ['ground snow map'], seismicSds: ['SDS', 'g'], seismicSd1: ['SD1', 'g'],
+  riskCategory: ['risk category'], seismicIp: ['importance factor Ip'], elevationFt: ['elevation', 'ft'], ambientMinC: ['lowest ambient', '°C'],
+  ambientMaxC: ['highest ambient', '°C'], soilTempC: ['soil temperature', '°C'], soilThermalKmW: ['soil thermal resistivity', 'K·m/W'],
+  soilResistivityOhmM: ['soil resistivity', 'Ω·m'], frequencyHz: ['frequency', 'Hz'], flashDensityPerKm2Yr: ['flash density', 'flashes/km²/yr'],
+  batteryAmbientTempC: ['battery room temperature', '°C'], batteryRuntimeHours: ['battery runtime', 'hours'],
   'codeBasis.primaryCode': ['code'], 'codeBasis.edition': ['code edition'],
   'sizingDefaults.defaultPowerFactor': ['default power factor'], 'sizingDefaults.voltageDropLimitPct': ['voltage drop limit', '%'],
   'sizingDefaults.temperatureRatingC': ['default insulation temperature', '°C'], 'sizingDefaults.insulationType': ['default insulation type'],

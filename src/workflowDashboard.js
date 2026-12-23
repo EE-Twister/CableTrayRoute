@@ -68,6 +68,10 @@ const STUDY_DEFINITIONS = [
   { key: 'lightningProtection', href: 'lightningprotection.html' },
   { key: 'substationLayout', href: 'substationlayout.html' },
   { key: 'lighting', href: 'lighting.html' },
+  { key: 'supportSpan', href: 'supportspan.html' },
+  { key: 'windLoad', href: 'windload.html' },
+  { key: 'seismicBracing', href: 'seismicBracing.html' },
+  { key: 'structuralCombinations', href: 'structuralcombinations.html' },
   { key: 'trustCenter', href: 'trustcenter.html' },
   { key: 'cyberCompliance', href: 'cybercompliance.html' },
 ].map(study => ({ ...study, label: pageLabel(study.href) }));

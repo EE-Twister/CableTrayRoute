@@ -1,7 +1,8 @@
 import { runShortCircuit } from '../analysis/shortCircuit.mjs';
 import { enteredInterruptingRatingKA } from '../analysis/equipmentRatings.mjs';
 import { interruptingDuty } from '../analysis/interruptingDuty.mjs';
-import { getOneLine, getCables, getStudies, getStudyAssessments, captureStudyRunContext, assertStudyRunContextCurrent, saveStudyResult, getProjectInputFingerprint } from '../dataStore.mjs';
+import { getOneLine, getCables, getStudies, getStudyAssessments, captureStudyRunContext, assertStudyRunContextCurrent, saveStudyResult, getProjectInputFingerprint, getSiteData } from '../dataStore.mjs';
+import { siteValue } from '../analysis/siteData.mjs';
 import { getProjectState } from '../projectStorage.js';
 import { downloadPDF } from '../reports/reporting.mjs';
 import { barChartHtml, kpiStripHtml, shortCircuitBarRows, statusLegendHtml } from '../src/components/resultViz.mjs';
@@ -138,7 +139,7 @@ export async function runShortCircuitStudy(opts = {}) {
   });
   const deviceCatalog = await loadReferencedProtectiveDevices(model);
   assertStudyRunContextCurrent(runContext);
-  const results = runShortCircuit(model, { ...opts, deviceCatalog });
+  const results = runShortCircuit(model, { siteFrequencyHz: siteValue(getSiteData(), 'frequencyHz'), ...opts, deviceCatalog });
   const studies = getStudies();
   const previous = summarizeForHistory(studies.shortCircuit);
   const existingHistory = resultHistory(studies.shortCircuit);

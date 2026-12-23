@@ -8,7 +8,7 @@ This document defines handoff-level inputs, outputs, readiness rules, and downst
 
 Standard readiness vocabulary: Ready, Missing inputs, Downstream handoff.
 
-Coverage: 82 contracts for 82 navigation routes.
+Coverage: 80 contracts for 80 navigation routes.
 
 ## Workflow
 
@@ -187,6 +187,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - Lineup names, bucket entries, starter metadata, and physical lineup dimensions.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `loadList` (schedule, optional): Optional source-linked loads used to preview, build, and refresh MCC buckets.
 - `oneLineDiagram` (model, optional): Optional system ratings and MCC component metadata used to prefill matching lineup requirements.
@@ -255,6 +256,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - Manual diagram drawing, palette components, and imported sample diagrams within the active project.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
 - `panelSchedule` (schedule, optional): Panel and circuit records used for load, cable, and one-line handoffs.
@@ -733,10 +735,11 @@ Coverage: 82 contracts for 82 navigation routes.
 **Project Inputs**
 - `traySchedule` (schedule, required): Tray IDs, dimensions, fill limits, material, and route geometry.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
-- `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
+- `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
-- `export-only` (export): Support span checks and support recommendations. Consumers: `projectreport.html`.
+- `studyResults.supportSpan` (study-result): Saved longest support span and load class check, for one tray or every tray. Consumers: `structuralcombinations.html`, `projectreport.html`.
 
 **Readiness**
 - Ready when: Ready when span, tray class, and applied load values are valid.
@@ -744,6 +747,7 @@ Coverage: 82 contracts for 82 navigation routes.
 
 **Downstream Pages**
 - `trayhardwarebom.html`
+- `structuralcombinations.html`
 - `projectreport.html`
 
 **Notes**
@@ -791,12 +795,12 @@ Coverage: 82 contracts for 82 navigation routes.
 
 **Project Inputs**
 - `traySchedule` (schedule, required): Tray IDs, dimensions, fill limits, material, and route geometry.
-- `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
-- `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
+- `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
-- `export-only` (export): Seismic bracing calculation summaries and reports. Consumers: `structuralcombinations.html`, `projectreport.html`.
+- `studyResults.seismicBracing` (study-result): Saved brace forces and spacing, for one tray or every tray. Consumers: `structuralcombinations.html`, `projectreport.html`.
 
 **Readiness**
 - Ready when: Ready when seismic design values and supported weights are valid.
@@ -821,10 +825,11 @@ Coverage: 82 contracts for 82 navigation routes.
 **Project Inputs**
 - `traySchedule` (schedule, required): Tray IDs, dimensions, fill limits, material, and route geometry.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
-- `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
+- `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
-- `export-only` (export): Tray wind load calculations and schedule-mode reports. Consumers: `structuralcombinations.html`, `projectreport.html`.
+- `studyResults.windLoad` (study-result): Saved wind pressure and side force, for one tray or every tray. Consumers: `structuralcombinations.html`, `projectreport.html`.
 
 **Readiness**
 - Ready when: Ready when wind inputs and tray dimensions are valid.
@@ -837,83 +842,30 @@ Coverage: 82 contracts for 82 navigation routes.
 **Notes**
 - None.
 
-#### Structural Load Combinations (`structuralcombinations.html`)
+#### Load Combinations (`structuralcombinations.html`)
 
 - Section: Workflow
 - Group: Structural
 - Workflow step: studies
 
 **Standalone Inputs**
-- Dead/live/wind/seismic load cases, factors, and combination selections.
+- Tray and cable weight, snow, wind, seismic and geometry values, design method, and support capacity.
 
 **Project Inputs**
-- `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `traySchedule` (schedule, required): Tray IDs, dimensions, fill limits, material, and route geometry.
-- `studyResults.windLoad` (study-result, optional): Wind study results when available.
-- `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
+- `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
+- `studyResults.windLoad` (study-result, optional): Height, span and tray choices of the wind load.
+- `studyResults.seismicBracing` (study-result, optional): Tray and roof height of the seismic bracing.
+- `studyResults.supportSpan` (study-result, optional): Cable load and span of the support span check.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
-- `export-only` (export): Combined structural load tables and governing case reports. Consumers: `projectreport.html`.
+- `studyResults.structuralCombinations` (study-result): Saved load combinations, governing cases and support capacity check, for one tray or every tray. Consumers: `projectreport.html`.
 
 **Readiness**
-- Ready when: Ready when at least one load case and one combination are defined.
-- Blockers: Missing load cases, invalid factors, or no selected combinations.
-
-**Downstream Pages**
-- `projectreport.html`
-
-**Notes**
-- None.
-
-#### Seismic + Wind (`seismicwindcombined.html`)
-
-- Section: Workflow
-- Group: Structural
-- Workflow step: studies
-
-**Standalone Inputs**
-- Seismic and wind forces, load directions, and combined check assumptions.
-
-**Project Inputs**
-- `traySchedule` (schedule, required): Tray IDs, dimensions, fill limits, material, and route geometry.
-- `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
-- `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
-- `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
-
-**Outputs**
-- `export-only` (export): Seismic plus wind combined load checks. Consumers: `projectreport.html`.
-
-**Readiness**
-- Ready when: Ready when both seismic and wind inputs are valid for the selected element.
-- Blockers: Missing seismic force, wind force, or tributary element data.
-
-**Downstream Pages**
-- `projectreport.html`
-
-**Notes**
-- None.
-
-#### LRFD Load Combinations (`loadcombinations.html`)
-
-- Section: Workflow
-- Group: Structural
-- Workflow step: studies
-
-**Standalone Inputs**
-- Load case magnitudes, code factors, and combination table selections.
-
-**Project Inputs**
-- `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
-- `traySchedule` (schedule, required): Tray IDs, dimensions, fill limits, material, and route geometry.
-- `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
-
-**Outputs**
-- `export-only` (export): Load combination summaries and controlling load reports. Consumers: `projectreport.html`.
-
-**Readiness**
-- Ready when: Ready when load cases and factors are defined.
-- Blockers: Missing load case values or invalid factor sets.
+- Ready when: Ready when a weight, the wind and seismic values, and the geometry are valid.
+- Blockers: Missing weight, wind speed, seismic values, or span.
 
 **Downstream Pages**
 - `projectreport.html`
@@ -1229,6 +1181,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - Report package selections, cover sheet data, revision rows, and manual assumptions.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
 - `oneLineDiagram` (model, required): One-line components, connections, sheets, layers, and linked schedule references.
@@ -1256,6 +1209,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
+- `settings.siteData` (setting): Elevation and design ambient temperatures edited from the report builder. Consumers: `battery.html`, `generatorsizing.html`, `heattracesizing.html`, `autosize.html`.
 - `settings.projectMeta` (setting): Shared project and report metadata edited from the report builder. Consumers: `battery.html`, `generatorsizing.html`, `projectreport.html`.
 - `settings.reportSnapshots` (setting): Saved report package snapshots. Consumers: `workflowdashboard.html`, `projectreport.html`.
 - `settings.deliverableArtifacts` (setting): Deliverable register content included in report packages. Consumers: `submittal.html`, `projectreport.html`.
@@ -1387,6 +1341,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - Bus duct load, length, material, orientation, ambient, and fault stress inputs.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
@@ -1455,6 +1410,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - Duty cycle, chemistry, runtime, UPS power, temperature, margin, and rack layout inputs.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
 - `studyResults.motorStart` (study-result, optional): Motor starting results used to seed peak UPS load.
 - `settings.projectMeta` (setting, optional): Canonical project identity, client, site, engineer, revision, and environmental context.
@@ -1488,6 +1444,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - Load profile, starting method, power factor, voltage, and generator margin inputs.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `settings.projectMeta` (setting, optional): Canonical project identity, client, site, engineer, revision, and environmental context.
@@ -1521,6 +1478,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - Pipe geometry, ambient/maintain temperatures, insulation, circuit data, and branch schedule inputs.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
@@ -1556,6 +1514,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - International cable sizing inputs, installation conditions, conductor material, and standards selections.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
 - `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
@@ -1584,6 +1543,8 @@ Coverage: 82 contracts for 82 navigation routes.
 - IEC 60287 thermal inputs, soil/ambient conditions, conductor data, and installation method.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
+- `oneLineDiagram` (model, required): One-line components, connections, sheets, layers, and linked schedule references.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
@@ -1622,6 +1583,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - Cable construction, ambient conditions, grouping, installation type, and optional load profile inputs.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 - `settings.studyApprovals` (setting, optional): Engineer review records for study outputs.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
@@ -1652,7 +1614,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - Required circuit current, cover depth, soil thermal resistivity and temperature, conductor material and arrangement, candidate sizes and circuit spacings, and cost allowances.
 
 **Project Inputs**
-- No project inputs are required.
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 
 **Outputs**
 - `export-only` (export): Direct-burial size, spacing, circuit-count and cost comparison CSV. Consumers: `projectreport.html`.
@@ -1677,6 +1639,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - Load current, motor/transformer/feed type, installation conditions, conductor material, and equipment rating.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
 - `equipment` (schedule, optional): Equipment tags, ratings, locations, and physical metadata.
@@ -1749,6 +1712,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - Protective device library selections, relay settings, annotations, chart ranges, and selected references.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `oneLineDiagram` (model, required): One-line components, connections, sheets, layers, and linked schedule references.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
@@ -1787,6 +1751,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - Manual source impedance, fault location, equipment ratings, and device settings.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `oneLineDiagram` (model, required): One-line components, connections, sheets, layers, and linked schedule references.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
@@ -1824,6 +1789,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - IEC network source data, transformer/cable impedance, voltage factor, and fault location inputs.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `oneLineDiagram` (model, required): One-line components, connections, sheets, layers, and linked schedule references.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
@@ -1857,6 +1823,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - Manual equipment data, working distance, clearing time, enclosure, and label options.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `oneLineDiagram` (model, required): One-line components, connections, sheets, layers, and linked schedule references.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
@@ -1991,6 +1958,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - Chemistry, rated energy, room volume, separation distances, venting, and propagation assumptions.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `settings.projectMeta` (setting, optional): Canonical project identity, client, site, engineer, revision, and environmental context.
 - `studyResults.batterySizing` (study-result, optional): Battery sizing result used to seed energy and chemistry.
@@ -2053,6 +2021,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - BIL/SIL levels, arrester ratings, altitude, voltage class, and surge assumptions.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
@@ -2194,6 +2163,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - System impedance, capacitor size, harmonic orders, and scan range settings.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `oneLineDiagram` (model, required): One-line components, connections, sheets, layers, and linked schedule references.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
 - `studyResults.capacitorBank` (study-result, optional): Capacitor bank sizing used as scan context.
@@ -2572,6 +2542,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - Conductor geometry, current, phase arrangement, exposure criteria, and profile settings.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
 - `traySchedule` (schedule, required): Tray IDs, dimensions, fill limits, material, and route geometry.
 - `conduitSchedule` (schedule, required): Conduit IDs, trade sizes, fill limits, material, and route geometry.
@@ -2602,6 +2573,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - Generator inertia, mechanical power, clearing time, transfer reactance, and fault profile inputs.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `oneLineDiagram` (model, required): One-line components, connections, sheets, layers, and linked schedule references.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `studyResults.loadFlow` (study-result, optional): Prefault operating point context.
@@ -2766,6 +2738,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - Grid geometry, soil resistivity, fault current, clearing time, surface layer, and risk points.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `studyResults.shortCircuit` (study-result, optional): Fault current context for ground grid checks.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
@@ -2825,6 +2798,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - Structure geometry, coating, soil resistivity, design life, anode data, measurements, and layout canvas edits.
 
 **Project Inputs**
+- `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 - `settings.studyApprovals` (setting, optional): Engineer review records for study outputs.

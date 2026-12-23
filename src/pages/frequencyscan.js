@@ -1,6 +1,7 @@
 import { runFrequencyScan } from '../../analysis/frequencyScan.mjs';
 import { savedFrequencyScans } from '../../analysis/savedFrequencyScans.mjs';
-import { getCables, getOneLine, getStudies, getStudyAssessments, getStudyProvenance, getStudySourceSnapshot, captureStudyRunContext, assertStudyRunContextCurrent, setStudies } from '../../dataStore.mjs';
+import { getCables, getOneLine, getSiteData, getStudies, getStudyAssessments, getStudyProvenance, getStudySourceSnapshot, captureStudyRunContext, assertStudyRunContextCurrent, setStudies } from '../../dataStore.mjs';
+import { siteValue } from '../../analysis/siteData.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { fingerprintStudyValue } from '../../analysis/studyLifecycle.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
@@ -58,7 +59,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('add-filter-btn').addEventListener('click', () => addFilterRow());
   document.getElementById('add-cable-btn').addEventListener('click', () => addCableRow());
   document.getElementById('import-frequency-project-btn').addEventListener('click', () => {
-    const imported = buildFrequencyScanProjectInputs(getOneLine(), getStudies(), getCables(), { studyAssessments: getStudyAssessments() });
+    const imported = buildFrequencyScanProjectInputs(getOneLine(), getStudies(), getCables(), { studyAssessments: getStudyAssessments(), siteFrequencyHz: siteValue(getSiteData(), 'frequencyHz') });
     if (!imported.ready) {
       sourceDiv.className = 'result-fail';
       sourceDiv.textContent = imported.warnings.join(' ');
@@ -86,7 +87,7 @@ document.addEventListener('DOMContentLoaded', () => {
       importedContextUnavailable = !provenance;
     }
     renderResults(saved);
-    const currentFingerprint = buildFrequencyScanProjectInputs(getOneLine(), getStudies(), getCables(), { studyAssessments: getStudyAssessments() }).sourceFingerprint;
+    const currentFingerprint = buildFrequencyScanProjectInputs(getOneLine(), getStudies(), getCables(), { studyAssessments: getStudyAssessments(), siteFrequencyHz: siteValue(getSiteData(), 'frequencyHz') }).sourceFingerprint;
     const stale = isStudyResultStale(saved, currentFingerprint, getStudyAssessments().frequencyScan);
     sourceDiv.className = stale ? 'result-warn' : 'field-hint';
     sourceDiv.textContent = stale

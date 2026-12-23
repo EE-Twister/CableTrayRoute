@@ -38,11 +38,15 @@ export const PAGES = {
   lightningprotection: { press: '#lp-form', key: 'lightningProtection' },
   optimalpowerflow: { press: '#opf-form', key: 'optimalPowerFlow' },
   sagtension: { press: '#st-form', key: 'sagTension' },
+  seismicBracing: { press: '#calcBtn', key: 'seismicBracing', type: { sds: '1.0', sd1: '0.6', wpPerFt: '30' } },
+  structuralcombinations: { press: '#calc-btn', key: 'structuralCombinations', type: { 'tray-weight': '8', 'cable-weight': '22', 'wind-speed': '115', sds: '1.0', sd1: '0.6', 'span-length': '10' } },
   substationlayout: { press: '#sl-form', key: 'substationLayout' },
+  supportspan: { press: '#calcBtn', key: 'supportSpan', type: { cableWeightPerFt: '40', 'planned-span': '12' } },
   sustainability: { press: '#calculate-btn', key: 'sustainabilityFootprint' },
   transientstability: { press: '#calc-btn', key: 'transientStability' },
   voltageflicker: { press: '#flicker-form', key: 'voltageFlicker', type: { 'system-kva': '20000' } },
-  voltagestability: { press: '#vs-form', key: 'voltageStability' }
+  voltagestability: { press: '#vs-form', key: 'voltageStability' },
+  windload: { press: '#calc-btn', key: 'windLoad', type: { 'wind-speed': '115' } }
 };
 
 /** What openBlankPage needs to open one of them. */
