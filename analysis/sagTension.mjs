@@ -46,6 +46,8 @@ export const NESC_DISTRICTS = {
  * Saved studies hold a conductor's position in this list, so add new ones at the end.
  * AAAC (6201 alloy) sizes, weights and strengths:
  * https://na.prysmian.com/sites/na.prysmian.com/files/media/documents/TransPowr%C2%AE%20AAAC%20Bare%20Overhead%20Conductor%20%28US%29.pdf
+ * ACSR 26/7 areas are aluminum and steel together: Drake 0.7264, Linnet 0.3070, Hawk 0.4354 in²,
+ * https://cabletechsupport.southwire.com/tile/23/spec/80100/?country=US
  * AAC Cosmos (19 strands): 0.792 in and 8,360 lb,
  * https://na.prysmian.com/sites/na.prysmian.com/files/media/documents/TransPowr%C2%AE%20AAC%20Bare%20Overhead%20Conductor%20%28US%29.pdf
  */

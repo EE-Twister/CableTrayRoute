@@ -9,7 +9,7 @@ import { getCables, getTrays, hasNamedProjectContext, on, STORAGE_KEYS } from '.
 import { missingWeightMessage } from '../../analysis/supportSpan.mjs';
 import { missingValue, projectValue } from '../../analysis/valueRecord.mjs';
 import { cableOutsideDiameterIn, physicalCableCount } from '../../analysis/conduitFill.mjs';
-import { projectTrayLoads } from '../../analysis/projectTrayLoads.mjs';
+import { projectTrayLoads, sideDetail, traySideForWind } from '../../analysis/projectTrayLoads.mjs';
 import { cablesAssignedToTray, trayUsableDepthIn } from '../../analysis/trayFill.mjs';
 import { scheduleHeightFt } from '../../analysis/trayElevation.mjs';
 import { linkFieldsToProject } from '../components/valueSourceTag.js';
@@ -35,13 +35,14 @@ function structuralTray(id) {
   const height = scheduleHeightFt(found.tray);
   const depth = trayUsableDepthIn(found.tray);
   const area = cableAreaOf(found.tray);
+  const side = traySideForWind(found);
   return {
     found: true, row: found.tray,
     widthIn: found.trayWidth_in === null ? nothing('in', 'inside width') : projectValue(found.trayWidth_in, 'in', 'Raceway Schedule'),
     cableLoadLbPerFt: cables > 0 ? projectValue(Number(cables.toFixed(3)), 'lb/ft', 'Cable Schedule', counted)
       : missingValue('lb/ft', load.missing.length ? missingWeightMessage(load) : `No cable is assigned to ${id} in the Cable Schedule or by a saved route.`, 'Cable Schedule'),
     weightLbPerFt: projectValue(Number((own + cables).toFixed(2)), 'lb/ft', 'Raceway Schedule', `Tray about ${own.toFixed(1)} lb/ft, estimated as a ladder tray. Cables ${cables.toFixed(1)} lb/ft: ${counted}`),
-    sideHeightIn: found.sideHeight_in ? projectValue(found.sideHeight_in, 'in', 'Raceway Schedule', `Depth of ${id}. A cover, or cables above the rail, are not in it.`) : nothing('in', 'depth'),
+    sideHeightIn: side.height ? projectValue(side.height, 'in', 'Raceway Schedule', sideDetail(side.from, id)) : nothing('in', 'depth'),
     depthIn: depth ? projectValue(depth, 'in', 'Raceway Schedule') : nothing('in', 'depth'),
     cableAreaIn2: area.count && !area.without.length ? projectValue(Number(area.areaIn2.toFixed(3)), 'in²', 'Cable Schedule', `${area.count} cable${area.count === 1 ? '' : 's'} in ${id}.`)
       : missingValue('in²', area.count ? `No outside diameter: ${area.without.slice(0, 5).join(', ')}${area.without.length > 5 ? ` and ${area.without.length - 5} more` : ''}.` : `No cable is assigned to ${id}.`, 'Cable Schedule'),

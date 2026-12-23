@@ -9,7 +9,7 @@
  * @typedef {import('./answerModel.mjs').AnswerInput} StructuralAnswer
  */
 import { OLD_FACTORS_NOTE } from './seismicBracing.mjs';
-import { OLD_WIND_NOTE, SIDE_HEIGHT_NOTE } from './windLoad.mjs';
+import { DEFAULT_SIDE_HEIGHT_IN, DEFAULT_SIDE_NOTE, OLD_WIND_NOTE, SCHEDULE_SIDE_NOTE, SIDE_FROM, SIDE_HEIGHT_NOTE, sideOf, windOnWidth, windRows } from './windLoad.mjs';
 
 /** @param {number | null | undefined} value @param {number} [digits] */
 const n = (value, digits = 1) => (Number.isFinite(value) ? Number(Number(value).toFixed(digits)).toLocaleString('en-US') : '–');
@@ -27,12 +27,21 @@ const worstFirst = (rows, rank) => [...rows].sort((a, b) => (rank(b) ?? -Infinit
 const ASK_THE_MAKER = 'Ask the maker';
 const LOAD_LEVEL = 'It is strength level: use all of it in strength design (LRFD) and 0.6 of it in allowable stress design (ASD).';
 
-/** What of the tray the wind was taken on. @param {any} result @param {any[]} [rows] */
-function windSide(result, rows = [result]) {
-  const heights = [...new Set(rows.map(row => row.sideHeight_in ?? row.windResult?.sideHeight_in ?? result.inputs.sideHeight_in))];
-  if (heights.some(height => !(height > 0))) return OLD_WIND_NOTE;
-  const guessed = rows.filter(row => row.sideHeightFrom && row.sideHeightFrom !== 'Raceway Schedule').map(row => row.tray_id);
-  return `The wind pushes on the side of the tray, ${heights.length === 1 ? `${n(heights[0])} in high` : `between ${n(Math.min(...heights))} in and ${n(Math.max(...heights))} in high`}.${guessed.length ? ` The Raceway Schedule has no depth for ${guessed.slice(0, 5).join(', ')}${guessed.length > 5 ? ` and ${guessed.length - 5} more` : ''}, so the side height of the page was used there.` : ''} ${SIDE_HEIGHT_NOTE}`;
+/** @param {any[]} rows */
+const names = rows => `${rows.slice(0, 5).map(row => row.tray_id).join(', ')}${rows.length > 5 ? ` and ${rows.length - 5} more` : ''}`;
+
+/** What of the tray the wind was taken on. @param {any} result */
+function windSide(result) {
+  if (windOnWidth(result)) return OLD_WIND_NOTE;
+  const rows = windRows(result);
+  const heights = rows.map((/** @type {any} */ row) => sideOf(result, row));
+  const [low, high] = [Math.min(...heights), Math.max(...heights)];
+  const side = `The wind pushes on the side of the tray, ${low === high ? `${n(low)} in high` : `between ${n(low)} in and ${n(high)} in high`}.`;
+  if (result.mode !== 'schedule') return `${side}${low === DEFAULT_SIDE_HEIGHT_IN ? ` ${DEFAULT_SIDE_NOTE}` : ''} ${SIDE_HEIGHT_NOTE}`;
+  const typed = rows.filter((/** @type {any} */ row) => row.sideHeightFrom === SIDE_FROM.typed);
+  const rising = rows.filter((/** @type {any} */ row) => row.sideHeightFrom === SIDE_FROM.rising);
+  return [side, typed.length && `The Raceway Schedule has no depth for ${names(typed)}, so the side height of the page was used there.`,
+    rising.length && `On trays that rise the wind meets the width: ${names(rising)}.`, SCHEDULE_SIDE_NOTE].filter(Boolean).join(' ');
 }
 
 /** @param {any} result @returns {StructuralAnswer | null} */
@@ -53,7 +62,7 @@ export function describeWindLoad(result) {
       headline: `${heavy.length ? `${heavy.length === 1 ? `${heavy[0].tray_id} carries` : `${heavy.length} trays carry`} more cable than class ${result.inputs.nemaClass} allows on ${n(spanLength_ft)} ft spans. ` : ''}The most wind is ${n(worst.windForce_per_ft)} lb/ft, on ${worst.tray_id}.`,
       measures: ranked.map((/** @type {any} */ row) => ({ label: `Wind on ${row.tray_id}`, value: row.windForce_per_ft, unit: 'lb/ft', digits: 1 })),
       worst: { item: worst.tray_id, text: `${n(worst.windForce_per_ft * spanLength_ft, 0)} lb sideways on each ${n(spanLength_ft)} ft span.` },
-      coverage: { done: rows.length, total: result.trayCount ?? rows.length, unit: 'trays' }, meaning: `${where} ${windSide(result, rows)} ${LOAD_LEVEL}`, next,
+      coverage: { done: rows.length, total: result.trayCount ?? rows.length, unit: 'trays' }, meaning: `${where} ${windSide(result)} ${LOAD_LEVEL}`, next,
     };
   }
   const { cableWeight_lbs_ft: cables, nemaClass } = result.inputs;
@@ -166,7 +175,8 @@ export function describeStructuralCombinations(result) {
   const span = result.inputs.spanLength_ft;
   const method = result.designMethod === 'ASD' ? 'allowable stress design (ASD)' : 'strength design (LRFD)';
   const windy = result.inputs.windSpeed_mph > 0;
-  const editions = `Every ASCE 7-22 combination for ${method}, with the earthquake force of ASCE 7-16.${result.inputs.sds > 0 && result.inputs.ap === 1 && result.inputs.rp === 2.5 ? ` ${OLD_FACTORS_NOTE}` : ''}${windy ? ` ${windSide(result, result.mode === 'schedule' ? result.trays || [] : [result])}` : ''}`;
+  const oldWind = windy && windOnWidth(result);
+  const editions = `Every ASCE 7-22 combination for ${method}, with the earthquake force of ASCE 7-16.${result.inputs.sds > 0 && result.inputs.ap === 1 && result.inputs.rp === 2.5 ? ` ${OLD_FACTORS_NOTE}` : ''}${windy ? ` ${windSide(result)}` : ''}`;
   if (result.mode === 'schedule') {
     const rows = result.trays || [];
     if (!rows.length) return null;
@@ -185,9 +195,9 @@ export function describeStructuralCombinations(result) {
     const over = limited.filter((/** @type {any} */ row) => row.utilization > 1);
     const open = [Number(result.inputs.verticalCapacity_lbs_ft) > 0 ? '' : 'down', Number(result.inputs.lateralCapacity_lbs_ft) > 0 ? '' : 'sideways'].filter(Boolean);
     return {
-      status: over.length ? 'fail' : open.length ? 'warn' : 'pass', ...(open.length && !over.length ? { label: 'Partly checked' } : {}),
-      headline: over.length ? `${count(over.length, 'tray loads', 'trays load')} the supports beyond their capacity.` : `The supports hold every tray that was checked${open.length ? ` ${open[0] === 'down' ? 'sideways' : 'down'}` : ''}. The worst is at ${n(worst.utilization * 100)}%.${open.length ? ` The capacity ${open[0]} was not entered.` : ''}`,
-      measures: worstFirst(limited, row => row.utilization).map((/** @type {any} */ row) => ({ label: `Load on ${row.tray_id}`, value: Number.isFinite(row.utilization) ? row.utilization * 100 : null, unit: '%', digits: 1, max: 100, limitName: 'capacity' })),
+      status: over.length ? 'fail' : open.length || oldWind ? 'warn' : 'pass', ...((open.length || oldWind) && !over.length ? { label: oldWind ? 'Incomplete' : 'Partly checked' } : {}),
+      headline: oldWind && !over.length ? OLD_WIND_NOTE : over.length ? `${count(over.length, 'tray loads', 'trays load')} the supports beyond their capacity.` : `The supports hold every tray that was checked${open.length ? ` ${open[0] === 'down' ? 'sideways' : 'down'}` : ''}. The worst is at ${n(worst.utilization * 100)}%.${open.length ? ` The capacity ${open[0]} was not entered.` : ''}`,
+      measures: worstFirst(limited, row => row.utilization).map((/** @type {any} */ row) => ({ label: `Load on ${row.tray_id}`, value: Number.isFinite(row.utilization) ? row.utilization * 100 : null, unit: '%', digits: 1, max: 100, limitName: 'capacity', ...(oldWind && !(row.utilization > 1) ? { status: /** @type {'na'} */ ('na') } : {}) })),
       worst: { item: worst.tray_id, text: `${n(worst.utilization * 100)}% ${worst.utilizationSide}, in ${worst.utilizationCombination}.` }, coverage, meaning: editions, next: [{ label: 'Shorten the spans', href: 'supportspan.html' }],
     };
   }
@@ -202,7 +212,7 @@ export function describeStructuralCombinations(result) {
   }
   const measures = [
     { label: 'Down', value: down.demand_lbs_ft, unit: 'lb/ft', digits: 2, max: result.inputs.verticalCapacity_lbs_ft ?? null, limitName: 'capacity', note: down.id },
-    { label: 'Sideways', value: side.demand_lbs_ft, unit: 'lb/ft', digits: 2, max: result.inputs.lateralCapacity_lbs_ft ?? null, limitName: 'capacity', note: side.id },
+    { label: 'Sideways', value: side.demand_lbs_ft, unit: 'lb/ft', digits: 2, max: result.inputs.lateralCapacity_lbs_ft ?? null, limitName: 'capacity', note: side.id, ...(oldWind && check.lateralAdequate ? { status: /** @type {'na'} */ ('na') } : {}) },
   ];
   const sides = [
     { name: 'down', use: check.verticalUtilization, ok: check.verticalAdequate, row: down },
@@ -213,8 +223,8 @@ export function describeStructuralCombinations(result) {
   const open = sides.filter(item => item.use === null).map(item => item.name);
   const failed = known.filter(item => !item.ok);
   return {
-    status: failed.length ? 'fail' : open.length ? 'warn' : 'pass', ...(open.length && !failed.length ? { label: 'Partly checked' } : {}),
-    headline: failed.length
+    status: failed.length ? 'fail' : open.length || oldWind ? 'warn' : 'pass', ...((open.length || oldWind) && !failed.length ? { label: oldWind ? 'Incomplete' : 'Partly checked' } : {}),
+    headline: oldWind && !failed.length ? OLD_WIND_NOTE : failed.length
       ? `The support is overloaded ${failed.map(item => item.name).join(' and ')}: ${n(worst.use * 100)}% of its capacity, in ${worst.row.id}.`
       : `The support holds${open.length ? ` ${known.map(item => item.name).join(' and ')}` : ''}, at ${n(worst.use * 100)}% of its capacity ${worst.name}.${open.length ? ` The capacity ${open.join(' and ')} was not entered.` : ''}`,
     measures, worst: { item: worst.row.id, text: `${governingLoadName(worst.row.label)} governs ${worst.name}.` },

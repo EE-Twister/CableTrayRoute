@@ -9,9 +9,9 @@ import { mountChart } from '../components/chartKit.mjs';
 import { createInputSketch } from '../components/inputSketch.mjs';
 import { calcStructuralCombinations, evaluateTrayCombinations } from '../../analysis/structuralLoadCombinations.mjs';
 import { calcSeismicDesignCategory, maxBraceSpacing } from '../../analysis/seismicBracing.mjs';
-import { OLD_WIND_NOTE, SIDE_HEIGHT_NOTE, calcVelocityPressure } from '../../analysis/windLoad.mjs';
+import { OLD_WIND_NOTE, SCHEDULE_SIDE_NOTE, SIDE_HEIGHT_NOTE, calcVelocityPressure, windOnWidth } from '../../analysis/windLoad.mjs';
 import { missingWeightMessage } from '../../analysis/supportSpan.mjs';
-import { projectTrayLoads, snowOnTray, trayCountSentence } from '../../analysis/projectTrayLoads.mjs';
+import { projectTrayLoads, snowOnTray, trayCountSentence, traySideForWind } from '../../analysis/projectTrayLoads.mjs';
 import { structuralInputsFromProject } from '../../analysis/structuralProjectInputs.mjs';
 import { typedValue, missingValue, defaultValue } from '../../analysis/valueRecord.mjs';
 import { strengthGroundSnow } from '../../analysis/siteData.mjs';
@@ -150,6 +150,14 @@ document.addEventListener('DOMContentLoaded', () => {
     showValueSource(element, element.value === '' ? missingValue() : same ? defaultValue(element.value, '', 'The starting value of this page. Nobody entered it.') : typedValue(element.value, ''));
   }
 
+  /** A tray without a depth must not keep the side height of the tray before it. */
+  function startSideHeight() {
+    const element = byId(FIELDS.sideHeight_in);
+    element.value = element.defaultValue ?? element.getAttribute('value');
+    delete taken.sideHeight_in;
+    tagDefault('sideHeight_in');
+  }
+
   function drawPull() {
     const inProject = hasNamedProjectContext();
     const trays = inProject ? projectTrayLoads(getTrays(), getCables()) : [];
@@ -168,6 +176,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (chosenTray) {
         const { trayWeight_lbs_ft, cableWeight_lbs_ft, trayWidth_in, sideHeight_in } = available();
         take(Object.fromEntries(Object.entries({ trayWeight_lbs_ft, cableWeight_lbs_ft, trayWidth_in, sideHeight_in }).filter(([, record]) => record)));
+        if (!sideHeight_in) startSideHeight();
         byId('cable-weight').dispatchEvent(new Event('input', { bubbles: true }));
       }
       drawPull();
@@ -289,9 +298,9 @@ document.addEventListener('DOMContentLoaded', () => {
         <td>${cell(row.resultantDemand_lbs_ft)}</td><td>${governs || (row.applicable ? '' : 'Does not apply')}</td></tr>`;
     }).join('');
     const span = inputs.spanLength_ft;
-    const capacityRow = (name, governing, capacity, use, ok) => (use === null ? '' : `<tr class="${ok ? 'result-ok' : 'result-fail'}">
+    const capacityRow = (name, governing, capacity, use, ok, open = false) => (use === null ? '' : `<tr class="${!ok ? 'result-fail' : open ? 'result-na' : 'result-ok'}">
       <th scope="row">${name}</th><td>${governing.demand_lbs_ft.toFixed(2)}</td><td>${capacity}</td><td>${(use * 100).toFixed(1)}%</td>
-      <td class="status-badge ${ok ? 'result-ok' : 'result-fail'}">${ok ? 'OK' : 'OVER CAPACITY'}</td></tr>`);
+      <td class="status-badge ${!ok ? 'result-fail' : open ? 'result-na' : 'result-ok'}">${!ok ? 'OVER CAPACITY' : open ? 'Incomplete' : 'OK'}</td></tr>`);
     resultsDiv.innerHTML = `
       ${studyAnswerHtml('structuralCombinations', r)}
       ${check.verticalUtilization === null && check.lateralUtilization === null ? '' : `
@@ -300,7 +309,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="table-responsive"><table class="result-table" aria-label="Capacity utilization">
           <thead><tr><th scope="col">Direction</th><th scope="col" data-base-unit="lbf/ft">Governing Demand (lbs/ft)</th><th scope="col" data-base-unit="lbf/ft">Capacity (lbs/ft)</th><th scope="col">Utilization</th><th scope="col">Status</th></tr></thead>
           <tbody>${capacityRow('Vertical', r.governingVertical, inputs.verticalCapacity_lbs_ft, check.verticalUtilization, check.verticalAdequate)}
-            ${capacityRow('Lateral', r.governingLateral, inputs.lateralCapacity_lbs_ft, check.lateralUtilization, check.lateralAdequate)}</tbody>
+            ${capacityRow('Lateral', r.governingLateral, inputs.lateralCapacity_lbs_ft, check.lateralUtilization, check.lateralAdequate, windOnWidth(r))}</tbody>
         </table></div>
       </section>`}
       <section class="card" aria-label="ASCE 7-22 load combinations">
@@ -362,9 +371,10 @@ Ev = 0.2 × SDS × Wp = ±${r.seismicVertical_lbs_ft.toFixed(2)} lbs/ft</pre>
     if (!trays.length) { fail('No trays', 'There are no trays in the Raceway Schedule. Add trays there first.'); return; }
     const inputs = readInputs();
     if (firstProblem(fail, structuralInputChecks(inputs, true))) return;
+    const sides = trays.map(row => traySideForWind(row, inputs.sideHeight_in));
     let evaluated;
     try {
-      evaluated = evaluateTrayCombinations(trays.map(row => ({ ...row, trayWidth_in: row.trayWidth_in ?? undefined })), inputs);
+      evaluated = evaluateTrayCombinations(trays.map((row, index) => ({ ...row, trayWidth_in: row.trayWidth_in ?? undefined, sideHeight_in: sides[index].height })), inputs);
     } catch (error) {
       fail('Loads not calculated', error.message);
       return;
@@ -374,7 +384,7 @@ Ev = 0.2 × SDS × Wp = ±${r.seismicVertical_lbs_ft.toFixed(2)} lbs/ft</pre>
       const sideGoverns = (side ?? -1) > (down ?? -1);
       const utilization = down === null && side === null ? null : Math.max(down ?? 0, side ?? 0);
       return {
-        tray_id, weight_lbs_ft: result.deadLoad_lbs_ft, trayWidth_in: trays[index].trayWidth_in ?? inputs.trayWidth_in, sideHeight_in: trays[index].sideHeight_in ?? inputs.sideHeight_in, sideHeightFrom: trays[index].sideHeight_in ? 'Raceway Schedule' : 'typed on the page', sdc: result.seismicResult.sdc,
+        tray_id, weight_lbs_ft: result.deadLoad_lbs_ft, trayWidth_in: trays[index].trayWidth_in ?? inputs.trayWidth_in, sideHeight_in: sides[index].height, sideHeightFrom: sides[index].from, sdc: result.seismicResult.sdc,
         windLateral_lbs_ft: result.windLateral_lbs_ft, seismicLateral_lbs_ft: result.seismicLateral_lbs_ft,
         vertical_lbs_ft: result.governingVertical.demand_lbs_ft, governingVertical: result.governingVertical.id,
         lateral_lbs_ft: result.governingLateral.demand_lbs_ft, governingLateral: result.governingLateral.id,
@@ -396,21 +406,22 @@ Ev = 0.2 × SDS × Wp = ±${r.seismicVertical_lbs_ft.toFixed(2)} lbs/ft</pre>
       const over = row.weightMissing ? 'over ' : '';
       const cause = `${limited ? row.utilizationCombination : row.governingResultant} governs.${row.weightMissing ? ' A cable weight is missing.' : ''}`;
       if (!limited) return { label: row.tray_id, value: row.resultant_lbs_ft, status: 'info', noBadge: true, valueLabel: `${over}${row.resultant_lbs_ft.toFixed(1)} lb/ft`, note: cause };
-      return { label: row.tray_id, value: row.utilization * 100, limit: 100, status: row.utilization > 1 ? 'fail' : row.weightMissing ? 'na' : 'pass', valueLabel: `${over}${(row.utilization * 100).toFixed(1)}% ${row.utilizationSide}`, note: cause };
+      return { label: row.tray_id, value: row.utilization * 100, limit: 100, status: row.utilization > 1 ? 'fail' : row.weightMissing || windOnWidth(result) ? 'na' : 'pass', valueLabel: `${over}${(row.utilization * 100).toFixed(1)}% ${row.utilizationSide}`, note: cause };
     }), { ariaLabel: 'Every tray, worst first', max: limited ? 100 : undefined });
   };
 
   function renderSchedule(result, loads) {
     const limited = result.trays.some(row => row.utilization !== null);
+    const open = windOnWidth(result);
     const rows = [...result.trays].sort((a, b) => (b.utilization ?? 0) - (a.utilization ?? 0) || b.resultant_lbs_ft - a.resultant_lbs_ft).map(row => {
       // Weights that are too low make every load too low.
       const over = row.weightMissing ? 'over ' : '';
       return `<tr>
-        <td>${esc(row.tray_id)}</td><td>${row.trayWidth_in}</td><td>${row.sideHeight_in ?? '–'}</td><td>${row.cableCount}</td><td>${over}${row.weight_lbs_ft.toFixed(2)}</td>
+        <td>${esc(row.tray_id)}</td><td>${row.trayWidth_in}</td><td title="${esc(row.sideHeightFrom || '')}">${row.sideHeight_in ?? '–'}</td><td>${row.cableCount}</td><td>${over}${row.weight_lbs_ft.toFixed(2)}</td>
         <td>${row.windLateral_lbs_ft.toFixed(2)}</td><td>${over}${row.seismicLateral_lbs_ft.toFixed(2)}</td>
         <td>${over}${row.vertical_lbs_ft.toFixed(2)} (${esc(row.governingVertical)})</td><td>${over}${row.lateral_lbs_ft.toFixed(2)} (${esc(row.governingLateral)})</td>
         <td>${over}${row.resultant_lbs_ft.toFixed(2)} (${esc(row.governingResultant)})</td>
-        ${limited ? `<td class="status-badge ${row.weightMissing ? 'result-na' : row.utilization > 1 ? 'result-fail' : 'result-ok'}">${row.weightMissing ? `${over}${(row.utilization * 100).toFixed(1)}%, weight missing` : `${(row.utilization * 100).toFixed(1)}% ${row.utilization > 1 ? 'OVER CAPACITY' : 'OK'}`}</td>` : ''}</tr>`;
+        ${limited ? `<td class="status-badge ${row.weightMissing ? 'result-na' : row.utilization > 1 ? 'result-fail' : open ? 'result-na' : 'result-ok'}">${row.weightMissing ? `${over}${(row.utilization * 100).toFixed(1)}%, weight missing` : `${(row.utilization * 100).toFixed(1)}% ${row.utilization > 1 ? 'OVER CAPACITY' : open ? 'Incomplete' : 'OK'}`}</td>` : ''}</tr>`;
     }).join('');
     const missing = (loads || []).filter(row => row.load.missing.length).map(row => `<li>${esc(row.tray_id)}: ${esc(missingWeightMessage(row.load))}</li>`);
     const empty = loads ? trayCountSentence(loads) : '';
@@ -427,7 +438,7 @@ Ev = 0.2 × SDS × Wp = ±${r.seismicVertical_lbs_ft.toFixed(2)} lbs/ft</pre>
         ${missing.length ? `<h3>Cable weights to enter</h3><ul>${missing.join('')}</ul>` : ''}
         <p class="field-hint">The combination that governs is in brackets. The weight includes an estimated ladder tray (add solid bottoms and covers yourself).
           Cable weights are the entered ones, or published 600 V copper cable weights by conductor count and size. Height, roof, span and snow are the same for every tray.
-          ${result.trays.some(row => row.sideHeight_in) ? `The side height is the tray depth of the Raceway Schedule, or the one typed above where it has none. ${SIDE_HEIGHT_NOTE}` : result.inputs.windSpeed_mph > 0 ? OLD_WIND_NOTE : ''}</p>
+          ${windOnWidth(result) ? OLD_WIND_NOTE : SCHEDULE_SIDE_NOTE}</p>
       </section>`;
   }
 

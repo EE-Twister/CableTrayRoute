@@ -25,14 +25,17 @@
  *     A_f  = projected area exposed to wind (side height × span, ft²)
  *
  * The wind blows sideways at a level tray, so it meets the side rail and not the width:
- *   Cooper B-Line, 6 in side rail at 25.6 lbs/ft²: 25.6 × 6/12 = 12.8 lbs/ft
- *   https://galileo.phys.virginia.edu/research/groups/hep/aag/nova/cable_trays/cooper_bline_catalog.pdf
- *   ABB: 0.00256 V² × H / 12, H = height of the side rail
+ *   ABB: 0.00256 V² × H / 12, H = height of the side rail. 100 mph on a 6 in rail: 25.6 × 6 / 12 = 12.8 lbs/ft
  *   https://tnb.ca.abb.com/en/pdf-catalogues/cable-tray-systems/tnb-cable-tray/Technical_information.pdf
+ *   Eaton: "the most severe wind loading will be the impact pressure to the cable tray side rails"
+ *   https://www.eaton.com/content/dam/eaton/products/support-systems/cable-management/b-line-cable-tray-design-considerations.pdf
+ * A tray that rises shows its width to the wind, see traySideForWind() in projectTrayLoads.mjs.
  *
  * Force coefficient C_f: 2.0 for every fill, cover and construction, because the wind meets the solid side rail
- * whatever lies in the tray. ASCE 7 has no value for cable tray; 2.0 is pipe rack practice (PIP), quoted at
- *   https://eng-tips.com/viewthread.cfm?qid=466468
+ * whatever lies in the tray. ASCE 7 has no value for cable tray. "Use a minimum force coefficient of Cf = 2.0 on cable
+ * trays" is ASCE's guide for petrochemical plants, as quoted in Drake and Walter, "Design of Structural Steel Pipe
+ * Racks", AISC Engineering Journal 2010:
+ *   https://ej.aisc.org/index.php/engj/article/download/991/990
  * An engineer can enter another value.
  *
  * References:
@@ -137,11 +140,23 @@ export const WIND_KD = 0.85;
 export const MIN_WIND_PRESSURE_PSF = 16;
 /** What the wind force counts, for the pages and the report. */
 export const SIDE_HEIGHT_NOTE = 'Only the side height is counted. Add the height of a cover, or of cables above the side rail, to it.';
+/** The same for every tray of the schedule. ABB's rails of 4, 5, 6 and 7 in have loading depths of 3, 4, 5 and 6 in (page A30 of the guide above). */
+export const SCHEDULE_SIDE_NOTE = 'The depth in the Raceway Schedule is taken as the height of the side rail. The outside height is often 1 in more than the inside depth. Raise the projected area factor for that, for covers and for cables above the rail.';
+/** Beside the side height that the pages start with. */
+export const DEFAULT_SIDE_NOTE = 'It is also the value the page starts with, so check it against your tray.';
 /** For a result saved before the side height was asked for. */
 export const OLD_WIND_NOTE = 'This saved result has no side height: the wind was taken on the width of the tray, not on its side. Calculate it again.';
-/** Side height used where nobody gave one (in): the side rail of the B-Line example above. */
+/** Where the side height of a tray comes from, as the pages and the answers say it. */
+export const SIDE_FROM = Object.freeze({ schedule: 'Raceway Schedule', typed: 'typed on the page', rising: 'width of a tray that rises' });
+/** Side height used where nobody gave one (in): the side rail of the example above. */
 export const DEFAULT_SIDE_HEIGHT_IN = 6;
 
+/** @param {any} result @param {any} row */
+export const sideOf = (result, row) => row.sideHeight_in ?? row.windResult?.sideHeight_in ?? result.inputs.sideHeight_in;
+/** The trays of a result, or the result itself for one tray. @param {any} result */
+export const windRows = result => (result.mode === 'schedule' ? result.trays || [] : [result]);
+/** Saved before the side height was asked for: its wind is not one to rely on. @param {any} result */
+export const windOnWidth = result => result.inputs.windSpeed_mph !== 0 && windRows(result).some((/** @type {any} */ row) => !(sideOf(result, row) > 0));
 function normalizeToken(value) {
   return String(value ?? '')
     .trim()
@@ -232,7 +247,7 @@ export function trayWindProfile(params = {}) {
     fillLevelLabel: FILL_LEVEL_LABELS[fillLevel],
     coverCondition,
     coverConditionLabel: COVER_CONDITION_LABELS[coverCondition],
-    forceCoefficientSource: override === null ? 'pipe rack practice, for every fill, cover and tray type' : 'engineer override',
+    forceCoefficientSource: override === null ? 'ASCE guide for petrochemical plants, for every fill, cover and tray type' : 'engineer override',
   };
 }
 
