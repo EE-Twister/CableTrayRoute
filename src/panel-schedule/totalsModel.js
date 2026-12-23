@@ -1,7 +1,7 @@
 import { getPanelCircuitCount } from "./phaseModel.js";
 import { ensureBreakerDetails, getBreakerBlock, getLoadBreakerSpan, getBlockCircuits } from "./breakerLayoutModel.js";
 import { getPhaseLabel, getPhaseLoadKey } from "./phaseLoadModel.js";
-import { loadKva } from "./loadKva.js";
+import { loadKva, number as enteredNumber } from "./loadKva.js";
 
 /** A demand of 0 is a real value (a spare at 0%); only a missing one falls back to the connected load. */
 function numberOr(value, fallback) {
@@ -14,7 +14,7 @@ export function calculatePanelTotalsFromData(panel, loads) {
     return loads.reduce((acc, l) => {
       const kva = loadKva(l);
     const cKva = kva.connected || 0;
-      const cKw = parseFloat(l.kw) || 0;
+      const cKw = enteredNumber(l.kw) || 0;
       const dKva = numberOr(kva.demand, cKva);
       const dKw = numberOr(kva.demandKw, cKw);
       acc.connectedKva += cKva;
@@ -42,7 +42,7 @@ export function calculatePanelTotalsFromData(panel, loads) {
     const startCircuit = span.length ? span[0] : null;
     const kva = loadKva(l);
     const cKva = kva.connected || 0;
-    const cKw = parseFloat(l.kw) || 0;
+    const cKw = enteredNumber(l.kw) || 0;
     const dKva = numberOr(kva.demand, cKva);
     const dKw = numberOr(kva.demandKw, cKw);
     acc.connectedKva += cKva;

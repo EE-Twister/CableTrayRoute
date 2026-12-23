@@ -1,7 +1,9 @@
 import { loadPower } from "../../analysis/loadPower.mjs";
+import { withoutThousandsMarks } from "../../utils/numberText.mjs";
 
-const number = value => {
-  const parsed = Number.parseFloat(value);
+/** A number as the Load List reads it: '1,200' and '1 200' are 1200. */
+export const number = value => {
+  const parsed = Number.parseFloat(withoutThousandsMarks(value));
   return Number.isFinite(parsed) ? parsed : null;
 };
 

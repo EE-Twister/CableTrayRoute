@@ -35,4 +35,8 @@ near(summary.kVA, 20);
 near(summary.demandKVA, 25);
 // A row with only a kVA keeps it.
 near(calculatePanelTotalsFromData(null, [{ kva: 7, demandKva: 6 }]).demandKva, 6);
+// Older projects can hold a grouped number as text. The Load List reads 1200, and the panel read 1.
+const grouped = calculatePanelTotalsFromData(null, [{ kva: '1 200' }, { kw: '1,800', powerFactor: 0.9 }]);
+near(grouped.connectedKva, 1200 + 2000);
+near(grouped.connectedKw, 1800);
 console.log('panel totals: ok');
