@@ -22,7 +22,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - Unclassified direct browser storage hits: 0
 - Direct browser storage classifications: session-handoff=2
 - Actionable failures: 0
-- Warnings: 78
+- Warnings: 76
 
 ## Findings
 
@@ -1162,7 +1162,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Validation
-- Source files: `ampacity.mjs`, `analysis/autoSize.mjs`, `analysis/cableGroups.mjs`, `analysis/cableScheduleFields.mjs`, `analysis/conductorData.mjs`, `analysis/conduitCableAssignments.mjs`, `analysis/conduitFill.mjs`, `analysis/designBasis.mjs`, `analysis/designLimits.mjs`, `analysis/designRuleChecker.mjs`, `analysis/designRuleCoverage.mjs`, `analysis/designSynthesisMotorClassification.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/egcSizing.mjs`, `analysis/iec60228.mjs`, `analysis/loadPower.mjs`, `analysis/motorCircuit.mjs`, `analysis/projectConduits.mjs`, `analysis/racewayAssignments.mjs`, `analysis/resultContract.mjs`, `analysis/routeResults.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/siteData.mjs`, `analysis/studyChanges.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/systemVoltage.mjs`, `analysis/trayFill.mjs`, `analysis/valueRecord.mjs`, `analysis/voltageDropStudy.mjs`, `conductorProperties.mjs`, `conductorPropertiesData.mjs`, `data/conductor_properties.js`, `src/components/fieldMessage.js`, `src/components/resultViz.mjs`, `src/components/ruleCoverageView.mjs`, `src/components/valueSourceTag.js`, `src/crossProbe.js`, `src/designrulechecker.js`, `src/htmlSafety.mjs`, `src/necTable9.mjs`, `src/pages/designrulechecker.js`, `src/routing/cableOdEstimate.mjs`, `src/routing/racewayGeometry.mjs`, `src/voltageDrop.js`, `utils/cableImpedance.js`, `utils/cableLength.mjs`, `utils/cablePhases.js`, `utils/conductorSize.mjs`
+- Source files: `ampacity.mjs`, `analysis/answerModel.mjs`, `analysis/autoSize.mjs`, `analysis/cableGroups.mjs`, `analysis/cableScheduleFields.mjs`, `analysis/conductorData.mjs`, `analysis/conduitCableAssignments.mjs`, `analysis/conduitFill.mjs`, `analysis/designBasis.mjs`, `analysis/designLimits.mjs`, `analysis/designRuleChecker.mjs`, `analysis/designRuleCoverage.mjs`, `analysis/designSynthesisMotorClassification.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/egcSizing.mjs`, `analysis/fillMeasures.mjs`, `analysis/governingFault.mjs`, `analysis/iec60228.mjs`, `analysis/loadPower.mjs`, `analysis/motorCircuit.mjs`, `analysis/projectConduits.mjs`, `analysis/racewayAssignments.mjs`, `analysis/resultContract.mjs`, `analysis/routeResults.mjs`, `analysis/savedStudyValues.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/siteData.mjs`, `analysis/studyChanges.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/systemVoltage.mjs`, `analysis/trayFill.mjs`, `analysis/valueRecord.mjs`, `analysis/voltageDropStudy.mjs`, `conductorProperties.mjs`, `conductorPropertiesData.mjs`, `data/conductor_properties.js`, `src/components/answerStrip.mjs`, `src/components/crossHighlight.mjs`, `src/components/fieldMessage.js`, `src/components/resultViz.mjs`, `src/components/ruleCoverageView.mjs`, `src/components/scheduleSummary.mjs`, `src/components/valueSourceTag.js`, `src/crossProbe.js`, `src/design-rule-checker/insights.js`, `src/designrulechecker.js`, `src/htmlSafety.mjs`, `src/necTable9.mjs`, `src/pages/designrulechecker.js`, `src/routing/cableOdEstimate.mjs`, `src/routing/racewayGeometry.mjs`, `src/voltageDrop.js`, `utils/cableImpedance.js`, `utils/cableLength.mjs`, `utils/cablePhases.js`, `utils/conductorSize.mjs`
 
 **Undocumented Reads**
 - None
@@ -1172,8 +1172,6 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Declared Inputs Not Statically Read**
 - `equipment` - No static read/write evidence was detected for this declared input.
-- `studyResults` - No static read/write evidence was detected for this declared input.
-- `settings.studyProvenance` - No static read/write evidence was detected for this declared input.
 
 **Declared Indirect Workflow Inputs**
 - None
@@ -1186,29 +1184,44 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/pages/designrulechecker.js:160 getCables()
+  - src/pages/designrulechecker.js:163 getCables()
 - `conduitSchedule`
-  - src/pages/designrulechecker.js:159 getConduits()
+  - src/pages/designrulechecker.js:162 getConduits()
 - `ductbankSchedule`
-  - src/pages/designrulechecker.js:182 getDuctbanks()
+  - src/pages/designrulechecker.js:185 getDuctbanks()
+  - src/pages/designrulechecker.js:201 getDuctbanks()
+  - src/pages/designrulechecker.js:203 getDuctbanks()
+- `loadList`
+  - src/pages/designrulechecker.js:214 getLoads()
 - `oneLineDiagram`
   - src/crossProbe.js:139 getOneLine()
   - src/crossProbe.js:152 getOneLine()
   - src/crossProbe.js:201 getOneLine()
 - `settings.designBasis`
-  - src/pages/designrulechecker.js:37 getDesignBasis()
+  - src/pages/designrulechecker.js:40 getDesignBasis()
 - `settings.drcAcceptedFindings`
-  - src/pages/designrulechecker.js:40 getDrcAcceptedFindings()
+  - src/pages/designrulechecker.js:43 getDrcAcceptedFindings()
 - `settings.latestRouteResults`
-  - src/pages/designrulechecker.js:166 getItem(latestRouteResults)
+  - src/pages/designrulechecker.js:169 getItem(latestRouteResults)
+  - src/pages/designrulechecker.js:203 getItem(latestRouteResults)
+- `settings.studyProvenance`
+  - src/pages/designrulechecker.js:214 getStudyAssessment()
+- `studyResults`
+  - src/pages/designrulechecker.js:214 getStudies()
+  - src/pages/designrulechecker.js:214 getStudyAssessment()
+- `studyResults.loadFlow`
+  - analysis/savedStudyValues.mjs:142 studies.loadFlow
+  - analysis/savedStudyValues.mjs:143 studies.loadFlow
 - `traySchedule`
-  - src/pages/designrulechecker.js:158 getTrays()
+  - src/pages/designrulechecker.js:161 getTrays()
 
 **Detected Writes**
+- `cableSchedule`
+  - src/pages/designrulechecker.js:222 setCables()
 - `settings.drcAcceptedFindings`
-  - src/pages/designrulechecker.js:145 setDrcAcceptedFindings()
-  - src/pages/designrulechecker.js:152 setDrcAcceptedFindings()
-  - src/pages/designrulechecker.js:59 setDrcAcceptedFindings()
+  - src/pages/designrulechecker.js:148 setDrcAcceptedFindings()
+  - src/pages/designrulechecker.js:155 setDrcAcceptedFindings()
+  - src/pages/designrulechecker.js:62 setDrcAcceptedFindings()
 
 ### Spool Sheets (`spoolsheets.html`)
 

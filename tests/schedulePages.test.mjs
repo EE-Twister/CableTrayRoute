@@ -272,4 +272,24 @@ await runPageCases(import.meta.url, {
     assert.match(text(byId('mcc-sync-status')), /Synced 0 MCC lineups to the Equipment List\. MCC-1 was left out, because the Equipment Tag is empty/);
     assert.deepEqual(page.problems, []);
   },
+
+  async 'design rule checker'() {
+    const page = await openOnSample({ html: 'designrulechecker.html', scripts: ['src/designrulechecker.js'], change: store => {
+      store.setCables(store.getCables().map(cable => (cable.tag === 'CBL-MCC-PMP-101' ? { ...cable, conductors: 3 } : cable)));
+    } });
+    const { byId, store } = page;
+    await page.wait(40);
+    assert.match(text(byId('drc-answer')), /rules? (is|are) broken, in \d+ places?|No rule is broken/);
+    assert.match(text(byId('drc-raceway-fill')), /TR-PWR-101.*% of its limit/);
+    const links = byId('drc-results').querySelectorAll('a').filter(link => /cableschedule\.html\?highlight=|racewayschedule\.html\?highlight=/.test(link.getAttribute('href')));
+    assert.ok(links.length > 0, 'a finding leads to its row');
+    const offer = byId('drc-currents');
+    if (!offer.hidden) {
+      const without = store.getCables().filter(cable => !cable.est_load).length;
+      offer.querySelector('button').click();
+      assert.ok(store.getCables().filter(cable => !cable.est_load).length < without);
+    }
+    console.log(`offer ${offer.hidden ? 'gone' : 'still there'}`);
+    assert.deepEqual(page.problems, []);
+  },
 });

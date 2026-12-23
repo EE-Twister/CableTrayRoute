@@ -505,8 +505,9 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'designrulechecker.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Rule toggles, accepted-risk notes, and manual validation runs.'],
-    projectInputs: [equipment, oneLine, cables, trays, conduits, ductbanks, studies, latestRouteResults, designBasis],
+    projectInputs: [equipment, oneLine, cables, trays, conduits, ductbanks, loads, studies, projectInput('studyResults.loadFlow', 'study-result', false, 'The current of each cable, when that study is still current.'), latestRouteResults, designBasis],
     outputs: [
+      output('cableSchedule', 'schedule', 'Load currents from the Load List or Load Flow, for cables without one, when the user presses the button.', ['cableschedule.html']),
       output('settings.drcAcceptedFindings', 'setting', 'Accepted design rule findings with engineer notes.', ['designrulechecker.html', 'projectreport.html']),
       exportOnly('Design rule checker findings and CSV reports.', ['designcoach.html', 'projectreport.html'])
     ],
