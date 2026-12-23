@@ -46,6 +46,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let iesData = null; // parsed IES result
 
   let iesFileName = null;
+  // The lumens a file put in the field. Nobody typed them, so the next file replaces them.
+  let lumensFromFile = '';
   let lastResult = null;
   let mapSize = null;
 
@@ -99,6 +101,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (saved._iesData) {
       iesData = saved._iesData;
       iesFileName = saved._iesFileName || 'fixture.ies';
+      if (Math.round(iesData.totalLumens) === Number(saved._inputs.lumensPerFixture)) lumensFromFile = document.getElementById('lumens-per-fixture').value;
       sayIes();
     }
     renderResults(saved);
@@ -129,6 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
     take.textContent = `Use ${lumens} lm`;
     take.addEventListener('click', () => {
       field.value = lumens;
+      lumensFromFile = field.value;
       ['input', 'change'].forEach(type => field.dispatchEvent(new Event(type, { bubbles: true })));
     });
     iesStatus.append(`The average uses the ${field.value || 'blank'} lm typed above. `, take);
@@ -142,17 +146,22 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         iesData = parseIES(e.target.result);
         iesFileName = file.name;
-        // The number the page starts with was typed by nobody, so the file's own takes its place.
+        // The number the page starts with, and the one of an earlier file, were typed by nobody. The file's own takes its place.
         const lumens = document.getElementById('lumens-per-fixture');
-        if (lumens.value === lumens.defaultValue) lumens.value = Math.round(iesData.totalLumens);
+        if (lumens.value === lumens.defaultValue || (lumensFromFile && lumens.value === lumensFromFile)) {
+          lumens.value = Math.round(iesData.totalLumens);
+          lumensFromFile = lumens.value;
+        }
         // The file is only of use with positions, and the drawing already shows some.
         if (!readFixturePositions().length) document.getElementById('fill-fixtures-btn').click();
         fixPosSect.open = true;
         sayIes();
       } catch (err) {
+        const stays = iesFileName && lumensFromFile && document.getElementById('lumens-per-fixture').value === lumensFromFile
+          ? ` The ${lumensFromFile} lm above are still those of ${iesFileName}, which is no longer used.` : '';
         iesData = null;
         iesFileName = null;
-        sayIes(`This file can't be read: ${err.message}`);
+        sayIes(`This file can't be read: ${err.message}${stays && `.${stays}`}`);
       }
       renderLayoutStats();
     };
