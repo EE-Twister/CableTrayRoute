@@ -384,8 +384,8 @@ export const PAGE_HELP = Object.freeze({
   },
   'cathodicprotection.html': {
     enter: 'Soil resistivity and pH, the pipe or tank surface, the coating, the design life and the kind of anodes.',
-    get: 'The current that is needed, the number and mass of anodes or the rectifier rating, and a layout.',
-    means: 'This is a preliminary size. Whether the structure is protected is shown only by potentials measured in the field, which you can add as evidence.'
+    get: 'The current that is needed, whether the anodes last long enough, and where along the pipe the protection falls short.',
+    means: 'Enough anode in total does not mean enough everywhere, so look at the stretches that fall short. Only potentials measured in the field show that the structure is protected.'
   },
   'dissimilarmetals.html': {
     enter: 'The two metals, the environment, how often the joint is wet, both exposed areas and how well they are isolated.',

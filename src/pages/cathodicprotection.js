@@ -48,6 +48,17 @@ import { escapeHtml } from '../htmlSafety.mjs';
 import { getUnitSystem } from '../../units.js';
 import { convert } from '../units/unitTable.mjs';
 import { onUnitsChange } from '../units/unitLayer.mjs';
+import { describeStudyAnswer } from '../../analysis/studyAnswers.mjs';
+import '../../analysis/answers/equipment.mjs';
+import { renderAnswer } from '../components/answerStrip.mjs';
+import { mountChart } from '../components/chartKit.mjs';
+import { clearFieldMessages, explainInputError, showFieldMessage } from '../components/fieldMessage.js';
+import { createInputSketch } from '../components/inputSketch.mjs';
+import { mountSiteDataStrip } from '../components/siteDataStrip.js';
+import { siteFieldsFor } from '../siteFieldMap.mjs';
+import { coverageChart } from '../safety/anodeCoverage.mjs';
+import { drawAnodes } from '../safety/anodeSketch.mjs';
+import { measured, sayMeasure } from '../safety/measureField.mjs';
 
 export {
   CP_STANDARD_BASIS,
@@ -345,7 +356,7 @@ function normalizeAnalysisInput(candidate) {
     criteriaEvidenceEnabled: candidate.criteriaEvidenceEnabled === true,
     modeledReferencePotentialMv: Number.isFinite(candidate.modeledReferencePotentialMv)
       ? candidate.modeledReferencePotentialMv
-      : (Number.isFinite(candidate.measuredInstantOffPotentialMv) ? candidate.measuredInstantOffPotentialMv : -900),
+      : (Number.isFinite(candidate.measuredInstantOffPotentialMv) ? candidate.measuredInstantOffPotentialMv : null),
     zoneResistivityOhmM: parseZoneResistivityValues(candidate.zoneResistivityOhmM)
   });
   const validationErrors = validateCathodicProtectionInputs(normalized);
@@ -481,6 +492,13 @@ function applySavedCpInputs(study) {
   const savedInMetric = normalizeUnitSystem(study.units) === 'metric';
   const inBase = (value, from, base) => (Number.isFinite(value) ? convert(value, from, base) : undefined);
   const valueMap = {
+    'asset-type': study.assetType,
+    'pipe-material': study.pipeMaterial,
+    'soil-resistivity': study.soilResistivityOhmM,
+    'soil-ph': study.soilPh,
+    'moisture-category': study.moistureCategory,
+    // Studies from before the pipe dimensions had only an area.
+    'surface-area-mode': study.surfaceAreaMode || 'manual',
     'surface-area': inBase(study.surfaceAreaM2, 'm2', 'ft2'),
     'modeled-reference-potential': study.modeledReferencePotentialMv,
     'pipe-od': inBase(study.pipeOdInput, savedInMetric ? 'mm' : 'in', 'in'),
@@ -831,7 +849,6 @@ bootstrapPage({
   const pipeLengthRow = document.getElementById('pipe-length-row');
   const calculatedSurfaceAreaRow = document.getElementById('calculated-surface-area-row');
   const calculatedSurfaceAreaEl = document.getElementById('calculated-surface-area');
-  const pipeDimensionsIllustrationEl = document.getElementById('pipe-dimensions-illustration');
   const compliancePanelEl = document.getElementById('cp-compliance-status-content');
   const coatingModelTypeEl = document.getElementById('coating-model-type');
   const coatingFixedRow = document.getElementById('coating-fixed-row');
@@ -847,8 +864,26 @@ bootstrapPage({
   let lastCalculatedFingerprint = saved?.inputFingerprint || buildCalculationInputFingerprint(saved);
   let calculationInProgress = false;
   let draftSaveTimer = null;
+  const site = mountSiteDataStrip({ before: document.getElementById('cp-site-place'), fields: siteFieldsFor('cathodicprotection.html') });
   applySavedCpInputs(saved);
+  if (saved?.formValues) applyCpFormValues(form, { values: saved.formValues, unitSystem: saved.formUnitSystem || saved.units });
+  // Drafts and studies from before 23 December 2026 hold -900 mV where nobody entered a potential, so they keep it.
   applyCpFormValues(form, savedDraft);
+  if (saved || savedDraft?.values) site.restored();
+  const field = (id, label, unit, options) => measured(`#${id}`, label, unit, { min: 0.01, ...options });
+  createInputSketch({
+    host: document.getElementById('cp-sketch'),
+    title: 'The structure and its anodes',
+    fields: {
+      asset: { input: '#asset-type', label: 'Asset type', choice: true },
+      mode: { input: '#surface-area-mode', label: 'Surface area', choice: true },
+      length: field('pipe-length', 'Pipe length', 'ft'), od: field('pipe-od', 'Pipe O.D.', 'in'),
+      count: { input: '#number-of-anodes', label: 'Number of anodes', min: 1 }, spacing: field('anode-spacing', 'Anode spacing', 'ft'),
+      distance: field('anode-distance-to-structure', 'Distance to the structure', 'ft'), depth: field('anode-burial-depth', 'Burial depth', 'ft')
+    },
+    draw: (values, box) => drawAnodes({ asset: () => values.asset.value, rowLength: (feet) => sayMeasure(feet, 'ft') })(
+      values.asset.value === 'pipe' && values.mode.value === 'pipe-dimensions' ? values : { ...values, length: undefined, od: undefined }, box)
+  });
   renderCalculationBasis(basisPanel, CP_STANDARD_BASIS);
   renderComplianceStatusPanel(compliancePanelEl, saved?.compliance?.requiredChecks, saved?.compliance?.lastEvaluatedAt, saved?.compliance);
   renderTimelinePanel(timelinePanelEl, saved, cpTimelineState);
@@ -964,7 +999,6 @@ bootstrapPage({
     pipeOdRow.hidden = !usePipeDimensions;
     pipeLengthRow.hidden = !usePipeDimensions;
     calculatedSurfaceAreaRow.hidden = !usePipeDimensions;
-    pipeDimensionsIllustrationEl.hidden = !usePipeDimensions;
     surfaceAreaEl.closest('.field-row').hidden = usePipeDimensions;
 
     if (!usePipeDimensions) {
@@ -1094,10 +1128,7 @@ bootstrapPage({
   }
 
   function clearValidationState() {
-    form.querySelectorAll('[aria-invalid="true"]').forEach((field) => {
-      field.removeAttribute('aria-invalid');
-      removeDescription(field, errorsDiv.id);
-    });
+    clearFieldMessages(form);
     errorsDiv.hidden = true;
     errorsDiv.textContent = '';
   }
@@ -1108,20 +1139,17 @@ bootstrapPage({
   }
 
   function showInputValidationError(message, field = null) {
-    errorsDiv.hidden = false;
-    errorsDiv.innerHTML = `<strong>Input validation error:</strong> ${escapeHtml(message)}`;
-    if (!field) {
-      errorsDiv.focus?.();
+    const { text, control } = explainInputError(new Error(message), { form, fields: VALIDATION_FIELD_IDS });
+    const target = field || control;
+    if (target) {
+      const details = target.closest('details');
+      if (details) details.open = true;
+      showFieldMessage(target, text, { focus: true });
       return;
     }
-    const details = field.closest('details');
-    if (details) {
-      details.open = true;
-    }
-    field.setAttribute('aria-invalid', 'true');
-    appendDescription(field, errorsDiv.id);
-    field.focus({ preventScroll: true });
-    field.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    errorsDiv.hidden = false;
+    errorsDiv.textContent = text;
+    errorsDiv.focus?.();
   }
 
   const submitButton = form.querySelector('button[type="submit"]');
@@ -1287,17 +1315,6 @@ bootstrapPage({
       refreshInterferenceFields();
       cpLayoutCanvasController?.syncFromInputs();
     });
-  });
-
-  form.addEventListener('input', (event) => {
-    const field = event.target.closest('input, select, textarea');
-    if (!field || field.getAttribute('aria-invalid') !== 'true') {
-      return;
-    }
-    field.removeAttribute('aria-invalid');
-    removeDescription(field, errorsDiv.id);
-    errorsDiv.hidden = true;
-    errorsDiv.textContent = '';
   });
 
   form.addEventListener('input', () => updateDraftAndStaleState());
@@ -1679,7 +1696,7 @@ function readFormInputs() {
     pipeOdInput: getNumber('pipe-od'),
     pipeLengthInput: getNumber('pipe-length'),
     manualCurrentDensityMaM2: getNumber('manual-density'),
-    modeledReferencePotentialMv: getNumber('modeled-reference-potential'),
+    modeledReferencePotentialMv: getValue('modeled-reference-potential').trim() === '' ? null : getNumber('modeled-reference-potential'),
     anodeCapacityAhPerKg: getNumber('anode-capacity'),
     anodeUtilization: getNumber('anode-utilization'),
     designFactor: getNumber('design-factor'),
@@ -1755,11 +1772,12 @@ function renderResults(result, root) {
   const sensitivityRows = Array.isArray(result.sensitivity) ? result.sensitivity : [];
   const modeledProfileSummary = summarizeModeledProfile(profileData);
   const modeledProfileChecks = modeledProfileSummary.checks
-    .map((check) => `${check.label}: ${check.failed}/${check.total} outside threshold`)
+    .map((check) => (check.total ? `${check.label}: ${check.failed}/${check.total} outside threshold` : `${check.label}: not evaluated`))
     .join(' · ');
   const modeledProfileNeedsReview = modeledProfileSummary.failed > 0;
-  const modeledProfileStatus = modeledProfileNeedsReview ? 'Review required' : 'Within modeled thresholds';
-  const modeledProfileBadgeClass = modeledProfileNeedsReview ? 'result-badge--fail' : 'result-badge--pass';
+  const potentialKnown = Number.isFinite(result.modeledReferencePotentialMv);
+  const modeledProfileStatus = modeledProfileNeedsReview ? 'Review required' : potentialKnown ? 'Within modeled thresholds' : 'Potential not evaluated';
+  const modeledProfileBadgeClass = modeledProfileNeedsReview ? 'result-badge--fail' : potentialKnown ? 'result-badge--pass' : 'result-badge--not-run';
   const advisories = buildDesignAdvisories(result, sensitivityRows, modeledProfileSummary);
   const criteriaEvidence = result.criteriaCheckEvidence || {};
   const criteriaSet = criteriaEvidence.selectedCriteriaSet;
@@ -1852,6 +1870,7 @@ function renderResults(result, root) {
         </div>
         <button type="button" class="btn" data-cp-action="revert-calculated">Revert to last calculated inputs</button>
       </div>
+ <div id="cp-answer"></div>
       <nav class="cp-results-nav" aria-label="Cathodic protection result sections">
         <a href="#cp-result-kpis">Sizing outcomes</a>
         <a href="#cp-interference-results">Interference</a>
@@ -1919,7 +1938,8 @@ function renderResults(result, root) {
       <section class="cp-modeled-coverage ${modeledProfileNeedsReview ? 'cp-modeled-coverage--review' : 'cp-modeled-coverage--pass'}" aria-labelledby="cp-modeled-coverage-heading">
         <div>
           <p class="cp-eyebrow">Modeled route coverage</p>
-          <h3 id="cp-modeled-coverage-heading">Base profile threshold check</h3>
+          <h3 id="cp-modeled-coverage-heading">Where does the protection fall short?</h3>
+          <div id="cp-coverage-chart"></div>
           <p><strong>${modeledProfileSummary.failed} of ${modeledProfileSummary.total}</strong> modeled points are outside the profile thresholds. ${escapeHtml(modeledProfileChecks)}</p>
           <p class="field-hint">This route-model check is separate from the entered field-measurement criteria evidence shown below.</p>
         </div>
@@ -1947,7 +1967,7 @@ function renderResults(result, root) {
             <tr><td>Effective coating factor</td><td>${result.coatingBreakdownFactor}</td></tr>
             <tr><td>Coating uncertainty band</td><td>${roundTo(result.coatingModel?.uncertaintyBand?.lowFactor ?? result.coatingBreakdownFactor, 4)} to ${roundTo(result.coatingModel?.uncertaintyBand?.highFactor ?? result.coatingBreakdownFactor, 4)}</td></tr>
             <tr><td>Exposed area</td><td>${formatFiniteValue(displayArea(result.exposedAreaM2), 3)} ${areaUnit}</td></tr>
-            <tr><td>Modeled reference potential</td><td>${result.modeledReferencePotentialMv} mV vs CSE</td></tr>
+            <tr><td>Modeled reference potential</td><td>${potentialKnown ? `${result.modeledReferencePotentialMv} mV vs CSE` : 'Not entered'}</td></tr>
             <tr><td>Anode system type</td><td>${escapeHtml(result.anodeTypeSystem)}</td></tr>
             <tr><td>${isIccp ? 'Number of groundbed elements' : 'Number of anodes'}</td><td>${result.numberOfAnodes}</td></tr>
             <tr><td>Anode spacing</td><td>${formatFiniteValue(displayDistance(result.anodeSpacingM), 3)} ${distanceUnit}</td></tr>
@@ -2147,6 +2167,10 @@ function renderResults(result, root) {
       <p class="field-hint">Use “Download report data (JSON)” above to save the traceable design-basis package.</p>
     </section>`;
 
+  renderAnswer(root.querySelector('#cp-answer'), describeStudyAnswer('cathodicProtection', result), { heading: 'h3', onAction: goToCpPart });
+  const coverage = coverageChart(result, { distance: displayDistance, unit: distanceUnit });
+  if (coverage) mountChart(root.querySelector('#cp-coverage-chart'), coverage, { heading: 'h4' });
+
   const profileRoot = root.querySelector('#cp-profile-chart-root');
   if (profileRoot) {
     cpProfilesController = initCpProfiles({
@@ -2161,6 +2185,19 @@ function renderResults(result, root) {
   if (hasComparisonBaseline) {
     renderComparisonCanvases(root, result, comparisonBaseline);
   }
+}
+
+/** Where a step of the answer leads: the field to change, or the part of the result to look at. */
+function goToCpPart(action) {
+  if (action === 'evidence') {
+    document.querySelector('[data-cp-action="enter-criteria-evidence"]')?.click();
+    return;
+  }
+  const target = document.getElementById({ mass: 'installed-mass', rectifier: 'iccp-rated-current', potential: 'modeled-reference-potential', coverage: 'cp-modeled-coverage-heading' }[action]);
+  if (!target) return;
+  if (action === 'coverage') target.tabIndex = -1;
+  target.scrollIntoView({ block: 'center' });
+  target.focus({ preventScroll: true });
 }
 
 function countCriteriaPasses(result) {

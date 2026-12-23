@@ -263,6 +263,54 @@ const cases = {
     assert.match(text(page.byId('results')), /Minimum MCOV8\.4 kV/, '1.05 x 13.8 / √3');
     assert.deepEqual(page.problems, []);
   },
+
+  async cathodic() {
+    const page = await open('cathodicprotection', { project: 'Plant', before: store => store.updateSiteData({ soilResistivityOhmM: 180 }, { from: 'Test' }) });
+    const run = async () => { page.byId('cp-form').requestSubmit(); await page.wait(120); };
+    assert.equal(page.byId('soil-resistivity').value, '180', 'soil resistivity of the site');
+    // The page opens with the pipe, and the drawing says which length is which.
+    assert.equal(page.byId('pipe-od-row').hidden, false);
+    assert.match(text(page.byId('cp-sketch')), /From above1,?000 ft.*Pipe.*100 ft.*10 ft.*10 anodes, \d drawn\. Row: 900 ft.*12 in.*6 ft/);
+    page.type('installed-mass', '1000');
+    page.type('zone-resistivity-values', '100, 300, 100');
+    await run();
+    // pi x 1 ft x 1000 ft = 3141.6 ft²; twice the mass lasts twice as long. Without a potential nothing is said about protection.
+    assert.match(answer(page), /^✕ ?Fails Enough anode for 20 years, but coverage falls short at \d+ of 10 stretches\./);
+    assert.match(answer(page), /Not evaluated\. Enter a potential from a survey or a model/);
+    assert.match(answer(page), /2 of 4 checks were checked\. 2 were not\..*Pipe potential: no potential is entered/);
+    assert.match(text(page.byId('cp-coverage-chart')), /How well each anode reaches its stretch.*At least 75%.*Worst: \d+%/);
+    assert.match(text(page.document.querySelector('.cp-modeled-coverage')), /potential: not evaluated/);
+    // With a potential the chart is the pipe against −850 mV.
+    page.document.querySelector('[data-answer-action="potential"]').click();
+    page.type('modeled-reference-potential', '-1100');
+    await run();
+    assert.match(answer(page), /Highest pipe potential.*protected at -850 mV/);
+    assert.match(text(page.byId('cp-coverage-chart')), /Pipe potential along the row of anodes.*Protected at -850 mV or lower/);
+    // A wrong value is named beside its field, in words.
+    page.type('soil-ph', '15');
+    await run();
+    assert.match(text(page.byId('soil-ph').closest('.field-row')), /Soil pH/);
+    assert.equal(page.byId('soil-ph').getAttribute('aria-invalid'), 'true');
+    assert.doesNotMatch(text(page.byId('cp-form')), /soilPh/);
+    assert.equal(page.byId('cp-errors').hidden, true);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async cathodicSaved() {
+    // A study from before the pipe dimensions came first: it had an area, a soil of its own and a potential.
+    const page = await open('cathodicprotection', {
+      project: 'Plant',
+      before: async store => {
+        const { runCathodicProtectionAnalysis } = await import('../src/studies/cp/analysisEngine.js');
+        const input = { assetType: 'pipe', pipeMaterial: 'carbon-steel', soilResistivityOhmM: 55, soilPh: 7, moistureCategory: 'moderate', coatingModelType: 'fixed', coatingBreakdownFactor: 0.2, surfaceAreaM2: 46.45152, currentDensityMethod: 'table', modeledReferencePotentialMv: -900, anodeCapacityAhPerKg: 780, anodeUtilization: 0.85, designFactor: 1.1, availabilityFactor: 0.95, targetLifeYears: 20, installedMassKg: 226.8, anodeTypeSystem: 'galvanic', numberOfAnodes: 10, anodeSpacingM: 30.48, anodeDistanceToStructureM: 3.048, anodeBurialDepthM: 1.8288, zoneResistivityOhmM: [], criteriaEvidenceEnabled: false, nearbyForeignStructures: 'none', dcTractionSystem: 'none', knownInterferenceSources: 'none', mitigationProfile: 'baseline', mitigationActions: [] };
+        store.updateSiteData({ soilResistivityOhmM: 180 }, { from: 'Test' });
+        store.saveStudyResult('cathodicProtection', runCathodicProtectionAnalysis(input), store.captureStudyRunContext('cathodicProtection', { inputs: input, options: {}, dependencies: [] }));
+      },
+    });
+    assert.deepEqual(['surface-area-mode', 'surface-area', 'soil-resistivity', 'modeled-reference-potential'].map(id => page.byId(id).value), ['manual', '500', '55', '-900']);
+    assert.match(answer(page), /Enough anode for 20 years, but coverage falls short at all 10 stretches/);
+    assert.deepEqual(page.problems, []);
+  },
 };
 
 if (process.argv[2] in cases) {

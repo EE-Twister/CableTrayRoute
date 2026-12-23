@@ -90,8 +90,8 @@
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>Soil resistivity and pH, the pipe or tank surface, the coating, the design life and the kind of anodes.</dd></div>
-          <div><dt>What you get</dt><dd>The current that is needed, the number and mass of anodes or the rectifier rating, and a layout.</dd></div>
-          <div><dt>What it means</dt><dd>This is a preliminary size. Whether the structure is protected is shown only by potentials measured in the field, which you can add as evidence.</dd></div>
+          <div><dt>What you get</dt><dd>The current that is needed, whether the anodes last long enough, and where along the pipe the protection falls short.</dd></div>
+          <div><dt>What it means</dt><dd>Enough anode in total does not mean enough everywhere, so look at the stretches that fall short. Only potentials measured in the field show that the structure is protected.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
@@ -227,6 +227,8 @@
         </div>
       </details>
 
+      <div id="cp-site-place"></div>
+
       <form id="cp-form" class="cp-sizing-form" aria-labelledby="cp-tool-heading" novalidate>
         <fieldset class="cp-form-section cp-form-section--asset">
           <legend><span class="cp-step-number">1</span><strong>Asset &amp; Environment</strong></legend>
@@ -301,8 +303,8 @@
           <div class="field-row">
             <label for="surface-area-mode">Surface area input method</label>
             <select id="surface-area-mode">
-              <option value="manual" selected>Enter total surface area manually</option>
-              <option value="pipe-dimensions">Calculate from pipe O.D. and length</option>
+              <option value="pipe-dimensions" selected>Calculate from pipe O.D. and length</option>
+              <option value="manual">Enter total surface area manually</option>
             </select>
           </div>
           <div class="field-row" id="pipe-od-row" hidden>
@@ -317,28 +319,6 @@
             <label for="calculated-surface-area">Calculated total metallic surface area (ft²)</label>
             <input type="number" id="calculated-surface-area" data-base-unit="ft2" value="0" readonly>
           </div>
-          <figure id="pipe-dimensions-illustration" class="cp-geometry-illustration" hidden>
-            <svg viewBox="0 0 700 210" role="img" aria-labelledby="pipe-geometry-title pipe-geometry-desc">
-              <title id="pipe-geometry-title">Pipe dimensions input diagram</title>
-              <desc id="pipe-geometry-desc">Diagram showing a pipe with outside diameter and length dimensions used in the surface area calculation.</desc>
-              <defs>
-                <marker id="cp-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
-                  <path d="M0,0 L8,3 L0,6 z" fill="currentColor"></path>
-                </marker>
-              </defs>
-              <rect x="100" y="70" width="470" height="72" rx="22" ry="22" class="cp-geometry-pipe"></rect>
-              <line x1="96" y1="52" x2="574" y2="52" class="cp-geometry-dimension" marker-start="url(#cp-arrow)" marker-end="url(#cp-arrow)"></line>
-              <line x1="100" y1="60" x2="100" y2="70" class="cp-geometry-guide"></line>
-              <line x1="570" y1="60" x2="570" y2="70" class="cp-geometry-guide"></line>
-              <text x="335" y="44" text-anchor="middle" class="cp-geometry-label">Pipe length (L)</text>
-              <line x1="72" y1="70" x2="72" y2="142" class="cp-geometry-dimension" marker-start="url(#cp-arrow)" marker-end="url(#cp-arrow)"></line>
-              <line x1="82" y1="70" x2="100" y2="70" class="cp-geometry-guide"></line>
-              <line x1="82" y1="142" x2="100" y2="142" class="cp-geometry-guide"></line>
-              <text x="64" y="108" text-anchor="end" class="cp-geometry-label">O.D.</text>
-              <text x="336" y="176" text-anchor="middle" class="cp-geometry-note">Area used: A = π × O.D. × L</text>
-            </svg>
-            <figcaption class="field-hint">Use outside diameter and centerline length for the exposed cylindrical surface estimate.</figcaption>
-          </figure>
           <div class="field-row">
             <label for="surface-area">Total metallic surface area (ft²)</label>
             <input type="number" id="surface-area" data-base-unit="ft2" min="0.1" step="any" value="500" required>
@@ -361,13 +341,14 @@
           </div>
           <div class="field-row">
             <label for="modeled-reference-potential">Modeled reference potential (mV vs CSE)</label>
-            <input type="number" id="modeled-reference-potential" step="1" value="-900" required aria-describedby="modeled-reference-potential-hint">
-            <p class="field-hint" id="modeled-reference-potential-hint">Design-model assumption used for route profiles. This is not field-measurement evidence.</p>
+            <input type="number" id="modeled-reference-potential" step="1" value="" placeholder="Not entered" aria-describedby="modeled-reference-potential-hint">
+            <p class="field-hint" id="modeled-reference-potential-hint">From a survey or a design model, for example −900. Leave it blank and the potential along the pipe is not evaluated. It is not field evidence.</p>
           </div>
         </fieldset>
 
         <fieldset class="cp-form-section cp-form-section--anode">
           <legend><span class="cp-step-number">3</span><strong>CP Source &amp; Design Factors</strong></legend>
+          <div id="cp-sketch" class="cp-sketch"></div>
           <div class="field-row">
             <label for="anode-system-type">Anode type / system</label>
             <select id="anode-system-type" required>

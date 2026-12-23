@@ -1116,6 +1116,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     standaloneInputs: ['Structure geometry, coating, soil resistivity, design life, anode data, measurements, and layout canvas edits.'],
     projectInputs: [siteData, equipment, designBasis, approvals],
     outputs: [
+      output('settings.siteData', 'setting', 'Soil resistivity corrected in the strip above the form.', ['groundgrid.html', 'cathodicprotection.html']),
       output('studyResults.cathodicProtection', 'study-result', 'Saved CP sizing, commissioning plan, compliance history, layout, and report export payload.', ['projectreport.html']),
       studyApprovalOutput,
       exportOnly('Cathodic protection JSON/PDF reports.', ['projectreport.html'])

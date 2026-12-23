@@ -737,41 +737,6 @@ body.theme-high-contrast .mcc-spec-details {
 .equipment-detail-status { font-weight:700; padding:.15rem .5rem; border-radius:4px; font-size:.82rem; }
 .equipment-detail-status--ok { background:rgba(16,185,129,.12); color:var(--success-text); }
 .equipment-detail-status--violation { background:rgba(220,38,38,.1); color:var(--error-text); }
-
-.cp-geometry-illustration {
-  margin: .5rem 0 1rem;
-  padding: .75rem;
-  border: 1px solid var(--border-color, #7d8790);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--panel-bg, #f8fafc) 92%, transparent);
-}
-.cp-geometry-illustration svg {
-  width: 100%;
-  height: auto;
-  color: var(--text-color, #1f2b3a);
-}
-.cp-geometry-pipe {
-  fill: color-mix(in srgb, var(--accent-color, #2a6fd6) 38%, #ffffff);
-  stroke: color-mix(in srgb, var(--accent-color, #2a6fd6) 80%, #1f2b3a);
-  stroke-width: 2;
-}
-.cp-geometry-dimension {
-  stroke: currentColor;
-  stroke-width: 2;
-}
-.cp-geometry-guide {
-  stroke: currentColor;
-  stroke-width: 1.2;
-  opacity: .75;
-}
-.cp-geometry-label {
-  font-size: 16px;
-  font-weight: 600;
-}
-.cp-geometry-note {
-  font-size: 14px;
-}
-
 .cp-layout-panel {
   display: flex;
   flex-direction: column;
@@ -1077,7 +1042,7 @@ body.dark-mode.cathodicprotection-page .cp-eyebrow { color: #bfdbfe; }
   .cp-form-section > legend,
   .cp-form-advanced fieldset > legend,
   .cp-form-section > .field-hint,
-  .cp-form-section > .cp-geometry-illustration {
+  .cp-form-section > .cp-sketch {
     grid-column: 1 / -1;
   }
   .cp-form-section--anode {

@@ -2827,6 +2827,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
+- `settings.siteData` (setting): Soil resistivity corrected in the strip above the form. Consumers: `groundgrid.html`, `cathodicprotection.html`.
 - `studyResults.cathodicProtection` (study-result): Saved CP sizing, commissioning plan, compliance history, layout, and report export payload. Consumers: `projectreport.html`.
 - `settings.studyApprovals` (setting): Engineer approval records written by the shared study approval panel. Consumers: `projectreport.html`.
 - `export-only` (export): Cathodic protection JSON/PDF reports. Consumers: `projectreport.html`.

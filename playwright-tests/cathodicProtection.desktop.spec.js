@@ -227,6 +227,9 @@ test.describe('Cathodic protection desktop buildout', () => {
   test('keeps unit changes calculation-safe and guides users through concise validation', async ({ page }) => {
     const errors = await openCathodicProtectionPage(page);
     const calculateButton = page.locator('#cp-form button[type="submit"]');
+    // The page opens with the pipe's dimensions. This test is about the typed area.
+    await expect(page.locator('#pipe-length')).toBeVisible();
+    await page.selectOption('#surface-area-mode', 'manual');
 
     const hiddenRows = page.locator([
       '#manual-density-row',
@@ -295,10 +298,9 @@ test.describe('Cathodic protection desktop buildout', () => {
 
     await page.fill('#soil-ph', '15');
     await calculateButton.click();
-    await expect(page.locator('#cp-errors')).toBeVisible();
     await expect(page.locator('#soil-ph')).toBeFocused();
     await expect(page.locator('#soil-ph')).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.locator('#soil-ph')).toHaveAttribute('aria-describedby', /cp-errors/);
+    await expect(page.locator('#cp-errors')).toBeHidden();
 
     await page.fill('#soil-ph', '7');
     await expect(page.locator('#soil-ph')).not.toHaveAttribute('aria-invalid', 'true');
@@ -315,7 +317,7 @@ test.describe('Cathodic protection desktop buildout', () => {
       button.click();
     });
     await expect(page.locator('#cp-result-kpis .cp-result-kpi')).toHaveCount(3);
-    await expect(page.locator('.cp-modeled-coverage .result-badge')).toContainText(/Review required|Within modeled thresholds/);
+    await expect(page.locator('.cp-modeled-coverage .result-badge')).toContainText(/Review required|Within modeled thresholds|Potential not evaluated/);
     await expect(page.locator('.cp-design-history__entry')).toHaveCount(1);
     const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download report data (JSON)' }).click();
@@ -351,6 +353,8 @@ test.describe('Cathodic protection desktop buildout', () => {
   test('switches to an ICCP source workflow and reveals only relevant interference fields', async ({ page }) => {
     const errors = await openCathodicProtectionPage(page);
     const calculateButton = page.locator('#cp-form button[type="submit"]');
+    // Without a potential its chart is not drawn.
+    await page.fill('#modeled-reference-potential', '-900');
 
     await page.selectOption('#anode-system-type', 'iccp');
     await expect(page.locator('.cp-system-dependent--galvanic').first()).toBeHidden();
