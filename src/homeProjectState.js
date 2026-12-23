@@ -1,15 +1,14 @@
 /** Home, with a project open: where it stands step by step, and its headline numbers. Loaded after the page has drawn. */
 import { getOneLine, getStudies, getStudyAssessments } from '../dataStore.mjs';
 import { onProjectChange } from '../projectStorage.js';
-import { buildWorkflowCoreDiagnostics } from '../analysis/projectWorkflowCore.mjs';
 import { buildWorkflowFlow } from '../analysis/workflowFlow.mjs';
 import { symbolsOf } from '../analysis/answeredCases.mjs';
 import { projectHeadlines } from '../analysis/projectHeadlines.mjs';
 import { workflowFlowHtml } from './components/workflowFlow.mjs';
 import { escapeText, statusBadgeHtml } from './components/resultViz.mjs';
 import { countDashboardStudies, listDashboardStudies } from './dashboardStudies.mjs';
+import { readHomeDiagnostics } from './homeDiagnostics.js';
 import { readProjectValues } from './projectValues.js';
-import { readWorkflowProject } from './workflowProject.js';
 
 const STATUS_WORDS = { pass: 'Within the limit', warn: 'Needs a look', fail: 'Over the limit', info: 'For information', na: 'Not checked' };
 
@@ -24,7 +23,7 @@ function render() {
   const flow = document.getElementById('home-flow');
   const headlines = document.getElementById('home-headlines');
   if (!flow || !headlines) return;
-  const diagnostics = buildWorkflowCoreDiagnostics(readWorkflowProject());
+  const diagnostics = readHomeDiagnostics();
   flow.innerHTML = workflowFlowHtml(buildWorkflowFlow(diagnostics, { studyRuns: countDashboardStudies(listDashboardStudies()) }));
   headlines.innerHTML = projectHeadlines({
     studies: getStudies(), assessments: getStudyAssessments(), trayFill: diagnostics.trayFill, plant: readProjectValues().plant(),

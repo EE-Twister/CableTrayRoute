@@ -60,7 +60,9 @@ import {
   PROJECT_SCHEMA_VERSION,
   listSavedProjects,
   initializeProjectStorage,
+  getProjectName,
   getProjectState,
+  getProjectUnits,
   getProjectNameFromOtherTab,
   getProjectSchemaLoadError,
   setProjectKey,
@@ -619,7 +621,7 @@ function displayProjectName(rawName){
 }
 
 if(typeof window!=='undefined'){
-  window.currentProjectId=recoverActiveProjectName({hashName:projectNameFromHash(),currentProjectId:window.currentProjectId,readStoredProjectName:()=>getProjectState()?.name,onReadError:err=>console.warn('Failed to recover active project name',err)})||'default';
+  window.currentProjectId=recoverActiveProjectName({hashName:projectNameFromHash(),currentProjectId:window.currentProjectId,readStoredProjectName:()=>getProjectName(),onReadError:err=>console.warn('Failed to recover active project name',err)})||'default';
 }
 
 function getDirtyTracker(){
@@ -912,7 +914,7 @@ async function loadProjectFromHash(){
       const name=projectNameFromHash();
       if(!name||openProject(name)) return;
       // Not saved here: the address names the project that is open instead.
-      const heldName=getProjectState()?.name;
+      const heldName=getProjectName();
       if(getProjectNameFromOtherTab()) return;
       if(heldName&&heldName!==name) setProjectInAddress(heldName);
       // Work typed with no project open is not taken for the project of an old address.
@@ -1087,7 +1089,7 @@ function renderHomepageCommandCenter(){
   if(typeof document==='undefined'||!document.body?.classList?.contains('home-page')) return;
   const summary=collectHomepageSummary();
   let projectName='Untitled';
-  try{projectName=displayProjectName(getProjectState().name);}
+  try{projectName=displayProjectName(getProjectName());}
   catch{}
 
   setHomeText('home-project-card-title',projectName==='Untitled'?'Untitled Project':projectName);
@@ -1283,7 +1285,7 @@ function initSettings(){
     nameInput.type='text';
     nameInput.id='project-name-input';
     let initialProjectName='';
-    try{initialProjectName=getProjectState().name||'';}catch(e){ console.warn('Could not read initial project name:', e); }
+    try{initialProjectName=getProjectName()||'';}catch(e){ console.warn('Could not read initial project name:', e); }
     nameInput.value=initialProjectName;
     nameInput.dataset.originalName=(initialProjectName||'').trim();
     nameLabel.appendChild(nameInput);
@@ -1296,7 +1298,7 @@ function initSettings(){
       }
     }
     nameInput.addEventListener('focus',()=>{
-      try{nameInput.dataset.originalName=(getProjectState().name||'').trim();}
+      try{nameInput.dataset.originalName=(getProjectName()||'').trim();}
       catch{nameInput.dataset.originalName=nameInput.value.trim();}
     });
     const commitProjectNameChange=async()=>{
@@ -1440,7 +1442,7 @@ function initSettings(){
   }
   const unitSelect=document.getElementById('unit-select');
   if(unitSelect){
-    try{ unitSelect.value=getProjectState().settings?.units||'imperial'; }catch(e){ console.warn('Could not read unit setting:', e); }
+    try{ unitSelect.value=getProjectUnits()||'imperial'; }catch(e){ console.warn('Could not read unit setting:', e); }
     unitSelect.addEventListener('change',e=>{
       try{
         const proj=getProjectState();

@@ -119,6 +119,7 @@ import {
   getProjectStorageDiagnostics,
   claimWorkingCopy,
   getOutOfDateTabMessage,
+  getProjectName,
   getProjectNameFromOtherTab,
   getStoredScenarioNames,
   refuseOutOfDateWrite,
@@ -452,7 +453,7 @@ export function hasNamedProjectContext() {
   if (countsAsProject()) return true;
   let storedProjectName = '';
   try {
-    storedProjectName = getProjectState()?.name || '';
+    storedProjectName = getProjectName() || '';
   } catch (e) {
     console.warn('Failed to read active project context', e);
   }
@@ -1263,7 +1264,7 @@ export const getStudies = () => {
 export function getStudyProjectIdentity(meta = getProjectMeta()) {
   return {
     projectId: globalThis.window?.currentProjectId || meta?.id || meta?.projectId || null,
-    projectName: meta?.name || meta?.projectName || getProjectState()?.name || null,
+    projectName: meta?.name || meta?.projectName || getProjectName() || null,
   };
 }
 
@@ -1566,7 +1567,7 @@ export const saveStudyResult = (studyKey, result, context) => {
   if (typeof window !== 'undefined'
       && !getStudyProjectIdentity().projectId
       && !getStudyProjectIdentity().projectName
-      && !getProjectState()?.name) {
+      && !getProjectName()) {
     throw new Error(`Study ${studyKey} cannot be stored without an active named project.`);
   }
   const ownsEventBatch = !deferredEvents;
@@ -1663,6 +1664,8 @@ function getCurrentAssessmentContext(studyKey, options, studies, provenance) {
 }
 
 function buildStudyAssessment(studyKey, options, studies, provenance, chain = new Set([studyKey])) {
+  // Without a record of the run, as for the many studies nobody ran, there is nothing to compare the project with.
+  if (!provenance?.[studyKey]) return assessStudyRun(studyKey, studies?.[studyKey], null, null);
   const currentContext = options.currentContext || getCurrentAssessmentContext(studyKey, options, studies, provenance);
   const dependencies = assessUsedStudies(studyKey, provenance?.[studyKey], chain, (dependency, nextChain) => {
     const dependencyOptions = { ...options };
@@ -2021,7 +2024,7 @@ function recordProjectSaveBaseline(projectName, scenario) {
 export function getProjectSaveState(projectId, scenario = getCurrentScenarioNameState()) {
   let storedName = '';
   try {
-    storedName = getProjectState()?.name || '';
+    storedName = getProjectName() || '';
   } catch {
     storedName = '';
   }
@@ -2111,7 +2114,7 @@ function saveWorkingCopy(requestedId, scenario) {
  * (src/scratchWorkspace.mjs). `scratch.describe()` is null while a project is open.
  */
 export const scratch = createScratchStore({
-  isOpen: () => !countsAsProject() && resolveActiveProjectName(getProjectState()?.name) === '',
+  isOpen: () => !countsAsProject() && resolveActiveProjectName(getProjectName()) === '',
   snapshot: () => {
     const names = getStoredScenarioNames();
     const current = getCurrentScenarioNameState();
@@ -2136,7 +2139,7 @@ const NO_ROOM_FOR_SCRATCH = 'What you typed with no project open could not be ke
  * @returns {boolean} Whether it was closed; nothing changes when it was not.
  */
 export function closeProject() {
-  const projectName = resolveActiveProjectName(getProjectState()?.name);
+  const projectName = resolveActiveProjectName(getProjectName());
   // In a tab that is out of date the working copy is the other tab's to close.
   if (!projectName || getProjectNameFromOtherTab() !== null) return false;
   const transaction = captureProjectTransactionSnapshot();
@@ -2214,7 +2217,7 @@ export function saveQuickCalculation() {
 export function saveScratchAsProject(projectId, unsaved = { studies: {}, provenance: {} }) {
   const projectName = resolveActiveProjectName(projectId);
   lastProjectImportError = '';
-  if (!projectName || refuseOutOfDateWrite() || resolveActiveProjectName(getProjectState()?.name)) return false;
+  if (!projectName || refuseOutOfDateWrite() || resolveActiveProjectName(getProjectName())) return false;
   if (listSavedProjects().some(name => name.toLowerCase() === projectName.toLowerCase())) {
     lastProjectImportError = `A project named "${projectName}" already exists.`;
     return false;
@@ -2340,7 +2343,7 @@ export function deleteLocalProject(projectId) {
   const otherTabProject = getProjectNameFromOtherTab();
   // The working copy is the other tab's to close.
   if (otherTabProject !== null && resolveActiveProjectName(otherTabProject) === projectName) return false;
-  const isOpen = otherTabProject === null && resolveActiveProjectName(getProjectState()?.name) === projectName;
+  const isOpen = otherTabProject === null && resolveActiveProjectName(getProjectName()) === projectName;
   if (isOpen) {
     const previousProjectId = typeof window !== 'undefined' ? window.currentProjectId : undefined;
     const transaction = captureProjectTransactionSnapshot();
@@ -2397,7 +2400,7 @@ function loadSavedProject(projectId, scenario) {
     const release = claimWorkingCopy();
     const payload = rawPayload;
     const migrated = wasSavedProjectMigrated(projectId);
-    const previousName = getProjectState()?.name || '';
+    const previousName = getProjectName() || '';
     const openedName = resolveActiveProjectName(projectId);
     const sameProject = resolveActiveProjectName(previousName) === openedName;
     if (openedName) projectsNotOpened.delete(openedName);
@@ -2545,7 +2548,7 @@ function projectHeldInsteadOf(projectId) {
   // A page opened with no project saves under no name; its work may have been saved as a project since.
   if ((pageProject && !projectsNotOpened.has(pageProject)) || getProjectNameFromOtherTab() !== null) return projectId;
   // With no project held, the page's was closed or deleted: saving would store what is open now over it.
-  return resolveActiveProjectName(getProjectState()?.name) || (pageProject ? '' : projectId);
+  return resolveActiveProjectName(getProjectName()) || (pageProject ? '' : projectId);
 }
 
 function stayOnOpenProject(requestedName, heldName, reason) {
@@ -2592,7 +2595,7 @@ export function openProject(projectId) {
   if (!projectName) return false;
   let workingCopyName = '';
   try {
-    workingCopyName = resolveActiveProjectName(getProjectState()?.name);
+    workingCopyName = resolveActiveProjectName(getProjectName());
   } catch {
     workingCopyName = '';
   }
