@@ -188,7 +188,7 @@ function generatePreview() {
   document.getElementById('submittal-preview').innerHTML = html;
 }
 
-const answeredCases = () => buildAnsweredCaseRows(getStudiesForReport(), { components: symbolsOf(getOneLine()) });
+const answeredCases = () => buildAnsweredCaseRows(getStudiesForReport(), { components: symbolsOf(getOneLine()), loads: getLoads() });
 
 /** Routed length of a cable in feet, from the last routing run, or null. */
 function routedLengths() {

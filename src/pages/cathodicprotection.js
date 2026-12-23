@@ -52,7 +52,7 @@ import { describeStudyAnswer } from '../../analysis/studyAnswers.mjs';
 import '../../analysis/answers/equipment.mjs';
 import { renderAnswer } from '../components/answerStrip.mjs';
 import { mountChart } from '../components/chartKit.mjs';
-import { clearFieldMessages, explainInputError, showFieldMessage } from '../components/fieldMessage.js';
+import { clearFieldMessages, explainInputError, showFieldMessage, showFieldMessages } from '../components/fieldMessage.js';
 import { createInputSketch } from '../components/inputSketch.mjs';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
 import { siteFieldsFor } from '../siteFieldMap.mjs';
@@ -1594,7 +1594,10 @@ bootstrapPage({
       if (resultsAreStale) completionMessage = 'Calculation complete, but the inputs changed while it ran. Calculate again for the new inputs.';
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Invalid cathodic protection inputs.';
-      showInputValidationError(message, fieldForValidationMessage(message));
+      const pipeFields = ['pipe-od', 'pipe-length'].map(id => document.getElementById(id)).filter(field => !(Number(field.value) > 0));
+      // The area field is hidden while the pipe gives the area, so the message goes to the dimension that is missing.
+      if (/surfaceAreaM2/.test(message) && !pipeOdRow.hidden && pipeFields.length) showFieldMessages(pipeFields.map(field => [field, `Enter the ${field.id === 'pipe-od' ? 'outside diameter' : 'length'} of the pipe, above 0.`]));
+      else showInputValidationError(message, fieldForValidationMessage(message));
       completionMessage = 'Calculation failed. Review the highlighted input and try again.';
     } finally {
       setCalculationBusy(false, completionMessage);
@@ -1655,7 +1658,8 @@ function readFormInputs() {
   const assetType = getValue('asset-type');
   const surfaceAreaMode = getValue('surface-area-mode');
   const calculatedAreaM2 = calculatePipeSurfaceAreaFromInputs(getNumber('pipe-od'), getNumber('pipe-length'));
-  const useCalculatedArea = assetType === 'pipe' && surfaceAreaMode === 'pipe-dimensions' && Number.isFinite(calculatedAreaM2);
+  // The typed area is hidden then, so a missing dimension must not fall back on it.
+  const useCalculatedArea = assetType === 'pipe' && surfaceAreaMode === 'pipe-dimensions';
   const surfaceAreaInput = useCalculatedArea
     ? calculatedAreaM2 * SQM_TO_SQFT
     : getNumber('surface-area');

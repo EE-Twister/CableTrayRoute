@@ -172,9 +172,10 @@ export function describeStructuralCombinations(result) {
     }
     const worst = [...limited].sort((a, b) => b.utilization - a.utilization)[0];
     const over = limited.filter((/** @type {any} */ row) => row.utilization > 1);
+    const open = [Number(result.inputs.verticalCapacity_lbs_ft) > 0 ? '' : 'down', Number(result.inputs.lateralCapacity_lbs_ft) > 0 ? '' : 'sideways'].filter(Boolean);
     return {
-      status: over.length ? 'fail' : 'pass',
-      headline: over.length ? `${count(over.length, 'tray loads', 'trays load')} the supports beyond their capacity.` : `The supports hold every tray that was checked. The worst is at ${n(worst.utilization * 100)}%.`,
+      status: over.length ? 'fail' : open.length ? 'warn' : 'pass', ...(open.length && !over.length ? { label: 'Partly checked' } : {}),
+      headline: over.length ? `${count(over.length, 'tray loads', 'trays load')} the supports beyond their capacity.` : `The supports hold every tray that was checked${open.length ? ` ${open[0] === 'down' ? 'sideways' : 'down'}` : ''}. The worst is at ${n(worst.utilization * 100)}%.${open.length ? ` The capacity ${open[0]} was not entered.` : ''}`,
       measures: worstFirst(limited, row => row.utilization).map((/** @type {any} */ row) => ({ label: `Load on ${row.tray_id}`, value: Number.isFinite(row.utilization) ? row.utilization * 100 : null, unit: '%', digits: 1, max: 100, limitName: 'capacity' })),
       worst: { item: worst.tray_id, text: `${n(worst.utilization * 100)}% ${worst.utilizationSide}, in ${worst.utilizationCombination}.` }, coverage, meaning: editions, next: [{ label: 'Shorten the spans', href: 'supportspan.html' }],
     };

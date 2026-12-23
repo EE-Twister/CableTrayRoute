@@ -15,7 +15,7 @@ import {
   renderProjectInputPanel,
   renderStudyStaleBanner,
 } from '../components/projectInputBinding.js';
-import { clearFieldMessages, showInputError } from '../components/fieldMessage.js';
+import { clearFieldMessages, showFieldMessages, showInputError } from '../components/fieldMessage.js';
 import { mountChart } from '../components/chartKit.mjs';
 import { mountLoadPicker } from '../components/projectLoadPicker.js';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
@@ -208,9 +208,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Collect load rows
     const loads = [];
+    const open = [];
     loadTableBody.querySelectorAll('tr').forEach(row => {
       const label = row.querySelector('.load-label').value.trim();
-      const kw = parseFloat(row.querySelector('.load-kw').value) || 0;
+      const typed = parseFloat(row.querySelector('.load-kw').value);
+      // A named load without its kW must not drop out of the size unseen.
+      if ((label && !Number.isFinite(typed)) || typed < 0) open.push([row.querySelector('.load-kw'), 'Enter the kW of this load, or remove the row.']);
+      const kw = typed || 0;
       const df = parseFloat(row.querySelector('.load-df').value);
       const demandFactor = Number.isFinite(df) ? df : 1.0;
       if (kw > 0) {
@@ -218,6 +222,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
 
+    if (showFieldMessages(open)) return null;
     if (loads.length === 0) {
       showInputError('At least one load with kW > 0 must be entered.');
       return null;

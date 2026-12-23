@@ -327,7 +327,7 @@ function loadProjectData() {
     studyProvenance: getStudyProvenance(),
     studyAssessments: getStudyAssessments(),
     studiesWithCases,
-    studyCaseRows: buildAnsweredCaseRows(studiesWithCases, { components: symbolsOf(getOneLine()) }),
+    studyCaseRows: buildAnsweredCaseRows(studiesWithCases, { components: symbolsOf(getOneLine()), loads: getLoads() }),
     approvals: getStudyApprovals(),
     designBasis: getDesignBasis(),
     designGateApprovals: getDesignGateApprovals(),

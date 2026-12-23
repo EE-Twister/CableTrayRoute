@@ -1427,7 +1427,7 @@ function updateAmpacityReport(scroll=false){
  const terms=new Map(cables.map(c=>[c.tag,ampacityDetails(c,params,countMap[c.conduit_id],total)]));
  const checked=showDuctbankResult(cables.map(c=>{
   const d=terms.get(c.tag);
-  return {tag:c.tag,conduit:c.conduit_id,load:parseFloat(c.est_load)||0,screening:known(reportNumber(d.ampacity,0)),finite:known(window.finiteAmpacity?.[c.tag]),
+  return {tag:c.tag,conduit:c.conduit_id,load:known(c.est_load),screening:known(reportNumber(d.ampacity,0)),finite:known(window.finiteAmpacity?.[c.tag]),
    tempC:known(window.cableThermalTemps?.[c.tag]),ratingC:d.rating,problem:d.problem?(typeof d.problem==='string'?d.problem:'It has no conductor data.'):''};
  }),terms,reportNumber,unratedCablesMessage(cables));
  if(window.cableOverLimit) checked.forEach((cable,tag)=>{window.cableOverLimit[tag]=cable.over;});

@@ -26,6 +26,21 @@ function largest(rows, sizeOf) {
 const withPhase = (name, row) => (['A', 'B', 'C'].includes(row?.phase) ? `${name} phase ${row.phase}` : name);
 const busName = bus => String(bus?.displayLabel || bus?.label || bus?.name || bus?.ref || bus?.id || 'a bus');
 
+/**
+ * The cables and transformers of a solved network without a rating, as a value that wasn't checked: nobody held their
+ * load against anything, so a result that leaves them out is no full pass. Empty when each one has a rating.
+ * @param {any} result a load flow @returns {import('../answerModel.mjs').MeasureInput[]}
+ */
+export function unratedMeasure(result) {
+  const labels = new Map((result?.summary?.branchConnections || []).filter(branch => /cable|busway|transformer/i.test(`${branch.componentType} ${branch.componentSubtype}`)).map(branch => [branch.componentId, branch.componentLabel || branch.componentName]));
+  const names = [...new Set((Array.isArray(result?.lines) ? result.lines : []).filter(line => labels.has(line.componentId ?? line.id) && numberOrNull(line.loadingPct ?? line.loading_pct) === null)
+    .map(line => String(line.componentLabel || labels.get(line.componentId ?? line.id) || line.id)))];
+  return !names.length ? [] : [{
+    label: `Load on ${countOf(names.length, 'cables or transformers', 'cable or transformer')} without a rating`, value: null,
+    note: `No ampacity or kVA rating on the One-Line: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ` and ${names.length - 4} more` : ''}.`,
+  }];
+}
+
 /** @param {any} result a saved loadFlow result @param {AnswerContext} [context] `coverage` from the shared coverage reader takes the place of the one worked out here @returns {AnswerInput | null} */
 export function describeLoadFlow(result, context = {}) {
   /** @type {any[]} */
@@ -42,6 +57,7 @@ export function describeLoadFlow(result, context = {}) {
   const loadedName = loaded ? withPhase(String(loaded.componentLabel || labels.get(loaded.componentId ?? loaded.id) || loaded.id), loaded) : '';
   const out = new Set(solved.filter(bus => bus.Vm < VOLTAGE.min || bus.Vm > VOLTAGE.max).map(bus => String(bus.id))).size;
   const loading = loaded ? numberOrNull(loaded.loadingPct ?? loaded.loading_pct) : null;
+  const unrated = unratedMeasure(result);
   const served = numberOrNull(result.summary?.totalLoadKW);
   const lost = numberOrNull(result.summary?.unservedLoadKW) ?? (unsolved.reduce((sum, bus) => sum + (numberOrNull(bus.unservedKW) ?? 0), 0) || null);
   const volts = worst && numberOrNull(worst.voltageV);
@@ -53,6 +69,7 @@ export function describeLoadFlow(result, context = {}) {
     measures: [
       { label: 'Voltage furthest from normal', value: worst ? worst.Vm : null, unit: 'pu', digits: 3, ...VOLTAGE, item: worst ? withPhase(busName(worst), worst) : '' },
       ...(loading !== null ? [{ label: 'Highest load on a cable or transformer', value: loading, unit: '%', digits: 0, max: 100, item: loadedName, limitName: 'rating' }] : []),
+      ...unrated,
     ],
     worst: overload ? { item: loadedName, text: `${tidyNumber(loading, 0)}% of its rating` } : worst ? { item: withPhase(busName(worst), worst), text: `${worst.Vm.toFixed(3)} pu` } : null,
     coverage: context.coverage || {

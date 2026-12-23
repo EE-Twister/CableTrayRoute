@@ -8,7 +8,8 @@ import { CASE_SETS } from './studyCases.mjs';
 import { answeredStudyKeys, describeStudyAnswer } from '../analysis/answers/all.mjs';
 import { answerInWords, symbolsOf } from '../analysis/answeredCases.mjs';
 import { hasStudyResult } from '../analysis/studyCaseView.mjs';
-import { getOneLine } from '../dataStore.mjs';
+import { answerWithLoad } from '../analysis/studyCoverage.mjs';
+import { getLoads, getOneLine } from '../dataStore.mjs';
 
 /** @typedef {import('../analysis/studyCaseView.mjs').CaseState} CaseState */
 /** @typedef {{href: string, label: string, state: CaseState, cases: {name: string, active: boolean, state: CaseState}[], summary: string, answers: StudyAnswerLine[]}} DashboardStudy */
@@ -39,7 +40,7 @@ function activeAnswers(studyKeys) {
   return studyKeys.filter(studyKey => registered.has(studyKey)).flatMap(studyKey => {
     const entry = getAssessedStudyCases(studyKey).find(item => item.active);
     if (!entry || !hasStudyResult(entry.result)) return [];
-    const answer = describeStudyAnswer(studyKey, entry.result, { assessment: entry.assessment, components });
+    const answer = answerWithLoad(studyKey, describeStudyAnswer(studyKey, entry.result, { assessment: entry.assessment, components }), entry.result, { loads: getLoads(), components });
     return answer ? [{ studyKey, status: answer.status, label: answer.label, text: `${answer.outdated ? 'The last run said: ' : ''}${answerInWords(answer)}`, outdated: Boolean(answer.outdated) }] : [];
   });
 }
