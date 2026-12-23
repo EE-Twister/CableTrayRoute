@@ -234,7 +234,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (!evaluated) {
       setReadiness('warn', 'Nothing to save yet', 'No cable has everything this study needs. The list below says what each one lacks.', study.loadFlowUse);
     } else if (study.runMetadata?.valid === true) {
-      setReadiness('ok', 'Complete', 'Every cable and every path was checked. Scenario Comparison and the Project Report can use the result.', study.loadFlowUse);
+      setReadiness('info', 'Complete', 'Every cable and every path was checked. Scenario Comparison and the Project Report can use the result.', study.loadFlowUse);
     } else {
       setReadiness('info', `Partial result: ${evaluated} of ${total} cables`, 'You can export it. The Project Report holds it back until every cable and path is checked.', `${(study.warnings || []).join(' ')} ${study.loadFlowUse || ''}`.trim());
     }
