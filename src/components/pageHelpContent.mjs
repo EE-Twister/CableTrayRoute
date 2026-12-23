@@ -298,9 +298,9 @@ export const PAGE_HELP = Object.freeze({
     means: 'Low voltage shows at the peak and high voltage at the lightest load, often with solar. All loads move together, so one unusual feeder is not seen.'
   },
   'optimalpowerflow.html': {
-    enter: 'Smallest and largest output and the three cost coefficients of each generator, then the demand and the losses.',
-    get: 'The output of each unit at the lowest total fuel cost, and the cost of one more MW.',
-    means: 'A unit at its maximum has no reserve left. Only cost and limits are considered, not line ratings, voltage or start-up.'
+    enter: 'The smallest and largest output of each generator and what its fuel costs, then the demand and the losses. In a project the outputs and the load come from the One-Line.',
+    get: 'The output of each generator at the lowest total fuel cost, the demand against what they can give, and the cost of one more MW.',
+    means: 'A generator at its maximum has no reserve left. Only cost and output limits are looked at, not cables, voltage or start-up.'
   },
   'probabilisticloadflow.html': {
     enter: 'The network from the One-Line, or a small one typed here, how much load and generation vary, and the number of runs.',

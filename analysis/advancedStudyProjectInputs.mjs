@@ -96,20 +96,29 @@ function isGenerator(component = {}) {
   return type.includes('generator') || type.includes('genset');
 }
 
+/** The first number that was entered. Number(null) and Number('') are 0, which nobody entered. */
+const entered = (...values) => finite(...values.filter(value => value !== null && value !== undefined && value !== ''));
+
+/** The most a generator can give, in MW: its own maximum, or else its rating. @param {any} props */
+function largestOutputMW(props) {
+  const thousandth = value => (entered(value) === null ? null : Number(value) / 1000);
+  const factor = entered(props.pf, props.power_factor, props.powerFactor) ?? 1;
+  const pf = factor > 1 ? factor / 100 : factor;
+  const mva = entered(props.rated_mva, thousandth(props.rated_kva), thousandth(props.kva));
+  return entered(props.max_mw, props.pmax_mw, thousandth(props.max_kw), thousandth(props.kw), props.rated_mw, props.mw, thousandth(props.rated_kw), mva === null ? null : mva * pf);
+}
+
 export function buildOpfProjectInputs(oneLine = {}) {
   const components = flattenOneLineComponents(oneLine);
   const generators = components.filter(isGenerator);
   const missingCostCurves = [];
   const units = generators.map((component, index) => {
     const props = componentProps(component);
-    const pmax = finite(props.max_mw, props.pmax_mw, props.max_kw != null ? Number(props.max_kw) / 1000 : null,
-      props.kw != null ? Number(props.kw) / 1000 : null,
-      props.rated_mw,
-      props.rated_mva != null ? Number(props.rated_mva) * finite(props.pf, 1) : null);
-    const pmin = finite(props.min_mw, props.pmin_mw, props.min_kw != null ? Number(props.min_kw) / 1000 : null, 0) || 0;
-    const a = finite(props.cost_a, props.costA, props.fixed_cost_per_h);
-    const b = finite(props.cost_b, props.costB, props.linear_cost_per_mwh);
-    const c = finite(props.cost_c, props.costC, props.quadratic_cost_per_mwh2);
+    const pmax = largestOutputMW(props);
+    const pmin = entered(props.min_mw, props.pmin_mw, entered(props.min_kw) === null ? null : Number(props.min_kw) / 1000) ?? 0;
+    const a = entered(props.cost_a, props.costA, props.fixed_cost_per_h);
+    const b = entered(props.cost_b, props.costB, props.linear_cost_per_mwh);
+    const c = entered(props.cost_c, props.costC, props.quadratic_cost_per_mwh2);
     if (!Number.isFinite(b) || !Number.isFinite(c)) {
       missingCostCurves.push(componentName(component, index));
     }
@@ -129,12 +138,12 @@ export function buildOpfProjectInputs(oneLine = {}) {
   const missingCapacity = units.filter(unit => !Number.isFinite(unit.pmax) || unit.pmax <= 0).map(unit => unit.name);
   const warnings = [];
   if (missingCostCurves.length) {
-    warnings.push(`Cost coefficients are missing for: ${missingCostCurves.join(', ')}. Enter b and c before running.`);
+    warnings.push(`The One-Line has no fuel cost for ${missingCostCurves.join(', ')}. Enter it in the table, or work it out from the fuel price.`);
   }
   if (missingCapacity.length) {
-    warnings.push(`Maximum output is missing for: ${missingCapacity.join(', ')}.`);
+    warnings.push(`${missingCapacity.join(', ')} ${missingCapacity.length === 1 ? 'has' : 'have'} no rating on the One-Line.`);
   }
-  if (!(demandMW > 0)) warnings.push('No positive project load was found on the One-Line.');
+  if (!(demandMW > 0)) warnings.push('There is no load on the One-Line.');
 
   return {
     units,

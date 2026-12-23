@@ -120,3 +120,10 @@
 .pa-fault { fill: var(--chart-fail); }
 .ts-picture h2 { margin-top: 0; font-size: 1.1rem; }
 @media (min-width: 901px) { .ts-picture { position: sticky; top: 4.5rem; } }
+
+/* ---- generator dispatch ---- */
+.fleet-track { fill: var(--status-na-bg); }
+.fleet-range { fill: color-mix(in srgb, var(--color-text-muted) 28%, var(--color-surface-strong)); stroke: var(--color-text-muted); stroke-width: 1px; }
+.fleet-output { fill: var(--ck, var(--chart-1)); stroke: var(--color-surface-strong); stroke-width: 1px; }
+.fleet-demand { stroke: var(--color-text); stroke-width: 2.5px; }
+.fleet-demand--out { stroke: var(--chart-fail); stroke-width: 4px; stroke-dasharray: 6 3; }

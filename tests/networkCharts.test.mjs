@@ -17,6 +17,7 @@ import { equalAreaCriterion, initialRotorAngle, simulateSwingEquation } from '..
 import { runReliability } from '../analysis/reliability.js';
 import { transferLimits } from '../analysis/transferLimits.mjs';
 import { drawPowerAngle, drawTransferPath, swingAngles } from '../src/network-studies/powerAngle.mjs';
+import { drawFleet } from '../src/network-studies/dispatchView.mjs';
 import { causeBars, chainNetwork, drawChain, hoursText } from '../src/network-studies/reliabilityView.mjs';
 import { angleChart, savedSwing } from '../src/network-studies/swingChart.mjs';
 import { readSketchField, sketchNode } from '../src/components/inputSketch.mjs';
@@ -162,4 +163,12 @@ it('draws a typed supply and works it out as series and parallel', () => {
   assert.deepEqual([hoursText(0.000123), hoursText(8.7512), hoursText(1234.5)], ['0.00012 h a year', '8.75 h a year', '1,235 h a year']);
   const many = [item('A very long name for the incoming utility supply', '', ''), ...Array.from({ length: 4 }, (_, index) => item(`Transformer with a long name ${index}`, 1, 99999, index > 0))];
   for (const chain of [rows, [item('', '', '')], many]) for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(drawChain(chain, load, { width })), [], `${chain.length} items at ${width} px`);
+});
+
+it('draws the demand against the generators, also when they can\'t meet it', () => {
+  const units = [{ name: 'Gas engine 1', pmin: 0.5, pmax: 2, output: 1.8 }, { name: 'Diesel 2', pmin: 0, pmax: 1.5, output: 0.7 }];
+  const plain = units.map(({ output, ...unit }) => unit);
+  const long = Array.from({ length: 5 }, (_, index) => ({ name: `Combined heat and power unit number ${index}`, pmin: 1234.567, pmax: 98765.432, output: 5000 }));
+  const fleets = [{ units, required: 2.5 }, { units: plain, required: 9 }, { units: plain, required: 0.1 }, { units: plain, required: null }, { units: [], required: 5 }, { units: long, required: 25000 }, { units: [{ name: '', pmin: 0, pmax: null }], required: 0 }];
+  for (const fleet of fleets) for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(drawFleet(fleet, { width })), [], `${JSON.stringify(fleet).slice(0, 80)} at ${width} px`);
 });

@@ -386,6 +386,41 @@ const cases = {
     assert.equal(page.byId('reliability-export-btn').disabled, false);
     assert.deepEqual(page.problems, []);
   },
+  async optimalPowerFlow() {
+    const oneLine = { activeSheet: 0, sheets: [{ name: 'Main', components: [
+      { id: 'g1', type: 'generator', label: 'GEN-1', kw: 2000, connections: [{ target: 'bus' }] }, { id: 'g2', type: 'generator', label: 'GEN-2', rated_kva: 1250, pf: 0.8, connections: [{ target: 'bus' }] },
+      { id: 'bus', type: 'bus', label: 'BUS-1', baseKV: 0.48, connections: [{ target: 'm' }] }, { id: 'm', type: 'motor_load', label: 'M-1', load: { kw: 1500, kvar: 500 }, connections: [] },
+    ], connections: [] }] };
+    const page = await openSample({ html: 'optimalpowerflow.html', scripts: ['src/optimalPowerFlow.js'] }, { prepare: store => store.setOneLine(oneLine) });
+    const all = name => page.document.querySelectorAll(`.u-${name}`);
+    const type = (box, value) => { box.value = value; box.dispatchEvent(new Event('input', { bubbles: true })); };
+    // 2,000 kW, and 1,250 kVA at 0.8. The One-Line has no fuel cost, and none is made up.
+    assert.deepEqual([...all('pmax')].map(box => Number(box.value)), [2, 1]);
+    assert.deepEqual([...all('b')].map(box => box.value), ['', '']);
+    assert.match(textOf(all('pmax')[0].closest('td')), /From One-Line/);
+    page.byId('run-btn').click();
+    assert.equal(page.document.querySelectorAll('.field-message').length, 2);
+    type(all('b')[0], '60');
+    page.byId('heat-rate').value = '10000';
+    page.byId('fuel-price').value = '9';
+    page.byId('fuel-cost-btn').click();
+    assert.deepEqual([...all('b')].map(box => box.value), ['60', '90'], '10,000 Btu a kWh at $9 is $90 a MWh, only where it was empty');
+    page.byId('run-btn').click();
+    await page.wait(50);
+    const demand = Number(page.byId('demand-mw').value);
+    assert.match(answer(page), /The 2 generators carry 1\.500 MW for \$90\.00 an hour/);
+    assert.equal(demand, 1.5);
+    assert.match(answer(page), /If GEN-1, the largest, trips, the others can give 1\.000 MW, so 0\.500 MW has to go off/);
+    assert.equal(page.store.getStudies().optimalPowerFlow.inputs.units.length, 2);
+    page.byId('import-project-fleet-btn').click();
+    assert.deepEqual([...all('b')].map(box => box.value), ['60', '90'], 'the costs are still there after another import');
+    type(page.byId('demand-mw'), '5');
+    page.byId('run-btn').click();
+    assert.match(answer(page), /can’t carry the demand\. 2\.000 MW is not served/);
+    assert.match(textOf(page.byId('results')), /This run was not saved/);
+    assert.equal(page.store.getStudies().optimalPowerFlow.feasible, true, 'the last good result is kept');
+    assert.deepEqual(page.problems, []);
+  },
 };
 
 const inOwnProcess = await runCases(import.meta.url, cases);
@@ -407,3 +442,4 @@ it('Voltage Stability opens a result with internal names and the old range', () 
 it('Transient Stability fills in only what the project has and works the limits out from reactances', () => inOwnProcess('transientStability'));
 it('Reliability works on a typed supply with no project, and makes no failure data up', () => inOwnProcess('reliabilityTyped'));
 it('Reliability fills by type, screens without sources, and saves with them', () => inOwnProcess('reliabilityProject'));
+it('Optimal Power Flow takes ratings from the One-Line, keeps typed costs, and says what is not served', () => inOwnProcess('optimalPowerFlow'));

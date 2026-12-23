@@ -215,4 +215,17 @@ const approx = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg} (go
   approx(mixed.dispatch[0].output, 50, 1e-2, 'linear unit supplies the rest');
 })();
 
+// The cheapest unit with a linear cost carries part of its range, and doesn't jump to its maximum.
+(function testCheapestLinearUnitIsMarginal() {
+  const r = runOptimalPowerFlow([{ id: 'A', pmin: 0, pmax: 2, b: 60, c: 0 }, { id: 'B', pmin: 0, pmax: 1, b: 90, c: 0 }], 1.5);
+  approx(r.totalGenMW, 1.5, 1e-9, 'gives what is needed and no more');
+  approx(r.totalCostPerHr, 90, 1e-9, 'cost = 1.5 MW at $60');
+  approx(r.systemLambda, 60, 1e-3, 'the next MWh comes from the same unit');
+  assert.equal(r.dispatch[0].atLimit, null);
+  const alone = runOptimalPowerFlow([{ id: 'A', pmin: 0.5, pmax: 2, b: 60, c: 0 }], 0.8);
+  approx(alone.dispatch[0].output, 0.8, 1e-9, 'one unit gives the demand');
+  const twins = runOptimalPowerFlow([{ id: 'A', pmin: 0, pmax: 2, b: 60, c: 0 }, { id: 'B', pmin: 0, pmax: 2, b: 60, c: 0 }], 3);
+  approx(twins.totalGenMW, 3, 1e-9, 'two units with the same cost share it');
+})();
+
 console.log('optimalPowerFlow.test.mjs — all assertions passed');
