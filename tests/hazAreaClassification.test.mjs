@@ -343,7 +343,7 @@ describe('checkEquipmentCompatibility — protection type vs zone', () => {
   });
 
   it('Ex d, e and o go by their level: db, eb and ob for Zone 1, dc, ec and oc for Zone 2 only', () => {
-    // Marking tables of R. Stahl and Beckhoff (addresses in the module): da Zone 0; db, eb, ob Zone 1; dc, ec, oc Zone 2.
+    // Marking tables of R. Stahl and WEG (addresses in the module): da Zone 0; db, eb, ob Zone 1; dc, ec, oc Zone 2.
     const passIn = (exProtection, area) => checkEquipmentCompatibility({ id: 'e1', label: 'JB', exProtection, certNumber: 'X', ...gas }, area).pass;
     const zone2t = { ...zone2, tRating: 'T4', gasGroup: 'IIB' };
     const zone1t = { ...zone1, tRating: 'T4', gasGroup: 'IIB' };
@@ -781,6 +781,8 @@ describe('missing group or temperature class is incomplete, not a pass', () => {
     assert.strictEqual(row({ ...both, dustZone: undefined }, dual).pass, true);
     // A gas group entered for a dust zone is not a dust group.
     assert.strictEqual(row({ ...both, iecZone: undefined, dustGroup: undefined }, { exGroup: 'IIIA' }).pass, null);
+    // The wrong kind of equipment still fails there, whatever group was entered for the area.
+    assert.strictEqual(row({ ...both, iecZone: undefined, dustGroup: undefined }, { exGroup: 'IIB' }).pass, false);
     const [area] = study(both, sensor(dual)).areas;
     assert.deepEqual([area.designation, area.gasGroup], ['Zone 1 and Zone 21', 'IIB and IIIB']);
   });
