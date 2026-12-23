@@ -4,7 +4,6 @@
  * packing density labelled as not an NEC limit.
  */
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import * as XLSX from 'xlsx';
 import { evaluateTrayFill } from '../analysis/trayFill.mjs';
 import {
@@ -54,6 +53,9 @@ const baseInput = {
     cable({ tag: 'C-1', cableType: 'Control', count: 7, size: '#14 AWG', OD: 0.5, zone: 2 }),
   ],
 };
+
+/** The column Conductor Size of the first sheet. */
+const FIRST_SHEET_SIZE = 3;
 
 function headerIndex(rows) {
   return rows.findIndex(row => row[0] === 'Compartment');
@@ -156,16 +158,20 @@ describe('Tray Fill analysis sheet', () => {
   });
 });
 
-const pageSource = await readFile(new URL('../src/pages/cabletrayfill.js', import.meta.url), 'utf8');
-describe('Tray Fill Export Excel wiring', () => {
-  const start = pageSource.indexOf('function exportCableXlsx(');
-  const body = pageSource.slice(start, pageSource.indexOf('function importCableXlsx(', start));
-  it('builds evaluator cables like Draw Tray and appends the analysis after the import sheets', () => {
-    assert.match(body, /cable_size:selSize\?selSize\.value:''/);
-    assert.match(body, /parallelCount:Math\.max\(1,parseInt\(row\.dataset\.parallelCount\)\|\|1\)/);
-    const cablesAt = body.indexOf("'Cables')");
-    const compartmentsAt = body.indexOf("'Compartments')");
-    const analysisAt = body.indexOf('TRAY_FILL_ANALYSIS_SHEET)');
-    assert.ok(cablesAt > 0 && cablesAt < compartmentsAt && compartmentsAt < analysisAt);
+globalThis.window ??= globalThis;
+const { exportTrayWorkbook } = await import('../src/tray-fill/workbook.mjs');
+describe('Tray Fill Export Excel', () => {
+  it('writes the table, the compartments and the analysis of the same cables, in that order', () => {
+    let written;
+    const library = { ...XLSX, writeFile: (book, name) => { written = { book, name }; } };
+    const { cables, ...tray } = baseInput;
+    const typed = cables.map(({ OD, ...cable }) => ({ ...Object.fromEntries(Object.entries(cable).map(([key, value]) => [key, String(value)])), od: String(OD) }));
+    exportTrayWorkbook(library, { ...tray, cables: [{ ...typed[0], parallelCount: '3' }, ...typed.slice(1)] });
+    assert.equal(written.name, 'CableList.xlsx');
+    assert.deepEqual(written.book.SheetNames, ['Cables', 'Compartments', TRAY_FILL_ANALYSIS_SHEET]);
+    const rowsOf = name => XLSX.utils.sheet_to_json(written.book.Sheets[name], { header: 1, defval: '' });
+    assert.equal(rowsOf('Cables')[1][FIRST_SHEET_SIZE], cables[0].size);
+    const expected = buildTrayFillAnalysisRows({ ...tray, cables: [{ ...cables[0], parallelCount: 3 }, ...cables.slice(1)] });
+    assert.deepEqual(dataRow(rowsOf(TRAY_FILL_ANALYSIS_SHEET), 'Power'), dataRow(expected, 'Power'));
   });
 });
