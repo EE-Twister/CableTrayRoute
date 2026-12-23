@@ -282,6 +282,28 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'hardware: the catalog follows the Units setting'() {
+    const page = await open('trayhardwarebom', { run: () => { globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => JSON.parse(fs.readFileSync(new URL('../data/manufacturer_catalog.json', import.meta.url), 'utf8')) }); } });
+    await page.wait(200);
+    const browser = page.byId('catalog-browser');
+    const { chooseUnits } = await import('../src/units/unitLayer.mjs');
+    const column = name => { const heads = [...browser.querySelectorAll('thead th')]; const at = heads.findIndex(th => text(th).startsWith(name)); return [text(heads[at]), ...[...browser.querySelectorAll('tbody tr')].map(row => text(row.children[at]))]; };
+    const inches = column('Width');
+    assert.equal(inches[0], 'Width (in)');
+    chooseUnits('metric');
+    await page.wait(60);
+    const shown = column('Width');
+    assert.equal(shown[0], 'Width (mm)');
+    const [row] = inches.map((value, index) => (index && Number(value) === 12 ? index : 0)).filter(Boolean);
+    assert.equal(Number(shown[row]), 305, '12 in is 304.8 mm');
+    // The form still hands on inches.
+    const field = browser.querySelector('[name="width_in"]');
+    assert.match(text(field.closest('label')), /^Width \(mm\)/);
+    field.value = '12';
+    assert.equal(field.value, '12');
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'hardware: project trays bring their own weights and covers'() {
     const row = (tray_id, start, end, more = {}) => ({ tray_id, start_x: start[0], start_y: start[1], start_z: 10, end_x: end[0], end_y: end[1], end_z: 10, inside_width: 24, tray_depth: 4, tray_type: 'Ladder', ...more });
     const page = await open('trayhardwarebom', { project: 'Plant', run: store => {
