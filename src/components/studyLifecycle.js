@@ -299,7 +299,8 @@ function refreshStudyLifecycle() {
     : aggregateAssessments(lifecycleState.route);
   // With no project open there is no saved result to call unknown: say only
   // whether the studies run on this page still match its inputs.
-  const shown = lifecycleState.route.mode === 'ephemeral' || hasNamedProjectContext()
+  const quiet = lifecycleState.route.noticeNeedsResult && !aggregate.assessments.some(item => item.assessment?.present);
+  const shown = lifecycleState.route.mode === 'ephemeral' || (hasNamedProjectContext() && !quiet)
     ? aggregate
     : summarizeStudyAssessments(aggregate.assessments
       .filter(({ assessment }) => assessment?.present && assessment.validity.state !== 'unevaluated'));

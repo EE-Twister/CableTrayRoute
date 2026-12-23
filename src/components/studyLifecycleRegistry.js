@@ -29,7 +29,7 @@ const DOM_ADAPTERS = Object.freeze({
   },
   'cablethermalenv.html': { inputScope: 'form', formIds: ['ctenv-form'], runControlIds: ['ctenv-run-btn'], exportControlIds: ['ctenv-export-csv-btn'] },
   'directburial.html': { inputScope: 'form', formIds: ['db-form'], runControlIds: ['db-run-btn'], exportControlIds: ['db-export-btn'] },
-  'tcc.html': { inputScope: 'page', runControlIds: [], exportControlIds: ['export-svg-btn', 'export-png-btn', 'export-review-btn', 'export-cti-btn', 'export-relay-settings-btn'], exportPolicy: 'controller-managed' },
+  'tcc.html': { inputScope: 'page', runControlIds: [], exportControlIds: ['export-svg-btn', 'export-png-btn', 'export-review-btn', 'export-cti-btn', 'export-relay-settings-btn'], exportPolicy: 'controller-managed', noticeNeedsResult: true },
   'harmonics.html': {
     inputScope: 'page',
     runControlIds: ['harmonic-network-rerun', 'run-unbalanced-btn', 'fs-run-btn'],
@@ -122,6 +122,8 @@ export const STUDY_PAGE_LIFECYCLE_REGISTRY = Object.freeze(studyRoutes.map(route
       selectors: Object.freeze([...(scope.selectors || [])]),
       resultKeys: Object.freeze([...(scope.resultKeys || [])]),
     }))),
+    // A page that can be used without ever saving a result says nothing about one until there is one.
+    noticeNeedsResult: adapter.noticeNeedsResult === true,
     exportPolicy: ephemeral ? 'live-inputs-only' : (adapter.exportPolicy || 'assessment-required'),
   });
 }));
