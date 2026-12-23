@@ -30,7 +30,7 @@ const RACEWAYS = ['trays', 'conduits', 'ductbanks', 'designBasis'];
 const EXCEPTIONS = {
   frequencyScan: { projectMeta: 'only the project\'s name, in the snapshot kept at import' },
   transientStability: { projectMeta: 'only the project\'s name, in the snapshot kept at import' },
-  voltageDropStudy: { oneLine: 'only to draw the path, with the names and symbols of what it passes' },
+  voltageDropStudy: { oneLine: 'only to draw the path, with the names and symbols of what it passes', trays: 'only to tell a cable in a tray from one whose conduit is missing; no drop comes from it' },
   heatTraceSizing: { loads: 'only to find the row that a branch sent to the Load List updates' },
   heatTraceSizingCircuits: { loads: 'only to find the row that a branch sent to the Load List updates' },
   hazAreaClassification: { equipment: 'only the tags and names offered to pick from; what is picked is then the study\'s own row' },

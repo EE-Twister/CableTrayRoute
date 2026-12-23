@@ -1,4 +1,4 @@
-import { runBatterySizingAnalysis, runtimeCurve } from '../../analysis/batterySizing.mjs';
+import { MAKER_DATA_NEEDED, SHORTEST_SCREEN_HOURS, energyScreenCovers, runBatterySizingAnalysis, runtimeCurve } from '../../analysis/batterySizing.mjs';
 import { buildBatteryRackLayoutModel } from '../../analysis/batteryRackLayout.mjs';
 import { getStudies, getStudyAssessments, getLoads, getDesignBasis, getSiteProjectMeta, captureStudyRunContext, hasNamedProjectContext } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
@@ -108,7 +108,7 @@ document.addEventListener('DOMContentLoaded', () => {
     host: document.getElementById('battery-loads'), name: 'battery', what: 'this UPS',
     loads: projectLoadRows(getLoads()), chosen: savedStudy?.servedLoads?.ids || null,
     onChange: () => {
-      ['averageLoadKw', 'peakLoadKw'].forEach(field => projectOverrides.delete(field));
+      ['averageLoadKw', 'peakLoadKw', 'peakStartingKva'].forEach(field => projectOverrides.delete(field));
       applyProjectInputs();
     },
   });
@@ -131,6 +131,7 @@ document.addEventListener('DOMContentLoaded', () => {
       systemLabel: 'system-label',
       averageLoadKw: 'avg-load-kw',
       peakLoadKw: 'peak-load-kw',
+      peakStartingKva: 'peak-starting-kva',
       runtimeHours: 'runtime-hours',
       ambientTempC: 'ambient-temp-c',
       upsPowerFactor: 'ups-pf',
@@ -165,7 +166,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Older results took the outdoor temperature of the site data. The number stays, as one that this page keeps.
     if (/^siteData\./.test(saved.projectLink?.bindings?.ambientTempC?.sourcePath || '')) projectOverrides.add('ambientTempC');
     const savedFieldIds = {
-      systemLabel: 'system-label', averageLoadKw: 'avg-load-kw', peakLoadKw: 'peak-load-kw',
+      systemLabel: 'system-label', averageLoadKw: 'avg-load-kw', peakLoadKw: 'peak-load-kw', peakStartingKva: 'peak-starting-kva',
       runtimeHours: 'runtime-hours', ambientTempC: 'ambient-temp-c', upsPowerFactor: 'ups-pf',
     };
     Object.entries(savedFieldIds).forEach(([fieldName, id]) => {
@@ -203,15 +204,16 @@ document.addEventListener('DOMContentLoaded', () => {
     let result;
     let runContext;
     try {
-      const usesMotorStart = !projectOverrides.has('peakLoadKw')
-        && projectInputModel?.bindings?.peakLoadKw?.sourcePath === 'studyResults.motorStart';
+      const usesMotorStart = ['peakLoadKw', 'peakStartingKva'].some(field => !projectOverrides.has(field)
+        && projectInputModel?.bindings?.[field]?.sourcePath?.startsWith('studyResults.motorStart'));
       runContext = captureStudyRunContext('batterySizing', {
         inputs,
         options: inputs,
         ...(usesMotorStart ? {} : { dependencies: [] }),
       });
       result = runBatterySizingAnalysis(inputs);
-      const rackLayout = buildBatteryRackLayoutModel(result, inputs.rackLayoutInputs);
+      // No bank, no racks to count. What was entered for them stays.
+      const rackLayout = result.selectedBankKwh ? buildBatteryRackLayoutModel(result, inputs.rackLayoutInputs) : { inputs: inputs.rackLayoutInputs };
       result.sizingMethod = inputs.sizingMethod;
       result.servedLoads = servedLoads();
       if (usesMotorStart) result.startingPeak = projectInputModel.startingPeak;
@@ -245,6 +247,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const averageLoadKw   = getFloat('avg-load-kw');
     const peakLoadKw      = getFloat('peak-load-kw');
+    const peakStartingKva = getFloat('peak-starting-kva') || null;
     const runtimeHours    = getFloat('runtime-hours');
     const chemistry       = get('chemistry').value;
     const ambientTempC    = getFloat('ambient-temp-c');
@@ -308,6 +311,7 @@ document.addEventListener('DOMContentLoaded', () => {
       systemLabel,
       averageLoadKw,
       peakLoadKw,
+      peakStartingKva,
       runtimeHours,
       chemistry,
       ambientTempC,
@@ -415,7 +419,8 @@ document.addEventListener('DOMContentLoaded', () => {
     shown = [r, options];
     r = normalizeUpsResult(r);
     drawResults(r);
-    showStudyAnswer(document.getElementById('battery-answer'), 'batterySizing', r, options);
+    showStudyAnswer(document.getElementById('battery-answer'), 'batterySizing', r, { ...options, onAction: openMakerData });
+    if (!energyScreenCovers(r)) return;
     const duty = r.sizingMethod === 'manufacturer-duty-cycle';
     (duty ? [['battery-sections', dutySectionChart(r)]] : [['battery-buildup', batteryBuildUp(r)], ['battery-runtime', batteryRuntimeChart(r)]]).forEach(([id, model]) => {
       const host = document.getElementById(id);
@@ -423,8 +428,35 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function openMakerData() {
+    sizingMethodSelect.value = 'manufacturer-duty-cycle';
+    sizingMethodSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    document.getElementById('duty-cycle-periods').focus();
+  }
+
+  /** Under an hour the page has the UPS and what to enter for the battery. */
+  function drawUnsizedBattery(r) {
+    racksDiv.innerHTML = '';
+    const warnings = (Array.isArray(r.warnings) ? r.warnings : []).filter(warning => !String(warning).includes(MAKER_DATA_NEEDED));
+    resultsDiv.innerHTML = `
+      <section class="results-panel" aria-labelledby="results-heading">
+        <h2 id="results-heading" class="sr-only">Battery and UPS size</h2>
+        <div id="battery-answer"></div>
+        <div class="alert-warn" role="note"><strong>Battery size: Incomplete.</strong>
+          The energy screen covers a discharge of ${SHORTEST_SCREEN_HOURS} hour or more. ${escHtml(MAKER_DATA_NEEDED)}</div>
+        ${warnings.length ? `<ul class="drc-findings">${warnings.map(warning => `<li class="drc-finding drc-warn"><span class="drc-msg">${escHtml(String(warning))}</span></li>`).join('')}</ul>` : ''}
+        <div class="result-group">
+          <h3>UPS Sizing</h3>
+          <div class="result-row"><span class="result-label">Required UPS kVA</span><span class="result-value">${Number(r.kvaRequired).toFixed(1)} kVA</span></div>
+          <div class="result-row"><span class="result-label">Screening standard UPS size</span><span class="result-value"><strong>${formatUpsSelection(r)}</strong></span></div>
+        </div>
+        <p class="field-hint result-timestamp">Analysis run: ${new Date(r.timestamp).toLocaleString()}</p>
+      </section>`;
+  }
+
   function drawResults(r) {
     resultsDiv.innerHTML = '';
+    if (!energyScreenCovers(r)) { drawUnsizedBattery(r); return; }
 
     let rackLayoutModel = null;
     let rackLayoutError = '';
@@ -461,13 +493,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const runtimeRows = runtimePoints.map(pt => {
       const loadFraction = Number(pt?.loadFraction);
       const loadKw = Number(pt?.loadKw);
-      const runtimeHours = Number(pt?.runtimeHours);
-      if (!Number.isFinite(loadFraction) || !Number.isFinite(loadKw) || !Number.isFinite(runtimeHours)) return '';
+      const runtimeHours = pt?.runtimeHours;
+      if (!Number.isFinite(loadFraction) || !Number.isFinite(loadKw)) return '';
       const highlight = loadFraction === 1.00 ? ' style="font-weight:600"' : '';
       return `<tr${highlight}>
         <td>${Math.round(loadFraction * 100)}%</td>
         <td>${loadKw.toFixed(1)} kW</td>
-        <td>${runtimeHours.toFixed(2)} h</td>
+        <td>${Number.isFinite(runtimeHours) ? `${runtimeHours.toFixed(2)} h` : `Under ${SHORTEST_SCREEN_HOURS} h, needs maker data`}</td>
       </tr>`;
     }).join('');
 
@@ -599,7 +631,9 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
           ${r.startingPeak ? `<p class="field-hint">Peak load: ${escapeHtml(startingPeakWords(r.startingPeak))}</p>` : ''}
           <p class="field-hint result-formula">
-            kVA = ${r.peakLoadKw} kW / ${r.upsPowerFactor} PF = ${r.kvaRequired.toFixed(1)} kVA
+            ${r.peakStartingKva > r.peakLoadKw / r.upsPowerFactor
+    ? `The motor start of ${r.kvaRequired.toFixed(1)} kVA sets it. ${r.peakLoadKw} kW / ${r.upsPowerFactor} PF is less.`
+    : `kVA = ${r.peakLoadKw} kW / ${r.upsPowerFactor} PF = ${r.kvaRequired.toFixed(1)} kVA`}
           </p>
           <div class="result-row">
             <span class="result-label">Screening standard UPS size</span>

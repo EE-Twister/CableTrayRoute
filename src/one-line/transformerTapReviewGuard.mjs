@@ -28,3 +28,13 @@ export function formatTapReviewPu(value) {
 export function formatTapReviewPercent(value) {
   return Number.isFinite(Number(value)) ? `${formatTapReviewNumber(value, 3)}%` : '—';
 }
+
+/** A tap in percent of the winding that carries it, with its volts, or with Load Flow's ratio in a review saved without them. */
+export function tapReviewPosition(at) {
+  return `${formatTapReviewPercent(at.tapPercent)} (${Number.isFinite(at.tapVolts) ? `${formatTapReviewNumber(at.tapVolts, 1)} V` : formatTapReviewPu(at.tapRatio)})`;
+}
+
+/** Which winding a record's taps are on, to follow a tap in a sentence. Empty in a review saved without it. */
+export function tapReviewWinding(record) {
+  return record.tapWinding ? ` on the ${record.tapWinding} winding` : '';
+}

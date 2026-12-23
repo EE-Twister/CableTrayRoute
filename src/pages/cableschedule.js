@@ -19,6 +19,7 @@ import {
 } from '../../analysis/scheduleWorkflow.mjs';
 import { openOneLineProbe } from '../crossProbe.js';
 import { calculateVoltageDrop as calculateSharedVoltageDrop } from '../voltageDrop.js';
+import { createCableRacewayMaterial, withRacewayMaterial } from '../../analysis/cableRacewayMaterial.mjs';
 import { resolvePhaseCount } from '../../utils/cablePhases.js';
 import {
   READINESS_VOCABULARY,
@@ -340,6 +341,7 @@ async function initCableSchedule() {
     voltageField.readOnly = true;
     voltageField.setAttribute('aria-readonly', 'true');
     voltageField.tabIndex = -1;
+    const racewayMaterial = createCableRacewayMaterial({ trays: dataStore.getTrays(), conduits: dataStore.getConduits(), ductbanks: dataStore.getDuctbanks() });
     const updateVoltageDropField = () => {
       activeRowData = { ...(activeRowData || {}), ...getEditorFieldValues() };
       const phaseValue = resolvePhaseCount(activeRowData).count;
@@ -347,7 +349,7 @@ async function initCableSchedule() {
       // value deliberately clears a previously stored canonical override.
       const impedanceOverride = impedanceField.value;
       const result = calculateSharedVoltageDrop({
-        ...activeRowData,
+        ...withRacewayMaterial(activeRowData, racewayMaterial),
         length: lengthField.value,
         est_load: currentField.value,
         impedance: impedanceOverride,
@@ -374,6 +376,7 @@ async function initCableSchedule() {
       editorFieldMap.get('insulation_rating'),
       editorFieldMap.get('conduit_material'),
       editorFieldMap.get('raceway_material'),
+      editorFieldMap.get('raceway_ids'),
       editorFieldMap.get('phases'),
       editorFieldMap.get('num_phases'),
       editorFieldMap.get('power_factor'),
@@ -1858,7 +1861,7 @@ async function initCableSchedule() {
 
   function applySizingHighlight(rows = null) {
     applyCableSizingHighlight({ tbody: table.tbody, table, tableData, limit: getVoltageDropLimit(), rows,
-      conduits: dataStore.getConduits(), ductbanks: dataStore.getDuctbanks(), equipment: [...dataStore.getLoads(), ...dataStore.getEquipment()] });
+      trays: dataStore.getTrays(), conduits: dataStore.getConduits(), ductbanks: dataStore.getDuctbanks(), equipment: [...dataStore.getLoads(), ...dataStore.getEquipment()] });
   }
 
   function applyReviewStatusHighlight(){

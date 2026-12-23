@@ -2,7 +2,7 @@
 /** What Heat Trace Sizing draws and says beside its numbers. */
 import { withUnit } from '../../analysis/answerModel.mjs';
 import { escapeHtml } from '../htmlUtils.mjs';
-import { heatBalance } from '../../analysis/answers/heatTraceAnswer.mjs';
+import { connectedWatts, heatBalance } from '../../analysis/answers/heatTraceAnswer.mjs';
 
 /** Heat lost, needed with the margin, and installed, in watts. @param {any} result @returns {import('../components/chartKit.mjs').BuildUpModel | null} */
 export function heatChart(result) {
@@ -11,12 +11,12 @@ export function heatChart(result) {
   const { lost, needed, margin, installed, marginPct } = balance;
   return {
     type: 'buildup', title: 'Heat lost and heat installed', unit: 'W', digits: 0,
-    description: `${withUnit(needed, 'W', 0)} is needed and ${withUnit(installed, 'W', 0)} is installed.`,
+    description: `${withUnit(needed, 'W', 0)} is needed and ${installed === null ? 'the heat installed is not known yet' : `${withUnit(installed, 'W', 0)} is installed`}.`,
     steps: [
       { label: 'Heat lost at the lowest temperature', value: lost, total: true },
       { label: `Your ${marginPct}% margin`, value: margin },
       { label: 'Heat needed', value: needed, total: true },
-      { label: 'Heat installed', value: installed, total: true, status: installed >= needed ? 'pass' : 'fail' },
+      ...(installed === null ? [] : [{ label: 'Heat installed', value: installed, total: true, status: /** @type {'pass' | 'fail'} */ (installed >= needed ? 'pass' : 'fail') }]),
     ],
     limits: [],
   };
@@ -25,6 +25,7 @@ export function heatChart(result) {
 /** What the temperature lines show in this case. @param {any} result @param {(celsius: number) => string} temperature */
 export function temperatureCaption(result, temperature) {
   if (!result) return '';
+  if (result.outputBasis === 'incomplete') return 'Incomplete. Enter the output of the cable at the temperature of the pipe to see whether the pipe stays warm.';
   const reached = Number(result.achievableTempC);
   if (!Number.isFinite(reached)) return '';
   // The result stops at the set point, so it doesn't say how warm the pipe would get without a controller.
@@ -51,7 +52,7 @@ const FROM_OLD_KW = new Set(['kva', 'kVA', 'kv_a', 'current', 'demandKw', 'deman
  * @param {any} branch @param {any} [existing] the row that has this tag now
  */
 export function loadRowOf(branch, existing = null) {
-  const watts = heatBalance(branch.result)?.installed || 0;
+  const watts = connectedWatts(branch.result) || 0;
   const kept = existing && Object.fromEntries(Object.entries(existing).filter(([key]) => !FROM_OLD_KW.has(key)));
   return {
     ...(kept || { tag: branch.name, description: `Heat trace, ${branch.name}`, loadType: 'Heat trace', duty: 'Continuous', efficiency: '100', loadFactor: '100', demandFactor: '100' }),

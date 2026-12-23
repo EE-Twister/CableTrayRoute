@@ -1,7 +1,7 @@
 // @ts-check
 /** The charts of Battery Sizing: why the bank is this big, and how long it runs at other loads. */
 import { numberOrNull, withUnit } from '../../analysis/answerModel.mjs';
-import { runtimeCurve } from '../../analysis/batterySizing.mjs';
+import { SHORTEST_SCREEN_HOURS, runtimeCurve } from '../../analysis/batterySizing.mjs';
 
 /** Energy needed, and what each allowance adds to it. @param {any} result @returns {import('../components/chartKit.mjs').BuildUpModel | null} */
 export function batteryBuildUp(result) {
@@ -35,13 +35,14 @@ export function batteryRuntimeChart(result) {
     return null;
   }
   if (!hours) return null;
+  const shares = [0.25, 0.3, 0.35, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.5].filter(share => hours / share >= SHORTEST_SCREEN_HOURS);
   const at = share => /** @type {[number, number]} */ ([Number((load * share).toPrecision(4)), Number((hours / share).toPrecision(4))]);
   const asked = Number(result.runtimeHours);
   return {
     type: 'line', title: `How long the ${withUnit(bank, 'kWh')} bank runs`,
-    description: `At ${withUnit(load, 'kW')} it runs ${withUnit(hours, 'h', 2)}. You asked for ${withUnit(asked, 'h')}.`,
+    description: `At ${withUnit(load, 'kW')} it runs ${withUnit(hours, 'h', 2)}. You asked for ${withUnit(asked, 'h')}.${hours / 1.5 < SHORTEST_SCREEN_HOURS ? ` The line ends at ${SHORTEST_SCREEN_HOURS} h: a shorter runtime needs the maker’s table.` : ''}`,
     x: { label: 'Load', unit: 'kW', min: 0 }, y: { label: 'Runtime', unit: 'h', min: 0 },
-    series: [{ name: 'Runtime at the end of its life', points: [0.25, 0.3, 0.35, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.5].map(at) }],
+    series: [{ name: 'Runtime at the end of its life', points: shares.map(at) }],
     limits: [{ value: asked, label: `Needed ${withUnit(asked, 'h')}` }],
     points: [{ x: load, y: hours, label: `Your load: ${withUnit(hours, 'h', 2)}`, status: hours >= asked ? 'pass' : 'fail' }],
     marker: { x: load },

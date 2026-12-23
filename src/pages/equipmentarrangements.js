@@ -5,6 +5,7 @@ import { openModal } from '../components/modal.js';
 import { equipmentVolts, workingSpaceCondition, workingSpaceDepthFt } from '../equipmentWorkingSpace.mjs';
 import { renderAnswer } from '../components/answerStrip.mjs';
 import { assumedSizes, changedInList, describeRoom, linkedToList, spaceLabels } from '../equipment-arrangements/roomAnswer.mjs';
+import { overlap as intersects, spacesWithoutWay, workingSpaceRect } from '../equipment-arrangements/workspaceGeometry.mjs';
 import { equipmentListPatch, possiblyOverwrittenCoordinates } from '../roomPlacement.mjs';
 import { findMccLineupForEquipment, mccLineupDimensions, renderMccElevationSvg, renderMccOneLineSvg } from '../mccLineupModel.mjs';
 
@@ -301,12 +302,8 @@ function equipmentRect(eq) {
   return { x: eq.x, y: eq.y, w: eq.width, h: eq.depth };
 }
 
-function intersects(a, b) {
-  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-}
-
 function insideRoom(rect) {
-  return rect.x >= 0 && rect.y >= 0 && rect.x + rect.w <= state.room.width && rect.y + rect.h <= state.room.depth;
+  return rect.x >= -1e-6 && rect.y >= -1e-6 && rect.x + rect.w <= state.room.width + 1e-6 && rect.y + rect.h <= state.room.depth + 1e-6;
 }
 
 function workingSpace(eq, neighbours = state.equipment) {
@@ -320,20 +317,10 @@ function workingSpace(eq, neighbours = state.equipment) {
 }
 
 function workspaceRect(eq, neighbours = state.equipment) {
-  const { depth } = workingSpace(eq, neighbours);
-  const pad = 0.15;
-  switch (eq.facing) {
-    case 'north':
-      return { x: eq.x - pad, y: eq.y - depth, w: eq.width + pad * 2, h: depth };
-    case 'south':
-      return { x: eq.x - pad, y: eq.y + eq.depth, w: eq.width + pad * 2, h: depth };
-    case 'east':
-      return { x: eq.x + eq.width, y: eq.y - pad, w: depth, h: eq.depth + pad * 2 };
-    case 'west':
-      return { x: eq.x - depth, y: eq.y - pad, w: depth, h: eq.depth + pad * 2 };
-    default:
-      return { x: eq.x - pad, y: eq.y + eq.depth, w: eq.width + pad * 2, h: depth };
-  }
+  return workingSpaceRect(eq, workingSpace(eq, neighbours).depth, {
+    room: state.room,
+    obstacles: [...neighbours.filter(other => other.id !== eq.id).map(equipmentRect), ...state.room.interiorWalls.map(interiorWallRect)]
+  });
 }
 
 function interiorWallRect(wall) {
@@ -341,54 +328,6 @@ function interiorWallRect(wall) {
     return { x: wall.x - 0.1, y: wall.y, w: 0.2, h: wall.length };
   }
   return { x: wall.x, y: wall.y - 0.1, w: wall.length, h: 0.2 };
-}
-
-function accessViolation(eq, workspace) {
-  const doorwayAccess = state.room.doorways.some(door => {
-    if (!door.isEgress) return false;
-    const clearance = 0.5;
-    switch (door.wall) {
-      case 'north': {
-        const overlapsX = workspace.x <= door.position + door.width && workspace.x + workspace.w >= door.position;
-        return overlapsX && workspace.y <= clearance;
-      }
-      case 'south': {
-        const overlapsX = workspace.x <= door.position + door.width && workspace.x + workspace.w >= door.position;
-        return overlapsX && workspace.y + workspace.h >= state.room.depth - clearance;
-      }
-      case 'east': {
-        const overlapsY = workspace.y <= door.position + door.width && workspace.y + workspace.h >= door.position;
-        return overlapsY && workspace.x + workspace.w >= state.room.width - clearance;
-      }
-      case 'west': {
-        const overlapsY = workspace.y <= door.position + door.width && workspace.y + workspace.h >= door.position;
-        return overlapsY && workspace.x <= clearance;
-      }
-      default:
-        return false;
-    }
-  });
-  const left = workspace.x;
-  const right = state.room.width - (workspace.x + workspace.w);
-  const top = workspace.y;
-  const bottom = state.room.depth - (workspace.y + workspace.h);
-  const perimeterAccess = doorwayAccess || left >= 3 || right >= 3 || top >= 3 || bottom >= 3;
-  if (!perimeterAccess) return true;
-
-  const hasNearbyBlocker = state.equipment.some(other => {
-    if (other.id === eq.id) return false;
-    const otherRect = equipmentRect(other);
-    const near = {
-      x: workspace.x - 1,
-      y: workspace.y - 1,
-      w: workspace.w + 2,
-      h: workspace.h + 2
-    };
-    return intersects(otherRect, near) && !intersects(otherRect, workspace);
-  });
-
-  if (hasNearbyBlocker) return true;
-  return false;
 }
 
 function addViolationDetail(violations, details, eq, message) {
@@ -401,12 +340,15 @@ function addViolationDetail(violations, details, eq, message) {
 function evaluateViolations() {
   const violations = new Set();
   const details = new Map();
+  const noWay = spacesWithoutWay(state.room, [...state.equipment.map(equipmentRect), ...state.room.interiorWalls.map(interiorWallRect)],
+    state.equipment.map(eq => ({ id: eq.id, rect: workspaceRect(eq) })));
+  const goal = state.room.doorways.some(door => door.isEgress) ? 'an egress doorway' : 'open floor';
 
   state.equipment.forEach(eq => {
     const eqRect = equipmentRect(eq);
     const workspace = workspaceRect(eq);
     const space = workingSpace(eq);
-    const required = `${space.depth} ft, Condition ${space.condition}`;
+    const required = `${space.depth} ft, Condition ${space.condition}, ${Number((['east', 'west'].includes(eq.facing) ? workspace.h : workspace.w).toFixed(2))} ft wide`;
 
     if (!space.voltageKnown) {
       addViolationDetail(violations, details, eq, 'Voltage is not set, so the working clearance cannot be checked.');
@@ -439,8 +381,8 @@ function evaluateViolations() {
       }
     });
 
-    if (accessViolation(eq, workspace)) {
-      addViolationDetail(violations, details, eq, 'Working space does not have a clear access path or egress doorway.');
+    if (noWay.has(eq.id)) {
+      addViolationDetail(violations, details, eq, `There is no clear way 24 in. wide from the working space to ${goal}.`);
     }
   });
 

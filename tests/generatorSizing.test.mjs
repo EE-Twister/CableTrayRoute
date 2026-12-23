@@ -34,7 +34,9 @@ import {
   stepLoadGeneratorKw,
   STANDARD_GEN_SIZES_KW,
   NFPA110_TYPES,
+  engineStartPower,
 } from '../analysis/generatorSizing.mjs';
+import { describeGeneratorSizing, generatorGovernor } from '../analysis/answers/generatorAnswer.mjs';
 
 function describe(name, fn) {
   console.log(name);
@@ -63,7 +65,7 @@ function approx(actual, expected, tol = 0.02) {
 // ---------------------------------------------------------------------------
 // derateForAltitude
 // ---------------------------------------------------------------------------
-describe('derateForAltitude — NFPA 110 Annex B altitude derating', () => {
+describe('derateForAltitude — loss of rating with altitude', () => {
   it('no derating below 500 ft', () => {
     const r = derateForAltitude(500, 300);
     assert.strictEqual(r.altitudeFactor, 1.0);
@@ -83,12 +85,50 @@ describe('derateForAltitude — NFPA 110 Annex B altitude derating', () => {
     approx(r.deratedKw, 432.5, 0.005);
   });
 
-  it('turbocharged engine: 3% per kft becomes 1% per kft', () => {
-    const rNA = derateForAltitude(1000, 5000, 'naturally-aspirated');
-    const rTC = derateForAltitude(1000, 5000, 'turbocharged');
-    assert.ok(rTC.deratedKw > rNA.deratedKw, 'Turbocharged should derate less than naturally-aspirated');
-    // TC factor = 1 - 0.01×4.5 = 0.955
-    approx(rTC.altitudeFactor, 0.955, 0.001);
+  // It took 1% per 1000 ft above 500 ft, which no data sheet gives, and kept 92.3% at 8202 ft.
+  const cummins1000 = { freeAltitudeFt: 2300, lossPctPer1000Ft: 3.5 }; // DQFAD standby sheet
+  const cummins500 = { freeAltitudeFt: 4593, lossPctPer1000Ft: 3.1 }; // DFEK standby sheet
+  const caterpillar = { 4921: 2726 / 2876, 6562: 2563 / 2876, 8202: 2407 / 2876, 9843: 2261 / 2876 }; // sample engine at 104 °F
+  const exactly = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.0006, `${actual} for ${expected}`);
+
+  it('turbocharged engine: never more than three published sets keep', () => {
+    for (const [feet, kept] of Object.entries(caterpillar)) {
+      const typical = derateForAltitude(1000, Number(feet), 'turbocharged').altitudeFactor;
+      assert.ok(typical <= kept, `${typical} at ${feet} ft, Caterpillar ${kept}`);
+      for (const maker of [cummins1000, cummins500]) assert.ok(typical <= derateForAltitude(1000, Number(feet), 'turbocharged', maker).altitudeFactor);
+    }
+    // 1 - 0.035 x (8202 - 2300) / 1000 = 0.7934.
+    exactly(derateForAltitude(1000, 8202, 'turbocharged').altitudeFactor, 0.7934);
+    assert.equal(derateForAltitude(1000, 2300, 'turbocharged').altitudeFactor, 1);
+  });
+
+  it('uses the maker’s figures, and only those that are entered', () => {
+    // 1 - 0.031 x (8202 - 4593) / 1000 = 0.8881.
+    exactly(derateForAltitude(1000, 8202, 'turbocharged', cummins500).altitudeFactor, 0.8881);
+    assert.match(derateForAltitude(1000, 8202, 'turbocharged', cummins500).note, /^3\.1% per 1,000 ft derating applied above 4,593 ft \(the maker’s figures\)/);
+    // A free altitude of 0 is a value, a blank is not: 1 - 0.035 x 2 = 0.93.
+    exactly(derateForAltitude(1000, 2000, 'turbocharged', { freeAltitudeFt: 0, lossPctPer1000Ft: null }).altitudeFactor, 0.93);
+    exactly(derateForAltitude(1000, 5000, 'naturally-aspirated', { freeAltitudeFt: null, lossPctPer1000Ft: null }).altitudeFactor, 0.865);
+  });
+
+  it('gives no factor from figures that can’t be right', () => {
+    assert.throws(() => derateForAltitude(1000, 5000, 'turbocharged', { lossPctPer1000Ft: 0 }), /loss per 1,000 ft/);
+    assert.throws(() => derateForAltitude(1000, 5000, 'turbocharged', { freeAltitudeFt: -1 }), /full rating/);
+  });
+
+  it('says when it stops at half the rating', () => {
+    // 3% per 1,000 ft above 500 ft: 1 - 0.03 x 19.5 = 0.415.
+    const high = derateForAltitude(1000, 20000, 'naturally-aspirated');
+    assert.deepEqual([high.altitudeFactor, high.stopped], [0.5, true]);
+    assert.equal(derateForAltitude(1000, 17000, 'naturally-aspirated').stopped, false);
+  });
+
+  it('sizes the set with them', () => {
+    const size = more => runGeneratorSizingAnalysis({ loads: [{ label: 'Load', kw: 900 }], altitudeFt: 8202, aspiration: 'turbocharged', ...more });
+    // 900 / 0.7934 = 1134 kW. It asked for 900 / 0.923 = 975 kW and chose 1000 kW, which gives 793 kW there.
+    assert.equal(size().selectedSizeKw, 1250);
+    // 900 / 0.8881 = 1013 kW.
+    approx(size({ freeAltitudeFt: 4593, altitudeLossPct: 3.1 }).siteDeratedKw, 1013.4, 0.001);
   });
 
   it('altitude at 1500 ft: 1 kft excess → 3% NA derating', () => {
@@ -153,8 +193,17 @@ describe('largestMotorStepLoad — IEEE 446 §5.3 motor starting demand', () => 
     });
     // runningKw = 100×0.746/0.92 = 81.09; startingKva = 81.09/0.85 × 6 = 572.4
     approx(r.startingKva, 572.4, 0.01);
-    assert.ok(r.startingKw > 0, 'startingKw must be positive');
+    // At standstill the power factor is 0.3 unless entered: 572.4 x 0.3 = 171.7 kW, not 572.4 x 0.85.
+    approx(r.startingKw, 171.7, 0.01);
     assert.ok(r.recommendedGenKw > 0, 'recommendedGenKw must be positive');
+  });
+
+  it('gives the starting kW of a published example', () => {
+    // https://www.ecmweb.com/basics/article/20885994/sizing-gen-sets-for-large-motor-starting : 200 hp code G, 5.9 kVA/hp,
+    // 1180 kVA, starting power factor 0.25, 295 kW. 1180 x 0.92 x 0.91 / (200 x 0.746) = 6.6212 is the multiple that gives 1180 kVA.
+    const r = largestMotorStepLoad({ motorHp: 200, powerFactor: 0.91, efficiency: 0.92, lrcMultiplier: 6.6212, startingPowerFactor: 0.25 });
+    approx(r.startingKva, 1180, 0.001);
+    approx(r.startingKw, 295, 0.001);
   });
 
   it('recommendedGenKw = ceil(startingKva × 0.80)', () => {
@@ -445,6 +494,43 @@ describe('runGeneratorSizingAnalysis — full integration', () => {
     assert.strictEqual(result.altitudeFactor, 1.0);
     assert.strictEqual(result.tempFactor, 1.0);
     assert.strictEqual(result.continuousKw, result.siteDeratedKw);
+  });
+});
+
+describe('engine power during the motor start', () => {
+  // Generac GPS-300 guide, https://goemc.com/wp-content/uploads/2022/04/GPS_300_Learners_Guide.pdf : 0.85 running kW, 6
+  // starting kVA and 2 starting kW per hp. "Start 50hp x 2 = 100 skW + 255 rkW = 355 pkW (400 kW engine)".
+  const generac = { motorHp: 50, motorPf: 0.85, motorEff: 0.746 / 0.85, lrcMultiplier: 6, motorStartPf: 1 / 3 };
+  it('gives the published 355 kW and the 400 kW set, where the running load alone took 300 kW', () => {
+    const r = runGeneratorSizingAnalysis({ ...generac, loads: [{ kw: 255 }, { kw: 42.5 }], motorLoadKw: 42.5 });
+    assert.deepStrictEqual([r.engineStart.otherLoadKw, r.engineStart.startingKw, r.engineStart.peakKw, r.selectedSizeKw], [255, 100, 355, 400]);
+    assert.ok(Math.max(r.siteDeratedKw, r.stepRequiredKw) < 300, 'neither the load nor the dip asks for more than 300 kW');
+    assert.strictEqual(generatorGovernor(r), 'engine');
+    // The same with the motor left out of the table.
+    assert.strictEqual(runGeneratorSizingAnalysis({ ...generac, loads: [{ kw: 255 }] }).engineStart.peakKw, 355);
+  });
+  it('counts the start on top of the whole table while nobody says that the motor is in it', () => {
+    assert.strictEqual(runGeneratorSizingAnalysis({ ...generac, loads: [{ kw: 297.5 }] }).engineStart.peakKw, 397.5);
+  });
+  it('takes no more out of the table than the motor runs on, and never starts it for less', () => {
+    // A whole MCC of 200 kW holds the 42.5 kW motor. The rest of it keeps running.
+    assert.strictEqual(engineStartPower({ continuousKw: 297.5, startingKw: 100, motorRunningKw: 42.5, motorLoadKw: 200 }).peakKw, 355);
+    // On a drive at 1.1 times its current: 0.3 x 1.1 / 0.85 of the running kW would be less than it runs on.
+    const drive = runGeneratorSizingAnalysis({ ...generac, lrcMultiplier: 1.1, motorStartPf: 0.3, loads: [{ kw: 255 }] });
+    assert.strictEqual(drive.engineStart.peakKw, 297.5);
+  });
+  it('divides by what the site leaves of the rating', () => {
+    // docs/generator-sizing.md: (245 - 75 + 171.7) / (0.865 x 0.95) = 415.9 kW
+    const r = runGeneratorSizingAnalysis({ loads: [{ kw: 50 }, { kw: 150, demandFactor: 0.8 }, { kw: 75 }], altitudeFt: 5000, ambientC: 45, motorHp: 100, motorLoadKw: 75 });
+    approx(r.stepRequiredKw, 399.1, 0.001);
+    approx(r.engineStart.requiredKw, 415.9, 0.001);
+    assert.strictEqual(r.selectedSizeKw, 500);
+  });
+  it('says so in the answer, and a result from before says that it was not checked', () => {
+    const r = runGeneratorSizingAnalysis({ ...generac, loads: [{ kw: 297.5 }], motorLoadKw: 42.5 });
+    assert.strictEqual(describeGeneratorSizing(r).headline, 'Use a 400 kW set. The engine power while the 50 hp motor starts decides the size.');
+    const { engineStart, ...old } = r;
+    assert.match(describeGeneratorSizing(old).meaning, /The engine power during the start was not checked\./);
   });
 });
 

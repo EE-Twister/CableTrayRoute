@@ -63,6 +63,8 @@ Maximum electromagnetic force per unit length on a flat three-phase bus during a
 F/L [lbf/ft] = (√3/2) × 5.4×10⁻⁷ × I_peak² / d_in        I_peak = k_p × I_rms
 ```
 
+With one phase, two conductors carry the same current out and back, and the factor is 1 instead of √3/2 (Schneider Cahier Technique 162, chapter 4).
+
 `I_rms` is the symmetrical RMS fault current (A), `d_in` the centre-to-centre conductor spacing (in), and the peak factor `k_p` follows the UL 857 / NEMA BU 1.1 busway test levels: 1.7 up to 10 kA, 2.0 from 10 to 20 kA, 2.2 above 20 kA. (An earlier version used the RMS value directly and understated the force about five-fold.)
 
 Maximum support span from simply-supported beam mechanics:
@@ -107,6 +109,7 @@ L_max [ft] = √(8 × S_y × Z / 12 / (F/L))
 ## Limitations
 
 - Resistance and reactance are generic estimates derived from conductor cross-section (copper about 20/I mΩ/ft, aluminum about 30/I mΩ/ft). They are order-of-magnitude values; use the manufacturer's published impedance for final design.
+- The weight is indicative, for three phases without a neutral. Copper is the heavier of the Siemens Sentron and ABB ReliaGear tables, and aluminum is at or above both. A full neutral and a ground bar can make the duct up to 45% heavier, and a double neutral more, so take the weight for the hangers from the data sheet.
 - A blank conductor spacing or support span reads **Not checked**. No value is assumed.
 - Leave the fault current blank when it isn't known. The load and the voltage drop are still answered, and the span reads **Not checked**.
 - The busway's own short-circuit rating always reads **Not checked**, because the page does not hold manufacturers' ratings. Compare the fault current with the data sheet.

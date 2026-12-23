@@ -1,76 +1,15 @@
-import { getOneLine } from '../dataStore.mjs';
+import { getOneLine, getSiteData } from '../dataStore.mjs';
 import { resolveCtForComponent } from './ctMetadata.mjs';
 import { loadPower } from './loadPower.mjs';
 import { voltageDistortionLimits } from './harmonicLimits.mjs';
+import { parseSpectrum, spectrumProblem, spectrumWarnings, unreadSpectrumParts } from './harmonicSpectrum.mjs';
 import { DRIVE_ORDERS, judgeResonance, orderName } from './resonanceRisk.mjs';
+import { banksBeside, readCapacitorBank } from './drawnCapacitors.mjs';
+import { joinSheetLinks } from './sheetLinkJoin.mjs';
+import { siteValue } from './siteData.mjs';
+import { resolveSystemFrequencyHz } from './systemFrequency.mjs';
 
-// Convert spectrum description to a map of harmonic order to percent
-export function parseSpectrum(spec) {
-  const parsed = {};
-  if (!spec) return parsed;
-  if (Array.isArray(spec)) {
-    spec.forEach((value, index) => {
-      const percent = Number(value);
-      const order = index + 1;
-      if (order > 1 && Number.isFinite(percent) && percent !== 0) parsed[order] = percent;
-    });
-    return parsed;
-  }
-  if (typeof spec === 'object') {
-    Object.entries(spec).forEach(([orderValue, percentValue]) => {
-      const order = Number(orderValue);
-      const percent = Number(percentValue);
-      if (order > 1 && Number.isFinite(percent) && percent !== 0) parsed[order] = percent;
-    });
-    return parsed;
-  }
-  // Accept the notations people naturally type: "5:20%", "5=20", "5:20; 7:14".
-  // A space around the colon belongs to the pair: "5: 20" was read as order 20 at 20%.
-  String(spec).replace(/%/g, '').replace(/\s*([:=])\s*/g, '$1').split(/[,;\s]+/).forEach(token => {
-    if (!token) return;
-    const [orderValue, percentValue] = token.split(/[:=]/);
-    const order = Number(orderValue);
-    const percent = Number(percentValue ?? orderValue);
-    if (order > 1 && Number.isFinite(percent) && percent !== 0) parsed[order] = percent;
-  });
-  return parsed;
-}
-
-/**
- * Plain-language problems with a harmonic spectrum that would otherwise show
- * up as a misleading 0% distortion.
- */
-export function spectrumWarnings(parsedSpectrum, rawSpectrum) {
-  const warnings = [];
-  const values = Object.values(parsedSpectrum || {}).map(Number);
-  const hasInput = Array.isArray(rawSpectrum)
-    ? rawSpectrum.length > 0
-    : rawSpectrum && typeof rawSpectrum === 'object'
-      ? Object.keys(rawSpectrum).length > 0
-      : String(rawSpectrum ?? '').trim() !== '';
-  if (!values.length) {
-    warnings.push(hasInput
-      ? 'The harmonic spectrum could not be read. Use "order:percent" pairs such as 5:20, 7:14, 11:9.'
-      : 'No harmonic spectrum was entered, so distortion is 0% by default. Enter "order:percent" pairs such as 5:20, 7:14, 11:9.');
-  } else if (Math.max(...values) <= 1) {
-    warnings.push('Every harmonic magnitude is 1% or less. Spectrum values are percent of the fundamental (20 means 20%, not 0.2).');
-  }
-  return warnings;
-}
-
-/**
- * The parts of a typed spectrum that parseSpectrum() leaves out, so that a page can ask for them. Spectrum tables
- * start with the fundamental, "1:100". That one is no mistake, and leaving it out changes nothing.
- * @param {any} text such as "5:20, 7;14" @returns {string[]} here "7" and "14"
- */
-export function unreadSpectrumParts(text) {
-  return String(text ?? '').replace(/%/g, '').replace(/\s*([:=])\s*/g, '$1').split(/[,;\s]+/).filter(Boolean)
-    .filter(part => {
-      const [order, percent, ...more] = part.split(/[:=]/);
-      if (Number(order) === 1 && Number(percent) === 100 && !more.length) return false;
-      return more.length > 0 || !Number.isInteger(Number(order)) || Number(order) < 2 || !percent || !(Number(percent) >= 0);
-    });
-}
+export { parseSpectrum, spectrumWarnings, unreadSpectrumParts };
 
 const limitForVoltage = kv => voltageDistortionLimits(kv).thd;
 
@@ -131,7 +70,8 @@ function readArray(comp, keys) {
   return Array.isArray(value) ? value : [];
 }
 
-const DEFAULT_FILTER_Q = 30;
+/** Quality factor of a filter that names none, at its tuning order. */
+export const DEFAULT_FILTER_Q = 30;
 
 /**
  * Per-phase admittance of a single-tuned filter (a capacitor in series with a reactor) at harmonic h. Below
@@ -143,7 +83,7 @@ const DEFAULT_FILTER_Q = 30;
  * @param {{ b1: number, order: number, q: number }} filter capacitor susceptance at the fundamental, tuning
  *   order and quality factor at the tuning order
  */
-function tunedFilterAdmittance(h, { b1, order, q }) {
+export function tunedFilterAdmittance(h, { b1, order, q }) {
   const xC1 = 1 / b1;
   const r = xC1 / (q * order);
   const x = h * xC1 / (order * order) - xC1 / h;
@@ -243,6 +183,29 @@ export function estimateHarmonicDistortion({
 }
 
 /**
+ * The capacitors beside each harmonic source: the ones listed on the source itself, or else the banks drawn on its
+ * voltage level. A bank that is incomplete leaves the voltage of the source unchecked.
+ * @param {any[]} comps
+ * @returns {(comp: any, voltageV: number) => { capacitorBanks: any[], filters: any[], problem: string }}
+ */
+function capacitorReader(comps) {
+  const { components } = joinSheetLinks(comps);
+  const beside = banksBeside(components);
+  const frequencyHz = resolveSystemFrequencyHz(components, { siteFrequencyHz: siteValue(getSiteData(), 'frequencyHz') });
+  return (comp, voltageV) => {
+    const capacitorBanks = [...readArray(comp, ['capacitors', 'capacitorBanks'])];
+    const filters = [...readArray(comp, ['filters', 'harmonicFilters'])];
+    if (capacitorBanks.length || filters.length) return { capacitorBanks, filters, problem: '' };
+    const drawn = beside(comp.id).map(bank => readCapacitorBank(bank, { busKv: voltageV / 1000, frequencyHz }));
+    const incomplete = drawn.find(bank => bank.problem);
+    drawn.filter(bank => !bank.problem).forEach(({ kvar, reactorPct }) => {
+      if (reactorPct) filters.push({ kvar, order: Math.sqrt(100 / reactorPct) }); else capacitorBanks.push({ kvar });
+    });
+    return { capacitorBanks, filters, problem: incomplete ? `The capacitor bank ${incomplete.label} ${incomplete.problem}, and a bank can multiply the distortion.` : '' };
+  };
+}
+
+/**
  * Frequency‑domain harmonic study. For each component flagged as a harmonic
  * source, a reduced Thevenin model estimates source-level current THD and bus
  * voltage THD. IEEE 519 compliance requires aggregation at the PCC and current
@@ -256,6 +219,7 @@ export function runHarmonics() {
     ? sheets.flatMap(s => s.components)
     : sheets).filter(c => c && c.type !== 'annotation' && c.type !== 'dimension');
   const results = {};
+  const capacitorsBeside = capacitorReader(comps);
 
   comps.forEach(c => {
     if (!truthyStudyFlag(pickFirst(c, ['harmonicSource', 'harmonic_source']))) return;
@@ -264,6 +228,7 @@ export function runHarmonics() {
     const P = readLoadKw(c);
     const I1 = readFundamentalCurrent(c, V, P);
     const scMVA = Number(pickFirst(c, ['scMVA', 'short_circuit_mva', 'thevenin_mva'])) || 0;
+    const { capacitorBanks, filters, problem } = capacitorsBeside(c, V);
     const estimate = V > 0
       ? estimateHarmonicDistortion({
           lineVoltageV: V,
@@ -271,8 +236,8 @@ export function runHarmonics() {
           spectrum,
           shortCircuitMva: scMVA,
           xrRatio: Number(pickFirst(c, ['xrRatio', 'x_r_ratio'])) || 10,
-          capacitorBanks: readArray(c, ['capacitors', 'capacitorBanks']),
-          filters: readArray(c, ['filters', 'harmonicFilters']),
+          capacitorBanks,
+          filters,
         })
       : {
           ithd: 0,
@@ -280,6 +245,9 @@ export function runHarmonics() {
           evaluable: false,
           reason: 'Line-line voltage at the evaluation bus is required for harmonic screening.',
         };
+    // A spectrum that wasn't read whole is no 0%, and a bank that is incomplete is no missing bank.
+    const unread = spectrumProblem(spectrum);
+    if ((unread || problem) && estimate.evaluable) Object.assign(estimate, { vthd: null, evaluable: false, reason: unread || problem });
     const limit = limitForVoltage(V / 1000);
     const ct = resolveCtForComponent(c, comps);
     results[c.id] = {
@@ -291,12 +259,27 @@ export function runHarmonics() {
       calculationStatus: 'screening-only',
       pccAggregated: false,
       currentTddEvaluated: false,
-      requiredInputs: [...(estimate.evaluable ? [] : [estimate.reason]), ...(estimate.warnings || [])],
+      requiredInputs: [...new Set([...(estimate.evaluable ? [] : [estimate.reason]), ...(estimate.warnings || [])])],
       modelDetails: estimate,
     };
   });
 
   return results;
+}
+
+/**
+ * Neutral current of one harmonic order, from the current of that order in each phase.
+ *
+ * "The sum of the three phase currents returns through the neutral conductor", and "if a system is not balanced,
+ * then each harmonic can have positive, negative, and zero sequence components": Grady, Understanding Power System
+ * Harmonics, sections 5.2 and 3.8,
+ * https://web.ecs.baylor.edu/faculty/grady/understanding_power_system_harmonics_grady_april_2012.pdf
+ * The phases of the 3rd, 6th, 9th ... are in step and add up. Those of any other order are 120° apart, so only equal
+ * currents cancel. Each phase is taken with the same angle to its own voltage, because no angles are entered.
+ * @param {number} order @param {number} a @param {number} b @param {number} c amperes
+ */
+function neutralOfOrder(order, a, b, c) {
+  return order % 3 === 0 ? a + b + c : Math.sqrt(Math.max(0, a * a + b * b + c * c - a * b - b * c - c * a));
 }
 
 /**
@@ -307,10 +290,9 @@ export function runHarmonics() {
  * supply a `phaseData` override map keyed by component id:
  *   { [id]: { harmonicsA?, harmonicsB?, harmonicsC? } }
  *
- * Triplen harmonic orders (3, 6, 9 … = zero-sequence) do not cancel in the
- * neutral conductor of a 4-wire system — they sum arithmetically from all three
- * phases.  This function computes the resulting neutral RMS current and flags
- * overload (neutral > 100 % of phase FLA).
+ * The neutral of a 4-wire system carries the sum of the three phase currents. This
+ * function computes its harmonic RMS current and flags overload (neutral > 100 % of
+ * phase FLA). The fundamental is taken as balanced, because each source has one current.
  *
  * @param {Object} [phaseData={}] Optional per-component per-phase override map.
  * @returns {Object<string,{
@@ -330,6 +312,7 @@ export function runHarmonicsUnbalanced(phaseData = {}) {
     ? sheets.flatMap(s => s.components)
     : sheets).filter(c => c && c.type !== 'annotation' && c.type !== 'dimension');
   const results = {};
+  const capacitorsBeside = capacitorReader(comps);
 
   comps.forEach(c => {
     if (!truthyStudyFlag(pickFirst(c, ['harmonicSource', 'harmonic_source']))) return;
@@ -345,15 +328,14 @@ export function runHarmonicsUnbalanced(phaseData = {}) {
     const compHarmonicsA = pickValue(c, 'harmonicsA');
     const compHarmonicsB = pickValue(c, 'harmonicsB');
     const compHarmonicsC = pickValue(c, 'harmonicsC');
-    const specA = parseSpectrum(override.harmonicsA ?? compHarmonicsA ?? baseSpectrum);
-    const specB = parseSpectrum(override.harmonicsB ?? compHarmonicsB ?? baseSpectrum);
-    const specC = parseSpectrum(override.harmonicsC ?? compHarmonicsC ?? baseSpectrum);
+    const typed = [override.harmonicsA ?? compHarmonicsA, override.harmonicsB ?? compHarmonicsB, override.harmonicsC ?? compHarmonicsC].map(spectrum => spectrum ?? baseSpectrum);
+    const [specA, specB, specC] = typed.map(spectrum => parseSpectrum(spectrum));
+    const unread = typed.map(spectrum => spectrumProblem(spectrum)).find(Boolean);
     const balanced = !override.harmonicsA && !override.harmonicsB && !override.harmonicsC
       && !compHarmonicsA && !compHarmonicsB && !compHarmonicsC;
 
     const scMVA = Number(pickFirst(c, ['scMVA', 'short_circuit_mva', 'thevenin_mva'])) || 0;
-    const capacitorBanks = readArray(c, ['capacitors', 'capacitorBanks']);
-    const filters = readArray(c, ['filters', 'harmonicFilters']);
+    const { capacitorBanks, filters, problem } = capacitorsBeside(c, V);
     const xrRatio = Number(pickFirst(c, ['xrRatio', 'x_r_ratio'])) || 10;
 
     // Compute ITHD and VTHD for a single phase spectrum
@@ -370,18 +352,15 @@ export function runHarmonicsUnbalanced(phaseData = {}) {
         capacitorBanks,
         filters,
       });
-      return { ithd: estimate.ithd, vthd: estimate.vthd };
+      return { ithd: estimate.ithd, vthd: unread || problem ? null : estimate.vthd };
     }
 
     const phaseA = phaseResult(specA);
     const phaseB = phaseResult(specB);
     const phaseC = phaseResult(specC);
 
-    // Neutral current: triplen (zero-sequence) orders sum arithmetically
-    const allOrders = new Set(
-      [...Object.keys(specA), ...Object.keys(specB), ...Object.keys(specC)]
-        .map(Number).filter(h => h > 1 && h % 3 === 0)
-    );
+    // Neutral current: the sum of the three phase currents, order by order (neutralOfOrder).
+    const allOrders = new Set([...Object.keys(specA), ...Object.keys(specB), ...Object.keys(specC)].map(Number).filter(h => h > 1));
     let neutralI2 = 0;
     let dominantOrder = 0;
     let dominantContrib = 0;
@@ -389,7 +368,7 @@ export function runHarmonicsUnbalanced(phaseData = {}) {
       const IAh = I1 * ((specA[h] || 0) / 100);
       const IBh = I1 * ((specB[h] || 0) / 100);
       const ICh = I1 * ((specC[h] || 0) / 100);
-      const INh = IAh + IBh + ICh;
+      const INh = neutralOfOrder(h, IAh, IBh, ICh);
       neutralI2 += INh * INh;
       if (INh > dominantContrib) { dominantContrib = INh; dominantOrder = h; }
     });
@@ -425,7 +404,7 @@ export function runHarmonicsUnbalanced(phaseData = {}) {
       currentTddEvaluated: false,
       requiredInputs: worstVthd === null
         ? [V > 0
-            ? 'Short-circuit MVA at the evaluation bus is required for voltage-distortion screening.'
+            ? unread || problem || 'Short-circuit MVA at the evaluation bus is required for voltage-distortion screening.'
             : 'Line-line voltage at the evaluation bus is required for harmonic screening.']
         : [],
     };

@@ -132,9 +132,9 @@ describe('studies (89)', () => {
       await request('POST', '/projects/small', headers, { data: busChain(2) });
       const result = await request('POST', '/api/v1/projects/small/studies/short-circuit', headers, {});
       assert.equal(result.status, 200);
-      // 500 MVA at 13.8 kV: 500 / (sqrt(3) x 13.8) = 20.92 kA, times the IEC
-      // 60909 voltage factor of 1.10 = 23.01 kA.
-      assert.ok(Math.abs(result.body.shortCircuit.B0.threePhaseKA - 23.01) < 0.05, JSON.stringify(result.body.shortCircuit.B0));
+      // 500 MVA at 13.8 kV: 500 / (sqrt(3) x 13.8) = 20.92 kA. The project has no saved method, so this is an IEC
+      // run, where the voltage factor of 1.10 is in the grid's impedance too and a fault there reads as declared.
+      assert.ok(Math.abs(result.body.shortCircuit.B0.threePhaseKA - 20.92) < 0.01, JSON.stringify(result.body.shortCircuit.B0));
       assert.equal((await request('POST', '/api/v1/projects/small/studies/toString', headers, {})).status, 404);
     });
   });

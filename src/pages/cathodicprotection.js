@@ -999,14 +999,20 @@ bootstrapPage({
     if (fieldset) {
       fieldset.disabled = !enabled;
     }
+    // One reading is enough, so the potential is only required while there is no other.
     ['test-method', 'measurement-context', 'reference-electrode-location', 'ir-drop-compensation-method',
-      'measured-off-potential', 'simulated-polarization-shift', 'test-point-count', 'test-point-pass-count']
+      'test-point-count', 'test-point-pass-count']
       .forEach((id) => {
         const field = document.getElementById(id);
         if (field) {
           field.required = enabled;
         }
       });
+    const blank = (id) => !document.getElementById(id)?.value.trim();
+    const noReading = blank('measured-off-potential') && blank('simulated-polarization-shift')
+      && (document.getElementById('test-method')?.value !== 'coupon' || blank('coupon-depolarization'));
+    const potential = document.getElementById('measured-off-potential');
+    if (potential) potential.required = enabled && noReading;
     if (status) {
       status.textContent = enabled
         ? 'Field evidence is enabled. Enter actual project measurements before calculating.'
@@ -1532,9 +1538,10 @@ bootstrapPage({
       return;
     }
     clearValidationState();
+    refreshCriteriaEvidenceFields();
     if (!form.checkValidity()) {
       const firstInvalidField = [...form.elements].find((field) => field.willValidate && !field.validity.valid);
-      const message = firstInvalidField?.validationMessage || 'Review the highlighted field and try again.';
+      const message = (firstInvalidField?.id === 'measured-off-potential' && !firstInvalidField.value ? 'Enter the potential here or the polarization shift below.' : firstInvalidField?.validationMessage) || 'Review the highlighted field and try again.';
       showInputValidationError(message, firstInvalidField);
       return;
     }
@@ -1766,10 +1773,10 @@ function renderResults(result, root) {
   const unresolvedHighRisk = interference.unresolvedHighRisk === true;
   const criteriaStatusLabel = criteriaEvidence.overallStatus === 'pass'
     ? 'Pass'
-    : (criteriaEvidence.overallStatus === 'fail' ? 'Fail' : 'Not evaluated');
+    : (criteriaEvidence.overallStatus === 'fail' ? 'Fail' : criteriaEvidence.overallStatus === 'incomplete' ? 'Incomplete' : 'Not evaluated');
   const criteriaStatusClass = criteriaEvidence.overallStatus === 'pass'
     ? 'result-badge--pass'
-    : (criteriaEvidence.overallStatus === 'fail' ? 'result-badge--fail' : '');
+    : (criteriaEvidence.overallStatus === 'fail' ? 'result-badge--fail' : criteriaEvidence.overallStatus === 'incomplete' ? 'result-badge--not-run' : '');
   const reportExport = result.reportExport || buildReportExportData(result, getStudyApprovals().cathodicProtection || null);
   const verificationPlan = reportExport.verificationPlan || {};
   const verificationRequiredCommissioningTests = Array.isArray(verificationPlan.requiredCommissioningTests)
@@ -1949,8 +1956,8 @@ function renderResults(result, root) {
             <tr><td>IR-drop compensation method</td><td>${escapeHtml(result.irDropCompensationMethod || 'unknown')}</td></tr>
             <tr><td>Measured IR-drop</td><td>${Number.isFinite(result.measuredIrDropMv) ? `${result.measuredIrDropMv} mV` : 'Not provided'}</td></tr>
             <tr><td>Coupon depolarization</td><td>${Number.isFinite(result.couponDepolarizationMv) ? `${result.couponDepolarizationMv} mV` : 'Not provided'}</td></tr>
-            <tr><td>Measured structure potential</td><td>${result.measuredInstantOffPotentialMv} mV</td></tr>
-            <tr><td>Measured polarization shift</td><td>${result.simulatedPolarizationShiftMv} mV</td></tr>
+            <tr><td>Measured structure potential</td><td>${Number.isFinite(result.measuredInstantOffPotentialMv) ? `${result.measuredInstantOffPotentialMv} mV` : 'Not entered'}</td></tr>
+            <tr><td>Measured polarization shift</td><td>${Number.isFinite(result.simulatedPolarizationShiftMv) ? `${result.simulatedPolarizationShiftMv} mV` : 'Not entered'}</td></tr>
             <tr><td>Test points passing</td><td>${result.passingTestPointCount} / ${result.testPointCount}</td></tr>` : ''}
             <tr><td>Foreign-structure relationship</td><td>${escapeHtml(result.interferenceGeometry || 'none')}</td></tr>
             <tr><td>Dominant interference source</td><td>${escapeHtml(result.interferenceSourceType || 'none')}</td></tr>
@@ -1976,6 +1983,7 @@ function renderResults(result, root) {
         <p class="field-hint">Measurement basis: method ${escapeHtml(measurementCorrections.metadata?.testMethod || result.testMethod || 'instant-off')}, context ${escapeHtml(measurementCorrections.metadata?.measurementContext || result.measurementContext || 'unknown')}, reference ${escapeHtml(measurementCorrections.metadata?.referenceElectrodeLocation || result.referenceElectrodeLocation || 'unknown')}.</p>
         <p class="field-hint">Correction summary: ${escapeHtml(measurementCorrections.correctionSummary || 'No correction summary provided.')}</p>
         <div class="result-badge ${criteriaStatusClass}">${criteriaStatusLabel}: criteria set evaluation</div>
+        ${criteriaEvidence.acceptanceRule ? `<p class="field-hint">${escapeHtml(criteriaEvidence.acceptanceRule)}${criteriaEvidence.overallStatus === 'incomplete' ? ' A reading is missing, so this is neither a pass nor a fail.' : ''}</p>` : ''}
         ${measurementWarnings.length ? `<p class="field-hint"><strong>Validation warnings:</strong> ${escapeHtml(measurementWarnings.join(' | '))}</p>` : '<p class="field-hint">Validation warnings: none.</p>'}
         <div class="table-wrap">
           <table class="data-table" aria-label="Protection criteria pass fail table">
@@ -2628,7 +2636,7 @@ function buildVerificationPlan(result, approval = null) {
       `Mitigation profile: ${interference.profile?.label || 'Baseline mitigation profile'}`
     ],
     correctiveActionThresholds: [
-      'Any failed protection criterion requires corrective action and re-test before final compliance.',
+      'Field readings that do not meet the protection criteria require corrective action and re-test before final compliance.',
       'Unresolved high interference risk requires mitigation completion before compliance closure.',
       'Negative life safety margin requires design update or contingency mass increase.'
     ],

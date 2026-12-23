@@ -38,6 +38,23 @@ export default {
       page.clean();
     },
   },
+  batteryShort: {
+    title: 'Battery Sizing gives no bank under an hour, keeps the UPS and leads to the maker\'s data',
+    async run() {
+      const page = await openPage('battery');
+      page.type('runtime-hours', '0.25');
+      await page.run('#battery-form');
+      assert.equal(page.verdict(), 'Incomplete');
+      assert.match(page.headline(), /The battery is not sized\. A discharge of 15 min needs the maker’s discharge table\./);
+      assert.match(text(page.byId('results')), /Battery size: Incomplete\..*Screening standard UPS size ?60 kVA/);
+      assert.doesNotMatch(text(page.byId('results')), /kWh battery bank|NaN|null/);
+      assert.equal(text(page.byId('battery-racks')), '');
+      page.byId('battery-answer').querySelector('[data-answer-action="maker-data"]').click();
+      assert.equal(page.byId('sizing-method').value, 'manufacturer-duty-cycle');
+      assert.equal(page.byId('manufacturer-duty-cycle-inputs').hidden, false);
+      page.clean();
+    },
+  },
   batteryProject: {
     title: 'Battery Sizing takes its loads from the Load List, and only the ticked ones',
     async run() {

@@ -293,7 +293,7 @@
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>Average and peak load, runtime, chemistry, temperature and margins. For a real cell selection, add the duty cycle and the maker’s discharge table.</dd></div>
           <div><dt>What you get</dt><dd>Bank size in kWh, UPS size in kVA, runtime at other loads and a rack layout.</dd></div>
-          <div><dt>What it means</dt><dd>The quick method is for budget and floor space. Order from the duty cycle method with the maker’s data, and remember that the bank must still do its job at the end of its life.</dd></div>
+          <div><dt>What it means</dt><dd>The quick method is for budget and floor space, and for a runtime of an hour or more. Order from the duty cycle method with the maker’s data, and remember that the bank must still do its job at the end of its life.</dd></div>
         </dl>
         <p><a href="battery.html">Open Battery / UPS Sizing</a></p>
       </details>
@@ -301,15 +301,15 @@
         <summary>Generator Sizing</summary>
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>Loads with demand factors, altitude, ambient temperature, the largest motor and how it starts, and the fuel tank.</dd></div>
-          <div><dt>What you get</dt><dd>The smallest standard set after site derating, the voltage dip when the motor starts and the runtime.</dd></div>
-          <div><dt>What it means</dt><dd>Either the running load or the motor start can set the size. If the dip is over your limit, use a softer start or a larger alternator.</dd></div>
+          <div><dt>What you get</dt><dd>The smallest standard set after site derating, the voltage dip and engine power when the motor starts, and the runtime.</dd></div>
+          <div><dt>What it means</dt><dd>The running load, the voltage dip or the engine power during the motor start can set the size. If the dip is over your limit, use a softer start or a larger alternator.</dd></div>
         </dl>
         <p><a href="generatorsizing.html">Open Generator Sizing</a></p>
       </details>
       <details class="page-help page-help--index">
         <summary>Heat Trace Sizing</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Pipe size, insulation, lowest ambient temperature, wind, the temperature to maintain, supply voltage and circuit length.</dd></div>
+          <div><dt>What to enter</dt><dd>Pipe size, insulation, lowest ambient temperature, wind, the temperature to maintain, supply voltage and circuit length. For self-regulating cable on a pipe above 50 °F (10 °C), also its rating and its output at that temperature.</dd></div>
           <div><dt>What you get</dt><dd>The heat trace to use with its watts and amps, the heat lost against the heat installed, and a bill of materials.</dd></div>
           <div><dt>What it means</dt><dd>The heat installed must be at least the heat lost with your margin. If the circuit is too long for its limit, split it. A branch can be sent to the Load List.</dd></div>
         </dl>
@@ -467,16 +467,16 @@
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>SDS and SD1 for the site, the risk category, the importance factor, the tray height, the roof height and the weight of the tray with its cables.</dd></div>
           <div><dt>What you get</dt><dd>The seismic design category, the force along the tray in each direction and the largest brace spacing.</dd></div>
-          <div><dt>What it means</dt><dd>Multiply the force along the tray by the brace spacing to get the load on one brace, then choose the brace and its anchor for that load. The method is ASCE 7-16.</dd></div>
+          <div><dt>What it means</dt><dd>Multiply the force along the tray by the brace spacing to get the load on one brace, then choose the brace for that load. Its anchor in concrete or masonry needs twice as much. Choose the edition of ASCE 7 that your code names.</dd></div>
         </dl>
         <p><a href="seismicBracing.html">Open Seismic Bracing</a></p>
       </details>
       <details class="page-help page-help--index">
         <summary>Wind Load</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Basic wind speed from the ASCE 7 Hazard Tool, the exposure category, the height, the tray width, its covers and the support span.</dd></div>
-          <div><dt>What you get</dt><dd>Design wind pressure and the side force along the tray and on each support.</dd></div>
-          <div><dt>What it means</dt><dd>The side force is what the support and its bracing must resist. Speed counts most, because the force grows with its square. Tray height, covers and a longer span raise it too.</dd></div>
+          <div><dt>What to enter</dt><dd>Basic wind speed from the ASCE 7 Hazard Tool, the exposure category, the height of the tray above grade, the height of its side and the support span.</dd></div>
+          <div><dt>What you get</dt><dd>Design wind pressure and the side force per foot and on each support.</dd></div>
+          <div><dt>What it means</dt><dd>The side force is what the support and its bracing must resist. Speed counts most, because the force grows with its square. A higher tray, a higher side and a longer span raise it too.</dd></div>
         </dl>
         <p><a href="windload.html">Open Wind Load</a></p>
       </details>
@@ -493,8 +493,8 @@
         <summary>Conductor Sag-Tension</summary>
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>The conductor, the spans in the section, the NESC loading district and the design tension as a percentage of strength. The height of the attachments and the clearance needed are optional.</dd></div>
-          <div><dt>What you get</dt><dd>The largest sag, the clearance to ground, the tension under ice, wind and heat, and a stringing table for the crew.</dd></div>
-          <div><dt>What it means</dt><dd>Use the largest sag to check clearance to ground and the largest tension for the structures. The crew uses the row for the temperature on the day.</dd></div>
+          <div><dt>What you get</dt><dd>The largest sag, the clearance to ground, the tension under ice, wind and heat, and how the bare conductor hangs at each temperature after that load.</dd></div>
+          <div><dt>What it means</dt><dd>Hold the sag after creep against the ground, and the largest tension against the structures. Incomplete: creep could bring the line too low. Don’t string new conductor to these sags: take initial sag from the maker’s table or a SAG10 run.</dd></div>
         </dl>
         <p><a href="sagtension.html">Open Conductor Sag-Tension</a></p>
       </details>
@@ -676,8 +676,8 @@
       <details class="page-help page-help--index">
         <summary>BESS Hazard / Thermal Runaway</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Capacity, chemistry and arrangement of the batteries, the room, the vent, and what stands nearby with its distance.</dd></div>
-          <div><dt>What you get</dt><dd>Distances that need review, an estimate of how a cell failure spreads and a first vent area.</dd></div>
+          <div><dt>What to enter</dt><dd>Capacity, chemistry and arrangement of the batteries, the maker's UL 9540A test result, the room, the vent, and what stands nearby with its distance.</dd></div>
+          <div><dt>What you get</dt><dd>Distances that need review, how a cell failure spread in the maker's test and a first vent area.</dd></div>
           <div><dt>What it means</dt><dd>These are triggers for review and not code clearances. The UL 9540A test report and the adopted fire code decide.</dd></div>
         </dl>
         <p><a href="bessHazard.html">Open BESS Hazard / Thermal Runaway</a></p>
@@ -861,7 +861,7 @@
       <details class="page-help page-help--index">
         <summary>Egress Lighting</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Room size, mounting height, reflectances, number of luminaires, lumens and the light loss factor. Add the IES file of the luminaire if you have it.</dd></div>
+          <div><dt>What to enter</dt><dd>Room size, mounting height, reflectances, number of luminaires, lumens and the light loss factor. Add the IES file of the luminaire if you have it, and which way its 0° plane points.</dd></div>
           <div><dt>What you get</dt><dd>Average light on the floor, a map of the light, and the darkest point. Without an IES file the darkest point is an estimate.</dd></div>
           <div><dt>What it means</dt><dd>NFPA 101 asks for an average of 1 fc and at least 0.1 fc at any point when the lights start on emergency power. An estimate is never a pass.</dd></div>
         </dl>

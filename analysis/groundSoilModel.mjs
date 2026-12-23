@@ -515,10 +515,16 @@ const STEP_DIRECTIONS = Array.from({ length: 8 }, (_, i) => ({
  * @param {number} etouchLimit    Tolerable touch voltage (V)
  * @param {number} estepLimit     Tolerable step voltage (V)
  * @param {number} [resolution=2] Grid spacing for map (m)
+ * @param {number|null} [stepVoltage=null] Step voltage Es of the analysis (V). The map's step
+ *   voltages are raised until the highest one equals it. Even leakage puts too little current at
+ *   the edge, where the step is worst: it gives 35 to 47% less than the RESIS program on square
+ *   grids of 40 to 80 m, while Es is within 9% of it (Balakrishnan, Montana State University 1990,
+ *   table 2, https://scholarworks.montana.edu/bitstreams/81e41043-1c23-4936-8918-f92b708b5e80/download).
+ *   A map that already reads higher than Es is left as it is.
  * @returns {Array<{x,y,surfaceV,touchV,stepV,riskClass}>}
  *   Flat array of map cells. `_method` field is 'screening-superposition'.
  */
-export function buildHazardMap(gridGeometry, rho, Ig, Rg, etouchLimit, estepLimit, resolution = 2) {
+export function buildHazardMap(gridGeometry, rho, Ig, Rg, etouchLimit, estepLimit, resolution = 2, stepVoltage = null) {
   const { conductors, totalConductorLength, bounds } = gridGeometry;
   const { minX, maxX, minY, maxY } = bounds;
   const GPR = Ig * Rg;
@@ -547,16 +553,22 @@ export function buildHazardMap(gridGeometry, rho, Ig, Rg, etouchLimit, estepLimi
         stepV = Math.max(stepV, Math.abs(surfaceV - oneMetreAway));
       }
 
-      const riskClass = classifyRiskPoint(touchV, stepV, etouchLimit, estepLimit);
-
-      result.push({
-        x, y, surfaceV, touchV, stepV, riskClass,
-        _method: 'screening-superposition'
-      });
+      result.push({ x, y, surfaceV, touchV, stepV });
     }
   }
 
-  return result;
+  const highestStep = result.reduce((highest, cell) => Math.max(highest, cell.stepV), 0);
+  const stepScale = highestStep > 0 && stepVoltage > highestStep ? stepVoltage / highestStep : 1;
+  return result.map(cell => {
+    // The highest cell takes Es itself, so that rounding can't put it over a limit that Es just meets.
+    const stepV = stepScale > 1 && cell.stepV === highestStep ? stepVoltage : cell.stepV * stepScale;
+    return {
+      ...cell,
+      stepV,
+      riskClass: classifyRiskPoint(cell.touchV, stepV, etouchLimit, estepLimit),
+      _method: 'screening-superposition',
+    };
+  });
 }
 
 // ---------------------------------------------------------------------------

@@ -61,9 +61,9 @@ const expectedEnergy = (params, box, T) => {
   return Math.max(incidentEnergy(params, ac, 'full', T).E_cal, incidentEnergy(params, ac, 'reduced', T).E_cal);
 };
 const mvBox = { height_mm: 1143, width_mm: 762, depth_mm: 762 };
-// 13.8 kV switchgear, about 20 kA bolted (the short-circuit study applies c = 1.1), 914 mm.
+// 13.8 kV switchgear, about 20 kA bolted (at the voltage before the fault, without the c = 1.1 of the short-circuit study), 914 mm.
 const mvLine = (tccId, cbExtra = {}) => ({ activeSheet: 0, sheets: [{ name: 'MV', components: [
-  { id: 'src', type: 'utility_source', voltage: 13800, thevenin_mva: Math.sqrt(3) * 13.8 * 20 / 1.1, connections: [{ target: 'cb', sourcePort: 0, targetPort: 0 }] },
+  { id: 'src', type: 'utility_source', voltage: 13800, thevenin_mva: Math.sqrt(3) * 13.8 * 20, connections: [{ target: 'cb', sourcePort: 0, targetPort: 0 }] },
   { id: 'cb', type: 'breaker', subtype: 'breaker', tccId, voltage: 13800, connections: [{ target: 'swgr', sourcePort: 0, targetPort: 0 }], ...cbExtra },
   { id: 'swgr', type: 'bus', subtype: 'Bus', kV: 13.8, enclosure: 'Box', gap: 152, working_distance: 914, electrode_config: 'VCB',
     enclosure_height: mvBox.height_mm, enclosure_width: mvBox.width_mm, enclosure_depth: mvBox.depth_mm },

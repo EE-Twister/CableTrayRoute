@@ -1,7 +1,7 @@
 # BESS Hazard / Thermal Runaway
 
 CableTrayRoute provides preliminary engineering screening for battery energy
-storage system layouts, generic thermal-runaway sensitivity, and
+storage system layouts, the tested spread of a cell failure, and
 deflagration-vent inputs. It does **not** determine NFPA 855 or NFPA 68
 compliance, complete or approve a Hazard Mitigation Analysis (HMA), or replace
 UL 9540A and project-specific gas test data.
@@ -18,7 +18,7 @@ UL 9540A and project-specific gas test data.
 ## What the page shows
 
 The answer comes first: each alert in words, then the closest thing against its review distance, the fitted vent area
-against the area needed, and the time a whole rack takes to burn against 30 minutes. It says which checks were left out
+against the area needed, and the tested time a whole rack takes to burn against 30 minutes. It says which checks were left out
 and why. It never reads "Passes". The drawing beside the list shows each thing at its distance with the review distance
 shaded. The page doesn't know directions, so each thing has a row of its own.
 
@@ -31,10 +31,14 @@ the CSV file stay in the units below.
 | Input | Unit | Notes |
 |---|---|---|
 | Total rated capacity | kWh | Used only to select a built-in advisory distance reference |
-| Battery chemistry | — | Selects generic propagation assumptions for LFP, NMC, NCA, lead-acid, or NiCd |
-| Cells per module | — | Used by the generic propagation sensitivity model |
-| Modules per rack | — | Used by the generic propagation sensitivity model |
-| Ambient temperature | °C | Applies a simple temperature sensitivity factor |
+| Battery chemistry | — | LFP, NMC, NCA, lead-acid, or NiCd. Recorded with the result. It sets no spread time |
+| Cells per module | — | The arrangement of the project, to compare with the tested one. Optional |
+| Modules per rack | — | As above. Optional |
+| Where the failure stopped | — | From the UL 9540A report: in the first cell, in the first module, or it spread |
+| Time to the next cell | min | From the UL 9540A report. Optional |
+| Time through the first module | min | From the UL 9540A report. Optional |
+| Time from the first module through the rack | min | From the UL 9540A report. Without it the spread is not checked, unless the failure stopped earlier |
+| Ambient temperature | °C | Adds a note above 40 °C. It changes no spread time |
 | Room volume | m³ | Input to the preliminary vent equation |
 | Vent opening pressure, P_stat | kPa | Assumed vent activation pressure |
 | Reduced pressure, P_red | kPa | Highest pressure the room may see while venting, set by its strength. Optional; without it no vent area is calculated |
@@ -61,21 +65,24 @@ compliance pass. Final separation must be established from the listed system,
 UL 9540A report, adopted code edition, fire-protection features, permitted
 alternatives, and AHJ decisions.
 
-### 2. Generic thermal-runaway sensitivity
+### 2. Spread of a cell failure
 
-The model applies a chemistry-wide base time and an ambient-temperature factor,
-then scales by the entered cell and module counts:
+The page has no spread times of its own. It shows the ones that you enter from the
+UL 9540A report of the maker, and compares the time from the first module through the
+rack with 30 minutes. A shorter time is a **screening alert**.
 
-```text
-temperature factor = 2^(-(ambient °C - 25) / 10)
-cell-to-cell time = chemistry base time × temperature factor
-cell-to-module time = cell-to-cell time × cells per module × 0.7
-module-to-rack time = cell-to-module time × modules per rack × 0.5
-```
+- Without a rack time, the check reads **Incomplete** and the answer lists it as left out.
+- If the report says that the failure stayed in the first cell or the first module, the
+  page says so and compares no time. That is not a pass either.
+- A test result holds only for the cells, modules, racks, gaps and state of charge that
+  were tested. The page doesn't scale it to another arrangement or temperature.
 
-The 0.7 and 0.5 factors are generic assumptions, not validated thermal-barrier
-properties. The result is not a UL 9540A result and must not be used to claim
-propagation resistance, suppression effectiveness, or installation approval.
+Earlier versions had built-in times, such as 8 minutes per NMC cell, scaled by the number
+of cells and the temperature. Published tests differ far too much for that. In
+[Sandia's tests of battery packs](https://www.osti.gov/servlets/purl/1605985) seven touching
+NMC pouch cells were all lost in 64 to 198 seconds, which is 11 to 33 seconds per cell, and
+ten LFP 26650 cells did not spread the failure at all. Studies saved with the built-in
+times show the spread as not checked until the test result is entered.
 
 ### 3. Preliminary deflagration-vent equation
 
@@ -104,8 +111,8 @@ the two values are entered.
 ### 4. Review summary
 
 The overall status is always **engineering review required**. Diagnostic fields
-record whether the inputs meet the built-in separation, 30-minute propagation,
-and vent-area screening references. These flags prioritize investigation; they
+record whether the inputs meet the built-in separation, 30-minute spread,
+and vent-area screening references. A check without its input is left out. These flags prioritize investigation; they
 are not pass/fail code determinations.
 
 ## Implementation

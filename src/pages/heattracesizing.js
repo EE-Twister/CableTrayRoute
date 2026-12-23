@@ -1,6 +1,7 @@
 import {
   HEAT_TRACE_CABLE_TYPES,
   HEAT_TRACE_COMPONENT_ALLOWANCE_TYPES,
+  runHeatTraceAsTyped,
   runHeatTraceSizingAnalysis,
   selectHeatTraceProduct,
   buildLineList,
@@ -8,6 +9,8 @@ import {
   buildControllerSchedule,
   filterHeatTraceProducts,
   mergeHeatTraceProductCatalogs,
+  needsCableOutput,
+  withCheckedOutput,
 } from '../../analysis/heatTraceSizing.mjs';
 import heatTraceProductCatalog from '../../data/heatTraceProducts.json';
 import {
@@ -86,6 +89,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const warningOnlyToggle = document.getElementById('heattrace-warning-only');
   const workspace = document.querySelector('.heattrace-content');
   const environmentSelect = document.getElementById('environment');
+  const outputFields = Array.from(document.querySelectorAll('.heattrace-output-field'));
+  /** The case that the entered output of the cable belongs to. */
+  let outputCase = '';
   const buriedFields = Array.from(document.querySelectorAll('.heattrace-buried-field'));
   const circuitCaseNameInput = document.getElementById('circuit-case-name');
   const addCircuitCaseButton = document.getElementById('add-circuit-case');
@@ -202,7 +208,7 @@ document.addEventListener('DOMContentLoaded', () => {
     assumptions: [
       'Steady-state thermal equilibrium (heat input = heat loss)',
       'Cylindrical insulation geometry; simplified for non-circular cross-sections',
-      'Constant-watt or self-regulating cable selected at rated watt density',
+      'Constant-watt cable selected at its rated watt density; self-regulating cable above 50 °F (10 °C) on the output entered from its curve',
     ],
     limitations: [
       'Startup power (cold inrush current) not modeled in screening',
@@ -230,6 +236,7 @@ document.addEventListener('DOMContentLoaded', () => {
   renderWorkspaceCharts(firstResult);
   captureSensitivityBaseline(firstResult);
   updateBuriedFieldVisibility();
+  updateOutputFields();
   renderCircuitCaseList();
 
   unitSystemSelect?.addEventListener('change', () => chooseUnits(unitSystemSelect.value));
@@ -246,6 +253,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   form.addEventListener('input', () => {
+    updateOutputFields();
     const liveResult = shownResult();
     renderResults(liveResult);
     renderWorkspaceCharts(liveResult);
@@ -354,6 +362,8 @@ document.addEventListener('DOMContentLoaded', () => {
       voltageV: getFloat('voltage-v') || 0,
       heatTraceCableType: get('heat-trace-cable-type')?.value || 'selfRegulating',
       traceRunCount: parseInt(get('trace-run-count')?.value || '1', 10) || 1,
+      cableRatingWPerFt: readCableNumber('cable-rating-wft'),
+      cableOutputWPerFt: readCableNumber('cable-output-wft'),
       componentAllowances: readComponentAllowances(),
       maxCircuitLengthFt: maxCircuitLengthValue,
       soilThermalConductivityWPerMK: soilConductivityValue,
@@ -361,6 +371,28 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     return inputs;
+  }
+
+  /** What the form says about the type of cable and the temperature of the pipe. */
+  function cableCase() {
+    const type = document.getElementById('heat-trace-cable-type')?.value || 'selfRegulating';
+    const maintainTempC = parseFloat(document.getElementById('maintain-temp-c').value);
+    return { needed: needsCableOutput(type, maintainTempC), key: `${type} ${Number.isFinite(maintainTempC) ? maintainTempC.toFixed(3) : ''}` };
+  }
+
+  /** A blank or hidden field is null, never zero. */
+  function readCableNumber(id) {
+    const raw = document.getElementById(id)?.value.trim();
+    return raw && cableCase().needed ? Number(raw) : null;
+  }
+
+  /** Shows the two fields where the output falls, and blanks an output that belongs to another temperature or type. */
+  function updateOutputFields({ restored = false } = {}) {
+    const { needed, key } = cableCase();
+    outputFields.forEach(field => { field.hidden = !needed; });
+    const output = document.getElementById('cable-output-wft');
+    if (output && outputCase && outputCase !== key && !restored) output.value = '';
+    outputCase = key;
   }
 
   function readComponentAllowances() {
@@ -619,25 +651,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const displayRequiredOutput = result.unitSystem === 'metric'
       ? `${result.totalCircuitWatts.toFixed(0)} W`
       : `${wattsToBtuHr(result.totalCircuitWatts).toFixed(0)} BTU/hr`;
-    const displaySelectedRating = result.unitSystem === 'metric'
-      ? `${wPerFtToWPerM(result.recommendedCableRatingWPerFt).toFixed(1)} W/m`
-      : `${result.recommendedCableRatingWPerFt.toFixed(1)} W/ft`;
-    const displayInstalledOutput = result.unitSystem === 'metric'
-      ? `${wPerFtToWPerM(result.installedWPerFt ?? result.recommendedCableRatingWPerFt).toFixed(1)} W/m installed`
-      : `${(result.installedWPerFt ?? result.recommendedCableRatingWPerFt).toFixed(1)} W/ft installed`;
-    const displayInstalledLoad = result.unitSystem === 'metric'
-      ? `${(result.installedTotalWatts ?? result.totalCircuitWatts).toFixed(0)} W`
-      : `${wattsToBtuHr(result.installedTotalWatts ?? result.totalCircuitWatts).toFixed(0)} BTU/hr`;
-    const coverageRatio = Number.isFinite(result.coverageRatio)
-      ? result.coverageRatio * 100
-      : (result.recommendedCableRatingWPerFt > 0 ? (result.requiredWPerFt / result.recommendedCableRatingWPerFt) * 100 : 0);
     resultsDiv.innerHTML = '<div id="heattrace-answer" data-units-text="ft W/ft"></div><div id="heattrace-balance"></div>';
     showStudyAnswer(document.getElementById('heattrace-answer'), 'heatTraceSizing', result);
     const chart = heatChart(result);
     if (chart) mountChart(document.getElementById('heattrace-balance'), chart);
 
     renderSideWarnings(result);
-    renderDetailPanels(result, { displayDeltaT, displayHeatLoss, displayRequiredOutput, displaySelectedRating, displayInstalledOutput, displayInstalledLoad, coverageRatio });
+    renderDetailPanels(result, { displayDeltaT, displayHeatLoss, displayRequiredOutput });
   }
 
   function renderSideWarnings(result) {
@@ -683,6 +703,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (circuitDetailPanel) {
       const voltage = result ? (result.voltageV || readInputs().voltageV || 0) : 0;
+      const open = result?.outputBasis === 'incomplete';
+      const perLength = value => (open ? 'Incomplete' : result.unitSystem === 'metric' ? `${wPerFtToWPerM(value).toFixed(1)} W/m` : `${value.toFixed(1)} W/ft`);
       const loadAmps = result ? (result.installedLoadAmps ?? (voltage > 0 ? result.totalCircuitWatts / voltage : 0)) : 0;
       const lineLength = result ? formatLength(result.lineLengthFt, result.unitSystem) : '';
       const effectiveLength = result ? formatLength(result.effectiveTraceLengthFt ?? result.lineLengthFt, result.unitSystem) : '';
@@ -694,14 +716,14 @@ document.addEventListener('DOMContentLoaded', () => {
         ${renderDetailItem('Circuit being sized', 'Heat trace branch circuit/load')}
         ${renderDetailItem('Not included', 'Upstream feeder, transformer, or panel bus sizing')}
         ${renderDetailItem('Cable type', formatHeatTraceCableType(result.heatTraceCableType))}
-        ${renderDetailItem('Selected trace output', `${formatCableRating(result)} selected cable basis`)}
+        ${renderDetailItem('Selected cable rating', perLength(result.recommendedCableRatingWPerFt))}
         ${renderDetailItem('Parallel trace runs', `${result.traceRunCount || 1} run${(result.traceRunCount || 1) === 1 ? '' : 's'}`)}
-        ${renderDetailItem('Installed watt density', summary.displayInstalledOutput || `${(result.installedWPerFt ?? result.recommendedCableRatingWPerFt).toFixed(1)} W/ft installed`)}
-        ${renderDetailItem('Coverage ratio', `${((result.coverageRatio ?? 0) * 100).toFixed(0)}% of required W/ft`)}
+        ${renderDetailItem('Installed watt density', perLength(result.installedWPerFt ?? result.recommendedCableRatingWPerFt))}
+        ${renderDetailItem('Coverage ratio', open ? 'Incomplete' : `${((result.coverageRatio ?? 0) * 100).toFixed(0)}% of required W/ft`)}
         ${renderDetailItem('Cable basis note', result.heatTraceCableSelectionNote || 'Verify manufacturer output curves and circuit limits.')}
         ${renderDetailItem('Required heat load', `${result.totalCircuitWatts.toFixed(0)} W`)}
-        ${renderDetailItem('Installed connected load', `${(result.installedTotalWatts ?? result.totalCircuitWatts).toFixed(0)} W`)}
-        ${renderDetailItem('Estimated branch current', `${loadAmps.toFixed(1)} A at ${voltage.toFixed(0)} V`)}
+        ${renderDetailItem('Installed connected load', open ? 'Incomplete' : `${(result.installedTotalWatts ?? result.totalCircuitWatts).toFixed(0)} W`)}
+        ${renderDetailItem('Estimated branch current', open ? 'Incomplete' : `${loadAmps.toFixed(1)} A at ${voltage.toFixed(0)} V`)}
         ${renderDetailItem('Pipe length', lineLength)}
         ${renderDetailItem('Component allowance', componentAllowanceLength)}
         ${renderDetailItem('Effective trace length', effectiveLength)}
@@ -833,9 +855,7 @@ document.addEventListener('DOMContentLoaded', () => {
       : `${insulationThicknessIn.toFixed(1)} in ${formatMaterialLabel(currentInputs.insulationType)}`;
     const ambientText = airAndWindText(ambientTempC, windSpeedMph);
     const cableRatingText = result
-      ? `${traceRunCount} run${traceRunCount === 1 ? '' : 's'} ${formatHeatTraceCableType(result.heatTraceCableType)}, ${activeUnitSystem === 'metric'
-          ? `${wPerFtToWPerM(result.recommendedCableRatingWPerFt).toFixed(1)} W/m`
-          : `${result.recommendedCableRatingWPerFt.toFixed(1)} W/ft`}`
+      ? `${traceRunCount} run${traceRunCount === 1 ? '' : 's'} ${formatHeatTraceCableType(result.heatTraceCableType)}, ${result.outputBasis === 'incomplete' ? 'cable not checked' : formatCableRating(inShownUnits(result))}`
       : 'Live sizing';
     const effectiveLengthText = result
       ? (activeUnitSystem === 'metric'
@@ -1208,12 +1228,12 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function inShownUnits(result) {
-    return result ? { ...result, unitSystem: activeUnitSystem } : null;
+    return result ? { ...withCheckedOutput(result), unitSystem: activeUnitSystem } : null;
   }
 
   function getLiveAnalysisResult() {
     try {
-      const liveResult = runHeatTraceSizingAnalysis(readInputs());
+      const liveResult = runHeatTraceAsTyped(readInputs());
       liveResult.unitSystem = activeUnitSystem;
       return liveResult;
     } catch (err) {
@@ -1232,8 +1252,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderTemperatureProfileChart(result) {
     if (!temperatureProfileChart || !temperatureProfileLegend) return;
-    if (!result) {
-      renderEmptyChart(temperatureProfileChart, 'Run analysis to render temperature profile.');
+    if (!result?.profile?.length) {
+      renderEmptyChart(temperatureProfileChart, result ? 'Incomplete. Enter the output of the cable at the maintain temperature.' : 'Run analysis to render temperature profile.');
       temperatureProfileLegend.innerHTML = '';
       return;
     }
@@ -1622,6 +1642,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const input = document.getElementById(driver.inputId);
     if (!input) return;
     input.value = String(Number(driver.fromDisplayToInput(applyValue).toPrecision(12)));
+    updateOutputFields();
     const slider = sensitivityControls.querySelector(`#sensitivity-${driver.inputId}`);
     if (slider) {
       slider.value = roundForDisplay(applyValue, driver.inputId);
@@ -1687,8 +1708,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const inputs = readInputs();
     const name = circuitCaseNameInput?.value.trim() || `HT-${circuitCases.length + 1}`;
-    const voltage = inputs.voltageV || 0;
-    const loadAmps = result.installedLoadAmps ?? (voltage > 0 ? result.totalCircuitWatts / voltage : 0);
+    const loadAmps = result.installedLoadAmps;
     const existingIndex = editingCircuitCaseId
       ? circuitCases.findIndex(item => item.id === editingCircuitCaseId)
       : -1;
@@ -1923,6 +1943,9 @@ document.addEventListener('DOMContentLoaded', () => {
     setControlValue('max-circuit-length-ft', inputs.maxCircuitLengthFt);
     setControlValue('burial-depth-ft', inputs.burialDepthFt);
     setControlValue('design-margin-pct', inputs.safetyMarginPct);
+    setControlValue('cable-rating-wft', inputs.cableRatingWPerFt ?? '');
+    setControlValue('cable-output-wft', inputs.cableOutputWPerFt ?? '');
+    updateOutputFields({ restored: true });
     renderComponentAllowanceRows(Array.isArray(inputs.componentAllowances) ? inputs.componentAllowances : []);
     updateBuriedFieldVisibility();
   }
@@ -1992,7 +2015,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <span>${schedule.summary.branchCount} heat-trace branch${schedule.summary.branchCount === 1 ? '' : 'es'}</span>
         <strong>${schedule.summary.totalConnectedWatts.toFixed(0)} W (${schedule.summary.totalConnectedKw.toFixed(2)} kW) connected</strong>
         <small>${escHtml(voltageSummary || 'No voltage basis')}</small>
-        <small>${schedule.summary.overLimitCount} over length limit, ${schedule.summary.warningCount} with warnings</small>
+        <small>${schedule.summary.overLimitCount} over length limit, ${schedule.summary.warningCount} with warnings${schedule.summary.incompleteCount ? `, ${schedule.summary.incompleteCount} Incomplete and not in the load` : ''}</small>
       </div>
       <div class="heattrace-circuit-case-table-wrap">
         <table class="heattrace-circuit-case-table">
@@ -2013,14 +2036,14 @@ document.addEventListener('DOMContentLoaded', () => {
               <td><strong>${escHtml(row.name)}</strong><span>${escHtml(row.warnings.join(' | ') || 'No warnings')}</span></td>
               <td>${renderBranchStatusBadge(row.status)}</td>
               <td>${escHtml(formatLength(row.effectiveTraceLengthFt ?? row.lineLengthFt))} / ${escHtml(formatLength(row.maxCircuitLengthFt))}<br><span>${escHtml(formatLength(row.componentAllowanceLengthFt || 0))} allowance</span></td>
-              <td>${escHtml(formatHeatTraceCableType(row.heatTraceCableType))}<br>${row.selectedWPerFt.toFixed(1)} W/ft x ${row.traceRunCount || 1}</td>
-              <td>${row.totalWatts.toFixed(0)} W<br>${row.loadAmps.toFixed(1)} A @ ${escHtml(formatVoltage(row.voltageV))}<br><span>${row.requiredWatts.toFixed(0)} W required</span></td>
+              <td>${escHtml(formatHeatTraceCableType(row.heatTraceCableType))}<br>${row.incomplete ? 'Cable not checked' : `${row.selectedWPerFt.toFixed(1)} W/ft`} x ${row.traceRunCount || 1}</td>
+              <td>${row.incomplete ? 'Incomplete' : `${row.totalWatts.toFixed(0)} W<br>${row.loadAmps.toFixed(1)} A @ ${escHtml(formatVoltage(row.voltageV))}`}<br><span>${row.requiredWatts.toFixed(0)} W required</span></td>
               <td>
                 <div class="heattrace-circuit-case-actions">
                   <button type="button" class="btn" data-circuit-case-edit="${escHtml(row.id)}">Edit</button>
                   <button type="button" class="btn" data-circuit-case-duplicate="${escHtml(row.id)}">Duplicate</button>
                   <button type="button" class="btn" data-circuit-case-delete="${escHtml(row.id)}">Remove</button>
-                  ${hasNamedProjectContext() && !['invalid'].includes(row.status) ? `<button type="button" class="btn" data-circuit-case-send="${escHtml(row.id)}">Send to Load List</button>` : ''}
+                  ${hasNamedProjectContext() && !row.incomplete && row.status !== 'invalid' ? `<button type="button" class="btn" data-circuit-case-send="${escHtml(row.id)}">Send to Load List</button>` : ''}
                 </div>
               </td>
             </tr>
@@ -2036,6 +2059,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const labelByStatus = {
       withinLimit: 'Within limit',
       warning: 'Review',
+      incomplete: 'Incomplete',
       overLimit: 'Over limit',
       invalid: 'Invalid',
     };
@@ -2481,7 +2505,7 @@ document.addEventListener('DOMContentLoaded', () => {
       [],
       ['Assumptions'],
       ['Sizing method', 'Simplified steady-state heat-balance screening (IEC 62395-2 / IEEE 515-2017)'],
-      ['Product selection', 'Nearest catalog product at or above required W/ft, matching voltage and area classification'],
+      ['Product selection', 'Nearest catalog product at or above required W/ft, matching voltage and area classification. Self-regulating and power-limiting cable above 50 °F (10 °C): only the product with the rating you entered, on its entered output'],
       ['Accessory quantities', 'Screening estimates only — splice/tee kits require project layout; verify all quantities with manufacturer'],
       ['Circuit length check', 'Based on product maxCircuitLengthFt for the selected voltage; verify with manufacturer current-limiting tables'],
     ];
@@ -2664,6 +2688,7 @@ function escHtml(str) {
 
   function classifyHeatTraceWarningSeverity(message) {
     const text = String(message || '').toLowerCase();
+    if (text.startsWith('incomplete')) return 'warning';
     if (text.includes('exceeds available standard ratings') || text.includes('exceeds')) return 'error';
     if (text.includes('very low ambient') || text.includes('high wind') || text.includes('long circuit length')) return 'warning';
     return 'info';

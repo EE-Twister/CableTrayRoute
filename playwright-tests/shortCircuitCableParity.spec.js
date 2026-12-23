@@ -6,7 +6,7 @@
  *
  * Fixture: a 20 MVA, X/R 10 utility source at 480 V feeding MCC-1 through
  * 100 ft of #4 AWG copper in PVC. With the One-Line default IEC method the
- * MCC sees 8.46 kA with the cable and 26.46 kA if the cable is dropped.
+ * MCC sees 9.57 kA with the cable (at 20 °C) and 24.06 kA if the cable is dropped.
  */
 import { test, expect } from '@playwright/test';
 import path from 'path';
@@ -65,7 +65,7 @@ test('One-Line Short Circuit (worker) and Arc Flash basis include Cable Schedule
   await page.waitForFunction(() => window.dataStore.getStudies().shortCircuit?.load_bus);
   const standalone = await page.evaluate(() => window.dataStore.getStudies().shortCircuit);
   expect(standalone.load_bus.method).toBe('IEC');
-  expect(standalone.load_bus.threePhaseKA).toBeCloseTo(8.46, 2);
+  expect(standalone.load_bus.threePhaseKA).toBeCloseTo(9.57, 2);
   expect(standalone.load_bus.impedanceProvenance.segments.map(segment => segment.source)).toContain('Cable Schedule');
 
   await page.evaluate(() => {

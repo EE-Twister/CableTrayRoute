@@ -25,9 +25,9 @@ it('counts the power cables that share the tray and rates the cable with them', 
   assert.equal(grouped.inputs.nCables, 9);
   assert.match(grouped.groupNote, /^9 power cables are assigned to TR-1, this one included\./);
   assert.equal(grouped.bindings.nCables.sourceLabel, 'Cables in TR-1');
-  // Flat spaced table: 0.70 for six cables and 0.03 less for each one more, so 0.70 - 3 x 0.03 = 0.61.
+  // IEC 60364-5-52 Table B.52.17 item 4: 0.72 for nine cables in one layer on a perforated tray.
   const ratio = rate(grouped.inputs) / rate(alone.inputs);
-  assert.ok(Math.abs(ratio - 0.61) < 0.001, `9 cables rate at 0.61 of one alone, got ${ratio}`);
+  assert.ok(Math.abs(ratio - 0.72) < 0.001, `9 cables rate at 0.72 of one alone, got ${ratio}`);
 });
 
 it('counts parallel runs, leaves control cables out, and takes the fullest raceway', () => {

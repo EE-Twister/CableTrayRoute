@@ -572,9 +572,20 @@ const cases = {
     assert.match(page.tag('li-ures'), /^Default/);
     await run();
     // 550 x 1.15 = 632.5, so 650 kV. 650 / 416 - 1 = 56.3%.
+    // That is at the arrester. The page has no starting value for the distance or the steepness, so it isn't a pass.
+    assert.equal(page.answer().headline, 'The equipment needs at least a lightning level (BIL) of 650 kV. The lightning margin at the equipment is not checked.');
+    assert.doesNotMatch(page.answer().badge, /Passes/);
+    assert.match(page.answer().all, /1 of 4 checks were made/);
+    assert.match(page.text('results'), /Only at the arrester/);
+    // 416 + 2 x 1000 x 6 / 300 = 456 kV, and 650 / 456 - 1 = 42.5%.
+    page.type('li-distance', '6');
+    page.type('li-steepness', '1000');
+    await run();
     assert.equal(page.answer().headline, 'Choose equipment with a lightning level (BIL) of 650 kV.');
     assert.match(page.answer().badge, /Partly checked$/, 'no MCOV and no switching check');
     assert.match(page.answer().all, /2 of 4 checks were made/);
+    assert.match(page.text('results'), /416 kV \+ 40 kV over 6 m/);
+    assert.match(page.text('results'), /42\.5%/);
     // 145 / sqrt(3) = 83.72 kV: 84 has 0.3% to spare, which is not the same green as 56%.
     page.type('arrester-mcov', '84');
     await run();
@@ -586,6 +597,13 @@ const cases = {
     page.type('um-select', '420');
     page.type('nominal-kv', '345');
     assert.equal(page.byId('um-select').value, '420');
+    // The standard levels at 1200 kV are not held, so nothing is chosen and nothing reads as a pass or a fail there.
+    page.type('um-select', '1200');
+    page.type('arrester-mcov', '');
+    await run();
+    assert.match(page.answer().headline, /^No insulation level was chosen\. This study does not hold the standard levels for Um 1200 kV\./);
+    assert.match(page.text('results'), /Not held here/);
+    assert.doesNotMatch(page.answer().badge, /Pass|Fail/);
     page.type('li-ures', '-3');
     await run();
     assert.match(page.text('inscoord-form'), /Enter a voltage above 0 kV\./);
@@ -605,7 +623,7 @@ const cases = {
     // The switching values that decide the saved result are on the page.
     assert.equal(page.byId('si-fields').hidden, false);
     assert.equal(page.byId('si-urp').value, '850');
-    assert.match(page.answer().headline, /BIL\) of 1,175 kV and a switching level \(SIL\) of 1,050 kV/);
+    assert.match(page.answer().headline, /BIL\) of 1,175 kV and a switching level \(SIL\) of 1,050 kV\. The lightning margin at the equipment is not checked/);
     page.type('inscoord-project-item', [...page.byId('inscoord-project-item').options].find(option => /MCC-1/.test(option.textContent)).value);
     assert.deepEqual([page.byId('nominal-kv').value, page.byId('um-select').value, page.byId('li-ures').value], ['4.16', '7.2', '']);
     assert.match(page.tag('nominal-kv'), /^From Equipment List/);

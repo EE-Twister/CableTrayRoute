@@ -9,6 +9,7 @@ import { cableLengthFt, drawnSymbolLengthFt } from '../utils/cableLength.mjs';
 import { awgSizeProblem, conductorMaterialOf, parseConductorSize } from '../utils/conductorSize.mjs';
 import { table9Impedance } from '../src/necTable9.mjs';
 import { isAluminumName } from './conductorData.mjs';
+import { CONNECTIONS_AS_DRAWN, DRAWN_THE_OTHER_WAY } from './feedDirection.mjs';
 
 /**
  * @typedef {{
@@ -86,6 +87,14 @@ export function deriveLinearSegmentImpedance(comp, readLength = drawnSymbolLengt
   return null;
 }
 
+/** Conductor temperature of the NEC Table 9 resistances, deg C. */
+const TABLE_9_TEMPERATURE_C = 75;
+/**
+ * Resistance at one conductor temperature over that at another: (1 + 0.004 (to - 20)) / (1 + 0.004 (from - 20)), for
+ * copper and aluminum. https://www.phasetophase.nl/help/vision/9.8.1/en/iec_60909__algemeen.htm
+ */
+const resistanceFactor = (/** @type {number} */ toC, /** @type {number} */ fromC) => (1 + 0.004 * (toC - 20)) / (1 + 0.004 * (fromC - 20));
+
 /** Ohms stored on a record as a total, zero when there are none. */
 export function storedImpedance(comp) {
   const directCandidates = [
@@ -153,6 +162,9 @@ const MATERIAL_FIELDS = ['conductor_material', 'conductorMaterial', 'material'];
 const RACEWAY_FIELDS = ['conduit_material', 'conduitMaterial', 'raceway_material', 'racewayMaterial', 'conduit_type'];
 const PARALLEL_FIELDS = ['parallel_count', 'parallel_runs', 'parallel_sets', 'parallelSets', 'parallels', 'parallel'];
 
+/** Sets in parallel, 1 when none are entered. @param {any} record */
+export const parallelSets = record => Math.max(1, Math.floor(firstPositive(record, PARALLEL_FIELDS) ?? 1));
+
 /** @param {any} record @param {string[]} fields @returns {number | null} */
 function firstPositive(record, fields) {
   for (const field of fields) {
@@ -177,8 +189,10 @@ function isStoredProduct(stored, perLength) {
  * material. Per-length and Table 9 values are for one set, so parallel sets divide them.
  * @param {any} cable
  * @param {string} [where] where the inputs are entered, for the messages
+ * @param {number | null} [temperatureC] conductor temperature to take a Table 9 resistance at; null leaves it at 75 deg C.
+ *   Ohms that were entered are used as entered, since nothing says at what temperature they are.
  */
-function scheduledCableImpedance(cable, where = 'in the Cable Schedule') {
+function scheduledCableImpedance(cable, where = 'in the Cable Schedule', temperatureC = null) {
   const tag = cableIdentity(cable) || 'Cable Schedule row';
   const parallelCount = firstPositive(cable, PARALLEL_FIELDS) || 1;
   const lengthFt = cableLengthFt(cable);
@@ -248,10 +262,11 @@ function scheduledCableImpedance(cable, where = 'in the Cable Schedule') {
   const lengthMeters = /** @type {number} */ (lengthFt) * 0.3048;
   return {
     impedance: {
-      r: (perMeter.R * lengthMeters) / parallelCount,
+      r: (perMeter.R * (temperatureC === null ? 1 : resistanceFactor(temperatureC, TABLE_9_TEMPERATURE_C)) * lengthMeters) / parallelCount,
       x: (perMeter.X * lengthMeters) / parallelCount
     },
     method: 'nec-table-9',
+    ...(temperatureC === null ? {} : { conductorTemperatureC: temperatureC }),
     requiredInputs,
     assumptions,
     lengthFt,
@@ -272,7 +287,7 @@ const withoutBlanks = source => (source && typeof source === 'object'
   : {});
 
 /** @param {any} comp */
-const outboundConnection = comp => (comp?.connections || []).find(connection => connection?.target) || null;
+const outboundConnection = comp => (comp?.[CONNECTIONS_AS_DRAWN] || comp?.connections || []).find(connection => connection?.target) || null;
 
 /**
  * True when the chooser record's length is the length of the line on the drawing, which the One-Line fills
@@ -310,6 +325,9 @@ function drawnCableRecord(comp) {
   });
 }
 
+/** @param {any} derived */
+const temperatureDetail = ({ conductorTemperatureC }) => (conductorTemperatureC ? { conductorTemperatureC } : {});
+
 /** The conductor details a resolved cable reports with its ohms. */
 function segmentDetails(derived) {
   return {
@@ -317,14 +335,19 @@ function segmentDetails(derived) {
     ...(derived.parallelCount ? { parallelCount: derived.parallelCount } : {}),
     ...(derived.size ? { conductorSize: derived.size } : {}),
     ...(derived.material ? { conductorMaterial: derived.material } : {}),
-    ...(derived.racewayMaterial ? { racewayMaterial: derived.racewayMaterial } : {})
+    ...(derived.racewayMaterial ? { racewayMaterial: derived.racewayMaterial } : {}),
+    ...temperatureDetail(derived)
   };
 }
 
 /** @param {any} comp */
 const isCableOrBusway = comp => [comp?.type, comp?.subtype].some(value => ['cable', 'busway'].includes(`${value || ''}`.trim().toLowerCase()));
 
-export function createCableScheduleResolver(cables = []) {
+/**
+ * @param {any[]} [cables]
+ * @param {{ temperatureC?: number | null }} [options] conductor temperature for NEC Table 9 resistances, else its own 75 deg C
+ */
+export function createCableScheduleResolver(cables = [], { temperatureC = null } = {}) {
   const schedule = Array.isArray(cables) ? cables.filter(cable => cable && typeof cable === 'object') : [];
   const byIdentity = new Map();
   schedule.forEach(cable => {
@@ -379,7 +402,7 @@ export function createCableScheduleResolver(cables = []) {
     const record = !row ? drawn
       : link ? { ...row, parallel_count: firstPositive(row, PARALLEL_FIELDS) ?? drawn.parallel_count }
         : mirroredRecord(comp, row, drawn);
-    const derived = scheduledCableImpedance(record, row ? 'in the Cable Schedule' : 'on the One-Line cable or its Cable Schedule row');
+    const derived = scheduledCableImpedance(record, row ? 'in the Cable Schedule' : 'on the One-Line cable or its Cable Schedule row', temperatureC);
     const tag = cableIdentity(row) || drawn.tag || 'One-Line cable';
     const feeder = !row && !isCableOrBusway(comp);
     // The cable symbol has no raceway field, so that assumption is stated in the segment, not as a warning.
@@ -442,6 +465,8 @@ export function createCableScheduleResolver(cables = []) {
     let matches = [];
     if (!scheduledCable) {
       matches = endpointMatches(upstream, downstream);
+      // A wire drawn from the load up to its supply can have a row that names its ends in that order.
+      if (!matches.length && connection?.[DRAWN_THE_OTHER_WAY]) matches = endpointMatches(downstream, upstream);
       if (matches.length === 1) scheduledCable = matches[0];
     }
     return { inlineCable, requestedIdentity, scheduledCable, matches };
@@ -449,7 +474,7 @@ export function createCableScheduleResolver(cables = []) {
 
   function resolve(connection, upstream, downstream) {
     // The chooser writes a drawn cable's data to its outgoing connection as well.
-    if (isCableOrBusway(upstream)) return NOTHING;
+    if (isCableOrBusway(connection?.[DRAWN_THE_OTHER_WAY] ? downstream : upstream)) return NOTHING;
     const { inlineCable, requestedIdentity, scheduledCable, matches } = matchConnection(connection, upstream, downstream);
 
     if (matches.length > 1 && !requestedIdentity) {
@@ -465,7 +490,7 @@ export function createCableScheduleResolver(cables = []) {
     if (repeatsDrawnCable(cableIdentity(scheduledCable) || requestedIdentity, upstream, downstream)) return NOTHING;
 
     if (scheduledCable) {
-      const derived = scheduledCableImpedance(scheduledCable);
+      const derived = scheduledCableImpedance(scheduledCable, undefined, temperatureC);
       const tag = cableIdentity(scheduledCable) || requestedIdentity || 'Unidentified cable';
       return {
         impedance: derived.impedance,
@@ -487,7 +512,7 @@ export function createCableScheduleResolver(cables = []) {
 
     const hasCableIntent = Boolean(requestedIdentity || inlineCable);
     if (hasCableIntent) {
-      const inlineDerived = inlineCable ? scheduledCableImpedance(inlineCable) : null;
+      const inlineDerived = inlineCable ? scheduledCableImpedance(inlineCable, undefined, temperatureC) : null;
       const missingLink = requestedIdentity
         ? `${requestedIdentity}: add the referenced cable to the Cable Schedule or correct the One-Line cable link.`
         : `Link the cable from ${componentIdentity(upstream)} to ${componentIdentity(downstream)} to a Cable Schedule row.`;
@@ -505,6 +530,7 @@ export function createCableScheduleResolver(cables = []) {
           to: componentIdentity(downstream),
           source: 'One-Line fallback',
           method: inlineDerived.method,
+          ...temperatureDetail(inlineDerived),
           rOhm: inlineDerived.impedance.r,
           xOhm: inlineDerived.impedance.x
         } : null
@@ -537,7 +563,7 @@ export function createCableScheduleResolver(cables = []) {
     resolve,
     segment,
     rowOfSegment: comp => rowForSegment(comp).row,
-    rowOfConnection: (connection, upstream, downstream) => (isCableOrBusway(upstream)
+    rowOfConnection: (connection, upstream, downstream) => (isCableOrBusway(connection?.[DRAWN_THE_OTHER_WAY] ? downstream : upstream)
       ? null
       : matchConnection(connection, upstream, downstream).scheduledCable || null)
   };

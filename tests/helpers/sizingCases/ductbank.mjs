@@ -16,9 +16,10 @@ export default {
       assert.match(page.tag('soilResistivity'), /^Default/);
       await page.run('#loadDuctbankExample');
       await page.wait(300);
-      // The quick estimate leaves out the heat of the bank and passes the cable that is over, so it gives no verdict.
-      assert.equal(page.verdict(), 'First estimate');
-      assert.match(page.headline(), /^By the quick estimate, which leaves out the heat between the conduits, the tightest cable is CBL29, with 89% of what it may carry\.$/);
+      // The quick estimate counts the heat of the other cables by formula, and finds the same cable over.
+      assert.equal(page.verdict(), 'Fails');
+      assert.equal(page.headline(), 'CBL29 is over its limit.');
+      assert.match(page.answer(), /It carries 150 A and may carry 133 A/);
       assert.match(page.answer(), /A cable that passes here can still be over its limit then/);
       assert.doesNotMatch(text(page.document.querySelector('.ductbank-bars')), /Pass/);
       await page.thermal();
@@ -29,11 +30,13 @@ export default {
       assert.match(text(page.document.querySelector('.ductbank-bars .viz-bar__label')), /CBL29 in C15/, 'the tightest is first');
       assert.match(text(page.byId('heat-scale')), /the insulation allows/);
       assert.equal(page.all('#ampacityReport .over-limit-row').length, 1);
-      // Four times the load: the bank itself is too hot, and the page says so in words.
+      // Four times the load: the bank itself is too hot, and the page says so in words. Each cable is rated with all loads
+      // changed together, so some current is left for each.
       page.all('#cableTable [name="est_load"]').forEach(field => { field.value = String(Number(field.value) * 4); });
       await page.thermal();
       assert.equal(page.headline(), 'All 30 cables are over their limit.');
-      assert.match(page.answer(), /The other cables already heat this conduit above 194°F, so no current is left for it/);
+      assert.match(page.answer(), /allowed here \d+ A/);
+      assert.match(page.answer(), /When every cable is over, the bank as a whole is too hot/);
       page.clean();
     },
   },

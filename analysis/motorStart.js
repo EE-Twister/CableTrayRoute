@@ -16,12 +16,14 @@ import {
   isMotorComponent,
   normalizeMotorStartInput,
   runMotorStart,
+  supplyUnconfirmed,
+  unconfirmedWords,
   validateMotorStartInput
 } from './motorStartCalc.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
 import { describeWhereSaved, saveShownStudy } from '../src/saveShownStudy.mjs';
 import { mountMotorDetail } from '../src/motor-start/motorDetail.mjs';
-import { MOTOR_TABLE_HEAD, missingInRow, motorRowsHtml, readMotorRow, showStarterFields, tagMotorRow, typedMotor } from '../src/motor-start/motorTable.mjs';
+import { LOAD_SHAPES_HTML, MOTOR_TABLE_HEAD, missingInRow, motorRowsHtml, readMotorRow, showStarterFields, tagMotorRow, showUnconfirmed, typedMotor } from '../src/motor-start/motorTable.mjs';
 import { renderAnswer } from '../src/components/answerStrip.mjs';
 import { barChartHtml, statusBadgeHtml, statusLegendHtml } from '../src/components/resultViz.mjs';
 import { clearFieldMessages, showFieldMessage, showFieldMessages } from '../src/components/fieldMessage.js';
@@ -51,12 +53,25 @@ function getProjectInputModel() {
 const METHOD_NAMES = { dol: 'Direct-on-line', vfd: 'Drive', soft_starter: 'Soft starter', wye_delta: 'Wye-delta', autotransformer: 'Autotransformer' };
 const verdict = (pass, value, limit) => (!pass ? 'fail' : value > limit * 0.8 ? 'warn' : 'pass');
 
+const timeText = result => (result.reachedSpeed === false ? 'Did not reach speed' : Number.isFinite(result.accelTime) ? result.accelTime.toFixed(2) : 'Not checked');
+
+/** What a bar is missing, in words, or '' for one that is judged. */
+function openNote(result, value) {
+  const open = (result.unconfirmed || []).filter(part => value === 'accelTime' || supplyUnconfirmed([part]));
+  if (result[value] === null) return 'Enter the load torque to work it out.';
+  if (open.length) return `Not confirmed: ${unconfirmedWords(open)}, from the library symbol.`;
+  return value === 'voltageSagPct' && result.checks?.voltageSag === null ? 'The start in wye only: the change to delta needs the load torque.' : '';
+}
+
 /** Both criteria for each motor, worst first, then every number. */
 function resultHtml(study) {
   const { results, criteria } = study;
+  const check = { voltageSagPct: 'voltageSag', accelTime: 'accelerationTime' };
   const rows = (value, limit, unit, digits) => results.map(result => ({
-    label: result.label, value: result[value], limit, status: verdict(result[value] <= limit, result[value], limit),
-    valueLabel: withUnit(result[value], unit, digits), note: `Limit ${withUnit(limit, unit)}`,
+    label: result.label, value: result[value], limit, missing: true, status: verdict(result[value] <= limit, result[value], limit),
+    // A wye-delta dip within the limit still leaves out the change to delta, and a library value nobody confirmed is no pass.
+    ...(result[value] === null || result.checks?.[check[value]] === null ? { badgeLabel: 'Incomplete', status: 'na' } : {}),
+    valueLabel: withUnit(result[value], unit, digits), note: [result[value] === null ? '' : `Limit ${withUnit(limit, unit)}${openNote(result, value) ? '.' : ''}`, openNote(result, value)].filter(Boolean).join(' '),
   }));
   return `<h3>Voltage dip of each motor, worst first</h3>
     ${barChartHtml(rows('voltageSagPct', criteria.maxVoltageSagPct, '%', 1), { unit: '%', ariaLabel: 'Voltage dip of each motor against the limit' })}
@@ -65,7 +80,7 @@ function resultHtml(study) {
     ${statusLegendHtml()}
     <div class="table-scroll"><table class="data-table" aria-label="Motor starting results">
       <thead><tr><th>Motor</th><th>Status</th><th>Method</th><th>Full-load current (A)</th><th>Starting current (kA)</th><th>Voltage dip (%)</th><th>Time to reach speed (s)</th></tr></thead>
-      <tbody>${results.map(result => `<tr><th scope="row">${escapeHtml(result.label)}</th><td>${statusBadgeHtml(result.status === 'pass' ? 'pass' : 'fail')}</td><td>${escapeHtml(METHOD_NAMES[result.starterType] || result.starterType)}</td><td>${result.fullLoadAmps.toFixed(1)}</td><td>${result.inrushKA.toFixed(3)}</td><td>${result.voltageSagPct.toFixed(2)}</td><td>${result.accelTime.toFixed(2)}</td></tr>`).join('')}</tbody>
+      <tbody>${results.map(result => `<tr><th scope="row">${escapeHtml(result.label)}</th><td>${result.status === 'incomplete' ? statusBadgeHtml('na', 'Incomplete') : statusBadgeHtml(result.status === 'pass' ? 'pass' : 'fail')}</td><td>${escapeHtml(METHOD_NAMES[result.starterType] || result.starterType)}</td><td>${result.fullLoadAmps.toFixed(1)}</td><td>${result.inrushKA.toFixed(3)}</td><td>${result.voltageSagPct.toFixed(2)}</td><td>${timeText(result)}</td></tr>`).join('')}</tbody>
     </table></div>`;
 }
 
@@ -129,7 +144,7 @@ if (typeof document !== 'undefined') {
       const { motors } = projectInputModel;
       typedCount = 0;
       sourceById = new Map(motors.map(motor => [motor.id, motor]));
-      inputs.innerHTML = `<div class="table-scroll"><table class="data-table motor-start-input-table" aria-label="Motors to study">${MOTOR_TABLE_HEAD}<tbody>${motorRowsHtml(motors)}</tbody></table></div>`;
+      inputs.innerHTML = `<div class="table-scroll"><table class="data-table motor-start-input-table" aria-label="Motors to study">${MOTOR_TABLE_HEAD}<tbody>${motorRowsHtml(motors)}</tbody></table></div>${LOAD_SHAPES_HTML}`;
       wireRows(rowsNow());
       // With no motor in the project there is one blank row, so that a single motor can be studied at once.
       if (!motors.length) addTypedMotor();
@@ -246,8 +261,12 @@ if (typeof document !== 'undefined') {
       showStudy(study);
       detail.show(ready[0].row.dataset.id, { ifNone: true });
       open.forEach(({ missing }) => missing.forEach(([control, text]) => showFieldMessage(control, text)));
+      const untimed = ready.filter((item, index) => results[index].accelTime === null);
+      const unconfirmed = ready.filter(({ input }) => input.unconfirmed);
+      unconfirmed.forEach(({ row, input }) => showUnconfirmed(row, input));
+      untimed.forEach(({ row }) => showFieldMessage(row.querySelector('.motor-load'), 'Enter the load torque to work out the time.'));
       saveShownStudy('motorStart', study, runContext);
-      say(open.length ? 'warn' : 'ok', `${results.length} of ${all.length} ${all.length === 1 ? 'motor' : 'motors'} studied.`, `${describeWhereSaved()} The largest start is ${study.controllingMotor?.label || 'the motor'}, ${study.startingKva.toFixed(0)} kVA${results.find(result => result.id === study.controllingMotor?.id)?.starterType === 'vfd' ? ' through its drive' : ' at a power factor of about 0.2 to 0.4'}.${open.length ? ' The others need the marked values.' : ''}`);
+      say(open.length || untimed.length || unconfirmed.length ? 'warn' : 'ok', `${results.length} of ${all.length} ${all.length === 1 ? 'motor' : 'motors'} studied.`, `${describeWhereSaved()} The largest start is ${study.controllingMotor?.label || 'the motor'}, ${study.startingKva.toFixed(0)} kVA${results.find(result => result.id === study.controllingMotor?.id)?.starterType === 'vfd' ? ' through its drive' : ' at a power factor of about 0.2 to 0.4'}.${open.length ? ' The others need the marked values.' : ''}${untimed.length ? ` The time to reach speed is not worked out for ${untimed.length === 1 ? 'one motor' : `${untimed.length} motors`}, because the load torque is missing.` : ''}${unconfirmed.length ? ` ${unconfirmed.length === 1 ? 'One motor rests' : `${unconfirmed.length} motors rest`} on values that came with the library symbol and that nobody confirmed.` : ''}`);
     });
 
     exportBtn.addEventListener('click', () => {
@@ -260,7 +279,7 @@ if (typeof document !== 'undefined') {
         fullLoadAmps: result.fullLoadAmps,
         startingKA: result.inrushKA,
         voltageSagPct: result.voltageSagPct,
-        accelerationTimeSec: result.accelTime,
+        accelerationTimeSec: result.accelTime === null || result.reachedSpeed === false ? timeText(result) : result.accelTime,
         status: result.status,
         freshness: lifecycle.freshness,
         eligibility: lifecycle.resultEligibility,

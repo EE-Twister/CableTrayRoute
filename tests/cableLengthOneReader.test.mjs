@@ -10,7 +10,6 @@ import { mergeScheduleRows } from '../src/cable-schedule/scheduleEditCommit.mjs'
 import { createCableScheduleResolver } from '../analysis/drawnCableImpedance.mjs';
 import { evaluateCable } from '../analysis/voltageDropStudy.mjs';
 import { isCableScheduleReady } from '../analysis/scheduleWorkflow.mjs';
-import { buildFrequencyScanProjectInputs } from '../analysis/frequencyScanProjectInputs.mjs';
 import { resolveProjectScope } from '../analysis/projectIntegration.mjs';
 import { openCoreSample } from './helpers/coreSampleProject.mjs';
 
@@ -54,7 +53,6 @@ it('gives every reader of one record the same length', () => {
   assert.equal(evaluateCable(cable).lengthFt, 300);
   assert.equal(isCableScheduleReady(cable), true);
   assert.equal(resolveProjectScope('circuit:c1', { cables: [cable] }).lengthFt, 300);
-  assert.equal(buildFrequencyScanProjectInputs({}, {}, [cable]).inputs.cables[0].lengthKft, 0.3);
   // 0.12 + j0.044 ohm per 1000 ft x 300 ft = 0.036 + j0.0132 ohm.
   const linked = createCableScheduleResolver([cable]).segment({ type: 'cable', scheduleLinks: { cable: 'C-1' } });
   near(linked.impedance.r, 0.036, 1e-9, 'R');
@@ -78,7 +76,8 @@ it('carries the pump cable of the gallery sample from #4 at 95 ft to 1/0 at 300 
   assert.equal(store.getCables().find(cable => cable.tag === tag).length_ft, 95, 'the sample holds the length twice');
 
   const before = await run();
-  near(before.kA, 7.24, 0.005, 'fault at the pump, #4 at 95 ft');
+  // The maximum takes the cable at 20 °C. At 75 °C this was 7.24 kA.
+  near(before.kA, 8.26, 0.005, 'fault at the pump, #4 at 95 ft');
   assert.equal(store.getStudyAssessment('shortCircuit').freshness, 'current');
 
   edit({ conductor_size: '1/0 AWG', length: '300' });
@@ -89,7 +88,8 @@ it('carries the pump cable of the gallery sample from #4 at 95 ft to 1/0 at 300 
   // NEC Table 9, 1/0 copper in PVC: 0.12 + j0.044 ohm per 1000 ft, so 36 + j13.2 mohm for 300 ft.
   // The fault path to MCC-101 is 480 V / (sqrt(3) x 16.9 kA) = 16.4 mohm, nearly all reactance. In series:
   // between |36 + j(13.2 + 16.4)| = 46.6 and 38.3 + 16.4 = 54.7 mohm, so 5.1 to 5.9 kA. The old length gave 11.02 kA.
-  near(after.kA, 5.84, 0.02, 'fault at the pump, 1/0 at 300 ft');
+  // The maximum takes the cable at 20 °C, where R is 29.6 mohm: |29.6 + j29.6| = 41.9 mohm, so up to 6.6 kA.
+  near(after.kA, 6.56, 0.02, 'fault at the pump, 1/0 at 300 ft');
   // The pump draws 18.6 kW / 0.92 = 20.2 kW, 28.8 A at 477 V and 0.85 power factor.
   // sqrt(3) x 28.8 A x (36 x 0.85 + 13.2 x 0.53) mohm = 1.87 V, 0.39% of 480 V, the same as Voltage Drop gives.
   near(after.drop, 0.39, 0.02, 'load flow drop on the pump cable');

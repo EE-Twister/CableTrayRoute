@@ -270,6 +270,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
 - `traySchedule` (schedule, required): Tray IDs, dimensions, fill limits, material, and route geometry.
 - `conduitSchedule` (schedule, required): Conduit IDs, trade sizes, fill limits, material, and route geometry.
+- `ductbankSchedule` (schedule, optional): Ductbank segments, conduit groups, geometry, and underground routing metadata.
 - `studyResults` (study-result, optional): Saved study results available for reports, cross-checks, and downstream studies.
 - `settings.tccSettings` (setting, optional): Protective device selections, relay settings, chart options, and coordination context.
 - `settings.designSynthesisReviewDraft` (setting, optional): Persistent preliminary review-project status and issue restriction.
@@ -842,7 +843,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - Workflow step: studies
 
 **Standalone Inputs**
-- Wind speed, exposure, height, tray dimensions, cover condition, and fill profile.
+- Wind speed, exposure, height, tray width, side height, cover condition, and fill profile.
 
 **Project Inputs**
 - `traySchedule` (schedule, required): Tray IDs, dimensions, fill limits, material, and route geometry.
@@ -857,7 +858,7 @@ Coverage: 80 contracts for 80 navigation routes.
 
 **Readiness**
 - Ready when: Ready when wind inputs and tray dimensions are valid.
-- Blockers: Missing wind speed, exposure, tray width, or span.
+- Blockers: Missing wind speed, exposure, tray width, side height, or span.
 
 **Downstream Pages**
 - `structuralcombinations.html`
@@ -1741,6 +1742,9 @@ Coverage: 80 contracts for 80 navigation routes.
 **Project Inputs**
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
 - `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
+- `conduitSchedule` (schedule, optional): Type and material of the conduit a cable is assigned to, for its NEC Table 9 column.
+- `ductbankSchedule` (schedule, optional): The conduits inside ductbanks.
+- `traySchedule` (schedule, optional): Tells a cable in a tray from one whose conduit is missing.
 - `oneLineDiagram` (model, optional): Symbols for the equipment along a cable path.
 - `studyResults.loadFlow` (study-result, optional): Operating current or voltage context when available.
 - `settings.studyProvenance` (setting, optional): Input hash and source provenance used to reject stale study context.
@@ -1818,6 +1822,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - `oneLineDiagram` (model, required): One-line components, connections, sheets, layers, and linked schedule references.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
+- `settings.studySettings` (setting, optional): Voltage before the fault used by an ANSI short-circuit study.
 - `settings.tccSettings` (setting, optional): Protective device selections, relay settings, chart options, and coordination context.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 - `settings.studyApprovals` (setting, optional): Engineer review records for study outputs.
@@ -1825,6 +1830,7 @@ Coverage: 80 contracts for 80 navigation routes.
 
 **Outputs**
 - `studyResults.shortCircuit` (study-result): Saved short-circuit duty result by bus or device. Consumers: `arcFlash.html`, `tcc.html`, `equipmentevaluation.html`, `projectreport.html`.
+- `settings.studySettings` (setting): Voltage before the fault used by an ANSI short-circuit study. Consumers: `oneline.html`, `tcc.html`.
 - `settings.studyApprovals` (setting): Engineer approval records written by the shared study approval panel. Consumers: `projectreport.html`.
 - `export-only` (export): Short-circuit reports and duty tables. Consumers: `projectreport.html`.
 
@@ -2041,7 +2047,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - Workflow step: studies
 
 **Standalone Inputs**
-- Chemistry, rated energy, room volume, separation distances, venting, and propagation assumptions.
+- Chemistry, rated energy, room volume, separation distances, venting, and the spread times of the UL 9540A test report.
 
 **Project Inputs**
 - `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
@@ -2187,6 +2193,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - `studyResults.loadFlow` (study-result, optional): Operating bus values used for harmonic context.
 - `studyResults.harmonicScan` (study-result, optional): Previously saved resonance sweep restored by the embedded frequency-scan panel.
 - `studyResults.frequencyScan` (study-result, optional): Resonance sweep of an older project, where both scan pages shared one record.
+- `settings.siteData` (setting, optional): System frequency of the site, for the reactances and the capacitor banks.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 - `settings.studyApprovals` (setting, optional): Engineer review records for study outputs.
 - `loadList` (schedule, optional): Load tags, source relationships, demand values, and operating metadata.
@@ -2756,7 +2763,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - Workflow step: studies
 
 **Standalone Inputs**
-- Conductor selection, span lengths, NESC loading district, design tension % UTS, and stringing temperature range.
+- Conductor selection, span lengths, NESC loading district, design tension % UTS, and the temperature range of the bare-conductor table.
 
 **Project Inputs**
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
@@ -2764,9 +2771,9 @@ Coverage: 80 contracts for 80 navigation routes.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
-- `studyResults.sagTension` (study-result): Saved ruling span, design sag-tension, loading cases, and stringing table. Consumers: `projectreport.html`.
+- `studyResults.sagTension` (study-result): Saved ruling span, design sag-tension, loading cases, and the bare conductor after the design load. Consumers: `projectreport.html`.
 - `settings.studyApprovals` (setting): Engineer approval records written by the shared study approval panel. Consumers: `projectreport.html`.
-- `export-only` (export): Sag-tension loading cases and stringing-table CSV exports. Consumers: `projectreport.html`.
+- `export-only` (export): Sag-tension loading cases and bare-conductor table CSV exports. Consumers: `projectreport.html`.
 
 **Readiness**
 - Ready when: Ready when a conductor and at least one span are entered.

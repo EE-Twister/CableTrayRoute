@@ -35,7 +35,7 @@ export function describeQuickArcFlash(location) {
     worst: null,
     coverage: open.length ? { done: 0, total: 1, unit: 'places', missed: open.map((/** @type {string} */ reason) => ({ label: reason, reason: '' })), text: `${countOf(open.length, 'inputs')} ${open.length === 1 ? 'needs' : 'need'} attention before this can be used for a label.` } : null,
     meaning: [
-      outside ? 'Change the voltage, current, gap or working distance, or use another method.' : `${energy <= 1.2 ? 'A second-degree burn on bare skin starts at about 1.2 cal/cm².' : energy > 40 ? 'Energized work is generally not permitted.' : `Whoever works there needs clothing and PPE rated at least ${withUnit(roundedUp(location.minimumArcRatingCalCm2), 'cal/cm²', 1)}.`}`,
+      outside ? 'Change the voltage, current, gap, enclosure width or working distance, or use another method.' : `${energy <= 1.2 ? 'A second-degree burn on bare skin starts at about 1.2 cal/cm².' : energy > 40 ? 'Energized work is generally not permitted.' : `Whoever works there needs clothing and PPE rated at least ${withUnit(roundedUp(location.minimumArcRatingCalCm2), 'cal/cm²', 1)}.`}`,
       outside ? '' : `The arc flash boundary is ${withUnit(location.boundary / MM_PER_FOOT, 'ft', 1)}.${energy > 1.2 ? ' Everyone closer than that needs protection.' : ''}`,
       outside ? '' : faster.trim(),
     ].filter(Boolean).join(' '),

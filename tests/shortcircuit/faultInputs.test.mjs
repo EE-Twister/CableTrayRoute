@@ -102,9 +102,9 @@ describe('minimum IEC 60909 fault (45)', () => {
   const min = { method: 'IEC', cMode: 'min' };
 
   it('leaves out running motors', () => {
-    // 0.90 x 20 MVA / (1.732 x 0.48 kV) = 21.65 kA from the utility alone
+    // 20 MVA / (1.732 x 0.48 kV) = 24.06 kA from the utility alone: its impedance has the factor c in it (IEC 60909)
     const bus = run(plant, min).B;
-    close(bus.threePhaseKA, 21.65, 0.01, 'minimum');
+    close(bus.threePhaseKA, 24.06, 0.01, 'minimum');
     assert.match(explainFaultCurrent(bus).join('\n'), /Motor contribution was not included: a minimum fault/);
     assert.ok(run(plant, { ...min, motorContribution: 'on' }).B.threePhaseKA > 25, 'motors can still be asked for');
     assert.ok(run(plant, { method: 'IEC', cMode: 'max' }).B.threePhaseKA > 26.5 + 4, 'the maximum keeps them');
@@ -112,7 +112,7 @@ describe('minimum IEC 60909 fault (45)', () => {
 
   it('leaves out inverters where another source feeds the bus, and keeps them where nothing else does', () => {
     const bess = place('bess_inverter', 'S', {}, ['B']);
-    close(run([placeUtility('U', 0.48, 20, ['B']), placeBus('B', 0.48), bess], min).B.threePhaseKA, 21.65, 0.01, 'with a utility');
+    close(run([placeUtility('U', 0.48, 20, ['B']), placeBus('B', 0.48), bess], min).B.threePhaseKA, 24.06, 0.01, 'with a utility');
     close(run([placeBus('B', 0.48), bess], min).B.threePhaseKA, 2.38, 0.01, 'alone');
   });
 });
@@ -255,4 +255,14 @@ describe('system frequency (LR-FREQ-DEFAULT)', () => {
     assert.equal(ith(60), ith(''), '60 Hz when nothing is entered');
     assert.ok(ith(50) > ith(60));
   });
+});
+
+it('a UPS with no rating passes on the utility behind it, and is no second source', () => {
+  // 17.4 MVA at 480 V: 17.4 / (1.732 x 0.48) = 20.93 kA, times 1.05 = 21.98 kA. It gave no result at all.
+  const results = runShortCircuit([
+    { id: 'util', type: 'utility_source', voltage: 480, baseKV: 0.48, thevenin_mva: 17.4, xr_ratio: 6, connections: [{ target: 'ups' }] },
+    { id: 'ups', type: 'ups', voltage: 480, connections: [{ target: 'panel' }] },
+    { id: 'panel', type: 'panel', voltage: 480, connections: [] },
+  ], {});
+  ['util', 'ups', 'panel'].forEach(id => assert.equal(results[id].threePhaseKA, 21.98));
 });

@@ -1,7 +1,7 @@
-import { runShortCircuit } from '../analysis/shortCircuit.mjs';
+import { prefaultFactor, runShortCircuit } from '../analysis/shortCircuit.mjs';
 import { enteredInterruptingRatingKA } from '../analysis/equipmentRatings.mjs';
 import { interruptingDuty } from '../analysis/interruptingDuty.mjs';
-import { getOneLine, getCables, getStudies, getStudyAssessments, captureStudyRunContext, assertStudyRunContextCurrent, saveStudyResult, getProjectInputFingerprint, getSiteData } from '../dataStore.mjs';
+import { getOneLine, getCables, getStudies, getStudyAssessments, captureStudyRunContext, assertStudyRunContextCurrent, saveStudyResult, getProjectInputFingerprint, getSiteData, getItem, setItem } from '../dataStore.mjs';
 import { siteValue } from '../analysis/siteData.mjs';
 import { getProjectState } from '../projectStorage.js';
 import { downloadPDF } from '../reports/reporting.mjs';
@@ -145,7 +145,22 @@ function finiteNullableNumber(value) {
   return Number.isFinite(number) ? number : null;
 }
 
-export async function runShortCircuitStudy(opts = {}) {
+/** The voltage before the fault is a project setting, so the One-Line's study run uses it too. */
+function bindPrefaultFactor() {
+  const input = document.getElementById('shortcircuit-prefault-factor');
+  if (!input) return;
+  input.value = getItem('studySettings', null)?.shortCircuit?.prefaultFactor ?? '';
+  input.addEventListener('change', () => {
+    const entered = input.value.trim() === '' ? null : Number(input.value);
+    const factor = entered !== null && prefaultFactor(entered) === entered ? entered : null;
+    if (factor === null) input.value = '';
+    const settings = getItem('studySettings', null) || {};
+    setItem('studySettings', { ...settings, shortCircuit: { ...settings.shortCircuit, prefaultFactor: factor } });
+  });
+}
+
+export async function runShortCircuitStudy(input = {}) {
+  const opts = { prefaultFactor: getItem('studySettings', null)?.shortCircuit?.prefaultFactor ?? null, ...input };
   const model = buildModel();
   if (!model.buses.length) throw new Error('The active project One-Line has no components to analyze.');
   const runContext = captureStudyRunContext('shortCircuit', {
@@ -281,14 +296,17 @@ function renderResults(results, scope = 'project', freshness = getShortCircuitFr
   if (!table || !tbody || !summary || !details || !output) return;
 
   tbody.innerHTML = '';
+  /** What the line-ground currents rest on, each said once under the table. */
+  const groundNotes = new Map();
   faultResultRows(entries).forEach(([id, result]) => {
+    if (result.lineToGroundNote && !groundNotes.has(result.lineToGroundNote)) groundNotes.set(result.lineToGroundNote, `*${groundNotes.size ? groundNotes.size + 1 : ''}`);
     const row = document.createElement('tr');
     [
       result.equipmentTag || id,
       result.method || 'ANSI',
       Number.isFinite(result.prefaultKV) ? `${tidyNumber(result.prefaultKV, 2)} kV` : '–',
       formatKA(result.threePhaseKA),
-      formatKA(result.lineToGroundKA),
+      `${formatKA(result.lineToGroundKA)}${groundNotes.get(result.lineToGroundNote) || ''}`,
       formatKA(result.lineToLineKA),
       Number.isFinite(peakKA(result)) ? peakKA(result).toFixed(2) : '–',
       Number.isFinite(solvedXR(result)) ? tidyNumber(solvedXR(result), 1) : '–',
@@ -306,6 +324,15 @@ function renderResults(results, scope = 'project', freshness = getShortCircuitFr
     }
     tbody.appendChild(row);
   });
+  let notes = document.getElementById('shortcircuit-ground-notes');
+  if (!notes) {
+    notes = document.createElement('p');
+    notes.id = 'shortcircuit-ground-notes';
+    notes.className = 'field-hint';
+    table.after(notes);
+  }
+  notes.textContent = [...groundNotes].map(([note, mark]) => `${mark} ${note}`).join(' ');
+  notes.hidden = !groundNotes.size;
   const assumedCount = entries.filter(([, result]) => inputQuality(result) !== 'Complete').length;
   const updatedAt = resultTimestamp(results);
   const updatedLabel = updatedAt ? new Date(updatedAt).toLocaleString() : 'date not recorded';
@@ -366,7 +393,8 @@ function renderResults(results, scope = 'project', freshness = getShortCircuitFr
         segment.conductorSize,
         segment.conductorMaterial,
         segment.lengthFt ? `${segment.lengthFt} ft` : '',
-        segment.parallelCount > 1 ? `${segment.parallelCount} parallel` : ''
+        segment.parallelCount > 1 ? `${segment.parallelCount} parallel` : '',
+        segment.conductorTemperatureC ? `${segment.conductorTemperatureC} °C` : ''
       ].filter(Boolean).join(' · ');
       lines.push(
         `  ${index + 1}. ${segment.type}: ${segment.tag || 'Unnamed'}${source}`,
@@ -376,6 +404,9 @@ function renderResults(results, scope = 'project', freshness = getShortCircuitFr
     if (result.openDeviceNote) lines.push(`  ${result.openDeviceNote}`);
     (result.requiredInputs || []).forEach(message => lines.push(`  Required: ${message}`));
     (result.warnings || []).forEach(message => lines.push(`  Assumption: ${message}`));
+    if (result.provenance?.prefaultFactor) lines.push(`  Voltage before the fault: ${result.provenance.prefaultFactor} × normal`);
+    if (result.provenance?.cableResistance && segments.some(segment => segment.type === 'cable')) lines.push(`  Cables: ${result.provenance.cableResistance}`);
+    if (result.lineToGroundNote) lines.push(`  Line-ground: ${result.lineToGroundNote}`);
     return lines.join('\n');
   }).join('\n\n');
 }
@@ -416,6 +447,7 @@ function initializeShortCircuitPage() {
       if (savedMethod && form?.method) form.method.value = savedMethod;
     }
 
+    bindPrefaultFactor();
     form?.addEventListener('submit', async event => {
       event.preventDefault();
       if (status) status.textContent = 'Loading referenced protection data...';

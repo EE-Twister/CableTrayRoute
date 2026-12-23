@@ -18,12 +18,20 @@ export function parseConditionFactorValues(rawValue) {
     .filter((value) => Number.isFinite(value));
 }
 
+/**
+ * Coating factors for the sizing. Anode mass is used up over the whole life, so it goes by the life
+ * average. A rectifier has to deliver the largest current of the life, so for one (`forRectifier`) a
+ * degradation curve counts at its highest factor, which is the end of life as the coating wears.
+ * DNV-RP-B401 (2005) separates the two in the same way: the mean demand sets the anode mass (Eq. 5) and
+ * the final demand, with fcf = a + b x tf, the current output at the end of life (6.4.4, 7.8.4 Eq. 7).
+ * https://www.engr.mun.ca/~sbruneau/teaching/8751ocean/DNV%20cathode%20design.pdf
+ */
 export function resolveCoatingModel(input, context = {}) {
   const modelType = input.coatingModelType || COATING_MODEL_TYPES.fixed;
   const segmentCount = Number.isInteger(context.segmentCount) && context.segmentCount > 0 ? context.segmentCount : 1;
 
   if (modelType === COATING_MODEL_TYPES.degradationCurve) {
-    return buildDegradationCurveModel(input, segmentCount);
+    return buildDegradationCurveModel(input, segmentCount, context.forRectifier === true);
   }
 
   if (modelType === COATING_MODEL_TYPES.segmentCondition) {
@@ -47,23 +55,29 @@ function buildFixedFactorModel(input, segmentCount) {
   };
 }
 
-function buildDegradationCurveModel(input, segmentCount) {
+function buildDegradationCurveModel(input, segmentCount, forRectifier) {
   const initialFactor = clampFactor(input.coatingInitialBreakdownFactor);
   const endOfLifeFactor = clampFactor(input.coatingEndOfLifeBreakdownFactor);
   const exponent = Number.isFinite(input.coatingDegradationExponent) && input.coatingDegradationExponent > 0
     ? input.coatingDegradationExponent
     : 1;
-  const effectiveFactor = clampFactor(initialFactor + ((endOfLifeFactor - initialFactor) / (exponent + 1)));
+  const averageFactor = clampFactor(initialFactor + ((endOfLifeFactor - initialFactor) / (exponent + 1)));
+  const highestFactor = Math.max(initialFactor, endOfLifeFactor);
+  const effectiveFactor = forRectifier ? highestFactor : averageFactor;
 
   return {
     modelType: COATING_MODEL_TYPES.degradationCurve,
     label: 'Time-varying degradation curve',
     effectiveFactor,
-    worstCaseFactor: Math.max(initialFactor, endOfLifeFactor),
+    averageFactor,
+    // Anodes are sized on the average. Times this, it is the current they still have to give with the coating at its worst.
+    peakRatio: highestFactor / effectiveFactor,
+    factorBasis: forRectifier ? 'highest-over-life' : 'life-average',
+    worstCaseFactor: highestFactor,
     uncertaintyBand: {
       lowFactor: Math.min(initialFactor, endOfLifeFactor),
       baseFactor: effectiveFactor,
-      highFactor: Math.max(initialFactor, endOfLifeFactor)
+      highFactor: highestFactor
     },
     segmentFactors: new Array(segmentCount).fill(effectiveFactor),
     curvePoints: [0, 0.25, 0.5, 0.75, 1].map((fraction) => {

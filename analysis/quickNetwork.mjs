@@ -8,6 +8,7 @@
  * Nothing is read from or written to the project.
  */
 import { runShortCircuit } from './shortCircuit.mjs';
+import { cableTemperature } from './iec60909.mjs';
 import { CABLE_SIZES, ELECTRODE_LAYOUTS, EQUIPMENT_CLASSES, RACEWAYS, TRANSFORMER_CONNECTIONS } from './quickLists.mjs';
 import { table9Impedance } from '../src/necTable9.mjs';
 
@@ -217,19 +218,20 @@ export function runQuickShortCircuit(input, options = {}) {
 
 /**
  * What the solver took because a field was left blank, in words.
- * @param {QuickSupply} input @param {{ method?: string }} [options]
+ * @param {QuickSupply} input `arc` is for an arc flash @param {{ arc?: boolean, method?: string, cMode?: string, endTemperatureC?: any }} [options]
  * @returns {string[]}
  */
-export function quickAssumptions(input, { method = 'ANSI' } = {}) {
+export function quickAssumptions(input, { method = 'ANSI', arc = false, ...options } = {}) {
   if (isKnown(input)) return ['The fault current is used as entered.'];
   return [
-    method === 'IEC'
-      ? 'The voltage factor c of IEC 60909 is applied, so the current at the supply reads higher than the one entered.'
-      : 'The voltage before the fault is taken as 105% of normal, as in the project study. So the current at the supply reads 5% above the one entered.',
+    arc ? 'The fault current is at normal voltage, without the 5% that Short Circuit adds. A higher current could make the energy look lower.'
+      : method === 'IEC' ? 'The impedance of the supply includes the voltage factor c of IEC 60909, so the current at the supply reads as entered.'
+      : 'The voltage before the fault is taken as 105% of normal, as in the project study unless another value is entered there. So the current at the supply reads 5% above the one entered.',
+    `The zero-sequence impedance of the supply is taken equal to its positive-sequence impedance, so the line-to-ground current ${input.hasTransformer && input.xfmrConnection !== 'wye-wye' ? 'at the supply ' : ''}can really be lower or higher.`,
     ...(above(input.supplyXr) ? [] : ['The X/R ratio of the supply is taken as 10.']),
     ...(input.hasTransformer && !above(input.xfmrXr) ? ['The X/R ratio of the transformer is taken as 10.'] : []),
     ...(above(input.motorHp) ? ['The motors are taken as one, running, with 90% efficiency, a power factor of 0.85 and a starting current of 6 times normal.'] : ['No running motors are counted.']),
-    ...(input.hasCable ? ['Cable impedance is from NEC Table 9.'] : []),
+    ...(input.hasCable ? [arc ? 'Cable impedance is from NEC Table 9, at 75 °C.' : `Cable impedance is from NEC Table 9. ${cableTemperature(options).text}`] : []),
   ];
 }
 

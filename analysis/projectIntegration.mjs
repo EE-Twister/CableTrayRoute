@@ -5,6 +5,7 @@ import { applyCableScheduleToSheets, sheetConnectionWithRow } from './drawnCable
 import { createEntityOwnership } from './scheduleRowOwners.mjs';
 import { KW_PER_HP, enteredCableCurrent, enteredPowerFactor, loadCurrent, loadPower } from './loadPower.mjs';
 import { firstVoltage, readSystemVoltage } from './systemVoltage.mjs';
+import { withCheckedBank } from './batteryScreen.mjs';
 import { createFeederLoadReader } from './feederLoad.mjs';
 import { cableLoadFlow } from './loadFlowPlaces.mjs';
 import { savedFaultAt, savedStudyResult } from './savedStudyValues.mjs';
@@ -197,6 +198,13 @@ function servesMotor(motor, { rows, served }) {
   return served.length === rows.length || !rows.some(isMotor) || served.some(isMotor);
 }
 
+/** The one served load that is this motor, or null when none or more than one could be it. */
+function rowOfMotor(motor, served) {
+  const keys = [motor?.id, motor?.tag, motor?.label].map(value => text(value).toLowerCase()).filter(Boolean);
+  const found = served.filter(row => [row.id, row.tag, row.label].some(value => value && keys.includes(value.toLowerCase())));
+  return found.length === 1 ? found[0] : null;
+}
+
 export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAssessments = {}, designBasis = {}, projectMeta = {}, allowUnassessedStudies = false, servedLoadIds = null } = {}) {
   const choice = servedLoads(loads, servedLoadIds);
   const linkedLoads = choice.served;
@@ -205,6 +213,8 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
     && studies && typeof studies === 'object' ? studies.motorStart || {} : {};
   const start = startingPeak(motorStart, linkedLoads, motor => servesMotor(motor, choice), largestProjectMotor([], servedLoadRows(loads, choice)));
   const peakFromStudy = start && start.peakKw > averageLoadKw ? start.peakKw : 0;
+  // A UPS has to carry the starting current, which is many times what the motor's starting kW suggests.
+  const startingKva = (peakFromStudy && start?.startKva) || null;
   const sizingDefaults = designBasis?.sizingDefaults || {};
   const meta = normalizeProjectMeta(projectMeta);
   const rawMeta = projectMeta && typeof projectMeta === 'object' ? projectMeta : {};
@@ -223,6 +233,7 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
     peakLoadKw: linkedLoads.length || peakFromStudy
       ? Number(Math.max(averageLoadKw, peakFromStudy || 0).toFixed(3))
       : null,
+    peakStartingKva: startingKva,
     runtimeHours: hasRuntime ? Math.max(0.01, finite(rawMeta.batteryRuntimeHours, 2)) : null,
     ambientTempC: hasAmbient ? finite(rawAmbient, 25) : null,
     upsPowerFactor: hasPowerFactor
@@ -236,6 +247,7 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
       systemLabel: { sourcePath: meta.site ? 'projectMeta.site' : 'projectMeta.name', sourceLabel: 'Project metadata' },
       averageLoadKw: { sourcePath: 'loads', sourceLabel: choice.sourceLabel },
       peakLoadKw: { sourcePath: peakFromStudy ? 'studyResults.motorStart' : 'loads', sourceLabel: peakFromStudy ? 'Motor Starting' : choice.sourceLabel, ...(peakFromStudy ? { detail: startingPeakWords(start) } : {}) },
+      peakStartingKva: { sourcePath: startingKva ? 'studyResults.motorStart.startingKva' : 'manual.peakStartingKva', sourceLabel: startingKva ? 'Motor Starting' : 'Manual input' },
       runtimeHours: { sourcePath: 'projectMeta.batteryRuntimeHours', sourceLabel: 'Project metadata' },
       ambientTempC: { sourcePath: 'projectMeta.batteryAmbientTempC', sourceLabel: 'Project details' },
       upsPowerFactor: { sourcePath: 'designBasis.sizingDefaults.defaultPowerFactor', sourceLabel: 'Design Basis' }
@@ -258,21 +270,26 @@ export function buildGeneratorProjectInputs({ loads = [], equipment = [], studie
     hp: finite(motorStart.controllingMotor.hp, 0),
     powerFactor: unitFactor(motorStart.controllingMotor.powerFactor, 0.85),
     efficiency: unitFactor(motorStart.controllingMotor.efficiency, 0.92),
+    // On a drive it is the running power factor, which says nothing about a start at the locked-rotor current of this page.
+    startingPowerFactor: motorStart.controllingMotor.starterType === 'vfd' ? null : finite(motorStart.controllingMotor.startingPowerFactor, 0) || null,
     fromMotorStart: true,
   } : null;
   // A motor that the study left out can still be the one that sets the size.
   const largest = largestProjectMotor(servedEquipment, servedRows);
   const motor = studiedMotor && !isLeftOut(motorStart, largest) ? studiedMotor : largest;
   const meta = normalizeProjectMeta(projectMeta);
+  const motorRow = rowOfMotor(motor, linkedLoads);
   return {
     inputs: {
       projectLabel: meta.site || meta.name,
+      motorLoadKw: motorRow ? Number((motorRow.kw * motorRow.demandFactor).toFixed(3)) : null,
       loads: linkedLoads.map(load => ({ label: load.label, kw: load.kw, demandFactor: load.demandFactor, sourceId: load.id })),
       altitudeFt: meta.altitudeFt,
       ambientC: meta.maxAmbientTempC,
       motorHp: motor?.hp || 0,
       motorPf: motor?.powerFactor || 0.85,
-      motorEff: motor?.efficiency || 0.92
+      motorEff: motor?.efficiency || 0.92,
+      motorStartPf: motor?.startingPowerFactor || null
     },
     bindings: {
       projectLabel: { sourcePath: meta.site ? 'projectMeta.site' : 'projectMeta.name', sourceLabel: 'Project metadata' },
@@ -280,8 +297,10 @@ export function buildGeneratorProjectInputs({ loads = [], equipment = [], studie
       altitudeFt: { sourcePath: 'siteData.elevationFt', sourceLabel: 'Elevation, site data' },
       ambientC: { sourcePath: 'siteData.ambientMaxC', sourceLabel: 'Highest ambient, site data' },
       motorHp: { sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.hp' : motor ? `equipment.${motor.id}` : 'equipment', sourceLabel: motor?.fromMotorStart ? `Motor Start · ${motor.label}` : motor ? `Equipment · ${motor.label}` : 'Equipment' },
+      motorLoadKw: { sourcePath: motorRow ? motorRow.sourcePath : 'manual.motorLoadKw', sourceLabel: motorRow ? `Load List · ${motorRow.label}` : 'Manual input' },
       motorPf: { state: motor ? undefined : 'default', sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.powerFactor' : motor ? `equipment.${motor.id}.powerFactor` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' },
-      motorEff: { state: motor ? undefined : 'default', sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.efficiency' : motor ? `equipment.${motor.id}.efficiency` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' }
+      motorEff: { state: motor ? undefined : 'default', sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.efficiency' : motor ? `equipment.${motor.id}.efficiency` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' },
+      motorStartPf: { sourcePath: motor?.startingPowerFactor ? 'studyResults.motorStart.controllingMotor.startingPowerFactor' : 'manual.motorStartPf', sourceLabel: motor?.startingPowerFactor ? 'Motor Starting' : 'Manual input' }
     },
     missing: linkedLoads.length ? [] : [choice.rows.length ? 'No load is ticked. Tick the loads this generator feeds.' : 'Add at least one load with a usable power value.']
   };
@@ -722,8 +741,9 @@ export function buildBusDuctProjectInputs(scope, projectMeta = {}) {
 /** Short-circuit kVA that holds up the voltage where a load is fed from, and the X/R that goes with it. */
 function supplyStrength({ voltageV, fault }) {
   // Running motors feed a fault but don't hold the voltage up when another load steps, so they are left out.
+  if (fault.supplyReason) return { kva: null, xrRatio: null };
   const reportedKva = voltageV > 0 && fault.kA ? Math.sqrt(3) * voltageV * fault.kA : null;
-  return { reportedKva, kva: fault.supplyKva || reportedKva, xrRatio: fault.supplyKva ? fault.supplyXr || fault.xrRatio : fault.xrRatio };
+  return { kva: fault.supplyKva || reportedKva, xrRatio: fault.supplyKva ? fault.supplyXr || fault.xrRatio : fault.xrRatio };
 }
 
 /** Loads that step where the supply is weaker than the one the study uses, or not known, as a sentence for the page. */
@@ -755,7 +775,7 @@ export function buildVoltageFlickerProjectInputs(project = {}) {
   const chosen = rated.length ? rated.reduce((worst, item) => (dip(item) > dip(worst) ? item : worst)) : null;
   const primary = chosen?.scope ?? null;
   const fault = primary?.fault || savedFaultAt(project.studies, [], { assessments: project.studyAssessments, allowUnassessed: project.allowUnassessedStudies });
-  const { reportedKva, kva: systemKva, xrRatio } = chosen?.strength ?? supplyStrength({ voltageV: 0, fault });
+  const { kva: systemKva, xrRatio } = chosen?.strength ?? supplyStrength({ voltageV: 0, fault });
   const studyKey = fault.studyKey || 'shortCircuit';
   const place = fault.location ? ` at ${fault.location}` : '';
   // A value the project doesn't have stays null, so a typed one is kept.
@@ -780,12 +800,12 @@ export function buildVoltageFlickerProjectInputs(project = {}) {
       nominalVoltageKv: { sourcePath: primary?.scopeValue || 'loadList', sourceLabel: 'Selected project load' },
       loadSteps: { sourcePath: 'loadList', sourceLabel: `Load List (${selected.length} disturbances)` },
     },
-    faultNote: !systemKva ? fault.reason
-      : (fault.supplyKva && fault.supplyKva < 0.99 * (reportedKva || 0)
-        ? `From the saved ${fault.studyName} study${place}: the supply alone, without the running motors that are part of its ${fault.kA} kA.`
+    faultNote: !systemKva ? fault.reason || fault.supplyReason
+      : (fault.supplyKva
+        ? `From the saved ${fault.studyName} study${place}: the supply ${fault.withMotors ? `alone, without the running motors that are part of its ${fault.kA} kA, and` : `behind its ${fault.kA} kA,`} with cables at 75 °C.`
         : `From the saved ${fault.studyName} study${place}, ${fault.kA} kA.`) + (chosen ? describeOtherSupplies(rated, chosen) : ''),
     missing: [
-      ...(!systemKva ? [fault.reason || 'Run Short Circuit to establish PCC strength.'] : []),
+      ...(!systemKva ? [fault.reason || fault.supplyReason || 'Run Short Circuit to establish PCC strength.'] : []),
       ...(!selected.length ? ['Add a motor, furnace, welder, wind, or other load step.'] : []),
     ],
   };
@@ -960,7 +980,7 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
 
 export function buildBessHazardProjectInputs(project = {}) {
   const battery = studyIsEligible(project.studyAssessments, 'batterySizing', project.allowUnassessedStudies)
-    ? (project.studies?.batterySizing || {}) : {};
+    ? withCheckedBank(project.studies?.batterySizing || {}) : {};
   const equipment = (Array.isArray(project.equipment) ? project.equipment : []).find(item => (
     // "UPS" as a word: "Pump groups" is no battery.
     /battery|bess|(?<![a-z])ups(?![a-z])|energy storage/i.test([item.category, item.subCategory, item.description, item.tag].filter(Boolean).join(' '))

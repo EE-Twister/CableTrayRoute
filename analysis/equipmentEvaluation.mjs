@@ -135,6 +135,16 @@ export function checkWithstand(ratingKA, ratingCycles, faultKA, clearingTimeS) {
 // ---------------------------------------------------------------------------
 
 /**
+ * A fault current starts with a DC part, which has mostly gone after a few cycles. Eaton's Bussmann series guide
+ * on conductor withstand takes 1.3 times the symmetrical current for a device
+ * that clears in half a cycle. It is used here for any device that clears within one cycle.
+ */
+export const FAST_CLEARING_FACTOR = 1.3;
+
+/** @param {number|null} seconds @param {number} frequencyHz */
+const clearsWithinOneCycle = (seconds, frequencyHz) => seconds !== null && Number.isFinite(seconds) && seconds <= 1 / frequencyHz + 1e-9;
+
+/**
  * Check conductor cross-section against the I²t thermal duty at the available fault current.
  * Formula (NEC 110.10, ICEA P-32-382):  A_min = (I_fault_A × √t) / k  [mm²]
  *
@@ -142,9 +152,10 @@ export function checkWithstand(ratingKA, ratingCycles, faultKA, clearingTimeS) {
  * @param {number}      k             - damage constant in A·s^0.5/mm², from cableDamageConstant()
  * @param {number|null} faultKA       - fault current in kA
  * @param {number|null} clearingTimeS - clearing time in seconds
- * @returns {{ status: string, minMm2: number|null, actualMm2: number|null, faultKA: number|null, clearingTimeS: number|null, k: number }}
+ * @param {{ sharedBy?: number, frequencyHz?: number }} [cable] sets in parallel that share the current, and the system frequency
+ * @returns {{ status: string, minMm2: number|null, actualMm2: number|null, faultKA: number|null, clearingTimeS: number|null, k: number, sharedBy?: number, asymmetryFactor?: number }}
  */
-export function checkCableThermalDuty(conductorMm2, k, faultKA, clearingTimeS) {
+export function checkCableThermalDuty(conductorMm2, k, faultKA, clearingTimeS, { sharedBy = 1, frequencyHz = 60 } = {}) {
   if (conductorMm2 == null || !Number.isFinite(conductorMm2)) {
     return { status: EVAL_STATUS.INCOMPLETE, minMm2: null, actualMm2: null, faultKA: faultKA ?? null, clearingTimeS: clearingTimeS ?? null, k };
   }
@@ -153,7 +164,8 @@ export function checkCableThermalDuty(conductorMm2, k, faultKA, clearingTimeS) {
     return { status: EVAL_STATUS.INCOMPLETE, minMm2: null, actualMm2: Number(conductorMm2.toFixed(1)), faultKA: faultKA ?? null, clearingTimeS: clearingTimeS ?? null, k };
   }
 
-  const faultA = faultKA * 1000;
+  const asymmetryFactor = clearsWithinOneCycle(clearingTimeS, frequencyHz) ? FAST_CLEARING_FACTOR : 1;
+  const faultA = faultKA * 1000 * asymmetryFactor / sharedBy;
   const minMm2 = (faultA * Math.sqrt(clearingTimeS)) / k;
   const status = conductorMm2 >= minMm2 - 1e-6 ? EVAL_STATUS.PASS : EVAL_STATUS.FAIL;
   const [shownMinMm2, shownActualMm2] = roundApart(minMm2, conductorMm2, 1);
@@ -164,6 +176,8 @@ export function checkCableThermalDuty(conductorMm2, k, faultKA, clearingTimeS) {
     faultKA:      Number(faultKA.toFixed(2)),
     clearingTimeS: Number(clearingTimeS.toFixed(3)),
     k: Number(k.toFixed(1)),
+    ...(sharedBy > 1 ? { sharedBy } : {}),
+    ...(asymmetryFactor > 1 ? { asymmetryFactor } : {}),
   };
 }
 
@@ -343,13 +357,13 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
     const props = comp.props ?? {};
     const sizeStr  = props.size_awg_kcmil ?? props.conductor_size;
     const mm2      = numOrNull(props.conductor_mm2) ?? conductorSizeToMm2(sizeStr);
-    const thermal  = _worstCableEnd(faultEnds.drawn(comp), mm2, cableDamageConstant(props, sizeStr));
+    const thermal  = _worstCableEnd(faultEnds.drawn(comp), mm2, cableDamageConstant(props, sizeStr), frequencyHz);
     results.push(_cableEntry(comp.id, tagOf(comp), props.cable_type, thermal));
   }
 
   for (const cable of (cables ?? [])) {
     const mm2     = numOrNull(cable.conductor_mm2) ?? conductorSizeToMm2(cable.conductor_size);
-    const thermal = _worstCableEnd(faultEnds.scheduled(cable), mm2, cableDamageConstant(cable));
+    const thermal = _worstCableEnd(faultEnds.scheduled(cable), mm2, cableDamageConstant(cable), frequencyHz);
     results.push(_cableEntry(
       cable.cable_id ?? cable.id ?? `cable-${results.length}`,
       cable.cable_tag ?? cable.tag ?? cable.cable_id ?? 'Cable',
@@ -480,13 +494,13 @@ function _cableEntry(id, label, subtype, thermal) {
 }
 
 /** The check at the end of the cable that comes out worst. */
-function _worstCableEnd(ends, mm2, damage) {
+function _worstCableEnd(ends, mm2, damage, frequencyHz) {
   const order = [EVAL_STATUS.FAIL, EVAL_STATUS.INCOMPLETE, EVAL_STATUS.PASS];
   return ends
-    .map(end => ({
-      ...checkCableThermalDuty(mm2, damage.k, end.faultKA, end.seconds),
-      ..._note(_cableNote(end, damage)),
-    }))
+    .map(end => {
+      const check = checkCableThermalDuty(mm2, damage.k, end.faultKA, end.seconds, { sharedBy: end.sharedBy, frequencyHz });
+      return { ...check, ..._note(_cableNote(end, damage, check)) };
+    })
     .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status)
       || (b.minMm2 ?? 0) - (a.minMm2 ?? 0)
       || (b.faultKA ?? 0) - (a.faultKA ?? 0))[0];
@@ -496,9 +510,10 @@ function _note(text) {
   return text ? { note: text } : {};
 }
 
-/** Says when the insulation, and so the damage temperature, had to be assumed. */
-function _cableNote(clearing, damage) {
-  return [clearing.note, damage.insulationAssumed ? 'Insulation type not entered or not recognised: the thermoplastic limit of 150 °C is used.' : ''].filter(Boolean).join(' ');
+/** Says which fault is checked, and when the insulation, and so the damage temperature, had to be assumed. */
+function _cableNote(clearing, damage, check) {
+  const fast = check.asymmetryFactor ? `The device clears within one cycle, so the current counts ${check.asymmetryFactor} times.` : '';
+  return [clearing.note, fast, damage.insulationAssumed ? 'Insulation type not entered or not recognised: the thermoplastic limit of 150 °C is used.' : ''].filter(Boolean).join(' ');
 }
 
 /** The protective-device record linked in the One-Line (tccId), or by the older `device` prop. */

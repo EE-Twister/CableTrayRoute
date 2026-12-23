@@ -60,7 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const row = document.createElement('tr');
     row.innerHTML = `<td><input type="text" class="bus-id" value="${escapeHtml(String(name))}" aria-label="Bus name"></td>
       <td><select class="bus-type" aria-label="Kind of bus">${Object.entries(KINDS).map(([key, text]) => `<option value="${key}"${key === type ? ' selected' : ''}>${text}</option>`).join('')}</select></td>
-      ${number('kv', defaults.baseKV ?? 13.8, 'Voltage (kV)')}${number('pd', defaults.Pd ?? 0, 'Load (kW)')}${number('qd', defaults.Qd ?? 0, 'Reactive load (kvar)')}${number('pg', defaults.Pg ?? 0, 'Generation (kW)')}
+      ${number('kv', defaults.baseKV ?? 13.8, 'Voltage (kV)')}${number('pd', defaults.Pd ?? 0, 'Load (kW)')}${number('qd', defaults.Qd ?? 0, 'Reactive load (kvar)')}${number('pg', defaults.Pg ?? 0, 'Generation (kW)')}${number('qg', defaults.Qg ?? 0, 'Generated reactive power (kvar)', '')}
       <td><button type="button" class="btn btn-sm remove-row-btn" aria-label="Remove this bus">Remove</button></td>`;
     row.querySelector('.remove-row-btn').addEventListener('click', () => { row.remove(); changed(); });
     field('bus-list').appendChild(row);
@@ -87,7 +87,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function readRows() {
     const buses = busRows().map(row => ({
       id: textIn(row, 'bus-id'), type: textIn(row, 'bus-type'), baseKV: numberIn(row, 'bus-kv'),
-      Pd: numberIn(row, 'bus-pd') ?? 0, Qd: numberIn(row, 'bus-qd') ?? 0, Pg: numberIn(row, 'bus-pg') ?? 0, Vm: 1.0, Va: 0, connections: [],
+      Pd: numberIn(row, 'bus-pd') ?? 0, Qd: numberIn(row, 'bus-qd') ?? 0, Pg: numberIn(row, 'bus-pg') ?? 0, Qg: numberIn(row, 'bus-qg') ?? 0, Vm: 1.0, Va: 0, connections: [],
     }));
     const problems = [];
     const byName = new Map();
@@ -97,7 +97,7 @@ document.addEventListener('DOMContentLoaded', () => {
       else if (byName.has(bus.id)) problems.push([row.querySelector('.bus-id'), 'Another bus has this name.']);
       else byName.set(bus.id, bus);
       if (!(bus.baseKV > 0)) problems.push([row.querySelector('.bus-kv'), 'Enter a voltage above 0 kV.']);
-      ['Pd', 'Qd', 'Pg'].forEach(key => { if (!Number.isFinite(bus[key])) problems.push([row.querySelector(`.bus-${key.toLowerCase()}`), 'Enter a number.']); });
+      ['Pd', 'Qd', 'Pg', 'Qg'].forEach(key => { if (!Number.isFinite(bus[key])) problems.push([row.querySelector(`.bus-${key.toLowerCase()}`), 'Enter a number.']); });
     });
     branchRows().forEach(row => {
       const [from, to, r, x] = [textIn(row, 'branch-from'), textIn(row, 'branch-to'), numberIn(row, 'branch-r'), numberIn(row, 'branch-x')];

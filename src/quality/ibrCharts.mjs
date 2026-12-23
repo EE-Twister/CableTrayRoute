@@ -47,7 +47,7 @@ export function voltVarModel(inputs, result) {
     x: { label: 'Voltage', unit: 'pu', min: low, max: high },
     y: { label: 'Reactive power, + supplies, − absorbs', unit: 'kvar', min: -most * 1.25, max: most * 1.25 },
     series: [{ name: `Category ${inputs.voltVarCategory}`, points: [[low, corners[0][1]], ...corners, [high, corners[corners.length - 1][1]]], dots: true }],
-    limits: room < most ? [{ value: room, label: `Left beside the active power ${tidyNumber(room)}`, axis: 'y' }, { value: -room, label: `${tidyNumber(-room)}`, axis: 'y' }] : [],
+    limits: room < most ? [{ value: room, label: `Left beside the full active power ${tidyNumber(room)}`, axis: 'y' }, { value: -room, label: `${tidyNumber(-room)}`, axis: 'y' }] : [],
     points: [{ x: inputs.vBus_pu, y: kvar, label: `${Number(inputs.vBus_pu.toFixed(3))} pu: ${tidyNumber(kvar)} kvar`, status: 'pass' }],
   };
 }

@@ -17,6 +17,7 @@ const CONDUCTOR_MATERIALS = ["Copper", "Aluminum"];
 const INSULATION_RATINGS = ["60", "75", "90"];
 const TERMINAL_TEMP_RATINGS = ["", "60", "75", "90"];
 const LOAD_TYPES = ["", "Motor", "Non-motor"];
+const CONTINUOUS_LOADS = ["", "Yes", "No"];
 const SHIELDING_OPTIONS = ["", "Lead", "Copper Tape"];
 const INSTALL_METHODS = ["Conduit", "Tray", "Direct Buried"];
 
@@ -39,6 +40,7 @@ export const FIELD_HELP_TEXT = Object.freeze({
   length: "Required for voltage drop and route quantity checks.",
   operating_voltage: "Used with load current for electrical sizing and review reports.",
   load_type: "Choose Motor for a motor branch circuit or feeder: its breaker is sized for starting and does not set the conductor size (NEC 240.4(G)).",
+  continuous_load: "Choose No for a load that never runs for 3 hours. Blank counts as continuous and takes 125%.",
   phases: "A,B,C for three-phase, A for line to neutral, A,B for line to line. Used for voltage drop and sizing.",
   est_load: "Estimated operating current for sizing checks.",
   start_x: "Used only when routing from explicit start coordinates.",
@@ -169,6 +171,7 @@ export function createCableScheduleColumns({ getEquipmentOptions, getRacewayOpti
     { key: "operating_voltage", label: "Operating Voltage (V)", type: "number", group: "Electrical Entry", tooltip: "Nominal operating voltage" },
     { key: "phases", label: "Phases", type: "text", group: "Electrical Entry", placeholder: "A,B,C", tooltip: "Phase labels (A,B,C) or a number from 1 to 3, used for voltage drop and sizing. Blank: single-phase for a two-conductor cable or a 110-120, 277 or 347 V circuit, otherwise three-phase is assumed" },
     { key: "load_type", label: "Load Type", type: "select", options: LOAD_TYPES, group: "Electrical Entry", tooltip: "Motor: the breaker may be larger than the conductor ampacity (NEC 240.4(G), 430.52), so it does not set the conductor size. Blank: a cable ending at a motor in the Load List or Equipment List counts as a motor circuit" },
+    { key: "continuous_load", label: "Continuous Load", type: "select", options: CONTINUOUS_LOADS, group: "Electrical Entry", tooltip: "Yes: the load runs for 3 hours or more, so the size carries 125% of it (NEC 210.19(A)(1), 215.2(A)(1)). No: the size carries the load itself. Blank counts as Yes. A motor circuit always takes 125% (NEC 430.22)" },
     { key: "est_load", label: "Est Load (A)", type: "number", group: "Electrical Entry", tooltip: "Estimated operating current" },
     { key: "power_factor", label: "Power Factor", type: "number", group: "Electrical Entry", min: 0.01, max: 1, step: 0.01, tooltip: "Load power factor used for AC voltage drop; defaults to 0.90 when blank" },
     { key: "ocpd_rating", label: "OCPD Rating (A)", type: "number", group: "Electrical Entry", tooltip: "Overcurrent protective device rating used for NEC 240.4/250.122 screening" },

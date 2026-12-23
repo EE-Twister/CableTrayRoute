@@ -16,8 +16,8 @@ async function followsLoadFlow({ name, key, press, field, alsoTyped = [] }) {
   picker.value = [...picker.options].find(option => option.textContent.includes(FEEDER)).value;
   picker.dispatchEvent(new Event('change', { bubbles: true }));
   await page.wait(30);
-  // The 500 kcmil feeder of MCC-101 carries 83.19 A by the Load Flow of the sample, as Voltage Drop reads it too.
-  assert.equal(Number(page.byId(field).value), 83.19);
+  // The 500 kcmil feeder of MCC-101 carries 83.2 A by the Load Flow of the sample, as Voltage Drop reads it too.
+  assert.equal(Number(page.byId(field).value), 83.2);
   assert.match(page.tag(field), /From Load Flow/);
   await page.run(press);
   const { store } = page;

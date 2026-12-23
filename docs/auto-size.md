@@ -23,7 +23,7 @@ Without a project the page works from typed values alone.
 
 ## Feeders and branch circuits
 
-- The breaker is the next standard rating at or above 125% of a continuous load (100% of a non-continuous one).
+- The breaker is the next standard rating at or above 125% of a continuous load (100% of a non-continuous one). Where a load is partly continuous, enter the continuous part: 67.8 A of a 119.4 A load gives 67.8 × 1.25 + 51.6 = 136.35 A and a 150 A breaker.
 - The conductor must pass three checks. Before the ambient and conductor-count factors, its ampacity and its terminal-column ampacity must reach 125% of the continuous load. After those factors it must still carry the load itself (NEC 210.19(A)(1), 215.2(A)(1)). The breaker must protect that final ampacity (NEC 240.4): up to 800 A the next standard rating is allowed, above 800 A the ampacity must reach the rating.
 - Example: 100 A continuous at 40 °C with 75 °C insulation. #1 copper is 130 A, at least 125 A. Corrected it is 130 × 0.88 = 114.4 A, at least 100 A, and a 125 A breaker may protect it. The result is #1.
 - With no terminal rating entered, circuits of 100 A or less use the 60 °C column and larger ones the 75 °C column (NEC 110.14(C)(1)).
@@ -47,10 +47,17 @@ The Table 310.17 values come from a published [distributor copy](https://omnicab
 - Full-load current comes from NEC Table 430.250 (three-phase) or 430.248 (single-phase, with its 115, 200, 208 and 230 V columns).
 - A motor larger than the last table row is not sized. The tables stop at 500 hp for 460 and 575 V, 200 hp for 200 to 230 V three-phase, and 10 hp single-phase.
 - The conductor carries 125% of that current after all factors (NEC 430.22). The breaker may be larger than the conductor's ampacity (NEC 240.4(G), 430.52).
+- The insulation rating (60, 75 or 90 °C, 75 °C at first) is the column that heat and grouping are taken from, as for feeders. A 20 hp, 230 V motor at 48 °C with 75 °C terminals needs #4 with THHN and #3 with THWN.
 - With no terminal rating entered, the 75 °C column is used when 125% of the motor current is above 100 A, not when only the breaker is.
 
 ## Transformers
 
+- **Primary of 1000 V or less:** 125% of the rated current, next standard size up (NEC Table 450.3(B)). Below 9 A it is 167%, which is a hard limit, so the size goes down: 14.5 A gives 10 A.
+- **Primary above 1000 V:** NEC Table 450.3(A) for any location, with a circuit breaker. The breaker may be up to 600% of the rated current with an impedance of 6% or less, and 400% above that and up to 10%. A fuse may be up to 300%. The next higher standard rating is allowed. These are the largest devices, not a recommended setting.
+- The impedance is optional. With none entered the 400% limit is used, because it holds for both, and the result says so. Above 10% the table gives no limits, and no device is sized.
+- The table allows other values in a supervised location. The page doesn't ask about that and says that it used the values for any location.
+- Example: 750 kVA, 11 kV to 415 V, 5%: at most a 250 A breaker or a 125 A fuse on the primary, and 1600 A on the secondary ([published example](https://electrical-engineering-portal.com/overcurrent-protection-transformer-nec-450-3)).
+- Conductors of a secondary above 1000 V are not sized, because Table 310.16 covers cables up to 2000 V.
 - Secondary conductors have an ampacity of at least the secondary breaker rating. The next-size-up rule of NEC 240.4(B) does not apply to them (NEC 240.21(C)). A 75 kVA, 208 V transformer gets a 300 A breaker and 350 kcmil copper (310 A), or two sets of 1/0 AWG.
 - Parallel sets are listed as alternatives, and used when one conductor cannot reach the breaker rating.
 - The length limits of NEC 240.21(C) are not checked.

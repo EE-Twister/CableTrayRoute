@@ -6,7 +6,8 @@
  *   2. Compute insulation conduction resistance (cylindrical wall).
  *   3. Apply outside-film resistance with environment/wind adjustment.
  *   4. Apply pipe-material correction factor and design safety margin.
- *   5. Select nearest standard heat-trace cable rating.
+ *   5. Select nearest standard heat-trace cable rating. A cable whose output falls as the pipe warms is
+ *      judged on the maker's output at the maintain temperature, and is Incomplete without it.
  */
 
 /** Nominal Pipe Size (NPS) to outside diameter map (inches). */
@@ -63,7 +64,7 @@ export const STANDARD_HEAT_TRACE_RATINGS_W_PER_FT = [
 export const HEAT_TRACE_CABLE_TYPES = {
   selfRegulating: {
     label: 'Self-regulating',
-    selectionNote: 'Screening uses nominal W/ft. Verify temperature-dependent output curve, startup current, and maximum circuit length with manufacturer data.',
+    selectionNote: 'Rated at 10 °C (50 °F). On a warmer pipe the output from the maker’s curve is used. Verify startup current and maximum circuit length with manufacturer data.',
   },
   constantWattage: {
     label: 'Constant wattage',
@@ -71,13 +72,72 @@ export const HEAT_TRACE_CABLE_TYPES = {
   },
   powerLimiting: {
     label: 'Power-limiting / zone',
-    selectionNote: 'Screening uses nominal W/ft. Verify zone length, startup current, and manufacturer-specific output tables.',
+    selectionNote: 'Rated at 10 °C (50 °F). On a warmer pipe the output from the maker’s curve is used. Verify zone length and startup current with manufacturer data.',
   },
   mineralInsulated: {
     label: 'Mineral insulated',
     selectionNote: 'Screening uses nominal W/ft. Final design requires manufacturer resistance design, bend-radius, termination, and sheath temperature checks.',
   },
 };
+
+/**
+ * The pipe temperature at which makers rate self-regulating cable: 3, 5, 8 and 10 W/ft "at 50°F (+10°C)"
+ * (Danfoss, https://assets.danfoss.com/documents/458652/AI000086449035en-US0104.pdf, and Tempco,
+ * https://www.tempco.com/Tempco/Resources/06-HTC-Resources/SlfLmtHtngCableCatalogPages.pdf).
+ */
+export const CABLE_RATING_TEMP_C = 10;
+
+/**
+ * Whether a cable gives less than its rating at this pipe temperature. Self-regulating output falls as the pipe warms,
+ * and nVent says the same of power-limiting cable: "The power output of VPL heating cables decreases with increasing
+ * temperature" (https://www.nvent.com/sites/default/files/acquiadam_assets/2022-03/Raychem-DS-H56825-VPL-EN.pdf).
+ * Makers publish the fall as curves for each cable, so it is an input and has no default. At or below the rating
+ * temperature the cable gives at least its rating.
+ */
+export function needsCableOutput(heatTraceCableType, maintainTempC) {
+  return /^(self.?regulating|power.?limiting)$/i.test(String(heatTraceCableType || '')) && Number(maintainTempC) > CABLE_RATING_TEMP_C;
+}
+
+/** What is still missing to judge such a cable, or ''. */
+function cableOutputGap({ cableRatingWPerFt, cableOutputWPerFt }) {
+  if (cableRatingWPerFt === null && cableOutputWPerFt === null) return 'enter the maker’s rating of the cable at 50 °F (10 °C), and its output at the maintain temperature from the maker’s curve';
+  if (cableOutputWPerFt === null) return 'enter the output of the cable at the maintain temperature, from the maker’s curve';
+  if (cableRatingWPerFt === null) return 'enter the maker’s rating of the cable at 50 °F (10 °C)';
+  return cableOutputWPerFt > cableRatingWPerFt ? 'the output at the maintain temperature can’t be more than the rating at 50 °F (10 °C). Check both against the maker’s curve' : '';
+}
+
+const incompleteWarning = gap => `Incomplete: the cable was not chosen or checked. This type gives less heat on a warmer pipe than its rating says. To go on, ${gap}.`;
+
+/**
+ * A result saved before the output at the maintain temperature was asked for picked the cable on its rating.
+ * Such a pick is taken out, so that it can't read as warm enough.
+ */
+export function withCheckedOutput(result) {
+  if (!result || result.outputBasis || !needsCableOutput(result.heatTraceCableType || DEFAULT_HEAT_TRACE_CABLE_TYPE, result.maintainTempC)) return result;
+  return {
+    ...result, ...NO_CABLE, outputBasis: 'incomplete',
+    warnings: [incompleteWarning(cableOutputGap({ cableRatingWPerFt: null, cableOutputWPerFt: null })), ...(Array.isArray(result.warnings) ? result.warnings : [])],
+  };
+}
+
+/**
+ * The case while it is typed. A rating or an output of 0 or below is not entered yet, and the result says so: with an
+ * error instead, a page would go on showing its last pass. @param {any} inputs
+ */
+export function runHeatTraceAsTyped(inputs) {
+  const wrong = ['cableRatingWPerFt', 'cableOutputWPerFt'].filter(field => inputs[field] !== null && !(inputs[field] > 0));
+  const typed = { ...inputs, ...Object.fromEntries(wrong.map(field => [field, null])) };
+  const result = runHeatTraceSizingAnalysis(typed);
+  if (!wrong.length || result.outputBasis !== 'incomplete') return result;
+  const above = wrong.length > 1 ? 'Both have to be above 0' : `The ${wrong[0] === 'cableRatingWPerFt' ? 'rating' : 'output'} has to be above 0`;
+  const gap = cableOutputGap(typed);
+  return { ...result, warnings: result.warnings.map(warning => (warning === incompleteWarning(gap) ? incompleteWarning(`${gap}. ${above}`) : warning)) };
+}
+
+const NO_CABLE = Object.freeze({
+  recommendedCableRatingWPerFt: null, recommendedCableOptionsWPerFt: [], installedWPerFt: null, installedHeatWatts: null, installedTotalWatts: null,
+  installedLoadAmps: null, coverageRatio: null, achievableTempC: null, temperatureMarginC: null, profile: [],
+});
 
 export const HEAT_TRACE_COMPONENT_ALLOWANCE_TYPES = {
   valve: {
@@ -263,6 +323,8 @@ export function validateHeatTraceInputs(inputs) {
     insulationType = 'mineralWool',
     heatTraceCableType = DEFAULT_HEAT_TRACE_CABLE_TYPE,
     traceRunCount = DEFAULT_TRACE_RUN_COUNT,
+    cableRatingWPerFt = null,
+    cableOutputWPerFt = null,
     componentAllowances = [],
     voltageV = DEFAULT_VOLTAGE_V,
     insulationK,
@@ -310,6 +372,8 @@ export function validateHeatTraceInputs(inputs) {
     throw new Error(`traceRunCount must be an integer between 1 and ${MAX_TRACE_RUN_COUNT}`);
   }
   assertFinitePositive(Number(voltageV), 'voltageV');
+  if (cableRatingWPerFt !== null) assertFinitePositive(cableRatingWPerFt, 'Cable rating');
+  if (cableOutputWPerFt !== null) assertFinitePositive(cableOutputWPerFt, 'Cable output at the maintain temperature');
 
   if (environment === 'outdoor-windy' && windSpeedMph <= 0) {
     throw new Error('windSpeedMph must be > 0 for outdoor-windy environment');
@@ -335,6 +399,8 @@ export function validateHeatTraceInputs(inputs) {
     insulationType,
     heatTraceCableType,
     traceRunCount: Number(traceRunCount),
+    cableRatingWPerFt,
+    cableOutputWPerFt,
     componentAllowances: normalizedComponentAllowances,
     voltageV: Number(voltageV),
     insulationK: resolvedInsulationK,
@@ -428,7 +494,8 @@ function isHazardousArea(environment) {
  *
  * Matching rules (all must pass):
  *  1. Product voltage list includes the circuit voltage.
- *  2. Product nominal W/ft >= circuit required W/ft divided by the number of parallel runs.
+ *  2. Product W/ft >= circuit required W/ft divided by the number of parallel runs. For a type whose output falls on
+ *     a warm pipe this is the output entered for the circuit, and only the product with the entered rating has one.
  *  3. Hazardous-area circuits require a product with a non-null hazardousAreaRating.
  *  4. Circuit max exposure temp <= product maxExposureTempC.
  *  5. Circuit effective length <= product maxCircuitLengthFt for the given voltage.
@@ -535,11 +602,21 @@ export function selectHeatTraceProduct(circuit, catalog) {
   const effectiveLengthFt = Number(circuit.effectiveTraceLengthFt) || Number(circuit.lineLengthFt) || 0;
   const maintainTempC = Number(circuit.inputs?.maintainTempC) || Number(circuit.maintainTempC) || 0;
   const hazardous = isHazardousArea(circuit.inputs?.environment || circuit.environment || '');
+  const circuitType = circuit.inputs?.heatTraceCableType || circuit.heatTraceCableType || '';
+  const entered = { cableRatingWPerFt: Number(circuit.inputs?.cableRatingWPerFt) || null, cableOutputWPerFt: Number(circuit.inputs?.cableOutputWPerFt) || null };
+  const curveCircuit = needsCableOutput(circuitType, maintainTempC);
+  const outputOf = product => {
+    const nominal = Number(product.nominalWPerFt) || 0;
+    if (!needsCableOutput(product.type, maintainTempC)) return curveCircuit ? null : nominal;
+    const known = curveCircuit && product.type === circuitType && !cableOutputGap(entered) && Math.abs(nominal - entered.cableRatingWPerFt) < 0.05;
+    return known ? entered.cableOutputWPerFt : null;
+  };
 
   const candidates = catalog
     .filter(product => {
       if (!Array.isArray(product.voltages) || !product.voltages.includes(voltageV)) return false;
-      if ((product.nominalWPerFt || 0) < requiredWPerFt) return false;
+      const output = outputOf(product);
+      if (output === null || output < requiredWPerFt) return false;
       if (hazardous && !product.hazardousAreaRating) return false;
       if (maintainTempC > (product.maxExposureTempC || Infinity)) return false;
       return true;
@@ -550,7 +627,7 @@ export function selectHeatTraceProduct(circuit, catalog) {
   const maxLen = best ? ((best.maxCircuitLengthFt || {})[String(voltageV)] || 0) : 0;
   const circuitLengthOk = best ? (effectiveLengthFt <= maxLen) : false;
 
-  return { product: best, circuitLengthOk, candidates };
+  return { product: best, circuitLengthOk, candidates, incomplete: curveCircuit && Boolean(cableOutputGap(entered)) };
 }
 
 /**
@@ -615,7 +692,7 @@ export function buildLineList(circuits, catalog) {
 
   return circuits.map((circuit, idx) => {
     const inputs = circuit.inputs || {};
-    const { product, circuitLengthOk } = selectHeatTraceProduct(circuit, catalog);
+    const { product, circuitLengthOk, incomplete } = selectHeatTraceProduct(circuit, catalog);
     const voltageV = Number(circuit.voltageV) || 240;
     const maxLen = product ? ((product.maxCircuitLengthFt || {})[String(voltageV)] || 0) : 0;
 
@@ -628,15 +705,16 @@ export function buildLineList(circuits, catalog) {
       maintainTempC: Number(inputs.maintainTempC) || 0,
       ambientDesignTempC: Number(inputs.ambientTempC) || 0,
       effectiveLengthFt: Number(circuit.effectiveTraceLengthFt) || 0,
-      productFamily: product ? product.family : 'No match',
+      productFamily: product ? product.family : incomplete ? 'Incomplete' : 'No match',
       productType: product ? product.type : '',
-      nominalWPerFt: product ? product.nominalWPerFt : 0,
+      nominalWPerFt: product ? product.nominalWPerFt : '—',
       requiredWPerFt: Number(circuit.requiredWPerFt) || 0,
-      circuitKw: Math.round((Number(circuit.installedTotalWatts) || 0) / 10) / 100,
-      circuitAmps: Number(circuit.installedLoadAmps) || 0,
+      incomplete,
+      circuitKw: incomplete ? '—' : Math.round((Number(circuit.installedTotalWatts) || 0) / 10) / 100,
+      circuitAmps: incomplete ? '—' : Number(circuit.installedLoadAmps) || 0,
       voltageV,
-      maxCircuitLengthFt: maxLen,
-      circuitLengthCheck: circuitLengthOk ? 'PASS' : (product ? 'EXCEEDS' : 'NO PRODUCT'),
+      maxCircuitLengthFt: product ? maxLen : '—',
+      circuitLengthCheck: circuitLengthOk ? 'PASS' : (product ? 'EXCEEDS' : incomplete ? 'INCOMPLETE' : 'NO PRODUCT'),
       controllerTag: String(circuit.controllerTag || 'HTC-1'),
       panelSource: String(circuit.panelSource || '—'),
       traceRunCount: Number(circuit.traceRunCount) || 1,
@@ -644,7 +722,7 @@ export function buildLineList(circuits, catalog) {
       flangePairCount: countComponents(circuit, 'flangePair'),
       startupCurrentA: product
         ? Math.round(((Number(circuit.installedLoadAmps) || 0) * (product.startupCurrentMultiplier || 1)) * 100) / 100
-        : 0,
+        : '—',
       warnings: Array.isArray(circuit.warnings) ? circuit.warnings : [],
     };
   });
@@ -715,7 +793,7 @@ export function buildControllerSchedule(lineListRows) {
       totalKw: 0,
       circuitCount: 0,
     };
-    existing.circuits.push(row.circuitTag);
+    existing.circuits.push(row.incomplete ? `${row.circuitTag} (Incomplete, load not counted)` : row.circuitTag);
     existing.totalAmps = Math.round((existing.totalAmps + (Number(row.circuitAmps) || 0)) * 100) / 100;
     existing.totalKw = Math.round((existing.totalKw + (Number(row.circuitKw) || 0)) * 1000) / 1000;
     existing.circuitCount += 1;
@@ -757,6 +835,8 @@ export function runHeatTraceSizingAnalysis(inputs) {
     environment,
     heatTraceCableType,
     traceRunCount,
+    cableRatingWPerFt,
+    cableOutputWPerFt,
     componentAllowances,
     voltageV,
     insulationK,
@@ -793,14 +873,23 @@ export function runHeatTraceSizingAnalysis(inputs) {
 
   // With several parallel runs each cable supplies its share of the required output.
   const requiredPerRunWPerFt = requiredWPerFt / traceRunCount;
-  const rating = selectStandardHeatTraceRating(requiredPerRunWPerFt);
+  const standard = selectStandardHeatTraceRating(requiredPerRunWPerFt);
+  const outputNeeded = needsCableOutput(heatTraceCableType, maintainTempC);
+  const outputGap = outputNeeded ? cableOutputGap({ cableRatingWPerFt, cableOutputWPerFt }) : '';
+  const outputBasis = !outputNeeded ? 'rated' : outputGap ? 'incomplete' : 'entered';
+  const checked = outputBasis !== 'incomplete';
   const componentAllowanceLengthFt = componentAllowances.reduce((sum, item) => sum + item.totalEquivalentLengthFt, 0);
   const effectiveTraceLengthFt = lineLengthFt + componentAllowanceLengthFt;
-  const installedWPerFt = rating.selectedWPerFt * traceRunCount;
-  const installedTotalWatts = installedWPerFt * effectiveTraceLengthFt;
+  // The heat is the output at the maintain temperature. The connected load is the rating, because a cable that starts
+  // on a colder pipe takes more than it does once the pipe is warm.
+  const ratingWPerFt = outputBasis === 'rated' ? standard.selectedWPerFt : cableRatingWPerFt || 0;
+  const outputWPerFt = outputBasis === 'rated' ? standard.selectedWPerFt : cableOutputWPerFt || 0;
+  const installedWPerFt = outputWPerFt * traceRunCount;
+  const installedTotalWatts = ratingWPerFt * traceRunCount * effectiveTraceLengthFt;
   const installedLoadAmps = installedTotalWatts / voltageV;
   const coverageRatio = requiredWPerFt > 0 ? installedWPerFt / requiredWPerFt : 0;
 
+  if (!checked) warnings.push(incompleteWarning(outputGap));
   if (ambientTempC <= -30) {
     warnings.push('Very low ambient temperature detected (≤ -30 °C). Verify startup and control strategy.');
   }
@@ -813,7 +902,7 @@ export function runHeatTraceSizingAnalysis(inputs) {
   if (environment === 'buried') {
     warnings.push('Buried pipe case uses simplified radial soil conduction. Verify soil moisture, burial geometry, and manufacturer design method.');
   }
-  if (rating.selectedWPerFt < requiredPerRunWPerFt) {
+  if (outputBasis === 'rated' && standard.selectedWPerFt < requiredPerRunWPerFt) {
     warnings.push(traceRunCount > 1
       ? 'Required W/ft per run exceeds available standard ratings. Add runs or use an engineered solution.'
       : 'Required W/ft exceeds available standard ratings. Use multiple runs or engineered solution.');
@@ -826,7 +915,7 @@ export function runHeatTraceSizingAnalysis(inputs) {
       'Enter the conductivity at the mean temperature in the insulation conductivity override.'
     );
   }
-  if (coverageRatio < 1) {
+  if (checked && coverageRatio < 1) {
     warnings.push('Installed trace output is below required W/ft. Increase run count or select a higher cable rating.');
   }
   if (traceRunCount > 1) {
@@ -858,7 +947,7 @@ export function runHeatTraceSizingAnalysis(inputs) {
     installedWPerM: installedWPerFt / FT_TO_M,
     rTotalKmPerW: rTotal,
   });
-  if (achievableTempC < maintainTempC - 0.05) {
+  if (checked && achievableTempC < maintainTempC - 0.05) {
     warnings.push(
       `Installed trace output can only hold the pipe at about ${round(achievableTempC, 1)} °C, ` +
       `${round(maintainTempC - achievableTempC, 1)} °C below the ${maintainTempC} °C set point.`
@@ -928,14 +1017,18 @@ export function runHeatTraceSizingAnalysis(inputs) {
     componentAllowanceLengthFt: round(componentAllowanceLengthFt, 2),
     effectiveTraceLengthFt: round(effectiveTraceLengthFt, 2),
     installedWPerFt: round(installedWPerFt, 2),
+    // On the pipe itself. The extra cable at valves and supports covers the extra loss there.
+    installedHeatWatts: round(installedWPerFt * lineLengthFt, 1),
     installedTotalWatts: round(installedTotalWatts, 1),
     installedLoadAmps: round(installedLoadAmps, 2),
     coverageRatio: round(coverageRatio, 4),
     heatTraceCableType,
     heatTraceCableTypeLabel: HEAT_TRACE_CABLE_TYPES[heatTraceCableType].label,
     heatTraceCableSelectionNote: HEAT_TRACE_CABLE_TYPES[heatTraceCableType].selectionNote,
-    recommendedCableRatingWPerFt: rating.selectedWPerFt,
-    recommendedCableOptionsWPerFt: rating.options,
+    recommendedCableRatingWPerFt: ratingWPerFt,
+    recommendedCableOptionsWPerFt: outputBasis === 'rated' ? standard.options : [ratingWPerFt],
+    ...(checked ? {} : NO_CABLE),
+    outputBasis,
     warnings,
   };
 }

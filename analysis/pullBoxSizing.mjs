@@ -11,7 +11,12 @@
  *   (A)(2) Angle and U pulls — the distance from the conduit opening to the
  *          opposite wall must be ≥ 6 × the trade size of the largest conduit
  *          entering that wall + the sum of trade sizes of all other conduits
- *          entering the same wall on the same row.
+ *          entering the same wall on the same row. Two entries that hold the same
+ *          conductors must also be ≥ 6 × the trade size of the larger one apart.
+ *          In a U pull both are on one wall, so that gap sets the box along the wall.
+ *
+ * Worked examples: https://www.ecmag.com/magazine/articles/article-detail/codes-standards-pull-and-junction-box-calculations-part-v
+ * and https://www.ecmweb.com/national-electrical-code/code-basics/article/21234199/taking-the-mystery-out-of-sizing-pull-boxes-and-junction-boxes
  *
  * Standard box sizes below are representative steel pull-box catalogue sizes;
  * the function selects the smallest standard box that meets the minimum
@@ -149,6 +154,42 @@ export function anglePullMinDimension(tradeSizesOnWall) {
   };
 }
 
+/**
+ * Least distance between two entries that hold the same conductors.
+ *
+ * @param {number[]} tradeSizes  Trade sizes of the conduits (inches)
+ * @returns {{ spacing: number, formula: string }}
+ */
+export function sameConductorSpacing(tradeSizes) {
+  const largest = Math.max(...tradeSizes.map(parseTradeSize));
+  const spacing = round2(6 * largest);
+  return { spacing, formula: `6 × ${largest}" = ${spacing}"  [NEC 314.28(A)(2)]` };
+}
+
+/**
+ * Box size along the wall of a U pull, with every conduit in one row: the gap between the entries that
+ * hold the same conductors, and the room each conduit takes with its locknut or bushing. Without that
+ * room only the conduits themselves are counted, so the box has to be larger than the result.
+ *
+ * @param {number[]} tradeSizesOnWall
+ * @param {number|null} [fittingWidth]  Width of one locknut or bushing (inches)
+ * @returns {{ minDimension: number, formula: string, complete: boolean }}
+ */
+export function uPullWallDimension(tradeSizesOnWall, fittingWidth = null) {
+  const sizes = tradeSizesOnWall.map(parseTradeSize);
+  const { spacing } = sameConductorSpacing(sizes);
+  const largest = Math.max(...sizes);
+  const width = Number(fittingWidth) > 0 ? Number(fittingWidth) : null;
+  if (width !== null && width < largest) throw new Error(`The room for a locknut or bushing has to be at least the ${largest}" of the largest conduit.`);
+  const parts = width === null ? sizes : sizes.map(() => width);
+  const minDimension = round2(spacing + parts.reduce((sum, part) => sum + part, 0));
+  return {
+    minDimension,
+    complete: width !== null,
+    formula: `6 × ${largest}" between the entries + ${parts.map(part => `${part}"`).join(' + ')} for the ${width === null ? 'conduits' : 'locknuts or bushings'} = ${minDimension}"  [NEC 314.28(A)(2)]`,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Standard-box selection
 // ---------------------------------------------------------------------------
@@ -191,8 +232,9 @@ export function selectStandardBox(minLength, minWidth) {
  * @typedef {Object} PullPointInput
  * @property {string}   [label]
  * @property {'straight'|'angle'|'u'} pullType
- * @property {number[]} [wallA]  Trade sizes entering from wall A (angle/U pull)
- * @property {number[]} [wallB]  Trade sizes entering from wall B (angle/U pull)
+ * @property {number[]} [wallA]  Trade sizes entering from wall A (angle pull), or on the one wall of a U pull
+ * @property {number[]} [wallB]  Trade sizes entering from wall B (angle pull)
+ * @property {number|null} [fittingWidth]  Width of one locknut or bushing in inches (U pull)
  * @property {number}   [largestTradeSize]  Required for straight pull
  */
 
@@ -205,6 +247,9 @@ export function selectStandardBox(minLength, minWidth) {
  * @property {string}  formulaLength
  * @property {string}  formulaWidth
  * @property {{ length: number, width: number, adequate: boolean }} standardBox
+ * @property {number}  [entrySpacing]  Least distance between entries that hold the same conductors (angle and U pull)
+ * @property {string}  [formulaSpacing]
+ * @property {string}  [incomplete]  What is still needed before the size can be relied on
  */
 
 /**
@@ -241,6 +286,36 @@ export function sizePullBox(input) {
   if (wallA.length === 0 && wallB.length === 0) {
     throw new Error('Enter at least one conduit trade size for an angle or U pull.');
   }
+  const { spacing: entrySpacing, formula: formulaSpacing } = sameConductorSpacing([...wallA, ...wallB]);
+
+  // An angle pull saved with every conduit on one wall was a U pull: the page had one choice for both.
+  const oneWall = wallA.length === 0 || wallB.length === 0;
+  if (pullType === 'u' || oneWall) {
+    // Every conduit of a U pull is on the one wall, however they were listed.
+    const wall = [...wallA, ...wallB];
+    if (wall.length < 2) {
+      throw new Error(pullType === 'u'
+        ? 'A U pull needs both conduits on the wall, the one in and the one out.'
+        : 'An angle pull needs the conduits of both walls.');
+    }
+    const depth = anglePullMinDimension(wall);
+    const along = uPullWallDimension(wall, input.fittingWidth);
+    // Without the room for the fittings the box has to be larger than the sum, so an equal one is not offered.
+    const box = selectStandardBox(depth.minDimension, along.minDimension + (along.complete ? 0 : 0.01));
+    return {
+      label,
+      pullType: 'u',
+      minLength: depth.minDimension,
+      minWidth: along.minDimension,
+      formulaLength: depth.formula,
+      formulaWidth: along.formula,
+      entrySpacing,
+      formulaSpacing,
+      standardBox: box,
+      ...(along.complete ? {} : { incomplete: 'the room for the locknuts or bushings is not entered' }),
+    };
+  }
+
   const resA = anglePullMinDimension(wallA);
   const resB = anglePullMinDimension(wallB);
 
@@ -255,6 +330,8 @@ export function sizePullBox(input) {
     minWidth,
     formulaLength: resA.formula,
     formulaWidth:  resB.formula,
+    entrySpacing,
+    formulaSpacing,
     standardBox:   box,
   };
 }

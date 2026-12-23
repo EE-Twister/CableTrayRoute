@@ -4,13 +4,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { runMotorStart } from '../analysis/motorStartCalc.mjs';
 
-const motor = { id: 'M', type: 'motor', hp: 100, voltage: 480, inertia: 5, thevenin_r: 0.01, thevenin_x: 0.03 };
+// Uncoupled: no load torque at any speed. A blank one would be missing.
+const motor = { id: 'M', type: 'motor', hp: 100, voltage: 480, inertia: 5, thevenin_r: 0.01, thevenin_x: 0.03, load_torque_curve: '0:0 100:0' };
 const start = (props = {}) => runMotorStart({ oneLine: { sheets: [{ components: [{ ...motor, ...props }] }] } }).M;
 const dol = start();
 
 describe('reduced-voltage starts in the one-line motor-start study', () => {
   it('starts direct-on-line at the full locked-rotor current', () => {
-    assert.deepEqual(dol, { inrushKA: 0.66, voltageSagPct: 7.01, accelTime: 2.28, starterType: 'dol' });
+    assert.deepEqual(dol, { inrushKA: 0.66, voltageSagPct: 7.05, accelTime: 2.28, starterType: 'dol' });
   });
 
   it('reports the autotransformer line current as tap² of locked-rotor current', () => {

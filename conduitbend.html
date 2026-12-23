@@ -112,16 +112,17 @@
             <tr><th>Bend Type</th><th>Degrees Added</th><th>Mark Spacing</th><th>Shrink</th></tr>
           </thead>
           <tbody>
-            <tr><td>90° (stub-up)</td><td>90°</td><td>Stub height &minus; take-up, from the end of the conduit</td><td>= take-up</td></tr>
+            <tr><td>90° (stub-up)</td><td>90°</td><td>Stub height &minus; take-up of EMT or of rigid and IMC, from the end of the conduit</td><td>= take-up</td></tr>
             <tr><td>Offset (45°/45°)</td><td>90°</td><td>height × 1.414</td><td>height × 3/8"</td></tr>
             <tr><td>Offset (30°/30°)</td><td>60°</td><td>height × 2.0</td><td>height × 1/4"</td></tr>
             <tr><td>Kick (30°)</td><td>30°</td><td>height × 2.0</td><td>0</td></tr>
-            <tr><td>3-Bend Saddle (45°/22.5°/22.5°)</td><td>90°</td><td>height × 2.5 (outer–centre)</td><td>height × 0.213"</td></tr>
+            <tr><td>3-Bend Saddle (45°/22.5°/22.5°)</td><td>90°</td><td>height × 2.5 (outer–centre)</td><td>height × 3/16"</td></tr>
           </tbody>
         </table>
         <p><strong>Pull-box sizing (NEC 314.28):</strong>
           Straight pull: length ≥ 8 × largest trade size.
-          Angle/U pull: dimension ≥ 6 × largest + sum of others on same wall.
+          Angle and U pulls: from a wall to the opposite wall ≥ 6 × largest + sum of others on same wall.
+          Between two entries that hold the same conductors: ≥ 6 × the larger one. In a U pull both are on one wall, so this sets the box along that wall.
         </p>
       </details>
 
@@ -197,7 +198,7 @@
       </p>
       <p><strong>3D layout:</strong> Enter run start/end coordinates in feet, heading, bend station, bend plane, and direction. The isometric view uses those fields to show the modeled physical conduit path. If the modeled path does not align with the entered end point within tolerance, a warning appears so the layout can be corrected before field use.</p>
       <p><strong>Pull points:</strong> Pull-box positions and wall orientation labels are optional but improve the isometric view and construction context.</p>
-      <p><strong>Pull-Box Sizing (NEC 314.28):</strong> Click <strong>+ Add Pull Point</strong> to size a pull box. Choose straight or angle/U pull and enter the conduit trade sizes on each wall.</p>
+      <p><strong>Pull-Box Sizing (NEC 314.28):</strong> Click <strong>+ Add Pull Point</strong> to size a pull box. Choose straight, angle or U pull and enter the conduit trade sizes on each wall. For a U pull, where the conduits enter and leave through the same wall, also enter the width of a locknut or bushing.</p>
       <p>Click <strong>Calculate</strong> once. After that the result follows what you type. <strong>Show an example</strong> adds a run and a pull box to try. Use <strong>Export CSV</strong> to download the full bend schedule.</p>
     </div>
   </div>

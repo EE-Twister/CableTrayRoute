@@ -1,7 +1,7 @@
 /**
  * Electrical Demand & Diversity Estimator — Gap #92
  *
- * Applies NEC 220 (US) and IEC 60439-1 (international) demand factors to a
+ * Applies NEC 220 (US) demand factors or one diversity factor by number of loads (IEC mode) to a
  * load list and produces a coincident demand schedule suitable for service-
  * entrance sizing and utility coordination.
  *
@@ -16,8 +16,7 @@
  *   430.24  Motors — sum all + 25% of largest FLA
  *   625.42  EV supply equipment
  *
- * IEC 60439-1 reference:
- *   Table B.1  Diversity factors by consumer count
+ * IEC mode: see iecDiversityFactor for where its factors stand beside IEC 61439-2.
  */
 
 import { ASSUMED_POWER_FACTOR, enteredPowerFactor, loadPower } from './loadPower.mjs';
@@ -140,12 +139,16 @@ function lightingDemandKva(totalConnectedKva, occupancy = 'general') {
 }
 
 // ---------------------------------------------------------------------------
-// IEC 60439-1 diversity
+// IEC mode: diversity by number of loads
 // ---------------------------------------------------------------------------
 
 /**
- * IEC 60439-1 Table B.1 diversity factor by consumer count.
- * Returns factor in [0, 1] to multiply connected load.
+ * Screening diversity factor by number of loads, to multiply the running load. It isn't the table of a standard.
+ * IEC 61439-2 Table 101 gives 0.9 for 2 and 3 circuits, 0.8 for 4 and 5, 0.7 for 6 to 9 and 0.6 for 10 or more. It is
+ * for the outgoing circuits of one board, and counts from the rated current of their breakers where their loads are not
+ * known. The loads are known here, so its lower figures would take the diversity off twice.
+ *   https://www.beama.org.uk/static/96dda8d4-b006-4878-95a3e1712c8824d9/BEAMA-Guide-Coordination-between-Installation-Design-Current-and-Assembly-Rated-Currents-BS-EN-IEC-61439-2.pdf (section 4.7)
+ *   https://www.electrical-installation.org/enwiki/Diversity_factor (Fig. A12)
  *
  * @param {number} count
  * @returns {number}
@@ -172,12 +175,15 @@ export function iecDiversityFactor(count) {
  */
 export function categorise(loadType) {
   const t = (loadType || '').toLowerCase();
+  const driven = /motor|pump|fan|compressor|drive|vfd|elevator|escalator|\blifts?\b|conveyor|hoist|\bcranes?\b/.test(t);
+  // Heating before lighting and receptacles, whose tiers would halve it: a strip heater or a heat lamp is at 100% (NEC 220.51).
+  if (/\bheat(?:er|ers|ing)?\b/.test(t) && !driven && !/kitchen|food/.test(t)) return 'hvac';
   if (/light|luminaire|illum|lamp/.test(t))            return 'lighting';
-  if (/recept|outlet|plug|strip/.test(t))               return 'receptacle';
-  if (/motor|pump|fan|compressor|drive|vfd/.test(t))    return 'motor';
+  if (/recept|outlet|plug|power.?strip/.test(t))        return 'receptacle';
+  if (driven)                                           return 'motor';
   if (/kitchen|cook|oven|range|fryer|dishwash/.test(t)) return 'kitchen';
   if (/hvac|\bheat\b|cool|\bac\b|air.cond|chiller|furnace|boiler/.test(t)) return 'hvac';
-  if (/ev|electric.?vehicle|charger|evse/.test(t))      return 'ev';
+  if (/\bevs?\b|electric.?vehicle|charger|evse/.test(t)) return 'ev';
   if (/appliance|washer|dryer|dishwasher/.test(t))      return 'appliance';
   if (/ups|uninterrupt|critical|server|datacen/.test(t)) return 'critical';
   return 'general';
@@ -295,13 +301,13 @@ export function buildDemandSchedule(loads, options = {}) {
   });
 
   // -------------------------------------------------------------------------
-  // 2. IEC 60439-1 mode — apply uniform diversity factor to all loads
+  // 2. IEC mode — apply uniform diversity factor to all loads
   // -------------------------------------------------------------------------
   if (mode === 'iec') {
     const rowsFor = entries => {
       const factor = iecDiversityFactor(entries.length);
       return entries.map(e => _makeRow(e, factor,
-        `IEC 60439-1 diversity factor for ${entries.length} consumers`, 'IEC 60439-1 Table B.1'));
+        `Screening diversity factor for ${entries.length} load${entries.length === 1 ? '' : 's'}, not from a table of a standard`, 'Screening factor'));
     };
     const df           = iecDiversityFactor(enriched.length);
     let totalConnKw    = 0;

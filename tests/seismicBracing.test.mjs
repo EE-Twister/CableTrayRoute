@@ -13,6 +13,7 @@ import {
   calcComponentForceFactor,
   calcBraceForces,
   evaluateTraysBracing,
+  editionOf,
 } from '../analysis/seismicBracing.mjs';
 
 function describe(name, fn) {
@@ -194,6 +195,20 @@ describe('calcComponentForceFactor — hand-calculated reference', () => {
   });
 });
 
+// Cable tray in ASCE 7-16 Table 13.6-1 has ap 2.5 and Rp 6. Eaton's bracing guideline approved by the State of California
+// (OPM-0052, page MRH 1-18) quotes them for conduit and cable tray: https://hcai.ca.gov/document/OPM-0052
+// Worked cable tray of Eaton's seismic training: 20 lb/ft x 40 ft, SDS 0.825, z/h 2/3, Ip 1, allowable stress (x 0.7): 180 lb.
+// https://www.thedonedept.com/wp-content/uploads/2019/12/Middle-East-Seismic-Training-a1111d98c61a29e1b361c3b3f68c9e46.pdf
+describe('the factors of cable tray', () => {
+  it('gives the published 180 lb', () => {
+    // 0.4 x 2.5 x 0.825 / 6 x (1 + 2 x 2/3) = 0.32083; x 20 = 6.42 lb/ft; x 40 x 0.7 = 179.7 lb. ap 1.0 and Rp 2.5 gave 172.5.
+    const r = calcBraceForces({ sds: 0.825, sd1: 0.6, riskCategory: 'II', wp: 20, z: 20, h: 30 });
+    assert.strictEqual(r.lateralForce, 6.42);
+    assert.ok(Math.abs(r.lateralForce * 40 * 0.7 - 180) < 0.5);
+    assert.deepStrictEqual([r.ap, r.rp], [2.5, 6]);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // calcComponentForceFactor — error handling
 // ---------------------------------------------------------------------------
@@ -278,13 +293,13 @@ describe('calcBraceForces — SDC D (bracing required)', () => {
 
   it('longitudinal force is the full Fp, the same per foot as lateral', () => {
     // ASCE 7 §13.3.1 applies Fp independently in each horizontal direction.
-    // SDS = 1.0, Ip = 1.5, z/h = 1: Fp/Wp = 0.4 x 1 x 1 / (2.5 / 1.5) x (1 + 2) = 0.72
-    // (above the 0.3 x 1 x 1.5 = 0.45 minimum). 0.72 x 30 lb/ft = 21.6 lb/ft.
+    // SDS = 1.0, Ip = 1.5, z/h = 1: Fp/Wp = 0.4 x 2.5 x 1 / (6 / 1.5) x (1 + 2) = 0.75
+    // (above the 0.3 x 1 x 1.5 = 0.45 minimum). 0.75 x 30 lb/ft = 22.5 lb/ft.
     const r = calcBraceForces({ sds: 1, sd1: 0.6, riskCategory: 'IV', wp: 30, z: 30, h: 30, ip: 1.5 });
-    assert.strictEqual(r.lateralForce, 21.6);
-    assert.strictEqual(r.longitudinalForce, 21.6); // was 8.64
-    // One longitudinal brace restrains 40 ft: 21.6 x 40 = 864 lb (was 346 lb)
-    assert.ok(Math.abs(r.longitudinalForce * r.maxLongSpacing - 864) < 0.01);
+    assert.strictEqual(r.lateralForce, 22.5);
+    assert.strictEqual(r.longitudinalForce, 22.5);
+    // One longitudinal brace restrains 40 ft: 22.5 x 40 = 900 lbs
+    assert.ok(Math.abs(r.longitudinalForce * r.maxLongSpacing - 900) < 0.01);
   });
 
   it('maxLateralSpacing = 12 ft', () => {
@@ -333,6 +348,71 @@ describe('calcBraceForces — wp validation', () => {
       () => calcBraceForces({ ...base, wp: Number.POSITIVE_INFINITY }),
       /wp/i
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The edition of ASCE 7
+// ---------------------------------------------------------------------------
+describe('ASCE 7-22', () => {
+  const near = (actual, expected, tolerance, what) => assert.ok(Math.abs(actual - expected) <= tolerance, `${what}: ${actual}, not ${expected}`);
+  const site = { sds: 1, sd1: 0.6, riskCategory: 'II', wp: 100, h: 30, ip: 1 };
+  const force = (z, more) => calcBraceForces({ ...site, z, ...more }).lateralForce / 100;
+  const newer = { edition: 'ASCE 7-22' };
+
+  // HCAI's webinar on ASCE 7-22: above grade Hf / Rμ is at most 3.5 / 1.3 = 2.69, braces have CAR 1.0 and Rpo 1.5.
+  // https://hcai.ca.gov/document/scu-webinar-handout-cbc-2025-changes-to-the-hcai-preapprovals
+  // By hand at the roof: 0.4 x 1.0 x 1.0 x 2.692 x 1.0 / 1.5 = 0.718.
+  it('a brace at the roof takes 0.718 of the weight, where ASCE 7-16 has 0.5', () => {
+    const { heightFactor, rmu } = calcComponentForceFactor({ sds: 1, z: 30, h: 30, ...newer });
+    near(heightFactor / rmu, 2.69, 0.005, 'Hf / Rμ');
+    near(force(30, newer), 0.718, 0.0005, 'ASCE 7-22');
+    near(force(30), 0.5, 0.0005, 'ASCE 7-16');
+  });
+
+  // Simpson Strong-Tie's example: 12 ft up a 60 ft building with the period not known gives Hf 1.5.
+  // https://seblog.strongtie.com/2026/05/asce-7-22-shakes-things-up-changes-to-seismic-calculations-for-anchorage-of-equipment/
+  it('Hf is 1.5 at a fifth of the height', () => {
+    assert.strictEqual(calcComponentForceFactor({ sds: 0.8, z: 12, h: 60, ip: 1.5, ...newer }).heightFactor, 1.5);
+  });
+
+  it('at grade the minimum governs in both editions, and in between the newer one asks for more', () => {
+    // At grade Hf and Rμ are 1.0: 0.4 / 1.5 = 0.267, less than 0.3.
+    assert.deepStrictEqual([force(0, newer), force(0)], [0.3, 0.3]);
+    // Half way: 0.4 x 2.25 / 1.3 / 1.5 = 0.4615 against 0.4 x 2.5 / 6 x 2 = 0.3333.
+    near(force(15, newer), 0.4615, 0.0001, 'half way, ASCE 7-22');
+    near(force(15), 0.3333, 0.0001, 'half way, ASCE 7-16');
+    for (let z = 0; z <= 30; z += 1) assert.ok(force(z, newer) >= force(z), `never less at ${z} ft`);
+  });
+
+  it('supports without braces take CAR 2.2, up to the maximum', () => {
+    near(force(15, { ...newer, car: 2.2 }), 1.0154, 0.0001, '0.4615 x 2.2');
+    assert.strictEqual(force(30, { ...newer, car: 2.8 }), 1.6);
+  });
+
+  it('nothing chosen means ASCE 7-16, for a new result and a saved one', () => {
+    assert.strictEqual(calcBraceForces({ ...site, z: 15 }).edition, 'ASCE 7-16');
+    assert.strictEqual(editionOf({ lateralForce: 3 }), 'ASCE 7-16');
+    assert.match(calcBraceForces({ ...site, z: 15, ...newer }).recommendation, /per ASCE 7-22/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Anchors in concrete or masonry
+// ---------------------------------------------------------------------------
+describe('anchors in concrete or masonry', () => {
+  // Overstrength factor 2.0 for conduit and cable trays: Eaton's OPM-0052, page MRH 1-18, https://hcai.ca.gov/document/OPM-0052
+  // 20 lb/ft, SDS 0.825, z/h 2/3: Fp = 0.4 x 2.5 x 0.825 / 6 x 2.3333 x 20 = 6.42 lb/ft, and 12.84 for the anchor.
+  const site = { sds: 0.825, sd1: 0.4, riskCategory: 'II', wp: 20, z: 20, h: 30 };
+  it('take twice the force of the brace, which itself stays', () => {
+    const { lateralForce, longitudinalForce, anchorForce } = calcBraceForces(site);
+    assert.deepStrictEqual([lateralForce, longitudinalForce, anchorForce], [6.42, 6.42, 12.84]);
+    // ASCE 7-22: 0.4 x 0.825 x 2.6667 / 1.3 / 1.5 x 20 = 9.03, and 18.06.
+    const newer = calcBraceForces({ ...site, edition: 'ASCE 7-22' });
+    assert.deepStrictEqual([newer.lateralForce, newer.anchorForce], [9.03, 18.06]);
+  });
+  it('are not needed where no bracing is', () => {
+    assert.strictEqual(calcBraceForces({ ...site, sds: 0.1, sd1: 0.03 }).anchorForce, 0);
   });
 });
 

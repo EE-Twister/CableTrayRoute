@@ -215,7 +215,7 @@ function renderResults(saved, { restored = false } = {}) {
   const number = (value, digits) => (Number.isFinite(value) ? value.toFixed(digits) : '–');
   const rows = [
     ['Voltage change by the DER', `${number(volts.delta_v_pct, 3)}%`],
-    ['ANSI C84.1 Range B, for short times', volts.rangeB_pass ? 'Inside 0.917 to 1.083 pu' : 'Outside 0.917 to 1.083 pu'],
+    ['ANSI C84.1 Range B, for short times', volts.rangeB_pass ? 'Inside 0.917 to 1.058 pu' : 'Outside 0.917 to 1.058 pu'],
     ['Rated current of the inverter', `${number(fault.ibr_rated_A, 1)} A`],
     ['Fault current of the inverter', `${number(fault.ibr_fault_A, 1)} A`],
     ['Spare interrupting rating of the device', `${number(fault.interrupting_margin_pct, 1)}%`],

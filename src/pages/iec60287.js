@@ -39,7 +39,8 @@ import { showStudyAnswer } from '../sizing/studyAnswerView.mjs';
 const GROUPING_METHOD_LABELS = {
   'image-method': 'Mutual heating from the cable positions (image method)',
   'shared-conduit': 'Cables sharing one conduit and its soil path',
-  table: 'Screening factor table for cables in air',
+  'iec-60364-table': 'Tables of IEC 60364-5-52 for cables in air',
+  table: 'An older factor table for cables in air',
 };
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -282,7 +283,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let result;
     try {
-      result = calcAmpacity(inputs);
+      result = calcAmpacity({ ...inputs, voltageClass: voltageClassSel.value });
       const snapshot = createStudyInputSnapshot('iec60287', inputs, projectInputModel?.bindings || {}, projectOverrides);
       snapshot.scopeValue = selectedScopeValue;
       result = withStudyProvenance({ ...result, loadCurrentA: inputs.loadCurrentA, inputs: { ...inputs, voltageClass: voltageClassSel.value } }, snapshot);
@@ -430,6 +431,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // for air, which rates them 12 to 29 % too high.
     const savedWithOldFactor = r.nCables > 1 && !r.groupingMethod
       && (r.installMethod === 'direct-burial' || r.installMethod === 'conduit');
+    const savedInAirBefore = r.groupingMethod === 'table' && ['tray', 'air'].includes(r.installMethod);
     const { missing } = savedIec60287Inputs(r);
     const warnings = [
       ...(missing.length
@@ -437,6 +439,9 @@ document.addEventListener('DOMContentLoaded', () => {
         : []),
       ...(savedWithOldFactor
         ? ['This saved result used an older grouping factor that rates buried groups too high. Calculate again before using it.']
+        : []),
+      ...(savedInAirBefore
+        ? ['This saved result used an older cooling value and older group factors for cables in air. Calculate again before using it.']
         : []),
       ...(r.warnings || []),
     ];

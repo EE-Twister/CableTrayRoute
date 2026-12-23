@@ -1,6 +1,10 @@
 import {
   runLightingStudy,
   parseIES,
+  egressStatus,
+  floorPhotometry,
+  lightDependsOnDirection,
+  usesOneSideOnly,
 } from '../../analysis/lighting.mjs';
 import { getStudies, getStudyAssessments, captureStudyRunContext } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
@@ -9,7 +13,6 @@ import { escapeHtml } from '../htmlUtils.mjs';
 import { studyLifecycleMetadataRows } from '../../analysis/studyExportMetadata.mjs';
 import { describeStudyAnswer } from '../../analysis/studyAnswers.mjs';
 import '../../analysis/answers/equipment.mjs';
-import { egressStatus } from '../../analysis/answers/lightingAnswer.mjs';
 import { countOf, nothingChecked } from '../../analysis/answerModel.mjs';
 import { renderAnswer } from '../components/answerStrip.mjs';
 import { statusBadgeHtml } from '../components/resultViz.mjs';
@@ -43,7 +46,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const addFixBtn    = document.getElementById('add-fixture-btn');
   const layoutStats   = document.getElementById('lighting-layout-stats');
 
-  let iesData = null; // parsed IES result
+  let iesData = null; // what the IES file says, with the candelas that the floor needs in `photometry`
+  let iesProblem = '';
 
   let iesFileName = null;
   // The lumens a file put in the field. Nobody typed them, so the next file replaces them.
@@ -99,9 +103,11 @@ document.addEventListener('DOMContentLoaded', () => {
     restoreInputs(saved._inputs);
     restoreFixturePositions(saved._inputs.fixturePositions || []);
     if (saved._iesData) {
-      iesData = saved._iesData;
       iesFileName = saved._iesFileName || 'fixture.ies';
-      if (Math.round(iesData.totalLumens) === Number(saved._inputs.lumensPerFixture)) lumensFromFile = document.getElementById('lumens-per-fixture').value;
+      if (saved._inputs.photometry) iesData = { ...saved._iesData, photometry: saved._inputs.photometry };
+      // Saved before the page read every direction in the file, and with the rated lumens of the lamps.
+      else iesProblem = `Load ${iesFileName} again. The project was saved with one side of the luminaire only.`;
+      if (iesData && Math.round(iesData.totalLumens) === Number(saved._inputs.lumensPerFixture)) lumensFromFile = document.getElementById('lumens-per-fixture').value;
       sayIes();
     }
     renderResults(saved);
@@ -119,12 +125,14 @@ document.addEventListener('DOMContentLoaded', () => {
   // -------------------------------------------------------------------
 
   /** What the file gives, and a way to take its lumens over when the field says something else. */
-  function sayIes(problem = '') {
-    if (typeof problem === 'string' && problem) { iesStatus.textContent = problem; return; }
-    if (!iesData) { iesStatus.textContent = 'No file loaded'; return; }
+  function sayIes() {
+    if (!iesData) { iesStatus.textContent = iesProblem || 'No file loaded'; return; }
     const lumens = Math.round(iesData.totalLumens);
     const field = document.getElementById('lumens-per-fixture');
-    iesStatus.textContent = `Loaded ${iesFileName}: ${lumens} lm${iesData.inputWatts ? `, ${iesData.inputWatts} W` : ''}. `;
+    const lamps = !iesData.lampLumens ? ''
+      : ` The bare lamps give ${Math.round(iesData.lampLumens)} lm${lumens > iesData.lampLumens * 1.05 ? ', which is less. Check the file' : ''}.`;
+    iesStatus.textContent = `Loaded ${iesFileName}: ${lumens} lm out of the luminaire${iesData.inputWatts ? `, ${iesData.inputWatts} W` : ''}.${lamps} `
+      + `${lightDependsOnDirection(iesData.photometry) ? 'Its light is not the same all round, so the direction of its 0° plane matters. ' : 'Its light is the same all round. '}`;
     if (Math.abs(Number(field.value) - lumens) <= lumens * 0.01) return;
     const take = document.createElement('button');
     take.type = 'button';
@@ -144,7 +152,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const reader = new FileReader();
     reader.onload = (e) => {
       try {
-        iesData = parseIES(e.target.result);
+        const { candelaSets, ...facts } = parseIES(e.target.result);
+        iesData = { ...facts, photometry: floorPhotometry({ ...facts, candelaSets }) };
+        iesProblem = '';
         iesFileName = file.name;
         // The number the page starts with, and the one of an earlier file, were typed by nobody. The file's own takes its place.
         const lumens = document.getElementById('lumens-per-fixture');
@@ -161,7 +171,8 @@ document.addEventListener('DOMContentLoaded', () => {
           ? ` The ${lumensFromFile} lm above are still those of ${iesFileName}, which is no longer used.` : '';
         iesData = null;
         iesFileName = null;
-        sayIes(`This file can't be read: ${err.message}${stays && `.${stays}`}`);
+        iesProblem = `This file can't be read: ${err.message}.${stays}`;
+        sayIes();
       }
       renderLayoutStats();
     };
@@ -244,9 +255,10 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     const inputs = readInputs();
-    const runContext = captureStudyRunContext('lighting', { inputs, options: inputs });
+    // The candelas are large, so the record of the run keeps them once.
+    const runContext = captureStudyRunContext('lighting', { inputs, options: { ...inputs, photometry: null } });
     const result = runLightingStudy(inputs);
-    const toStore = { ...result, _inputs: inputs, _iesData: iesData, _iesFileName: iesFileName };
+    const toStore = { ...result, _inputs: inputs, _iesData: iesData && { ...iesData, photometry: undefined }, _iesFileName: iesFileName };
     renderResults(toStore);
     if (!result.valid) {
       showFieldMessages(result.errors.map(text => [document.getElementById(FIELD_OF_ERROR.find(([words]) => words.test(text))?.[1] || 'room-length'), inUnits(text.replace(' (ft)', ''), 'ft')]));
@@ -261,6 +273,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function readInputs() {
     const positions = readFixturePositions();
+    const planeZero = parseFloat(document.getElementById('plane-zero').value);
     return {
       label:               document.getElementById('room-label').value.trim() || 'Egress Area',
       roomLengthFt:        parseFloat(document.getElementById('room-length').value),
@@ -274,8 +287,8 @@ document.addEventListener('DOMContentLoaded', () => {
       ceilingReflPct:      parseInt(document.getElementById('ceiling-refl').value, 10),
       wallReflPct:         parseInt(document.getElementById('wall-refl').value, 10),
       fixturePositions:    positions.length ? positions : null,
-      vertAngles:          iesData ? iesData.vertAngles : null,
-      candelas:            iesData ? iesData.candelaSets[0] : null,
+      photometry:          iesData ? iesData.photometry : null,
+      planeZeroDeg:        Number.isFinite(planeZero) ? planeZero : null,
       iesLumens:           iesData ? iesData.totalLumens : null,
     };
   }
@@ -294,6 +307,7 @@ document.addEventListener('DOMContentLoaded', () => {
     set('llf',                 inputs.llf);
     set('ceiling-refl',        inputs.ceilingReflPct);
     set('wall-refl',           inputs.wallReflPct);
+    set('plane-zero',          inputs.planeZeroDeg);
   }
 
   // -------------------------------------------------------------------
@@ -325,9 +339,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /** What the next steps of the answer do on this page. */
   function goTo(action) {
-    const field = document.getElementById(action === 'ies' ? 'ies-file' : 'num-fixtures');
+    const field = document.getElementById({ ies: 'ies-file', direction: 'plane-zero' }[action] || 'num-fixtures');
     field.scrollIntoView({ block: 'center' });
     field.focus({ preventScroll: true });
+  }
+
+  /** Whether it matters for this result which way the luminaires are turned. */
+  function turned(result) {
+    return Boolean(result.pointGrid && result._inputs?.photometry && lightDependsOnDirection(result._inputs.photometry));
   }
 
   /** The map and the line of the light. They are drawn again when the unit changes. */
@@ -340,6 +359,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const room = {
       length: inputs.roomLengthFt, width: inputs.roomWidthFt,
       positions: placedLuminaires(inputs.roomLengthFt, inputs.roomWidthFt, inputs.numFixtures, inputs.fixturePositions || []).positions,
+      planeZeroDeg: turned(result) ? inputs.planeZeroDeg || 0 : null,
     };
     const say = { light: value => sayMeasure(value, 'fc'), distance: value => sayMeasure(value, 'ft') };
     mapSize = drawAtWidth(mapHost, width => { mapHost.innerHTML = toMarkup(lightMapNode(grid, room, { width, say })); }, { min: 280, max: 760 });
@@ -358,7 +378,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     const lm = sanitizeLumenMethod(result.lumenMethod);
-    const eg = sanitizeEgressCheck(result.egressCheck);
+    const eg = sanitizeEgressCheck(result);
     const grid = result.pointGrid || result.pointEstimate;
     const pg = grid ? sanitizePointGrid(grid) : null;
     const estimate = !result.pointGrid;
@@ -366,13 +386,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const fc = value => (Number.isFinite(value) ? `${Math.floor(value * 100 + 1e-6) / 100} fc` : '—');
     const row = (name, value, status = '') => `<tr><th scope="row">${name}</th><td>${value}</td><td>${status}</td></tr>`;
     const badge = ok => statusBadgeHtml(ok ? 'pass' : 'fail', ok ? 'Pass' : 'Fail');
+    // Points that are bright enough, but for one side of the luminaire or for a direction nobody entered, are no pass.
+    const pointBadge = ok => (ok && holdsPoints(result) ? statusBadgeHtml('na', 'Not checked') : badge(ok));
 
     el.innerHTML = `
       <p class="field-hint">${escapeHtml(result._inputs?.label || 'Egress Area')}</p>
       <div id="lighting-answer"></div>
       ${pg ? `<section class="field-group" aria-labelledby="light-map-title">
         <h2 id="light-map-title">Where the light falls${estimate ? ', by estimate' : ''}</h2>
-        <p class="field-hint">Dots are luminaires. The ring marks the darkest spot. ${estimate ? 'The estimate takes an evenly diffuse luminaire and no reflections.' : 'Worked out from the IES file, without reflections.'}</p>
+        <p class="field-hint">Dots are luminaires. The ring marks the darkest spot. ${estimate ? 'The estimate takes an evenly diffuse luminaire and no reflections.' : 'Worked out from the IES file, without reflections.'}${turned(result) ? ' The tick on each luminaire points along its 0° plane.' : ''}</p>
         <div id="light-map" data-units-skip></div>
         <div id="light-path" data-units-skip></div>
         <table class="results-table" aria-label="Grid summary"><tbody>
@@ -387,8 +409,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <h2 id="light-egress-title">NFPA 101 §7.9.2.1, light on the way out</h2>
         <table class="results-table" aria-label="Egress compliance summary"><tbody>
           ${row('Overall result', '', statusBadgeHtml(...EGRESS_WORDS[eg.status]))}
-          ${row(`Average, at least ${eg.avgThresholdFc} fc`, `<strong>${fc(eg.avgFc)}</strong>`, badge(eg.avgFc >= 1))}
-          ${eg.minFc !== null ? row(`Darkest point, at least ${eg.minThresholdFc} fc`, `<strong>${fc(eg.minFc)}</strong>`, badge(eg.minFc >= 0.1)) : row('Darkest point, at least 0.1 fc', 'Needs the IES file of the luminaire', statusBadgeHtml('na', 'Not checked'))}
+          ${row(`Average, at least ${eg.avgThresholdFc} fc`, `<strong>${fc(eg.avgFc)}</strong>`, pointBadge(eg.avgFc >= 1))}
+          ${eg.minFc !== null ? row(`Darkest point, at least ${eg.minThresholdFc} fc`, `<strong>${fc(eg.minFc)}</strong>`, pointBadge(eg.minFc >= 0.1)) : row('Darkest point, at least 0.1 fc', 'Needs the IES file of the luminaire', statusBadgeHtml('na', 'Not checked'))}
         </tbody></table>
         ${eg.violations.length ? `<div class="warning-panel warning-panel--error"><strong>Not met:</strong><ul>${eg.violations.map(v => `<li>${escapeHtml(v)}</li>`).join('')}</ul></div>` : ''}
       </section>
@@ -415,10 +437,16 @@ document.addEventListener('DOMContentLoaded', () => {
     return Object.fromEntries(['avgFc', 'roomAreaSqFt', 'rcr', 'cavityHeightFt', 'cu', 'llf', 'ceilingReflPct', 'wallReflPct'].map(key => [key, finiteDisplay(lm[key])]));
   }
 
-  function sanitizeEgressCheck(value) {
+  /** True for a point grid that can't be a pass yet. */
+  function holdsPoints(result) {
+    return Boolean(result.pointGrid) && egressStatus(result) === 'incomplete';
+  }
+
+  function sanitizeEgressCheck(result) {
+    const value = result?.egressCheck;
     const eg = value && typeof value === 'object' ? value : {};
     return {
-      status: egressStatus(eg),
+      status: egressStatus(result),
       avgFc: finiteNumber(eg.avgFc, 0),
       avgThresholdFc: finiteDisplay(eg.avgThresholdFc),
       minFc: eg.minFc === null ? null : finiteNumber(eg.minFc, null),
@@ -451,7 +479,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!saved?.valid) return;
 
     const lm = saved.lumenMethod;
-    const eg = sanitizeEgressCheck(saved.egressCheck);
+    const eg = sanitizeEgressCheck(saved);
+    const said = ok => (!ok ? 'FAIL' : holdsPoints(saved) ? 'Not checked' : 'Pass');
     const pg = saved.pointGrid;
     const inp = saved._inputs || {};
 
@@ -476,14 +505,16 @@ document.addEventListener('DOMContentLoaded', () => {
       ['Lumen Method', 'Average illuminance',     lm.avgFc,                    'fc',   lm.avgFc >= 1.0 ? 'Pass' : 'FAIL'],
       // Egress compliance
       ['Egress (NFPA 101 §7.9.2.1)', 'Overall result', '', '', eg.status === 'fail' ? 'FAIL' : EGRESS_WORDS[eg.status][1]],
-      ['Egress (NFPA 101 §7.9.2.1)', 'Average illuminance', eg.avgFc, 'fc', eg.avgFc >= 1.0 ? 'Pass' : 'FAIL'],
+      ['Egress (NFPA 101 §7.9.2.1)', 'Average illuminance', eg.avgFc, 'fc', said(eg.avgFc >= 1.0)],
     ];
 
     if (eg.minFc !== null) {
-      rows.push(['Egress (NFPA 101 §7.9.2.1)', 'Minimum illuminance', eg.minFc, 'fc', eg.minFc >= 0.1 ? 'Pass' : 'FAIL']);
+      rows.push(['Egress (NFPA 101 §7.9.2.1)', 'Minimum illuminance', eg.minFc, 'fc', said(eg.minFc >= 0.1)]);
     }
 
     if (pg) {
+      rows.push(['Point Grid', 'IES file', usesOneSideOnly(saved) ? `${saved._iesFileName || ''}, one side of the luminaire only` : saved._iesFileName || '', '', '']);
+      if (turned(saved)) rows.push(['Point Grid', 'Direction of the 0° plane from the length', inp.planeZeroDeg ?? 'Not entered, taken as 0', 'degrees', '']);
       rows.push(['Point Grid', 'Average illuminance', pg.avgFc, 'fc', '']);
       rows.push(['Point Grid', 'Maximum illuminance', pg.maxFc, 'fc', '']);
       rows.push(['Point Grid', 'Minimum illuminance', pg.minFc, 'fc', '']);

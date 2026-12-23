@@ -175,6 +175,7 @@ function cableBuild(size, inputs) {
     material: cable.material,
     insulation: cable.insulation,
     insulThickMm,
+    voltageClass: cable.voltageClass,
     outerSheathMm: cable.jacketMm,
     nCores,
     armoured: false,

@@ -103,7 +103,7 @@
         <p>The companion <strong>Q-V sensitivity curve</strong> sweeps reactive power injection on a selected bus from negative (absorbing) to positive (injecting) and records the resulting voltage. Capacitive injection is allowed to exceed the original reactive load; no artificial zero-load clamp is applied.</p>
         <p><strong>Standards:</strong> NERC TPL-001-5 (Transmission Planning Performance Requirements), IEEE Std 2800-2022 (voltage stability screening), WECC Voltage Stability Methodology.</p>
         <p><strong>Algorithm:</strong> Sequential Newton-Raphson power flows with fixed load steps. First nonconvergence is labeled as a solver boundary—not as physical collapse. Production-grade margins require continuation power flow and complete equipment controls/limits.</p>
-        <p><strong>Bus model:</strong> Slack (swing) bus holds voltage magnitude and angle; PV buses hold voltage magnitude and active injection; PQ buses hold active and reactive load.</p>
+        <p><strong>Bus model:</strong> Slack (swing) bus holds voltage magnitude and angle; PV buses hold voltage magnitude and active injection; PQ buses hold active and reactive load, less what a generator there makes.</p>
       </details>
 
       <form id="vs-form" novalidate>
@@ -115,10 +115,11 @@
           <h3>Buses</h3>
           <div class="table-scroll">
             <table class="study-table">
-              <thead><tr><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Voltage (kV)</th><th scope="col">Load (kW)</th><th scope="col">Reactive load (kvar)</th><th scope="col">Generation (kW)</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
+              <thead><tr><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Voltage (kV)</th><th scope="col">Load (kW)</th><th scope="col">Reactive load (kvar)</th><th scope="col">Generation (kW)</th><th scope="col">Generated reactive power (kvar)</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
               <tbody id="bus-list"></tbody>
             </table>
           </div>
+          <p class="field-hint">A generator gives the kW and kvar you enter, as in Load Flow. One that holds its voltage makes the kvar it needs, so its kvar isn’t used.</p>
           <button type="button" id="add-bus-btn" class="btn btn-sm">Add bus</button>
           <h3>Cables, lines and transformers</h3>
           <p class="field-hint">Give the impedance of each one in ohms, at the voltage of the bus it starts from.</p>

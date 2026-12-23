@@ -122,7 +122,9 @@ const cases = {
     assert.doesNotMatch(text(page.byId('equipment-results')), /Incomplete \u2014/);
     const { checkEquipmentCompatibility } = await import('../analysis/hazAreaClassification.mjs');
     const { warnings } = checkEquipmentCompatibility({ id: 'JB-1', label: 'Junction box', exProtection: 'd' }, { id: 'a1', standard: 'IEC', iecZone: '1' });
-    assert.deepEqual(warnings.slice(0, 4), ['Junction box: Equipment gas/dust group is not specified', "Junction box: The area's gas/dust group is not specified", 'Junction box: Equipment T-rating is not specified', "Junction box: The area's minimum T-rating is not specified"]);
+    // The first one asks for the level of Ex d, which decides whether it may stand in Zone 1.
+    assert.match(warnings[0], /^Junction box: Ex d does not state its level/);
+    assert.deepEqual(warnings.slice(1, 5), ['Junction box: Equipment gas/dust group is not specified', "Junction box: The area's gas/dust group is not specified", 'Junction box: Equipment T-rating is not specified', "Junction box: The area's minimum T-rating is not specified"]);
     page.clean();
   },
 
@@ -149,8 +151,9 @@ const cases = {
   async lightingFile() {
     const page = await open('lighting');
     globalThis.FileReader = class { readAsText(file) { this.onload({ target: { result: file.content } }); } };
-    /** One lamp of the given lumens, 100 cd straight down to 0 cd at 90 degrees. */
-    const ies = lumens => ['IESNA:LM-63-2002', 'TILT=NONE', `1 ${lumens} 1 3 1 1 1 0 0 0`, '1 1 20', '0 45 90', '0', '100 70 0'].join('\n');
+    /** One luminaire that gives the given lumens. With 100 cd straight down and 0 cd at 90 degrees it gives LUMENS_AT_1. */
+    const LUMENS_AT_1 = 311.9266;
+    const ies = lumens => ['IESNA:LM-63-2002', 'TILT=NONE', `1 -1 ${lumens / LUMENS_AT_1} 3 1 1 1 0 0 0`, '1 1 20', '0 45 90', '0', '100 70 0'].join('\n');
     const load = (name, content) => {
       const input = page.byId('ies-file');
       Object.defineProperty(input, 'files', { configurable: true, value: [{ name, content }] });
@@ -194,6 +197,9 @@ const cases = {
       // The row was worked out for 5 kW: 5.56 kVA at the usual power factor of 0.90.
       store.setLoads([{ tag: 'HT-1', kw: '5', kva: '5.56', current: '24', demandKva: '5.56', demandKw: '5', hp: '', voltage: '240', phases: '1', panelId: 'P1', breaker: 3, source: 'P1', notes: 'keep' }]);
     });
+    // The page opens at 104 °F, where a self-regulating cable needs its rating and its output there.
+    page.type('cable-rating-wft', '8');
+    page.type('cable-output-wft', '5');
     page.type('circuit-case-name', 'HT-2');
     page.byId('add-circuit-case').click();
     page.document.querySelector('[data-circuit-case-send]').click();

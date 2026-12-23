@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { runHeatTraceSizingAnalysis } from '../../../analysis/heatTraceSizing.mjs';
 import { openPage, text } from '../sizingOpen.mjs';
 
 const press = async (page, words) => { page.all('button').find(button => text(button) === words).click(); await page.wait(40); };
@@ -8,8 +9,29 @@ export default {
     title: 'Heat Trace says which cable to use, in watts and amps, and its captions follow the case',
     async run() {
       const page = await openPage('heattracesizing');
+      // The page opens at 104 °F, where a self-regulating cable gives less than its rating, and nobody entered how much.
+      assert.equal(page.verdict(), 'Incomplete');
+      assert.match(page.headline(), /The cable is not checked\. It has to give at least 4\.6 W\/ft on the warm pipe/);
+      assert.match(page.answer(), /Enter the maker’s rating of the cable at 50 °F \(10 °C\), and its output at the maintain temperature/);
+      assert.match(text(page.byId('temperature-profile-caption')), /^Incomplete/);
+      assert.equal(page.all('.heattrace-output-field').every(field => !field.hidden), true);
+      page.type('cable-rating-wft', '8');
+      page.type('cable-output-wft', '5');
+      await page.wait(20);
+      // 5 W/ft x 200 ft = 1000 W on the pipe; the load is 8 W/ft x 200 ft = 1600 W, 6.7 A at 240 V.
+      assert.equal(page.headline(), 'Use an 8 W/ft self-regulating cable: 1,600 W, 6.7 A at 240 V.');
+      assert.match(page.answer(), /1,000 W/);
+      // Another temperature: the output doesn't belong to it.
+      page.type('maintain-temp-c', '45');
+      await page.wait(20);
+      assert.equal(page.byId('cable-output-wft').value, '');
+      assert.equal(page.verdict(), 'Incomplete');
+      page.type('maintain-temp-c', '40');
+      page.type('heat-trace-cable-type', 'constantWattage');
+      await page.wait(20);
+      assert.equal(page.all('.heattrace-output-field').every(field => field.hidden), true);
       // The review saw 3412 BTU/hr installed: 200 ft x 5 W/ft = 1000 W, and 1000 / 240 = 4.2 A. 3169 BTU/hr needed = 929 W.
-      assert.equal(page.headline(), 'Use a 5 W/ft self-regulating cable: 1,000 W, 4.2 A at 240 V.');
+      assert.equal(page.headline(), 'Use a 5 W/ft constant wattage cable: 1,000 W, 4.2 A at 240 V.');
       assert.match(page.answer(), /929 W/);
       assert.match(page.tag('ambient-temp-c'), /^Default/);
       assert.match(text(page.byId('heattrace-balance')), /Heat lost at the lowest temperature.*Heat installed/);
@@ -37,6 +59,29 @@ export default {
       page.clean();
     },
   },
+  heatTraceNotAboveZero: {
+    title: 'Heat Trace is Incomplete for an output or a rating of 0 or below, and not the saved pass',
+    async run() {
+      const page = await openPage('heattracesizing', store => store.setStudies({ heatTraceSizing: { ...runHeatTraceSizingAnalysis({
+        lineLengthFt: 100, pipeNps: '2', insulationThicknessIn: 1, insulationType: 'fiberglass', maintainTempC: 60, ambientTempC: -17.78, environment: 'outdoor-sheltered',
+        heatTraceCableType: 'selfRegulating', voltageV: 240, safetyMarginPct: 10, pipeMaterial: 'carbonSteel', cableRatingWPerFt: 20, cableOutputWPerFt: 12,
+      }), unitSystem: 'imperial' } }));
+      assert.equal(page.verdict(), 'Warm enough');
+      for (const [id, value, right, words] of [
+        ['cable-output-wft', '0', '12', /Enter the output of the cable at the maintain temperature, from the maker’s curve\. The output has to be above 0\./],
+        ['cable-output-wft', '-3', '12', /The output has to be above 0\./],
+        ['cable-rating-wft', '0', '20', /Enter the maker’s rating of the cable at 50 °F \(10 °C\)\. The rating has to be above 0\./],
+      ]) {
+        page.type(id, value);
+        assert.equal(page.verdict(), 'Incomplete', `${id} ${value}`);
+        assert.match(page.answer(), words);
+        assert.doesNotMatch(page.answer(), /as you entered it/);
+        page.type(id, right);
+        assert.equal(page.verdict(), 'Warm enough');
+      }
+      page.clean();
+    },
+  },
   heatTraceProject: {
     title: 'Heat Trace asks before it clears the branches, can undo it, and sends a branch to the Load List',
     async run() {
@@ -45,6 +90,14 @@ export default {
         store.setLoads([{ tag: 'HT-2', kw: '3', voltage: '480', source: 'LP-1' }]);
       });
       assert.equal(page.byId('ambient-temp-c').value, '-25');
+      await page.run('#add-circuit-case');
+      assert.equal(page.all('[data-circuit-case-send]').length, 0, 'an Incomplete branch has no load to send');
+      assert.match(text(page.byId('circuit-case-list')), /1 Incomplete and not in the load/);
+      page.byId('clear-circuit-cases').click();
+      await page.wait(40);
+      await press(page, 'Clear the list');
+      page.type('heat-trace-cable-type', 'constantWattage');
+      page.type('circuit-case-name', 'HT-1');
       await page.run('#add-circuit-case');
       await page.run('#add-circuit-case');
       const branches = () => page.all('.heattrace-circuit-case-row').length;

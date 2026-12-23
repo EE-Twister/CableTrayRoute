@@ -7,6 +7,9 @@
  * A value a result does not hold is left out, never guessed. A pass or fail is
  * repeated only when the study itself worked it out.
  */
+import { testedRackMinutes } from './answers/bessHazardAnswer.mjs';
+import { withCheckedBank } from './batteryScreen.mjs';
+import { withCheckedOutput } from './heatTraceSizing.mjs';
 import { sdcName } from './seismicBracing.mjs';
 
 /** @typedef {{label: string, value: number|string, unit?: string, warn?: boolean}} KeyResult */
@@ -51,8 +54,11 @@ const percentOf = ratio => (isNumber(ratio) ? /** @type {number} */ (ratio) * 10
 /** @type {Record<string, (result: any) => (KeyResult|null)[]>} */
 const READERS = {
   generatorSizing: r => [number('Generator size', r.exceedsCatalog ? null : r.selectedSizeKw, 'kW'), number('Required', r.requiredKw, 'kW'), number('Voltage dip', r.voltageDip?.dipPct, '%'), number('Fuel runtime', r.fuelRuntime?.runtimeHours, 'h')],
-  batterySizing: r => [number('Battery bank', r.exceedsStandard ? null : r.selectedBankKwh, 'kWh'), number('Required energy', r.kwhFinal, 'kWh'), number('UPS size', r.standardKva, 'kVA'), number('Runtime', r.runtimeHours, 'h')],
-  bessHazard: r => [number('Rated energy', r.ratedKwh, 'kWh'), number('Vent area needed', r.ventArea?.ventAreaM2, 'm²'), number('Cell to module spread', r.propagation?.cellToModule_min, 'min')],
+  batterySizing: r => {
+    const checked = withCheckedBank(r);
+    return [number('Battery bank', r.exceedsStandard ? null : checked.selectedBankKwh, 'kWh'), number('Required energy', checked.kwhFinal, 'kWh'), number('UPS size', r.standardKva, 'kVA'), number('Runtime', r.runtimeHours, 'h')];
+  },
+  bessHazard: r => [number('Rated energy', r.ratedKwh, 'kWh'), number('Vent area needed', r.ventArea?.ventAreaM2, 'm²'), number('Tested spread through a rack', testedRackMinutes(r.propagation), 'min')],
   busDuctSizing: r => [number('Bus duct rating', r.selectedBusway?.rating, 'A'), number('Ampacity after derating', r.ampacity?.deratedAmpacity, 'A'), number('Utilization', r.ampacity?.utilizationPct, '%'), number('Voltage drop', r.voltageDrop?.vdPercent, '%'), verdict('Support span', r.faultStress?.spanPass)],
   capacitorBank: r => [number('Capacitor bank', r.bankSelection?.exceedsCatalog ? null : r.bankSize, 'kVAR'), number('Required', r.kvarRequired, 'kVAR'), number('Power factor after', r.achievedPf), number('Resonance at harmonic', r.resonance?.harmonicOrder)],
   cathodicProtection: r => [number('Protection current', r.requiredCurrentA, 'A'), number('Predicted life', r.predictedLifeYears, 'years'), number('Least anode mass', r.minimumAnodeMassKg, 'kg')],
@@ -67,17 +73,20 @@ const READERS = {
   harmonics: r => [...extreme('Highest voltage distortion', records(r), 'vthd', '%'), ...extreme('Highest current distortion', records(r), 'ithd', '%')],
   harmonicNetwork: r => [number('Voltage distortion at the supply', r.pcc?.voltageThdPct, '%'), number('Limit there', r.pcc?.voltageLimitPct, '%')],
   hazAreaClassification: r => [number('Areas', r.summary?.totalAreas), number('Equipment', r.summary?.totalEquipment), number('Not suitable', r.summary?.failCount), number('Not fully checked', r.summary?.incompleteCount)],
-  heatTraceSizing: r => [number('Heat needed', r.requiredWPerFt, 'W/ft'), number('Installed', r.installedWPerFt, 'W/ft'), number('Installed load', r.installedTotalWatts, 'W')],
+  heatTraceSizing: r => {
+    const checked = withCheckedOutput(r);
+    return [number('Heat needed', r.requiredWPerFt, 'W/ft'), number('Installed', checked.installedWPerFt, 'W/ft'), number('Installed load', checked.installedTotalWatts, 'W')];
+  },
   heatTraceSizingCircuits: r => [number('Saved circuits', Array.isArray(r) ? r.length : null)],
   ibr: r => [number('PV output', r.pvResult?.pAC_kW, 'kW'), number('BESS output', r.bessResult?.pAC_kW, 'kW')],
   iec60287: r => [number('Rated current', r.I_rated, 'A'), number('Conductor size', r.sizeMm2, 'mm²'), number('Before grouping', r.I_base, 'A')],
   cableThermalDetailed: r => [number('Rated current', r.ampacityA, 'A')],
   cableThermalEnvironment: r => [words('Best installation', caseLabel(r, r.comparison?.bestCase)), ...extreme('Lowest ampacity', listed(r.cases), 'deratedAmpacity_A', 'A', true)],
-  insulationCoordination: r => [number('Impulse level (BIL)', r.liResult?.selectedBilKv, 'kV'), number('Protective margin', r.liResult?.protectiveMargin?.marginPct, '%'), number('Power frequency withstand', r.tovResult?.selectedPfwvKv, 'kV')],
+  insulationCoordination: r => [number('Impulse level (BIL)', r.liResult?.selectedBilKv, 'kV'), number('Lightning margin at the equipment', r.liResult?.equipmentKvPeak ? r.liResult.protectiveMargin?.marginPct : null, '%'), number('Power frequency withstand', r.tovResult?.selectedPfwvKv, 'kV')],
   lighting: r => [number('Average light', r.lumenMethod?.avgFc, 'fc'), number('Least light', r.pointGrid?.minFc, 'fc'), number('Fixtures', r._inputs?.numFixtures)],
   lightningProtection: r => [words('Protection level', r.lpl?.level), typeof r.lpl?.required === 'boolean' ? words('Protection needed', r.lpl.required ? 'Yes' : 'No') : null, number('Expected strikes', r.expectedStrikesPerYear, 'per year')],
   optimalPowerFlow: r => [number('Cost', r.totalCostPerHr, '$/h'), number('Generation', r.totalGenMW, 'MW'), typeof r.feasible === 'boolean' ? { label: 'Demand met', value: r.feasible ? 'Yes' : 'No', warn: !r.feasible } : null],
-  sagTension: r => [number('Largest sag', r.maximumSag?.sagFt ?? r.designSagFt, 'ft'), number('Tension', r.designTensionLb, 'lb'), number('Ruling span', r.rulingSpan, 'ft')],
+  sagTension: r => [number('Largest sag', r.longTerm?.sagFt ?? r.maximumSag?.sagFt ?? r.designSagFt, 'ft'), number('Tension', r.designTensionLb, 'lb'), number('Ruling span', r.rulingSpan, 'ft')],
   substationLayout: r => [number('Equipment', r.equipmentCount), number('Site width', r.siteBoundary?.width, 'ft'), number('Site depth', r.siteBoundary?.height, 'ft')],
   demandSchedule: r => [number('Demand', r.summary?.totalDemandKva, 'kVA'), number('Running load', r.summary?.totalConnectedKva, 'kVA'), number('Service voltage', r.service?.voltageV, 'V')],
   sustainabilityFootprint: r => [number('Total footprint', r._result?.totalTonnes, 't CO₂e'), number('Materials', r._result?.embodied?.totalKg, 'kg CO₂e'), number('Project life', r._result?.projectLifeYears, 'years')],

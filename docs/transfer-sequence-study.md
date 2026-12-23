@@ -20,7 +20,9 @@ On the One-Line page, **Review → Transfer Study** opens the dialog.
    with over-duty buses first and a status in words (over duty, within rating, no rating entered).
    Skipped operations are listed.
 
-The drawing used is the one on the page now, with the project's cable schedule. A step that names a
+The drawing used is the one on the page now, with everything else as in the Short Circuit study: the
+method set for the project (IEC or ANSI), the cable schedule, the protective devices and their trip
+settings. The initial state therefore gives the same fault currents as Short Circuit. A step that names a
 device that has since been deleted is dropped when the dialog is reopened.
 
 ## Input
@@ -52,7 +54,9 @@ input drawing is not changed: the states are written to a copy, where the shared
 - `worstCase`: per bus, the largest duty over the energized steps, the step it occurs at, and the margin
   to the rating (negative when over duty).
 - `issues[]`: an unknown device, a component that is not a switching device, or an invalid state. A bad
-  operation is reported and skipped; the sequence carries on.
+  operation is reported and skipped; the sequence carries on. A bus that is energized at a step but gets no
+  fault current there (the short-circuit result is incomplete) is listed too, and its worst case reads
+  Incomplete unless another step already puts it over its rating.
 
 ## What it means
 
@@ -71,6 +75,8 @@ input drawing is not changed: the states are written to a copy, where the shared
 
 - It is a sequence of configurations, not a simulation: nothing about timing, motor residual voltage or
   re-acceleration, in-phase transfer or the transient between two steps is modelled.
-- The interrupting rating is read from the bus (`interrupting_rating_ka`, `interrupt_rating_ka` or
-  `short_circuit_rating_ka`); a bus with none has no `overDuty` verdict.
+- The interrupting rating is read from the bus, in the same fields as in
+  [equipment evaluation](equipment-evaluation.md) (`interrupting_ka`, `main_interrupting_ka`,
+  `interrupting_rating_ka`, `interrupt_rating_ka` or `short_circuit_rating_ka`). Where they differ the
+  lowest is used. A bus with none has no `overDuty` verdict.
 - Steps entered on the screen are saved with the project (`settings.transferStudySteps`) and reload with it. An operation naming a device that has since been deleted is dropped when the dialog opens.

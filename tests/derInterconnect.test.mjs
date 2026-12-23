@@ -64,9 +64,9 @@ describe('Constants', () => {
     assert.strictEqual(ANSI_C84_1.rangeA.max, 1.05);
   });
 
-  it('ANSI_C84_1 Range B limits are 0.917 and 1.083', () => {
+  it('ANSI_C84_1 Range B limits are 0.917 and 1.058 (110 V and 127 V on 120 V)', () => {
     assert.strictEqual(ANSI_C84_1.rangeB.min, 0.917);
-    assert.strictEqual(ANSI_C84_1.rangeB.max, 1.083);
+    assert.strictEqual(ANSI_C84_1.rangeB.max, 1.058);
   });
 
   it('one islanding limit for every unit: 2 s, or up to 5 s by agreement', () => {
@@ -470,10 +470,9 @@ describe('IEEE 1547-2018 Table 2 harmonic bands', () => {
     assert.strictEqual(harmonicLimitPct(41), 0.3);
     assert.strictEqual(harmonicLimitPct(55), null);
   });
-  it('even harmonics are 25% of the band limit', () => {
-    assert.strictEqual(harmonicLimitPct(4), 1.0);
-    assert.strictEqual(harmonicLimitPct(14), 0.5);
-    assert.strictEqual(harmonicLimitPct(40), 0.075);
+  it('even harmonics: 1, 2 and 3% for the 2nd, 4th and 6th, then the band limit (Table 27)', () => {
+    assert.deepStrictEqual([2, 4, 6].map(harmonicLimitPct), [1, 2, 3]);
+    assert.deepStrictEqual([8, 10, 12, 14, 18, 24, 40].map(harmonicLimitPct), [4, 4, 2, 2, 1.5, 0.6, 0.3]);
   });
   it('a 15th harmonic of 1.5% is compliant (an earlier table allowed only 0.3%)', () => {
     const r = checkHarmonicsCompliance({ thd_pct: 3, individual_harmonics: [{ order: 15, pct: 1.5 }, { order: 9, pct: 3.5 }] });

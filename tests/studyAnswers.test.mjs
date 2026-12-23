@@ -86,7 +86,7 @@ it('uses the limit of the design basis for one cable, and never allows a path le
 it('reads Load Flow, Short Circuit and Arc Flash from what they save', () => {
   const flow = describeStudyAnswer('loadFlow', studies.loadFlow);
   assert.deepEqual([flow.status, flow.label], ['warn', 'Partly checked'], 'no cable of the sample has a rating on the One-Line');
-  assert.match(flow.headline, /^Every solved bus is between 0\.95 and 1\.05 pu\. The voltage furthest from normal is 0\.986 pu at CMP-101/);
+  assert.match(flow.headline, /^Every solved bus is between 0\.95 and 1\.05 pu\. The voltage furthest from normal is 0\.981 pu at CMP-101/);
   const fault = describeStudyAnswer('shortCircuit', studies.shortCircuit, { components });
   assert.match(fault.headline, /^Every rating that is entered covers its fault current\. The highest three-phase fault is 26\.5 kA at MAIN-SWBD-101\.$/);
   assert.equal(fault.label, 'Partly checked', 'most locations have no rating to compare with');
@@ -96,7 +96,7 @@ it('reads Load Flow, Short Circuit and Arc Flash from what they save', () => {
   assert.deepEqual([arc.status, arc.label], ['warn', 'Arc-rated PPE needed']);
   assert.match(arc.coverage.text, /^0 of 20 locations have every input\./);
   // 1,669.4 mm is 5.48 ft.
-  assert.match(arc.worst.text, /^9\.6 cal\/cm², boundary 5\.5 ft \(1,669 mm\)$/);
+  assert.match(arc.worst.text, /^9\.1 cal\/cm², boundary 5\.3 ft \(1,621 mm\)$/);
 });
 
 it('says so when a bus is low, a cable is overloaded, a rating is too small or an energy is dangerous', () => {

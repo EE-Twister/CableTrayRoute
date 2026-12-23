@@ -36,7 +36,7 @@ function it(name, fn) {
 describe('calcKz — velocity pressure exposure coefficient', () => {
   it('Exposure C at 33 ft returns ~1.0 (ASCE 7-22 Table 26.10-1)', () => {
     const kz = calcKz(33, 'C');
-    // ASCE 7-22: K_z at 33 ft, Exposure C = 2.01 × (33/900)^(2/9.5) ≈ 1.00
+    // ASCE 7-22: K_z at 33 ft, Exposure C = 2.41 × (33/2460)^(2/9.8) ≈ 1.00
     assert.ok(kz > 0.95 && kz < 1.10, `Expected ~1.00, got ${kz.toFixed(4)}`);
   });
 
@@ -50,6 +50,14 @@ describe('calcKz — velocity pressure exposure coefficient', () => {
 
   it('Height below 15 ft is clamped to 15 ft minimum', () => {
     assert.strictEqual(calcKz(5, 'C'), calcKz(15, 'C'));
+  });
+
+  // Tables of ASCE 7-22, from the International Code Council. The ASCE 7-16 constants gave 0.70, 1.57, 1.14 and 1.78:
+  // https://iccsafe.org/wp-content/uploads/Ever-changing-Structural-Provisions-of-our-Building-Codes-Wind.pdf
+  it('gives the published ASCE 7-22 table values', () => {
+    [['B', 30, 0.69], ['B', 500, 1.46], ['C', 60, 1.13], ['C', 500, 1.74], ['D', 100, 1.44], ['D', 500, 1.90]].forEach(([exposure, z, published]) => {
+      assert.ok(Math.abs(calcKz(z, exposure) - published) <= 0.0055, `${exposure} at ${z} ft: ${calcKz(z, exposure)} for ${published}`);
+    });
   });
 
   it('K_z increases with height', () => {
@@ -67,6 +75,15 @@ describe('calcVelocityPressure — q_z', () => {
   it('V=115 mph, z=33 ft, Exposure C gives ~25–30 lb/ft²', () => {
     const q = calcVelocityPressure({ V: 115, z_ft: 33, exposure: 'C' });
     assert.ok(q > 20 && q < 40, `Expected ~25-30, got ${q.toFixed(2)}`);
+  });
+
+  // Hospital at 105 mph, Exposure B, Example 5.12 of the same Council's ASCE 7-22 course:
+  // https://www.iccsafe.org/wp-content/uploads/DemystifyingLoads_24IBC_ASCE7-22_EC-85122-Part2.pdf
+  it('gives the published pressures of a building at three heights', () => {
+    [[9.5, 16.1], [47.5, 22.0], [142.5, 29.4]].forEach(([z_ft, published]) => {
+      const q = calcVelocityPressure({ V: 105, z_ft, exposure: 'B' });
+      assert.ok(Math.abs(q / published - 1) < 0.006, `${z_ft} ft: ${q} for ${published}`);
+    });
   });
 
   it('higher wind speed → higher q_z', () => {
@@ -98,18 +115,13 @@ describe('calcVelocityPressure — q_z', () => {
 
 // ---------------------------------------------------------------------------
 describe('trayForceCf', () => {
-  it('empty = 1.3', () => assert.strictEqual(trayForceCf('empty'), 1.3));
-  it('partial = 1.6', () => assert.strictEqual(trayForceCf('partial'), 1.6));
-  it('full = 2.0', () => assert.strictEqual(trayForceCf('full'), 2.0));
-  it('unknown defaults to 1.6', () => assert.strictEqual(trayForceCf('bogus'), 1.6));
-  it('solid-bottom empty tray uses flat-plate coefficient', () => {
-    assert.strictEqual(trayForceCf('empty', { trayConstruction: 'solid-bottom' }), 2.0);
-  });
-  it('solid cover uses flat-plate coefficient', () => {
-    assert.strictEqual(trayForceCf('empty', { trayConstruction: 'ladder', coverCondition: 'solid' }), 2.0);
-  });
-  it('ventilated cover is at least partial-fill coefficient', () => {
-    assert.strictEqual(trayForceCf('empty', { coverCondition: 'ventilated' }), 1.6);
+  // The wind meets the side rail whatever lies in the tray. ASCE's guide for petrochemical plants, as quoted in
+  // Drake and Walter, AISC Engineering Journal 2010, page 244: "Use a minimum force coefficient of Cf = 2.0 on cable trays."
+  // https://ej.aisc.org/index.php/engj/article/download/991/990
+  it('is 2.0 for every fill, construction and cover', () => {
+    ['empty', 'partial', 'full', 'bogus', undefined].forEach(fill => assert.strictEqual(trayForceCf(fill), 2.0));
+    ['ladder', 'ventilated', 'solid-bottom'].forEach(trayConstruction => assert.strictEqual(trayForceCf('empty', { trayConstruction }), 2.0));
+    ['none', 'ventilated', 'solid'].forEach(coverCondition => assert.strictEqual(trayForceCf('empty', { coverCondition }), 2.0));
   });
 });
 
@@ -135,7 +147,7 @@ describe('trayWindProfile', () => {
     });
     assert.strictEqual(profile.Cf, 2.0);
     assert.strictEqual(profile.trayConstructionLabel, 'Solid bottom');
-    assert.ok(profile.forceCoefficientSource.includes('solid-bottom tray'));
+    assert.ok(profile.forceCoefficientSource.includes('petrochemical'));
   });
 
   it('allows an engineer force-coefficient override', () => {
@@ -152,7 +164,7 @@ describe('trayWindProfile', () => {
 describe('calcWindForce', () => {
   const base = {
     V: 115, z_ft: 20, exposure: 'C',
-    trayWidth_in: 12, spanLength_ft: 12, fillLevel: 'partial',
+    trayWidth_in: 12, sideHeight_in: 6, spanLength_ft: 12, fillLevel: 'partial',
   };
 
   it('returns all required fields', () => {
@@ -171,23 +183,52 @@ describe('calcWindForce', () => {
     );
   });
 
-  it('wider tray → higher force', () => {
-    const narrow = calcWindForce({ ...base, trayWidth_in: 12 });
-    const wide   = calcWindForce({ ...base, trayWidth_in: 24 });
-    assert.ok(wide.windForce_lbs > narrow.windForce_lbs);
+  // ABB: Wp = 0.00256 V² H / 12 with H the height of the side rail. 100 mph on 6 in: 25.6 × 6 / 12 = 12.8 lb/ft.
+  // https://tnb.ca.abb.com/en/pdf-catalogues/cable-tray-systems/tnb-cable-tray/Technical_information.pdf
+  it('takes the wind on the side rail, as the makers do', () => {
+    const r = calcWindForce({ ...base, trayWidth_in: 24, spanLength_ft: 1 });
+    assert.strictEqual(r.projectedArea_ft2, 0.5);  // 6 in × 1 ft. The width gave 2 ft².
+    assert.ok(Math.abs(r.windForce_per_ft / r.windPressure_psf * 25.6 - 12.8) < 0.05);
   });
 
-  it('full fill → higher force than empty', () => {
-    const empty = calcWindForce({ ...base, fillLevel: 'empty' });
-    const full  = calcWindForce({ ...base, fillLevel: 'full'  });
-    assert.ok(full.windForce_lbs > empty.windForce_lbs);
+  it('does not depend on the width, and doubles with the side height', () => {
+    const force = extra => calcWindForce({ ...base, ...extra }).windForce_lbs;
+    assert.strictEqual(force({ trayWidth_in: 36 }), force({ trayWidth_in: 6 }));
+    assert.ok(Math.abs(force({ sideHeight_in: 12 }) / force({}) - 2) < 0.001);
   });
 
-  it('solid-bottom construction increases empty tray force', () => {
-    const ladder = calcWindForce({ ...base, fillLevel: 'empty', trayConstruction: 'ladder' });
-    const solid = calcWindForce({ ...base, fillLevel: 'empty', trayConstruction: 'solid-bottom' });
-    assert.ok(solid.windForce_lbs > ladder.windForce_lbs);
-    assert.strictEqual(solid.Cf, 2.0);
+  it('works the page defaults out by hand', () => {
+    // Kz = 2.41 × (20/2460)^(2/9.8) = 0.9023; qz = 0.00256 × 0.9023 × 115² = 30.55 lb/ft²
+    // p = 30.55 × 0.85 (Kd) × 0.85 (G) × 2.0 = 44.14 lb/ft²; on 6 in: 22.1 lb/ft. The width gave 41.5 lb/ft.
+    const r = calcWindForce(base);
+    assert.ok(Math.abs(r.windPressure_psf - 44.14) < 0.05, `${r.windPressure_psf}`);
+    assert.strictEqual(r.windForce_per_ft, 22.1);
+  });
+
+  // Caltrans Temporary Structures Manual, Appendix A Example 1 (ASCE 7-16): 93 mph, Exposure B, 42 ft, Kz 0.77, Kd 0.85,
+  // Ke 0.96, G 0.85, Cf 1.6, 630 ft²: 11,910 lb. Its Kz is of the 7-16 table, so the force is compared at that Kz.
+  // https://dot.ca.gov/-/media/dot-media/programs/engineering/documents/structureconstruction/temp-str/temp-str-app-a1-a11y.pdf
+  it('matches the Caltrans sign with the directionality factor', () => {
+    const r = calcWindForce({ V: 93, z_ft: 42, exposure: 'B', K_e: 0.96, sideHeight_in: 180, spanLength_ft: 42, forceCoefficientOverride: 1.6 });
+    assert.strictEqual(r.projectedArea_ft2, 630);
+    assert.ok(Math.abs(r.windForce_lbs * 0.77 / r.Kz / 11910 - 1) < 0.005, `${r.windForce_lbs}`);
+  });
+
+  it('is never less than 16 lb/ft² on the projected area (ASCE 7 §29.7)', () => {
+    // 80 mph, Exposure B, 20 ft: qz = 0.00256 × 0.618 × 80² = 10.1; × 0.85 × 0.85 × 2.0 = 14.6 lb/ft², less than 16.
+    const low = calcWindForce({ V: 80, z_ft: 20, exposure: 'B', sideHeight_in: 6, spanLength_ft: 10, fillLevel: 'empty' });
+    assert.strictEqual(low.windPressure_psf, 16);
+    assert.strictEqual(low.minimumGoverns, true);
+    assert.strictEqual(low.windForce_lbs, 80);  // 16 × 0.5 ft × 10 ft
+    assert.ok(Math.abs(low.calculatedPressure_psf - 14.6) < 0.1);
+    assert.strictEqual(calcWindForce(base).minimumGoverns, false);
+  });
+
+  it('says when nobody gave a side height, and refuses one that is not positive', () => {
+    const assumed = calcWindForce({ ...base, sideHeight_in: undefined });
+    assert.deepStrictEqual([assumed.sideHeight_in, assumed.sideHeightAssumed], [6, true]);
+    assert.strictEqual(calcWindForce(base).sideHeightAssumed, false);
+    assert.throws(() => calcWindForce({ ...base, sideHeight_in: 0 }), /side height/i);
   });
 
   it('projected area factor scales projected area and force', () => {
@@ -200,10 +241,6 @@ describe('calcWindForce', () => {
 
   it('throws for invalid force coefficient override', () => {
     assert.throws(() => calcWindForce({ ...base, forceCoefficientOverride: 0 }), /Force coefficient/);
-  });
-
-  it('throws for zero tray width', () => {
-    assert.throws(() => calcWindForce({ ...base, trayWidth_in: 0 }), /width/i);
   });
 
   it('throws for zero span', () => {

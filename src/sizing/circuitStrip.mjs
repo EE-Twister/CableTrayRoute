@@ -42,6 +42,7 @@ export function mountCircuit(host, model) {
 }
 
 const amps = value => (value ? `${value} A` : 'None listed');
+const device = (value, factor) => (factor ? amps(value) : 'Not sized');
 const sized = (sets, size, material) => `${sets > 1 ? `${sets} × ` : ''}${size} ${/^al/i.test(material) ? 'Al' : 'Cu'}`;
 
 export const feederCircuit = result => ({
@@ -68,9 +69,9 @@ export const motorCircuit = result => ({
 export const transformerCircuit = result => ({
   title: 'The transformer circuit with its sizes',
   items: [
-    { kind: 'breaker', name: 'Primary', size: amps(result.primaryOcpdRating), note: `${result.primaryVoltage} V` },
+    { kind: 'breaker', name: 'Primary', size: device(result.primaryOcpdRating, result.primaryOcpdFactor), note: `${result.primaryVoltage} V` },
     { kind: 'transformer', name: 'Transformer', size: `${result.xfmrKva} kVA` },
-    { kind: 'breaker', name: 'Secondary', size: amps(result.secondaryOcpdRating), note: `${result.secondaryVoltage} V` },
+    { kind: 'breaker', name: 'Secondary', size: device(result.secondaryOcpdRating, result.secondaryOcpdFactor), note: `${result.secondaryVoltage} V` },
     ...(result.secondaryConductorSize ? [{ kind: 'conductor', name: 'Secondary', size: sized(result.secondaryConductorSets || 1, result.secondaryConductorSize, 'copper') }] : []),
     { kind: 'load', name: 'Load', size: `${result.loadKva} kVA` },
   ],

@@ -79,11 +79,12 @@ assert.match(supportSummary.at(-1)[0], /no price at all and are counted at \$0/)
 assert.ok(!supportSummary.flat().some(cell => /general figure/.test(cell)));
 
 // ── 71: Sustainability reads schedule rows ──
-// #4 AWG copper is the 25 mm² band, 0.640 kg/m. 3 conductors x 500 ft x 0.3048 m/ft x 2 runs x 0.640 = 585.2 kg.
+// #4 AWG copper is the 25 mm² band: 25e-6 m² x 8890 kg/m³ x 3.965 kg CO2e/kg = 0.881 kg/m (it was 0.640, less than the metal).
+// 3 conductors x 500 ft x 0.3048 m/ft x 2 runs x 0.881 = 805.6 kg.
 const bom = buildProjectBom({
   cables: [{ tag: 'B-1', conductors: 3, conductor_size: '#4 AWG', conductor_material: 'Copper', length: 500, parallel_count: 2 }],
 });
-close(embodiedCO2e(bom).totalKg, 585.2, 0.1, 'schedule cable');
+close(embodiedCO2e(bom).totalKg, 805.6, 0.1, 'schedule cable');
 assert.equal(cableCO2eFactor('#1/0 AWG', 'Cu').mm2Used, cableCO2eFactor('1/0 AWG', 'Cu').mm2Used);
 assert.equal(cableCO2eFactor('#3 AWG', 'Cu').mm2Used, 35, '3 AWG is 26.7 mm², not 3 mm²');
 assert.equal(cableCO2eFactor('1000 kcmil', 'Cu').mm2Used, 630, '1000 kcmil is 507 mm², not 1000');

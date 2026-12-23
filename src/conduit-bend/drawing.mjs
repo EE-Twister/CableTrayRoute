@@ -49,20 +49,21 @@ export const bendSketch = {
     height: { get input() { return find('.bend-dim'); }, get label() { return HEIGHT_NAMES[find('.bend-type')?.value] || 'Height'; }, unit: () => unitLabel('in'), text: inches, min: 0 },
     angle: { get input() { return find('.bend-angle'); }, label: 'Angle' },
     size: { get input() { return find('.run-trade-size'); }, label: 'Trade size' },
+    conduitType: { get input() { return find('.run-conduit-type'); }, label: 'Conduit' },
   }),
-  draw({ type, height, angle, size }, { width }) {
+  draw({ type, height, angle, size, conduitType }, { width }) {
     const kind = `${type.value || 'offset'}`;
     const known = height.number !== null && height.number > 0;
-    const bend = bendGeometry(kind, known ? height.number : 6, { angle: angle.number ?? 45, tradeSize: size.number ?? 1 });
+    const bend = bendGeometry(kind, known ? height.number : 6, { angle: angle.number ?? 45, tradeSize: size.number ?? 1, conduitType: conduitType?.value === 'rigid' ? 'rigid' : 'emt' });
     const words = value => (known ? inches(value) : '?');
-    const tooShort = kind === '90' && bend.markSpacing <= 0;
+    const noMark = bend.noTakeUp ? 'There is no take-up for this conduit' : kind === '90' && bend.markSpacing <= 0 ? 'The stub is too short for this bender' : '';
     // The straight conduit. Its marks stand at fixed places: the distances are in the words.
     const [left, right] = [6, width - 6];
     const at = share => left + (right - left) * share;
     const places = kind === '90' ? [at(0.42)] : kind === 'offset' ? [at(0.3), at(0.72)] : kind === 'saddle' ? [at(0.16), at(0.5), at(0.84)] : [at(0.4)];
     const spacing = (x1, x2, text) => dimension({ x1, x2, y1: PIPE_TOP + 8, y2: PIPE_TOP + 8, offset: 26, text: fitText(text, Math.abs(x2 - x1) - 4) });
     const between = {
-      90: () => (tooShort ? label(left, PIPE_TOP + 34, fitText('The stub is too short for this bender', width - 12), { bold: true }) : spacing(left, places[0], words(bend.markSpacing))),
+      90: () => (noMark ? label(left, PIPE_TOP + 34, fitText(noMark, width - 12), { bold: true }) : spacing(left, places[0], words(bend.markSpacing))),
       offset: () => spacing(places[0], places[1], words(bend.markSpacing)),
       kick: () => spacing(places[0], right, words(bend.markSpacing)),
       saddle: () => [spacing(places[0], places[1], words(bend.markSpacing)), spacing(places[1], places[2], words(bend.markSpacing))],
@@ -80,14 +81,14 @@ export const bendSketch = {
     const d = drawn.map(([x, y], index) => `${index ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
     const heightText = fitText(known ? height.text : height.state === 'missing' ? '?' : height.text, 76);
     const markNames = shape.marks.map((_, index) => `${index + 1}`);
-    const shrink = { 90: `Take-up ${inches(bend.shrink)}`, offset: `Shrinks ${words(bend.shrink)}`, kick: 'No shrink', saddle: `Shrinks ${words(bend.shrink)}` }[kind];
+    const shrink = { 90: bend.noTakeUp ? 'Use the chart of your bender' : `Take-up ${inches(bend.shrink)}`, offset: `Shrinks ${words(bend.shrink)}`, kick: 'No shrink', saddle: `Shrinks ${words(bend.shrink)}` }[kind];
     return {
       height: FLOOR + 34,
-      description: known ? `${bendName(bend)}. ${tooShort ? 'The stub is shorter than the take-up' : kind === '90' ? `Mark ${words(bend.markSpacing)} from the end` : `Marks ${words(bend.markSpacing)} apart`}. ${shrink}` : 'The marks show when the height is in',
+      description: known ? `${bendName(bend)}. ${noMark ? (bend.noTakeUp ? noMark : 'The stub is shorter than the take-up') : kind === '90' ? `Mark ${words(bend.markSpacing)} from the end` : `Marks ${words(bend.markSpacing)} apart`}. ${shrink}` : 'The marks show when the height is in',
       parts: [
         part('type', label(0, 14, fitText(kind === '90' ? '90° stub-up: mark' : `${bendName(bend)}: ${kind === 'kick' ? 'mark' : 'marks'}`, width, 13, true), { bold: true })),
         part('size', path(`M${left} ${PIPE_TOP} H${right}`, 'sk-conduit'), path(`M${left} ${PIPE_TOP} H${right}`, 'sk-conduit-inside')),
-        tooShort ? null : places.map((x, index) => mark(x, PIPE_TOP, `${index + 1}`)),
+        noMark ? null : places.map((x, index) => mark(x, PIPE_TOP, `${index + 1}`)),
         between(),
         groundLine({ x1: 0, x2: width, y: FLOOR }),
         shape.obstacle ? h('g', {}, circle(startX + shape.obstacle * scale, FLOOR - (height.num(6) > 0 ? tall : 6) * scale * 0.42, Math.max(3, tall * scale * 0.36), 'sk-metal')) : null,

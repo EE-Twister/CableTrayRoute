@@ -15,14 +15,14 @@ const cases = {
     assert.ok(page.byId('network-project').querySelector('.result-warn'));
     page.byId('run-loadflow-btn').click();
     await page.wait(50);
-    assert.match(answer(page), /Partly checked.*furthest from normal is 0\.986 pu at CMP-101.*145\.4 of 164\.1 kW included/);
+    assert.match(answer(page), /Partly checked.*furthest from normal is 0\.981 pu at CMP-101.*145\.4 of 164\.1 kW included/);
     assert.match(answer(page), /No branch has a rating on the One-Line, so loading isn’t part of this verdict/);
     assert.equal(page.byId('loadflow-output').firstElementChild.id, 'loadflow-answer', 'the answer comes first');
-    // 83.4 A in 2/0 or the like: the bars carry the word Estimate, never Pass.
+    // 83.8 A in 2/0 or the like: the bars carry the word Estimate, never Pass.
     const loading = textOf(page.document.querySelector('.viz-bars'));
-    assert.match(loading, /CBL-MCC2-CMP-101 56% i ?Estimate 83\.4 A of 150 A/);
-    // The feeder is drawn as a fuse only. The Cable Schedule has its cable, 500 kcmil: 380 A at 75 °C. 83.4 / 380 = 22%.
-    assert.match(loading, /FDR-MCC-101 22% i ?Estimate 83\.4 A of 380 A, NEC Table 310\.16 at 75 °C, no derating, for CBL-SWBD-MCC-101/);
+    assert.match(loading, /CBL-MCC2-CMP-101 56% i ?Estimate 83\.8 A of 150 A/);
+    // The feeder is drawn as a fuse only. The Cable Schedule has its cable, 500 kcmil: 380 A at 75 °C. 83.8 / 380 = 22%.
+    assert.match(loading, /FDR-MCC-101 22% i ?Estimate 83\.8 A of 380 A, NEC Table 310\.16 at 75 °C, no derating, for CBL-SWBD-MCC-101/);
     assert.match(textOf(page.byId('loadflow-picture')), /SWBD-101.*MCC-101.*PMP-101/);
     assert.match(textOf(page.byId('loadflow-output')), /VFD-101/);
     assert.doesNotMatch(textOf(page.byId('loadflow-output')), /CBL-MCC-VFD-101 to CBL-VFD-PMP-102 connection/, 'the drive has its own name');
@@ -105,6 +105,7 @@ const cases = {
     put(cell('comp-pmp-101', 'pf'), '0.9');
     put(cell('comp-pmp-101', 'eff'), '0.9');
     put(cell('comp-pmp-101', 'inertia'), '2.107');
+    put(cell('comp-pmp-101', 'load'), '0:0 25:6 50:25 75:56 100:100');
     page.byId('motor-detail-pick').value = 'comp-pmp-101';
     page.type('motor-fault-ka', '10');
     page.type('motor-fault-xr', '4');
@@ -134,8 +135,24 @@ const cases = {
     [['hp', '100'], ['volts', '480'], ['r', '0.01'], ['x', '0.05'], ['inertia', '50']].forEach(([field, value]) => { cell(field).value = value; cell(field).dispatchEvent(new Event('input', { bubbles: true })); });
     page.byId('run-motors-btn').click();
     await page.wait(60);
-    // 664.7 A x 0.05099 ohm x 1.732 / 480 = 12.2%. 50 kg·m² x 188.5 / 395.8 N·m = 23.8 s.
-    assert.match(answer(page), /Fails.*12\.2%.*23\.8 s/);
+    // 664.7 A x 0.05099 ohm x 1.732 / 480 = 12.2%. Without the load torque there is no time, and no pass.
+    assert.match(answer(page), /Partly checked|Near the limit/);
+    assert.match(answer(page), /12\.2%.*Its time to reach speed is not worked out/);
+    // The dip was checked and says so. Only the time is incomplete.
+    const [dipBars, timeBars] = [...page.byId('motorstart-results').querySelectorAll('.viz-bars')].map(textOf);
+    assert.match(dipBars, /12\.2% .*Review/);
+    assert.doesNotMatch(dipBars, /Incomplete/);
+    assert.match(timeBars, /Incomplete.*Enter the load torque/);
+    assert.match(textOf(cell('load').closest('td')), /Enter the load torque/);
+    // Words are no curve.
+    cell('load').value = 'fan'; cell('load').dispatchEvent(new Event('input', { bubbles: true }));
+    page.byId('run-motors-btn').click();
+    assert.match(textOf(cell('load').closest('td')), /Enter pairs of speed and torque/);
+    // A fan at the motor's full torque: 50 kg·m² takes 32.5 s.
+    cell('load').value = '0:0 25:6 50:25 75:56 100:100'; cell('load').dispatchEvent(new Event('input', { bubbles: true }));
+    page.byId('run-motors-btn').click();
+    await page.wait(60);
+    assert.match(answer(page), /Fails.*12\.2%.*32\.\d s/);
     assert.match(page.line().textContent, /Not saved/i);
     page.byId('add-motor-btn').click();
     assert.equal(page.document.querySelectorAll('.motor-tag').length, 2);
@@ -318,7 +335,7 @@ const cases = {
     } });
     const words = textOf(page.byId('loadflow-output'));
     assert.match(answer(page), /Not confirmed/);
-    assert.match(words, /SWBD-101 1\.000 pu – ?Not confirmed/);
+    assert.match(words, /SWBD-101 0\.995 pu – ?Not confirmed/);
     assert.match(words, /CBL-MCC2-CMP-101 56% – ?Not confirmed/);
     assert.doesNotMatch(words, /Out of date/, 'one word for one result');
     assert.deepEqual(page.problems, []);

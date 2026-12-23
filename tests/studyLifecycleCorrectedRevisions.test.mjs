@@ -83,6 +83,34 @@ const leftovers = {
   harmonicNetwork: 'harmonic-network-calculation-v5',
   harmonics: 'harmonics-calculation-v3',
 };
+// Corrected again after the studies were run against published worked examples.
+const publishedExamples = {
+  shortCircuit: 'short-circuit-calculation-v5',
+  iec60909: 'iec60909-calculation-v4',
+  duty: 'duty-calculation-v5',
+  arcFlash: 'arc-flash-calculation-v5',
+  harmonicNetwork: 'harmonic-network-calculation-v6',
+  harmonics: 'harmonics-calculation-v4',
+  voltageStability: 'voltage-stability-calculation-v5',
+  voltageDropStudy: 'voltage-drop-calculation-v4',
+  frequencyScan: 'frequency-scan-calculation-v3',
+  loadFlow: 'load-flow-calculation-v10',
+  contingency: 'contingency-calculation-v10',
+  probabilisticLoadFlow: 'probabilisticLoadFlow-calculation-v10',
+  quasiDynamic: 'quasiDynamic-calculation-v10',
+  transformerTapOptimization: 'transformer-tap-calculation-v9',
+  iec60287: 'iec60287-calculation-v5',
+  cableThermalEnvironment: 'cable-thermal-environment-calculation-v4',
+};
+// Arc flash took the 1.05 or c of Short Circuit into its fault current up to here.
+const arcFlashVoltage = { arcFlash: 'arc-flash-calculation-v6' };
+// Changed again by the choices made after the check against published examples.
+const studyChoices = {
+  groundGrid: 'ground-grid-calculation-v3',
+  heatTraceSizing: 'heat-trace-calculation-v2',
+  heatTraceSizingCircuits: 'heat-trace-circuits-calculation-v2',
+  bessHazard: 'bess-hazard-calculation-v2',
+};
 const base = {
   projectSnapshot: { projectMeta: { projectId: 'p1' }, oneLine: { sheets: [] } },
   projectIdentity: { projectId: 'p1', projectName: 'P1' },
@@ -125,6 +153,15 @@ for (const [studyKey, calculationRevision] of Object.entries(secondHalf)) {
 
 for (const [studyKey, calculationRevision] of Object.entries(leftovers)) {
   test(`${studyKey} results from before the leftover corrections read as out of date`, () => {
+    const current = captureStudyRunContext(studyKey, base);
+    const before = captureStudyRunContext(studyKey, { ...base, calculationRevision });
+    const old = assessStudyResult(studyKey, result, buildStudyProvenance(studyKey, result, before), current);
+    assert.ok(old.reasons.includes('calculation_revision_changed'));
+  });
+}
+
+for (const [studyKey, calculationRevision] of [...Object.entries(publishedExamples), ...Object.entries(arcFlashVoltage), ...Object.entries(studyChoices)]) {
+  test(`${studyKey} results of ${calculationRevision}, from before the check against published examples, read as out of date`, () => {
     const current = captureStudyRunContext(studyKey, base);
     const before = captureStudyRunContext(studyKey, { ...base, calculationRevision });
     const old = assessStudyResult(studyKey, result, buildStudyProvenance(studyKey, result, before), current);

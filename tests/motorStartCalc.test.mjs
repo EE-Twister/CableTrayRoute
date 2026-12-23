@@ -67,7 +67,7 @@ it('sag scales with the source impedance', () => {
 it('a weak source fails the 15% default sag criterion and a strong one passes', () => {
   const weak = calculateMotorStartCase({ ...base, theveninR: base.theveninR * 8, theveninX: base.theveninX * 8 });
   assert.strictEqual(weak.status, 'review');
-  assert.strictEqual(calculateMotorStartCase(base).status, 'pass');
+  assert.strictEqual(calculateMotorStartCase({ ...base, loadTorqueCurve: '0:0 100:100' }).status, 'pass');
 });
 
 it('missing source impedance is reported as an input error, not a 0% sag', () => {
@@ -83,7 +83,7 @@ it('runMotorStart reports sag as not computed when no Thevenin impedance is give
   ] }] });
   const results = runMotorStart();
   assert.strictEqual(results.MTR.voltageSagPct, null);
-  assert(results.MTR.requiredInputs.length === 1);
+  assert.deepStrictEqual(results.MTR.requiredInputs, ['Thevenin R or X (source impedance at the motor terminals)', 'Load torque curve (speed %:torque %)']);
   assert(results.MTR2.voltageSagPct > 1.5 && results.MTR2.voltageSagPct < 3.5, `${results.MTR2.voltageSagPct}`);
 });
 

@@ -8,6 +8,7 @@
  */
 
 import assert from 'assert';
+import { readFileSync } from 'fs';
 import {
   IEC_CURVE_FAMILIES,
   MIN_OPERATE_TIME_S,
@@ -16,6 +17,7 @@ import {
   iecFamilyDisplayName
 } from '../../analysis/iecRelayCurves.mjs';
 import { scaleCurve } from '../../analysis/tccUtils.js';
+import { evaluateTimeCurrentCurve } from '../../analysis/timeCurrentCurve.mjs';
 
 function describe(name, fn) { console.log('\n' + name); fn(); }
 function it(name, fn) {
@@ -395,5 +397,35 @@ describe('scaleCurve curveFamily override', () => {
     for (const p of r.curve) {
       assert.ok(p.current > 200, `current ${p.current} should exceed pickup 200`);
     }
+  });
+});
+
+// ─── GE Multilin 750 library record ──────────────────────────────────────────
+describe('GE Multilin 750 library curves', () => {
+  // T = M x K / ((I / Ipickup)^E - 1), IEC curve B: K 13.5, E 1; curve C: K 80, E 2.
+  // GE 750 manual, tables 5-7 and 5-8: https://www.manualslib.com/manual/1326988/Ge-750.html?page=131
+  const relay = JSON.parse(readFileSync(new URL('../../data/protectiveDevices.json', import.meta.url), 'utf8')).find(d => d.id === 'ge_multilin_750');
+  const timeAt = (curveProfile, multiplier, multiple, pickup = 150) => evaluateTimeCurrentCurve(
+    scaleCurve(relay, { curveProfile, longTimeDelay: multiplier, longTimePickup: pickup, shortTimePickup: 0, instantaneousPickup: 0 }).curve, multiple * pickup
+  ).time;
+  const near = (actual, expected) => assert.ok(Math.abs(actual / expected - 1) < 0.005, `${actual} vs ${expected}`);
+
+  it('match the trip times printed in the manual', () => {
+    [[0.1, 1.5, 2.7], [0.1, 2, 1.35], [0.2, 1.5, 5.4], [0.2, 2, 2.7]].forEach(([m, i, seconds]) => near(timeAt('IEC_VeryInverse', m, i), seconds));
+    [[0.1, 1.5, 6.4], [0.1, 2, 2.667], [0.2, 1.5, 12.8], [0.2, 2, 5.333]].forEach(([m, i, seconds]) => near(timeAt('IEC_ExtremelyInverse', m, i), seconds));
+  });
+
+  it('follow the formula at high current, at the default settings and at another pickup', () => {
+    near(timeAt('IEC_VeryInverse', 0.15, 8), 0.15 * 13.5 / 7); // 0.289 s at 1200 A
+    near(timeAt('IEC_ExtremelyInverse', 0.2, 4), 0.2 * 80 / 15); // 1.067 s at 600 A
+    near(timeAt('IEC_VeryInverse', 0.3, 10, 75), 0.3 * 13.5 / 9);
+  });
+
+  it('end where the instantaneous element is drawn to, not at 0.0001 s beyond it', () => {
+    // 20 x 200 A pickup is 4000 A; the instantaneous plateau of 300 A is drawn to 3000 A.
+    const scaled = scaleCurve(relay, { longTimePickup: 200, instantaneousPickup: 300 });
+    assert.strictEqual(scaled.settings.instantaneousMax, 3000);
+    assert.strictEqual(scaled.curve.at(-1).current, 3000);
+    assert.strictEqual(evaluateTimeCurrentCurve(scaled.curve, 3500, {}).status, 'above-domain');
   });
 });

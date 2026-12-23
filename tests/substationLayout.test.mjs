@@ -67,14 +67,19 @@ const FIXTURE = [
 // clearanceForVoltage
 // ---------------------------------------------------------------------------
 (function testClearance() {
-  assert.equal(clearanceForVoltage(13.8), 3, '13.8 kV → 3 ft');
+  // Horizontal clearance to unguarded live parts, National Grid ESB 752, figure 2, row E, in ft
+  // (nationalgridus.com/media/pronet/constr_esb752-94.pdf). 13.8 kV used to get 3 ft.
+  for (const [kv, published] of [[2.4, 3 + 4 / 12], [7.2, 3 + 4 / 12], [13.2, 3.5], [13.8, 3.5], [23, 3.75], [34.5, 4], [46, 4 + 4 / 12], [69, 4 + 11 / 12], [115, 6 + 1 / 12], [138, 6 + 8 / 12], [230, 10], [345, 11 + 8 / 12]]) {
+    assert.ok(clearanceForVoltage(kv) >= published, `${kv} kV needs ${published} ft`);
+  }
+  assert.equal(clearanceForVoltage(13.8), 3.5, '13.8 kV → 3.5 ft');
   assert.equal(clearanceForVoltage(138), 9, '138 kV → 9 ft');
   assert.equal(clearanceForVoltage(230), 13, '230 kV → 13 ft');
   assert.ok(clearanceForVoltage(500) >= clearanceForVoltage(230), 'monotonic with voltage');
   assert.equal(clearanceForVoltage(1000), 25, 'above table max → max setback');
   assert.equal(clearanceForVoltage(0), 3, 'zero → minimum setback');
   // Between rows the next one up applies. 34.5 kV used to take the 15 kV row (3 ft).
-  for (const [kv, ft] of [[34.5, 4], [25, 4], [15, 3], [35, 4], [46, 6], [69, 6], [132, 9], [220, 13], [500, 25]]) {
+  for (const [kv, ft] of [[34.5, 4], [25, 4], [15, 3.5], [35, 4], [46, 6], [69, 6], [132, 9], [220, 13], [500, 25]]) {
     assert.equal(clearanceForVoltage(kv), ft, `${kv} kV → ${ft} ft`);
   }
 })();

@@ -74,12 +74,26 @@ Computes the reactive power capability envelope and Volt-VAR operating point.
 | `vBus_pu` | 1.0 | Bus voltage in per-unit |
 | `voltVarEnabled` | true | Enable IEEE 1547 Volt-VAR droop |
 | `voltVarCategory` | `'B'` | IEEE 1547 Table 8 category (`'A'` or `'B'`) |
+| `reactivePriority` | false | true: follow the curve and give up active power for it, as the page does |
 
 **Capability limit:**
 
 ```
 Q_max = √(S_rated² − P_out²)    [kvar]
 ```
+
+**Reactive power goes first.** IEEE 1547-2018 has the inverter follow the Volt-VAR curve even when it has to
+reduce its active power ([NREL 72701](https://www.nrel.gov/docs/fy20osti/72701.pdf),
+[NREL 77156](https://www.nrel.gov/docs/fy21osti/77156.pdf)). The page works this way:
+
+```
+Q = curve(V) × S_rated
+P = min(P_out, √(S_rated² − Q²))
+Example: 1000 kVA at 1000 kW and 1.08 pu, Category B: Q = −440 kvar, P = 898 kW
+```
+
+Load Flow keeps the active power of the inverter as drawn. There the reactive power is limited to what is
+left beside it.
 
 **IEEE 1547-2018 Table 8 default Volt-VAR curves:**
 
@@ -95,7 +109,8 @@ utility-specified curve before relying on the dispatch.
 
 Positive Q = capacitive (voltage support), negative Q = inductive (voltage absorption).
 
-**Returns:** `{ qMin_kvar, qMax_kvar, qDroop_kvar, pf_min, pf_max, operatingPoint }`
+**Returns:** `{ qMin_kvar, qMax_kvar, qDroop_kvar, pCut_kW, pf_min, pf_max, operatingPoint }`. `qMin_kvar` and
+`qMax_kvar` are what is left beside the full active power, and `pCut_kW` is the active power given up.
 
 ---
 
@@ -147,11 +162,15 @@ Typical `k_limit` values:
 **Dispatch logic:**
 
 ```
-Discharge:  P_AC = P_setpoint × η_rt     (blocked if SOC ≤ SOC_min)
-Charge:     P_AC = −P_setpoint / η_rt    (blocked if SOC ≥ SOC_max)
+Discharge:  P_AC = P_setpoint × √η_rt     (blocked if SOC ≤ SOC_min)
+Charge:     P_AC = −P_setpoint / √η_rt    (blocked if SOC ≥ SOC_max)
 Standby:    P_AC = 0, Q = 0
 Volt-VAR:   P_AC = 0, Q = Volt-VAR droop(V_bus)
 ```
+
+`η_rt` is the efficiency of a full round trip, so one way takes its square root, as
+[HOMER](https://support.ul-renewables.com/homer-manual-grid/battery_discharge_efficiency.html) does. A 1000 kW
+battery at 92% gives 959 kW and draws 1043 kW. `P_setpoint` is the power at the battery itself.
 
 **Returns:** `{ pAC_kW, qAC_kvar, socLimited, mode }`
 

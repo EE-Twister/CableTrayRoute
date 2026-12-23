@@ -145,7 +145,8 @@ function buildSummaryList(summary, lossContext = {}) {
     const unserved = data.unservedLoadKW || data.unservedLoadKVAR
       ? `, Not served ${formatNumber(data.unservedLoadKW, 1, '0.0')} kW / ${formatNumber(data.unservedLoadKVAR, 1, '0.0')} kvar`
       : '';
-    html += `<li><strong>${escapeHtml(label)}</strong>: Load ${loadKw} kW / ${loadKvar} kvar${unserved}, Generation ${genKw} kW / ${genKvar} kvar, Loss ${loss.text} kW / ${lossKvar} kvar</li>`;
+    const shunts = data.totalShuntKVAR ? `, Capacitors and reactors ${formatNumber(data.totalShuntKVAR, 1, '0.0')} kvar` : '';
+    html += `<li><strong>${escapeHtml(label)}</strong>: Load ${loadKw} kW / ${loadKvar} kvar${unserved}${shunts}, Generation ${genKw} kW / ${genKvar} kvar, Loss ${loss.text} kW / ${lossKvar} kvar</li>`;
   });
   html += '</ul><p class="field-hint">Load here is what the loads draw from the network. For a motor that is more than its kW in the Load List, which is what the shaft delivers, because the motor has losses.</p>';
   if (lossWarnings.length) {
@@ -252,6 +253,24 @@ function buildNonConvergenceInsights(res, busLabelMap) {
   });
   html += '</ul></div>';
   return html;
+}
+
+/** What an A/B/C study leaves out, and how much that came to on a published feeder. */
+const SEPARATE_PHASES_NOTE = 'Phases A, B and C are solved one by one, so a current in one phase doesn’t pull the others down. On the unbalanced four-node test feeder of the IEEE the lowest phase read 3.8% high. Check a badly unbalanced feeder with a study that couples the phases.';
+
+/** How each utility was taken: its voltage with no load, and what its fault level leaves of that. */
+function buildSourceNotes(sources, byPhase, busLabelMap) {
+  const grids = new Map();
+  sources.filter(source => source?.faultMVA > 0 && Number.isFinite(source.noLoadVm)).forEach(source => {
+    grids.set(source.id, [...(grids.get(source.id) || []), source]);
+  });
+  const notes = [...grids.values()].map(rows => {
+    const [first] = rows;
+    const volts = rows.map(row => formatNumber(row.Vm, 4)).join(', ');
+    return `${resolveBusLabel(first.id, first.displayLabel, busLabelMap)} reads ${volts} pu. ${first.gridLabel} is taken as ${formatNumber(first.noLoadVm, 2)} pu with no load, behind its fault level of ${formatNumber(first.faultMVA, 0)} MVA.`;
+  });
+  if (byPhase) notes.push(SEPARATE_PHASES_NOTE);
+  return notes.map(note => `<p class="field-hint">${escapeHtml(note)}</p>`).join('');
 }
 
 function buildBranchConnectionsSection(summary, busLabelMap) {
@@ -400,6 +419,7 @@ export function renderLoadFlowResultsHtml(res, { stale = false, staleWord = unde
   // then falls back to the round-off floor.
   const lossContext = { maxMismatchKW: res?.maxMismatchKW, busCount: countDistinctBuses(buses) };
   html += buildSummaryList(res?.summary, lossContext);
+  html += buildSourceNotes(sources, byPhase, busLabelMap);
   const branches = branchLoadings(res, { cables, typed });
   const loadingOf = new Map(branches.map(branch => [branch.line, branch]));
   html += buildLoadingSection(branches, { stale, staleWord });

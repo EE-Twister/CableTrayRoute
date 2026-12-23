@@ -75,6 +75,13 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  /** A power typed over the project's is another motor. The Load List can give 74.9 hp for a 75 hp one, so within 2% it is the same. */
+  function anotherMotorTyped() {
+    const linkedHp = projectInputModel.inputs.motorHp;
+    const typedHp = Number(document.getElementById('motor-hp').value) || 0;
+    return projectOverrides.has('motorHp') && Math.abs(typedHp - linkedHp) > 0.02 * linkedHp;
+  }
+
   function applyProjectInputs(force = false) {
     projectInputModel = readProjectInputModel();
     const fieldIds = {
@@ -82,14 +89,18 @@ document.addEventListener('DOMContentLoaded', () => {
       motorHp: 'motor-hp',
       motorPf: 'motor-pf',
       motorEff: 'motor-eff',
+      motorStartPf: 'motor-start-pf',
+      motorLoadKw: 'motor-load-kw',
     };
+    // The Load List kW of the motor counts only while the table is the Load List's and the motor is that one.
+    const linked = { ...projectInputModel.inputs, ...((projectOverrides.has('loads') || anotherMotorTyped()) && !force ? { motorLoadKw: null } : {}) };
     if (force) site.refresh();
     followSiteStrip(site, SITE_INPUTS, projectInputModel.bindings, projectOverrides);
     Object.entries(fieldIds).forEach(([fieldName, id]) => {
       const element = document.getElementById(id);
       const binding = projectInputModel.bindings[fieldName];
       bindProjectField(element, binding, projectOverrides, fieldName);
-      applyLinkedValue(element, projectInputModel.inputs[fieldName], projectOverrides, fieldName, binding, { force });
+      applyLinkedValue(element, linked[fieldName], projectOverrides, fieldName, binding, { force });
     });
     if ((!projectOverrides.has('loads') || force) && projectInputModel.inputs.loads.length) {
       if (force) projectOverrides.delete('loads');
@@ -168,7 +179,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const usesMotorStart = ['motorHp', 'motorPf', 'motorEff']
+    const usesMotorStart = ['motorHp', 'motorPf', 'motorEff', 'motorStartPf']
       .some(fieldName => projectInputModel?.bindings?.[fieldName]?.sourcePath?.startsWith('studyResults.motorStart'));
     const runContext = captureStudyRunContext('generatorSizing', {
       inputs,
@@ -242,6 +253,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const share = value => value > 0 && value <= 1;
     const motorPf = only(starts, 'motor-pf', 0.85, 'Enter a power factor above 0 and up to 1.', share);
     const motorEff = only(starts, 'motor-eff', 0.92, 'Enter an efficiency above 0 and up to 1.', share);
+    const motorStartPf = only(starts, 'motor-start-pf', 0.3, 'Enter a starting power factor above 0 and up to 1.', share);
     const lrcMultiplier = only(starts, 'lrc-multiplier', 6, 'Enter the starting current as 1 or more times the running current.', value => value >= 1);
     const xdPrimePct = only(starts, 'xd-prime', 25, 'Enter the generator transient reactance X\'d (%), between 0 and 100. The motor-start voltage dip depends on it.', value => value > 0 && value < 100);
     const voltageDipLimitPct = only(starts, 'voltage-dip-limit', 35, 'Enter a voltage dip above 0 and below 100%.', value => value > 0 && value < 100);
@@ -251,6 +263,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (reportProblems(problems)) return null;
 
     const aspiration = get('aspiration').value;
+    const entered = readNumber;
     const nfpa110Type = get('nfpa110-type').value;
     const projectLabel = get('project-label').value.trim();
 
@@ -260,10 +273,14 @@ document.addEventListener('DOMContentLoaded', () => {
       altitudeFt,
       ambientC,
       aspiration,
+      freeAltitudeFt: entered('free-altitude-ft'),
+      altitudeLossPct: entered('altitude-loss'),
       nfpa110Type,
       motorHp,
       motorPf,
       motorEff,
+      motorStartPf,
+      motorLoadKw: entered('motor-load-kw'),
       lrcMultiplier,
       xdPrimePct,
       voltageDipLimitPct,
@@ -286,10 +303,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typedHere('altitudeFt')) set('altitude-ft', r.altitudeFt);
     if (typedHere('ambientC')) set('ambient-c', r.ambientC);
     set('aspiration', r.aspiration);
+    set('free-altitude-ft', r.freeAltitudeFt);
+    set('altitude-loss', r.altitudeLossPct);
     set('nfpa110-type', r.nfpa110Type);
     set('motor-hp', r.motorHp);
     set('motor-pf', r.motorPf);
     set('motor-eff', r.motorEff);
+    set('motor-start-pf', r.motorStartPf);
+    // The kW from the Load List comes from it again. The motor may be gone from there by now.
+    if (projectOverrides.has('motorLoadKw') || !r.projectLink) set('motor-load-kw', r.motorLoadKw);
     set('xd-prime', r.xdPrimePct);
     set('lrc-multiplier', r.lrcMultiplier);
     set('voltage-dip-limit', r.voltageDip?.limit);
@@ -422,6 +444,14 @@ document.addEventListener('DOMContentLoaded', () => {
             <span class="result-label">Site-adjusted nameplate needed to hold the voltage-dip limit</span>
             <span class="result-value">${safe(num(r.stepRequiredKw))} kW</span>
           </div>
+          ${r.engineStart ? `<div class="result-row">
+            <span class="result-label">Engine power during the start: ${safe(num(r.engineStart.otherLoadKw))} kW running and ${safe(num(r.engineStart.startingKw))} kW for the start</span>
+            <span class="result-value">${safe(num(r.engineStart.peakKw))} kW</span>
+          </div>
+          <div class="result-row">
+            <span class="result-label">Site-adjusted nameplate needed for the engine</span>
+            <span class="result-value">${safe(num(r.engineStart.requiredKw))} kW</span>
+          </div>` : ''}
           <div class="result-row">
             <span class="result-label">For comparison: nameplate to carry 100% of the starting kVA</span>
             <span class="result-value">${safe(num(r.stepLoad.recommendedGenKw))} kW</span>

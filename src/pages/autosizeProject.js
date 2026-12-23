@@ -11,6 +11,7 @@ import { readProjectValues } from '../projectValues.js';
 const INSTALLATIONS = { conduit: 'conduit', tray: 'tray_multiconductor' };
 const phaseOption = phases => (Number(phases) === 1 ? '1ph' : '3ph');
 const materialOption = material => (/^al/i.test(material) ? 'aluminum' : 'copper');
+const temperatureOption = value => (['60', '75', '90'].includes(String(value)) ? String(value) : null);
 const isNumber = value => String(value ?? '').trim() !== '' && Number.isFinite(Number(value));
 
 /** The motor voltage in the list that goes with a system voltage: 480 V systems run 460 V motors. */
@@ -29,7 +30,7 @@ export function feederFields(circuit) {
     'feeder-phase': { record: circuit.phases, toField: phaseOption },
     'feeder-continuous': circuit.continuous,
     'feeder-material': { record: circuit.conductorMaterial, toField: materialOption },
-    'feeder-temp': { record: circuit.insulationRatingC, toField: value => (['60', '75', '90'].includes(String(value)) ? String(value) : null) },
+    'feeder-temp': { record: circuit.insulationRatingC, toField: temperatureOption },
     'feeder-install': { record: circuit.installation, toField: value => INSTALLATIONS[value] ?? null },
     'feeder-bundled': circuit.currentCarryingConductors,
   };
@@ -41,6 +42,7 @@ export function motorFields(load, circuit) {
     'motor-voltage': { record: load.voltageV, toField: motorVoltageOption },
     'motor-phase': { record: load.phases, toField: phaseOption },
     'motor-material': { record: circuit.conductorMaterial, toField: materialOption },
+    'motor-temp': { record: circuit.insulationRatingC, toField: temperatureOption },
     'motor-install': { record: circuit.installation, toField: value => INSTALLATIONS[value] ?? null },
     'motor-bundled': circuit.currentCarryingConductors,
   };
@@ -70,8 +72,8 @@ function limitFields(limits, prefix) {
   return {
     [`${prefix}-material`]: { record: own(limits.conductorMaterial), toField: materialOption },
     [`${prefix}-install`]: { record: own(limits.installationType), toField: value => INSTALLATIONS[value] ?? null },
+    [`${prefix}-temp`]: { record: own(limits.temperatureRatingC), toField: String },
     ...(prefix === 'feeder' ? {
-      'feeder-temp': { record: own(limits.temperatureRatingC), toField: String },
       'feeder-pf': own(limits.defaultPowerFactor),
     } : {}),
   };
@@ -120,6 +122,9 @@ export function initAutoSizeProject(prefix) {
     const fields = !now ? starting : isMotor ? motorFields(now.load, now.circuit) : feederFields(now.circuit);
     const cleared = Object.fromEntries(filled.filter(id => !(id in fields)).map(id => [id, missingValue('', 'Nothing is picked from the project.')]));
     filled = Object.keys(fields);
+    // The project says whether a load is continuous, not how much of it is.
+    const part = document.getElementById('feeder-continuous-part');
+    if (part && !isMotor) part.value = '';
     link.update({ ...cleared, ...fields }, { force: true });
   });
 

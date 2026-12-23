@@ -118,7 +118,7 @@
         </table>
         <p><strong>Voltage drop (NEC 215.2):</strong> VD [%] = (√3 × I × L × (R·cosφ + X·sinφ) / V<sub>LL</sub>) × 100.
            NEC 215.2(A)(4) recommends ≤ 3% on feeder circuits.</p>
-        <p><strong>Fault stress (IEEE 605):</strong> F/L [lbf/ft] = 0.54 × I<sub>kA</sub>² / d<sub>in</sub>. Maximum span derived from
+        <p><strong>Fault stress (IEEE 605):</strong> F/L [lbf/ft] = 0.866 × 5.4×10⁻⁷ × I<sub>peak</sub>² / d<sub>in</sub> for three phases. For one phase the factor is 1, not 0.866. I<sub>peak</sub> is 1.7 to 2.2 times the fault current. Maximum span derived from
            S<sub>y</sub> × Z = F × L² / 8 (simply supported beam). Allowable stress: Cu 10 000 psi, Al 6 000 psi (IEEE 605 Table 1).</p>
         <p class="hint"><strong>Note:</strong> Ampacity and impedance data are indicative mid-range values. Verify against the selected manufacturer's published ratings before procurement.</p>
       </details>

@@ -1,4 +1,4 @@
-import { KW_PER_HP, enteredPowerFactor, loadCurrent, loadPower } from './loadPower.mjs';
+import { ASSUMED_STARTING_POWER_FACTOR, KW_PER_HP, enteredPowerFactor, loadCurrent, loadPower } from './loadPower.mjs';
 import { isMotorComponent } from './motorStartCalc.mjs';
 import { savedFaultAt } from './savedStudyValues.mjs';
 
@@ -167,7 +167,7 @@ function starterFields(controller) {
   return { starter_type: type, ...Object.fromEntries(names.filter(name => finite(read(name)) > 0).map(name => [name, read(name)])) };
 }
 
-/** The path from the source to the motor, in ohms, from the saved Short Circuit study. */
+/** What lies between the sources and the motor, in ohms with cables at running temperature, from the saved Short Circuit study. */
 function supplyImpedance(record, studies, assessments) {
   const fault = savedFaultAt(studies, [record.id, record.tag, record.ref, record.label], { assessments, allowUnassessed: !assessments, name: record.tag || record.ref || record.label || '' });
   return fault.supplyR !== null && fault.supplyX !== null ? fault : { ...fault, supplyR: null, supplyX: null };
@@ -220,7 +220,7 @@ export function buildMotorStartProjectInputs({ oneLine = {}, equipment = [], loa
     const fault = hasThevenin ? null : supplyImpedance(record, studies, studyAssessments);
     const used = [...sources];
     if (fault?.supplyR != null) used.push({ path: `studyResults.${fault.studyKey}`, label: fault.studyName });
-    else if (fault) withoutSupply.push({ tag: text(record.tag || record.label || record.id) || 'a motor', reason: fault.reason || 'The study has no single path from the source to it.' });
+    else if (fault) withoutSupply.push({ tag: text(record.tag || record.label || record.id) || 'a motor', reason: fault.reason || fault.supplyReason || `The ${fault.studyName || 'Short Circuit'} study has no supply impedance at it.` });
     const merged = {
       ...record,
       ...(inferredHp ? { hp: inferredHp } : {}),
@@ -318,13 +318,18 @@ export function summarizeMotorStartDemand(inputs = [], results = []) {
   const summaries = results.map((result, index) => {
     const input = inputs[index] || result || {};
     const startingKva = Math.sqrt(3) * finite(input.volts) * finite(result.inrushKA);
-    const startingKw = startingKva * Math.max(0, Math.min(1, finite(input.powerFactor)));
+    // A drive starts the motor at about its running power factor. Every other start is at the motor's own, far lower one.
+    const drive = (result.starterType || input.type) === 'vfd';
+    const startingPowerFactor = Math.min(1, drive ? finite(input.powerFactor) : finite(input.startingPowerFactor) || ASSUMED_STARTING_POWER_FACTOR);
+    const startingKw = startingKva * startingPowerFactor;
     return {
       id: text(result.id || input.id),
       label: text(result.label || input.label || result.id || input.id),
       hp: finite(input.hp),
       powerFactor: finite(input.powerFactor),
       efficiency: finite(input.efficiency),
+      starterType: text(result.starterType || input.type),
+      startingPowerFactor,
       startingKva: Number(startingKva.toFixed(2)),
       startingKw: Number(startingKw.toFixed(2)),
     };

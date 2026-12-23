@@ -134,6 +134,17 @@
               c_max gives the highest fault current for checking equipment interrupt ratings.
               c_min gives the lowest fault current for verifying protection device sensitivity.
               Minimum mode leaves out running motors and, where another source feeds the bus, inverters.
+              It takes the grid fault level from the One-Line as entered, so enter the minimum one there.
+            </span>
+
+            <label for="end-temperature">Conductor End Temperature (°C)
+              <input type="number" id="end-temperature" name="endTemperatureC" min="20" max="400" step="any" placeholder="250"
+                     aria-describedby="end-temperature-hint">
+            </label>
+            <span id="end-temperature-hint" class="field-hint">
+              For the minimum fault only: how hot the cables are when the fault ends. Blank takes 250 °C, the
+              short-circuit limit of XLPE and EPR insulation. PVC up to 300 mm² has a limit of 160 °C.
+              The maximum fault always takes 20 °C. Ohms entered for a cable are used as entered.
             </span>
 
             <label for="lv-tolerance">LV System Voltage Tolerance

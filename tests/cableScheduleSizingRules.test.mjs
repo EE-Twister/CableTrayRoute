@@ -208,3 +208,34 @@ describe('cables with no phases entered', () => {
     assert.equal(fromLoad.results[0].phases, 1);
   });
 });
+
+describe('125% for a continuous load only (NEC 210.19(A)(1), 215.2(A)(1))', () => {
+  it('sizes a load that is not continuous for the load itself', () => {
+    // EC&M: 1120 A noncontinuous on a 1200 A breaker, 3 sets: 600 kcmil, 3 x 420 = 1260 A. With 125% it is 1400 / 3 = 467 A, so 750 kcmil.
+    const size = continuous_load => sizeConductor({ current: 1120, voltage: 480, phases: 3 }, { ocpd_rating: 1200, parallel_count: 3, terminal_rating: 75, continuous_load }).size;
+    assert.equal(size('No'), '600 kcmil');
+    for (const said of [undefined, null, '', 'Yes']) assert.equal(size(said), '750 kcmil', `${said}`);
+  });
+
+  it('works out the implied breaker the same way', () => {
+    // 95 A: 100 A breaker and 60 °C terminals, #1 AWG (110 A). Continuous it is 118.75 A, a 125 A breaker and 75 °C terminals, #1 AWG (130 A).
+    const at = continuous_load => sizeConductor({ current: 95, voltage: 480, phases: 3, continuous_load }).report;
+    assert.deepEqual([at('No').ocpdRating, at('No').terminalRating], [100, 60]);
+    assert.deepEqual([at('').ocpdRating, at('').terminalRating], [125, 75]);
+  });
+
+  it('keeps 125% on a motor circuit', () => {
+    const size = continuous_load => sizeConductor({ current: 52, voltage: 480, phases: 3 }, { motor: true, continuous_load }).size;
+    assert.equal(size('No'), size('Yes'));
+  });
+
+  it('takes the choice of the row', () => {
+    const row = { tag: 'C-1', est_load: 90, conductor_size: '#2 AWG', ocpd_rating: 100, terminal_temp_rating: '75' };
+    const warning = more => highlight([{ ...row, ...more }])[0].warning;
+    assert.equal(warning({ continuous_load: 'No' }), '');
+    assert.equal(warning({}), ''); // 112.5 A and #2 has 115 A
+    assert.equal(warning({ est_load: 98 }), 'Requires #1 AWG');
+    assert.equal(warning({ est_load: 98, continuous_load: 'No' }), '');
+    assert.equal(summarizeCable({ ...row, est_load: 98, operating_voltage: 480, phases: 3, continuous_load: 'No' }).requiredSize, '#3 AWG');
+  });
+});

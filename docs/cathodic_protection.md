@@ -68,7 +68,7 @@ The following field-measurement inputs are disabled until **Use field-measuremen
 | Reference electrode location | — | categorical | Records whether reference placement is local, remote, coupon lead, or unknown. |
 | IR-drop compensation method | — | categorical | Documents compensation source (`instant-off`, `coupon`, `calculated`, `none`, `unknown`). |
 | Measured IR-drop magnitude | ΔV<sub>IR</sub> | mV | Used to normalize ON-potential readings when provided. |
-| Coupon depolarization shift | ΔV<sub>coupon</sub> | mV | Used for coupon-based normalization and polarization substitution when needed. |
+| Coupon depolarization shift | ΔV<sub>coupon</sub> | mV | Decay of the coupon after it is disconnected. Used as the polarization shift when none is entered. |
 
 ## Equations Used
 
@@ -90,7 +90,9 @@ i<sub>design,A</sub> = i<sub>design</sub> / 1000
 ### 2) Exposed area (coating models)
 
 - **Fixed factor:** `A_exposed = A_surf × f_cb`
-- **Degradation curve:** computes life-averaged factor from `f0`, `fEOL`, and exponent `k`, then applies `A_exposed = A_surf × f_effective`.
+- **Degradation curve, galvanic anodes:** computes life-averaged factor from `f0`, `fEOL`, and exponent `k`, then applies `A_exposed = A_surf × f_effective`. The average is right for the anode mass, which is used up over the whole life. The result also states the current with the coating at its worst. The page does not check that the anodes can still give that current.
+- **Degradation curve, ICCP:** uses the higher of `f0` and `fEOL`, normally the end-of-life factor. A rectifier has to deliver the largest current of the life. For a curve from 0.02 to 0.10 this is 0.10, where the average is 0.06, so the rectifier needs 67% more current than with the average.
+- **Fixed factor and segment condition, ICCP:** the factors count as entered. Enter the ones expected at the end of life.
 - **Segment condition:** computes segment factors `f_seg,i`, averages to `f_effective`, then applies `A_exposed = A_surf × f_effective`.
 
 ### 3) Required current
@@ -141,6 +143,11 @@ For ICCP systems, galvanic mass and predicted-life equations are not evaluated. 
 
 The preliminary ICCP source passes only when both headroom values are zero or greater.
 
+`I_required` is the current with the coating at its worst when a degradation curve is entered (section 2).
+DNV-RP-B401 (2005) makes the same split: the mean demand sets the anode mass, and the final demand, with
+the final coating factor, sets the current that must be available at the end of life (6.4.4 and 7.8.4).
+It is written for galvanic anodes, and its clause 1.2.2 says that parts of the method hold for rectifiers.
+
 ### 8) Sensitivity and design-review scenarios
 
 - Sensitivity now uses coating uncertainty bands (`low`, `base`, `high`) derived from the selected coating model.
@@ -153,10 +160,10 @@ The preliminary ICCP source passes only when both headroom values are zero or gr
 Acceptance checks evaluate **corrected** values and retain raw values in output only after field evidence is explicitly enabled:
 
 - For `on-potential` tests with supplied IR drop: `V_corrected = V_raw + |ΔV_IR|`
-- For `coupon` tests with supplied depolarization: `V_corrected = V_raw + |ΔV_coupon|`
-- For coupon workflows with missing explicit polarization shift, the shift defaults to `|ΔV_coupon|`
+- For `coupon` tests the reading stays as it is: it is taken right after the coupon is disconnected, so it holds no IR drop. This reading is the base from which the decay is measured (49 CFR 192, Appendix D, section III)
+- For `coupon` tests without an entered polarization shift, the shift is the decay `|ΔV_coupon|`
 
-When required metadata is missing (unknown context/location, no compensation value for ON/coupon methods, or compensation explicitly set to `none`), the study reports validation warnings so acceptance decisions can be reviewed with caution. In addition, `on-potential` requires `ΔV_IR > 0` and `coupon` requires `ΔV_coupon > 0` at validation time so default/zero correction values cannot be treated as corrected evidence.
+When required metadata is missing (unknown context/location, no compensation value for the ON method, or compensation explicitly set to `none`), the study reports validation warnings so acceptance decisions can be reviewed with caution. In addition, a potential measured with `on-potential` requires `ΔV_IR > 0` at validation time, so a zero correction cannot be treated as corrected evidence.
 
 ### 10) Design-stage interference screening
 
@@ -288,6 +295,10 @@ These tolerances are validated using deterministic fixtures under `tests/cp/fixt
 - Corrected instant-off potential passes when `≤ -850 mV (CSE)`.
 - Corrected polarization shift passes when `≥ 100 mV`.
 - Test-point coverage passes only when `passingTestPointCount === testPointCount`.
+- For steel, cast iron and ductile iron one of the two potential criteria is enough, together with full test-point coverage. 49 CFR 192.463(a) asks for "one or more of the applicable criteria" of Appendix D, and NACE SP0169-2007, 6.2.2.1, says the same.
+- For copper only the 100 mV polarization counts (Appendix D, section I.C). For stainless steel and other metals both are asked for, to be on the safe side.
+- A criterion without its reading is **Not evaluated**. The −850 mV criterion needs an instant-off reading, a coupon reading or an on-potential with its IR drop. The 100 mV criterion needs the measured shift or, for a coupon, its decay.
+- When no criterion is met and a reading is missing, the evidence is **Incomplete**. It is never a pass.
 
 ### Compliance matrix transition expectations
 

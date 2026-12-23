@@ -1,7 +1,8 @@
 import {
   runBessHazardStudy,
   EXPOSURE_TYPES,
-  withCurrentVentArea,
+  SPREAD_SCREEN_MIN,
+  withCurrentScreening,
 } from '../../analysis/bessHazard.mjs';
 import { getStudies, getStudyAssessments, getEquipment, getSiteProjectMeta, captureStudyRunContext, hasNamedProjectContext } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
@@ -10,7 +11,7 @@ import { escapeHtml } from '../htmlUtils.mjs';
 import { describeStudyAnswer } from '../../analysis/studyAnswers.mjs';
 import '../../analysis/answers/equipment.mjs';
 import { countOf, nothingChecked } from '../../analysis/answerModel.mjs';
-import { SPREAD_SCREEN_MIN, separationStatus } from '../../analysis/answers/bessHazardAnswer.mjs';
+import { separationStatus } from '../../analysis/answers/bessHazardAnswer.mjs';
 import { renderAnswer } from '../components/answerStrip.mjs';
 import { barChartHtml, statusBadgeHtml } from '../components/resultViz.mjs';
 import { clearFieldMessages, showFieldMessages } from '../components/fieldMessage.js';
@@ -40,6 +41,7 @@ const screenBadge = status => statusBadgeHtml(status, SCREEN_WORDS[status]);
 
 /** The study names its inputs in its own words. Each message goes under the field it is about. */
 const FIELD_OF_ERROR = [
+  [/Where the failure stopped/, 'spread-stop'], [/time to the whole rack/, 'rack-spread-min'], [/time to the whole module/, 'module-spread-min'], [/time to the next cell/, 'cell-spread-min'],
   [/capacity/i, 'rated-kwh'], [/chemistry/i, 'chemistry'], [/cells per module/i, 'cells-per-module'], [/modules per rack/i, 'modules-per-rack'],
   [/ambient/i, 'ambient-c'], [/room volume/i, 'volume-m3'], [/P_stat/, 'pstat-kpa'], [/P_red/, 'pred-kpa'], [/K_G/, 'kg-barms'], [/vent area/i, 'provided-vent-m2'],
 ];
@@ -87,7 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
         attachProjectSourceBadge(element, binding.sourceLabel);
       }
     });
-    // Battery Sizing may say only "lithium-ion", and the types burn at very different speeds. Nobody chose one, so none is shown.
+    // Battery Sizing may say only "lithium-ion". Nobody chose one, so none is shown.
     if (projectInputModel.chemistryUnclear && !projectOverrides.has('chemistry')) {
       const element = document.getElementById('chemistry');
       element.value = '';
@@ -139,7 +141,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const site = mountSiteDataStrip({ before: document.getElementById('bess-project-inputs'), fields: siteFieldsFor('bessHazard.html') });
 
   // Restore previously saved state
-  const saved = withCurrentVentArea(getStudies().bessHazard);
+  const saved = withCurrentScreening(getStudies().bessHazard);
   if (saved && saved._inputs) {
     (saved.projectLink?.overrides || []).forEach(field => projectOverrides.add(field));
     restoreInputs(saved._inputs);
@@ -214,8 +216,12 @@ document.addEventListener('DOMContentLoaded', () => {
     return {
       ratedKwh:           parseFloat(document.getElementById('rated-kwh').value),
       chemistry:          document.getElementById('chemistry').value,
-      cellsPerModule:     parseInt(document.getElementById('cells-per-module').value, 10),
-      modulesPerRack:     parseInt(document.getElementById('modules-per-rack').value, 10),
+      cellsPerModule:     optionalNumber('cells-per-module'),
+      modulesPerRack:     optionalNumber('modules-per-rack'),
+      spreadStop:         document.getElementById('spread-stop').value,
+      cellSpreadMin:      optionalNumber('cell-spread-min'),
+      moduleSpreadMin:    optionalNumber('module-spread-min'),
+      rackSpreadMin:      optionalNumber('rack-spread-min'),
       ambientC:           parseFloat(document.getElementById('ambient-c').value),
       volumeM3:           parseFloat(document.getElementById('volume-m3').value),
       pstatKpa:           parseFloat(document.getElementById('pstat-kpa').value),
@@ -228,11 +234,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function restoreInputs(inputs) {
     if (!inputs) return;
-    const set = (id, val) => { const el = document.getElementById(id); if (el && val != null) el.value = val; };
+    // A field that was left blank is saved as null and opens blank, not at the page's starting value.
+    const set = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined) el.value = val ?? ''; };
     set('rated-kwh',          inputs.ratedKwh);
     set('chemistry',          inputs.chemistry);
     set('cells-per-module',   inputs.cellsPerModule);
     set('modules-per-rack',   inputs.modulesPerRack);
+    set('spread-stop',        inputs.spreadStop);
+    set('cell-spread-min',    inputs.cellSpreadMin);
+    set('module-spread-min',  inputs.moduleSpreadMin);
+    set('rack-spread-min',    inputs.rackSpreadMin);
     set('ambient-c',          inputs.ambientC);
     set('volume-m3',          inputs.volumeM3);
     set('pstat-kpa',          inputs.pstatKpa);
@@ -295,7 +306,7 @@ document.addEventListener('DOMContentLoaded', () => {
   /** What the next steps of the answer do on this page. */
   function goTo(action) {
     if (action === 'nearby') { addExposureRow(); drawNearby(); }
-    const field = { vent: '#pred-kpa', fitted: '#provided-vent-m2', nearby: '.exposure-row:last-child .exp-label' }[action];
+    const field = { vent: '#pred-kpa', spread: '#spread-stop', fitted: '#provided-vent-m2', nearby: '.exposure-row:last-child .exp-label' }[action];
     const element = field && document.querySelector(field);
     element?.scrollIntoView({ block: 'center' });
     element?.focus({ preventScroll: true });
@@ -305,10 +316,16 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!result.valid) return;
     lastResult = result;
     const el = document.getElementById('results');
-    const { summary, separationChecks, propagation, ventArea, providedVentAreaM2, chemistryName } = result;
+    const { summary, separationChecks, propagation, ventArea, providedVentAreaM2 } = result;
     const ventCalculated = Number.isFinite(ventArea.ventAreaM2);
     const ventStatus = !ventCalculated || !Number.isFinite(providedVentAreaM2) ? 'na' : providedVentAreaM2 < ventArea.ventAreaM2 ? 'fail' : 'pass';
     const spreadStatus = propagation.moduleToRack_min >= SPREAD_SCREEN_MIN ? 'pass' : 'fail';
+    const spreadBars = [
+      { label: 'To the next cell', value: propagation.cellToCell_min },
+      { label: 'Through the first module', value: propagation.cellToModule_min },
+      { label: 'From the first module through the rack', value: propagation.moduleToRack_min, limit: SPREAD_SCREEN_MIN, status: spreadStatus, badgeLabel: SCREEN_WORDS[spreadStatus] },
+    ].filter(row => Number.isFinite(row.value)).map(row => ({ ...row, valueLabel: `${row.value} min` }));
+    const rackTested = Number.isFinite(propagation.moduleToRack_min);
     const metres = value => (Number.isFinite(value) ? measureHtml(value, 'm', { digits: 2 }) : 'Not entered');
 
     const sepRows = separationChecks.map(check => `
@@ -335,12 +352,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
       <section class="field-group" aria-labelledby="bess-spread-title">
         <h2 id="bess-spread-title">How a cell failure spreads</h2>
-        ${barChartHtml([
-          { label: 'To the next cell', value: propagation.cellToCell_min },
-          { label: `Through a module of ${result.cellsPerModule} cells`, value: propagation.cellToModule_min },
-          { label: `Through a rack of ${result.modulesPerRack} modules`, value: propagation.moduleToRack_min, limit: SPREAD_SCREEN_MIN, status: spreadStatus, badgeLabel: SCREEN_WORDS[spreadStatus] },
-        ].map(row => ({ ...row, valueLabel: `${row.value} min` })), { unit: 'min', sort: 'none', ariaLabel: 'Estimated minutes until the failure has spread' })}
-        <p class="hint">The upright line marks the ${SPREAD_SCREEN_MIN} min screening time. This generic estimate for ${escapeHtml(chemistryName)} at <span data-units-text="degC">${result.ambientC} °C</span> is not a UL 9540A test result and can't predict how the listed system behaves.</p>
+        ${spreadBars.length ? barChartHtml(spreadBars, { unit: 'min', sort: 'none', ariaLabel: 'Tested minutes until the failure has spread' }) : ''}
+        ${propagation.stoppedIn ? `<p>In the test the failure stayed in the first ${propagation.stoppedIn}.</p>` : rackTested ? '' : '<p><strong>Incomplete.</strong> Enter the time through the rack, or where the failure stopped, from the UL 9540A report of the maker. There is no built-in time.</p>'}
+        <p class="hint">${rackTested ? `The upright line marks the ${SPREAD_SCREEN_MIN} min screening time. ` : ''}A test result holds only for the arrangement that was tested. Check that the cells, modules, racks and gaps of the project are the same.</p>
       </section>
 
       <section class="field-group" aria-labelledby="bess-vent-title">
@@ -381,8 +395,8 @@ document.addEventListener('DOMContentLoaded', () => {
       ['Section', 'Parameter', 'Value', 'Unit', 'Status'],
       ['System', 'Chemistry', chemistryName, '', ''],
       ['System', 'Rated capacity', ratedKwh, 'kWh', ''],
-      ['System', 'Cells per module', saved.cellsPerModule, '', ''],
-      ['System', 'Modules per rack', saved.modulesPerRack, '', ''],
+      ['System', 'Cells per module', saved.cellsPerModule ?? 'Not entered', '', ''],
+      ['System', 'Modules per rack', saved.modulesPerRack ?? 'Not entered', '', ''],
       ['System', 'Ambient temperature', saved.ambientC, '°C', ''],
       ['System', 'Room volume', saved.volumeM3, 'm³', ''],
       ['System', 'Screening status', summary.status.toUpperCase(), '', 'Engineering review required'],
@@ -395,9 +409,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     rows.push(
-      ['Propagation', 'Cell-to-cell', propagation.cellToCell_min, 'min', ''],
-      ['Propagation', 'Cell-to-module', propagation.cellToModule_min, 'min', ''],
-      ['Propagation', 'Module-to-rack', propagation.moduleToRack_min, 'min', (summary.meetsScreeningPropagationThreshold ?? propagation.moduleToRack_min >= 30) ? 'REVIEW' : 'SCREENING ALERT'],
+      ['Propagation', 'Failure stopped in the test', propagation.stoppedIn ? `In the first ${propagation.stoppedIn}` : 'Not entered', '', ''],
+      ['Propagation', 'Cell-to-cell, from the test report', propagation.cellToCell_min ?? 'Not entered', 'min', ''],
+      ['Propagation', 'Cell-to-module, from the test report', propagation.cellToModule_min ?? 'Not entered', 'min', ''],
+      ['Propagation', 'Module-to-rack, from the test report', propagation.moduleToRack_min ?? 'Not entered', 'min',
+        propagation.stoppedIn ? 'REVIEW' : propagation.moduleToRack_min == null ? 'INCOMPLETE' : propagation.moduleToRack_min >= SPREAD_SCREEN_MIN ? 'REVIEW' : 'SCREENING ALERT'],
       ['Vent', 'Screening vent area', ventArea.ventAreaM2 ?? 'Not calculated', 'm²', ''],
       ['Vent', 'Installed vent area', providedVentAreaM2 ?? 'Not entered', 'm²', ventArea.ventAreaM2 == null || providedVentAreaM2 == null ? 'NOT CALCULATED' : providedVentAreaM2 >= ventArea.ventAreaM2 ? 'REVIEW' : 'SCREENING ALERT'],
       ['Vent', 'K_G', ventArea.kG_barMs ?? 'Not entered', 'bar·m/s', ''],

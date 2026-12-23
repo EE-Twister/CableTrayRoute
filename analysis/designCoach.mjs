@@ -618,14 +618,14 @@ function coachGaps({ studies, studyAssessments, usableStudies, cables, component
  *   },
  *   deviceCatalog?: object[],
  *   studyAssessments?: object,
- *   loads?: object[], equipment?: object[], conduits?: object[], routeResults?: any,
+ *   loads?: object[], equipment?: object[], conduits?: object[], ductbanks?: object[], routeResults?: any,
  *   acceptedFindings?: object[], designBasis?: any,
  * }} projectData
  * @returns {{ recommendations: Recommendation[], summary: object, notChecked: { area: string, reason: string, href: string }[], basedOn: { key: string, label: string, href: string, state: 'current' | 'old' | 'none', text: string, reason: string }[] }}
  */
 export function runDesignCoach(projectData = {}) {
   const {
-    cables = [], trays = [], components = [], studies = {}, studyAssessments = {}, deviceCatalog = [], loads = [],
+    cables = [], trays = [], conduits = [], ductbanks = [], components = [], studies = {}, studyAssessments = {}, deviceCatalog = [], loads = [],
     acceptedFindings = [], designBasis = null,
   } = projectData;
   const usableStudies = { ...studies };
@@ -637,7 +637,7 @@ export function runDesignCoach(projectData = {}) {
   });
 
   const voltageDrops = cables.length
-    ? runVoltageDropStudy(cables, { loads, loadFlow: usableStudies.loadFlow ?? null, limits: voltageDropLimits(designBasis) }).results
+    ? runVoltageDropStudy(cables, { loads, loadFlow: usableStudies.loadFlow ?? null, limits: voltageDropLimits(designBasis), raceways: { trays, conduits, ductbanks } }).results
     : [];
   const evaluations = safeEvaluations(components, cables, usableStudies, deviceCatalog);
   const designRules = runProjectDesignRules(projectData, { acceptedFindings });

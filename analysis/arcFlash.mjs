@@ -915,6 +915,10 @@ function worstTransformerSide(fault, evaluate) {
  * timed on the part of the arcing current that passes through it, and the arc
  * lasts until the last device clears; see followArc().
  *
+ * The bolted fault current is the one at the voltage before the fault. Short Circuit adds 5 % (ANSI) or the voltage factor
+ * c of IEC 60909 to find the highest current a breaker may see. Here a higher current can make a device look faster and
+ * the energy lower, and the examples of IEEE 1584-2018 Annex D (15 kA and 45 kA) are studied without it.
+ *
  * Inputs and their defaults (each surfaced in the per-result
  * `notes`/`requiredInputs` when missing):
  *   - electrode configuration: VCB (box) / VOA (open air) when not provided
@@ -976,6 +980,8 @@ export async function runArcFlash(options = {}) {
   const tccSettings = ownNetwork ? options.tccSettings ?? null : undefined;
   const faultsSplitAt = splitCurrentAt => runShortCircuit({
     ...scOptions,
+    method: 'ANSI',
+    atPrefaultVoltage: true,
     ...(ownNetwork ? { oneLine, cables: options.cables || [], tccSettings } : {}),
     frequencyHz: studyFrequencyHz,
     deviceCatalog: devices,
@@ -1028,7 +1034,7 @@ export async function runArcFlash(options = {}) {
     // energy, as the standard requires (a lower arcing current can clear more
     // slowly and yield higher energy).
     const afParams = { EC: cfg, Voc_kV: V, Ibf_kA: Ibf, G_mm: gap, D_mm: dist };
-    const modelRange = withinModelRange(afParams);
+    const modelRange = withinModelRange({ ...afParams, width_mm: w });
     let energy = 0;        // worst-case incident energy, cal/cm²
     let boundary = 0;      // worst-case arc-flash boundary, mm
     let time = 0;          // clearing time of the governing case, s
@@ -1178,7 +1184,7 @@ export async function runArcFlash(options = {}) {
     }
     if (Ibf > 0 && !modelRange.ok) {
       addNote(`Inputs fall outside the IEEE 1584-2018 model validity range (${modelRange.reasons.join('; ')}); the incident energy is an extrapolation and may be inaccurate.`);
-      addRequired('Bring voltage, bolted fault current, gap, and working distance within the IEEE 1584-2018 range, or use an alternative method.');
+      addRequired('Bring voltage, bolted fault current, gap, enclosure width, and working distance within the IEEE 1584-2018 range, or use an alternative method.');
     }
     if (afError) {
       addNote('Incident energy could not be evaluated with the IEEE 1584-2018 model for this equipment; check the input parameters.');
@@ -1207,6 +1213,7 @@ export async function runArcFlash(options = {}) {
       calculationInputs: {
         model: 'IEEE 1584-2018',
         boltedFaultCurrentKA: Number(Math.max(Ibf, 0).toFixed(2)),
+        boltedFaultCurrentBasis: 'At the voltage before the fault, without the voltage factor of Short Circuit',
         arcingCurrentKA: Number(Ia.toFixed(2)),
         clearingTimeSeconds: Number(time.toFixed(3)),
         clearingTimeSource: governingClearing?.source || 'unavailable',

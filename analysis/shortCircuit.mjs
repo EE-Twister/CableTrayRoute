@@ -26,18 +26,21 @@ import {
   computeDoubleLineGroundCurrents,
   motorBreakingCurrent,
   cFactor as iecCFactor,
+  cableTemperature,
   generatorCorrectionKG,
   transformerCorrectionKT,
   xrFromImpedance,
   METHOD_C_FREQUENCY_RATIO
 } from './iec60909.mjs';
 import { ibrFaultContribution, IBR_DEFAULTS } from './ibrModeling.mjs';
-import { solveShortCircuitNetwork } from './shortCircuitNetwork.mjs';
+import { MAX_VOLTAGE_RATIO, solveShortCircuitNetwork } from './shortCircuitNetwork.mjs';
 import { createFaultCurrentSplit } from './faultCurrentSplit.mjs';
+import { drawFromTheSources } from './feedDirection.mjs';
 import { explicitSwitchState, isSwitchOpen } from './switchState.mjs';
 import { solveZeroSequenceNetwork } from './zeroSequenceNetwork.mjs';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
 import { resolveSystemFrequencyHz } from './systemFrequency.mjs';
+import { parseSequenceImpedances, parseTypedImpedance, zeroSequenceFromTyped } from '../utils/sourceImpedanceText.mjs';
 import { enteredXR, OLD_DEFAULT_BUS_XR } from '../utils/busXR.mjs';
 import { parseWindingConnection } from './windingConnection.mjs';
 import { splitAtWindings, windingResult } from './transformerFaultSides.mjs';
@@ -536,6 +539,52 @@ function createIecCorrectionContext(opts = {}) {
   };
 }
 
+/** The voltage before the fault on an ANSI run, over the normal one, where no other is entered. */
+export const DEFAULT_PREFAULT_FACTOR = 1.05;
+export const PREFAULT_FACTOR_RANGE = Object.freeze([0.8, 1.2]);
+
+/** @param {any} entered @returns {number} the factor entered in the study's settings, or the default where it is blank or out of range */
+export function prefaultFactor(entered) {
+  const factor = entered === '' || entered === null ? NaN : Number(entered);
+  return factor >= PREFAULT_FACTOR_RANGE[0] && factor <= PREFAULT_FACTOR_RANGE[1] ? factor : DEFAULT_PREFAULT_FACTOR;
+}
+
+/**
+ * The conductor temperature of a run. A cool cable gives the highest current, so the maximum takes 20 °C by any method, as
+ * IEC 60909 does. An ANSI minimum and arc flash (the current of a plant that is running) keep the 75 °C of NEC Table 9.
+ * @param {Record<string, any>} opts @returns {{ temperatureC: number | null, text: string }}
+ */
+function studyCableTemperature(opts) {
+  if (opts.atPrefaultVoltage || (opts.cMode === 'min' && String(opts.method || '').toUpperCase() !== 'IEC')) {
+    return { temperatureC: null, text: 'NEC Table 9 resistance at 75 °C.' };
+  }
+  return cableTemperature(opts);
+}
+
+/**
+ * The impedance that holds the voltage up where a motor starts or a load steps: the sources and what lies between, without
+ * the running motors, with the cables at the 75 °C of NEC Table 9 whatever temperature the fault current is taken at. A
+ * cool cable gives the highest fault, but it hides part of a voltage dip.
+ * @param {{ comps: any[], uniqueComps: any[], compMap: Map<string, any>, cables: any[], corrections: IecCorrections | null, inverters: boolean, opts: Record<string, any> }} study
+ * @returns {(comp: any) => { r: number, x: number, cableTemperatureC: number } | null}
+ */
+function supplyAtRunningTemperature({ comps, uniqueComps, compMap, cables, corrections, inverters, opts }) {
+  const resolver = createCableScheduleResolver(cables, {});
+  const network = opts.solver === 'radial' ? null : solveShortCircuitNetwork(
+    uniqueComps,
+    createNetworkAdapter(resolver, corrections, opts.operatingState || 'normal', null, { inverters }),
+    { baseMVA: opts.networkBaseMVA, all: opts.solver === 'network' }
+  );
+  const cache = new Map();
+  return comp => {
+    const node = network?.solutions.get(comp.id);
+    if (!comp.z1 && (node?.convertersOnly || (!node && network?.severalFeedsIds.has(comp.id)))) return null;
+    let z = comp.z1 ? toImpedance(comp.z1) : node?.z ?? computeImpedance(comp, comps, compMap, cache, new Set(), resolver, corrections);
+    (Array.isArray(comp.sources) ? comp.sources : []).forEach(source => { z = combineParallel(z, toImpedance(source.z1 || source.impedance || source)); });
+    return isFiniteNumber(z?.r) && isFiniteNumber(z?.x) && hasImpedance(z) ? { r: z.r, x: z.x, cableTemperatureC: 75 } : null;
+  };
+}
+
 /** Refer an impedance between transformer voltage sides in ohms. */
 function referImpedanceByVoltage(z, fromKV, toKV) {
   const from = Number(fromKV);
@@ -627,19 +676,30 @@ function getSourceImpedance(comp, corrections = null, negative = false) {
     if (!xdpp) return { r: 0, x: 0 };
     const x2 = negative ? parseNumeric(pickValue(comp, 'x2_pu')) : null;
     zMag *= x2 && x2 > 0 ? x2 : xdpp;
+    // Z_G = x"d x U_rG² / S_rG: X"d is on the machine's rated voltage, which can be off the system's (10.5 on 10 kV).
+    // A rated voltage from another class is one left behind when the generator's voltage was changed.
+    // https://raw.githubusercontent.com/e2nIEE/pandapower/master/pandapower/shortcircuit/ppc_conversion.py
+    const rated = corrections ? pickKV(comp, ['rated_kv', 'volts']) : null;
+    const ratedKV = rated && rated / kv <= MAX_VOLTAGE_RATIO && kv / rated <= MAX_VOLTAGE_RATIO ? rated : kv;
+    zMag *= (ratedKV / kv) ** 2;
     // Z_GK = K_G × Z_G (IEC 60909-0:2016 §6.6.1). K_G is defined for
     // synchronous machines; induction (asynchronous) generators have their own
     // treatment in the standard and are left uncorrected here.
     if (corrections && comp.subtype !== 'asynchronous') {
       const kG = generatorCorrectionKG({
         unKV: kv,
-        urgKV: pickKV(comp, ['rated_kv', 'volts']) || kv,
+        urgKV: ratedKV,
         xdppPu: xdpp,
         ratedPF: parseNumeric(pickValue(comp, 'pf') ?? pickValue(comp, 'full_load_pf')),
         cMax: iecCFactor(kv, 'max', corrections.lvTolerancePct)
       });
       if (kG !== null) zMag *= kG;
     }
+  }
+  // Z_Q = c x Un / (sqrt(3) x I"kQ), so that a fault at the grid's own bus gives back the declared fault level.
+  // https://mycableengineering.com/iec-60909-fault-calculations/
+  if (corrections && [comp?.type, comp?.subtype].includes('utility_source')) {
+    zMag *= iecCFactor(kv, corrections.cMode === 'min' ? 'min' : 'max', corrections.lvTolerancePct);
   }
   const xr = parseNumeric(pickValue(comp, 'xr_ratio'));
   if (xr && Math.abs(xr) > 0.01) {
@@ -1052,6 +1112,13 @@ function threeWindingStar(xfmr, corrections = null) {
 }
 
 /**
+ * A source that can feed a fault. A UPS with neither a rating nor an impedance entered can't: it passes on what feeds it,
+ * and counting it as a second source would leave the whole network without a result.
+ */
+const feedsFaults = comp => isSourceComponent(comp)
+  && !(getUpsStudyMetadata(comp) && !getConverterMetadata(comp) && !hasImpedance(getSourceImpedance(comp)));
+
+/**
  * Network solver adapter: the same impedance rules the radial walk uses, offered one piece at a time.
  *
  * @param {CableResolver|null} cableResolver
@@ -1072,7 +1139,7 @@ function createNetworkAdapter(cableResolver, corrections, operatingState, motorM
     isConverter: comp => !negative && Boolean(converter(comp)),
     sourceAngleDeg: comp => parseNumeric(pickValue(comp, 'angle_deg') ?? pickValue(comp, 'emf_angle_deg')) || 0,
     isOpen: comp => OPENABLE_TYPES.has(`${comp?.type || ''}`.toLowerCase()) && isSwitchOpen(comp, operatingState),
-    isSource: comp => isSourceComponent(comp) && !converter(comp),
+    isSource: comp => feedsFaults(comp) && !converter(comp),
     isTransformer: comp => comp?.type === 'transformer',
     isLeaf: comp => fallbackTypes.has(comp?.type),
     isUpstreamCandidate: comp => upstreamCandidateTypes.has(comp?.type),
@@ -1176,14 +1243,24 @@ function createZeroSequenceAdapter(base, cableResolver, corrections, cableRatio)
       const raw = pickValue(comp, 'grounding') ?? pickValue(comp, 'grounding_type') ?? pickValue(comp, 'neutral_grounding');
       const grounding = classifyGrounding(raw);
       if (grounding === 'ungrounded') return /** @type {const} */ ({ kind: 'ungrounded' });
+      const box = pickValue(comp, 'sequence_impedances');
+      const typed = type === 'utility_source' ? parseSequenceImpedances(box) : null;
+      if (typed && typed !== 'unreadable') {
+        // Z0 of the grid as a multiple of its Z1, as IEC 60909 data gives it (X0/X, R0/X0).
+        return /** @type {const} */ ({ kind: 'grounded', z: zeroSequenceFromTyped(getSourceImpedance(comp, corrections), typed), entered: true });
+      }
       if (grounding === 'other') return /** @type {const} */ ({ kind: 'unknown', reason: `The ${type.replace('_', ' ')} neutral grounding "${raw}" has no ohm value to use.` });
       if (grounding === 'missing' && type === 'generator') return /** @type {const} */ ({ kind: 'unknown', reason: 'The generator neutral grounding is not specified.' });
       const entered = pickValue(comp, 'z0');
-      if (entered && typeof entered === 'object') return /** @type {const} */ ({ kind: 'grounded', z: toImpedance(entered) });
+      if (entered && typeof entered === 'object') return /** @type {const} */ ({ kind: 'grounded', z: toImpedance(entered), entered: true });
+      const tag = componentIdentity(comp) || comp.id;
       return /** @type {const} */ ({
         kind: 'grounded',
         z: getSourceImpedance(comp, corrections),
-        assumption: grounding === 'missing'
+        assumedFor: comp.id,
+        assumption: typed === 'unreadable'
+          ? `The Sequence Impedances box of ${tag} could not be read, so its zero-sequence impedance is taken equal to positive-sequence. Type Z1 and Z0 like this: Z1=0.1+j1, Z0=0.3+j3.`
+          : grounding === 'missing'
           ? 'The utility neutral is assumed solidly grounded and its zero-sequence impedance is taken equal to positive-sequence.'
           : 'Source zero-sequence impedance is taken equal to positive-sequence.'
       });
@@ -1371,6 +1448,14 @@ function buildImpedancePath(comp, comps, compMap, cableResolver, corrections = n
       if (!rating.xdppPu) requiredInputs.push(missingReactanceMessage(tag));
       rating.notes.forEach(note => assumptions.push(`${tag}: ${note}`));
     }
+    const typed = parseTypedImpedance(pickValue(current, 'source_impedance'));
+    if (typed) {
+      const used = getSourceImpedance(current);
+      const [z, size] = [used, typed].map(item => Math.hypot(item.r, item.x));
+      if (z > 0 && (typed.unit === 'pu' || Math.abs(size / z - 1) > 0.05)) {
+        assumptions.push(`${componentIdentity(current)}: the Source Impedance box holds ${pickValue(current, 'source_impedance')}, which the study does not use. It uses the short-circuit capacity and the X/R ratio, which give ${Number(used.r.toPrecision(3))} + j${Number(used.x.toPrecision(3))} ohm. Type the impedance again in ohms to fill those in.`);
+      }
+    }
     if (hasImpedance(impedance)) {
       segments.unshift(referred({
         type: 'source',
@@ -1505,6 +1590,9 @@ function computePrefaultKV(comp, comps, compMap, cache, visited = new Set(), not
  *   - sequence impedances `z1`,`z2`,`z0`
  *   - `xr_ratio` for momentary asymmetrical current, in place of the solved X/R
  *   - `method` ('ANSI' or 'IEC')
+ * With `opts.atPrefaultVoltage` every current is E/Z at the voltage before the fault: no 1.05 and no IEC voltage factor
+ * c, whatever method the component names. A `v_factor` entered on a component still counts. Arc flash uses this.
+ * `opts.prefaultFactor` is the voltage before the fault on an ANSI run, over the normal one; 1.05 where it is blank.
  */
 export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
   let comps, opts, cables;
@@ -1538,6 +1626,20 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
   return results;
 }
 
+/**
+ * What stands behind a line-to-ground current that rests on an assumed zero-sequence impedance.
+ * @param {any[]} sources sources with Z0 taken equal to Z1 that feed the fault
+ * @param {string | undefined} reason why the zero-sequence network could not be solved
+ */
+function lineToGroundNote(sources, reason) {
+  const doubt = 'The real line-to-ground current can be lower or higher.';
+  if (reason) return `Zero-sequence impedance is taken equal to positive-sequence for the whole network. ${doubt} ${reason}`;
+  if (!sources.length) return '';
+  const names = sources.map(source => `${componentIdentity(source) || source.id}${parseSequenceImpedances(pickValue(source, 'sequence_impedances')) === 'unreadable' ? ' (its Sequence Impedances box could not be read)' : ''}`);
+  const utility = sources.some(source => [source.type, source.subtype].includes('utility_source'));
+  return `No zero-sequence impedance is given for ${names.join(' and ')}, so it is taken equal to positive-sequence. ${doubt}${utility ? ' Ask the utility for Z1 and Z0 and type them in Sequence Impedances on the source.' : ''}`;
+}
+
 const TWO_WINDING_SUBTYPES = new Set(['', 'two_winding', 'auto_transformer']);
 
 /**
@@ -1562,7 +1664,7 @@ function reportableWindingKVs(xfmr) {
 function reportTransformerSides(results, comps, cables, opts) {
   const { components, terminals } = splitAtWindings(comps, {
     windingKVs: reportableWindingKVs,
-    isSource: isSourceComponent,
+    isSource: feedsFaults,
     tagOf: componentIdentity
   });
   if (!terminals.size) return;
@@ -1588,26 +1690,36 @@ function reportTransformerSides(results, comps, cables, opts) {
 }
 
 /**
- * @param {any[]} comps
+ * @param {any[]} drawn
  * @param {any[]} cables
  * @param {any} opts
  * @param {Set<string> | null} [only] ids to report; every component when null
  */
-function solveFaults(comps, cables, opts, only = null) {
+function solveFaults(drawn, cables, opts, only = null) {
+  // The one-path walk reads a wire as running from the supply to the load, whichever end it was drawn from.
+  const comps = drawFromTheSources(drawn, {
+    isSource: comp => feedsFaults(comp) || Boolean(getConverterMetadata(comp)),
+    isOpen: comp => OPENABLE_TYPES.has(`${comp?.type || ''}`.toLowerCase()) && isSwitchOpen(comp, opts.operatingState || 'normal')
+  });
   const isBusStudyNode = comp => comp?.subtype === 'Bus' || comp?.type === 'bus';
   const busNodes = comps.filter(isBusStudyNode);
   const hasBusNodes = busNodes.length > 0;
-  const compMap = new Map();
-  comps.forEach(comp => {
-    if (!comp?.id) return;
-    const existing = compMap.get(comp.id);
-    if (!existing || (isBusStudyNode(comp) && !isBusStudyNode(existing))) {
-      compMap.set(comp.id, comp);
-    }
-  });
+  const byId = list => {
+    const map = new Map();
+    list.forEach(comp => {
+      if (!comp?.id) return;
+      const existing = map.get(comp.id);
+      if (!existing || (isBusStudyNode(comp) && !isBusStudyNode(existing))) map.set(comp.id, comp);
+    });
+    return map;
+  };
+  const compMap = byId(comps);
+  const drawnMap = comps === drawn ? compMap : byId(drawn);
   const impedanceCache = new Map();
   const iecCorrections = createIecCorrectionContext(opts);
-  const cableResolver = createCableScheduleResolver(cables);
+  const cableBasis = studyCableTemperature(opts);
+  const cableResolver = createCableScheduleResolver(cables, { temperatureC: cableBasis.temperatureC });
+  const cableNote = { cableResistance: cableBasis.text, cableTemperatureC: cableBasis.temperatureC ?? 75 };
   const voltageCache = new Map();
   const voltageNotes = new Map();
   const systemFrequencyHz = resolveSystemFrequencyHz(comps, opts);
@@ -1636,6 +1748,8 @@ function solveFaults(comps, cables, opts, only = null) {
       createNetworkAdapter(cableResolver, iecCorrections, opts.operatingState || 'normal', motorModel, { inverters }),
       { baseMVA: opts.networkBaseMVA, all: opts.solver === 'network' }
     );
+  // Arc flash never asks for it, and it runs this study several times over.
+  const supplyOf = opts.atPrefaultVoltage ? null : supplyAtRunningTemperature({ comps, uniqueComps, compMap, cables, corrections: iecCorrections, inverters, opts });
   // Arc flash asks how the current divides among the devices that would clear it (`splitCurrentAt`).
   const currentSplit = typeof opts.splitCurrentAt === 'function' && network && (network.solutions.size || network.notes.size)
     ? createFaultCurrentSplit(
@@ -1890,7 +2004,7 @@ function solveFaults(comps, cables, opts, only = null) {
       prefaultKV = feedKV;
     }
     const xrInput = enteredXR(comp);
-    const methodCandidate = comp.method ?? opts.method ?? (prefaultKV > 1 ? 'IEC' : 'ANSI');
+    const methodCandidate = opts.atPrefaultVoltage ? 'ANSI' : comp.method ?? opts.method ?? (prefaultKV > 1 ? 'IEC' : 'ANSI');
     const method = typeof methodCandidate === 'string'
       ? methodCandidate.toUpperCase()
       : (prefaultKV > 1 ? 'IEC' : 'ANSI');
@@ -1916,6 +2030,10 @@ function solveFaults(comps, cables, opts, only = null) {
     if (cableMissingTargets.has(comp.id) || cablesMissingImpedance.has(comp.id)) {
       missingInputs.push('Connected cable or busway impedance data is incomplete.');
     }
+    // One path cannot stand for a loop or for several infeeds: the current it gives leaves the others out.
+    const unsolvedNote = network?.notes.get(comp.id);
+    const pathsLeftOut = Boolean(unsolvedNote && network?.severalFeedsIds.has(comp.id) && !comp.z1);
+    if (pathsLeftOut && !missingInputs.length) missingInputs.push(`${unsolvedNote} Until then the network can't be solved, and more than one path or source feeds this point.`);
     let incomplete = missingInputs.length > 0;
     if (method === 'IEC') {
       // Near-to-generator decay (IEC 60909-0 §8): when the terminal infeed is a
@@ -1949,7 +2067,7 @@ function solveFaults(comps, cables, opts, only = null) {
         calculationStatus: 'incomplete',
         requiredInputs: missingInputs,
         warnings: [],
-        provenance: { standard: 'IEC 60909-0:2016', method: 'equivalent-voltage-source' },
+        provenance: { ...cableNote, standard: 'IEC 60909-0:2016', method: 'equivalent-voltage-source' },
         modelLimits: {
           thermalEquivalent: 'Screening-only simplified m+n approximation; verify against the adopted study method before issue.',
           nearGeneratorThermal: 'Near-generator thermal decay is not a validated time-domain integration.'
@@ -1986,7 +2104,8 @@ function solveFaults(comps, cables, opts, only = null) {
         meshed: Boolean(network?.notes.has(comp.id)),
         generatorContributionKA: iRatedKA === null || ikTotalKA === null ? null : ikTotalKA * sourceFraction,
         generatorRatedCurrentKA: iRatedKA,
-        minTimeDelayS: opts.minTimeDelayS ?? 0.05
+        minTimeDelayS: opts.minTimeDelayS ?? 0.05,
+        provenance: cableNote
       });
       entry = {
         method: 'IEC',
@@ -2033,8 +2152,8 @@ function solveFaults(comps, cables, opts, only = null) {
         }
       }
     } else {
-      // ANSI/IEEE C37 calculation (unchanged)
-      const vFactor = comp.v_factor || 1.05;
+      // ANSI/IEEE C37 calculation
+      const vFactor = comp.v_factor || (opts.atPrefaultVoltage ? 1 : prefaultFactor(opts.prefaultFactor));
       const V = (prefaultKV * vFactor) / Math.sqrt(3); // phase voltage in kV
 
       const I3 = incomplete ? null : (V / mag(z1)) * emfFactor + injectionKA;
@@ -2082,7 +2201,7 @@ function solveFaults(comps, cables, opts, only = null) {
         calculationStatus: incomplete ? 'incomplete' : 'screening-only',
         requiredInputs: incomplete ? missingInputs : [],
         warnings: [],
-        provenance: { standard: 'ANSI/IEEE C37', method: 'symmetrical-components' },
+        provenance: { standard: 'ANSI/IEEE C37', method: 'symmetrical-components', prefaultFactor: vFactor, ...cableNote },
         modelLimits: { doubleLineGround: 'B/C faulted-phase RMS currents and earth residual are computed from complex symmetrical components; compatibility current is max(B,C).' },
         threePhaseKA: isFiniteNumber(I3) ? Number(I3.toFixed(2)) : null,
         asymKA: isFiniteNumber(asym) ? Number(asym.toFixed(2)) : null,
@@ -2123,6 +2242,7 @@ function solveFaults(comps, cables, opts, only = null) {
       faultBusVoltageKV: isFiniteNumber(Number(nominalFaultKV)) ? Number(nominalFaultKV) : null,
       segments: networkNode?.meshed ? [] : path.segments
     };
+    if (supplyOf && !incomplete) entry.impedanceProvenance.supply = supplyOf(comp);
     if (xrInput.oldDefault) {
       entry.impedanceProvenance.xrNote = `The X/R ${OLD_DEFAULT_BUS_XR} stored on this bus is the value older versions gave every new bus, so the X/R solved from the drawing was used. Type an X/R on the bus to replace it.`;
     }
@@ -2137,6 +2257,11 @@ function solveFaults(comps, cables, opts, only = null) {
       // Not a warning: this is the long-standing default, and it applies to every drawing whose
       // transformer data is incomplete. It is recorded where the calculation is explained.
       entry.impedanceProvenance.zeroSequence = { solver: 'positive-sequence-assumed', reason: zeroNetwork.notes.get(comp.id) };
+    }
+    if (!comp.z0 && !sourceList.length && entry.lineToGroundKA > 0) {
+      const assumed = zeroNode?.assumedSources ?? zeroNetwork?.sameAsPositive.get(comp.id) ?? [];
+      const note = lineToGroundNote(assumed.map(id => compMap.get(id)), zeroNetwork?.notes.get(comp.id));
+      if (note) entry.lineToGroundNote = note;
     }
     if (networkNode) {
       entry.impedanceProvenance.solver = 'network';
@@ -2177,8 +2302,8 @@ function solveFaults(comps, cables, opts, only = null) {
           ...(isFiniteNumber(radialZ?.r) && isFiniteNumber(radialZ?.x) && !networkNode.meshed ? { sourcePath: { r: radialZ.r, x: radialZ.x } } : {})
         };
       }
-    } else if (network?.notes.has(comp.id)) {
-      entry.warnings = [...new Set([...(entry.warnings || []), `Solved radially: ${network.notes.get(comp.id)}`])];
+    } else if (network?.notes.has(comp.id) && !pathsLeftOut) {
+      entry.warnings = [...new Set([...(entry.warnings || []), `Solved radially${motorsPresent ? ', without the running motors' : ''}: ${network.notes.get(comp.id)}`])];
       // Said in the calculation, not as a further warning (a warning would replace the duty verdict).
       if (motorsPresent) entry.impedanceProvenance.motorContribution = { included: false, reason: network.notes.get(comp.id) };
     }
@@ -2216,9 +2341,10 @@ function solveFaults(comps, cables, opts, only = null) {
       protectiveDeviceMap,
       networkNode ? throughDeviceKA(entry.threePhaseKA, networkNode, comp) : null
     );
-    const ct = resolveCtForComponent(comp, comps, compMap);
+    // A CT or VT names what it measures by the wire drawn from it, so these read the drawing as it is.
+    const ct = resolveCtForComponent(drawnMap.get(comp.id) || comp, drawn, drawnMap);
     if (ct) entry.ct = ct;
-    const ptVt = resolvePtVtForComponent(comp, comps, compMap);
+    const ptVt = resolvePtVtForComponent(drawnMap.get(comp.id) || comp, drawn, drawnMap);
     if (ptVt) entry.pt_vt = ptVt;
     if (ct || ptVt) {
       entry.instrument_transformers = {

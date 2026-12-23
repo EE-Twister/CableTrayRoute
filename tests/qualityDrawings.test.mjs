@@ -126,12 +126,15 @@ describe('insulation coordination', () => {
   const usual = { um: 145, altitude: 0, approach: 'deterministic', li: true, liSurge: 550, liArrester: 416, si: false, siSurge: 850, siArrester: '' };
   const check = given => checkSketch(insulation, given, ['li', 'si']);
   it('puts the arrester, the surge, the need and the chosen level on one ladder', () => {
-    // 550 x 1.15 = 632.5 kV, so 650 kV: 650 / 416 = 1.5625, 56% above the arrester.
-    const words = check(usual);
-    ['Arrester 416 kV', 'Surge 550 kV', 'Needed 633 kV', 'Level 650 kV', '56%'].forEach(text => assert.ok(words.includes(text), `${text} in ${words}`));
+    // 550 x 1.15 = 632.5 kV, so 650 kV. At 10 m with 1000 kV/us the equipment sees 416 + 2 x 1000 x 10 / 300 = 482.7 kV: 650 / 482.7 = 1.347, 35% above it.
+    const words = check({ ...usual, liDistance: 10, liSteepness: 1000 });
+    ['Arrester 416 kV', 'Surge 550 kV', 'Needed 633 kV', 'Level 650 kV', 'At equipment 483 kV', '35%'].forEach(text => assert.ok(words.includes(text), `${text} in ${words}`));
   });
   it('says what is missing and when no level is high enough', () => {
     assert.match(check({ approach: 'deterministic', li: true }), /Arrester \? kV/);
+    const near = check(usual);
+    assert.match(near, /At equipment \? kV/);
+    assert.doesNotMatch(near, /\d%/, 'no margin without the distance');
     assert.match(check({ ...usual, liSurge: 700 }), /No standard level is this high/);
     assert.match(check({ ...usual, li: false }), /Switch on a lightning or switching check/);
     assert.match(check({ ...usual, si: true }), /No standard level at this voltage/);

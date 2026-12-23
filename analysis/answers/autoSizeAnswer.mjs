@@ -15,14 +15,14 @@ export const conductorWords = (sets, size, material) => `${sets > 1 ? `${countOf
 /**
  * A feeder that needs more than one conductor per phase, in the shape of a normal result.
  * @param {any} result sizeFeeder()'s answer when no single conductor is enough
- * @param {{ loadAmps: number, continuous: boolean, material: string, ocpdRating: number | null, installationType?: string, ambientTempC?: number }} asked
+ * @param {{ loadAmps: number, continuous: boolean, continuousAmps?: number, requiredAmps?: number, material: string, ocpdRating: number | null, installationType?: string, ambientTempC?: number }} asked
  */
 export function parallelFeederResult(result, asked) {
   const found = result?.parallelSuggestion;
   if (!found) return null;
   return {
     ...asked, sets: found.count, conductorSize: found.size, installedAmpacity: found.installedAmpacity, conductorAmpacity: found.installedAmpacity,
-    requiredAmps: Math.round(asked.loadAmps * (asked.continuous ? 1.25 : 1) * 100) / 100, rule: found.note,
+    requiredAmps: asked.requiredAmps ?? Math.round(asked.loadAmps * (asked.continuous ? 1.25 : 1) * 100) / 100, rule: found.note,
   };
 }
 
@@ -35,6 +35,7 @@ export function describeFeederSize(result) {
   const installed = Number(result.installedAmpacity);
   const table = Number(result.conductorAmpacity);
   const share = Math.max(load / installed, needed / table) * 100;
+  const partly = result.continuous && Number(result.continuousAmps) < load - 1e-9;
   const governs = needed / table >= load / installed ? 'continuous' : 'installed';
   return {
     headline: result.ocpdRating
@@ -43,11 +44,11 @@ export function describeFeederSize(result) {
     ...(result.ocpdRating ? { label: 'Sized' } : { status: /** @type {const} */ ('fail') }),
     measures: [
       { label: 'Load', value: load, unit: 'A', digits: 1, max: installed, limitName: 'conductor carries here', warnAt: 1 },
-      ...(result.continuous ? [{ label: 'Load with 125% for running 3 hours or more', value: needed, unit: 'A', digits: 1, max: table, limitName: 'conductor before heat and grouping', warnAt: 1 }] : []),
+      ...(result.continuous ? [{ label: partly ? 'Load with 125% for the part that runs 3 hours or more' : 'Load with 125% for running 3 hours or more', value: needed, unit: 'A', digits: 1, max: table, limitName: 'conductor before heat and grouping', warnAt: 1 }] : []),
     ],
     meaning: [
       `${withUnit(share, '%', 0)} of the conductor is used.`,
-      governs === 'continuous' && result.continuous ? 'The 125% for a continuous load decides.' : Number(result.deratingFactor) < 1 ? 'The heat around it and the conductors beside it decide.' : '',
+      governs === 'continuous' && result.continuous ? partly ? 'The 125% for the continuous part of the load decides.' : 'The 125% for a continuous load decides.' : Number(result.deratingFactor) < 1 ? 'The heat around it and the conductors beside it decide.' : '',
       sets > 1 ? 'One conductor per phase isn’t enough, so each phase is split over equal sets of the same length.' : '',
     ].filter(Boolean).join(' '),
     next: [VOLTAGE_DROP],
@@ -80,11 +81,20 @@ export function describeMotorSize(result) {
 export function describeTransformerSize(result) {
   if (!result || result.error || !result.xfmrKva) return null;
   const wires = result.secondaryConductorSize ? conductorWords(result.secondaryConductorSets || 1, result.secondaryConductorSize, 'copper') : '';
+  const transformer = aOrAn(withUnit(Number(result.xfmrKva), 'kVA'));
+  const secondary = aOrAn(withUnit(numberOrNull(result.secondaryOcpdRating), 'A'));
+  const medium = result.protectionTable === '450.3(A)';
+  const devicesKnown = Boolean(result.primaryOcpdFactor);
+  const noWires = !devicesKnown ? 'Its breakers aren’t sized: NEC Table 450.3(A) stops at an impedance of 10%.'
+    : result.mediumVoltageSecondary ? 'The secondary needs medium-voltage cable, which isn’t sized here.'
+      : 'The secondary current is above the largest standard breaker, so its conductors aren’t sized here.';
   return {
-    headline: `Use ${aOrAn(withUnit(Number(result.xfmrKva), 'kVA'))} transformer with ${aOrAn(withUnit(numberOrNull(result.primaryOcpdRating), 'A'))} primary and ${aOrAn(withUnit(numberOrNull(result.secondaryOcpdRating), 'A'))} secondary breaker.`,
+    headline: !devicesKnown ? `Use ${transformer} transformer.`
+      : medium ? `Use ${transformer} transformer with a primary breaker of at most ${withUnit(numberOrNull(result.primaryOcpdRating), 'A')} and ${secondary} secondary breaker.`
+        : `Use ${transformer} transformer with ${aOrAn(withUnit(numberOrNull(result.primaryOcpdRating), 'A'))} primary and ${secondary} secondary breaker.`,
     label: 'Sized',
     measures: [{ label: 'Load', value: Number(result.loadKva), unit: 'kVA', max: Number(result.xfmrKva), limitName: 'transformer', warnAt: 1 }],
-    meaning: `${withUnit((Number(result.loadKva) / Number(result.xfmrKva)) * 100, '%', 0)} of the transformer is used. ${wires ? `The secondary needs ${wires} conductors.` : 'The secondary current is above the largest standard breaker, so its conductors aren’t sized here.'}`,
+    meaning: `${withUnit((Number(result.loadKva) / Number(result.xfmrKva)) * 100, '%', 0)} of the transformer is used. ${wires ? `The secondary needs ${wires} conductors.` : noWires}${medium && devicesKnown ? ` The primary is above 1000 V, so NEC Table 450.3(A) counts: a breaker up to ${result.primaryOcpdFactor}, or a fuse up to ${withUnit(numberOrNull(result.primaryFuseRating), 'A')} (${result.primaryFuseFactor}), in any location.${result.impedanceAssumed ? ' Enter the impedance: at 6% or less the breaker may be up to 600%.' : ''}` : ''}`,
     next: [{ label: 'Check the fault current at the secondary', href: 'shortCircuit.html' }],
     notes: ['The secondary conductors have a length limit (NEC 240.21(C)). It depends on where they run.', NOT_IN_IT],
   };

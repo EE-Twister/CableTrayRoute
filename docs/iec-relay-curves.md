@@ -141,6 +141,12 @@ The SEL settings export writes `51P1C=U1`…`U5` for the U-curves. It writes no 
 
 ---
 
+## GE Multilin 750
+
+The library record of the **GE Multilin 750 Relay** also has short-time and instantaneous elements, so it holds points instead of a formula. The points of its two profiles, IEC Very Inverse and IEC Extremely Inverse, are computed with the formula above (`computeIecCurvePoints()`), and its long-time delay is the TMS. The constants are those of IEC curves B and C in the [GE 750 manual, tables 5-7 and 5-8](https://www.manualslib.com/manual/1326988/Ge-750.html?page=131).
+
+---
+
 ## Implementation Details
 
 | Component | File | Description |

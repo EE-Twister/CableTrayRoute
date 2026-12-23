@@ -5,8 +5,10 @@ The Load Flow study uses the active one-line diagram to build buses, branches, l
 The standalone study page uses a default budget of 60 iterations and records
 the effective budget with the saved study options. Explicit positive iteration
 requests are normalized to whole iterations and remain caller-controlled.
-The convergence tolerance is unchanged; a result that fails to converge is
-not saved as a usable study or made exportable. The raw solver and One-Line
+Newton-Raphson works towards a largest mismatch of 0.0001 kW on any bus, so that
+a network of loads of a few watts is solved too, and accepts up to 1e-6 per unit
+of the base MVA where round-off allows no better. A result that fails to converge
+is not saved as a usable study or made exportable. The raw solver and One-Line
 study controls retain their separate explicit settings.
 
 Design Synthesis drawings retain electrical bus roles and one branch per cable,
@@ -26,9 +28,43 @@ A cable set on a wire, with no cable symbol, counts the same way: between two bu
 
 A cable with no size, material or length, or with a size Table 9 does not list (a mm² size, or #18), is counted as having no impedance, and the result names it. Short circuit withholds its result past such a cable. If the linked Cable Record is missing, load flow uses what is entered on the drawing and says so.
 
+## Transformers rated away from the bus voltage
+
+A 13.8/0.48 kV transformer on a 13.2 kV bus gives 459 V at no load, not 480 V. Load flow puts the rated ratio over the ratio of the bus voltages in the branch tap, (13.8/13.2) / (0.48/0.48) here, and multiplies it by an entered tap. Its %Z stays on its own rated voltage. This covers two-winding units, autotransformers and each winding pair of a three-winding unit, whichever way round they are drawn, and the result names the unit with both ratios. The short-circuit network solver uses the same ratio.
+
+A winding rated more than 20% from its bus is taken as a wrong entry. The study then uses the ratio of the bus voltages and says so.
+
+Two studies built on the same network have no taps. Voltage Stability takes such a unit at the ratio of the bus voltages and names it on import. Network harmonics needs one voltage level, and does not run through a unit with a ratio in it.
+
+## The utility
+
+A utility drawn with a fault level (Thevenin MVA) holds 1.0 pu behind the impedance of that level: Un² / S at its X/R, or at 10 where none is entered. Its bus then reads what the load leaves of that, for example 0.9988 pu for 100 kW and 50 kvar on 50 MVA at 480 V. The solver works that voltage out again until it stands still, and the results say how the source was taken. Losses in the utility's network are not in the plant's. Two utilities on one bus are taken in parallel. If the load is more than the level can deliver, there is no result, and the message names the utility.
+
+A utility with no fault level holds its bus at 1.0 pu, and so does a bus set as the slack by hand. Contingency, probabilistic, quasi-dynamic and the tap review solve the same source. Voltage Stability holds its supply bus at 1.0 pu, so its voltage today can read a little higher.
+
+## Generators
+
+A drawn generator gives the network its **Operating Power (kW)** and **Operating Reactive Power (kvar)** from One-Line Properties. Its kW and kVA are its rating and say nothing about what it is running at. With no operating kW it is taken as not running, and the result names it; 0 is an answer for a standby unit. A generator that is the only source of its part of the network holds the voltage there and supplies whatever the loads take. Inverters and batteries still count at their rated kW.
+
+## Phases A, B and C
+
+With **Balanced three-phase** cleared, each phase is solved on its own. A current in one phase does not pull the others down as it does in a real line. On the unbalanced IEEE four-node test feeder the lowest phase read 3.8% high (1,903 V where 1,833 V is published).
+
+## Capacitors and reactors
+
+A capacitor or reactor symbol is a shunt on the bus it is wired to, or at the end of its cable. Its susceptance is its rated kvar over its rated voltage squared, so its kvar follow the square of the solved voltage. All steps are taken as switched in, and a detuned bank at its rated kvar. A bank behind an open switch is out. The kvar it gives are listed as `shuntKvar` on the bus and totalled in the summary, apart from the load.
+
+- A bank rated 600 V on a 480 V bus gives 64% of its kvar, and the result says so. A bank whose rating cannot be right for its bus (under 83% or over 250% of the bus voltage) is taken at the bus voltage, with a warning.
+- A symbol wired on two sides is a series device. Its kvar are not counted, and the result names it.
+- A capacitor symbol with kvar in its load record counts as that load, once.
+
+Contingency, probabilistic, quasi-dynamic and the tap review solve the same shunts, and load scaling does not scale them. The frequency scan reads the banks from the drawing itself. Voltage Stability has no shunts and names the buses it leaves out. Short circuit does not count capacitors.
+
 ## Load power
 
 A load drawn on the One-Line takes its Load List kW as the power it delivers. The network carries the electrical input, which is that kW divided by the efficiency. In the Project Workflow Core sample 145.4 kW of drawn motors draw 155.8 kW. A load that is in the Load List but not on the One-Line is not in the result. A load whose symbol holds no kW is counted as left out too, because the study reads the symbol.
+
+The **Motor** symbol counts like **Motor Load**: its rated hp × 0.746 divided by its efficiency. Auto-Build gives each symbol the full-load input and power factor of its Load List row. A load with no kW, kVA or hp counts as 0 kW, and the result names it. A kW entered on a panel, MCC or switchboard is not a load; the result says that it is not counted.
 
 ## Loads behind a cable, and devices in series
 
@@ -61,15 +97,15 @@ Each separate network has one source as its reference. Where two utilities feed 
 
 Before solving, explicitly finite zero-ohm cable connections are contracted only when their buses form same-voltage-base forests. A tie group may contain one slack bus, but multiple slack buses or merged PV/IBR controls are unsupported. Original buses and cable identities remain in results; each ideal-cable current is recovered from KCL over its unique tree cut. Cyclic ties, conflicting bases, or unsupported merged controls are reported as non-converged. Tiny but finite cable impedances remain physical.
 
-After supported cable-tie contraction, the study automatically uses a backward/forward-sweep solver when a balanced network has at least 250 buses, or at least 25 points where loads behind cables have nodes of their own, and is a supported radial tree: one slack bus, PQ buses, non-zero series impedances, and no taps, shunts, PV buses, or active IBR Volt-VAR controls. This path scales linearly with the radial branches and is intended for large utility-fed distribution systems.
+After supported cable-tie contraction, the study automatically uses a backward/forward-sweep solver when a balanced network has at least 250 buses, or at least 25 points where loads behind cables have nodes of their own, and is a supported radial tree: one slack bus, PQ buses, non-zero series impedances, and no branch charging, PV buses, or active IBR Volt-VAR controls. Transformer taps and shunts on a bus are part of the sweep. This path scales linearly with the radial branches and is intended for large utility-fed distribution systems.
 
-Newton-Raphson remains the default for smaller cases, takes over where the sweep does not converge on a network under 250 points, and is retained for meshed networks, PV buses, transformer taps, shunts, and active IBR controls. Results expose the selected method as `solver`; reports and downstream consumers otherwise receive the same bus, branch-flow, loss, source, warning, and convergence fields.
+Newton-Raphson remains the default for smaller cases, takes over where the sweep does not converge on a network under 250 points, and is retained for meshed networks, PV buses, branch charging, and active IBR controls. Results expose the selected method as `solver`; reports and downstream consumers otherwise receive the same bus, branch-flow, loss, source, warning, and convergence fields.
 
 The enforced large-project contract converts and solves one common utility bus, 1,000 downstream buses, and 2,000 attached devices in less than 2 seconds. A numerical regression runs the same supported network through both solvers and compares every bus voltage magnitude and angle plus real and reactive losses.
 
 ## System loss display
 
-The results summary and the **Total Losses** line print a negative real-power loss as `0.00 kW` when it is within numerical tolerance of zero. The tolerance is the larger of 0.05 kW and the number of buses × the solver's reported maximum mismatch (kW). Ideal (zero-impedance) ties are solved as a very large admittance, and the round-off can appear as a slightly negative loss. The bundled Project Workflow Core sample, with two ideal-tie fuses, computes -0.007 kW. A more negative loss is printed as computed, with a warning that passive branches cannot generate real power. Negative reactive loss can be legitimate (line charging or shunt capacitance) and is shown unchanged. Saved study values are not modified.
+The results summary and the **Total Losses** line print a negative real-power loss as `0.00 kW` when it is within numerical tolerance of zero. The tolerance is the larger of 0.05 kW and the number of buses × the solver's reported maximum mismatch (kW). Ideal (zero-impedance) ties are solved as a very large admittance, and the round-off can appear as a slightly negative loss. The bundled Project Workflow Core sample, with two ideal-tie fuses, computes -0.007 kW when its utility is held at 1.0 pu. A more negative loss is printed as computed, with a warning that passive branches cannot generate real power. Negative reactive loss can be legitimate (line charging or shunt capacitance) and is shown unchanged. Saved study values are not modified.
 
 ## Branch loading and N-1 overloads
 
@@ -87,7 +123,7 @@ Clear **Balanced three-phase** to solve each phase independently. For every load
 
 - Leave **Phase Assignment** blank when the component is a balanced three-phase total; its total demand is divided equally across A, B, and C.
 - Assign `A`, `B`, or `C` for a single-phase total.
-- Assign `A + B`, `A + C`, or `B + C` for a two-phase total; the total is divided equally across the selected phases.
+- Assign `A + B`, `A + C`, or `B + C` for a two-phase total; the load is connected line to line. Each of the two lines carries the load's kVA over the line-to-line voltage. Seen from each phase to neutral that is S/√3 at -30° on the leading phase (A for A + B, B for B + C, C for A + C) and S/√3 at +30° on the other. The two add up to the load, but their kW and kvar differ. For two separate line-to-neutral loads, draw one on each phase.
 - Imported or programmatic load payloads may also use explicit per-phase records, such as `load.phases.A = { kw, kvar }`. Missing phase records are treated as zero, not as a duplicated balanced load.
 
 This keeps a 90 kW / 30 kvar unassigned load at 30 kW / 10 kvar on each phase in an A/B/C study, rather than incorrectly applying 90 kW / 30 kvar to every phase.
@@ -102,7 +138,7 @@ phase shifts are supported in component data. See the
 [transformer foundation review](design-synthesis-transformers.md) for equations,
 input conventions, verification status, and remaining design integration.
 
-The One-Line **Studies → Review Transformer Taps** action provides a constrained what-if review for transformers with LTC metadata. It reuses the Load Flow solver on cloned One-Line snapshots and evaluates only the configured permitted range and discrete step. The review reports the controlled secondary-bus voltage, voltage change from the current case, system voltage range, convergence, and voltage-limit violations.
+The One-Line **Studies → Review Transformer Taps** action provides a constrained what-if review for transformers with LTC metadata. It reuses the Load Flow solver on cloned One-Line snapshots and evaluates only the configured permitted range and discrete step. The tap ratio it steps is on the primary winding, so a ratio below 1 raises the secondary voltage. A range entered as volts of the secondary winding is turned into primary ratios (480/500 to 480/460 for 460 to 500 V on a 480 V winding), and each step also shows the secondary volts it stands for. The review reports the controlled secondary-bus voltage, voltage change from the current case, system voltage range, convergence, and voltage-limit violations.
 
 The current transformer setting is never changed by running the review. A reviewer must choose **Approve & Apply** for a feasible recommendation. Approval rechecks that the One-Line revision is unchanged, writes the selected ratio through the existing One-Line setter, and therefore creates the normal One-Line revision-history entry. The saved review remains in `studyResults.transformerTapOptimization` with its source and applied revisions.
 
@@ -113,5 +149,7 @@ changing the setting, so a change made while the dialog is open cannot apply an
 obsolete recommendation.
 
 For the shipped two-winding transformer metadata, the relevant fields are `ltc.enabled`, `ltc.min_tap_volts`, `ltc.max_tap_volts`, `ltc.step_percent`, and `ltc.setpoint_pu`. Optional `ltc.min_voltage_pu` and `ltc.max_voltage_pu` values constrain that transformer's feasible cases; otherwise the workflow uses 0.95–1.05 pu. An explicit disabled state is always honored. A transformer without a complete enabled range and positive step, valid voltage limits, or a resolvable controlled bus is shown as review-ineligible; no tap range or controlled-bus voltage is inferred from unrelated system buses.
+
+The tap volts belong to one winding, and the review reads them against the winding whose rated voltage is nearest. On a 13,800/480 V unit, 460 to 500 V are secondary taps and 13,110 to 14,490 V are primary taps. A higher secondary tap raises the secondary voltage. A higher primary tap lowers it. Load Flow keeps one tap ratio per transformer, on the winding at the branch's "from" end (the high-voltage one unless the drawing's ports say otherwise), so a secondary tap of 501 V on 480 V is saved as ratio 480/501 = 0.958. The review shows the winding, the percent and the volts to set on the transformer. When both windings have about the same voltage, set `ltc.tap_winding` to `primary` or `secondary`. A range entered in percent or as a ratio names no winding and is read as Load Flow's own ratio.
 
 This slice follows the common base-package workflow evidenced by ETAP's Load Flow tutorial and product documentation: evaluate LTC/tap settings against a regulated bus and inspect the resulting voltage. It also follows SKM Power*Tools guidance that transformer tap settings affect the bus voltage profile and that transformer taps are represented in load-flow and unbalanced-study models. See [ETAP Load Flow Analysis](https://etap.com/docs/default-source/faqs-tutorials/load-flow-analysis.pdf?sfvrsn=7c0fb67f_10), [ETAP Load Flow software](https://etap.com/load-flow/load-flow-software-reporting), [SKM DAPPER load-flow features](https://www.skm.com/DAPPER.html), and [SKM unbalanced/single-phase study features](https://skm.com/phaseStudies.html).

@@ -114,7 +114,7 @@ Pg_t = Pg_base × genScale_t</pre>
           <li>3 columns: <code>hour, loadScale, genScale</code></li>
         </ul>
         <p>Lines beginning with <code>#</code> and header rows starting with "hour" are skipped. Values are per-unit multipliers on the base-case load/generation in the one-line diagram.</p>
-        <p><strong>Energy loss:</strong> A step lasts until the hour of the next one, so a row every four hours counts four hours. The energy lost (kWh) is the branch loss of each solved step times its hours.</p>
+        <p><strong>Energy loss:</strong> A step lasts until the hour of the next one, so a row every four hours counts four hours. For 15 min data, enter the hours as 0, 0.25, 0.5 and so on. The energy lost (kWh) is the branch loss of each solved step times its hours.</p>
         <p><strong>References:</strong> IEEE Std 399-1997 §14; IEC 60364-8-1:2019 §8 (energy efficiency); CIGRÉ TB 577 (quasi-dynamic simulation of active distribution networks).</p>
       </details>
 

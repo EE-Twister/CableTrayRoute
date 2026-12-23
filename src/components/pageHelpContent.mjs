@@ -128,7 +128,7 @@ export const PAGE_HELP = Object.freeze({
   'seismicBracing.html': {
     enter: 'SDS and SD1 for the site, the risk category, the importance factor, the tray height, the roof height and the weight of the tray with its cables.',
     get: 'The seismic design category, the force along the tray in each direction and the largest brace spacing.',
-    means: 'Multiply the force along the tray by the brace spacing to get the load on one brace, then choose the brace and its anchor for that load. The method is ASCE 7-16.'
+    means: 'Multiply the force along the tray by the brace spacing to get the load on one brace, then choose the brace for that load. Its anchor in concrete or masonry needs twice as much. Choose the edition of ASCE 7 that your code names.'
   },
   'cableFaultBracing.html': {
     enter: 'Fault current and X/R from Short Circuit, how the cables lie, the distance between cleats and, if you have one, the cleat’s rating. A cable of the project fills them in.',
@@ -161,9 +161,9 @@ export const PAGE_HELP = Object.freeze({
     means: 'A spool that is over the shipping length or the handling weight has to be split, and the page can split long runs for you. The groups come from position only, so check access and field welds yourself.'
   },
   'windload.html': {
-    enter: 'Basic wind speed from the ASCE 7 Hazard Tool, the exposure category, the height, the tray width, its covers and the support span.',
-    get: 'Design wind pressure and the side force along the tray and on each support.',
-    means: 'The side force is what the support and its bracing must resist. Speed counts most, because the force grows with its square. Tray height, covers and a longer span raise it too.'
+    enter: 'Basic wind speed from the ASCE 7 Hazard Tool, the exposure category, the height of the tray above grade, the height of its side and the support span.',
+    get: 'Design wind pressure and the side force per foot and on each support.',
+    means: 'The side force is what the support and its bracing must resist. Speed counts most, because the force grows with its square. A higher tray, a higher side and a longer span raise it too.'
   },
   'structuralcombinations.html': {
     enter: 'Tray and cable weight, wind and seismic data for the site, the geometry, and the capacity of the support if you know it.',
@@ -265,12 +265,12 @@ export const PAGE_HELP = Object.freeze({
   'battery.html': {
     enter: 'Average and peak load, runtime, chemistry, temperature and margins. For a real cell selection, add the duty cycle and the maker’s discharge table.',
     get: 'Bank size in kWh, UPS size in kVA, runtime at other loads and a rack layout.',
-    means: 'The quick method is for budget and floor space. Order from the duty cycle method with the maker’s data, and remember that the bank must still do its job at the end of its life.'
+    means: 'The quick method is for budget and floor space, and for a runtime of an hour or more. Order from the duty cycle method with the maker’s data, and remember that the bank must still do its job at the end of its life.'
   },
   'generatorsizing.html': {
     enter: 'Loads with demand factors, altitude, ambient temperature, the largest motor and how it starts, and the fuel tank.',
-    get: 'The smallest standard set after site derating, the voltage dip when the motor starts and the runtime.',
-    means: 'Either the running load or the motor start can set the size. If the dip is over your limit, use a softer start or a larger alternator.'
+    get: 'The smallest standard set after site derating, the voltage dip and engine power when the motor starts, and the runtime.',
+    means: 'The running load, the voltage dip or the engine power during the motor start can set the size. If the dip is over your limit, use a softer start or a larger alternator.'
   },
   'ibr.html': {
     enter: 'PV array or battery ratings with irradiance, temperature or state of charge, and the inverter’s rating and current limit.',
@@ -309,8 +309,8 @@ export const PAGE_HELP = Object.freeze({
   },
   'sagtension.html': {
     enter: 'The conductor, the spans in the section, the NESC loading district and the design tension as a percentage of strength. The height of the attachments and the clearance needed are optional.',
-    get: 'The largest sag, the clearance to ground, the tension under ice, wind and heat, and a stringing table for the crew.',
-    means: 'Use the largest sag to check clearance to ground and the largest tension for the structures. The crew uses the row for the temperature on the day.'
+    get: 'The largest sag, the clearance to ground, the tension under ice, wind and heat, and how the bare conductor hangs at each temperature after that load.',
+    means: 'Hold the sag after creep against the ground, and the largest tension against the structures. Incomplete: creep could bring the line too low. Don’t string new conductor to these sags: take initial sag from the maker’s table or a SAG10 run.'
   },
   'substationlayout.html': {
     enter: 'The equipment, its type and its voltage, typed in or from the One-Line.',
@@ -353,8 +353,8 @@ export const PAGE_HELP = Object.freeze({
     means: 'Above 100 percent the equipment is not rated for its place. A check that needs a value is not a pass.'
   },
   'bessHazard.html': {
-    enter: 'Capacity, chemistry and arrangement of the batteries, the room, the vent, and what stands nearby with its distance.',
-    get: 'Distances that need review, an estimate of how a cell failure spreads and a first vent area.',
+    enter: 'Capacity, chemistry and arrangement of the batteries, the maker\'s UL 9540A test result, the room, the vent, and what stands nearby with its distance.',
+    get: 'Distances that need review, how a cell failure spread in the maker\'s test and a first vent area.',
     means: 'These are triggers for review and not code clearances. The UL 9540A test report and the adopted fire code decide.'
   },
   'hazareaclassification.html': {
@@ -368,7 +368,7 @@ export const PAGE_HELP = Object.freeze({
     means: 'The lightning margin should be 20 percent or more. If it is lower, choose an arrester with a lower residual voltage or move it closer to the equipment.'
   },
   'lighting.html': {
-    enter: 'Room size, mounting height, reflectances, number of luminaires, lumens and the light loss factor. Add the IES file of the luminaire if you have it.',
+    enter: 'Room size, mounting height, reflectances, number of luminaires, lumens and the light loss factor. Add the IES file of the luminaire if you have it, and which way its 0° plane points.',
     get: 'Average light on the floor, a map of the light, and the darkest point. Without an IES file the darkest point is an estimate.',
     means: 'NFPA 101 asks for an average of 1 fc and at least 0.1 fc at any point when the lights start on emergency power. An estimate is never a pass.'
   },
@@ -398,7 +398,7 @@ export const PAGE_HELP = Object.freeze({
     means: 'These are the smallest sizes that meet the rules listed. Voltage drop and fault rating are not in them, so check long runs in Voltage Drop.'
   },
   'heattracesizing.html': {
-    enter: 'Pipe size, insulation, lowest ambient temperature, wind, the temperature to maintain, supply voltage and circuit length.',
+    enter: 'Pipe size, insulation, lowest ambient temperature, wind, the temperature to maintain, supply voltage and circuit length. For self-regulating cable on a pipe above 50 °F (10 °C), also its rating and its output at that temperature.',
     get: 'The heat trace to use with its watts and amps, the heat lost against the heat installed, and a bill of materials.',
     means: 'The heat installed must be at least the heat lost with your margin. If the circuit is too long for its limit, split it. A branch can be sent to the Load List.'
   },

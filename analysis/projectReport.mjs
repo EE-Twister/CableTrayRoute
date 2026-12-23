@@ -26,7 +26,7 @@ import { buildHeatTraceReport } from './heatTraceReport.mjs';
 import { generateSpoolSheets } from './spoolSheets.mjs';
 import { faultResultRows } from './transformerFaultSides.mjs';
 import { openPlaceNote, openPlaceSentences, placesBehindOpenDevices } from './openDevicePlaces.mjs';
-import { withCurrentVentArea } from './bessHazard.mjs';
+import { withCurrentScreening } from './bessHazard.mjs';
 import {
   assessStudyResult,
   buildStudyContextIndex,
@@ -551,6 +551,7 @@ ${heatTrace ? `<section class="report-section" id="rpt-heat-trace">
   <dl class="report-dl">
     <dt>Saved Branches</dt><dd>${fmt(heatTrace.branchSchedule.summary.branchCount)}</dd>
     <dt>Total Installed Connected Load</dt><dd>${fmt(heatTrace.branchSchedule.summary.totalConnectedKw)} kW</dd>
+    ${heatTrace.branchSchedule.summary.incompleteCount ? `<dt>Incomplete Branches, not in the Connected Load</dt><dd>${fmt(heatTrace.branchSchedule.summary.incompleteCount)}</dd>` : ''}
     <dt>Total Required Heat Load</dt><dd>${fmt(heatTrace.branchSchedule.summary.totalRequiredKw)} kW</dd>
     <dt>Total Branch Current</dt><dd>${fmt(heatTrace.branchSchedule.summary.totalLoadAmps)} A</dd>
     <dt>Approval Status</dt><dd>${esc(heatTrace.approval?.status || 'pending')}</dd>
@@ -566,11 +567,11 @@ ${heatTrace ? `<section class="report-section" id="rpt-heat-trace">
       <td>${esc(r.heatTraceCableTypeLabel)}</td>
       <td>${fmt(r.effectiveTraceLengthFt)}</td>
       <td>${fmt(r.maxCircuitLengthFt)}</td>
-      <td>${fmt(r.selectedWPerFt)} x ${fmt(r.traceRunCount)}</td>
-      <td>${fmt(r.totalWatts)}</td>
+      <td>${r.incomplete ? 'Incomplete' : `${fmt(r.selectedWPerFt)} x ${fmt(r.traceRunCount)}`}</td>
+      <td>${r.incomplete ? 'Incomplete' : fmt(r.totalWatts)}</td>
       <td>${fmt(r.requiredWatts)}</td>
       <td>${fmt(r.voltageV)}</td>
-      <td>${fmt(r.loadAmps)}</td>
+      <td>${r.incomplete ? 'Incomplete' : fmt(r.loadAmps)}</td>
       <td>${esc(r.warnings.join(' | ') || 'None')}</td>
     </tr>`).join('') : '<tr><td colspan="11">No saved heat trace branches.</td></tr>'}</tbody>
   </table>
@@ -759,7 +760,7 @@ export function buildShortCircuitSection(studies = {}, approvals = {}, options =
       if (Object.prototype.hasOwnProperty.call(e, 'calculationStatus')) row.calculationStatus = e.calculationStatus;
       if (Array.isArray(e.requiredInputs)) row.requiredInputs = e.requiredInputs;
       const openNote = openPlaceNote(openPlaces.get(String(e.id ?? '').replace(/ \((primary|secondary|tertiary)\)$/, '')));
-      if (Array.isArray(e.warnings) || openNote) row.warnings = [...(openNote ? [openNote] : []), ...(e.warnings || [])];
+      if (Array.isArray(e.warnings) || openNote || e.lineToGroundNote) row.warnings = [openNote, ...(Array.isArray(e.warnings) ? e.warnings : []), e.lineToGroundNote].filter(Boolean);
       if (Object.prototype.hasOwnProperty.call(e, 'provenance')) row.provenance = e.provenance;
       if (Object.prototype.hasOwnProperty.call(e, 'modelLimits')) row.modelLimits = e.modelLimits;
       if (Object.prototype.hasOwnProperty.call(e, 'studyOptions')) row.studyOptions = e.studyOptions;
@@ -980,9 +981,9 @@ export function buildMotorStartSection(studies = {}, approvals = {}, options = {
     id:           e.label || e.tag || e.name || e.id || '—',
     inrushKA:     e.inrushKA     ?? e.inrush_kA    ?? '—',
     voltageSagPct: e.voltageSagPct ?? e.voltage_sag_pct ?? '—',
-    accelTime:    e.accelTime    ?? e.accel_time   ?? '—',
+    accelTime:    e.reachedSpeed === false ? 'Did not reach speed' : e.accelTime ?? e.accel_time   ?? '—',
     method:       e.starterType  ?? e.method       ?? e.startMethod  ?? '—',
-    status:       e.status ?? (e.ready === false ? 'inputs required' : e.reachedSpeed === false ? 'did not reach speed' : '—'),
+    status:       e.status ?? (e.ready === false ? 'inputs required' : e.reachedSpeed === false ? 'did not reach speed' : e.requiredInputs?.length ? 'incomplete' : '—'),
   }));
 
   return {
@@ -1450,7 +1451,7 @@ function drcSummaryHTML(drc, { esc, fmt }) {
  * @param {object} approvals
  */
 export function buildBessHazardSection(studies = {}, approvals = {}) {
-  const data = withCurrentVentArea(studies.bessHazard || null);
+  const data = withCurrentScreening(studies.bessHazard || null);
   const approval = approvals.bessHazard || null;
   if (!data || !data.valid) return { key: 'bessHazard', title: 'BESS Hazard / Thermal Runaway Screening', empty: true };
 
@@ -1474,6 +1475,7 @@ export function buildBessHazardSection(studies = {}, approvals = {}) {
       cellToCell_min:        propagation.cellToCell_min,
       cellToModule_min:      propagation.cellToModule_min,
       moduleToRack_min:      propagation.moduleToRack_min,
+      spreadCheck:           propagation.stoppedIn ? `stayed in the first ${propagation.stoppedIn} in the test` : Number.isFinite(propagation.moduleToRack_min) ? 'times from the test report' : 'Incomplete, no UL 9540A test result is entered',
       screeningVentAreaM2:   ventArea.ventAreaM2,
       providedVentAreaM2,
       meetsScreeningVentArea: summary.meetsScreeningVentArea,
@@ -2033,8 +2035,8 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     <thead><tr><th>Branch</th><th>Status</th><th>Cable Type</th><th>Length (ft)</th><th>W/ft</th><th>Required W</th><th>Voltage</th><th>Amps</th></tr></thead>
     <tbody>${(ht.branchSchedule.rows || []).map(r => `<tr>
       <td>${esc(r.name)}</td><td>${statusBadge(r.status)}</td><td>${esc(r.heatTraceCableTypeLabel)}</td>
-      <td>${fmt(r.effectiveTraceLengthFt)}</td><td>${fmt(r.selectedWPerFt)}</td>
-      <td>${fmt(r.requiredWatts)}</td><td>${fmt(r.voltageV)}</td><td>${fmt(r.loadAmps)}</td>
+      <td>${fmt(r.effectiveTraceLengthFt)}</td><td>${r.incomplete ? 'Incomplete' : fmt(r.selectedWPerFt)}</td>
+      <td>${fmt(r.requiredWatts)}</td><td>${fmt(r.voltageV)}</td><td>${r.incomplete ? 'Incomplete' : fmt(r.loadAmps)}</td>
     </tr>`).join('')}</tbody>
   </table></div>
 </section>`;

@@ -4,6 +4,7 @@ import {
   builtinDailyProfile,
   builtinAnnualProfile,
   classifyVoltage,
+  hourText,
   runQuasiDynamic,
   VOLTAGE_HIGH_PU,
   VOLTAGE_LOW_PU,
@@ -258,6 +259,24 @@ import {
   assert.equal(sparse.convergedCount, 3);
   assert.ok(Math.abs(sparse.totalEnergyLossKwh - 12 * loss) < 1e-6, `energy ${sparse.totalEnergyLossKwh} vs ${12 * loss}`);
 
+  // Energy is power x time, so a day of full load loses 24 h x the loss whatever the step. The 33-bus feeder at full load
+  // loses 202.68 kW (repositorio.unesp.br/bitstreams/6f4f74a8-4c59-4bc3-9e46-aa276f4918af/download), which is 4864 kWh a day.
+  for (const perHour of [1, 2, 4, 60]) {
+    const rows = Array.from({ length: 24 * perHour }, (_, i) => `${i / perHour},1`);
+    const steps = parseProfileCsv(['hour,loadScale', ...rows].join('\n'));
+    assert.equal(steps[1].hour, 1 / perHour, 'the fraction of an hour is kept');
+    const day = runQuasiDynamic(model, steps, opts);
+    assert.ok(Math.abs(day.totalEnergyLossKwh - 24 * loss) < 1e-6, `${perHour} rows an hour: ${day.totalEnergyLossKwh} vs ${24 * loss}`);
+    assert.deepEqual(day.warnings.filter(text => /same hour/.test(text)), []);
+  }
+  // A profile saved with rounded hours can't be put right, so it is said.
+  const rounded = runQuasiDynamic(model, [0, 0, 1, 1].map(hour => ({ hour, loadScale: 1, genScale: 1 })), opts);
+  assert.ok(rounded.warnings.some(text => /^2 of 4 rows have the same hour/.test(text)), rounded.warnings.join(' | '));
+  // Days pasted one after another start at 0 again. That is no repeated hour.
+  const twoDays = runQuasiDynamic(model, [0, 1, 0, 1].map(hour => ({ hour, loadScale: 1, genScale: 1 })), opts);
+  assert.ok(Math.abs(twoDays.totalEnergyLossKwh - 4 * loss) < 1e-6);
+  assert.deepEqual(twoDays.warnings.filter(text => /same hour/.test(text)), []);
+
   // A diverged step contributes no loss energy
   const mixed = runQuasiDynamic(model, [
     { hour: 0, loadScale: 0.5, genScale: 1.0 },
@@ -266,5 +285,9 @@ import {
   const convergedLoss = mixed.timeSeries.filter(t => t.converged).reduce((a, t) => a + t.totalLossKw, 0);
   assert.ok(Math.abs(mixed.totalEnergyLossKwh - convergedLoss) < 1e-6, 'only converged steps add energy');
 })();
+
+assert.equal(hourText(14.25), 'hour 14.25');
+assert.equal(hourText(62.333333, 8759), 'day 3, hour 14.33');
+assert.equal(hourText(14), 'hour 14');
 
 console.log('quasiDynamic.test.mjs: all assertions passed');

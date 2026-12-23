@@ -220,8 +220,13 @@ function interpolate(Voc_kV, x600, x2700, x14300) {
   return x2; // Voc_kV > 2.7
 }
 
-/** Whether inputs fall inside the IEEE 1584-2018 model validity range (§4.2). */
-export function withinModelRange({ Voc_kV, Ibf_kA, G_mm, D_mm }) {
+/**
+ * Whether inputs fall inside the IEEE 1584-2018 model validity range (§4.2). With the width of the enclosure it also
+ * checks that this is at least four times the gap, the narrowest box that was tested:
+ * https://github.com/LiaungYip/arcflash (cubicle.py, the check of §4.2)
+ * @param {{ Voc_kV: number, Ibf_kA: number, G_mm: number, D_mm: number, EC?: string, width_mm?: number | null }} inputs
+ */
+export function withinModelRange({ Voc_kV, Ibf_kA, G_mm, D_mm, EC = '', width_mm = null }) {
   const reasons = [];
   if (!(Voc_kV >= 0.208 && Voc_kV <= 15)) reasons.push(`voltage ${Voc_kV} kV outside 0.208–15 kV`);
   if (Voc_kV <= 0.6) {
@@ -232,6 +237,9 @@ export function withinModelRange({ Voc_kV, Ibf_kA, G_mm, D_mm }) {
     if (!(G_mm >= 19.05 && G_mm <= 254)) reasons.push(`gap ${G_mm} mm outside HV range 19.05–254 mm`);
   }
   if (!(D_mm >= 305)) reasons.push(`working distance ${D_mm} mm below 305 mm minimum`);
+  if (width_mm !== null && ['VCB', 'VCBB', 'HCB'].includes(EC) && width_mm < 4 * G_mm) {
+    reasons.push(`enclosure width ${Math.round(width_mm)} mm below ${Math.round(4 * G_mm)} mm, four times the gap`);
+  }
   return { ok: reasons.length === 0, reasons };
 }
 

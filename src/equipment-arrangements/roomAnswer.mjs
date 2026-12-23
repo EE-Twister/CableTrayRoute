@@ -55,7 +55,7 @@ export function describeRoom(equipment, details, { assumed = [], hasDoor = true 
     ],
     next: assumed.length ? [{ label: 'Enter the sizes in the Equipment List', href: 'equipmentlist.html' }] : [],
     coverage: { done: equipment.length - blank.length, total: equipment.length, unit: 'items', missed: blank.map(item => ({ label: item.name, reason: 'no voltage' })) },
-    meaning: 'The depth in front of each item follows from its own voltage and from what faces it: condition 1, 2 or 3. Headroom, the width of the space for narrow equipment and large equipment entrances aren’t checked here.',
+    meaning: 'The depth in front of each item follows from its own voltage and from what faces it: condition 1, 2 or 3. The space is as wide as the item, and at least 30 in. (3 ft over 600 V). Headroom, room for doors to open 90 degrees and large equipment entrances aren’t checked here.',
   });
 }
 

@@ -3,6 +3,7 @@ import { classifyPropertyTarget, partitionPropertyFields } from './propertySecti
 import { LABEL_FIELD, setPositiveDimension } from './propertyFieldSetters.mjs';
 import { currentPhaseBasis } from '../../utils/cablePhases.js';
 import { attachGeneratorRatingSync, generatorInputFaultMVA } from './generatorRatingFields.mjs';
+import { attachSourceImpedanceEntry } from './sourceImpedanceEntry.mjs';
 
 export function createPropertyDetailRenderer(context) {
   const {
@@ -1347,6 +1348,7 @@ export function createPropertyDetailRenderer(context) {
       };
 
       ['short_circuit_capacity'].forEach(attachDerivedListener);
+      attachSourceImpedanceEntry(sourceInputMap, { getKV: () => resolveAutoBaseKV({ includeOverrides: true, preferredDriver: lastSourceVoltageDriver }), formatNumber, onChange: updateSourceDerivedFields });
       attachGeneratorRatingSync(targetComp.type === 'generator' ? sourceInputMap : new Map(), { parseNumber: parseNumericValue, formatNumber, onChange: updateSourceDerivedFields });
 
       baseFieldNames.forEach(name => {

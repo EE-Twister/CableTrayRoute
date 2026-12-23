@@ -241,6 +241,7 @@ The earlier review checked the aspects listed below. It did not establish correc
 `analysis/supportSpan.mjs` (5wL⁴/384EI span scaling after the class-table correction; replaced since, because a class is a strength rating on one span: see [support-span.md](support-span.md)),
 `analysis/cableFaultBracing.mjs` (single- and three-phase electromagnetic force),
 `analysis/conduitFill.mjs` (NEC Chapter 9 fill limits — correctly multiplies by conductor count),
-`analysis/intlCableSize.mjs` (IEC/AS-NZS ampacity tables and correction factors),
+`analysis/intlCableSize.mjs` (correction factors only: its IEC ampacity tables were later found shifted between columns and
+were replaced with the published ones in December 2026, and grouped cables now have to be given as bunched or in one layer),
 `analysis/motorStartCalc.mjs` (FLA and reduced-voltage starter currents after the soft-starter correction),
 and the grounding tolerable touch/step voltage equations in `groundGrid.mjs`.

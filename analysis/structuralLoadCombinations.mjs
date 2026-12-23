@@ -18,7 +18,7 @@
  * @module structuralLoadCombinations
  */
 
-import { calcBraceForces } from './seismicBracing.mjs';
+import { ANCHOR_OVERSTRENGTH, calcBraceForces } from './seismicBracing.mjs';
 import { calcWindForce, zeroWindDetail } from './windLoad.mjs';
 import { ASD_COMBINATIONS, LRFD_COMBINATIONS, factorLoads, formulaWithoutSnow } from './asceLoadCombinations.mjs';
 
@@ -103,13 +103,17 @@ const round2 = value => Math.round(value * 100) / 100;
  * @param {string} [params.fillLevel='partial']   - 'empty', 'partial', or 'full'
  * @param {number} [params.snow_lbs_ft=0]         - Snow on the tray (lb/ft), strength level (ASCE 7-22 ground snow)
  * @param {number} [params.seismicWeight_lbs_ft]  - Weight that the earthquake moves, if it isn't the dead load (lb/ft)
+ * @param {number} [params.sideHeight_in=6]       - Height of the side the wind meets (in), as on Wind Load
  * @param {number} [params.windHeight_ft]         - Height for the wind pressure, if it isn't height_ft (ft)
  * @param {string} [params.trayConstruction]      - 'ladder', 'ventilated' or 'solid-bottom', as on Wind Load
  * @param {string} [params.coverCondition]        - 'none', 'ventilated' or 'solid', as on Wind Load
  * @param {number} [params.forceCoefficientOverride] - Force coefficient C_f to use instead of the table
  * @param {number} [params.projectedAreaFactor=1] - Multiplies the area the wind sees
- * @param {number} [params.ap=1.0]                - Component amplification factor a_p
- * @param {number} [params.rp=2.5]                - Component response modification factor R_p
+ * @param {number} [params.ap=2.5]                - Component amplification factor a_p
+ * @param {number} [params.rp=6]                  - Component response modification factor R_p
+ * @param {string} [params.seismicEdition='ASCE 7-16'] - Edition of the earthquake force, or 'ASCE 7-22'
+ * @param {number} [params.car=1]                 - CAR of ASCE 7-22, in place of a_p
+ * @param {number} [params.rpo=1.5]               - R_po of ASCE 7-22, in place of R_p
  * @param {number} [params.verticalCapacity_lbs_ft] - Optional vertical support capacity
  * @param {number} [params.lateralCapacity_lbs_ft]  - Optional lateral support capacity
  * @param {string} [params.designMethod='LRFD']   - 'LRFD' or 'ASD'
@@ -125,6 +129,8 @@ const round2 = value => Math.round(value * 100) / 100;
  *   governingVertical: object,
  *   governingLateral: object,
  *   governingResultant: object,
+ *   anchorSeismic_lbs_ft: number, the earthquake sideways with the overstrength factor
+ *   governingAnchor: object, the largest sideways load on an anchor in concrete or masonry
  *   lightest: object, the least downward load; negative would be uplift
  *   capacityCheck: object,
  * }}
@@ -157,6 +163,9 @@ export function calcStructuralCombinations(params) {
     projectedAreaFactor,
     ap,
     rp,
+    car,
+    rpo,
+    seismicEdition,
   } = params;
   const seismicWeight_lbs_ft = params.seismicWeight_lbs_ft ?? trayWeight_lbs_ft + cableWeight_lbs_ft;
   const windHeight_ft = params.windHeight_ft ?? height_ft;
@@ -188,7 +197,7 @@ export function calcStructuralCombinations(params) {
       V: windSpeed_mph,
       z_ft: windHeight_ft,
       exposure: windExposure,
-      trayWidth_in,
+      sideHeight_in: params.sideHeight_in,
       spanLength_ft,
       fillLevel,
       K_zt: windK_zt,
@@ -214,6 +223,9 @@ export function calcStructuralCombinations(params) {
     ip,
     ap,
     rp,
+    car,
+    rpo,
+    edition: seismicEdition,
   });
   const Eh = seismicResult.lateralForce;   // horizontal seismic demand (lb/ft)
 
@@ -242,6 +254,10 @@ export function calcStructuralCombinations(params) {
     governingVertical: row.applicable && row.verticalDemand === down.verticalDemand,
     governingLateral: row.applicable && row.lateralDemand === side.lateralDemand,
   }));
+  // An anchor in concrete or masonry takes the earthquake force with the overstrength factor, and the wind as it is.
+  const anchorRows = buildCombinations(designMethod, { D, S: snow_lbs_ft, W, Eh: ANCHOR_OVERSTRENGTH * Eh, Ev }).filter(row => row.applicable);
+  const anchor = anchorRows.reduce((best, row) => (row.lateralDemand > best.lateralDemand ? row : best));
+
   const shown = id => loadCombinations.find(row => row.id === id);
   const govVerticalLC = shown(down.id);
   const govLateralLC = shown(side.id);
@@ -265,12 +281,17 @@ export function calcStructuralCombinations(params) {
     lateralAdequate: hasLatCap
       ? govLateralLC.lateralDemand_lbs_ft <= lateralCapacity_lbs_ft
       : null,
+    // Whether the capacity would also do for anchors in concrete or masonry. The page doesn't know what the capacity is of.
+    anchorAdequate: hasLatCap
+      ? round2(anchor.lateralDemand) <= lateralCapacity_lbs_ft
+      : null,
   };
 
   return {
     deadLoad_lbs_ft: Math.round(D * 100) / 100,
     windLateral_lbs_ft: Math.round(W * 100) / 100,
     seismicLateral_lbs_ft: Math.round(Eh * 100) / 100,
+    anchorSeismic_lbs_ft: round2(ANCHOR_OVERSTRENGTH * Eh),
     seismicVertical_lbs_ft: Math.round(Ev * 100) / 100,
     snow_lbs_ft: round2(snow_lbs_ft),
     designMethod,
@@ -280,6 +301,7 @@ export function calcStructuralCombinations(params) {
     governingVertical: governing(govVerticalLC, govVerticalLC.verticalDemand_lbs_ft),
     governingLateral: governing(govLateralLC, govLateralLC.lateralDemand_lbs_ft),
     governingResultant: governing(govResultantLC, govResultantLC.resultantDemand_lbs_ft),
+    governingAnchor: governing(anchor, round2(anchor.lateralDemand)),
     lightest: governing(shown(light.id), shown(light.id).verticalDemand_lbs_ft),
     capacityCheck,
   };
@@ -287,9 +309,9 @@ export function calcStructuralCombinations(params) {
 
 /**
  * The same combinations for every tray of a project. The site, wind, seismic and geometry values are shared; the
- * weights and the width are each tray's own.
+ * weights, the width and the side height are each tray's own.
  *
- * @param {Array<{ tray_id: string, trayWeight_lbs_ft: number, cableWeight_lbs_ft: number, trayWidth_in?: number }>} trays
+ * @param {Array<{ tray_id: string, trayWeight_lbs_ft: number, cableWeight_lbs_ft: number, trayWidth_in?: number, sideHeight_in?: number }>} trays
  * @param {object} shared  parameters of calcStructuralCombinations
  * @returns {Array<{ tray_id: string, result: ReturnType<typeof calcStructuralCombinations> }>}
  */
@@ -303,6 +325,7 @@ export function evaluateTrayCombinations(trays, shared) {
       trayWeight_lbs_ft: tray.trayWeight_lbs_ft,
       cableWeight_lbs_ft: tray.cableWeight_lbs_ft,
       trayWidth_in: tray.trayWidth_in ?? shared.trayWidth_in,
+      sideHeight_in: tray.sideHeight_in ?? shared.sideHeight_in,
     }),
   }));
 }

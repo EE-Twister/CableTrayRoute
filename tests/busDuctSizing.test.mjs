@@ -250,6 +250,27 @@ describe('voltageDropBusDuct()', () => {
 });
 
 // ---------------------------------------------------------------------------
+describe('busway weight', () => {
+  // lb/ft, three phases without a neutral, from 800 to 5000 A.
+  // Siemens Sentron, section 13 (assets.new.siemens.com ... s13-busway-systems.pdf) and ABB BuyLog, section 13
+  // (electrification.us.abb.com/catalog/buylog/13_BuyLog_Busway.pdf). Neither lists aluminum at 5000 A.
+  const siemens = { Cu: [9, 10, 12, 14, 17, 22, 30, 33, 43, 56], Al: [6, 7, 8, 9, 10, 13, 15, 17, 22] };
+  const abb = { Cu: [8, 10, 12, 14, 16, 21, 26, 32, 42, 52], Al: [6, 7, 8, 9, 10, 12, 17, 19, 25] };
+  it('is not lighter than either table, and copper takes the heavier one', () => {
+    STANDARD_BUSWAY_RATINGS.forEach((rating, index) => {
+      const { Cu, Al } = BUSWAY_LIBRARY[rating].weightLbPerFt;
+      assert.strictEqual(Cu, Math.max(siemens.Cu[index], abb.Cu[index]), `${rating} A copper`);
+      if (index < siemens.Al.length) assert.ok(Al >= Math.max(siemens.Al[index], abb.Al[index]), `${rating} A aluminum`);
+      assert.ok(Al < Cu);
+    });
+  });
+  it('follows the material in the study', () => {
+    const weight = material => runBusDuctStudy({ label: 'R', systemVoltageV: 480, currentA: 4800, lengthFt: 50, material, faultCurrentKA: 65 }).selectedBusway.weightLbPerFt;
+    assert.deepStrictEqual([weight('Cu'), weight('Al')], [56, 32]); // copper used to weigh 32 as well
+  });
+});
+
+// ---------------------------------------------------------------------------
 describe('busStressForcePerFt()', () => {
   it('returns 0 for zero spacing', () => {
     assert.strictEqual(busStressForcePerFt(65, 0), 0);
@@ -281,6 +302,18 @@ describe('busStressForcePerFt()', () => {
     const expected = newtonsPerM * 0.0685218;
     const f = busStressForcePerFt(65, 6);
     assert.ok(approx(f, expected, expected * 0.002), `Expected ~${expected.toFixed(1)} lbf/ft, got ${f}`);
+  });
+
+  // Schneider ECT162, chapter 4 (sti.eduscol.education.fr ... 3347-ect162.pdf): F/l = 0.87 (or 1) x 2e-7 x Ip² / d, "1 if the
+  // fault is two phase". 10 kA, peak 17 kA, 6 in: 5.4e-7 x 17000² / 6 = 26.0 lbf/ft. The one-phase run used to get 22.5.
+  it('a one-phase run has two conductors with the same current, so no √3/2', () => {
+    assert.ok(approx(busStressForcePerFt(10, 6, undefined, 1), 26.01, 0.01));
+    assert.ok(approx(busStressForcePerFt(10, 6), 22.53, 0.01));
+    const run = phases => runBusDuctStudy({ label: 'R', phases, systemVoltageV: 480, currentA: 700, lengthFt: 50, material: 'Cu', faultCurrentKA: 10, conductorSpacingIn: 6, supportSpanFt: 5 }).faultStress;
+    assert.ok(approx(run(1).forcePerFt, 26.01, 0.01));
+    assert.ok(approx(run(3).forcePerFt, 22.53, 0.01));
+    // The span goes with the square root of the force: 1 / sqrt(0.866) = 1.0746.
+    assert.ok(approx(run(3).maxSupportSpanFt / run(1).maxSupportSpanFt, 1.0746, 0.002));
   });
 
   it('force follows the peak current: about 5x the old RMS-only value at 65 kA', () => {

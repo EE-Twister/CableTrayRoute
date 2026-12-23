@@ -74,7 +74,7 @@ export const SITE_KEYS_BY_STUDY = /** @type {Readonly<Record<string, ReadonlyArr
   cableThermalEnvironment: ['ambientMaxC', 'soilTempC', 'soilThermalKmW', 'frequencyHz'],
   cathodicProtection: ['soilResistivityOhmM'],
   groundGrid: ['soilResistivityOhmM'],
-  shortCircuit: ['frequencyHz'], arcFlash: ['frequencyHz'], iec60909: ['frequencyHz'], frequencyScan: ['frequencyHz'], derInterconnect: ['frequencyHz'], transientStability: ['frequencyHz'], contingency: ['frequencyHz'],
+  shortCircuit: ['frequencyHz'], arcFlash: ['frequencyHz'], iec60909: ['frequencyHz'], frequencyScan: ['frequencyHz'], harmonics: ['frequencyHz'], harmonicNetwork: ['frequencyHz'], derInterconnect: ['frequencyHz'], transientStability: ['frequencyHz'], contingency: ['frequencyHz'],
 }));
 
 /**

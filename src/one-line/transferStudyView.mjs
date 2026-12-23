@@ -102,10 +102,11 @@ function drawResults(doc, target, summary) {
     target.appendChild(textElement(doc, 'h3', 'Worst case by bus'));
     target.appendChild(dataTable(doc, ['Bus', 'Worst duty', 'At step', 'Rating', 'Margin', 'Status'], summary.worstRows, 'Worst-case duty by bus'));
   }
-  if (summary.issues.length) {
-    target.appendChild(textElement(doc, 'h3', 'Skipped operations'));
+  for (const [heading, messages] of /** @type {Array<[string, string[]]>} */ ([['Not calculated', summary.unevaluated], ['Skipped operations', summary.issues]])) {
+    if (!messages.length) continue;
+    target.appendChild(textElement(doc, 'h3', heading));
     const list = doc.createElement('ul');
-    summary.issues.forEach(message => list.appendChild(textElement(doc, 'li', message)));
+    messages.forEach(message => list.appendChild(textElement(doc, 'li', message)));
     target.appendChild(list);
   }
   target.appendChild(textElement(doc, 'p', TRANSFER_STUDY_TEXT.limitsText, 'transfer-limits'));
@@ -118,7 +119,7 @@ function drawResults(doc, target, summary) {
  *   devices: import('./transferStudyModel.mjs').SwitchingDevice[],
  *   steps: import('./transferStudyModel.mjs').EditorStep[],
  *   onStepsChange: (steps: import('./transferStudyModel.mjs').EditorStep[]) => void,
- *   run: (steps: import('./transferStudyModel.mjs').EditorStep[]) => import('../../analysis/transferStudy.mjs').TransferStudyResult
+ *   run: (steps: import('./transferStudyModel.mjs').EditorStep[]) => Promise<import('../../analysis/transferStudy.mjs').TransferStudyResult>
  * }} deps
  */
 export function openTransferStudyDialog({ doc, openModal, devices, steps, onStepsChange, run }) {
@@ -207,9 +208,9 @@ export function openTransferStudyDialog({ doc, openModal, devices, steps, onStep
           if (!filled.length) { status.textContent = 'Add at least one step with an operation, then run the study.'; results.replaceChildren(); return; }
           status.textContent = 'Running...';
           // let the status paint before the (synchronous) study runs
-          setTimeout(() => {
+          setTimeout(async () => {
             try {
-              drawResults(doc, results, summarizeTransferStudy(run(steps), devices));
+              drawResults(doc, results, summarizeTransferStudy(await run(steps), devices));
               status.textContent = '';
             } catch (error) {
               status.textContent = `The study could not run: ${/** @type {any} */ (error)?.message || String(error)}`;

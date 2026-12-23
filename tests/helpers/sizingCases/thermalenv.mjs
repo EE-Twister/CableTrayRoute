@@ -14,13 +14,13 @@ export default {
       await page.run('#ctenv-run-btn');
       assert.match(page.headline(), /^The 95 mm² copper cable can carry \d+ A in the duct bank and up to 315 A buried in soil\.$/);
       assert.equal(page.verdict(), 'Result');
-      page.type('ct-design-current', '250');
+      page.type('ct-design-current', '310');
       await page.run('#ctenv-run-btn');
-      assert.equal(page.headline(), 'The 95 mm² copper cable carries 250 A in 1 of 4 installations: buried in soil.');
+      assert.equal(page.headline(), 'The 95 mm² copper cable carries 310 A in 1 of 4 installations: buried in soil.');
       assert.equal(page.verdict(), 'Depends on the installation');
-      // 247 A in a tray: 250 / 247 = 101%, 30 + 60 x (250 / 246.9)^2 = 91.5 °C.
+      // 307 A in a tray: 310 / 307 = 101%, 30 + 60 x (310 / 306.8)^2 = 91.1 °C.
       const tray = page.all('#ctenv-compare tbody tr').map(text)[0];
-      assert.match(tray, /Too small ?24[67](\.\d)? ?101 ?-3 ?92/);
+      assert.match(tray, /Too small ?30[67](\.\d)? ?101 ?-3 ?91/);
       page.type('ct-planned', 'tray');
       await page.run('#ctenv-run-btn');
       assert.match(page.headline(), /^The 95 mm² copper cable is 3 A short in a tray\.$/);
@@ -60,7 +60,7 @@ export default {
       ['ct-inst-duct', 'ct-inst-burial'].forEach(id => page.type(id, false));
       assert.equal(page.byId('ct-soil-rho').closest('[data-ct-used]').hidden, false);
       await page.run('#ctenv-run-btn');
-      assert.match(page.headline(), /in none of the 2 installations\.$/);
+      assert.match(page.headline(), /in 1 of 2 installations: in a tray\.$/);
       page.clean();
     },
   },

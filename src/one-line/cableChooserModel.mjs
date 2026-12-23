@@ -235,7 +235,7 @@ export function hasStoredPhases(value) {
 
 /** Cable data the sizing uses that the form does not show; kept when the cable is saved. */
 const KEPT_CABLE_FIELDS = Object.freeze([
-  'terminal_temp_rating', 'insulation_rating', 'power_factor', 'conduit_material', 'raceway_material', 'load_type'
+  'terminal_temp_rating', 'insulation_rating', 'power_factor', 'conduit_material', 'raceway_material', 'load_type', 'continuous_load'
 ]);
 
 /**
@@ -280,6 +280,7 @@ export function buildSizingRequest(source, target, values, cable = null, dropLim
       terminal_rating: cable?.terminal_temp_rating,
       power_factor: cable?.power_factor,
       conduit_material: cable?.conduit_material ?? cable?.raceway_material,
+      continuous_load: cable?.continuous_load,
       motor: isDrawnMotorCable(cable || {}, target)
     }
   };

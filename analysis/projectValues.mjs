@@ -19,6 +19,7 @@ import { motorLoadType } from './motorCircuit.mjs';
 import { locateConduit } from './projectConduits.mjs';
 import { buildProjectScopeOptions, normalizeProjectEntities, resolveProjectScope } from './projectIntegration.mjs';
 import { cableTag } from './racewayAssignments.mjs';
+import { withCheckedBank } from './batteryScreen.mjs';
 import { savedFaultAt, savedLoadFlow, savedStudyResult } from './savedStudyValues.mjs';
 import { cableFacts, trayFacts } from './scheduleFacts.mjs';
 import { cableUnitWeight, trayCableLoad } from './supportSpan.mjs';
@@ -75,7 +76,7 @@ export function createProjectValues(project = {}) {
     const at = name ? ` at ${name}` : '';
     const source = fault.studyName || 'Short Circuit';
     /** @param {number|null} value @param {string} unit @param {string} what */
-    const from = (value, unit, what) => (value === null ? missingValue(unit, fault.reason || `The ${source} study has no ${what}${at}.`, source) : studyValue(value, unit, source, `${what[0].toUpperCase()}${what.slice(1)}${at}.`));
+    const from = (value, unit, what) => (value === null ? missingValue(unit, fault.reason || (what.includes('supply') && fault.supplyReason) || `The ${source} study has no ${what}${at}.`, source) : studyValue(value, unit, source, `${what[0].toUpperCase()}${what.slice(1)}${at}.`));
     const kV = fault.prefaultKV;
     return {
       faultKA: from(fault.kA, 'kA', 'three-phase fault current'),
@@ -84,6 +85,7 @@ export function createProjectValues(project = {}) {
       faultMva: from(kV && fault.kA ? rounded(Math.sqrt(3) * kV * fault.kA) : null, 'MVA', 'fault level'),
       supplyMva: from(fault.supplyKva ? rounded(fault.supplyKva / 1000) : null, 'MVA', 'fault level of the supply without the running motors'),
       xrRatio: from(fault.xrRatio, '', 'X/R ratio'),
+      supplyXr: from(rounded(fault.supplyXr, 3), '', 'X/R of the supply'),
       supplyROhm: from(rounded(fault.supplyR, 6), 'ohm', 'resistance of the supply'),
       supplyXOhm: from(rounded(fault.supplyX, 6), 'ohm', 'reactance of the supply'),
     };
@@ -101,8 +103,8 @@ export function createProjectValues(project = {}) {
     return reason ? ` ${reason} Run Load Flow to get the current of a feeder.` : ' The saved Load Flow has no power at its far end either.';
   }
 
-  /** @param {ReturnType<typeof resolveProjectScope>} scope */
-  function circuitRecords(scope) {
+  /** @param {ReturnType<typeof resolveProjectScope>} scope @param {any} [cableRow] the Cable Schedule row, for a circuit */
+  function circuitRecords(scope, cableRow = null) {
     const { sources } = scope;
     const byFlow = (/** @type {any} */ value, /** @type {string} */ unit, /** @type {string} */ what) => studyValue(value, unit, 'Load Flow', `${what} at ${scope.flowAt}.`);
     const flowed = sources.current === 'Load Flow';
@@ -119,12 +121,17 @@ export function createProjectValues(project = {}) {
       powerFactor: pf,
       currentA: flowed ? byFlow(scope.currentA, 'A', 'Current that flows into the bus') : projectValue(positive(scope.currentA), 'A', sources.current || where, scope.fedLoads ? `Sum of ${scope.fedLoads === 1 ? 'the load' : `the ${scope.fedLoads} loads`} it feeds. Run Load Flow for the current with losses.` : sources.current ? 'Full-load current.' : `No load current or kW is entered for ${scope.label}.${scope.kind === 'circuit' ? feederHint() : ''}`),
       loadKw: flowed && !scope.load ? byFlow(positive(rounded(scope.loadKw)), 'kW', 'Power that flows into the bus') : projectValue(positive(rounded(scope.loadKw)), 'kW', scope.load || scope.fedLoads ? 'Load List' : where, 'Electrical input at full load.'),
-      continuous: continuousRecord(scope.load),
+      continuous: continuousRecord(scope.load, cableRow),
     };
   }
 
-  /** Whether the load runs for three hours or more, as its duty says, or as the design basis has it. @param {any} row */
-  function continuousRecord(row) {
+  /**
+   * Whether the load runs for three hours or more, as its cable's row says, else its duty, else as the design basis has it.
+   * @param {any} row @param {any} [cable]
+   */
+  function continuousRecord(row, cable = null) {
+    const said = String(cable?.continuous_load ?? '').trim();
+    if (said) return projectValue(!/^no$/i.test(said), '', 'Cable Schedule', `Its Continuous Load says ${said.toLowerCase()}.`);
     const duty = String(row?.duty ?? '').trim();
     if (duty) return projectValue(/^continuous/i.test(duty), '', 'Load List', `Its duty is ${duty.toLowerCase()}.`);
     const policy = limits.continuousLoadPolicy;
@@ -186,7 +193,7 @@ export function createProjectValues(project = {}) {
       groundSize: own(String(row?.ground_size ?? '').trim(), '', 'ground conductor size'),
       ocpdA: own(positive(row?.ocpd_rating), 'A', 'breaker or fuse rating'),
       lengthFt: own(facts.lengthFt, 'ft', 'length'),
-      ...circuitRecords(scope ?? /** @type {any} */ (blankScope('circuit'))),
+      ...circuitRecords(scope ?? /** @type {any} */ (blankScope('circuit')), row),
       ...faultRecords(scope?.fault ?? savedFaultAt(studies, [], { assessments: studyAssessments, ...studyOptions })),
       clearingTimeS: clearingRecord(fedEnd ?? { seconds: null, note: '' }, `${cableFrom(row) || 'the end it is fed from'}, where ${named || 'the cable'} is fed`),
     };
@@ -305,9 +312,10 @@ export function createProjectValues(project = {}) {
   /** The bank that Battery Sizing chose. */
   function battery() {
     const saved = savedStudyResult('batterySizing', studies, studyAssessments, studyOptions);
+    const bank = withCheckedBank(saved.result);
     /** @type {any} */
     let rack = null;
-    try { rack = saved.result ? buildBatteryRackLayoutModel(saved.result, saved.result.rackLayoutInputs || {}) : null; } catch { /* a result with no bank size has no layout */ }
+    try { rack = bank ? buildBatteryRackLayoutModel(bank, bank.rackLayoutInputs || {}) : null; } catch { /* a result with no bank size has no layout */ }
     const strings = saved.result?.dutyCycleSizing?.requiredParallelStrings ?? rack?.summary?.requiredParallelStrings;
     /** @param {any} value @param {string} unit @param {string} detail */
     const own = (value, unit, detail) => (value === null || value === undefined || value === '' ? missingValue(unit, saved.reason ? `${saved.reason} Run Battery Sizing, or enter the value.` : 'Battery Sizing has no value for this.', 'Battery Sizing') : studyValue(value, unit, 'Battery Sizing', detail));
@@ -317,7 +325,7 @@ export function createProjectValues(project = {}) {
       cellsInSeries: own(rack?.summary?.cellsPerString ?? null, '', 'Cells in one string of the rack layout.'),
       parallelStrings: own(strings, '', 'Strings in parallel.'),
       cellCapacityAh: own(positive(rack?.inputs?.cellCapacityAh), 'Ah', 'Capacity of one cell.'),
-      bankKwh: own(positive(saved.result?.selectedBankKwh), 'kWh', 'Chosen bank size.'),
+      bankKwh: own(positive(bank?.selectedBankKwh), 'kWh', 'Chosen bank size.'),
       runtimeHours: own(positive(saved.result?.runtimeHours), 'h', 'Time the bank carries the load.'),
     };
   }
