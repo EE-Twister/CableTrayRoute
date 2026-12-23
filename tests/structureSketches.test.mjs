@@ -14,6 +14,9 @@ import { bendSketch } from '../src/conduit-bend/drawing.mjs';
 import { checkConduit, describeConduitFill } from '../analysis/conduitFillCheck.mjs';
 import { typicalCable } from '../analysis/typicalCableSize.mjs';
 import { conduitSection, packCables } from '../src/conduit-fill/drawing.mjs';
+import { layOutTray } from '../src/tray-fill/packing.mjs';
+import { trayFillSketch } from '../src/tray-fill/section.mjs';
+import { measured } from '../src/structural/sketchFields.mjs';
 import { lineSketch, sagChart } from '../src/sag-tension/drawing.mjs';
 import { CONDUCTOR_LIBRARY, runSagTension } from '../analysis/sagTension.mjs';
 import { combinationsSketch, seismicSketch, spanSketch, windSketch } from '../src/structural/structuralSketches.mjs';
@@ -142,4 +145,42 @@ test('a typical cable comes from the list, or is worked out from its conductors'
   assert.match(typicalCable('3', '#12 AWG').detail, /^Estimated from 3 conductors of #12 AWG/);
   assert.equal(typicalCable('', '#12 AWG'), null);
   assert.equal(typicalCable(3, 'thick'), null);
+});
+
+test('a field that shows metric is held against its limit in the unit of its value', () => {
+  // The unit layer keeps 4 in as the value and shows 101.6 mm with a limit of 50.8 mm.
+  const field = { type: 'number', value: '4', min: '2', max: '', dataset: { baseUnit: 'in' }, getAttribute: name => ({ min: '50.8' })[name] ?? null };
+  assert.equal(readSketchField('depth', measured('#depth', 'Depth', 'in'), field).state, 'ok');
+  assert.equal(readSketchField('depth', measured('#depth', 'Depth', 'in'), { ...field, value: '1' }).problem, 'should be 2 in or more');
+});
+
+const trayCable = (row, tag, OD, more = {}) => ({ row, tag, OD, count: 3, size: OD > 1.5 ? '4/0 AWG' : '#4 AWG', cableType: 'Power', zone: 1, parallelCount: 1, weight: 1, ...more });
+const oneTray = (width, depth) => [{ id: 1, width, depth, label: '' }];
+const trayPicture = (width, depth, compartments, cables) => {
+  const { layouts, problems } = layOutTray({ compartments, cables, spacing: false });
+  const sketch = trayFillSketch(() => ({ layouts, cables }));
+  const values = {
+    width: readSketchField('width', { ...sketch.fields.width, input: undefined, read: undefined, value: width }), depth: readSketchField('depth', { ...sketch.fields.depth, input: undefined, value: depth }),
+    cables: readSketchField('cables', sketch.fields.cables),
+  };
+  return { layouts, problems, node: size => sketchNode({ ...sketch, width: size }, values) };
+};
+
+test('the tray section is readable with few, many, large, missing and bound cables', () => {
+  const pictures = [
+    [12, 3, oneTray(12, 3), [trayCable(1, 'C-1', 1.55), trayCable(2, 'C-2', 0.88, { parallelCount: 3 }), trayCable(3, 'CBL-MCC-PMP-101-LONG', 0.4)]],
+    [36, 4, [1, 2, 3].map(id => ({ id, width: 12, depth: 4, label: ['Power', 'Control and signal', 'X'][id - 1] })), Array.from({ length: 30 }, (_, index) => trayCable(index + 1, `CBL-${index}`, 0.5 + (index % 5) * 0.3, { zone: 1 + index % 3 }))],
+    [6, 3, oneTray(6, 3), Array.from({ length: 20 }, (_, index) => trayCable(index + 1, `CBL-${index}`, 1.2))],
+    [6, 3, oneTray(6, 3), Array.from({ length: 5 }, (_, index) => trayCable(index + 1, `BIG-${index}`, 2.2))],
+    [12, 3, oneTray(12, 3), [trayCable(1, 'A', undefined)]], ['', '', oneTray(12, 3), []],
+    [24, 4, oneTray(24, 4), [1, 2, 3].map(row => trayCable(row, `P${row}`, 1.1, { count: 1, size: '500 kcmil', circuitGroup: 1 }))],
+  ].map(given => trayPicture(...given));
+  pictures.forEach((picture, index) => [...WIDTHS, 720].forEach(width => assert.deepEqual(findLayoutProblems(picture.node(width)), [], `tray ${index} at ${width} px`)));
+  // Three parallel cables take three places.
+  assert.equal(pictures[0].layouts[0].placed.length, 5);
+  assert.match(toMarkup(pictures[3].node(640)), /3 cables have no room in the width/);
+  assert.equal(pictures[6].layouts[0].placed.length, 1, 'three single conductors of a circuit group are bound');
+  // Cables that lie in the tray don't overlap.
+  const placed = pictures[2].layouts[0].placed;
+  placed.forEach((a, index) => placed.slice(index + 1).forEach(b => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r - 1e-3)));
 });

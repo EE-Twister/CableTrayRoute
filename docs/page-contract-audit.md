@@ -880,7 +880,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Raceway
-- Source files: `analysis/cableGroups.mjs`, `analysis/conduitFill.mjs`, `analysis/racewayAssignments.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/trayFill.mjs`, `src/cabletrayfill.js`, `src/components/fillGauge.js`, `src/htmlSafety.mjs`, `src/pages/cabletrayfill.js`, `src/projectManagerEntry.js`, `src/routing/cableOdEstimate.mjs`, `src/routing/racewaySizingModel.mjs`, `src/tray-fill/expandedCableLabel.mjs`, `src/tray-fill/fillAnalysisSheet.mjs`, `src/tray-fill/initialTraySelection.mjs`, `src/tray-fill/scheduleCableRow.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `tableUtils.mjs`, `tour.js`, `units.js`, `utils/cableImpedance.js`, `utils/cableLength.mjs`, `utils/conductorSize.mjs`
+- Source files: `analysis/answerModel.mjs`, `analysis/answers/sagTensionAnswer.mjs`, `analysis/answers/structural.mjs`, `analysis/cableGroups.mjs`, `analysis/conductorData.mjs`, `analysis/conduitFill.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/fillMeasures.mjs`, `analysis/iec60228.mjs`, `analysis/pullCards.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/racewayAssignments.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/structuralAnswers.mjs`, `analysis/studyAnswers.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `analysis/typicalCableSize.mjs`, `analysis/valueRecord.mjs`, `data/cableSizes.json`, `data/conductor_properties.js`, `src/cabletrayfill.js`, `src/components/answerStrip.mjs`, `src/components/fieldMessage.js`, `src/components/inputSketch.mjs`, `src/components/resultFreshness.js`, `src/components/resultFreshnessRegistry.js`, `src/components/resultViz.mjs`, `src/components/sketchParts.mjs`, `src/components/svgKit.mjs`, `src/components/valueSourceTag.js`, `src/fill/pictureWindow.mjs`, `src/htmlSafety.mjs`, `src/necTable9.mjs`, `src/pages/cabletrayfill.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/routing/cableOdEstimate.mjs`, `src/routing/racewaySizingModel.mjs`, `src/structural/answerHtml.mjs`, `src/structural/sketchFields.mjs`, `src/tray-fill/answer.mjs`, `src/tray-fill/cableTable.mjs`, `src/tray-fill/details.mjs`, `src/tray-fill/expandedCableLabel.mjs`, `src/tray-fill/fillAnalysisSheet.mjs`, `src/tray-fill/initialTraySelection.mjs`, `src/tray-fill/largePicture.mjs`, `src/tray-fill/packing.mjs`, `src/tray-fill/profiles.mjs`, `src/tray-fill/scheduleCableRow.mjs`, `src/tray-fill/section.mjs`, `src/tray-fill/workbook.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `tableUtils.mjs`, `tour.js`, `units.js`, `utils/cableImpedance.js`, `utils/cableLength.mjs`, `utils/conductorSize.mjs`
 
 **Undocumented Reads**
 - None
@@ -903,11 +903,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `settings.trayFillData`
-  - src/pages/cabletrayfill.js:2141 getItem(trayFillData)
+  - src/pages/cabletrayfill.js:361 getItem(trayFillData)
 
 **Detected Writes**
 - `settings.trayFillData`
-  - src/pages/cabletrayfill.js:2152 removeItem(trayFillData)
+  - src/pages/cabletrayfill.js:364 removeItem(trayFillData)
 
 ### Conduit Fill (`conduitfill.html`)
 

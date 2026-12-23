@@ -73,8 +73,8 @@ export default {
       page.byId('row-type').value = 'Power';
     },
     type: { trayDepth: ['4', '101.6'], 'row-tag': 'C-1', 'row-count': '3', 'row-size': '#3 AWG', 'row-od': ['1.25', '31.75'], 'row-weight': ['1.5', '2.23224591534'] },
-    regions: ['results', 'svgContainer', 'trayFillInfo'],
+    regions: ['tray-answer', 'results', 'svgContainer'],
     // Area = pi/4 x 1.25² = 1.227 in² = 792 mm². The tray is 24 in x 4 in = 610 x 102 mm. 1.5 lb/ft = 2.23 kg/m.
-    shows: [/Total Cable Weight: 2\.23 kg\/m/, /610 x 102 mm|610 mm x 102 mm/, /Cross-Sectional Area: 792 mm²/, /OD: 31\.8 mm Wt: 2\.23 kg\/m/]
+    shows: [/Weight of the cables 2\.23? kg\/m/, /Total Cable Weight: 2\.23 kg\/m/, /610(\.0)? mm x 102 mm/, /Cross-Sectional Area: 792 mm²/, /OD: 31\.8 mm Wt: 2\.23 kg\/m/]
   }
 };

@@ -110,6 +110,65 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'tray: a tray with no project, from the conductors to the share of the allowance'() {
+    const page = await open('cabletrayfill');
+    await press(page, 'drawBtn');
+    assert.match(text(page.document.querySelector('.field-message')), /Enter the outside diameter/);
+    const field = name => page.document.querySelector(`#cableTable tbody tr [data-field="${name}"]`);
+    const type = (name, value) => { field(name).value = value; change(field(name)); };
+    // A 3/C #12, which the list of the page doesn't hold.
+    type('count', '3');
+    type('size', '#12 AWG');
+    assert.equal(field('od').value, '0.37');
+    assert.match(text(field('od').closest('td')), /Default/);
+    type('od', '1.6');
+    type('weight', '');
+    await press(page, 'drawBtn');
+    const answer = page.byId('tray-answer');
+    // 12 in ladder tray: 14 in² for cables under 4/0. pi/4 x 1.6² = 2.011 in²: 14.4%.
+    assert.equal(headline(answer), 'The tray uses 14.4% of its NEC 392.22 allowance.');
+    assert.equal(badge(answer), 'Passes');
+    assert.match(text(page.byId('results')), /No weight for Cable 1/, 'the fill needs no weight');
+    // An entered diameter stays when the size changes, and asks for a look.
+    type('size', '#10 AWG');
+    assert.equal(field('od').value, '1.6');
+    assert.equal(field('od').closest('td').querySelector('[data-check]').hidden, false);
+    // Eight of them: 115% of the allowance. 16 in wide would pass (18.5 in²), as the button says.
+    await page.wait(30);
+    for (let i = 0; i < 7; i += 1) page.document.querySelector('.duplicateBtn').click();
+    await page.wait(40);
+    assert.equal(headline(answer), 'The tray is over: it uses 114.9% of its NEC 392.22 allowance. 16 in wide would pass.');
+    answer.querySelector('[data-answer-action="widen"]').click();
+    await page.wait(40);
+    assert.equal(page.byId('trayWidth').value, '16');
+    assert.equal(badge(answer), 'Near the limit');
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'tray: a project tray, and cables without a diameter are no pass'() {
+    const page = await open('cabletrayfill', { sample: true });
+    const answer = page.byId('tray-answer');
+    assert.match(headline(answer), /^TR-PWR-101 uses at most 17\.5% of its NEC 392\.22 allowance \(Zone 1/);
+    assert.match(text(page.byId('tray-fill-handoff')), /Its Article 392 result is drawn below.*not written back/);
+    const od = page.document.querySelector('#cableTable tbody [data-field="od"]');
+    od.value = '';
+    change(od);
+    await page.wait(40);
+    assert.match(headline(answer), /^Not calculated: CBL-.* has no diameter\.$/);
+    assert.equal(badge(answer), 'Not checked');
+    answer.querySelector('[data-answer-action="typical-od"]').click();
+    await page.wait(40);
+    assert.match(headline(answer), /^TR-PWR-101 uses at most \d/);
+    assert.match(text(page.byId('cableTable')), /Default/);
+    // A second compartment gets its own bar.
+    page.byId('addCompartmentBtn').click();
+    page.document.querySelectorAll('#cableTable tbody [data-field="zone"]').at(-1).value = '2';
+    change(page.document.querySelectorAll('#cableTable tbody [data-field="zone"]').at(-1));
+    await page.wait(40);
+    assert.equal(page.byId('results').querySelectorAll('.tray-bars .viz-bar').length, 2);
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'conduit: over the limit in use, with the size that passes one click away'() {
     const page = await open('conduitfill');
     page.byId('conduitType').value = 'EMT';

@@ -106,9 +106,9 @@ export const PAGE_HELP = Object.freeze({
     open: false
   },
   'cabletrayfill.html': {
-    enter: 'Inside width and load depth of the tray, the tray type, and each cable with its size, conductors, outside diameter and weight.',
-    get: 'A cross-section to scale, the fill allowed by NEC 392.22 with the fill used, and the weight per foot.',
-    means: 'Pass or fail comes from the NEC 392.22 rule that is named beside it. Packing density only shows how crowded the tray looks, so a tray may pass at a high density and fail at a low one.'
+    enter: 'Inside width and load depth of the tray, the tray type, and each cable with its conductors, size, outside diameter and weight. The conductors and the size are enough to start from typical values.',
+    get: 'A cross-section to scale, the share of the NEC 392.22 allowance that the cables use, and the weight per foot.',
+    means: 'At 100% of the allowance the tray is at the code limit, and the rule behind it is named below the answer. Packing density only shows how crowded the tray looks, so a tray may pass at a high density and fail at a low one.'
   },
   'conduitfill.html': {
     enter: 'Conduit type and trade size, then each cable with its outside diameter from the data sheet. Without one, enter the conductors and the size to start from a typical diameter.',

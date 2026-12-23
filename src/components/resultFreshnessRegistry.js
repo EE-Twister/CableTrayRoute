@@ -75,7 +75,6 @@ const RESULT_SCOPES = Object.freeze({
   ],
 
   // Tools that are not studies.
-  'cabletrayfill.html': page(['drawBtn'], { companions: ['svgContainer'], exports: ['expandBtn'] }),
   'costestimate.html': page(['estimate-btn'], { changedBy: ['reset-pricing-btn'] }),
 });
 

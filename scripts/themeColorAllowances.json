@@ -183,8 +183,8 @@
     "count": 8,
     "reason": "A fixed set of colors that tells zones, strings, devices or people apart."
   },
-  "src/pages/cabletrayfill.js": {
-    "count": 39,
+  "src/tray-fill/largePicture.mjs": {
+    "count": 20,
     "reason": "A drawing to scale or a picture of parts, on a sheet with its own background."
   },
   "src/conduit-fill/largePicture.mjs": {
