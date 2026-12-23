@@ -162,11 +162,15 @@ Typical `k_limit` values:
 **Dispatch logic:**
 
 ```
-Discharge:  P_AC = P_setpoint × η_rt     (blocked if SOC ≤ SOC_min)
-Charge:     P_AC = −P_setpoint / η_rt    (blocked if SOC ≥ SOC_max)
+Discharge:  P_AC = P_setpoint × √η_rt     (blocked if SOC ≤ SOC_min)
+Charge:     P_AC = −P_setpoint / √η_rt    (blocked if SOC ≥ SOC_max)
 Standby:    P_AC = 0, Q = 0
 Volt-VAR:   P_AC = 0, Q = Volt-VAR droop(V_bus)
 ```
+
+`η_rt` is the efficiency of a full round trip, so one way takes its square root, as
+[HOMER](https://support.ul-renewables.com/homer-manual-grid/battery_discharge_efficiency.html) does. A 1000 kW
+battery at 92% gives 959 kW and draws 1043 kW. `P_setpoint` is the power at the battery itself.
 
 **Returns:** `{ pAC_kW, qAC_kvar, socLimited, mode }`
 

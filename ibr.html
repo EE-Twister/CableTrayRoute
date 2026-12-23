@@ -123,8 +123,10 @@ I<sub>fault</sub> = k<sub>limit</sub> &times; I<sub>rated</sub>   (k<sub>limit</
         is limited by the inverter control loop to a small multiple of rated current.</p>
 
         <p><strong>4. BESS Dispatch:</strong></p>
-        <pre>P<sub>AC,discharge</sub> = P<sub>setpoint</sub> &times; &eta;<sub>rt</sub>   (blocked if SOC &le; SOC<sub>min</sub>)
-P<sub>AC,charge</sub> = &minus;P<sub>setpoint</sub> / &eta;<sub>rt</sub>   (blocked if SOC &ge; SOC<sub>max</sub>)</pre>
+        <pre>P<sub>AC,discharge</sub> = P<sub>setpoint</sub> &times; &radic;&eta;<sub>rt</sub>   (blocked if SOC &le; SOC<sub>min</sub>)
+P<sub>AC,charge</sub> = &minus;P<sub>setpoint</sub> / &radic;&eta;<sub>rt</sub>   (blocked if SOC &ge; SOC<sub>max</sub>)</pre>
+        <p>&eta;<sub>rt</sub> is the efficiency of a full round trip, so one way loses its square root: 92% gives 959 kW
+        out of 1000 kW. P<sub>setpoint</sub> is the power at the battery itself.</p>
 
         <p><strong>5. Frequency-Watt Response (IEEE 1547-2018 §6.5.2.7):</strong></p>
         <pre>P<sub>dispatch</sub> = P<sub>before</sub> &minus; P<sub>rated</sub> &times; (f &minus; f<sub>nom</sub> &minus; db) / (f<sub>nom</sub> &times; droop)   (when f &gt; f<sub>nom</sub> + db; not below 0)

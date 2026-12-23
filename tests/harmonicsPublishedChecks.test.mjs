@@ -321,3 +321,16 @@ describe('the reactor for a capacitor bank', () => {
     assert.match(rationale, /at order 3\.1\./);
   });
 });
+
+describe('the battery', () => {
+  it('loses the square root of the round trip one way, and the page prints that formula', async () => {
+    // HOMER: "the storage discharge efficiency is equal to the square root of the storage round-trip efficiency",
+    // https://support.ul-renewables.com/homer-manual-grid/battery_discharge_efficiency.html. sqrt(0.92) = 0.9592.
+    const at = mode => ibr.bessDispatch({ sRated_kW: 1000, sRated_kVA: 1100, soc_pct: 50, mode, roundTripEff: 0.92 }).pAC_kW;
+    assert.deepEqual([at('discharge'), at('charge')].map(Math.round), [959, -1043]);
+    const { readFile } = await import('node:fs/promises');
+    const page = await readFile(new URL('../ibr.html', import.meta.url), 'utf8');
+    assert.match(page, /P<sub>setpoint<\/sub> &times; &radic;&eta;<sub>rt<\/sub>/);
+    assert.match(page, /P<sub>setpoint<\/sub> \/ &radic;&eta;<sub>rt<\/sub>/);
+  });
+});
