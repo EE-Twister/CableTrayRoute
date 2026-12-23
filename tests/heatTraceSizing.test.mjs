@@ -828,3 +828,22 @@ describe('buildControllerSchedule', () => {
     assert.deepStrictEqual(schedule, []);
   });
 });
+
+describe('the hand calculation in docs/heat-trace-sizing.md', () => {
+  // 2 in steel pipe, 1 in fiberglass, 100 °F to 0 °F, 20 mph, 10% margin. By hand: ln(0.05556 / 0.03016) / (2 pi x 0.042) = 2.315,
+  // 1 / (2 pi x 0.05556 x 21.25) = 0.135, 55.56 / 2.450 x 0.3048 = 6.91 W/ft, x 1.10 x 1.10 = 8.4 W/ft.
+  // nVent H56882, Table 1, prints 6.8 W/ft with its 10% factor. The guide used to give 70.5 W/ft.
+  const run = pipeMaterial => runHeatTraceSizingAnalysis({
+    pipeNps: '2', insulationThicknessIn: 1, insulationType: 'fiberglass', pipeMaterial, lineLengthFt: 100,
+    maintainTempC: (100 - 32) / 1.8, ambientTempC: -32 / 1.8, environment: 'outdoor-windy', windSpeedMph: 20, safetyMarginPct: 10,
+  });
+  const guide = readFileSync(new URL('../docs/heat-trace-sizing.md', import.meta.url), 'utf8');
+
+  it('is what the calculator gives', () => {
+    assert.strictEqual(run('carbonSteel').requiredWPerFt.toFixed(1), '8.4');
+    assert.strictEqual(run('carbonSteel').recommendedCableRatingWPerFt, 10);
+    assert.strictEqual(run('pvc').requiredWPerFt.toFixed(1), '7.6');
+    assert.match(guide, /1\.10 \\times 1\.10 = 8\.4\\,\\text\{W\/ft\}/);
+    assert.match(guide, /the calculator gives 7\.6 W\/ft/);
+  });
+});
