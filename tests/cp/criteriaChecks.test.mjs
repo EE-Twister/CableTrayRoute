@@ -75,6 +75,7 @@ import { CP_STANDARDS_PROFILE } from '../../src/studies/cp/standardsProfile.js';
   assert.equal(outcome({ measuredInstantOffPotentialMv: -900, testPointCount: NaN, passingTestPointCount: NaN }), 'incomplete');
   // An on-potential counts only with its IR drop (Appendix D, section II): -950 + 60 = -890 mV.
   assert.equal(outcome({ testMethod: 'on-potential', measuredInstantOffPotentialMv: -950 }), 'incomplete');
+  assert.equal(outcome({ testMethod: 'on-potential', measuredInstantOffPotentialMv: -950, measuredIrDropMv: 0 }), 'incomplete');
   assert.equal(outcome({ testMethod: 'on-potential', measuredInstantOffPotentialMv: -950, measuredIrDropMv: 60 }), 'pass');
   // A coupon at -900 mV that decays by 120 mV meets both. At -780 mV the decay alone is enough.
   const coupon = check({ testMethod: 'coupon', measuredInstantOffPotentialMv: -900, couponDepolarizationMv: 120 });

@@ -290,7 +290,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <tbody>${rows.join('')}</tbody>
           </table>
         </div>
-        <p class="field-hint">Impulse voltages are peak values. Safety factor ${safetyFactor} (${result.inputs?.insulationType === 'external' ? 'external' : 'internal'} insulation). Altitude correction at ${tidyNumber(air.altitudeM, 0)} m: ${air.kaLI} for impulses, ${air.kaPF} for power frequency.</p>
+        <p class="field-hint">Impulse voltages are peak values. Safety factor ${safetyFactor}${result.inputs?.insulationType ? ` (${result.inputs.insulationType === 'external' ? 'external' : 'internal'} insulation)` : ', from before the kind of insulation was asked'}. Altitude correction at ${tidyNumber(air.altitudeM, 0)} m: ${air.kaLI} for impulses, ${air.kaPF} for power frequency.</p>
         <h3>Standard levels at Um ${standardRow.um} kV</h3>
         <div class="table-scroll-x">
           <table class="data-table" aria-label="Standard insulation levels">
@@ -298,7 +298,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <tbody><tr><td>${list(standardRow.liwv)}</td><td>${list(standardRow.siwv)}</td><td>${list(standardRow.pfwv)}</td></tr></tbody>
           </table>
         </div>
-        <p class="field-hint">IEC 60071-1, ${standardRow.rangeII ? 'Range II' : 'Range I'}. ${standardRow.levelsNotHeld ? 'This study does not hold the levels for this voltage. Take them from Table 3 of the standard.' : 'The level in bold is the one that was chosen.'}</p>
+        <p class="field-hint">IEC 60071-1, ${standardRow.rangeII ? 'Range II' : 'Range I'}. ${standardRow.levelsNotHeld ? 'This study does not hold the levels for this voltage. Take them from Table 3 of the standard.' : `The level in bold is the one that was chosen.${li?.selectedBilKv && si?.selectedSilKv ? ' The two are chosen one by one, so check that they are a standard pair in Table 3.' : ''}`}</p>
         ${risk ? `<h3>Risk of a flashover per lightning surge</h3>
         <p><strong>${risk.riskOfFailure > 0 ? risk.riskOfFailure.toExponential(2) : 'Below 1e-8'}</strong>. The usual targets are 1e-4 or less for transmission and 1e-3 or less for distribution (IEC 60071-2 Annex A).</p>
         <p class="field-hint">Insulation that flashes over in half of all cases at ${kv(risk.u50)}, z = ${risk.z}.</p>` : ''}

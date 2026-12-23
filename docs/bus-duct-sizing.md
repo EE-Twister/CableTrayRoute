@@ -109,7 +109,7 @@ L_max [ft] = √(8 × S_y × Z / 12 / (F/L))
 ## Limitations
 
 - Resistance and reactance are generic estimates derived from conductor cross-section (copper about 20/I mΩ/ft, aluminum about 30/I mΩ/ft). They are order-of-magnitude values; use the manufacturer's published impedance for final design.
-- The weight is indicative, for three phases without a neutral. Copper is the heavier of the Siemens Sentron and ABB ReliaGear tables, and aluminum is at or above both. A neutral and a ground bar can make the duct up to 45% heavier, so take the weight for the hangers from the data sheet.
+- The weight is indicative, for three phases without a neutral. Copper is the heavier of the Siemens Sentron and ABB ReliaGear tables, and aluminum is at or above both. A full neutral and a ground bar can make the duct up to 45% heavier, and a double neutral more, so take the weight for the hangers from the data sheet.
 - A blank conductor spacing or support span reads **Not checked**. No value is assumed.
 - Leave the fault current blank when it isn't known. The load and the voltage drop are still answered, and the span reads **Not checked**.
 - The busway's own short-circuit rating always reads **Not checked**, because the page does not hold manufacturers' ratings. Compare the fault current with the data sheet.

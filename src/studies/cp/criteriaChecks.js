@@ -84,7 +84,7 @@ export function evaluateCriteriaChecks(input, standardsProfile) {
   const rule = potentialCriteriaRule(input);
   // An on-potential holds the IR drop, which has to be known before the reading counts (Appendix D, section II).
   const potentialKnown = Number.isFinite(dataUsed.correctedInstantOffPotentialMv)
-    && (dataUsed.testMethod !== 'on-potential' || Number.isFinite(input.measuredIrDropMv));
+    && (dataUsed.testMethod !== 'on-potential' || input.measuredIrDropMv > 0);
   const instantOffStatus = rule.need === 'shift' ? 'not-applicable' : toCheckStatus(dataUsed.correctedInstantOffPotentialMv <= -850, potentialKnown);
   const polarizationStatus = toCheckStatus(dataUsed.correctedPolarizationShiftMv >= 100, Number.isFinite(dataUsed.correctedPolarizationShiftMv));
   const coverageKnown = Number.isInteger(dataUsed.testPointCount)
