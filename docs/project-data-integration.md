@@ -31,7 +31,7 @@ Import validation checks required collections, row object types, One-Line sheet 
 Specialized project-scope selectors are available where a study must target a particular record:
 
 - **Bus Duct Sizing** selects a load or circuit and derives voltage, phases, load current, cable-route length, maximum ambient, and the Short Circuit current at the equipment the run is fed from.
-- **Voltage Flicker** derives the supply strength and X/R from Short Circuit, at the bus that feeds the largest disturbance and without the contribution of running motors, and builds disturbance rows from matching project loads such as motors, furnaces, welders, and wind resources.
+- **Voltage Flicker** derives the supply strength and X/R from Short Circuit, at the bus that feeds the largest disturbance and without the contribution of running motors and with cables at 75 °C, and builds disturbance rows from matching project loads such as motors, furnaces, welders, and wind resources.
 - **IEC 60287** selects a cable and derives conductor size/material, insulation basis, core count, installation method, operating voltage, and maximum ambient.
 - **BESS Hazard** reuses the selected Battery Sizing bank energy, chemistry, rack layout, equipment context, and maximum ambient.
 - **Insulation Coordination** selects equipment or a circuit and derives the study label, nominal voltage, IEC highest-voltage class, site altitude, and arrester MCOV where available.

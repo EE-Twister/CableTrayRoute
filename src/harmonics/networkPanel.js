@@ -26,7 +26,7 @@ const BUSES_SHOWN = 25;
 function runNetwork(runNetworkHarmonics, options = {}) {
   const network = runNetworkHarmonics(options);
   if (network.calculationStatus !== 'unsupported' || !/PCC source impedance/.test(network.requiredInputs?.[0] || '')) return network;
-  const { supplyMva, xrRatio } = readProjectValues().location(network.topology?.pccBusId);
+  const { supplyMva, supplyXr: xrRatio } = readProjectValues().location(network.topology?.pccBusId);
   if (!hasValue(supplyMva)) {
     const components = (getOneLine()?.sheets || []).flatMap(sheet => sheet?.components || []);
     const drawn = drawnSupplyAt(components, network.topology?.pccBusId);

@@ -167,7 +167,7 @@ function starterFields(controller) {
   return { starter_type: type, ...Object.fromEntries(names.filter(name => finite(read(name)) > 0).map(name => [name, read(name)])) };
 }
 
-/** The path from the source to the motor, in ohms, from the saved Short Circuit study. */
+/** What lies between the sources and the motor, in ohms with cables at running temperature, from the saved Short Circuit study. */
 function supplyImpedance(record, studies, assessments) {
   const fault = savedFaultAt(studies, [record.id, record.tag, record.ref, record.label], { assessments, allowUnassessed: !assessments });
   return fault.supplyR !== null && fault.supplyX !== null ? fault : { ...fault, supplyR: null, supplyX: null };
@@ -220,7 +220,7 @@ export function buildMotorStartProjectInputs({ oneLine = {}, equipment = [], loa
     const fault = hasThevenin ? null : supplyImpedance(record, studies, studyAssessments);
     const used = [...sources];
     if (fault?.supplyR != null) used.push({ path: `studyResults.${fault.studyKey}`, label: fault.studyName });
-    else if (fault) withoutSupply.push({ tag: text(record.tag || record.label || record.id) || 'a motor', reason: fault.reason || 'The study has no single path from the source to it.' });
+    else if (fault) withoutSupply.push({ tag: text(record.tag || record.label || record.id) || 'a motor', reason: fault.reason || fault.supplyReason || `The ${fault.studyName || 'Short Circuit'} study has no supply impedance at it.` });
     const merged = {
       ...record,
       ...(inferredHp ? { hp: inferredHp } : {}),

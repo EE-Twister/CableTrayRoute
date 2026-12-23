@@ -102,7 +102,8 @@ it('fills Motor Start from the Load List, the nameplate and Short Circuit', asyn
   assert.equal(motor.hp, 24.9, '18.6 / 0.746');
   assert.equal(motor.pf, 0.85);
   assert.equal(motor.inrushMultiple, 6, '183 / 30.5');
-  const path = saved['comp-pmp-101'].provenance.impedance.network.motors.sourcePath;
+  // The supply with cables at running temperature, not the path of the fault with its cool ones.
+  const path = saved['comp-pmp-101'].provenance.impedance.supply;
   near(motor.thevenin_r, path.r, 1e-5, 'R from the source to the pump');
   near(motor.thevenin_x, path.x, 1e-5, 'X from the source to the pump');
   assert.ok(motor.projectSources.some(source => source.label === 'Short Circuit'));

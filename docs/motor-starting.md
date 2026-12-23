@@ -11,7 +11,7 @@ The Motor Starting page is a deliberate study workflow. It automatically assembl
 5. Select a starting method and enter its setting and time.
 6. Run the selected motors. A valid run is saved to the project and can be exported to CSV.
 
-Horsepower comes from the motor's own rating, or from its kW at 0.746 kW per hp. Source resistance and reactance come from a current Short Circuit study at the motor, and the power factor from the Load List.
+Horsepower comes from the motor's own rating, or from its kW at 0.746 kW per hp. Source resistance and reactance come from a current Short Circuit study at the motor, with cables at 75 °C as in a running plant, although the study takes the fault itself with cool cables, and the power factor from the Load List.
 
 Linked fields have a green source edge. Editing one marks it as a local study override so project values and study-only assumptions remain distinguishable. The page uses 0.90 power factor, 0.90 efficiency, 6× locked-rotor current, and a starting power factor of 0.3 as visible screening defaults where the project has no value. Source impedance and non-VFD inertia are required rather than silently assumed.
 

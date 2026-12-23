@@ -63,13 +63,14 @@ export function savedStudyState(studyKey, studies, assessments = {}, { allowUnas
 /**
  * @typedef {{
  *   kA: number | null, earthKA: number | null, prefaultKV: number | null, supplyR: number | null, supplyX: number | null, highestKA: number | null, highestKind: string, xrRatio: number | null, supplyKva: number | null, supplyXr: number | null,
- *   location: string, studyKey: string, studyName: string, reason: string
+ *   supplyReason: string, withMotors: boolean, location: string, studyKey: string, studyName: string, reason: string
  * }} SavedFault
- * `earthKA` is the line-to-ground fault. `supplyR` and `supplyX` are the path from the source to here, in ohms.
+ * `earthKA` is the line-to-ground fault.
  * `highestKA` is the largest of the three-phase and earth faults, for whatever has to withstand the current; a
  * transformer secondary can see more to ground than between phases.
- * `kA` and `xrRatio` are as Short Circuit reports them, running motors included. `supplyKva` and `supplyXr` are
- * for the supply alone, or null when the study lists no motors there.
+ * `kA` and `xrRatio` are as Short Circuit reports them, for a fault: running motors included (`withMotors`), cables cool.
+ * `supplyR`, `supplyX`, `supplyKva` and `supplyXr` are for what a voltage does: the sources and the way from them alone,
+ * with cables at running temperature. Where a study of this app doesn't hold them, `supplyReason` says what to do.
  */
 
 /**
@@ -81,7 +82,7 @@ export function savedStudyState(studyKey, studies, assessments = {}, { allowUnas
  */
 export function savedFaultAt(studies, locations, { assessments = {}, allowUnassessed = false } = {}) {
   const wanted = (Array.isArray(locations) ? locations : [locations]).map(value => String(value ?? '').trim()).filter(Boolean);
-  const nothing = { kA: null, earthKA: null, prefaultKV: null, supplyR: null, supplyX: null, highestKA: null, highestKind: '', xrRatio: null, supplyKva: null, supplyXr: null, location: wanted[0] || '', studyKey: '', studyName: '', reason: '' };
+  const nothing = { kA: null, earthKA: null, prefaultKV: null, supplyR: null, supplyX: null, highestKA: null, highestKind: '', xrRatio: null, supplyKva: null, supplyXr: null, supplyReason: '', withMotors: false, location: wanted[0] || '', studyKey: '', studyName: '', reason: '' };
   const states = FAULT_STUDIES.map(studyKey => ({ studyKey, ...savedStudyState(studyKey, studies, assessments, { allowUnassessed }) }));
   const usable = states.filter(state => state.usable);
   const act = 'Run Short Circuit, or enter the available fault current.';
@@ -99,7 +100,7 @@ export function savedFaultAt(studies, locations, { assessments = {}, allowUnasse
       const kA = match ? firstPositive(match[1], FAULT_FIELDS) : null;
       if (!match || kA === null) continue;
       const governing = governingFault(match[1]);
-      return { ...nothing, kA, earthKA: firstPositive(match[1], ['lineToGroundKA', 'ik1KA']), prefaultKV: firstPositive(match[1], ['prefaultKV']), highestKA: Math.max(kA, governing?.kA ?? 0), highestKind: governing?.kind ?? '', xrRatio: firstPositive(match[1], XR_FIELDS), ...supplyLevel(match[1]), location, studyKey, studyName: STUDY_NAMES[studyKey] };
+      return { ...nothing, kA, earthKA: firstPositive(match[1], ['lineToGroundKA', 'ik1KA']), prefaultKV: firstPositive(match[1], ['prefaultKV']), highestKA: Math.max(kA, governing?.kA ?? 0), highestKind: governing?.kind ?? '', xrRatio: firstPositive(match[1], XR_FIELDS), ...supplyLevel(match[1], STUDY_NAMES[studyKey], location), location, studyKey, studyName: STUDY_NAMES[studyKey] };
     }
     // One figure for the whole project, as an imported result can hold.
     const kA = firstPositive(study, FAULT_FIELDS);
@@ -110,24 +111,25 @@ export function savedFaultAt(studies, locations, { assessments = {}, allowUnasse
 }
 
 /**
- * Fault level of the supply without the running motors: V² / |Z| of the source path, or on a meshed network,
- * where the study saves no single path, the reported level less the motors' share.
- * @param {any} row
+ * What stands behind the voltage at a location: V² / |Z| of the supply that the study saves with its cables at running
+ * temperature. The impedance of the fault itself is not used in its place, because its cool cables hide part of a dip.
+ * A result that doesn't say how it was worked out, such as an imported one, gives its reported level only.
+ * @param {any} row @param {string} studyName @param {string} location
  */
-function supplyLevel(row) {
+function supplyLevel(row, studyName, location) {
   const impedance = row?.provenance?.impedance;
-  const motors = impedance?.network?.motors;
+  const known = { withMotors: Boolean(impedance?.network?.motors) };
+  if (!impedance) return known;
+  const r = Number(impedance.supply?.r);
+  const x = Number(impedance.supply?.x);
+  const size = Math.hypot(r, x);
+  if (!(size > 0)) {
+    return { ...known, supplyReason: impedance.supply === null
+      ? `The ${studyName} study has no supply impedance at ${location}.`
+      : `The saved ${studyName} study is out of date, so its supply impedance is not used. It was saved before the study worked that out with cables at running temperature. Run ${studyName} again.` };
+  }
   const kV = Number(row?.prefaultKV);
-  // With no motors on the network, its total is the path from the source.
-  const path = motors ? motors.sourcePath : impedance?.network ? { r: impedance.totalR, x: impedance.totalX } : null;
-  const known = Math.hypot(Number(path?.r), Number(path?.x)) > 0 ? { supplyR: Number(path.r), supplyX: Number(path.x) } : {};
-  if (!motors || !(kV > 0)) return { supplyKva: null, supplyXr: null, ...known };
-  const r = Number(motors.sourcePath?.r);
-  const x = Number(motors.sourcePath?.x);
-  if (Math.hypot(r, x) > 0) return { supplyKva: (kV * kV * 1000) / Math.hypot(r, x), supplyXr: r > 0 && x > 0 ? x / r : null, ...known };
-  const share = Number(motors.sharePct);
-  const kA = firstPositive(row, FAULT_FIELDS);
-  return { supplyKva: share > 0 && share < 100 && kA ? Math.sqrt(3) * kV * kA * 1000 * (1 - share / 100) : null, supplyXr: null };
+  return { ...known, supplyR: r, supplyX: x, supplyKva: kV > 0 ? (kV * kV * 1000) / size : null, supplyXr: r > 0 && x > 0 ? x / r : null };
 }
 
 /**

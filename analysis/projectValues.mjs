@@ -74,7 +74,7 @@ export function createProjectValues(project = {}) {
     const at = name ? ` at ${name}` : '';
     const source = fault.studyName || 'Short Circuit';
     /** @param {number|null} value @param {string} unit @param {string} what */
-    const from = (value, unit, what) => (value === null ? missingValue(unit, fault.reason || `The ${source} study has no ${what}${at}.`, source) : studyValue(value, unit, source, `${what[0].toUpperCase()}${what.slice(1)}${at}.`));
+    const from = (value, unit, what) => (value === null ? missingValue(unit, fault.reason || (what.includes('supply') && fault.supplyReason) || `The ${source} study has no ${what}${at}.`, source) : studyValue(value, unit, source, `${what[0].toUpperCase()}${what.slice(1)}${at}.`));
     const kV = fault.prefaultKV;
     return {
       faultKA: from(fault.kA, 'kA', 'three-phase fault current'),
@@ -83,6 +83,7 @@ export function createProjectValues(project = {}) {
       faultMva: from(kV && fault.kA ? rounded(Math.sqrt(3) * kV * fault.kA) : null, 'MVA', 'fault level'),
       supplyMva: from(fault.supplyKva ? rounded(fault.supplyKva / 1000) : null, 'MVA', 'fault level of the supply without the running motors'),
       xrRatio: from(fault.xrRatio, '', 'X/R ratio'),
+      supplyXr: from(rounded(fault.supplyXr, 3), '', 'X/R of the supply'),
       supplyROhm: from(rounded(fault.supplyR, 6), 'ohm', 'resistance of the supply'),
       supplyXOhm: from(rounded(fault.supplyX, 6), 'ohm', 'reactance of the supply'),
     };
