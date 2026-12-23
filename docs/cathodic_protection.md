@@ -90,7 +90,9 @@ i<sub>design,A</sub> = i<sub>design</sub> / 1000
 ### 2) Exposed area (coating models)
 
 - **Fixed factor:** `A_exposed = A_surf × f_cb`
-- **Degradation curve:** computes life-averaged factor from `f0`, `fEOL`, and exponent `k`, then applies `A_exposed = A_surf × f_effective`.
+- **Degradation curve, galvanic anodes:** computes life-averaged factor from `f0`, `fEOL`, and exponent `k`, then applies `A_exposed = A_surf × f_effective`. The average is right for the anode mass, which is used up over the whole life. The result also states the current with the coating at its worst. The page does not check that the anodes can still give that current.
+- **Degradation curve, ICCP:** uses the higher of `f0` and `fEOL`, normally the end-of-life factor. A rectifier has to deliver the largest current of the life. For a curve from 0.02 to 0.10 this is 0.10, where the average is 0.06, so the rectifier needs 67% more current than with the average.
+- **Fixed factor and segment condition, ICCP:** the factors count as entered. Enter the ones expected at the end of life.
 - **Segment condition:** computes segment factors `f_seg,i`, averages to `f_effective`, then applies `A_exposed = A_surf × f_effective`.
 
 ### 3) Required current
@@ -136,6 +138,11 @@ For ICCP systems, galvanic mass and predicted-life equations are not evaluated. 
 - Voltage headroom = `V_rated − V_rectifier,required`
 
 The preliminary ICCP source passes only when both headroom values are zero or greater.
+
+`I_required` is the current with the coating at its worst when a degradation curve is entered (section 2).
+DNV-RP-B401 (2005) makes the same split: the mean demand sets the anode mass, and the final demand, with
+the final coating factor, sets the current that must be available at the end of life (6.4.4 and 7.8.4).
+It is written for galvanic anodes, and its clause 1.2.2 says that parts of the method hold for rectifiers.
 
 ### 8) Sensitivity and design-review scenarios
 
