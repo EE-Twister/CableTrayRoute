@@ -135,7 +135,7 @@ describe('a study run with no project open', () => {
     assert.equal(store.getStudies()[KEY].rulingSpan, 552.2);
     assert.equal(store.getStudyAssessment(KEY).freshness, 'current');
     store.setTrays([{ tray_id: 'T-1' }, { tray_id: 'T-2' }]);
-    assert.equal(store.getStudyAssessment(KEY).freshness, 'stale');
+    assert.equal(store.getStudyAssessment(KEY).freshness, 'current', 'it does not read trays');
   });
 
   it('saves into the open project as before', () => {
@@ -291,7 +291,7 @@ describe('typed inputs carried over the reload', () => {
     tagName, id: '', name: '', className: '', type: 'text', value: '', checked: false, heard: [], closest: () => null,
     dispatchEvent(event) { this.heard.push(event.type); this.onevent?.(event); }, ...properties
   });
-  const form = (fields, buttons = []) => ({ querySelectorAll: selector => (selector.startsWith('input') ? fields : buttons) });
+  const form = (fields, buttons = []) => ({ querySelector: () => null, querySelectorAll: selector => (selector.startsWith('input') ? fields : buttons) });
 
   it('tell the page about each value that differs, and win over what the page then fills in', () => {
     const build = () => {

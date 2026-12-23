@@ -148,7 +148,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --------------------------------------------------------------------------
 
-  function addLoadRow(label = '', kw = '', demandFactor = '1.0') {
+  function addLoadRow(label = '', kw = '', demandFactor = '1') {
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><input type="text" class="load-label" value="${escHtml(String(label))}"
