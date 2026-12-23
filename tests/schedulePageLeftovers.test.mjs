@@ -1,5 +1,6 @@
 /** Faults that two build rounds left open on the schedule pages, each on the page itself and on the Core sample. */
 import assert from 'node:assert/strict';
+import { linkedToList } from '../src/equipment-arrangements/roomAnswer.mjs';
 import { openOnSample, runPageCases, text } from './helpers/samplePages.mjs';
 
 /** Types into a field and leaves it. */
@@ -93,5 +94,22 @@ await runPageCases(import.meta.url, {
     await page.wait(900);
     assert.equal(byTag(page.store.getEquipment(), 'SWBD-101').voltage, '4160');
     assert.equal(busKv(), 4.16);
+  },
+
+  /** A block follows its Equipment List row through a new tag, so a later change of size still reaches it. */
+  async equipmentarrangements() {
+    const room = { width: 40, depth: 30, height: 12, walls: { north: 'Gypsum', south: 'Gypsum', east: 'Gypsum', west: 'Gypsum' }, interiorWalls: [], doorways: [] };
+    const block = { name: 'SWBD-101', width: 5, depth: 3, height: 7, voltage: '480V', facing: 'south', x: 10, y: 5 };
+    const page = await openOnSample({ html: 'equipmentarrangements.html', scripts: ['src/equipmentarrangements.js'], change(store) {
+      const row = store.getEquipment().find(item => item.tag === 'SWBD-101');
+      store.setItem('equipmentArrangements', [{ id: 'a1', name: 'Room', room, equipment: [
+        { ...block, id: 'e1', listTag: 'SWBD-101', listId: row.id },
+        { ...block, id: 'e2', name: 'Typed by hand', x: 25 },
+      ] }]);
+      store.setEquipment(store.getEquipment().map(item => (item === row || item.id === row.id ? { ...item, tag: 'SWBD-9', width: '9' } : item)));
+    } });
+    await page.wait(30);
+    assert.match(text(page.byId('list-change-notice')), /SWBD-9, .*width 5 to 9 ft/);
+    assert.deepEqual(linkedToList([{ name: 'A', listTag: 'A' }, { name: 'B' }], [{ id: 'a', tag: 'A' }]), [{ name: 'A', listTag: 'A', listId: 'a' }, { name: 'B' }]);
   },
 });
