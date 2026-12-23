@@ -1467,7 +1467,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults.insulationCoordination`
   - analysis/reportSupplementalSections.mjs:476 studies?.insulationCoordination
 - `studyResults.lighting`
-  - analysis/reportSupplementalSections.mjs:613 studies?.lighting
+  - analysis/reportSupplementalSections.mjs:619 studies?.lighting
 - `studyResults.loadFlow`
   - analysis/projectReport.mjs:856 studies.loadFlow
   - analysis/savedStudyValues.mjs:142 studies.loadFlow
@@ -1662,7 +1662,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults.insulationCoordination`
   - analysis/reportSupplementalSections.mjs:476 studies?.insulationCoordination
 - `studyResults.lighting`
-  - analysis/reportSupplementalSections.mjs:613 studies?.lighting
+  - analysis/reportSupplementalSections.mjs:619 studies?.lighting
 - `studyResults.loadFlow`
   - analysis/projectReport.mjs:856 studies.loadFlow
   - analysis/savedStudyValues.mjs:142 studies.loadFlow
@@ -3176,18 +3176,18 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/studyApproval.js:227 getStudyApprovals()
 - `settings.studyProvenance`
   - src/components/studyApproval.js:192 getStudyProvenance()
-  - src/pages/insulationcoordination.js:127 captureStudyRunContext()
+  - src/pages/insulationcoordination.js:129 captureStudyRunContext()
   - src/projectValues.js:25 getStudyAssessments()
   - src/quality/studyAnswer.mjs:16 getStudyAssessment()
   - src/quality/usedStudies.mjs:17 getStudyProvenance()
 - `studyResults`
-  - src/pages/insulationcoordination.js:61 getStudies()
+  - src/pages/insulationcoordination.js:63 getStudies()
   - src/projectValues.js:24 getStudies()
   - src/projectValues.js:25 getStudyAssessments()
   - src/quality/studyAnswer.mjs:16 getStudyAssessment()
   - src/quality/usedStudies.mjs:17 getStudies()
 - `studyResults.insulationCoordination`
-  - src/pages/insulationcoordination.js:61 getStudies().insulationCoordination
+  - src/pages/insulationcoordination.js:63 getStudies().insulationCoordination
 - `studyResults.loadFlow`
   - analysis/projectValues.mjs:252 studies.loadFlow
   - analysis/savedStudyValues.mjs:142 studies.loadFlow
@@ -3200,11 +3200,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/studyApproval.js:251 setStudyApproval()
   - src/components/studyApproval.js:259 clearStudyApproval()
 - `settings.studyProvenance`
-  - src/pages/insulationcoordination.js:127 saveShownStudy()
+  - src/pages/insulationcoordination.js:129 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 - `studyResults`
-  - src/pages/insulationcoordination.js:127 saveShownStudy()
+  - src/pages/insulationcoordination.js:129 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 
@@ -3303,7 +3303,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - analysis/studyLifecycle.mjs:282 captureStudyRunContext()
   - analysis/studyLifecycle.mjs:510 captureStudyRunContext()
-  - src/pages/groundgrid.js:167 captureStudyRunContext()
+  - src/pages/groundgrid.js:168 captureStudyRunContext()
   - src/projectValues.js:25 getStudyAssessments()
 - `studyResults`
   - src/projectValues.js:24 getStudies()

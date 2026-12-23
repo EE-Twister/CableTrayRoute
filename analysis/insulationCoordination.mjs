@@ -18,8 +18,9 @@
  *      Ka is the atmospheric correction factor for altitude.
  *   4. Select the lowest standard insulation level from IEC 60071-1 Table 2/3 with
  *      BIL (LIWV) ≥ Ucw_LI and PFWV ≥ Ucw_TOV.
- *   5. Verify protective margins of the surge arrester:
- *        Mp_LI (%) = (BIL_selected / Ures_LI − 1) × 100  ≥ 20 %
+ *   5. Verify protective margins of the surge arrester, for lightning at the equipment and not only at the arrester:
+ *        U_equipment = Ures_LI + 2 × S × L / 300, at most 2 × Ures_LI
+ *        Mp_LI (%) = (BIL_selected / U_equipment − 1) × 100  ≥ 20 %
  *        Mp_SI (%) = (SIL_selected / Ures_SI − 1) × 100  ≥ 15 %
  *   6. (Optional) Estimate statistical risk of failure per IEC 60071-2 Annex A using
  *      a simplified Gaussian convolution model.
@@ -98,6 +99,38 @@ export const TOV_FACTOR = {
   high_resistance:     1.73,
   isolated:            1.73,
 };
+
+/** Speed of a surge along an overhead conductor, in m/µs. */
+const SURGE_SPEED = 300;
+
+/**
+ * Lightning voltage at equipment that stands away from its arrester. The surge is reflected there, so the voltage rises
+ * above what the arrester holds until the relief from the arrester arrives.
+ *
+ *   Urp = Upl + 2 × S × T for Upl ≥ 2 × S × T, otherwise Urp = 2 × Upl, with T = L / 300 m/µs
+ *   L is the conductor between arrester and equipment, plus both leads of the arrester and its own length.
+ *
+ * Source: IS/IEC 60071-2:1996, clause 2.3.4.5 (law.resource.org/pub/in/bis/S05/is.iec.60071.2.1996.pdf). It is a
+ * simplified estimate, and the clause warns that the capacitance of a transformer can raise the voltage further.
+ * For switching surges the distance doesn't count within a substation (clause 2.3.3.7).
+ *
+ * @param {number} arresterResKvPeak  Lightning residual voltage of the arrester (kV peak)
+ * @param {number} steepnessKvPerUs   Steepness S of the incoming surge (kV/µs)
+ * @param {number} distanceM          Distance L (m)
+ * @returns {number} Voltage at the equipment (kV peak)
+ */
+export function voltageAtEquipment(arresterResKvPeak, steepnessKvPerUs, distanceM) {
+  if (![arresterResKvPeak, steepnessKvPerUs, distanceM].every(value => Number.isFinite(value) && value > 0)) {
+    throw new Error('The residual voltage, the steepness and the distance must be greater than zero');
+  }
+  return round(Math.min(2 * arresterResKvPeak, arresterResKvPeak + (2 * steepnessKvPerUs * distanceM) / SURGE_SPEED), 2);
+}
+
+/** The lightning margin at the equipment, or null. A study saved before the distance counted holds only the one at the arrester. @param {any} li */
+export const marginAtEquipment = li => (li?.equipmentKvPeak > 0 ? li.protectiveMargin ?? null : null);
+
+/** The lightning margin at the terminals of the arrester, also of a study saved before the distance counted. @param {any} li */
+export const marginAtArrester = li => (li && 'arresterMargin' in li ? li.arresterMargin : li?.protectiveMargin) ?? null;
 
 function round(v, d = 3) {
   const p = 10 ** d;
@@ -359,6 +392,8 @@ function standardNormalCDF(z) {
  * @param {object}   [inputs.lightningImpulse]       Lightning stress inputs
  * @param {number}   [inputs.lightningImpulse.representativeKvPeak]  Urp for LI (kV peak, = arrester Ures_LI)
  * @param {number}   [inputs.lightningImpulse.arresterResidualKvPeak] Surge arrester LI residual voltage (kV peak)
+ * @param {number}   [inputs.lightningImpulse.distanceM] Distance from arrester to equipment, with the leads (m)
+ * @param {number}   [inputs.lightningImpulse.steepnessKvPerUs] Steepness of the incoming lightning surge (kV/µs)
  * @param {object}   [inputs.switchingImpulse]       Switching stress inputs (Range II or large systems)
  * @param {number}   [inputs.switchingImpulse.representativeKvPeak]  Urp for SI (kV peak, = arrester Ures_SI)
  * @param {number}   [inputs.switchingImpulse.arresterResidualKvPeak] Surge arrester SI residual voltage (kV peak)
@@ -447,22 +482,37 @@ export function runInsulationCoordinationStudy(inputs) {
     if (!Number.isFinite(lightningImpulse.arresterResidualKvPeak)) {
       missingInputs.push('Lightning arrester residual voltage Ures (kV peak)');
     }
+    // Zero is no distance: the leads of the arrester always count.
+    if (!(lightningImpulse.distanceM > 0)) missingInputs.push('Distance from the arrester to the equipment, with its leads (m)');
+    if (!(lightningImpulse.steepnessKvPerUs > 0)) missingInputs.push('Steepness of the lightning surge (kV/µs)');
     if (approach === 'statistical' && statisticalLI && !Number.isFinite(statisticalLI.meanKvPeak)) {
       missingInputs.push('Mean lightning overvoltage for the statistical risk (kV peak)');
     }
   }
   if (lightningImpulse && Number.isFinite(lightningImpulse.representativeKvPeak)) {
-    const ucwLI = coordinationWithstandVoltage(lightningImpulse.representativeKvPeak, ks, kaLI);
+    const { representativeKvPeak: enteredKv, arresterResidualKvPeak: residualKv, steepnessKvPerUs, distanceM } = lightningImpulse;
+    const equipmentKvPeak = [residualKv, steepnessKvPerUs, distanceM].every(value => value > 0) ? voltageAtEquipment(residualKv, steepnessKvPerUs, distanceM) : null;
+    // The surge that was entered can leave the distance out. The level then goes by the higher of the two.
+    const surgeKvPeak = Math.max(enteredKv, equipmentKvPeak ?? 0);
+    if (surgeKvPeak > enteredKv) {
+      warnings.push(
+        `${equipmentKvPeak} kV works out at the equipment, ${distanceM} m from the arrester. That is more than the ${enteredKv} kV entered as the lightning surge, so the level is chosen for ${equipmentKvPeak} kV.`
+      );
+    }
+    const ucwLI = coordinationWithstandVoltage(surgeKvPeak, ks, kaLI);
     const { selectedBilKv, availableBilKv } = selectStandardBil(umKv, ucwLI);
 
-    let liMargin = null;
-    if (selectedBilKv !== null && Number.isFinite(lightningImpulse.arresterResidualKvPeak)) {
-      liMargin = protectiveMargin(selectedBilKv, lightningImpulse.arresterResidualKvPeak, 'li');
-      if (!liMargin.pass) {
-        warnings.push(
-          `Lightning impulse protective margin (${liMargin.marginPct}%) is below the required ${MIN_PROTECTIVE_MARGIN_LI_PCT}%. Consider a lower arrester protective level or higher BIL.`
-        );
-      }
+    const marginOver = kvPeak => (selectedBilKv !== null && Number.isFinite(kvPeak) ? protectiveMargin(selectedBilKv, kvPeak, 'li') : null);
+    const arresterMargin = marginOver(residualKv);
+    const liMargin = marginOver(equipmentKvPeak ?? NaN);
+    if (liMargin?.pass === false) {
+      warnings.push(
+        `The lightning margin at the equipment (${liMargin.marginPct}%) is below the required ${MIN_PROTECTIVE_MARGIN_LI_PCT}%. At the arrester it is ${arresterMargin.marginPct}%. Move the arrester closer, or choose a lower arrester protective level or a higher BIL.`
+      );
+    } else if (arresterMargin?.pass === false) {
+      warnings.push(
+        `Lightning impulse protective margin (${arresterMargin.marginPct}%) is below the required ${MIN_PROTECTIVE_MARGIN_LI_PCT}%, even at the arrester itself. Consider a lower arrester protective level or higher BIL.`
+      );
     }
 
     if (selectedBilKv === null && !standardRow.levelsNotHeld) {
@@ -484,12 +534,15 @@ export function runInsulationCoordinationStudy(inputs) {
 
     liResult = {
       representativeKvPeak: lightningImpulse.representativeKvPeak,
+      surgeKvPeak,
+      equipmentKvPeak,
       ucwKvPeak: ucwLI,
       ks,
       ka: kaLI,
       selectedBilKv,
       availableBilKv,
-      protectiveMargin: liMargin,
+      protectiveMargin: liMargin, // at the equipment; null while the distance or the steepness is missing
+      arresterMargin,
       risk: liRisk,
     };
   }
@@ -578,7 +631,7 @@ export function runInsulationCoordinationStudy(inputs) {
 
   // Summary
   const liPass = liResult && !standardRow.levelsNotHeld
-    ? (liResult.selectedBilKv !== null && (liResult.protectiveMargin ? liResult.protectiveMargin.pass : true))
+    ? (liResult.selectedBilKv !== null && [liResult.arresterMargin, liResult.protectiveMargin].every(margin => margin?.pass !== false))
     : null;
   // With no standard switching level for this Um (Range I) there is nothing to pass.
   const siPass = siResult && siResult.availableSiwv.length > 0
@@ -613,7 +666,7 @@ export function runInsulationCoordinationStudy(inputs) {
       approach,
       insulationType,
       surgeArresterMcovKv: surgeArresterMcovKv ?? null,
-      lightningImpulse: savedImpulse(lightningImpulse),
+      lightningImpulse: savedImpulse(lightningImpulse, { distanceM: finiteOrNull(lightningImpulse?.distanceM), steepnessKvPerUs: finiteOrNull(lightningImpulse?.steepnessKvPerUs) }),
       switchingImpulse: savedImpulse(switchingImpulse),
       statisticalLI: statisticalLI
         ? { meanKvPeak: finiteOrNull(statisticalLI.meanKvPeak), cov: finiteOrNull(statisticalLI.cov) }
@@ -658,6 +711,8 @@ export function runInsulationCoordinationStudy(inputs) {
 export function insulationVerdict(result) {
   const status = result?.status ?? (result?.allPassed === true ? 'pass' : result?.allPassed === false ? 'fail' : 'incomplete');
   if (status !== 'pass') return status;
+  // Saved before the distance from the arrester counted: the margin at the equipment was never worked out.
+  if (result.liResult && !marginAtEquipment(result.liResult)) return 'not-fully-checked';
   const complete = Array.isArray(result.notChecked)
     ? !result.notChecked.length
     : Boolean(result.liResult && result.mcovCheck && result.siResult?.availableSiwv?.length);
@@ -668,11 +723,12 @@ function finiteOrNull(value) {
   return Number.isFinite(value) ? value : null;
 }
 
-function savedImpulse(impulse) {
+function savedImpulse(impulse, lightningPath = {}) {
   return impulse
     ? {
         representativeKvPeak: finiteOrNull(impulse.representativeKvPeak),
         arresterResidualKvPeak: finiteOrNull(impulse.arresterResidualKvPeak),
+        ...lightningPath,
       }
     : null;
 }

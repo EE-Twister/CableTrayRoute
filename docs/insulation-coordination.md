@@ -32,7 +32,8 @@ or Table 3 (Range II: Um > 245 kV).
 ### 2. Compute representative overvoltage
 
 For lightning impulse, the representative overvoltage at the equipment is the surge arrester
-lightning impulse residual voltage (protective level) at the maximum discharge current:
+lightning impulse residual voltage (protective level) at the maximum discharge current, plus the rise over the distance
+to the equipment (section 6):
 
 - Station class (IEC 60099-4): rated at 10 kA discharge current
 - Intermediate class: rated at 5 kA
@@ -80,9 +81,32 @@ PFWV ≥ Ucw_TOV / √2  (Range I only)
 
 ### 6. Surge arrester protective margin (IEEE 1313.2 §6)
 
+An arrester holds a lightning surge down only at its own terminals. At equipment further on the voltage is higher
+(IEC 60071-2, clause 2.3.4.5):
+
 ```
-Mp (%) = (selected BIL or SIL / Ures − 1) × 100
+U = Ures + 2 × S × L / 300      (kV, at most 2 × Ures)
+Mp (%) = (selected BIL / U − 1) × 100        lightning, at the equipment
+Mp (%) = (selected SIL / Ures − 1) × 100     switching
 ```
+
+| Input | Meaning |
+|---|---|
+| L | Distance in metres: the conductor between arrester and equipment, both leads of the arrester and its own length |
+| S | Steepness of the incoming lightning surge in kV/µs, from the lightning study of the lines. There is no default |
+
+For switching surges the same guide says that the distance doesn't count within a substation (clause 2.3.3.7).
+
+Example (Electrical Engineering Book, example 18.4): a residual voltage of 844 kV, 2000 kV/µs and 8 m give 951 kV at
+the equipment. A BIL of 1050 kV stands 24.4% above the arrester and only 10.4% above that voltage, so it fails.
+
+- Without L or S the margin at the equipment is not worked out, and the study reads Incomplete. A margin below 20% at
+  the arrester itself still fails.
+- When U is higher than the lightning surge that was entered, the level is chosen for U, and a warning says so.
+- The formula is a simplified estimate. The guide warns that the capacitance of a transformer can raise the voltage further.
+
+Sources: IS/IEC 60071-2:1996, law.resource.org/pub/in/bis/S05/is.iec.60071.2.1996.pdf;
+www.electricalengineering-book.com/pdf/chapter-391027.pdf.
 
 Required minimum margins:
 
@@ -107,11 +131,11 @@ Required minimum margins:
   switched off, has a blank arrester MCOV, or has no standard level to compare with. IEC 60071-1 gives no
   standard switching levels up to Um = 245 kV, so a study at those voltages reads Not fully checked.
 - **FAIL**: at least one check missed its limit.
-- **INCOMPLETE**: a switched-on check has a blank field, no impulse check was made, or the switching
+- **INCOMPLETE**: a switched-on check has a blank field, the distance and the steepness included, no impulse check was made, or the switching
   check is off above Um = 245 kV, or the study does not hold the levels (Um = 1200 kV). The warnings list what is missing.
 
 The page and the project report name the checks that were not made. A study saved earlier as PASS also reads
-Not fully checked when one of its checks was not made.
+Not fully checked when one of its checks was not made, or when it holds no margin at the equipment.
 
 ---
 
@@ -201,14 +225,17 @@ const result = runInsulationCoordinationStudy({
   lightningImpulse: {
     representativeKvPeak: 416,  // arrester Ures at 10 kA
     arresterResidualKvPeak: 340,
+    distanceM: 5,               // arrester to equipment, with its leads
+    steepnessKvPerUs: 1000,
   },
   surgeArresterMcovKv: 84,
 });
 
 // result.liResult.selectedBilKv   → 550 (kV)
-// result.liResult.protectiveMargin.marginPct → ~40.7 %
-// result.liResult.protectiveMargin.pass → true
-// result.allPassed → true
+// result.liResult.arresterMargin.marginPct → 61.8 %, at the arrester
+// result.liResult.equipmentKvPeak → 373.33 (kV)
+// result.liResult.protectiveMargin.marginPct → 47.3 %, at the equipment
+// result.status → 'not-fully-checked' (no standard switching level at 145 kV)
 ```
 
 ---

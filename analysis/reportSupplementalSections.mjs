@@ -16,7 +16,7 @@
  */
 
 import { assessStudyResult, decorateStudyRows } from './studyResultContext.mjs';
-import { insulationVerdict } from './insulationCoordination.mjs';
+import { insulationVerdict, marginAtArrester, marginAtEquipment } from './insulationCoordination.mjs';
 import { lightDependsOnDirection, NFPA_EGRESS_MAX_MIN_RATIO, usesOneSideOnly } from './lighting.mjs';
 
 const SECTION_TITLES = {
@@ -485,17 +485,23 @@ export function buildInsulationCoordSection(studies = {}, approvals = {}, option
   const li = isRecord(data.liResult) ? data.liResult : null;
   if (li) {
     if (levelsNotHeld) unassessedChecks += 1;
-    const margin = isRecord(li.protectiveMargin) ? li.protectiveMargin : null;
+    const [atEquipment, atArrester] = [marginAtEquipment(li), marginAtArrester(li)];
+    // Until the distance is known, only a margin that is too small at the arrester itself decides anything.
+    const margin = atEquipment ?? (atArrester?.pass === false ? atArrester : null);
+    const path = isRecord(inputs.lightningImpulse) ? inputs.lightningImpulse : {};
+    const distanceNote = atEquipment
+      ? `${num(li.equipmentKvPeak)} kV at the equipment, ${num(path.distanceM)} m from the arrester, for a surge of ${num(path.steepnessKvPerUs)} kV/µs`
+      : atArrester?.pass ? `Margin at the equipment not checked: the distance to the arrester or the steepness of the surge is missing. At the arrester it is ${num(atArrester.marginPct)}%` : null;
     rows.push({
       check: 'Lightning impulse (BIL)',
       voltageBasis: 'kV peak',
-      representativeKv: num(li.representativeKvPeak),
+      representativeKv: num(li.surgeKvPeak ?? li.representativeKvPeak),
       requiredKv: num(li.ucwKvPeak),
       selectedKv: num(li.selectedBilKv) ?? (levelsNotHeld ? 'Not checked' : 'None found'),
       marginPct: num(margin?.marginPct),
       minMarginPct: num(margin?.minMarginPct),
       status: marginStatus(margin),
-      note: impulseNote(num(li.selectedBilKv), margin, 'BIL', levelsNotHeld),
+      note: (num(li.selectedBilKv) != null && distanceNote) || impulseNote(num(li.selectedBilKv), margin, 'BIL', levelsNotHeld),
     });
   }
 
@@ -589,7 +595,7 @@ export function buildInsulationCoordSection(studies = {}, approvals = {}, option
       { key: 'representativeKv', label: 'Representative overvoltage (kV)' },
       { key: 'requiredKv', label: 'Required withstand / minimum (kV)' },
       { key: 'selectedKv', label: 'Selected standard level / provided (kV)' },
-      { key: 'marginPct', label: 'Arrester protective margin (%)' },
+      { key: 'marginPct', label: 'Protective margin (%)' },
       { key: 'minMarginPct', label: 'Required margin (%)' },
       { key: 'status', label: 'Result' },
       { key: 'note', label: 'Note' },
