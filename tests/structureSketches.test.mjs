@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { setUnitSystem } from '../units.js';
 import { readSketchField, sketchNode } from '../src/components/inputSketch.mjs';
 import { toMarkup } from '../src/components/svgKit.mjs';
 import { findLayoutProblems } from '../src/components/svgLayoutCheck.mjs';
@@ -88,8 +89,9 @@ const CASES = {
   ]],
 };
 
-for (const [name, [sketch, cases]] of Object.entries(CASES)) {
-  test(`${name} is readable at every width`, () => {
+for (const [name, [sketch, cases]] of Object.entries(CASES)) for (const system of ['metric', 'imperial']) {
+  test(`${name} is readable at every width in ${system} units`, () => {
+    setUnitSystem(system);
     [...cases, {}].forEach((given, index) => WIDTHS.forEach(width => assert.deepEqual(
       findLayoutProblems(sketchNode({ ...sketch, width }, valuesOf(sketch, given))), [], `case ${index} at ${width} px`,
     )));
