@@ -632,6 +632,10 @@
   background: var(--info-bg);
 }
 
+.dissimilar-metals-page .corrosion-compatibility-warning :is(h3, summary) {
+  color: var(--text-color);
+}
+
 .dissimilar-metals-page .corrosion-compatibility-warning h3 {
   margin: 0 0 .4rem;
   font-size: 1rem;

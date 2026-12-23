@@ -13,9 +13,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** Selectors of tokens.css whose declarations apply in each theme, in order. */
+/** Selectors of tokens.css whose declarations apply in each theme, in order. The aliases come after the first: a theme's class on body weighs more. */
 const THEME_BLOCKS = {
-  light: [':root'],
+  light: [':root', 'body.theme-light, body.theme-high-contrast, .paper-sheet'],
   dark: [':root', 'body.dark-mode'],
   'high contrast': [':root', 'body.theme-light, body.theme-high-contrast, .paper-sheet', 'body.theme-high-contrast']
 };
@@ -65,7 +65,7 @@ export function themeTokens(source = fs.readFileSync(path.join(root, 'src/styles
   const blocks = cssRules(source).filter(rule => !rule.context.length);
   return Object.fromEntries(Object.entries(THEME_BLOCKS).map(([theme, selectors]) => [
     theme,
-    Object.assign({}, ...[...selectors, ALIASES].map(selector => {
+    Object.assign({}, ...[selectors[0], ALIASES, ...selectors.slice(1)].map(selector => {
       const found = blocks.filter(rule => rule.selector === selector);
       if (!found.length) throw new Error(`tokens.css has no ${selector} block`);
       return Object.assign({}, ...found.map(rule => rule.declarations));

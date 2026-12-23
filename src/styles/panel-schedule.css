@@ -384,8 +384,8 @@ body.dark-mode .panel-phase-summary-chip--warning {
 }
 
 body.dark-mode .panel-phase-summary-chip--critical {
-    background: rgba(255, 128, 128, 0.2);
-    color: #ff9b9b;
+    background: var(--error-bg);
+    color: var(--error-text);
 }
 
 .panel-breaker-toolbox {
@@ -1325,7 +1325,7 @@ body.dark-mode .panel-slot-meta span {
 
 .panel-slot-details-empty {
     font-style: italic;
-    opacity: 0.6;
+    opacity: 0.8;
 }
 
 .panel-slot--inactive {
@@ -1335,7 +1335,7 @@ body.dark-mode .panel-slot-meta span {
     align-items: center;
     justify-content: center;
     color: var(--text-color);
-    opacity: 0.6;
+    opacity: 0.8;
 }
 
 .panel-slot-empty {
@@ -2338,6 +2338,10 @@ body.dark-mode .tcc-crosshair-text {
     border-radius: 4px;
     font-size: 0.78rem;
     font-weight: 700;
+    /* The number stays dark on light or light on dark. The curve's color is the ring around it. */
+    background: var(--color-surface-strong);
+    color: var(--color-text);
+    box-shadow: inset 0 0 0 3px var(--curve-color, var(--color-border));
 }
 
 .coord-order-label {
@@ -3300,7 +3304,7 @@ body.dark-mode .custom-curve-status {
 }
 
 body.dark-mode .custom-curve-status[data-variant="error"] {
-    color: #f87171;
+    color: var(--error-text);
 }
 
 body.dark-mode .custom-curve-status[data-variant="info"] {
@@ -3639,7 +3643,7 @@ body.dark-mode .custom-curve-axis-title {
 }
 
 body.dark-mode .custom-curve-settings-hint {
-    color: #94a3b8;
+    color: var(--color-text-muted);
 }
 
 .custom-curve-settings-grid {
@@ -3665,7 +3669,7 @@ body.dark-mode .custom-curve-settings-hint {
 }
 
 body.dark-mode .custom-curve-setting-unit {
-    color: #94a3b8;
+    color: var(--color-text-muted);
 }
 
 .custom-curve-toggle {

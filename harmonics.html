@@ -124,7 +124,7 @@
             <div class="form-row"><label for="qh-cap">Capacitor bank at the bus (kVAR, optional)</label><input type="number" id="qh-cap" min="0" step="any" value=""></div>
             <button id="qh-run" class="btn primary-btn" type="button">Check this load</button>
           </div>
-          <div class="tool-columns__answer"><div id="qh-results" role="region" aria-live="polite" aria-label="Result for one load"></div></div>
+          <div class="tool-columns__answer"><div id="qh-results" role="region" data-say-result aria-label="Result for one load"></div></div>
         </div>
       </section>
 
@@ -198,7 +198,7 @@
 
         <div id="unbalanced-results" hidden style="margin-top:1.5rem;">
           <div id="neutral-overload-banner" hidden role="alert"
-               style="background:var(--color-danger-bg,#fef2f2);border:1px solid var(--color-danger,crimson);border-radius:4px;padding:0.75rem 1rem;margin-bottom:1rem;color:var(--color-danger,crimson);font-weight:600;">
+               style="background:var(--color-danger-bg,#fef2f2);border:1px solid var(--color-danger,crimson);border-radius:4px;padding:0.75rem 1rem;margin-bottom:1rem;color:var(--error-text);font-weight:600;">
             ⚠ Neutral conductor overload detected — neutral current exceeds 100 % of phase FLA on one or more components. Upsize neutral conductor or add triplen harmonic filters.
           </div>
           <div id="phase-imbalance-banner" hidden role="status"

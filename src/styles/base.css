@@ -525,6 +525,12 @@ a:where(:not([class])) {
   color: var(--color-primary);
 }
 
+/* In a colored box a link takes the color of its text, and the line under it says that it is a link. */
+:is(.message, .alert, .notice, .result-ok, .result-warn, .result-fail, .result-na, .result-info, .result-outdated) a:where(:not(.btn)) {
+  color: inherit;
+  text-decoration: underline;
+}
+
 a:focus-visible {
     outline: 2px solid var(--focus-ring-color, #0a58ca);
     outline-offset: 2px;
@@ -655,7 +661,7 @@ abbr[title] {
 
 /* ---- Code Block Styling ---- */
 
-code:not([class]) {
+code:where(:not([class])) {
     font-family: ui-monospace, 'SFMono-Regular', 'Cascadia Code', Consolas, monospace;
     font-size: 0.875em;
     padding: 0.15em 0.4em;

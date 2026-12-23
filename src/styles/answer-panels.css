@@ -13,9 +13,9 @@
 .answer__verdict { display: grid; gap: 0.5rem; justify-items: start; }
 .answer__headline { margin: 0; font-size: 1.2rem; font-weight: 650; line-height: 1.35; color: var(--color-text); overflow-wrap: anywhere; }
 .answer__outdated { margin: 0; font-weight: 600; }
-.answer--outdated .answer__measures, .answer--outdated .answer__facts { opacity: 0.85; filter: grayscale(1); }
+.answer--outdated .answer__measures, .answer--outdated .answer__facts { opacity: 0.92; filter: grayscale(1); }
 /* An old result stays readable, without its verdict colors. */
-.is-outdated { opacity: 0.85; filter: grayscale(1); }
+.is-outdated { opacity: 0.92; filter: grayscale(1); }
 .answer__measures { list-style: none; margin: 0.9rem 0 0; padding: 0; display: grid; gap: 0.9rem; }
 .answer-measure__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.6rem; }
 .answer-measure__label { font-weight: 600; }

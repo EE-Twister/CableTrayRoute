@@ -127,7 +127,8 @@ main button:where([aria-pressed="true"], [aria-selected="true"], [aria-current]:
     font-weight: 700;
     box-shadow: inset 0 -3px 0 var(--color-primary);
 }
-button:where(:not(main *)):hover {
+/* No more weight than `button` alone, so a button with a background or a text color of its own keeps the pair. */
+button:where(:hover:not(main *)) {
     background-color: var(--button-hover-bg);
 }
 .primary-btn,

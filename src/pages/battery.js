@@ -917,7 +917,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <g class="battery-string-jumper">
           <line x1="${x.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x.toFixed(1)}" y2="${y2.toFixed(1)}" style="stroke:${color}"></line>
           <text x="${(x - 5).toFixed(1)}" y="${Math.max(rackDraw.y + 36, y1 - 4).toFixed(1)}"
-                text-anchor="end" style="fill:${color}">${escHtml(string.id)}</text>
+                text-anchor="end">${escHtml(string.id)}</text>
         </g>`;
     }).join('')).join('');
 

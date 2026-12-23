@@ -876,10 +876,10 @@ document.addEventListener('DOMContentLoaded', () => {
       <text x="${(startX + endX) / 2}" y="46" text-anchor="middle" fill="#111827" font-size="20" font-weight="800">${escHtml(lengthText)}</text>
       <line x1="${startX}" y1="48" x2="${startX}" y2="86" stroke="#cbd5e1"></line>
       <line x1="${endX}" y1="48" x2="${endX}" y2="86" stroke="#cbd5e1"></line>
-      <line x1="${startX - 56}" y1="${centerY - pipeRadius}" x2="${startX - 56}" y2="${centerY + pipeRadius}" stroke="#98a2b3" stroke-width="1.3" marker-start="url(#ht-arrow)" marker-end="url(#ht-arrow)"></line>
+      <line x1="${startX - 36}" y1="${centerY - pipeRadius}" x2="${startX - 36}" y2="${centerY + pipeRadius}" stroke="#98a2b3" stroke-width="1.3" marker-start="url(#ht-arrow)" marker-end="url(#ht-arrow)"></line>
       <line x1="${startX - 44}" y1="${centerY - pipeRadius}" x2="${startX - 4}" y2="${centerY - pipeRadius}" stroke="#cbd5e1"></line>
       <line x1="${startX - 44}" y1="${centerY + pipeRadius}" x2="${startX - 4}" y2="${centerY + pipeRadius}" stroke="#cbd5e1"></line>
-      <text x="${startX - 74}" y="${centerY + 5}" text-anchor="end" fill="#111827" font-size="16">${escHtml(npsText)}</text>
+      <text x="${startX - 40}" y="${centerY - pipeRadius - 12}" fill="#111827" font-size="16">${escHtml(npsText)}</text>
 
       <rect x="${startX + 118}" y="${insulationTop}" width="${lineBodyWidth - 112}" height="${insulationBottom - insulationTop}" rx="44" fill="url(#ht-insulation-grad)" stroke="#30343a" stroke-width="2.4"></rect>
       <rect x="${startX + 118}" y="${insulationTop}" width="${lineBodyWidth - 112}" height="${insulationBottom - insulationTop}" rx="44" fill="url(#ht-insulation-lines)" opacity="0.78"></rect>
@@ -992,8 +992,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <path d="M ${x} ${pipeTouchY} L ${x} ${markerY + 17}" stroke="${visual.color}" stroke-width="2.4" stroke-dasharray="4 4"></path>
         ${renderComponentIcon(item.type || 'custom', x, markerY, visual)}
         <rect x="${tagX}" y="${tagY}" width="${tagWidth}" height="30" rx="15" fill="${visual.fill}" stroke="${visual.color}" stroke-width="1.6"></rect>
-        <circle cx="${tagX + 17}" cy="${tagY + 15}" r="10" fill="${visual.color}"></circle>
-        <text x="${tagX + 17}" y="${tagY + 19}" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">${escHtml(visual.shortLabel)}</text>
+        <circle cx="${tagX + 17}" cy="${tagY + 15}" r="9" fill="#ffffff" stroke="${visual.color}" stroke-width="2.4"></circle>
+        <text x="${tagX + 17}" y="${tagY + 19}" text-anchor="middle" font-size="11" font-weight="900" fill="#111827">${escHtml(visual.shortLabel)}</text>
         <text x="${tagX + 33}" y="${tagY + 19}" font-size="12" font-weight="800" fill="#111827">${escHtml(label)}</text>
       `;
     }).join('');
@@ -1029,7 +1029,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     return `
       <path d="M ${x - 16} ${y - 10} L ${x} ${y - 19} L ${x + 16} ${y - 10} L ${x + 16} ${y + 10} L ${x} ${y + 19} L ${x - 16} ${y + 10} Z" fill="${visual.fill}" stroke="${visual.color}" stroke-width="3"></path>
-      <text x="${x}" y="${y + 5}" text-anchor="middle" font-size="13" font-weight="900" fill="${visual.color}">+</text>
+      <text x="${x}" y="${y + 5}" text-anchor="middle" font-size="13" font-weight="900" fill="#111827">+</text>
     `;
   }
 
@@ -1146,10 +1146,10 @@ document.addEventListener('DOMContentLoaded', () => {
       <g transform="translate(${pattern.x} ${pattern.y})">
         <rect x="0" y="0" width="444" height="206" rx="18" fill="#ffffff" stroke="#d8e3f3" filter="url(#routing-shadow)"></rect>
         <rect x="16" y="16" width="52" height="30" rx="15" fill="${visual.fill}" stroke="${visual.color}" stroke-width="1.8"></rect>
-        <text x="42" y="37" text-anchor="middle" fill="${visual.color}" font-size="14" font-weight="900">${escHtml(visual.shortLabel)}</text>
+        <text x="42" y="37" text-anchor="middle" fill="#111827" font-size="14" font-weight="900">${escHtml(visual.shortLabel)}</text>
         <text x="80" y="31" fill="#0f172a" font-size="16" font-weight="900">${escHtml(pattern.title)}</text>
         <text x="80" y="49" fill="#64748b" font-size="12" font-weight="700">${escHtml(pattern.subtitle)}</text>
-        ${activeCount > 0 ? `<text x="394" y="36" text-anchor="middle" fill="${visual.color}" font-size="12" font-weight="900">${activeCount} in case</text>` : ''}
+        ${activeCount > 0 ? `<text x="394" y="36" text-anchor="middle" fill="#111827" font-size="12" font-weight="900">${activeCount} in case</text>` : ''}
         ${pattern.draw(visual)}
         <text x="24" y="188" fill="#475569" font-size="12" font-weight="700">${escHtml(pattern.note)}</text>
       </g>
@@ -1173,7 +1173,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <path d="M 145 128 C 178 166, 270 166, 307 128" fill="none" stroke="${visual.color}" stroke-width="5.5" stroke-linecap="round"></path>
       <path d="M 188 82 C 154 68, 140 97, 172 119" fill="none" stroke="${visual.color}" stroke-width="4" stroke-linecap="round"></path>
       <path d="M 264 82 C 298 68, 312 97, 280 119" fill="none" stroke="${visual.color}" stroke-width="4" stroke-linecap="round"></path>
-      <text x="226" y="165" text-anchor="middle" fill="${visual.color}" font-size="12" font-weight="900">extra loop around valve mass</text>
+      <text x="226" y="165" text-anchor="middle" fill="#111827" font-size="12" font-weight="900">extra loop around valve mass</text>
     `;
   }
 
@@ -1188,7 +1188,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <circle cx="245" cy="138" r="3" fill="#475569"></circle>
       <path d="M 138 130 C 178 162, 216 162, 254 130 S 318 98, 354 130" fill="none" stroke="#111827" stroke-width="8" opacity=".4" stroke-linecap="round"></path>
       <path d="M 138 124 C 178 153, 216 153, 254 124 S 318 94, 354 124" fill="none" stroke="${visual.color}" stroke-width="5" stroke-linecap="round"></path>
-      <text x="218" y="169" text-anchor="middle" fill="${visual.color}" font-size="12" font-weight="900">serpentine across flange pair</text>
+      <text x="218" y="169" text-anchor="middle" fill="#111827" font-size="12" font-weight="900">serpentine across flange pair</text>
     `;
   }
 
@@ -1200,7 +1200,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <path d="M 118 121 C 154 150, 186 151, 218 132 S 282 112, 332 134" fill="none" stroke="#111827" stroke-width="8" opacity=".4" stroke-linecap="round"></path>
       <path d="M 118 115 C 154 141, 186 142, 218 124 S 282 105, 332 126" fill="none" stroke="${visual.color}" stroke-width="5" stroke-linecap="round"></path>
       <path d="M 185 130 C 200 145, 236 145, 252 130" fill="none" stroke="${visual.color}" stroke-width="4" stroke-linecap="round"></path>
-      <text x="218" y="190" text-anchor="middle" fill="${visual.color}" font-size="12" font-weight="900">bridge around support heat sink</text>
+      <text x="218" y="190" text-anchor="middle" fill="#111827" font-size="12" font-weight="900">bridge around support heat sink</text>
     `;
   }
 
@@ -1213,7 +1213,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <path d="M 130 140 C 172 168, 250 168, 308 140" fill="none" stroke="#111827" stroke-width="8" opacity=".4" stroke-linecap="round"></path>
       <path d="M 130 134 C 172 158, 250 158, 308 134" fill="none" stroke="${visual.color}" stroke-width="5" stroke-linecap="round"></path>
       <path d="M 201 111 C 175 88, 190 58, 217 70 C 246 82, 242 106, 220 120" fill="none" stroke="${visual.color}" stroke-width="4.5" stroke-linecap="round"></path>
-      <text x="218" y="187" text-anchor="middle" fill="${visual.color}" font-size="12" font-weight="900">loop branch/tap before continuing</text>
+      <text x="218" y="187" text-anchor="middle" fill="#111827" font-size="12" font-weight="900">loop branch/tap before continuing</text>
     `;
   }
 

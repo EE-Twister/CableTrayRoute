@@ -233,7 +233,7 @@ body.oneline-page .modal {
 .device-manufacturer-btn.active {
   background: rgba(59, 130, 246, 0.12);
   border-color: var(--accent-color, #3b82f6);
-  color: var(--accent-color, #3b82f6);
+  color: var(--color-accent-strong);
   font-weight: 600;
 }
 

@@ -866,7 +866,7 @@ button.home-section__link[hidden] {
 }
 
 .tool-group-card a:hover {
-    color: var(--tool-accent);
+    color: color-mix(in srgb, var(--tool-accent) 45%, var(--color-text));
     background: color-mix(in srgb, var(--tool-accent) 7%, transparent);
     text-decoration: none;
 }
