@@ -310,4 +310,37 @@ await runPageCases(import.meta.url, {
     assert.equal(store.getCoachAuditTrail().length, 0);
     assert.deepEqual(page.problems, []);
   },
+
+  async 'scenarios'() {
+    const page = await openOnSample({ html: 'scenarios.html', scripts: ['src/scenarioComparison.js'] });
+    const { byId, store, document } = page;
+    await page.wait(30);
+    byId('sc-copy-btn').click();
+    assert.match(text(document.querySelector('.field-message')), /Give the copy a name/);
+    byId('sc-copy-name').value = 'second transformer';
+    byId('sc-copy-btn').click();
+    assert.ok(store.listScenarios().includes('second-transformer'));
+    assert.match(text(byId('sc-answer')), /hold the same records/);
+    assert.match(text(byId('sc-domain-summary-content')), /Conduits ?10 ?10/, 'the conduits of the ductbanks count');
+    // Change the copy, then compare again.
+    const from = byId('sc-select-a').value;
+    store.switchScenario('second-transformer');
+    store.setCables(store.getCables().map(cable => (cable.tag === 'CBL-MCC-PMP-101' ? { ...cable, length: 120, conductor_size: '#2 AWG', voltage_drop_pct: 0.27 } : { ...cable, voltage_drop_pct: 0.1 })));
+    store.switchScenario(from);
+    byId('sc-compare-btn').click();
+    assert.match(text(byId('sc-answer')), /differs from .* in 1 record: cables\./);
+    assert.match(text(byId('sc-domain-diff-content')), /CBL-MCC-PMP-101.*Conductor Size #4 AWG to #2 AWG.*Length \(ft\) 95 to 120/);
+    assert.match(text(byId('sc-recalculated')), /Only recalculated \(14\).*Estimated Voltage Drop \(%\) blank to/);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'scenarios without a project'() {
+    const page = await openAlone({ html: 'scenarios.html', scripts: ['src/scenarioComparison.js'] });
+    await page.wait(30);
+    const { store, byId } = page;
+    if (store.listScenarios().length < 2) store.cloneScenario('future');
+    byId('sc-compare-btn').click();
+    assert.doesNotMatch(text(byId('sc-status')), /No project differences/);
+    assert.deepEqual(page.problems, []);
+  },
 });

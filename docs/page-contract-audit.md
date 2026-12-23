@@ -225,7 +225,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Planning
-- Source files: `analysis/scenarioComparison.mjs`, `analysis/siteData.mjs`, `analysis/studyChanges.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyLifecycle.mjs`, `analysis/studyNames.mjs`, `analysis/studyResultContext.mjs`, `reports/reporting.mjs`, `src/scenarioComparison.js`, `utils/csv.mjs`
+- Source files: `analysis/answerModel.mjs`, `analysis/answers/all.mjs`, `analysis/answers/equipment.mjs`, `analysis/answers/network.mjs`, `analysis/answers/networkAnswers.mjs`, `analysis/answers/planning.mjs`, `analysis/answers/power.mjs`, `analysis/answers/quality.mjs`, `analysis/answers/raceway.mjs`, `analysis/answers/sizing.mjs`, `analysis/answers/structural.mjs`, `analysis/answers/voltageDropAnswer.mjs`, `analysis/arcFlashResultUnits.mjs`, `analysis/equipmentRatings.mjs`, `analysis/governingFault.mjs`, `analysis/interruptingDuty.mjs`, `analysis/loadFlowBusStatus.mjs`, `analysis/scenarioComparison.mjs`, `analysis/scenarioReport.mjs`, `analysis/siteData.mjs`, `analysis/structuralAnswers.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyLifecycle.mjs`, `analysis/studyNames.mjs`, `analysis/studyResultContext.mjs`, `reports/reporting.mjs`, `src/cable-schedule/scheduleConfig.js`, `src/components/answerStrip.mjs`, `src/components/fieldMessage.js`, `src/components/resultViz.mjs`, `src/scenarioComparison.js`, `src/scenarioPanels.js`, `studies/arcFlashReadiness.mjs`, `utils/csv.mjs`
 
 **Undocumented Reads**
 - None
@@ -255,20 +255,29 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `settings.scenarios`
-  - src/scenarioComparison.js:372 listScenarios()
-  - src/scenarioComparison.js:81 listScenarios()
+  - src/scenarioComparison.js:406 listScenarios()
+  - src/scenarioComparison.js:85 listScenarios()
+  - src/scenarioPanels.js:53 listScenarios()
+  - src/scenarioPanels.js:57 listScenarios()
 - `settings.studyProvenance`
   - analysis/studyLifecycle.mjs:248 captureStudyRunContext()
   - analysis/studyLifecycle.mjs:476 captureStudyRunContext()
+- `studyResults.every`
+  - analysis/scenarioReport.mjs:63 studies.every
 - `studyResults.filter`
-  - analysis/scenarioComparison.mjs:427 studies.filter
+  - analysis/scenarioComparison.mjs:466 studies.filter
+- `studyResults.flatMap`
+  - src/scenarioPanels.js:12 studies.flatMap
 - `studyResults.forEach`
-  - src/scenarioComparison.js:306 studies.forEach
+  - src/scenarioComparison.js:330 studies.forEach
+- `studyResults.length`
+  - analysis/scenarioReport.mjs:86 studies.length
 - `studyResults.map`
-  - src/scenarioComparison.js:188 studies.map
+  - src/scenarioComparison.js:212 studies.map
 
 **Detected Writes**
-- None
+- `settings.scenarios`
+  - src/scenarioPanels.js:56 cloneScenario()
 
 ### Equipment List (`equipmentlist.html`)
 

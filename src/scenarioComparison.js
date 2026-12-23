@@ -8,6 +8,9 @@ import {
 import { downloadCSV } from '../reports/reporting.mjs';
 import { mountPersistentNavigation } from './components/navigation.js';
 import '../site.js';
+import { describeStudyAnswer } from '../analysis/answers/all.mjs';
+import { fieldChanges, fieldName } from '../analysis/scenarioReport.mjs';
+import { comparablePairs, mountCopyForm, renderComparison } from './scenarioPanels.js';
 
 const STUDY_PAGE_LINKS = {
   arcFlash: 'arcFlash.html',
@@ -55,6 +58,7 @@ const STUDY_PAGE_LINKS = {
 };
 
 let lastComparison = null;
+let lastSnapshots = null;
 
 function esc(value) {
   return String(value ?? '')
@@ -95,7 +99,7 @@ function renderSummaryBadges(result) {
   if (!container) return;
   const totals = result.totals;
   if (!totals.totalChanges) {
-    container.innerHTML = '<span class="sc-badge sc-badge--unchanged">No project differences</span>';
+    container.innerHTML = '<span class="sc-badge sc-badge--unchanged">No differences</span>';
     return;
   }
   container.innerHTML = [
@@ -135,18 +139,37 @@ function renderDomainSummary(result) {
     </div>`;
 }
 
+/** The tag that a person knows the record by, before the id the app gave it. */
+const changeLabel = change => {
+  const record = change.after || change.before || {};
+  return record.tag || record.cable_tag || record.tray_id || record.conduit_id || record.panel_name || record.label || change.label;
+};
+
+const changeListHtml = items => `<ul class="sc-field-list">${items.map(item => `<li>${esc(item.text)}</li>`).join('')}</ul>`;
+
 function renderDomainChanges(result) {
   const container = document.getElementById('sc-domain-diff-content');
   if (!container) return;
-  const rows = result.domains.flatMap(domain => (
-    domain.changes.map(change => `
+  const LABELS = { added: 'Added', removed: 'Removed', changed: 'Changed', recalculated: 'Recalculated' };
+  const own = result.domains.flatMap(domain => domain.changes.filter(change => change.status !== 'recalculated').map(change => ({ domain, change })));
+  const rows = own.map(({ domain, change }) => `
       <tr class="cmp-${change.status}">
-        <td>${esc(change.status.toUpperCase())}</td>
+        <td>${LABELS[change.status]}</td>
         <td>${esc(domain.label)}</td>
-        <td>${esc(change.label)}</td>
-        <td>${change.fields.length ? esc(change.fields.join(', ')) : '—'}</td>
-      </tr>`)
-  ));
+        <td>${esc(changeLabel(change))}</td>
+        <td>${change.fields.length ? changeListHtml(fieldChanges(change, domain.key, change.fields)) : '–'}</td>
+      </tr>`);
+  const worked = result.domains.flatMap(domain => domain.changes.filter(change => change.recalculated?.length).map(change => ({ domain, change })));
+  const recalculated = document.getElementById('sc-recalculated');
+  if (recalculated) {
+    recalculated.hidden = !worked.length;
+    recalculated.innerHTML = worked.length ? `<summary>Only recalculated (${worked.length})</summary>
+      <p class="text-muted">A study or the routing wrote these values. They follow from a run, so they don’t count as changes to the design.</p>
+      <div class="sc-diff-scroll"><table class="sc-diff-table" aria-label="Recalculated values">
+        <thead><tr><th scope="col">Domain</th><th scope="col">Record</th><th scope="col">Before and after</th></tr></thead>
+        <tbody>${worked.slice(0, 200).map(({ domain, change }) => `<tr><td>${esc(domain.label)}</td><td>${esc(changeLabel(change))}</td><td>${changeListHtml(fieldChanges(change, domain.key, change.recalculated))}</td></tr>`).join('')}</tbody>
+      </table></div>${worked.length > 200 ? `<p class="text-muted">And ${worked.length - 200} more.</p>` : ''}` : '';
+  }
 
   container.innerHTML = rows.length
     ? `<div class="sc-diff-scroll">
@@ -155,7 +178,7 @@ function renderDomainChanges(result) {
             <th scope="col">Status</th>
             <th scope="col">Domain</th>
             <th scope="col">Record</th>
-            <th scope="col">Changed Fields</th>
+            <th scope="col">Before and after</th>
           </tr></thead>
           <tbody>${rows.join('')}</tbody>
         </table>
@@ -174,12 +197,13 @@ function studyState(study, side) {
   return `${summary.resultStatusReason || `${summary.resultStatus}.`} ${sentence}.`;
 }
 
-function metricText(summary) {
-  if (!summary?.metrics?.length) return '—';
-  return summary.metrics
-    .slice(0, 4)
-    .map(metric => `${metric.key}: ${formatValue(metric.value)}`)
-    .join(' · ');
+/** What the study says in its own words. A result with no words of its own shows its first few numbers. */
+function resultText(study, side) {
+  if (!study[side].present) return '–';
+  const saved = lastSnapshots?.[side === 'before' ? 'first' : 'second']?.studies?.[study.key];
+  const answer = describeStudyAnswer(study.key, saved);
+  if (answer) return answer.headline;
+  return (study[side].metrics || []).slice(0, 4).map(metric => `${fieldName(metric.key.split('.').slice(-1)[0])}: ${formatValue(metric.value)}`).join(', ') || '–';
 }
 
 function renderStudies(result) {
@@ -195,9 +219,9 @@ function renderStudies(result) {
         <td>${name}</td>
         <td>${esc(study.status)}</td>
         <td>${esc(studyState(study, 'before'))}</td>
-        <td>${esc(metricText(study.before))}</td>
+        <td>${esc(resultText(study, 'before'))}</td>
         <td>${esc(studyState(study, 'after'))}</td>
-        <td>${esc(metricText(study.after))}</td>
+        <td>${esc(resultText(study, 'after'))}</td>
       </tr>`;
   }).join('');
 
@@ -206,11 +230,11 @@ function renderStudies(result) {
         <table class="sc-diff-table" aria-label="Electrical study result comparison">
           <thead><tr>
             <th scope="col">Study</th>
-            <th scope="col">Result Delta</th>
+            <th scope="col">Difference</th>
             <th scope="col">${esc(result.beforeScenario)} State</th>
-            <th scope="col">${esc(result.beforeScenario)} Metrics</th>
+            <th scope="col">${esc(result.beforeScenario)} Result</th>
             <th scope="col">${esc(result.afterScenario)} State</th>
-            <th scope="col">${esc(result.afterScenario)} Metrics</th>
+            <th scope="col">${esc(result.afterScenario)} Result</th>
           </tr></thead>
           <tbody>${rows}</tbody>
         </table>
@@ -261,10 +285,10 @@ function runComparison() {
     if (status) status.textContent = 'Choose two different scenarios.';
     return;
   }
-  lastComparison = compareProjectScenarios(
-    getScenarioSnapshot(scenarioA),
-    getScenarioSnapshot(scenarioB),
-  );
+  const [first, second] = [getScenarioSnapshot(scenarioA), getScenarioSnapshot(scenarioB)];
+  lastComparison = compareProjectScenarios(first, second);
+  lastSnapshots = { first, second };
+  renderComparison(lastComparison, comparablePairs(lastComparison, first, second));
   renderSummaryBadges(lastComparison);
   renderDomainSummary(lastComparison);
   renderDomainChanges(lastComparison);
@@ -275,7 +299,7 @@ function runComparison() {
   const exportBtn = document.getElementById('sc-export-btn');
   if (exportBtn) exportBtn.disabled = false;
   if (status) {
-    status.textContent = `${lastComparison.totals.totalChanges} material difference(s) found across project records and studies.`;
+    status.textContent = `Compared “${scenarioA}” with “${scenarioB}”.`;
   }
 }
 
@@ -297,7 +321,7 @@ function exportComparison() {
         'Domain / Study': domain.label,
         Status: change.status,
         Record: change.label,
-        Details: change.fields.join('; '),
+        Details: [...change.fields, ...(change.recalculated || [])].length ? fieldChanges(change, domain.key, [...change.fields, ...(change.recalculated || [])]).map(item => item.text).join('; ') : '',
         'Scenario A': lastComparison.beforeScenario,
         'Scenario B': lastComparison.afterScenario,
       });
@@ -367,6 +391,16 @@ function exportComparison() {
 window.addEventListener('DOMContentLoaded', () => {
   mountPersistentNavigation();
   populateSelects();
+  mountCopyForm({
+    onMade(from, name) {
+      populateSelects();
+      document.getElementById('sc-select-a').value = from;
+      document.getElementById('sc-select-b').value = name;
+      runComparison();
+      const status = document.getElementById('sc-status');
+      if (status) status.textContent = `“${name}” is a copy of “${from}”. Choose it on the One-Line to work on it.`;
+    }
+  });
   document.getElementById('sc-compare-btn')?.addEventListener('click', runComparison);
   document.getElementById('sc-export-btn')?.addEventListener('click', exportComparison);
   if (listScenarios().length >= 2) runComparison();

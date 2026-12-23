@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { buildAnswer } from '../analysis/answerModel.mjs';
 import { checkCables, chipText, describeCableChecks } from '../analysis/cableChecks.mjs';
 import { changeText, decidedOn, decisionState, describeCoach } from '../analysis/coachDecisions.mjs';
+import { fieldName, pairAnswers, pairedRows } from '../analysis/scenarioReport.mjs';
 import { buildRacewayPlan, describeRacewayPlan, gapText } from '../analysis/racewayPlan.mjs';
 import { racewayPlanNode } from '../src/components/racewayPlan.mjs';
 import { findLayoutProblems } from '../src/components/svgLayoutCheck.mjs';
@@ -109,4 +110,17 @@ test('a decision holds until the finding gets worse', () => {
   assert.equal(answer.status, 'fail');
   assert.match(answer.meaning, /1 item came back/);
   assert.equal(describeCoach({ recommendations: [], notChecked: [{ area: 'Arc Flash', reason: 'No saved result.', href: 'arcFlash.html' }], basedOn: [{ state: 'none' }] }, []).status, 'na');
+});
+
+test('two scenarios are compared by the same named results', () => {
+  const answer = (drop, volts) => buildAnswer({ headline: 'x', measures: [{ label: 'Largest drop', value: drop, unit: '%', max: 3 }, { label: 'Lowest voltage', value: volts, unit: '%', min: 95 }, { label: 'Losses', value: drop * 2, unit: 'kW' }] });
+  const pairs = pairAnswers('Voltage Drop', answer(2, 97), answer(1.5, 96));
+  assert.deepEqual(pairs.map(pair => [pair.name, pair.verdict]), [['Largest drop', 'better'], ['Lowest voltage', 'worse'], ['Losses', 'other']]);
+  const [row] = pairedRows(pairs, 'base', 'future');
+  // On one scale up to the limit of 3%: 2% fills 67% and 1.5% half of it.
+  assert.deepEqual(row.bars.map(bar => Math.round(bar.share)), [67, 50]);
+  assert.equal(row.badgeText, 'Better −0.5%');
+  assert.equal(pairAnswers('x', answer(2, 97), null).length, 0);
+  assert.equal(fieldName('conductor_size', 'cables'), 'Conductor Size');
+  assert.equal(fieldName('someNew_field'), 'Some New field');
 });

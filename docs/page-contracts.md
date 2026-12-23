@@ -106,6 +106,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
+- `settings.scenarios` (setting): A named copy of a scenario, when the user makes one. Consumers: `oneline.html`, `scenarios.html`.
 - `export-only` (export): Cross-domain scenario change register, engineering-study delta table, and comparison CSV.
 
 **Readiness**

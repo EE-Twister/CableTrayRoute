@@ -184,3 +184,18 @@ body.dark-mode .job-tile img { filter: invert(0.92); }
 .study-box a { font-weight: 700; color: var(--color-accent-strong); }
 .study-box small { color: var(--color-text-muted); }
 .coach-rec-worse { margin: 0.25rem 0; padding: 0.4rem 0.6rem; border-left: 4px solid var(--chart-warn); color: var(--color-text); }
+
+/* ---- Scenarios: the same result on both sides ---- */
+.pair-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.75rem 1.25rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.pair { min-width: 0; color: var(--color-text); }
+.pair__name { margin: 0 0 0.3rem; }
+.pair__limit { margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--color-text-muted); }
+.pair-bar { display: grid; grid-template-columns: minmax(4rem, 7rem) minmax(4rem, 1fr) auto; gap: 0.5rem; align-items: center; font-size: 0.85rem; }
+.pair-bar__name { overflow-wrap: anywhere; }
+.pair-bar__track { position: relative; height: 0.7rem; border-radius: 3px; background: var(--color-progress-track); }
+.pair-bar__fill { display: block; height: 100%; border-radius: 3px; background: var(--chart-1); }
+.pair-bar + .pair-bar .pair-bar__fill { background: var(--chart-2); }
+.pair-bar__limit { position: absolute; top: -0.2rem; bottom: -0.2rem; border-left: 2px solid var(--color-text); }
+.pair-bar__value { font-variant-numeric: tabular-nums; }
+.sc-field-list { margin: 0; padding: 0; list-style: none; }
+.sc-copy { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: end; }

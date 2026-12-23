@@ -166,6 +166,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
       scenarios,
     ],
     outputs: [
+      output('settings.scenarios', 'setting', 'A named copy of a scenario, when the user makes one.', ['oneline.html', 'scenarios.html']),
       exportOnly('Cross-domain scenario change register, engineering-study delta table, and comparison CSV.')
     ],
     readiness: ready('Ready when at least two named scenarios can be compared or a baseline scenario can be cloned.', ['Only one scenario exists or selected scenario data is empty.']),
