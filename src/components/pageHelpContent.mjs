@@ -258,9 +258,9 @@ export const PAGE_HELP = Object.freeze({
     means: 'The rating after all reductions must be at least the load current. The span check protects the bars from the fault forces: put supports closer if it fails.'
   },
   'sustainability.html': {
-    enter: 'The grid region or your own factor, the project life and the conductor losses. Materials come from the schedules.',
-    get: 'Carbon from materials and carbon from losses over the project life, by category.',
-    means: 'Losses usually outweigh materials over a long life, which can justify a larger conductor. Items with no factor are skipped and listed, so the total is a lower limit.'
+    enter: 'The grid region or your own factor, the project life and the losses. Cables, trays and conduits come from the schedules, or type a few items here.',
+    get: 'The carbon in the materials and in the losses over the project life, split by kind, beside another design if you want one.',
+    means: 'The largest part of the bar is the part worth working on. Rows without a length or size are listed and not counted, and neither is equipment, so the total is a lower bound.'
   },
   'battery.html': {
     enter: 'Average and peak load, runtime, chemistry, temperature and margins. For a real cell selection, add the duty cycle and the maker’s discharge table.',

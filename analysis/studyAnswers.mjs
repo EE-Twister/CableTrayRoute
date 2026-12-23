@@ -36,7 +36,7 @@ export const answeredStudyKeys = () => [...registered.keys()];
 
 /** @param {any} result */
 const hasContent = result => result !== null && result !== undefined && (typeof result !== 'object'
-  || (Array.isArray(result) ? result.length > 0 : Object.keys(result).some(key => !key.startsWith('_'))));
+  || (Array.isArray(result) ? result.length > 0 : Object.keys(result).some(key => key === '_result' || !key.startsWith('_'))));
 
 /** @param {any} result */
 const dateOf = result => result?.generatedAt || result?.updatedAt || result?.runAt || result?.runMetadata?.runAt || result?._meta?.updatedAt || result?.timestamp || '';

@@ -880,6 +880,8 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
   // Somebody can rate the cable for another installation. Its surroundings are then those of that one.
   const installMethod = text(project.chosenInstallMethod) || (inTray ? 'tray' : inConduit ? 'conduit' : text(designBasis.sizingDefaults?.installationType, 'air'));
   const buried = installMethod === 'conduit' || installMethod === 'direct-burial';
+  // Each parallel set carries its share, and it is one cable that is rated.
+  const sets = cableRunCount(cable);
   const basis = thermalSiteBasis({ buried, sampleInputs, assignedDuctbank, designBasis, project });
   return {
     inputs: {
@@ -897,7 +899,7 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
       U0_kV: scope.lineToGroundV > 0 ? Number((scope.lineToGroundV / 1000).toFixed(3)) : 0,
       nCables: Math.max(1, Math.round(finite(sampleInputs.nCables, group.count))),
       groupArrangement: text(sampleInputs.groupArrangement, 'flat'),
-      loadCurrentA: scope.currentA || null,
+      loadCurrentA: scope.currentA ? Number((scope.currentA / sets).toFixed(2)) : null,
     },
     bindings: {
       sizeMm2: { sourcePath: `${scope.scopeValue}.conductor_size`, sourceLabel: 'Cable Schedule' },
@@ -920,7 +922,7 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
         ? { sourcePath: 'sampleStudyInputs.iec60287.nCables', sourceLabel: 'Study basis' }
         : { state: group.raceway ? undefined : 'default', sourcePath: `cableSchedule.raceway_ids.${group.raceway}`, sourceLabel: group.raceway ? `Cables in ${group.raceway}` : 'Rated alone' },
       groupArrangement: { state: text(sampleInputs.groupArrangement) ? undefined : 'default', sourcePath: 'sampleStudyInputs.iec60287.groupArrangement', sourceLabel: 'Study basis' },
-      loadCurrentA: { sourcePath: `${scope.scopeValue}.load`, sourceLabel: scope.sources?.current || 'Cable Schedule', detail: scope.currentA ? '' : 'No current is entered for this cable or its load.' },
+      loadCurrentA: { sourcePath: `${scope.scopeValue}.load`, sourceLabel: scope.sources?.current || 'Cable Schedule', detail: !scope.currentA ? 'No current is entered for this cable or its load.' : sets > 1 ? `${Number(scope.currentA.toFixed(1))} A shared by ${sets} parallel sets.` : '' },
     },
     sizeNote: rawSizeMm2 > 0 ? '' : `${text(cable.tag || cable.name || cable.id, 'This cable')} has no conductor size in the Cable Schedule that can be read. Enter it there or choose one here.`,
     groupNote: describeCableGroup(cable, group, finite(sampleInputs.nCables, 0)),

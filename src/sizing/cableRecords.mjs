@@ -23,6 +23,7 @@ export function readCableRecords(scopeValue) {
   }
   const project = readValueProject();
   const model = buildCableThermalProjectInputs(resolveProjectScope(scopeValue, project), project);
+  const sets = Number(cable.sets.value) > 1 ? Number(cable.sets.value) : 1;
   const mm2 = cableSizeMm2(cable.conductorSize.value);
   const { nCables } = model.inputs;
   const group = model.bindings.nCables;
@@ -32,7 +33,9 @@ export function readCableRecords(scopeValue) {
     material: { record: cable.conductorMaterial, toField: ratingMaterial },
     insulation: { record: cable.insulationType, toField: ratingInsulation },
     conductors: cable.conductors,
-    currentA: cable.currentA,
+    // These pages rate one cable, so parallel sets share the load.
+    currentA: sets > 1 && Number(cable.currentA.value) > 0
+      ? { ...cable.currentA, value: Math.round((Number(cable.currentA.value) / sets) * 100) / 100, detail: `${cable.currentA.value} A shared by ${sets} parallel sets.` } : cable.currentA,
     count: group.state === 'default' ? defaultValue(nCables, '', model.groupNote || 'Rated alone.', 'Raceway Schedule') : projectValue(nCables, '', 'Raceway Schedule', model.groupNote),
   };
 }

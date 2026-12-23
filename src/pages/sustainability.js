@@ -1,16 +1,23 @@
 import {
   buildSustainabilityReport,
+  embodiedCO2e,
   GRID_EMISSION_FACTORS,
-  cableCO2eFactor,
-  trayCO2eFactor,
-  conduitCO2eFactor,
 } from '../../analysis/sustainabilityFootprint.mjs';
-import { getCables, getTrays, getEveryConduit, getStudies, getStudyAssessments, captureStudyRunContext } from '../../dataStore.mjs';
+import { getCables, getTrays, getEveryConduit, getEquipment, getStudies, getStudyAssessments, captureStudyRunContext } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
 import { studyLifecycleMetadataRows } from '../../analysis/studyExportMetadata.mjs';
 import { buildProjectBom } from '../../analysis/sustainabilityBom.mjs';
+import { aluminumDesign } from '../../analysis/sustainabilityAlternative.mjs';
+import { lossesOfRatedCable } from '../../analysis/sustainabilityLosses.mjs';
+import { footprintParts } from '../../analysis/answers/sustainabilityAnswer.mjs';
+import { clearFieldMessages, showFieldMessage } from '../components/fieldMessage.js';
+import { readProjectValues } from '../projectValues.js';
+import { mountStackedBars } from '../sizing/stackedBars.mjs';
+import { showStudyAnswer } from '../sizing/studyAnswerView.mjs';
+import { canShowItems, mountTypedItems } from '../sizing/typedItems.mjs';
+import { measureHtml } from '../units/unitLayer.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -31,7 +38,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const projectLifeEl  = document.getElementById('project-life');
   const lossesSourceEl = document.getElementById('losses-source');
   const lossesKwEl     = document.getElementById('losses-kw');
-  const altToggleEl    = document.getElementById('alt-compare-toggle');
+  const altModeEl      = document.getElementById('alt-mode');
+  const altHintEl      = document.getElementById('alt-hint');
+  const lossesNoteEl   = document.getElementById('losses-note');
+  const useTypedEl     = document.getElementById('use-typed-items');
+  const typedHost      = document.getElementById('typed-items');
+  const typedItems     = mountTypedItems(typedHost, { name: 'Your items' });
+  const altItems       = mountTypedItems(document.getElementById('alt-items'), { name: 'Other design' });
   const altEditorEl    = document.getElementById('alt-bom-editor');
   const altJsonEl      = document.getElementById('alt-bom-json');
   const calculateBtn   = document.getElementById('calculate-btn');
@@ -79,11 +92,46 @@ document.addEventListener('DOMContentLoaded', () => {
     const src = lossesSourceEl.value;
     lossesKwEl.disabled = src !== 'manual';
     if (src === 'none') lossesKwEl.value = '0';
+    showLossesNote();
   });
 
-  altToggleEl.addEventListener('change', () => {
-    altEditorEl.hidden = !altToggleEl.checked;
-  });
+  function showLossesNote() {
+    lossesNoteEl.textContent = lossesSourceEl.value === 'study' ? studyLosses().text
+      : lossesSourceEl.value === 'manual' ? 'The average over the whole year, day and night.' : '';
+  }
+
+  const ALT_HINTS = {
+    none: 'Compare, for example, copper with aluminum.',
+    aluminum: 'Each copper cable gets the smallest aluminum size that carries as much (NEC Table 310.16, 75 °C). Trays and conduits stay as they are, although larger cables may need more room.',
+    typed: 'Type the items of the other design.',
+    json: 'For a list made elsewhere. Quantities are in metres.',
+  };
+  function showAlternative() {
+    const mode = altModeEl.value;
+    altHintEl.textContent = ALT_HINTS[mode];
+    altEditorEl.hidden = mode !== 'json';
+    document.getElementById('alt-items').hidden = mode !== 'typed';
+    document.getElementById('alt-losses-row').hidden = mode === 'none';
+  }
+  altModeEl.addEventListener('change', showAlternative);
+
+  // ── What is counted ───────────────────────────────────────────────────────
+
+  const usesTyped = () => !projectBom().length || useTypedEl.checked;
+  const equipmentCount = () => (usesTyped() ? 0 : (getEquipment() || []).length);
+  const many = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+  function showSource() {
+    const bom = projectBom();
+    const count = type => bom.filter(item => item.type === type).length;
+    const equipment = equipmentCount();
+    document.getElementById('item-source').innerHTML = !bom.length
+      ? 'The <a href="cableschedule.html">Cable Schedule</a> and <a href="racewayschedule.html">Raceway Schedule</a> have nothing to count, so type items here. Losses can be worked out without any item.'
+      : useTypedEl.checked ? 'Uses the items typed here, not those of the schedules.'
+        : `Uses ${many(count('cable'), 'cable')}, ${many(count('tray'), 'tray')} and ${many(count('conduit'), 'conduit')} from the schedules.${equipment ? ` The ${many(equipment, 'item')} in the Equipment List ${equipment === 1 ? 'is' : 'are'} not counted, because no weight or carbon figure is entered there.` : ''}`;
+    useTypedEl.closest('label').hidden = !bom.length;
+    typedHost.hidden = !usesTyped();
+  }
+  useTypedEl.addEventListener('change', showSource);
 
   // ── Main calculation ───────────────────────────────────────────────────────
 
@@ -94,52 +142,67 @@ document.addEventListener('DOMContentLoaded', () => {
   const saved = getStudies().sustainabilityFootprint;
   if (saved && saved._inputs) {
     restoreInputs(saved._inputs);
-    const restoredInputs = readInputs();
-    const restoredBom = buildBomFromProject();
-    const restoredOptions = buildOptions(restoredInputs, restoredBom);
-    const restoredResult = buildSustainabilityReport(restoredBom, restoredOptions);
-    renderResults(restoredResult, restoredBom);
-    lastResult = restoredResult;
-    lastBom = restoredBom;
+    // The result as it was saved. The answer says when the schedules have changed since.
+    const stored = saved._result?.embodied ? { ...saved, _bom: saved._bom || [] } : work(readInputs());
+    show(stored, { saved: true });
+  }
+  showSource();
+  showAlternative();
+  showLossesNote();
+
+  /** @returns {any} the study as it is stored */
+  function work(inputs) {
+    const bom = currentBom();
+    const options = buildOptions(inputs);
+    const result = buildSustainabilityReport(bom, options);
+    const other = options.alternative ? embodiedCO2e(options.alternative) : null;
+    return { _inputs: inputs, _result: result, _bom: bom, ...(other ? { _other: { lines: other.lines.map(({ type, subtotalKg }) => ({ type, subtotalKg })) } } : {}) };
+  }
+
+  function show(stored, { saved: restored = false } = {}) {
+    lastResult = stored._result;
+    lastBom = stored._bom;
+    renderResults(stored, restored);
     exportBtn.disabled = false;
   }
 
   function calculate() {
-    const inputs  = readInputs();
-    const bom     = buildBomFromProject();
-    const options = buildOptions(inputs, bom);
-    const result  = buildSustainabilityReport(bom, options);
-
-    const toStore = { _inputs: inputs, _result: result, _bom: bom };
-    lastResult = result;
-    lastBom    = bom;
-    renderResults(result, bom);
-    exportBtn.disabled = false;
-    saveShownStudy('sustainabilityFootprint', toStore, captureStudyRunContext('sustainabilityFootprint', { inputs, options }));
+    clearFieldMessages(document.getElementById('sustainability-inputs'));
+    const inputs = readInputs();
+    if (!inputs) return;
+    const context = captureStudyRunContext('sustainabilityFootprint', { inputs, options: buildOptions(inputs) });
+    const stored = work(inputs);
+    show(stored);
+    // A quick sum of typed items must not take the place of the footprint of the project's schedules.
+    const own = usesTyped() && projectBom().length > 0;
+    document.getElementById('typed-note').hidden = !own;
+    if (!own) saveShownStudy('sustainabilityFootprint', stored, context);
   }
 
   // ── Input helpers ──────────────────────────────────────────────────────────
 
+  /** @returns {any} null when an input is wrong; the message stands beside it */
   function readInputs() {
     const lossesSource = lossesSourceEl.value;
     let lossesKw = 0;
+    let lossesNote = '';
 
     if (lossesSource === 'manual') {
-      lossesKw = parseFloat(lossesKwEl.value) || 0;
+      lossesKw = parseFloat(lossesKwEl.value);
+      if (!(lossesKw >= 0)) { showFieldMessage(lossesKwEl, 'Enter the losses in kW, 0 or more.', { focus: true }); return null; }
     } else if (lossesSource === 'study') {
-      lossesKw = lossesFromStudyResults();
+      const found = studyLosses();
+      lossesKw = found.kw ?? 0;
+      lossesNote = found.kw === null ? `Losses are not in it. ${found.text}` : `Losses: ${found.text}`;
     }
 
+    const altMode = altModeEl.value;
     let altBom = null;
-    const altHintEl = document.getElementById('alt-hint');
-    if (altToggleEl.checked && altJsonEl.value.trim()) {
-      try {
-        altBom = JSON.parse(altJsonEl.value.trim());
-        if (altHintEl) altHintEl.textContent = 'When enabled, the study will compute a second embodied footprint from a manually entered BOM JSON and show a delta comparison card.';
-      } catch {
-        altBom = null;
-        if (altHintEl) altHintEl.textContent = 'The alternative BOM is not valid JSON, so no comparison was calculated. Fix the JSON and calculate again.';
-      }
+    if (altMode === 'json' && altJsonEl.value.trim()) {
+      try { altBom = JSON.parse(altJsonEl.value.trim()); } catch { altBom = null; }
+      if (!Array.isArray(altBom)) { showFieldMessage(altJsonEl, 'This is not a JSON list of items. Fix it, or pick another way to give the other design.', { focus: true }); return null; }
+    } else if (altMode === 'typed') {
+      altBom = altItems.items();
     }
     const altLossesRaw = document.getElementById('alt-losses-kw')?.value.trim();
     const altLossesKw = altLossesRaw ? parseFloat(altLossesRaw) : null;
@@ -154,8 +217,13 @@ document.addEventListener('DOMContentLoaded', () => {
       projectLifeYears:    parseInt(projectLifeEl.value, 10) || 25,
       lossesSource,
       lossesKw,
+      ...(lossesNote ? { lossesNote } : {}),
+      altMode,
       altBom,
       altLossesKw: Number.isFinite(altLossesKw) ? altLossesKw : null,
+      equipmentNotCounted: equipmentCount(),
+      ...(usesTyped() ? { typedItems: typedItems.rows() } : {}),
+      ...(altMode === 'typed' ? { altRows: altItems.rows() } : {}),
     };
   }
 
@@ -176,14 +244,15 @@ document.addEventListener('DOMContentLoaded', () => {
     lossesKwEl.disabled = inp.lossesSource !== 'manual';
 
     if (inp.altLossesKw != null) set('alt-losses-kw', inp.altLossesKw);
-    if (inp.altBom) {
-      altToggleEl.checked = true;
-      altEditorEl.hidden  = false;
-      altJsonEl.value     = JSON.stringify(inp.altBom, null, 2);
-    }
+    // Results from before the list of ways only had a JSON list.
+    const mode = inp.altMode || (inp.altBom ? 'json' : 'none');
+    altModeEl.value = mode === 'typed' && !canShowItems(inp.altBom) ? 'json' : mode;
+    if (altModeEl.value === 'typed') altItems.set(inp.altRows || inp.altBom || []);
+    else if (inp.altBom) altJsonEl.value = JSON.stringify(inp.altBom, null, 2);
+    if (inp.typedItems?.length) typedItems.set(inp.typedItems);
   }
 
-  function buildOptions(inputs, bom) {
+  function buildOptions(inputs) {
     const opts = {
       gridRegion:       inputs.gridRegion,
       projectLifeYears: inputs.projectLifeYears,
@@ -199,8 +268,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (inputs.lossesKw > 0) {
       opts.lossesKw = inputs.lossesKw;
     }
-    if (Array.isArray(inputs.altBom) && inputs.altBom.length > 0) {
-      opts.alternative = inputs.altBom;
+    const alternative = inputs.altMode === 'aluminum' ? aluminumDesign(currentBom()).bom : inputs.altMode === 'none' ? null : inputs.altBom;
+    if (Array.isArray(alternative) && alternative.length > 0) {
+      opts.alternative = alternative;
       if (inputs.altLossesKw != null) opts.alternativeLossesKw = inputs.altLossesKw;
     }
     return opts;
@@ -208,26 +278,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── BOM assembly from project data ────────────────────────────────────────
 
-  function buildBomFromProject() {
+  function projectBom() {
     return buildProjectBom({ cables: getCables(), trays: getTrays(), conduits: getEveryConduit() });
   }
 
-  function lossesFromStudyResults() {
-    const studies = getStudies();
-    const iec = studies.iec60287;
-    if (iec && iec.results && Array.isArray(iec.results)) {
-      const total = iec.results.reduce((s, r) => {
-        const w = parseFloat(r.I2RLossPerM || r.lossWPerM || 0) * parseFloat(r.lengthM || 0);
-        return s + (isFinite(w) ? w : 0);
-      }, 0);
-      return total / 1000;
-    }
-    return 0;
+  const currentBom = () => (usesTyped() ? typedItems.items() : projectBom());
+
+  /** The losses of the cable that the saved IEC 60287 study rated. */
+  function studyLosses() {
+    const study = getStudies().iec60287;
+    const scope = study?.projectLink?.scopeValue || '';
+    const cable = scope ? readProjectValues().cable(scope) : null;
+    return lossesOfRatedCable(study, cable?.found ? { tag: cable.tag, lengthFt: cable.lengthFt.value, sets: cable.sets.value, phases: cable.phases.value } : {});
   }
 
   // ── Rendering ─────────────────────────────────────────────────────────────
 
-  function renderResults(result, bom) {
+  function renderResults(stored, restored) {
+    const { _result: result, _bom: bom } = stored;
     renderSkippedPanel(result.embodied.skippedItems || []);
 
     const el = document.getElementById('results');
@@ -256,7 +324,7 @@ document.addEventListener('DOMContentLoaded', () => {
             </tbody>
           </table>
         </section>`
-      : `<p class="hint" style="margin-bottom:1rem">Operating losses not included (select a losses source in the inputs to add Scope 2 CO₂e).</p>`;
+      : '<p class="hint" style="margin-bottom:1rem">Losses are not included. Pick where they come from to add them.</p>';
 
     const altSection = result.alternativeComparison
       ? (() => {
@@ -264,9 +332,9 @@ document.addEventListener('DOMContentLoaded', () => {
           const sign = ac.deltaKg >= 0 ? '+' : '';
           const deltaClass = ac.deltaKg < 0 ? 'fill-ok' : ac.deltaKg > 0 ? 'fill-over' : '';
           return `<section class="field-group" aria-label="Alternative comparison" style="margin-bottom:1.5rem">
-            <h3>Alternative Design Comparison</h3>
+            <h3>This design and the other</h3>
             <table class="results-table" aria-label="Alternative comparison">
-              <thead><tr><th>Metric</th><th>Primary design</th><th>Alternative</th><th>Delta</th></tr></thead>
+              <thead><tr><th>Metric</th><th>This design</th><th>Other design</th><th>Difference</th></tr></thead>
               <tbody>
                 <tr>
                   <td>Total CO₂e</td>
@@ -289,7 +357,7 @@ document.addEventListener('DOMContentLoaded', () => {
               </tbody>
             </table>
             ${ac.skippedItems && ac.skippedItems.length > 0
-              ? `<p class="hint">${ac.skippedItems.length} alternative BOM item(s) were skipped — check the JSON for unrecognised types or sizes.</p>`
+              ? `<p class="hint">${ac.skippedItems.length} items of the other design were not counted. Check their type, size and length.</p>`
               : ''}
           </section>`;
         })()
@@ -316,37 +384,18 @@ document.addEventListener('DOMContentLoaded', () => {
       <tr>
         <td>${escapeHtml(l.id || '—')}</td>
         <td style="text-transform:capitalize">${escapeHtml(l.type)}</td>
-        <td>${l.quantity.toFixed(1)} m</td>
+        <td>${l.type === 'equipment' ? l.quantity : measureHtml(l.quantity / 0.3048, 'ft', { digits: 1 })}</td>
         <td>${l.co2eKgPerUnit.toFixed(4)}</td>
         <td>${escapeHtml(l.source)}</td>
         <td>${fmtKg(l.subtotalKg)} kg</td>
       </tr>`).join('');
 
     el.innerHTML = `
-      <!-- KPI strip -->
-      <div class="kpi-strip" style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1.5rem">
-        <div class="kpi-card">
-          <div class="kpi-label">Embodied CO₂e (Scope 3)</div>
-          <div class="kpi-value">${fmtT(result.embodied.totalKg)} t</div>
-          <div class="kpi-sub">${fmtKg(result.embodied.totalKg)} kg</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Operating CO₂e (Scope 2)</div>
-          <div class="kpi-value">${result.operating ? fmtT(result.operating.lifetimeKgCO2e) : '—'} t</div>
-          <div class="kpi-sub">${result.operating ? `over ${safeProjectLifeYears} yr` : 'not calculated'}</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Total CO₂e</div>
-          <div class="kpi-value"><strong>${fmtT(result.totalKg)} t</strong></div>
-          <div class="kpi-sub">${fmtKg(result.totalKg)} kg</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">BOM lines included</div>
-          <div class="kpi-value">${result.embodied.lines.length}</div>
-          <div class="kpi-sub">${result.embodied.skippedItems.length} skipped</div>
-        </div>
-      </div>
-
+      <div id="footprint-answer"></div>
+      <p class="hint" id="typed-note" hidden>These items were typed here, so the result is not saved to the project.</p>
+      <div id="footprint-chart"></div>
+      <details class="sizing-details" id="footprint-details">
+      <summary>Every value behind this footprint</summary>
       <section class="field-group" aria-label="Data coverage and source basis" style="margin-bottom:1.5rem">
         <h3>Data Coverage &amp; Source Basis</h3>
         <table class="results-table" aria-label="Sustainability data coverage">
@@ -372,7 +421,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <table class="results-table" aria-label="Category CO₂e breakdown">
           <thead><tr><th>Category</th><th>Items</th><th>CO₂e (kg)</th><th>CO₂e (t)</th></tr></thead>
           <tbody>
-            ${categoryRows || '<tr><td colspan="4">No BOM data — import a project with cable, tray, or conduit data.</td></tr>'}
+            ${categoryRows || '<tr><td colspan="4">Nothing is counted.</td></tr>'}
           </tbody>
           <tfoot>
             <tr>
@@ -388,13 +437,13 @@ document.addEventListener('DOMContentLoaded', () => {
       ${opSection}
       ${altSection}
 
-      <!-- Line-item detail -->
-      <details style="margin-bottom:1.5rem">
-        <summary>Line-item detail (${result.embodied.lines.length} items)</summary>
+      <section class="field-group" aria-label="Items">
+        <h3>Items (${result.embodied.lines.length})</h3>
         <table class="results-table" aria-label="BOM CO₂e line items">
-          <thead><tr><th>ID</th><th>Type</th><th>Qty (m)</th><th>Factor (kg/m or kg/unit)</th><th>Source</th><th>Subtotal (kg)</th></tr></thead>
-          <tbody>${lineRows || '<tr><td colspan="6">No BOM items.</td></tr>'}</tbody>
+          <thead><tr><th>ID</th><th>Type</th><th>Length or number</th><th>Factor (kg for a metre or for one)</th><th>Source</th><th>Subtotal (kg)</th></tr></thead>
+          <tbody>${lineRows || '<tr><td colspan="6">No items.</td></tr>'}</tbody>
         </table>
+      </section>
       </details>
 
       <p class="hint" style="font-size:.8em">
@@ -403,6 +452,21 @@ document.addEventListener('DOMContentLoaded', () => {
         This report is suitable for screening-level design only.
         Verify against manufacturer-specific EPDs and project grid factor before LEED, BREEAM, or formal sustainability submission.
       </p>`;
+
+    showStudyAnswer(document.getElementById('footprint-answer'), 'sustainabilityFootprint', stored, { saved: restored });
+    document.getElementById('footprint-details').hidden = !(result.totalKg > 0);
+    const parts = footprintParts(stored).filter(part => part.kg > 0 || part.otherKg > 0);
+    if (!parts.length) return;
+    const compared = parts.some(part => part.otherKg !== null);
+    const inTonnes = Math.max(result.totalKg, result.alternativeComparison?.totalKg || 0) >= 1000;
+    const scale = kg => (inTonnes ? kg / 1000 : kg);
+    mountStackedBars(document.getElementById('footprint-chart'), {
+      title: 'Where the carbon is', unit: inTonnes ? 't CO₂e' : 'kg CO₂e', digits: inTonnes ? 1 : 0, parts: parts.map(part => part.name),
+      rows: [
+        { label: 'This design', values: parts.map(part => scale(part.kg)) },
+        ...(compared ? [{ label: stored._inputs.altMode === 'aluminum' ? 'With aluminum cables' : 'Other design', values: parts.map(part => scale(part.otherKg || 0)) }] : []),
+      ],
+    });
   }
 
   function renderSkippedPanel(skipped) {
@@ -413,8 +477,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     el.hidden = false;
     el.innerHTML = `<div class="warn-panel" role="alert">
-      <strong>${skipped.length} BOM item(s) skipped</strong>: no length, or an unrecognised size, material, or type.
-      Enter the length in the schedule, use a supported size or material, or add a <code>co2eKgPerUnit</code> field to the item record.
+      <strong>${skipped.length === 1 ? '1 item was' : `${skipped.length} items were`} not counted</strong>: no length, or a size, material or type that isn’t in the list.
+      Enter the length and size in the schedule.
       <ul style="margin:.5rem 0 0 1.2rem">
         ${skipped.map(s => `<li>${s.id ? escapeHtml(s.id) + ': ' : ''}${escapeHtml(s.reason)}</li>`).join('')}
       </ul>

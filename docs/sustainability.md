@@ -15,7 +15,13 @@ screening-library factors are not confused with product-specific EPD data.
 
 ---
 
+## Quick use without a project
+
+Type a few cables, trays, conduits or pieces of equipment, or only the losses. Nothing is stored without a project. In a project with schedules, tick **Use items typed here instead**. That result is not saved, so it never takes the place of the project's footprint.
+
 ## Quantities
+
+Equipment in the Equipment List is not counted, because no weight or carbon figure is entered there. The page says how many items that leaves out.
 
 The material list is built from the project schedules. A cable counts conductors × length × parallel runs, using the Cable Schedule's length. Trays and conduits use their typed length, or the distance between their start and end points. Sizes may be written as in the schedule (`#4 AWG`, `1/0`, `500 kcmil`); a size that is not in the factor table uses the next larger band by conductor area.
 
@@ -62,9 +68,9 @@ Operating CO₂e [kg] = P_loss [kW] × 8 760 [h/yr] × gridFactor [kg CO₂e/kWh
 ```
 
 **Loss source options:**
-- **Omit** — operating CO₂e not included in the total
-- **Manual entry** — enter the annual average I²R losses in kW
-- **From IEC 60287 study** — pulls the total conductor losses from a previously run IEC 60287 cable ampacity study
+- **Leave them out**: the total holds materials only, and the answer says so.
+- **Typed here**: the average I²R losses over the year in kW.
+- **The cable of the IEC 60287 study**: 3 conductors (2 for a single-phase cable) × parallel sets × I² × R × length. The current and the AC resistance come from the saved study and the length from the Cable Schedule. It covers that one cable. When a value is missing, the page says which one.
 
 ---
 
@@ -128,18 +134,15 @@ When `co2eKgPerUnit` is set, the library table value is ignored for that item.
 
 ## Alternative Design Comparison
 
-Enable the comparison toggle and paste a second BOM JSON array. The study computes
-the alternative embodied footprint and shows a delta card:
+Pick what to compare with:
 
-- **Positive delta** — alternative has higher CO₂e than the primary design
-- **Negative delta** — alternative is lower-carbon than the primary design
+- **Same design with aluminum cables**: each copper cable gets the smallest aluminum size that carries at least as much in the 75 °C column of NEC Table 310.16. For example 4/0 AWG copper (230 A) becomes 300 kcmil aluminum (230 A). A copper cable above the largest aluminum size stays copper. Trays and conduits stay as they are.
+- **Items typed here**: a second table like the first.
+- **A list in JSON**: for a list made elsewhere, in metres.
 
-The comparison covers embodied and operating (Scope 2) carbon. Enter **Alternative average
-conductor losses (kW)** to credit a larger-conductor alternative for its lower I²R losses; if
-left blank the alternative is assumed to have the same losses as the primary design. Invalid
-alternative JSON is reported next to the field instead of being silently ignored.
+Two stacked bars show both designs by part, with the losses over the project life. Enter the losses of the other design to credit larger conductors for their lower losses. Left empty, both designs have the same losses.
 
-Example alternative BOM JSON:
+Example of a list in JSON:
 ```json
 [
   { "type": "cable", "quantity": 100, "size": "4 AWG", "material": "Al", "conductors": 3 },
@@ -163,7 +166,7 @@ The **Sustainability** preset in the Project Report includes:
 ## Skipped Items
 
 BOM entries that cannot be matched to the library (unknown size, material, or type) are
-listed in the Skipped Items panel. Common causes:
+listed under the result. Common causes:
 
 | Symptom | Fix |
 |---------|-----|

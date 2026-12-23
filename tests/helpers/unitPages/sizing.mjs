@@ -38,5 +38,11 @@ export default {
     type: { 'db-cover': ['24', '609.6'], 'db-current': '102', 'db-circuits': '6' },
     shows: [/942(\.\d)? mm wide trench/, /99\.1 mm apart/, /179\.8/],
     neverShows: [/\d in\b/, /\d \$\/ft/]
+  },
+  sustainability: {
+    press: '#calculate-btn',
+    // Carbon factors are per metre and stay so. Only the typed length follows the setting: 100 ft = 30.48 m.
+    type: { 'typed-items-length-1': ['100', '30.48'], 'project-life': '25' },
+    shows: [/30\.48 m/]
   }
 };

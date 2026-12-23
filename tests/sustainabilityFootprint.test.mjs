@@ -501,3 +501,36 @@ describe('alternative comparison includes its own operating losses', () => {
     assert.ok(Math.abs(r.alternativeComparison.deltaKg - (embodiedDelta - 43800)) < 1e-6);
   });
 });
+
+const { aluminumDesign } = await import('../analysis/sustainabilityAlternative.mjs');
+const { lossesOfRatedCable } = await import('../analysis/sustainabilityLosses.mjs');
+
+describe('the same design with aluminum', () => {
+  it('takes the smallest aluminum size that carries as much', () => {
+    // NEC Table 310.16, 75 °C: 4/0 copper 230 A and 300 kcmil aluminum 230 A.
+    const { bom, changed, kept } = aluminumDesign([
+      { id: 'C-1', type: 'cable', size: '4/0 AWG', material: 'Cu', quantity: 10, co2eKgPerUnit: 5 },
+      { id: 'C-2', type: 'cable', size: '1000 kcmil', material: 'Cu', quantity: 10 },
+      { id: 'T-1', type: 'tray', widthIn: 12, material: 'steel', quantity: 10 },
+    ]);
+    assert.match(bom[0].size, /300 kcmil/);
+    assert.strictEqual(bom[0].co2eKgPerUnit, undefined);
+    assert.strictEqual(changed.length, 1);
+    assert.strictEqual(bom[2].widthIn, 12);
+    assert.strictEqual(bom[1].material, kept.includes('C-2') ? 'Cu' : 'Al');
+  });
+});
+
+describe('losses of the cable in the IEC 60287 study', () => {
+  const study = { R_ac: 0.0002, loadCurrentA: 100 };
+  it('multiplies I²R by length, conductors and sets', () => {
+    // 3 x 2 x 100² x 0.0002 Ω/m x 30.48 m = 365.76 W
+    assert.strictEqual(lossesOfRatedCable(study, { tag: 'C-1', lengthFt: 100, sets: 2, phases: 3 }).kw, 0.3658);
+  });
+  it('says what is missing', () => {
+    assert.match(lossesOfRatedCable(null).text, /no saved IEC 60287 result/);
+    assert.match(lossesOfRatedCable({ R_ac: 1 }, { tag: 'C-1' }).text, /no load current/);
+    assert.match(lossesOfRatedCable(study).text, /isn’t tied to a cable/);
+    assert.match(lossesOfRatedCable(study, { tag: 'C-1' }).text, /C-1 has no length/);
+  });
+});

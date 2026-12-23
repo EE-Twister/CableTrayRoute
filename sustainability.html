@@ -98,9 +98,9 @@
       <details id="page-help" class="page-help" open>
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The grid region or your own factor, the project life and the conductor losses. Materials come from the schedules.</dd></div>
-          <div><dt>What you get</dt><dd>Carbon from materials and carbon from losses over the project life, by category.</dd></div>
-          <div><dt>What it means</dt><dd>Losses usually outweigh materials over a long life, which can justify a larger conductor. Items with no factor are skipped and listed, so the total is a lower limit.</dd></div>
+          <div><dt>What to enter</dt><dd>The grid region or your own factor, the project life and the losses. Cables, trays and conduits come from the schedules, or type a few items here.</dd></div>
+          <div><dt>What you get</dt><dd>The carbon in the materials and in the losses over the project life, split by kind, beside another design if you want one.</dd></div>
+          <div><dt>What it means</dt><dd>The largest part of the bar is the part worth working on. Rows without a length or size are listed and not counted, and neither is equipment, so the total is a lower bound.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
@@ -116,7 +116,8 @@
       <!-- ------------------------------------------------------------------ -->
       <!-- Input form                                                          -->
       <!-- ------------------------------------------------------------------ -->
-      <section aria-label="Sustainability study parameters" class="field-group">
+      <div class="sizing-columns">
+      <section aria-label="Sustainability study parameters" class="field-group" id="sustainability-inputs">
         <h2>Study Parameters</h2>
 
         <div class="field-row-inline">
@@ -158,9 +159,9 @@
         <div class="field-row-inline">
           <label for="losses-source">Losses source
             <select id="losses-source" aria-label="Operating losses source">
-              <option value="none" selected>Omit operating losses</option>
-              <option value="manual">Manual entry (kW)</option>
-              <option value="study">From IEC 60287 study results</option>
+              <option value="none" selected>Leave them out</option>
+              <option value="manual">Typed here (kW)</option>
+              <option value="study">The cable of the IEC 60287 study</option>
             </select>
           </label>
           <label for="losses-kw" id="losses-kw-label">Annual average losses (kW)
@@ -168,29 +169,37 @@
                    aria-label="Annual average I²R conductor losses in kilowatts" disabled>
           </label>
         </div>
+        <p class="hint" id="losses-note" role="status"></p>
 
-        <h2>BOM Source</h2>
-        <p class="hint" id="bom-hint">The BOM is automatically assembled from your cable schedule, raceway schedule, and equipment list. Items without a recognised size or category appear in the Skipped Items panel.</p>
+        <h2>What is counted</h2>
+        <p class="hint" id="item-source"></p>
+        <label class="checkbox-label" hidden><input type="checkbox" id="use-typed-items"> Use items typed here instead</label>
+        <div id="typed-items" hidden></div>
 
-        <h2>Alternative Design Comparison</h2>
-
+        <h2>Compare with another design</h2>
         <div class="field-row-inline">
-          <label class="checkbox-label">
-            <input type="checkbox" id="alt-compare-toggle" aria-label="Enable alternative design comparison">
-            Compare with an alternative BOM
+          <label for="alt-mode">Other design
+            <select id="alt-mode" aria-describedby="alt-hint">
+              <option value="none" selected>No comparison</option>
+              <option value="aluminum">Same design with aluminum cables</option>
+              <option value="typed">Items typed here</option>
+              <option value="json">A list in JSON</option>
+            </select>
           </label>
         </div>
-        <p class="hint" id="alt-hint">When enabled, the study will compute a second embodied footprint from a manually entered BOM JSON and show a delta comparison card.</p>
+        <p class="hint" id="alt-hint"></p>
+        <div id="alt-items" hidden></div>
         <div id="alt-bom-editor" hidden>
-          <label for="alt-bom-json">Alternative BOM (JSON array)
-            <textarea id="alt-bom-json" rows="6" aria-label="Alternative BOM JSON array"
+          <label for="alt-bom-json">Other design (JSON list)
+            <textarea id="alt-bom-json" rows="6"
                       placeholder='[{"type":"cable","quantity":100,"size":"4 AWG","material":"Al","conductors":3}]'></textarea>
           </label>
-          <label for="alt-losses-kw">Alternative average conductor losses (kW, optional)
-            <input type="number" id="alt-losses-kw" min="0" step="0.1" placeholder="same as primary"
-                   aria-label="Alternative design average conductor losses in kW">
+        </div>
+        <div id="alt-losses-row" hidden>
+          <label for="alt-losses-kw">Losses of the other design (kW, optional)
+            <input type="number" id="alt-losses-kw" min="0" step="0.1" placeholder="same as this design">
           </label>
-          <p class="hint">Larger conductors carry more embodied carbon but waste less energy. Enter the alternative's losses to see its operating (Scope 2) carbon; leave blank to assume the same losses as the primary design.</p>
+          <p class="hint">Larger conductors hold more carbon but waste less energy. Leave this empty to take the same losses for both.</p>
         </div>
 
         <div class="controls-row">
@@ -202,8 +211,11 @@
       <!-- ------------------------------------------------------------------ -->
       <!-- Results                                                             -->
       <!-- ------------------------------------------------------------------ -->
-      <div id="skipped-panel" hidden role="alert" aria-live="polite" aria-label="Skipped BOM items"></div>
+      <div>
       <div id="results" hidden role="region" aria-live="polite" aria-label="Sustainability footprint results"></div>
+      <div id="skipped-panel" hidden role="alert" aria-live="polite" aria-label="Items that were not counted"></div>
+      </div>
+      </div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="busdust.html" class="step-nav-prev">&#8592; Bus Duct Sizing</a>
@@ -217,11 +229,11 @@
     <div class="modal-content">
       <button id="close-help-btn" class="close-btn" aria-label="Close Help">&times;</button>
       <h2 id="help-title">Sustainability Footprint Help</h2>
-      <p>Select a grid region and project life, then click <strong>Calculate Footprint</strong>. The tool reads your project's cable schedule, raceway schedule, and equipment list to assemble a BOM and roll up embodied CO₂e.</p>
+      <p>Pick a grid region and the project life, then press <strong>Calculate Footprint</strong>. Cables, trays and conduits come from the schedules. Without a project, type a few items or only the losses.</p>
       <p><strong>Grid region:</strong> U.S. choices use EPA eGRID2023 Revision 2 subregion total-output CO₂e rates. Use "Custom" for a utility, PPA, or authority factor and record its source.</p>
-      <p><strong>Operating losses:</strong> Select "From IEC 60287 study results" to pull the total conductor losses calculated in the Cable Ampacity study, or enter a manual value. Losses are capitalised over the project life using the selected grid factor.</p>
-      <p><strong>Skipped items:</strong> BOM entries whose size, material, or category cannot be matched to the library appear in the Skipped Items panel. Add a <code>co2eKgPerUnit</code> field to the item or use a supported size/material to include it.</p>
-      <p><strong>Alternative comparison:</strong> Enable the comparison toggle and paste a BOM JSON array for the alternative design. The tool shows the embodied delta (positive = alternative is heavier, negative = lighter).</p>
+      <p><strong>Losses:</strong> Type the average loss in kW, or take the one cable that the saved IEC 60287 study rated. The page then says which cable, current and length it used.</p>
+      <p><strong>Not counted:</strong> Rows without a length, size or known material are listed under the result. Equipment in the Equipment List isn’t counted, because no carbon figure is entered there.</p>
+      <p><strong>Other design:</strong> Compare with aluminum cables of the same ampacity, with items typed here, or with a JSON list. Two bars show where the difference is.</p>
       <p>Use <strong>Export CSV</strong> to download the full line-item breakdown for inclusion in sustainability reports.</p>
     </div>
   </div>
