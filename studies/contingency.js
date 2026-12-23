@@ -5,13 +5,19 @@ import {
   evaluateConvergenceCoverage,
   validatePowerFlowStudyModel
 } from '../analysis/studyResultReadiness.mjs';
-import { getCables, getOneLine, getStudyProvenance, getStudyAssessments, captureStudyRunContext, saveStudyResult } from '../dataStore.mjs';
+import { getCables, getOneLine, getSiteData, getStudyProvenance, getStudyAssessments, captureStudyRunContext, saveStudyResult } from '../dataStore.mjs';
+import { siteValue } from '../analysis/siteData.mjs';
+import { resolveSystemFrequencyHz } from '../analysis/systemFrequency.mjs';
 import { studyLifecycleMetadataLines } from '../analysis/studyExportMetadata.mjs';
 import { renderAnswer } from '../src/components/answerStrip.mjs';
 import { showFieldMessage } from '../src/components/fieldMessage.js';
 import { outageGrid, outageTableHtml } from '../src/network-studies/contingencyView.mjs';
 import { mountNetworkStudy, networkAnswer } from '../src/network-studies/networkStudyForm.mjs';
 import { readNumberField } from '../src/network-studies/numberField.mjs';
+import { drawnComponents } from '../src/network-studies/shownProject.mjs';
+
+/** The frequency the generators are checked at: the site data's, then the drawing's, then 60 Hz. */
+const projectFrequencyHz = () => resolveSystemFrequencyHz(drawnComponents(), { siteFrequencyHz: siteValue(getSiteData(), 'frequencyHz') });
 
 /** The study of one network, with its limits and how it was checked. It saves nothing. */
 export function studyContingency(model, readiness, opts = {}) {
@@ -30,14 +36,16 @@ export function studyContingency(model, readiness, opts = {}) {
 
 /**
  * Run N-1 contingency analysis and store results.
- * @param {object} [opts]
- * @param {number} [opts.voltageMinPu=0.95]
- * @param {number} [opts.voltageMaxPu=1.05]
- * @param {number} [opts.overloadThresholdPct=100]
- * @param {number} [opts.baseMVA=100]
+ * @param {object} [options]
+ * @param {number} [options.voltageMinPu=0.95]
+ * @param {number} [options.voltageMaxPu=1.05]
+ * @param {number} [options.overloadThresholdPct=100]
+ * @param {number} [options.baseMVA=100]
+ * @param {number} [options.systemFrequency] the project's frequency if left out
  * @returns {object} contingency results
  */
-export function runContingencyStudy(opts = {}, inputModel = null, inputReadiness = null) {
+export function runContingencyStudy(options = {}, inputModel = null, inputReadiness = null) {
+  const opts = { systemFrequency: projectFrequencyHz(), ...options };
   const model = inputModel || buildLoadFlowModel(getOneLine(), { cables: getCables() });
   const readiness = inputReadiness || validatePowerFlowStudyModel(model);
   if (!readiness.ready) {
@@ -83,6 +91,7 @@ if (typeof document !== 'undefined') {
       voltageMaxPu: readNumberField(field('voltageMax'), { min: 1, max: 1.5, unit: 'pu' }),
       overloadThresholdPct: readNumberField(field('overloadPct'), { above: 0, unit: '%' }),
       checkTransientStability: stability,
+      systemFrequency: projectFrequencyHz(),
       // Without the stability check these two are not used, so a slip there doesn't stop the run.
       generatorInertiaH: stability ? readNumberField(field('generatorInertiaH'), { min: 1, max: 20, unit: 's' }) : Number(field('generatorInertiaH').value) || 5,
       faultClearingTime_s: stability ? readNumberField(field('faultClearingTime_s'), { min: 0.02, max: 1, unit: 's' }) : Number(field('faultClearingTime_s').value) || 0.1,
@@ -109,7 +118,11 @@ if (typeof document !== 'undefined') {
       field('checkTransientStability').checked = savedOptions.checkTransientStability === true;
     }
     const inertia = document.getElementById('contingency-stability');
-    const showStability = () => { inertia.hidden = !field('checkTransientStability').checked; };
+    const showStability = () => {
+      inertia.hidden = !field('checkTransientStability').checked;
+      const hz = projectFrequencyHz();
+      document.getElementById('fct-hint').textContent = `The project runs at ${hz} Hz, so 0.1 s is ${hz / 10} cycles. Change the frequency in the site data.`;
+    };
     field('checkTransientStability').addEventListener('change', showStability);
     showStability();
 
