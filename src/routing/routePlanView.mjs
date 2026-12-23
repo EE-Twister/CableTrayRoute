@@ -191,9 +191,9 @@ export class RoutePlanView {
     // The start of the chosen cable is round and filled, its end is square, and other equipment is a small ring.
     return [
       ...marks.map(({ at: [x, y], end }) => (end === 'end'
-        ? make('rect', { class: 'route-plan-mark', x: x - 5 * unit, y: y - 5 * unit, width: 10 * unit, height: 10 * unit, fill: '#0f172a' })
-        : make('circle', { class: `route-plan-mark${end ? '' : ' is-ring'}`, cx: x, cy: y, r: (end ? 5.5 : 3.5) * unit, fill: end ? '#0f172a' : '#ffffff', stroke: '#0f172a', 'stroke-width': 1.5 * unit }))),
-      ...names.map(({ x, y, text, bold }) => make('text', { class: 'route-plan-name', x, y, fill: '#0f172a', 'font-size': 12 * unit, 'font-family': 'sans-serif', 'font-weight': bold ? '700' : '400' }, text))
+        ? make('rect', { class: 'route-plan-mark', x: x - 5 * unit, y: y - 5 * unit, width: 10 * unit, height: 10 * unit })
+        : make('circle', { class: `route-plan-mark${end ? '' : ' is-ring'}`, cx: x, cy: y, r: (end ? 5.5 : 3.5) * unit, 'stroke-width': 1.5 * unit }))),
+      ...names.map(({ x, y, text, bold }) => make('text', { class: 'route-plan-name', x, y, 'font-size': 12 * unit, 'font-family': 'sans-serif', 'font-weight': bold ? '700' : '400' }, text))
     ];
   }
 
@@ -264,6 +264,9 @@ export class RoutePlanView {
       ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'vector-effect']
         .forEach(name => copy.children[index].setAttribute(name, style.getPropertyValue(name)));
     });
+    // The picture is always on white, whatever theme the page is in.
+    copy.querySelectorAll('.route-plan-mark, .route-plan-name').forEach(part => part.setAttribute('fill', part.classList.contains('is-ring') ? 'white' : 'black'));
+    copy.querySelectorAll('.route-plan-mark').forEach(mark => mark.setAttribute('stroke', 'black'));
     copy.setAttribute('width', '1800');
     copy.setAttribute('height', '1100');
     const image = new Image();

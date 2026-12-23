@@ -78,6 +78,12 @@ export function mountCableChecks() {
   const more = document.getElementById('cable-checks-more');
   const body = document.querySelector('#cableScheduleTable tbody');
   if (!answerHost || !figure || !list || !more || !body) return;
+  const line = document.getElementById('cable-overview-line');
+  // The line repeats the answer inside, so the page is told once: by the answer when it is open, by the line when it is closed.
+  const tell = answer => {
+    if (line) line.innerHTML = answer ? `${statusBadgeHtml(answer.status, answer.label)} <span>${escapeText(answer.headline)}</span>` : 'Load, voltage drop and totals';
+    renderAnswer(answerHost, answer, { onAction: () => { asked = true; refresh(); } });
+  };
   let all = false;
   let asked = false;
   let checked = [];
@@ -93,7 +99,7 @@ export function mountCableChecks() {
   const refresh = () => {
     const count = dataStore.getCables().length;
     if (count > MOST_LIVE && !asked) {
-      renderAnswer(answerHost, buildAnswer({ status: 'na', headline: `The ${count.toLocaleString('en-US')} cables haven’t been checked yet.`, meaning: 'A list this long is checked when you ask, so that typing stays quick.', next: [{ label: 'Check every cable', action: 'check' }] }), { onAction: () => { asked = true; refresh(); } });
+      tell(buildAnswer({ status: 'na', headline: `The ${count.toLocaleString('en-US')} cables haven’t been checked yet.`, meaning: 'A list this long is checked when you ask, so that typing stays quick.', next: [{ label: 'Check every cable', action: 'check' }] }));
       figure.hidden = true;
       return;
     }
@@ -101,7 +107,7 @@ export function mountCableChecks() {
     const read = readChecks();
     ({ checked } = read);
     const says = describeCableChecks(checked, rowsOf(body).map(row => ({ tag: row.querySelector('[name="tag"]')?.value || 'A row without a tag', text: sizeProblem(row) })).filter(({ text }) => text), read.noLoadFlow);
-    renderAnswer(answerHost, says ? buildAnswer(says) : null);
+    tell(says ? buildAnswer(says) : null);
     draw();
     drawChips(body, checked);
   };

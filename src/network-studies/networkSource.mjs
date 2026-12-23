@@ -78,7 +78,7 @@ export function typedPicture(typed, { withFields = true } = {}) {
 }
 
 /** Whether the One-Line holds nothing at all to study. */
-const isEmpty = readiness => !readiness?.counts?.buses && !readiness?.counts?.branches;
+const isEmpty = readiness => readiness?.counts?.buses === 0 && !readiness.counts.branches;
 
 /**
  * @param {{

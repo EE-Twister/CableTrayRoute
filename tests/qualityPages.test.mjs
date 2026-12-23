@@ -388,7 +388,7 @@ const cases = {
     // 100 MVA at 12.47 kV is 4.63 kA. 1 MVA with the same X/R moves the voltage a hundred times as far, out of Range A.
     assert.match(page.text('source-check'), /^100 MVA at 12\.5 kV is 4\.63 kA\./);
     page.type('sc-mva', '1');
-    assert.match(page.text('source-check'), /The existing fault current below is 5\.00 kA/);
+    assert.match(page.text('source-check'), /The existing fault current below is 4\.63 kA/);
     await run();
     assert.match(page.answer().headline, /^Screening: 1 of 6 checks fails\. Voltage at the connection: 1\.0981 pu/);
     assert.match(page.text('summary-tbody'), /^Voltage at the connection ✕Fail/);

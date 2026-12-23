@@ -167,6 +167,7 @@ async function inChild(name, stage, payload, out) {
 const [, self, childPage, childStage] = process.argv;
 if (childStage) {
   let payload = '';
+  process.stdin.setEncoding('utf8'); // or a letter split between two chunks is lost
   if (childStage !== 'first') for await (const chunk of process.stdin) payload += chunk;
   try {
     await inChild(childPage, childStage, payload ? JSON.parse(payload) : null, value => fs.writeSync(1, `${JSON.stringify(value)}\n`));

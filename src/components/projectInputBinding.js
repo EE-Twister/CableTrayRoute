@@ -41,7 +41,7 @@ function offerProjectValue(element, value, overrides, fieldName, binding) {
   });
 }
 /** Is the field, or the group it is in, marked as optional on the page? */
-const isOptional = element => /\boptional\b/i.test([document.querySelector(`label[for="${element.id}"]`), element.closest?.('label'), element.closest?.('fieldset')?.querySelector('legend')]
+const isOptional = element => /\boptional\b/i.test([globalThis.document?.querySelector(`label[for="${element.id}"]`), element.closest?.('label'), element.closest?.('fieldset')?.querySelector('legend')]
   .map(part => part?.textContent || '').join(' '));
 const isBlank = value => value === null || value === undefined || value === '';
 

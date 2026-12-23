@@ -81,7 +81,7 @@ async function pageTests() {
   assert.match(changed.join('\n'), /^Load 1 .*went from 10 to 12/m);
   assert.match(notice().querySelector('summary').textContent, /^And 2 more changes$/);
   assert.equal(notice().querySelector('.study-change-more').querySelectorAll('li').length, 2);
-  assert.equal(grey().length, 1, 'the old result is grey');
+  assert.equal(grey().map(node => node.id).join(), 'results,battery-racks', 'the old result and the racks it asks for are grey');
   assert.match(grey()[0].getAttribute('data-result-stale'), /^Old result, run .*20\d\d/);
   assert.equal(page.byId('results').textContent, shown, 'the old result is still there to read');
 

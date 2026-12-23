@@ -117,6 +117,7 @@ async function runInChild(name, action, storage) {
 const [, self, childPage, childAction] = process.argv;
 if (childAction) {
   let text = '';
+  process.stdin.setEncoding('utf8');
   for await (const chunk of process.stdin) text += chunk;
   try {
     fs.writeSync(1, `${JSON.stringify(await runInChild(childPage, childAction, text ? JSON.parse(text) : null))}\n`);

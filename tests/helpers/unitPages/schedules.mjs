@@ -37,7 +37,7 @@ export default {
     type: { '[data-mcc-lineup-field="sectionDepthIn"]': ['24', '609.6'] },
     regions: ['mcc-answer', 'mcc-section-bars', 'mcc-validation-list', 'mcc-elevation-preview', 'mcc-section-list'],
     // 72 in = 1829 mm, 24 in = 610 mm, 90 in = 2286 mm
-    shows: [/Bucket height in Section 1 ?0 mm ?room 1829 mm/, /Free: 1829 mm/, /508 mm W x 610 mm D x 2286 mm H/, /Vertical Wireway \(mm\)/, /Height \(mm\)/],
+    shows: [/Section 1 ?0 mm of 1829 mm/, /Free: 1829 mm/, /508 mm W x 610 mm D x 2286 mm H/, /Vertical Wireway \(mm\)/, /Height \(mm\)/],
     neverShows: [/\d in\b/]
   },
   equipmentarrangements: {

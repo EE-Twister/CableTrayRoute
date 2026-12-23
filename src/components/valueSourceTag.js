@@ -57,6 +57,8 @@ function describeBy(field, id) {
 }
 
 let count = 0;
+/** What the button of each tag does now. @type {WeakMap<Element, { label: string, run: () => void }|null>} */
+const actions = new WeakMap();
 /** @type {WeakMap<Element, HTMLElement>} */
 const tags = new WeakMap();
 
@@ -102,11 +104,19 @@ function drawTag(tag, record, action = null) {
     detail.textContent = record.state === 'missing' ? record.detail : `. ${record.detail}`;
     if (record.state === 'missing') parts.push(detail); else words.appendChild(detail);
   }
+  actions.set(tag, action);
+  // Pressing the button makes the field report its change first, which draws the tag again. A new button would lose the press.
+  const shown = [...tag.children].find(child => child.localName === 'button');
+  if (shown && action && shown.textContent === action.label) {
+    [...tag.childNodes].filter(node => node !== shown).forEach(node => node.remove());
+    parts.forEach(part => tag.insertBefore(part, shown));
+    return tag.id;
+  }
   if (action) {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = action.label;
-    button.addEventListener('click', event => { event.preventDefault(); action.run(); });
+    button.addEventListener('click', event => { event.preventDefault(); actions.get(tag)?.run(); });
     parts.push(button);
   }
   tag.replaceChildren(...parts);

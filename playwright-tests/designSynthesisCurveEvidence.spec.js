@@ -38,7 +38,7 @@ test('curve-source research stays visible in reports and saved selected-device e
 
   await page.locator('#synthesis-apply').click();
   await expect(page.getByRole('heading', { name: 'Create New Project' })).toBeVisible();
-  await page.locator('input[id^="project-name-"]').fill('Curve Source Evidence Journey');
+  await page.locator('input[name="projectName"]').fill('Curve Source Evidence Journey');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Choose a Project Template' })).toBeVisible();
   await page.locator('[data-template-id="blank"]').click();
@@ -103,7 +103,7 @@ test('saved mixed-voltage review binds both transformer sides to their operating
   await expect(page.locator('#synthesis-status')).toContainText('Proposal generated');
   await page.locator('#synthesis-apply').click();
   await expect(page.getByRole('heading', { name: 'Create New Project' })).toBeVisible();
-  await page.locator('input[id^="project-name-"]').fill('Mixed Voltage Curve Evidence');
+  await page.locator('input[name="projectName"]').fill('Mixed Voltage Curve Evidence');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Choose a Project Template' })).toBeVisible();
   await page.locator('[data-template-id="blank"]').click();

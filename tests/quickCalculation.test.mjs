@@ -59,6 +59,7 @@ async function runPage(stage, storage) {
 const [, self, stage] = process.argv;
 if (['save', 'drop', 'later'].includes(stage)) {
   let text = '';
+  process.stdin.setEncoding('utf8');
   for await (const chunk of process.stdin) text += chunk;
   try {
     fs.writeSync(1, `${JSON.stringify(await runPage(stage, text ? JSON.parse(text) : null))}\n`);
