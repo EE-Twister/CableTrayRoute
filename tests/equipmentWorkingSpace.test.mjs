@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { overlap, workingSpaceRect, workingSpaceWidthFt } from '../src/equipment-arrangements/workspaceGeometry.mjs';
 import { equipmentVolts, workingSpaceCondition, workingSpaceDepthFt } from '../src/equipmentWorkingSpace.mjs';
 
 // NEC Table 110.26(A)(1) and Table 110.34(A), Conditions 1, 2 and 3 in feet.
@@ -48,6 +49,29 @@ assert.equal(seen(a, [], { interiorWalls: [{ rect: { x: 5, y: 15, w: 10, h: 0.2 
 assert.equal(workingSpaceDepthFt('13,800 V', 3), 9, 'a thousands comma read as 13 V gave 3 ft');
 assert.equal(workingSpaceDepthFt('2,400/4,160 V', 3), 6);
 console.log('✓ NEC conditions');
+
+// NEC 110.26(A)(2): the width of the equipment or 30 in., whichever is greater; it may be centered or measured from either
+// edge (EC&M, "NEC Requirements for Working Clearances"). Over 600 V SLAC's table asks for 3 ft.
+//   https://www.ecmweb.com/national-electrical-code/code-basics/article/21259374/nec-requirements-for-working-clearances
+//   https://www-group.slac.stanford.edu/esh/eshmanual/references/electricalReqEquipSpace.pdf
+assert.deepEqual([workingSpaceWidthFt('480V', 20 / 12), workingSpaceWidthFt('480V', 4), workingSpaceWidthFt('4.16kV', 2), workingSpaceWidthFt('', 1)], [2.5, 4, 3, 2.5]);
+const panel = (over = {}) => ({ x: 10, y: 0, width: 20 / 12, depth: 0.5, facing: 'south', voltage: '480V', ...over });
+const room = { width: 30, depth: 20 };
+const wallAt = x => ({ x: x - 0.1, y: 0, w: 0.2, h: 4 });
+const spaceOf = (eq, obstacles) => {
+  const rect = workingSpaceRect(eq, 3, { room, obstacles });
+  return { rect, blocked: obstacles.some(item => overlap(rect, item)) };
+};
+// Clear floor between the walls: 11.9 - 9.8 = 2.1 ft, less than 2.5 ft. With 2.6 ft it fits.
+assert.equal(spaceOf(panel(), [wallAt(9.7), wallAt(12)]).blocked, true, 'a 20 in. panel in a niche 2.1 ft wide');
+assert.equal(spaceOf(panel(), [wallAt(9.7), wallAt(12.5)]).blocked, false);
+assert.equal(spaceOf(panel(), []).rect.x.toFixed(3), '9.583', 'in the middle of the panel where nothing is in the way');
+assert.equal(spaceOf(panel(), [wallAt(9.8)]).rect.x, 9.9, 'shifted off a wall beside the panel');
+assert.equal(spaceOf(panel({ x: 0, y: 6, width: 0.5, depth: 1, facing: 'east' }), [{ x: 0, y: 4, w: 2, h: 2 }]).rect.y, 6);
+// Three switchboards edge to edge: each space is as wide as its own board and touches the next.
+const row = [0, 3, 6].map(x => gear({ x, y: 0, width: 3, depth: 2, voltage: '480V' }));
+row.forEach(eq => assert.equal(spaceOf(eq, row.filter(other => other !== eq).map(rectOf)).blocked, false));
+console.log('✓ width of the working space');
 
 const page = readFileSync(new URL('../src/pages/equipmentarrangements.js', import.meta.url), 'utf8');
 assert.match(page, /workingSpaceCondition\(eq, \{/);
