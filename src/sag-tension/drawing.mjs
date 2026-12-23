@@ -8,6 +8,16 @@ import { formatMeasure, measure } from '../units/unitLayer.mjs';
 /** The spans typed in one box, in feet. @param {string} text */
 export const readSpans = text => `${text ?? ''}`.split(/[,\s]+/).map(Number).filter(value => Number.isFinite(value) && value > 0);
 
+/** What is wrong with the spans as typed, or ''. One that can't be read would be left out of the ruling span. @param {string} text */
+export function spansProblem(text) {
+  const parts = `${text ?? ''}`.split(/[,\s]+/).filter(Boolean);
+  const wrong = parts.findIndex(part => !(Number(part) > 0 && Number.isFinite(Number(part))));
+  if (wrong >= 0) return `Span ${wrong + 1} must be a number above 0. Separate the spans with commas.`;
+  // "1,200" is read as two spans, 1 and 200.
+  const short = parts.findIndex(part => Number(part) < 10);
+  return short >= 0 ? `Span ${short + 1} is less than 10 ft. Write a long span without a comma, such as 1200.` : '';
+}
+
 /** The conductor of the list, or the one typed in. @param {{ index: any, custom: Record<string, number | null> }} chosen */
 export function conductorOf({ index, custom }) {
   if (index !== 'custom') return CONDUCTOR_LIBRARY[Number(index) || 0];
