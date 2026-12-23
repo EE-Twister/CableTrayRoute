@@ -110,6 +110,41 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'product: the chosen type is used, and an unusual one is explained'() {
+    const page = await open('productconfig');
+    assert.match(text(page.byId('span').closest('.form-row')), /Default/);
+    await press(page, 'configure-btn');
+    assert.match(text(page.document.querySelector('.field-message')), /Enter the weight of the cables/);
+    page.type('cable-weight', '30');
+    page.type('cable-csa', '20');
+    page.type('tray-type', 'solidBottom');
+    await press(page, 'configure-btn');
+    const answer = () => page.byId('product-answer');
+    // 20 in² in half of a 4 in deep tray: 10 in, so 12 in.
+    assert.match(headline(answer()), /^Solid-Bottom Tray, 12 in wide and 4 in deep, Class 12A/);
+    assert.match(page.byId('spec-text').textContent, /Solid-Bottom Tray type/, 'the text to copy says so too');
+    assert.equal(badge(answer()), 'Check the type');
+    assert.match(text(answer()), /Solid-Bottom Tray is not a usual choice for power cables\. Ladder Tray is\./);
+    answer().querySelector('[data-answer-action="use-suggested"]').click();
+    await page.wait(30);
+    assert.match(headline(answer()), /^Ladder Tray, 12 in wide/);
+    assert.equal(badge(answer()), 'Fits, first sizing');
+    page.type('cable-weight', '120');
+    await page.wait(30);
+    assert.match(headline(answer()), /^No standard NEMA class carries 120 lb\/ft on a span of 10 ft/);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'product: a project tray fills the weight and the area'() {
+    const page = await open('productconfig', { sample: true });
+    page.byId('tray-picker').value = 'TR-PWR-101';
+    change(page.byId('tray-picker'));
+    await page.wait(30);
+    assert.ok(Number(page.byId('cable-weight').value) > 0 && Number(page.byId('cable-csa').value) > 0);
+    assert.match(text(page.byId('cable-csa').closest('.form-row')), /Cable Schedule/);
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'tray: a tray with no project, from the conductors to the share of the allowance'() {
     const page = await open('cabletrayfill');
     await press(page, 'drawBtn');

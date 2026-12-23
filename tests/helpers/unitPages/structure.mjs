@@ -44,6 +44,13 @@ export default {
     shows: [/clears the ground by 7\.4\d? m, and 6\.10? m is needed/, /Ruling span ?169\.0 ?m/, /Temp \(°C\)Horiz\. tension \(kN\)Support tension \(kN\)Sag \(m\)/, /District ?Temp \(°C\)Unit load \(N\/m\)/, /Stringing Table.*-10 56\.3/, /at 15\.6 °C is 29\.7% of UTS/],
     neverShows: [/\(ft\)|\(lb\)/]
   },
+  productconfig: {
+    press: '#configure-btn',
+    type: { 'cable-weight': ['30', '44.6449183068'], span: ['10', '3.048'], 'cable-csa': ['20', '12903.2'] },
+    regions: ['results', 'product-sketch'],
+    // 20 in² at half of 4 in: 12 in = 305 mm wide. 30 lb/ft = 44.6 kg/m of the 74.4 kg/m of Class 12A, on 3.05 of 3.66 m.
+    shows: [/305 mm wide and 102 mm deep, Class 12A/, /Load used 44\.6 kg\/m Class 12A carries 74\.4 kg\/m/, /12,?903 mm²/, /Supports every 3\.05 m/]
+  },
   conduitfill: {
     press: '#drawBtn',
     start: page => { page.byId('conduitType').value = 'EMT'; page.byId('tradeSize').value = '2'; },

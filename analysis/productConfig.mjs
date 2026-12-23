@@ -271,7 +271,8 @@ export function selectMinWidth(totalCableCsaIn2, depthIn, fillFraction = 0.5) {
  * @param {'indoorDry'|'indoorWet'|'outdoor'|'corrosive'} inputs.environment
  * @param {'power'|'control'|'instrumentation'|'communication'|'data'|'mixed'|'corrosive'} inputs.application
  * @param {number}  [inputs.depthIn=4]       Preferred tray depth (in)
- * @param {number}  [inputs.fillFraction=0.5] NEC fill fraction
+ * @param {number}  [inputs.fillFraction=0.5] Screening fill fraction
+ * @param {string}  [inputs.trayType]        A key of TRAY_TYPES the user chose. Without one the application decides
  *
  * @returns {ConfigResult}
  */
@@ -284,6 +285,7 @@ export function configure(inputs) {
     application,
     depthIn = 4,
     fillFraction = 0.5,
+    trayType = '',
   } = inputs;
 
   // Validate
@@ -311,15 +313,21 @@ export function configure(inputs) {
   // 3. Tray types
   const trayTypeKeys = recommendTrayTypes(application);
   // Override to fiberglass if environment is corrosive
-  const primaryTrayKey = environment === 'corrosive'
+  const suggestedTrayKey = environment === 'corrosive'
     ? 'fiberglass'
     : (trayTypeKeys[0] || 'ladder');
+  if (trayType && !TRAY_TYPES[trayType]) throw new Error(`Unknown tray type: ${trayType}`);
+  // The user's choice counts. When it is not a usual one, the reason stands beside it.
+  const primaryTrayKey = trayType || suggestedTrayKey;
+  const concern = trayType ? trayTypeConcern(trayType, suggestedTrayKey, { environment, application, usual: trayTypeKeys }) : '';
   const primaryTray = TRAY_TYPES[primaryTrayKey];
 
   // 4. Materials
   const materialKeys = recommendMaterials(environment);
   // Prefer fiberglass for corrosive
-  const primaryMaterialKey = environment === 'corrosive' ? 'fiberglass' : materialKeys[0];
+  // A fiberglass tray is made of fiberglass, and the others are metal.
+  const metals = materialKeys.filter(key => key !== 'fiberglass');
+  const primaryMaterialKey = primaryTrayKey === 'fiberglass' ? 'fiberglass' : environment === 'corrosive' ? 'stainless316' : metals[0];
   const primaryMaterial = MATERIALS[primaryMaterialKey];
 
   // 5. Specification text
@@ -344,7 +352,7 @@ export function configure(inputs) {
     ],
 
     // Inputs echo
-    inputs: { cableWeightLbFt, spanFt, totalCableCsaIn2, environment, application, depthIn, fillFraction },
+    inputs: { cableWeightLbFt, spanFt, totalCableCsaIn2, environment, application, depthIn, fillFraction, trayType },
 
     // Load class
     loadClass: {
@@ -369,6 +377,8 @@ export function configure(inputs) {
     // Recommendations
     trayType: {
       primary: { key: primaryTrayKey, ...primaryTray },
+      suggested: { key: suggestedTrayKey, ...TRAY_TYPES[suggestedTrayKey] },
+      concern,
       alternates: trayTypeKeys.filter(k => k !== primaryTrayKey).map(k => ({ key: k, ...TRAY_TYPES[k] })),
     },
     material: {
@@ -379,6 +389,16 @@ export function configure(inputs) {
     // Generated spec
     specificationText: specText,
   };
+}
+
+const APPLICATION_NAMES = { power: 'power cables', control: 'control cables', instrumentation: 'instrumentation cables', communication: 'communication cables', data: 'data cables', mixed: 'mixed power and control cables', corrosive: 'a corrosive or hazardous area' };
+
+/** Why a chosen tray type needs a second look, or ''. */
+function trayTypeConcern(chosen, suggested, { environment, application, usual }) {
+  if (environment === 'corrosive' && chosen !== 'fiberglass') return `In a corrosive place ${TRAY_TYPES.fiberglass.label} is the usual choice. ${TRAY_TYPES[chosen].label} is metal and needs stainless steel.`;
+  if (usual.includes(chosen) || chosen === suggested) return '';
+  if (chosen === 'fiberglass') return `${TRAY_TYPES.fiberglass.label} is meant for corrosive and hazardous places. For ${APPLICATION_NAMES[application]} ${TRAY_TYPES[suggested].label} is the usual choice.`;
+  return `${TRAY_TYPES[chosen].label} is not a usual choice for ${APPLICATION_NAMES[application]}. ${TRAY_TYPES[suggested].label} is.`;
 }
 
 /**

@@ -192,6 +192,26 @@ describe('recommendTrayTypes', () => {
 // ---------------------------------------------------------------------------
 // configure — integration
 // ---------------------------------------------------------------------------
+describe('configure with a tray type of the user', () => {
+  const inputs = { cableWeightLbFt: 30, spanFt: 10, totalCableCsaIn2: 20, environment: 'indoorDry', application: 'power' };
+  it('takes the choice into the result and the specification, and says when it is unusual', () => {
+    const chosen = configure({ ...inputs, trayType: 'solidBottom' });
+    assert.strictEqual(chosen.trayType.primary.key, 'solidBottom');
+    assert.strictEqual(chosen.trayType.suggested.key, 'ladder');
+    assert.match(chosen.specificationText, /Solid-Bottom Tray type/);
+    assert.match(chosen.trayType.concern, /not a usual choice for power cables/);
+    assert.strictEqual(configure({ ...inputs, trayType: 'ladder' }).trayType.concern, '');
+    assert.throws(() => configure({ ...inputs, trayType: 'paper' }), /Unknown tray type/);
+  });
+  it('gives a tray the material it is made of', () => {
+    assert.strictEqual(configure({ ...inputs, trayType: 'fiberglass' }).material.primary.key, 'fiberglass');
+    const metal = configure({ ...inputs, environment: 'corrosive', trayType: 'ladder' });
+    assert.strictEqual(metal.material.primary.key, 'stainless316');
+    assert.match(metal.trayType.concern, /corrosive place/);
+    assert.strictEqual(configure({ ...inputs, environment: 'corrosive' }).material.primary.key, 'fiberglass', 'as before without a choice');
+  });
+});
+
 describe('configure — basic integration', () => {
   const baseInputs = {
     cableWeightLbFt:  8,

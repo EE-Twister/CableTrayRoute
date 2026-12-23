@@ -202,8 +202,8 @@ export const PAGE_HELP = Object.freeze({
     means: 'A section marked out of date holds a result from before the last change: rerun that study and generate the preview again.'
   },
   'productconfig.html': {
-    enter: 'Cable weight, support span, cable area, the environment and the kind of cable.',
-    get: 'A tray type, NEMA load class, width, depth, material and finish, with the reason for each.',
+    enter: 'Cable weight, support span, cable area, the environment and the kind of cable. In a project, a tray of the Raceway Schedule fills in the first ones.',
+    get: 'A tray type, NEMA load class, width, depth, material and finish, how much of the load and the area is used, and the text for a specification.',
     means: 'It is a specification to start from. Confirm it against a maker’s catalog, since classes and sizes in stock differ.'
   },
   'intlCableSize.html': {

@@ -8,10 +8,19 @@
 import { getCables, getTrays, hasNamedProjectContext, on, STORAGE_KEYS } from '../../dataStore.mjs';
 import { missingWeightMessage } from '../../analysis/supportSpan.mjs';
 import { missingValue, projectValue } from '../../analysis/valueRecord.mjs';
+import { cableOutsideDiameterIn, physicalCableCount } from '../../analysis/conduitFill.mjs';
 import { projectTrayLoads } from '../../analysis/projectTrayLoads.mjs';
+import { cablesAssignedToTray, trayUsableDepthIn } from '../../analysis/trayFill.mjs';
 import { scheduleHeightFt } from '../../analysis/trayElevation.mjs';
 import { linkFieldsToProject } from '../components/valueSourceTag.js';
 import { escapeHtml } from '../htmlSafety.mjs';
+
+/** The cross-section of a tray's cables, and which of them have no diameter. @param {any} tray */
+function cableAreaOf(tray) {
+  const inside = cablesAssignedToTray(tray, getCables());
+  const without = inside.filter(cable => !cableOutsideDiameterIn(cable)).map(cable => cable.tag || cable.name || 'a cable');
+  return { count: inside.length, without, areaIn2: inside.reduce((sum, cable) => sum + Math.PI / 4 * (cableOutsideDiameterIn(cable) || 0) ** 2 * physicalCableCount(cable), 0) };
+}
 
 /**
  * One tray as value records. Only the two schedules are read, so that no other edit puts a saved result out of date.
@@ -20,16 +29,21 @@ import { escapeHtml } from '../htmlSafety.mjs';
 function structuralTray(id) {
   const found = id ? projectTrayLoads(getTrays(), getCables()).find(row => row.tray_id === id) : null;
   const nothing = (unit, what, source = 'Raceway Schedule') => missingValue(unit, found ? `No ${what} is entered for ${id}.` : `Pick a tray, or type the ${what}.`, source);
-  if (!found) return { found: false, row: null, widthIn: nothing('in', 'width'), cableLoadLbPerFt: nothing('lb/ft', 'weight of the cables', 'Cable Schedule'), weightLbPerFt: nothing('lb/ft', 'weight'), heightFt: nothing('ft', 'height') };
+  if (!found) return { found: false, row: null, widthIn: nothing('in', 'width'), cableLoadLbPerFt: nothing('lb/ft', 'weight of the cables', 'Cable Schedule'), weightLbPerFt: nothing('lb/ft', 'weight'), heightFt: nothing('ft', 'height'), depthIn: nothing('in', 'depth'), cableAreaIn2: nothing('in²', 'area of the cables', 'Cable Schedule') };
   const { load, trayWeight_lbs_ft: own, cableWeight_lbs_ft: cables } = found;
   const counted = `${load.cableCount} cable${load.cableCount === 1 ? '' : 's'} in ${id}.${load.missing.length ? ` ${missingWeightMessage(load)}` : ''}${load.estimated.length ? ` Estimated from its size: ${load.estimated.map(item => item.cable).join(', ')}.` : ''}`;
   const height = scheduleHeightFt(found.tray);
+  const depth = trayUsableDepthIn(found.tray);
+  const area = cableAreaOf(found.tray);
   return {
     found: true, row: found.tray,
     widthIn: found.trayWidth_in === null ? nothing('in', 'inside width') : projectValue(found.trayWidth_in, 'in', 'Raceway Schedule'),
     cableLoadLbPerFt: cables > 0 ? projectValue(Number(cables.toFixed(3)), 'lb/ft', 'Cable Schedule', counted)
       : missingValue('lb/ft', load.missing.length ? missingWeightMessage(load) : `No cable is assigned to ${id} in the Cable Schedule or by a saved route.`, 'Cable Schedule'),
     weightLbPerFt: projectValue(Number((own + cables).toFixed(2)), 'lb/ft', 'Raceway Schedule', `Tray about ${own.toFixed(1)} lb/ft, estimated as a ladder tray. Cables ${cables.toFixed(1)} lb/ft: ${counted}`),
+    depthIn: depth ? projectValue(depth, 'in', 'Raceway Schedule') : nothing('in', 'depth'),
+    cableAreaIn2: area.count && !area.without.length ? projectValue(Number(area.areaIn2.toFixed(3)), 'in²', 'Cable Schedule', `${area.count} cable${area.count === 1 ? '' : 's'} in ${id}.`)
+      : missingValue('in²', area.count ? `No outside diameter: ${area.without.slice(0, 5).join(', ')}${area.without.length > 5 ? ` and ${area.without.length - 5} more` : ''}.` : `No cable is assigned to ${id}.`, 'Cable Schedule'),
     heightFt: height === null ? nothing('ft', 'elevation')
       : projectValue(height, 'ft', 'Raceway Schedule', 'The highest end of the tray. It is the height above grade only when the project counts elevations from grade.'),
   };

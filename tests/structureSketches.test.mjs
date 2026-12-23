@@ -17,6 +17,7 @@ import { conduitSection, packCables } from '../src/conduit-fill/drawing.mjs';
 import { layOutTray } from '../src/tray-fill/packing.mjs';
 import { trayFillSketch } from '../src/tray-fill/section.mjs';
 import { measured } from '../src/structural/sketchFields.mjs';
+import { productSketch } from '../src/product-config/drawing.mjs';
 import { lineSketch, sagChart } from '../src/sag-tension/drawing.mjs';
 import { CONDUCTOR_LIBRARY, runSagTension } from '../analysis/sagTension.mjs';
 import { combinationsSketch, seismicSketch, spanSketch, windSketch } from '../src/structural/structuralSketches.mjs';
@@ -60,6 +61,11 @@ const CASES = {
   bendSketch: [{ ...bendSketch, fields: bendSketch.fields(() => null) }, [
     { type: 'offset', height: 6, angle: 45, size: 1 }, { type: '90', height: 12, angle: 45, size: 0.5 }, { type: 'kick', height: 10, angle: 30, size: 2 },
     { type: 'saddle', height: 3, angle: 30, size: 2 }, { type: '90', height: 4, angle: 45, size: 4 }, { type: 'offset', height: 99999.5, angle: 10, size: 1 }, { type: 'saddle', height: 0, size: 1 },
+  ]],
+  productSketch: [productSketch, [
+    { weight: 30, span: 10, area: 20, fill: 50, depth: 4, type: '', environment: 'indoorDry', application: 'power' },
+    { weight: 12345.6, span: 40, area: 9999.99, fill: 100, depth: 6, type: 'fiberglass', environment: 'corrosive', application: 'mixed' },
+    { weight: 1, span: 1, area: 0.1, fill: 1, depth: 2, type: 'solidBottom', environment: 'outdoor', application: 'control' }, { weight: 30, span: '', area: '', fill: 50, depth: 4, type: '', environment: 'indoorDry', application: 'power' },
   ]],
   lineSketch: [lineSketch, [
     { spans: '500, 600, 550', conductor: '0', district: 'heavy', tension: 50, cold: 0, hot: 120, service: 167, height: 35, clearance: 18.5 },
