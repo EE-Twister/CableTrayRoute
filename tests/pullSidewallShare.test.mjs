@@ -48,12 +48,12 @@ console.log('sidewall pressure of several cables: ok');
 // Optimal Route pull sets: 500 lbf/ft is the limit of one cable, and it was multiplied by three for a set of three.
 // Three cables in the fullest conduit NEC allows: w = 1.441, share = (3 x 1.441 - 2)/3 = 0.774,
 // so the set may reach T/R = 500 / 0.774 = 646 lbf/ft, not 1,500.
-const set = (type, count, sizes = []) => {
+const set = (type, count, sizes = [], conductors = '1') => {
   const route_segments = [
     { type, start: [0, 0, 0], end: [300, 0, 0], length: 300 },
     { type, start: [300, 0, 0], end: [300, 20, 0], length: 20 },
   ];
-  const cables = Array.from({ length: count }, (_, index) => ({ name: `S${index}`, weight: 0.711, diameter: sizes[index] || 0.626, maxTension: 1692.8, maxSidewallPressure: 500, allowed_cable_group: 'P', voltage: '480' }));
+  const cables = Array.from({ length: count }, (_, index) => ({ name: `S${index}`, conductors, weight: 0.711, diameter: sizes[index] || 0.626, maxTension: 1692.8, maxSidewallPressure: 500, allowed_cable_group: 'P', voltage: '480' }));
   const result = buildPullGroupSuggestions(cables.map(item => ({ cable: item.name, route_segments })), cables, {
     coeffFriction: 0.5, defaultBendRadiusFt: 3, pullerCapacityLbf: 1e5, ropeCapacityLbf: 1e5, gripCapacityLbf: 1e5,
     anchorageCapacityLbf: 1e5, sheaveCapacityLbf: 1e5, maxPullLengthFt: 1000, incomingTensionLbf: 100, pullDirection: 'forward',
@@ -73,3 +73,12 @@ close(set('tray', 3).plan.continuousPull.maxSidewallPressure, 392.6, 0.2, 'three
 // Cables that are not alike: the whole tension on one cable.
 assert.equal(set('conduit', 3, [0.626, 0.626, 1]).plan.assumptions.sidewallShare.share, 1);
 console.log('sidewall pressure of pull sets: ok');
+
+// Tension limit of a set. T = 0.008 x n x CMA, less 20% for more than three conductors (Cerrowire, USA Wire & Cable and
+// Priority Wire, addresses in pullWeightCorrection.mjs). 4/0 AWG copper: 0.008 x 211,600 = 1,692.8 lbf for one cable.
+const limitOf = group => group.plan.cableAllowableTension;
+close(limitOf(set('conduit', 3)), 5078.4, 0.01, 'three conductors: 3 x 1,692.8');
+close(limitOf(set('conduit', 4)), 5416.96, 0.01, 'four conductors: 0.8 x 4 x 1,692.8, it was 6,771');
+close(limitOf(set('conduit', 2, [], '3/C')), 0.8 * 2 * 1692.8, 0.01, 'two cables of three conductors are six conductors');
+assert.match(set('tray', 4).reasons.join(' '), /20% below/);
+console.log('tension limit of pull sets: ok');

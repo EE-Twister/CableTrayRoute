@@ -88,7 +88,7 @@ that pull:
 | Input | Use |
 |---|---|
 | Friction coefficient | Straight-run and capstan friction calculation |
-| Allowable tension | Compared with the tension of all the cables together |
+| Allowable tension | Compared with the tension of all the cables together. The limit of a Cable Schedule cable is that of one cable, so for several cables the check is stricter than cable makers ask. Type the limit of the whole pull to use another one |
 | Allowable sidewall pressure | Limit of one cable, compared with the pressure on the cable pressed hardest |
 | Default bend radius and angle | Applied to bend-type route segments |
 | Conduit inside diameter | Three-cable jam-ratio screening and the weight correction factor |

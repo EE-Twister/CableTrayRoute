@@ -115,3 +115,18 @@ export function sidewallPressureShare({ factor, configuration }, alike) {
   const arrangement = { cradled: 'three cradled cables', triangular: 'three cables in a triangle', 'two-cable': 'two cables', complex: 'four or more cables' }[configuration] || configuration;
   return { share, note: `Sidewall pressure is that on the cable pressed hardest: ${formula} for ${arrangement}, ${share.toFixed(2)} here, divided by the bend radius. Bends in tray take the whole tension.` };
 }
+
+/**
+ * Part of the added-up tension limits that several conductors pulled together may take. Cable makers
+ * give T = 0.008 · n · CMA for copper and add: "When more than three conductors are pulled together,
+ * the maximum pulling tension should be reduced by 20%."
+ *   https://www.cerrowire.com/wp-content/uploads/2018/09/Cerrowire_Installation-Information_2013.pdf
+ *   https://usawire-cable.com/wp-content/uploads/bending-radii-and-pulling-tensions.pdf
+ *   https://www.prioritywire.com/techdocs/bending.pdf
+ *
+ * @param {number} conductorCount conductors of all the cables in the pull
+ * @returns {number}
+ */
+export function bundleTensionFactor(conductorCount) {
+  return conductorCount > 3 ? 0.8 : 1;
+}
