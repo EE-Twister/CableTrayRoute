@@ -140,7 +140,10 @@ export function showValueSource(field, record, action = null) {
 
 /** Take the tag off a field again. */
 export function removeValueSource(field) {
-  tags.get(field)?.remove();
+  const tag = tags.get(field);
+  const said = (field?.getAttribute?.('aria-describedby') || '').split(/\s+/).filter(id => id && id !== tag?.id);
+  if (tag) { if (said.length) field.setAttribute('aria-describedby', said.join(' ')); else field.removeAttribute('aria-describedby'); }
+  tag?.remove();
   tags.delete(field);
   if (field?.dataset) delete field.dataset.valueState;
 }

@@ -116,3 +116,9 @@ it('draws a tag once per field', () => {
   showValueSource($('a'), typedValue(2, ''));
   assert.equal(document.querySelectorAll('.value-source').length, 1);
 });
+
+it('takes the tag and its description off a field, and leaves the hint', () => {
+  const $ = page('<label>A <input id="a" value="1" aria-describedby="hint"></label><p id="hint">Hint</p><label>B <input id="b"></label>');
+  ['a', 'b'].forEach(id => { showValueSource($(id), typedValue(1, '')); removeValueSource($(id)); });
+  assert.deepEqual([$('a').getAttribute('aria-describedby'), $('b').getAttribute('aria-describedby')], ['hint', null]);
+});

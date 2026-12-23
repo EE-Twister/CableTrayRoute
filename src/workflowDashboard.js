@@ -90,7 +90,7 @@ function statusBadge({ complete, label, hint, extraClass = '' }) {
   const { text, icon, variant } = getStatusMeta({ complete, label, hint });
   const span = document.createElement('span');
   span.className = `dash-badge dash-badge--${variant}${extraClass ? ` ${extraClass}` : ''}`;
-  span.setAttribute('role', 'status');
+  span.setAttribute('role', 'img');
   span.setAttribute('aria-label', `Status: ${text}`);
 
   const iconEl = document.createElement('span');
@@ -1296,7 +1296,7 @@ function studyBadge({ key, text: stateText, icon, detail }) {
   const variant = current ? 'success' : key === 'none' ? 'neutral' : 'warning';
   const span = document.createElement('span');
   span.className = `dash-badge dash-badge--${variant}${current ? ' dash-badge--run' : ''}`;
-  span.setAttribute('role', 'status');
+  span.setAttribute('role', 'img');
   span.setAttribute('aria-label', `Status: ${text}. ${detail}`);
   span.title = detail;
   span.innerHTML = `<span class="dash-badge-icon" aria-hidden="true">${icon}</span><span class="dash-badge-text">${esc(text)}</span>`;

@@ -453,7 +453,7 @@ function tableHtml(model) {
  * @param {{ width?: number, heading?: string, table?: boolean }} [options] `heading` is the tag of the title in the page
  */
 export function chartFigureHtml(model, { width = 640, heading = 'h3', table = true } = {}) {
-  const marker = model.type === 'line' && model.marker ? `<p class="viz-figure__marker" role="status">${escapeXml(readMarker(model, model.marker.x).text)}</p>` : '';
+  const marker = model.type === 'line' && model.marker ? `<p class="viz-figure__marker" aria-live="off">${escapeXml(readMarker(model, model.marker.x).text)}</p>` : '';
   return `<figure class="viz-figure"><figcaption><${heading} class="study-chart__title">${escapeXml(model.title)}</${heading}></figcaption>
     <div class="viz-figure__plot">${toMarkup(chartNode(model, { width }))}</div>${marker}${table ? tableHtml(model) : ''}</figure>`;
 }
