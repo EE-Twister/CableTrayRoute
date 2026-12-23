@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { runReliability } from '../analysis/reliability.js';
 import { buildReliabilitySection } from '../analysis/projectReport.mjs';
+import { buildStudyProvenance, captureStudyRunContext } from '../analysis/studyLifecycle.mjs';
 
 const close = (actual, expected, tol, label) => assert.ok(Math.abs(actual - expected) <= tol, `${label}: ${actual} vs ${expected}`);
 const to = (...targets) => targets.map(target => ({ target }));
@@ -67,9 +68,13 @@ describe('what is counted is said', () => {
 
   it('carries the label into the project report', () => {
     const data = { ...runReliability(chain(), { loads }), runMetadata: { valid: true } };
-    const text = JSON.stringify(buildReliabilitySection({ reliability: data }).summary);
+    const context = captureStudyRunContext('reliability', { projectSnapshot: { loads }, inputs: {}, options: {}, scenario: 'Base', projectIdentity: { projectId: 'P', projectName: 'P' } });
+    const current = { studyProvenance: { reliability: buildStudyProvenance('reliability', data, context, { validity: 'evaluated' }) }, currentStudyContexts: { reliability: context } };
+    const text = JSON.stringify(buildReliabilitySection({ reliability: data }, {}, current).summary);
     assert.match(text, /Outages counted/);
     assert.match(text, /Outage from in-plant equipment alone/);
+    // A result that can't be matched to the project prints none of its old numbers.
+    assert.deepEqual(Object.keys(buildReliabilitySection({ reliability: data }).summary), ['Result summary']);
   });
 });
 
