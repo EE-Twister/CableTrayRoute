@@ -21,7 +21,9 @@ const SCHEDULES = [
 const OTHER_WORK = [
   'projectMeta', 'designBasis', 'cableTypicals', 'cableTemplates', 'switchingProcedures', 'transferStudySteps',
   'groundGridSoilMeasurements', 'groundGridRiskPoints', 'fieldObservations', 'procurementRegister',
-  'trayHardwareCatalogCustomProducts', 'cyberComplianceAssets', 'reportSnapshots', 'lifecyclePackages'
+  'trayHardwareCatalogCustomProducts', 'cyberComplianceAssets', 'reportSnapshots', 'lifecyclePackages',
+  // Stored only once somebody types in the form.
+  'cathodicProtectionDraft'
 ];
 /** What a page fills in by itself for the first, still empty panel (getOrCreatePanel in panelSchedule.js). */
 const NEW_PANEL = { branchDeviceType: 'breaker', circuitCount: 42, powerType: 'ac', phases: '3', poles: '3' };
@@ -79,7 +81,9 @@ export function countWork(snapshot, isOwnWrite = () => false) {
   /** @type {RowCount[]} */
   const counts = SCHEDULES.map(([collection, name]) => [typedRows(collection, snapshot?.[collection], isOwnWrite), name]);
   counts.push([symbolsOf(snapshot?.oneLine), 'One-Line symbol'], [furnishedRooms(settings.equipmentArrangements), 'room layout'], [studies, 'study result']);
-  if (!counts.some(([count]) => count > 0) && OTHER_WORK.some(key => holdsValue(settings[key] ?? snapshot?.[key]))) {
+  // The Ductbank page keeps its view and its default spacings with the rows; only the rows are work.
+  const { conduits, cables } = settings.ductbankSession || {};
+  if (!counts.some(([count]) => count > 0) && (holdsValue([conduits, cables]) || OTHER_WORK.some(key => holdsValue(settings[key] ?? snapshot?.[key])))) {
     counts.push([1, 'filled-in form']);
   }
   return counts.filter(([count]) => count > 0);

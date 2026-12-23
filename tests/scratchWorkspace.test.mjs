@@ -165,6 +165,21 @@ describe('opening a project', () => {
     await back();
   });
 
+  it('keeps a form or a ductbank typed on its own page too', async () => {
+    for (const [key, value] of [['cathodicProtectionDraft', { values: { 'soil-resistivity': '33' } }], ['ductbankSession', { hSpacing: '3', conduits: [{ conduit_id: 'C1' }], cables: [] }]]) {
+      await tab(({ storage }) => storage.clearWorkingCopy());
+      await tab(({ store }, [name, stored]) => store.setItem(name, stored), [key, value]);
+      assert.equal(await tab(({ store }) => store.loadProject('P')), true);
+      assert.equal(await tab(({ store }, name) => store.getItem(name, null), key), null, 'not mixed into the project');
+      assert.equal(await tab(({ store }) => store.closeProject()), true);
+      assert.deepEqual(await tab(({ store }, name) => store.getItem(name, null), key), value);
+    }
+    // The page's own spacings are no work.
+    await tab(({ storage }) => storage.clearWorkingCopy());
+    await tab(({ store }) => store.setItem('ductbankSession', { hSpacing: '3', conduits: [], cables: [] }));
+    assert.equal(await tab(({ store }) => store.scratch.describe()), null);
+  });
+
   it('that cannot be opened leaves it where it was', async () => {
     await refuse(tab, '^base:cableSchedule');
     const result = await run(tab, 'openProjectByName', [['Project Not Found', 'Close']], 'P');
