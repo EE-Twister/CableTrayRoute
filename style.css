@@ -32,6 +32,7 @@
 @import "./src/styles/structural.css" layer(components);
 @import "./src/styles/sizing-pages.css" layer(pages);
 @import "./src/styles/network-studies.css" layer(components);
+@import "./src/styles/quick.css" layer(components);
 @import "./src/styles/routing.css" layer(pages);
 @import "./src/styles/scenarioComparison.css" layer(pages);
 @import "./src/styles/dataManager.css" layer(pages);

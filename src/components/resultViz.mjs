@@ -176,7 +176,8 @@ export function shortCircuitBarRows(entries, ratings = {}, { readiness = null, d
     return {
       label: result.equipmentTag || id,
       value: ka,
-      status: ka >= 65 ? 'fail' : ka >= 22 ? 'warn' : 'pass',
+      // A color would be a verdict, and without a rating there is none.
+      status: 'info',
       noBadge: true,
       note: aic ? `No rating entered. Equipment needs ≥ ${aic} kA interrupting rating` : 'Exceeds standard ratings',
     };
@@ -184,7 +185,7 @@ export function shortCircuitBarRows(entries, ratings = {}, { readiness = null, d
 }
 
 /**
- * Arc-flash rows -> bar chart rows with PPE category badges.
+ * Arc-flash rows -> bar chart rows with the arc rating each energy needs.
  *
  * `readiness(id, result)` may return `{ ready: false, reason }` for a location
  * whose saved result is stale, incomplete, or otherwise not label-ready. Such
@@ -200,9 +201,12 @@ export function arcFlashBarRows(entries, { readiness = null } = {}) {
   return (entries || []).map(([id, result]) => {
     const energy = finite(result?.incidentEnergy);
     if (energy === null) return null;
-    const category = ppeCategoryForEnergy(energy);
+    // NFPA 70E keeps its two methods apart: a calculated energy leads to an arc rating, never to a PPE category.
+    const over = energy > 40;
+    const small = energy <= 1.2;
+    const need = over ? 'above 40 cal/cm²' : small ? 'under 1.2 cal/cm²' : `PPE rated at least ${(Math.ceil(energy * 10 - 1e-6) / 10).toFixed(1)}`;
     const boundaryMm = finite(result.boundary);
-    const boundaryNote = boundaryMm !== null ? `Arc-flash boundary ${Math.round(boundaryMm)} mm` : '';
+    const boundaryNote = boundaryMm !== null ? `Arc-flash boundary ${Math.round(boundaryMm)} mm (${(boundaryMm / 304.8).toFixed(1)} ft)` : '';
     const state = typeof readiness === 'function' ? readiness(id, result) : null;
     if (state && state.ready === false) {
       return {
@@ -212,7 +216,7 @@ export function arcFlashBarRows(entries, { readiness = null } = {}) {
         limit: 40,
         status: 'na',
         badgeLabel: state.badge || 'Not evaluated',
-        valueLabel: `${energy.toFixed(2)} cal/cm² · ${category.label}`,
+        valueLabel: `${energy.toFixed(2)} cal/cm² · ${need}`,
         note: [state.reason || 'Not ready for labels', boundaryNote].filter(Boolean).join(' · '),
         notReady: true,
       };
@@ -222,8 +226,9 @@ export function arcFlashBarRows(entries, { readiness = null } = {}) {
       label: result.equipmentTag || id,
       value: energy,
       limit: 40,
-      status: category.status,
-      valueLabel: `${energy.toFixed(2)} cal/cm² · ${category.label}`,
+      status: over ? 'fail' : small ? 'pass' : 'warn',
+      ...(small || over ? {} : { badgeLabel: 'PPE needed' }),
+      valueLabel: `${energy.toFixed(2)} cal/cm² · ${need}`,
       note: boundaryNote,
     };
   }).filter(row => row !== null);

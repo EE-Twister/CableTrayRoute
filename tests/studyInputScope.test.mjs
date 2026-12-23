@@ -45,6 +45,7 @@ const EXCEPTIONS = {
   derInterconnect: NOT_USED(['loads', 'cables', ...RACEWAYS]),
   differentialProtection: NOT_USED(['equipment', 'loads', 'cables', ...RACEWAYS]),
   dcShortCircuit: NOT_USED(['equipment', 'loads', 'oneLine', ...RACEWAYS]),
+  arcFlash: Object.fromEntries(['equipment', 'loads', 'trays', 'conduits', 'ductbanks', 'designBasis'].map(part => [part, 'read with the rest of the project to fill the typed quick network, which is never saved'])),
   cableThermalDetailed: Object.fromEntries(ALL_PARTS.map(part => [part, 'the panel runs on its own typed form; the page\'s other study reads the project'])),
   transformerTapOptimization: Object.fromEntries(['equipment', 'loads', 'panels', 'projectMeta', 'designBasis', 'trays', 'conduits', 'ductbanks'].map(part => [part, 'the One-Line page edits these; the review runs on the drawing and its cables'])),
 };
