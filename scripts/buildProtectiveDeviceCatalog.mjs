@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { assessProtectiveDeviceLibraryEntry } from '../analysis/protectiveDeviceLibrary.mjs';
+import { deviceHasCurveData } from '../analysis/tcc/deviceCurveData.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sourcePath = path.join(root, 'data', 'protectiveDevices.json');
@@ -94,9 +95,22 @@ devices.forEach(device => {
   shards[shardForId(device.id)].push(device);
 });
 
+/** The records that have a curve, as [first row, how many], so that a picker can mark the others without loading them. */
+function rowsWithCurve(records) {
+  const byId = new Map(records.map(record => [record.id, record]));
+  const ranges = [];
+  records.forEach((record, row) => {
+    if (!deviceHasCurveData(record) && !deviceHasCurveData(byId.get(record.curveLink?.recordId))) return;
+    const last = ranges.at(-1);
+    if (last && last[0] + last[1] === row) last[1] += 1; else ranges.push([row, 1]);
+  });
+  return ranges;
+}
+
 const index = {
   schemaVersion: 2,
   fields: LOCATOR_FIELDS,
+  curveRows: rowsWithCurve(devices),
   records: devices.map(locatorRecord),
 };
 fs.writeFileSync(indexPath, `${JSON.stringify(index)}\n`);

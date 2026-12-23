@@ -18,9 +18,9 @@ export function decodeProtectiveDeviceIndex(value) {
     throw new Error('Protective-device index has an unsupported format.');
   }
   const fields = value.fields.map(field => String(field));
-  return value.records.map(record => {
+  return value.records.map((record, row) => {
     if (!Array.isArray(record)) throw new Error('Protective-device index record is not an array.');
-    const decoded = {};
+    const decoded = value.curveRows?.some(([first, count]) => row >= first && row < first + count) ? { hasCurve: true } : {};
     fields.forEach((field, index) => {
       if (record[index] !== null && record[index] !== undefined) decoded[field] = record[index];
     });

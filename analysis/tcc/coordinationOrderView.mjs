@@ -1,3 +1,4 @@
+import { loadToSource } from './faultLineModel.mjs';
 export function renderCoordinationOrderView(dependencies = {}) {
   const {
     state = {},
@@ -21,9 +22,8 @@ export function renderCoordinationOrderView(dependencies = {}) {
   }
 
   // Keep only currently plotted devices and default to load→source ordering.
-  const defaultOrderIds = [...protective].reverse().map(e => e.selection.uid);
-  const plotted = new Set(defaultOrderIds);
-  const existingOrder = coordOrderIds.filter(uid => plotted.has(uid));
+  const defaultOrderIds = loadToSource(protective).map(e => e.selection.uid);
+  const existingOrder = state.moved === false ? [] : coordOrderIds.filter(uid => defaultOrderIds.includes(uid));
   const missingIds = defaultOrderIds.filter(uid => !existingOrder.includes(uid));
   coordOrderIds = [...existingOrder, ...missingIds];
 

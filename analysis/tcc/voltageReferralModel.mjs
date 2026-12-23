@@ -400,3 +400,14 @@ export function plottedAtMetricRows(entry) {
   if (!referral || !(Number(referral.ratio) > 0)) return [];
   return [{ label: 'Plotted At', value: `${formatVoltage(referral.referenceVoltageV)} (x${Number(Number(referral.ratio).toPrecision(4))})` }];
 }
+
+/**
+ * The fault current the page starts with: at the plotted component, or else at the first of the devices that has one.
+ * @param {Array<any>} componentIds @param {{ study: any, componentFor: (id: any) => any, readComponentVoltage: (component: any) => unknown, nameOf: (component: any) => string }} options
+ */
+export function projectFaultCurrent(componentIds, { study, componentFor, readComponentVoltage, nameOf }) {
+  const id = componentIds.find(item => item && Number(study.results?.[item]?.threePhaseKA) > 0);
+  if (!id) return null;
+  const component = componentFor(id);
+  return { kA: Number(study.results[id].threePhaseKA), voltageV: componentSystemVoltage(id, component, { shortCircuit: study.results, readComponentVoltage }), name: nameOf(component) || String(id), saved: study.source === 'saved' };
+}

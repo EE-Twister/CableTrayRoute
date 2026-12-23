@@ -1,3 +1,8 @@
+import { deviceHasCurveData } from './deviceCurveData.mjs';
+import { deviceQuickFilters, searchDevices } from './deviceFilters.mjs';
+
+const MOST_FOUND = 60;
+
 export async function openDeviceSelectionModalView(dependencies = {}) {
   const {
     applySelectionSet,
@@ -24,67 +29,9 @@ export async function openDeviceSelectionModalView(dependencies = {}) {
   const getLibraryAssessment = entry => entry.kind === 'library'
     ? (entry.libraryAssessment || assessProtectiveDeviceLibraryEntry(entry.baseDevice))
     : null;
-  const libraryEntries = deviceEntries.filter(entry => entry.kind === 'library' && !entry.isCustom);
-  const libraryStatusFilters = [
-    {
-      id: 'library-calculation-ready',
-      label: 'Calculation Ready',
-      status: 'calculation_ready'
-    },
-    {
-      id: 'library-source-verified',
-      label: 'Source Verified',
-      status: 'source_verified'
-    },
-    {
-      id: 'library-standards-reference',
-      label: 'Standards Reference',
-      status: 'standards_reference'
-    },
-    {
-      id: 'library-screening',
-      label: 'Screening Only',
-      status: 'screening'
-    }
-  ].map(filter => ({
-    ...filter,
-    count: libraryEntries.filter(entry => getLibraryAssessment(entry)?.status === filter.status).length,
-    predicate: entry => getLibraryAssessment(entry)?.status === filter.status
-  }));
-  const quickFilters = [
-    {
-      id: 'context',
-      label: 'One-Line Context',
-      count: [...contextRelationshipMap.keys()].filter(uid => deviceMap.has(uid)).length,
-      predicate: entry => contextRelationshipMap.has(entry.uid)
-    },
-    {
-      id: 'library',
-      label: 'Library',
-      count: deviceEntries.filter(entry => entry.kind === 'library' && !entry.isCustom && entry.baseDevice?.groundFault !== true).length,
-      predicate: entry => entry.kind === 'library' && !entry.isCustom && entry.baseDevice?.groundFault !== true
-    },
-    {
-      id: 'custom',
-      label: 'Custom Curves',
-      count: deviceEntries.filter(entry => entry.isCustom).length,
-      predicate: entry => entry.isCustom
-    },
-    {
-      id: 'gfp',
-      label: 'Ground Fault',
-      count: deviceEntries.filter(entry => entry.baseDevice?.groundFault === true).length,
-      predicate: entry => entry.baseDevice?.groundFault === true
-    },
-    {
-      id: 'all',
-      label: 'All Devices',
-      count: deviceEntries.length,
-      predicate: () => true
-    },
-    ...libraryStatusFilters
-  ];
-  let activeQuickFilter = contextRelationshipMap.size ? 'context' : 'all';
+  const quickFilters = deviceQuickFilters({ deviceEntries, deviceMap, contextRelationshipMap, getLibraryAssessment });
+  let activeQuickFilter = contextRelationshipMap.size ? 'context' : quickFilters.find(filter => filter.id === 'oneline' && filter.count) ? 'oneline' : 'all';
+  let searchText = '';
   const getActiveQuickFilter = () => quickFilters.find(filter => filter.id === activeQuickFilter) || quickFilters[quickFilters.length - 1];
   const filterModalEntries = () => deviceEntries.filter(entry => getActiveQuickFilter().predicate(entry));
   let typeGroups = buildTypeGroups(filterModalEntries());
@@ -384,6 +331,16 @@ export async function openDeviceSelectionModalView(dependencies = {}) {
     if (!modelContainer || !docRef.current) return;
     modelElements.clear();
     modelContainer.innerHTML = '';
+    if (searchText) {
+      const found = searchDevices(filterModalEntries(), searchText);
+      renderModelItems(found.slice(0, MOST_FOUND));
+      const line = docRef.current.createElement('p');
+      line.className = 'device-detail-empty';
+      line.textContent = !found.length ? `No device matches “${searchText}” in ${getActiveQuickFilter().label}.`
+        : found.length > MOST_FOUND ? `The first ${MOST_FOUND} of ${found.length} matches are shown. Type more to narrow the list.` : `${found.length} match${found.length === 1 ? '' : 'es'}.`;
+      modelContainer.appendChild(line);
+      return;
+    }
     const group = getActiveTypeGroup();
     if (!group) {
       const empty = docRef.current.createElement('p');
@@ -406,7 +363,11 @@ export async function openDeviceSelectionModalView(dependencies = {}) {
     if (!manufacturer.entries.some(entry => entry.uid === (activeEntry && activeEntry.uid))) {
       activeEntry = manufacturer.entries.find(entry => selectionSet.has(entry.uid)) || manufacturer.entries[0] || null;
     }
-    manufacturer.entries.forEach((entry, index) => {
+    renderModelItems(manufacturer.entries);
+  }
+
+  function renderModelItems(entries) {
+    entries.forEach((entry, index) => {
       const relationship = getDeviceRelationship(entry.uid, contextRelationshipMap);
       const item = docRef.current.createElement('div');
       item.className = `device-model-item ${relationship.className}`;
@@ -453,6 +414,13 @@ export async function openDeviceSelectionModalView(dependencies = {}) {
         badge.textContent = 'Curve';
       }
       item.appendChild(badge);
+      if (!deviceHasCurveData(entry.baseDevice)) {
+        item.classList.add('device-model-unavailable');
+        const none = docRef.current.createElement('span');
+        none.className = 'device-model-nocurve';
+        none.textContent = 'No curve data';
+        item.appendChild(none);
+      }
 
       modelContainer.appendChild(item);
       modelElements.set(entry.uid, { item, checkbox });
@@ -461,11 +429,11 @@ export async function openDeviceSelectionModalView(dependencies = {}) {
 
   await openModal({
     title: 'Select Devices',
-    description: 'Choose protective devices to include on the TCC chart. Filter the library by readiness to separate calculation-ready, source-verified, standards-reference, and screening-only curves.',
+    description: 'Choose protective devices to include on the TCC chart. Filter the library by readiness to separate calculation-ready, source-verified, standards-reference, and screening-only curves. Devices marked No curve data can’t be plotted yet.',
     primaryText: 'Done',
     secondaryText: 'Cancel',
     resizable: true,
-    defaultWidth: 960,
+    defaultWidth: 1080,
     closeOnBackdrop: false,
     onSubmit() {
       applySelectionSet(selectionSet, { persist: true });
@@ -524,14 +492,23 @@ export async function openDeviceSelectionModalView(dependencies = {}) {
       manufacturerContainer.className = 'device-manufacturer-list';
       leftPane.appendChild(manufacturerContainer);
 
+      const modelsPane = doc.createElement('div');
+      modelsPane.className = 'device-selection-models';
       const modelsHeading = doc.createElement('h3');
       modelsHeading.className = 'device-selection-subtitle';
       modelsHeading.textContent = 'Devices';
-      leftPane.appendChild(modelsHeading);
+      const searchLabel = doc.createElement('label');
+      searchLabel.className = 'device-search';
+      searchLabel.textContent = 'Search by maker, name or catalog number';
+      const search = doc.createElement('input');
+      search.type = 'search';
+      search.id = 'device-search';
+      search.addEventListener('input', () => { searchText = search.value.trim(); renderModels(); });
+      searchLabel.appendChild(search);
 
       modelContainer = doc.createElement('div');
       modelContainer.className = 'device-model-list';
-      leftPane.appendChild(modelContainer);
+      modelsPane.append(modelsHeading, searchLabel, modelContainer);
 
       detailContainer = doc.createElement('div');
       detailContainer.className = 'device-selection-details';
@@ -543,7 +520,7 @@ export async function openDeviceSelectionModalView(dependencies = {}) {
       rightPane.className = 'device-selection-right';
       rightPane.append(selectionSummaryContainer, detailContainer);
 
-      layout.append(leftPane, rightPane);
+      layout.append(leftPane, modelsPane, rightPane);
       container.appendChild(layout);
 
       renderQuickFilters();

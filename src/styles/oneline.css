@@ -247,7 +247,8 @@ body.oneline-page .modal {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  max-height: 320px;
+  flex: 1 1 auto;
+  min-height: 12rem; /* a scrolling list in a column would otherwise shrink to nothing */
   overflow-y: auto;
   padding-right: 0.25rem;
 }
@@ -518,7 +519,7 @@ body.oneline-page .modal {
   }
 
   .device-model-list {
-    max-height: 240px;
+    max-height: 18rem;
   }
 }
 

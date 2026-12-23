@@ -44,6 +44,8 @@ export async function renderTccChart(dependencies = {}) {
     getDeviceRelationship,
     getStudies,
     getFaultResults,
+    getFaultCurrentA = () => null,
+    onCurvesMoved = () => {},
     GFP_COLOR_PALETTE,
     hideCurveHoverTooltip,
     hydrateProtectiveDevices,
@@ -229,11 +231,8 @@ export async function renderTccChart(dependencies = {}) {
   }
 
   const studies = getStudies();
-  const contextId = getActiveComponentId();
-  const fault = contextId ? getFaultResults()?.[contextId]?.threePhaseKA : null;
-  if (fault) {
-    allCurrents.push(fault * 1000);
-  }
+  const faultCurrentA = getFaultCurrentA(voltageReferral);
+  if (faultCurrentA) allCurrents.push(faultCurrentA);
 
   // Arc flash incident energy limit curve overlay (Gap #54)
   if (activeViewOptions.includes('arcFlashOverlay')) {
@@ -311,7 +310,6 @@ export async function renderTccChart(dependencies = {}) {
     .attr('preserveAspectRatio', 'xMidYMin meet');
   const height = svgHeight - margin.top - margin.bottom;
   const g = chart.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
-  const faultCurrentA = fault ? fault * 1000 : null;
   const { currentDomain, timeDomain } = resolvePlotDomains(devicePlots, overlays, faultCurrentA, allCurrents, allTimes);
   const x = d3.scaleLog()
     .domain(currentDomain)
@@ -539,16 +537,6 @@ export async function renderTccChart(dependencies = {}) {
       .attr('y', Math.max(16, margin.top - 24))
       .attr('text-anchor', 'end')
       .text(`Views: ${viewSummaryLabel}`);
-  }
-
-  if (fault) {
-    indicatorLayer.append('line')
-      .attr('x1', x(fault * 1000))
-      .attr('x2', x(fault * 1000))
-      .attr('y1', 0)
-      .attr('y2', height)
-      .attr('stroke', '#000')
-      .attr('stroke-dasharray', '4,2');
   }
 
   const line = d3.line().x(p => x(p.current)).y(p => y(p.time)).curve(d3.curveLinear);
@@ -1239,6 +1227,7 @@ export async function renderTccChart(dependencies = {}) {
       entry.overrides.time = clampValue(state.startDelay * ratioT, MIN_DELAY, MAX_DELAY);
       updateDeviceInputs(entry);
       updateCurves();
+      onCurvesMoved();
     })
     .on('end', () => {
       entry.path.attr('stroke-width', entry.relationship?.role === 'selected' ? 3.25 : (entry.isGFP ? 2.5 : 2));
