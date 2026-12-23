@@ -18,7 +18,7 @@ export default {
       await page.wait(300);
       // The quick estimate leaves out the heat of the bank and passes the cable that is over, so it gives no verdict.
       assert.equal(page.verdict(), 'First estimate');
-      assert.match(page.headline(), /^By the quick estimate, which leaves out the heat between the conduits, the tightest cable is CBL29, with 86% of what it may carry\.$/);
+      assert.match(page.headline(), /^By the quick estimate, which leaves out the heat between the conduits, the tightest cable is CBL29, with 89% of what it may carry\.$/);
       assert.match(page.answer(), /A cable that passes here can still be over its limit then/);
       assert.doesNotMatch(text(page.document.querySelector('.ductbank-bars')), /Pass/);
       await page.thermal();

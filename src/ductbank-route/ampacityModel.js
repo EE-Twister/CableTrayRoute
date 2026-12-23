@@ -150,8 +150,9 @@ export function createDuctbankAmpacityModel({
     // No upper clamp: dry sand and rock backfill exceed 150 C-cm/W, and capping the
     // entered value would silently understate the temperature rise.
     const soilResistivity = Math.max(20, params.soilResistivity || 90) / 100;
-    const burialDepth = (params.ductbankDepth || 0) * 0.0254;
     const conduitDiameter = conduitEquivalentDiameterMeters(conduit);
+    // To the conduit's centre: cover is measured to the top of the bank, and y from there to the conduit.
+    const burialDepth = ((params.ductbankDepth || 0) + finiteNumber(conduit.y, 0)) * 0.0254 + conduitDiameter / 2;
     const Rsoil = burialDepth > 0 && conduitDiameter > 0
       ? (soilResistivity / (2 * Math.PI)) * Math.log(4 * burialDepth / conduitDiameter)
       : 0;

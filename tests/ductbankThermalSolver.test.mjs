@@ -1,7 +1,7 @@
 /**
  * Ductbank finite-difference solver checked against exact solutions.
  *
- * A single conduit of uniformly generated heat P (W/m) at depth L in soil of
+ * A single conduit of uniformly generated heat P (W/m) with its centre at depth L in soil of
  * resistivity rho, with an isothermal grade, has the exact mean temperature
  * rise   dT = P rho / (2 pi) * [ ln(2 L / R) + 1/4 ]   (Kennelly line source
  * with image, plus the 1/4 for uniform generation inside the radius R).
@@ -33,47 +33,58 @@ function cableFor(id, load) {
   return { conduit_id: id, conductor_size: '500', conductor_material: 'Cu', conductors: 1, insulation_rating: 90, est_load: load };
 }
 
-function singleConduit({ depthIn, rhoCmW, load, grid = 20, trade = '4' }) {
+// `coverIn` is to the top of the bank, `topClearIn` from there to the conduit.
+function singleConduit({ coverIn, rhoCmW, load, grid = 20, trade = '4', topClearIn = 0 }) {
   const R = radiusIn(trade);
-  const conduits = [{ conduit_id: 'C1', conduit_type: 'PVC Sch 40', trade_size: trade, x: 0, y: 0 }];
+  const conduits = [{ conduit_id: 'C1', conduit_type: 'PVC Sch 40', trade_size: trade, x: 0, y: topClearIn }];
   const cable = cableFor('C1', load);
   const P = cableHeatLoss(cable, load, 90);
-  const params = { ductbankDepth: depthIn, soilResistivity: rhoCmW, earthTemp: 20, airTemp: 20, moistureContent: 0 };
-  const res = solve(conduits, [cable], params, 2 * R * 40, 2 * R * 40, grid, 0, null, []);
+  const params = { ductbankDepth: coverIn, soilResistivity: rhoCmW, earthTemp: 20, airTemp: 20, moistureContent: 0 };
+  const res = solve(conduits, [cable], params, 2 * R * 40, (topClearIn + 2 * R) * 40, grid, 0, null, []);
   const rise = res.conduitTemps.C1 - P * getRduct(conduits[0], params) - 20;
-  const exact = (P * (rhoCmW / 100) / (2 * Math.PI)) * (Math.log(2 * depthIn / R) + 0.25);
+  const centerIn = coverIn + topClearIn + R;
+  const exact = (P * (rhoCmW / 100) / (2 * Math.PI)) * (Math.log(2 * centerIn / R) + 0.25);
   return { rise, exact, P, res };
 }
 
 describe('single conduit against the exact solution', () => {
-  for (const [depthIn, rhoCmW, trade] of [[36, 90, '4'], [30, 60, '4'], [48, 120, '4'], [36, 90, '2']]) {
-    it(`depth ${depthIn} in, rho ${rhoCmW} C-cm/W, ${trade} in conduit is within 6%`, () => {
-      const { rise, exact } = singleConduit({ depthIn, rhoCmW, load: 600, trade });
+  for (const [coverIn, rhoCmW, trade] of [[36, 90, '4'], [30, 60, '4'], [48, 120, '4'], [36, 90, '2']]) {
+    it(`cover ${coverIn} in, rho ${rhoCmW} C-cm/W, ${trade} in conduit is within 6%`, () => {
+      const { rise, exact } = singleConduit({ coverIn, rhoCmW, load: 600, trade });
       const error = Math.abs(rise / exact - 1);
       assert.ok(error < 0.06, `rise ${rise.toFixed(2)} vs exact ${exact.toFixed(2)} (${(error * 100).toFixed(1)}%)`);
     });
   }
 
+  it('measures cover to the top of the bank, so clear space above the conduit buries it deeper', () => {
+    for (const coverIn of [4, 36]) {
+      const { rise, exact } = singleConduit({ coverIn, topClearIn: 12, rhoCmW: 90, load: 600 });
+      const shallow = singleConduit({ coverIn, rhoCmW: 90, load: 600 });
+      assert.ok(Math.abs(rise / exact - 1) < 0.06, `cover ${coverIn} in: rise ${rise.toFixed(2)} vs exact ${exact.toFixed(2)}`);
+      assert.ok(rise > shallow.rise, `cover ${coverIn} in: ${rise.toFixed(2)} vs ${shallow.rise.toFixed(2)} without clear space`);
+    }
+  });
+
   it('gives the same answer at every grid-resolution setting', () => {
-    const rises = [20, 40, 80].map(grid => singleConduit({ depthIn: 36, rhoCmW: 90, load: 600, grid }).rise);
+    const rises = [20, 40, 80].map(grid => singleConduit({ coverIn: 36, rhoCmW: 90, load: 600, grid }).rise);
     const spread = (Math.max(...rises) - Math.min(...rises)) / rises[0];
     assert.ok(spread < 0.01, `rises ${rises.map(r => r.toFixed(2)).join(', ')}`);
   });
 
   it('relaxation converges (residual per sweep far below the tolerance of interest)', () => {
-    const { res } = singleConduit({ depthIn: 36, rhoCmW: 90, load: 600 });
+    const { res } = singleConduit({ coverIn: 36, rhoCmW: 90, load: 600 });
     assert.ok(res.residual < 1e-3, `residual ${res.residual}`);
   });
 
   it('temperature rise scales with the square of the current', () => {
-    const low = singleConduit({ depthIn: 36, rhoCmW: 90, load: 300 });
-    const high = singleConduit({ depthIn: 36, rhoCmW: 90, load: 600 });
+    const low = singleConduit({ coverIn: 36, rhoCmW: 90, load: 300 });
+    const high = singleConduit({ coverIn: 36, rhoCmW: 90, load: 600 });
     assert.ok(Math.abs(high.rise / low.rise - 4) < 0.04, `${high.rise / low.rise}`);
   });
 
   it('a higher soil resistivity raises the temperature in proportion', () => {
-    const wet = singleConduit({ depthIn: 36, rhoCmW: 60, load: 600 });
-    const dry = singleConduit({ depthIn: 36, rhoCmW: 120, load: 600 });
+    const wet = singleConduit({ coverIn: 36, rhoCmW: 60, load: 600 });
+    const dry = singleConduit({ coverIn: 36, rhoCmW: 120, load: 600 });
     assert.ok(Math.abs(dry.rise / wet.rise - 2) < 0.1, `${dry.rise / wet.rise}`);
   });
 });
@@ -82,18 +93,19 @@ describe('two conduits heat each other', () => {
   it('adds the image-method mutual heating to the single-conduit rise (within 10%)', () => {
     const R = radiusIn('4');
     const centerSpacingIn = 12;
-    const depthIn = 36;
+    const coverIn = 36;
+    const centerIn = coverIn + R;
     const conduits = [
       { conduit_id: 'A', conduit_type: 'PVC Sch 40', trade_size: '4', x: 0, y: 0 },
       { conduit_id: 'B', conduit_type: 'PVC Sch 40', trade_size: '4', x: centerSpacingIn, y: 0 },
     ];
     const cables = [cableFor('A', 600), cableFor('B', 600)];
     const P = cableHeatLoss(cables[0], 600, 90);
-    const params = { ductbankDepth: depthIn, soilResistivity: 90, earthTemp: 20, airTemp: 20, moistureContent: 0 };
+    const params = { ductbankDepth: coverIn, soilResistivity: 90, earthTemp: 20, airTemp: 20, moistureContent: 0 };
     const res = solve(conduits, cables, params, (centerSpacingIn + 2 * R) * 40, 2 * R * 40, 20, 0, null, []);
     const rise = res.conduitTemps.A - P * getRduct(conduits[0], params) - 20;
-    const single = (P * 0.9 / (2 * Math.PI)) * (Math.log(2 * depthIn / R) + 0.25);
-    const mutual = (P * 0.9 / (2 * Math.PI)) * Math.log(Math.hypot(centerSpacingIn, 2 * depthIn) / centerSpacingIn);
+    const single = (P * 0.9 / (2 * Math.PI)) * (Math.log(2 * centerIn / R) + 0.25);
+    const mutual = (P * 0.9 / (2 * Math.PI)) * Math.log(Math.hypot(centerSpacingIn, 2 * centerIn) / centerSpacingIn);
     assert.ok(Math.abs(rise / (single + mutual) - 1) < 0.1, `rise ${rise.toFixed(2)} vs ${(single + mutual).toFixed(2)}`);
     assert.ok(rise > single * 1.2, 'the neighbour must add a clearly visible temperature rise');
   });

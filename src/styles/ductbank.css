@@ -1378,6 +1378,10 @@ body.ductbank-page .toolbar-btn[aria-disabled="true"] {
     margin-top: var(--space-3, 1rem);
 }
 
+.ductbank-drawing-layout > .heat-scale {
+    grid-column: 1 / -1;
+}
+
 .ductbank-grid-wrapper {
     position: relative;
     min-width: 0;
