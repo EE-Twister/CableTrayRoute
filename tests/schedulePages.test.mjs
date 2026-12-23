@@ -403,4 +403,34 @@ await runPageCases(import.meta.url, {
     assert.equal(byId('procedure-states').hidden, false);
     assert.deepEqual(page.problems, []);
   },
+
+  async 'equipment arrangements alone'() {
+    const page = await openAlone({ html: 'equipmentarrangements.html', scripts: ['src/equipmentarrangements.js'] });
+    const { byId } = page;
+    await page.wait(30);
+    byId('equipment-source').value = 'custom';
+    byId('equipment-source').dispatchEvent(new Event('change', { bubbles: true }));
+    assert.equal(byId('equipment-voltage').value, '');
+    byId('custom-name').value = 'SWBD-1';
+    byId('add-equipment').click();
+    assert.match(text(byId('arrangement-answer')), /has no voltage, so the clear space can’t be checked/);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'equipment arrangements'() {
+    const page = await openOnSample({ html: 'equipmentarrangements.html', scripts: ['src/equipmentarrangements.js'], change: store => {
+      store.setItem('equipmentArrangements', [{ id: 'a1', name: 'Room', room: { width: 40, depth: 30, height: 12, walls: { north: 'Gypsum', south: 'Gypsum', east: 'Gypsum', west: 'Gypsum' }, interiorWalls: [], doorways: [{ wall: 'south', position: 20, width: 3 }] },
+        equipment: [{ id: 'e1', name: 'SWBD-101', listTag: 'SWBD-101', width: 5, depth: 3, height: 7, voltage: '480V', facing: 'south', x: 10, y: 5 }] }]);
+      store.setEquipment(store.getEquipment().map(row => (row.tag === 'SWBD-101' ? { ...row, voltage: '4160', width: '9' } : row)));
+    } });
+    const { byId } = page;
+    await page.wait(30);
+    assert.match(text(byId('list-change-notice')), /SWBD-101, .*width 5 to 9 ft.*voltage 480V to 4160/);
+    // 480 V, nothing grounded in front: 3 ft. At 4160 V it is 4 ft.
+    assert.match(text(byId('equipment-arrangement-canvas')), /3 ft, Condition 1/);
+    byId('list-change-notice').querySelector('button').click();
+    assert.equal(byId('list-change-notice').hidden, true);
+    assert.match(text(byId('equipment-arrangement-canvas')), /4 ft, Condition 1/);
+    assert.deepEqual(page.problems, []);
+  },
 });
