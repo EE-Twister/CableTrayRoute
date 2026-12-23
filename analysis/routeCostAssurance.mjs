@@ -66,7 +66,8 @@ function recordId(record = {}, fields = []) {
   return '';
 }
 
-const parentOf = conduit => recordId(conduit, ['ductbankId', 'ductbankTag', 'ductbank_tag', 'ductbank_id']);
+/** The ductbank that a conduit names. The estimate finds the conduit's row by it, so both read it here. */
+export const parentOf = conduit => recordId(conduit, ['ductbankTag', 'ductbank_tag', 'ductbankId', 'ductbank_id']);
 
 function scheduleMaps({ trays = [], conduits = [], ductbanks = [] } = {}) {
   const trayMap = new Map();
@@ -93,6 +94,7 @@ function scheduleMaps({ trays = [], conduits = [], ductbanks = [] } = {}) {
         ...conduit,
         id: conduitId,
         ductbankId: id,
+        ductbankTag: id,
         length_ft: recordLength(conduit) || recordLength(record),
       };
       conduitMap.set(conduitId.toLowerCase(), schedule);

@@ -4,7 +4,7 @@ import {
   estimateCableCosts, estimateConduitCosts, estimateDuctbankCosts, estimateTrayCosts, estimateTraySupportCosts, summarizeCosts,
 } from './costEstimate.mjs';
 import { listEveryConduit } from './projectConduits.mjs';
-import { buildRouteQuantityLedger } from './routeCostAssurance.mjs';
+import { buildRouteQuantityLedger, parentOf } from './routeCostAssurance.mjs';
 
 const key = (/** @type {any} */ value) => String(value || '').toLowerCase();
 const cableTag = (/** @type {any} */ cable) => cable.cable_tag || cable.tag || cable.name || cable.id;
@@ -31,8 +31,7 @@ export function runCostEstimate({ cables = [], trays = [], conduits = [], ductba
     : trays;
   const scopedConduits = routeScoped
     ? allConduits.flatMap(conduit => {
-      const { ductbankTag, ductbank_tag: tag, ductbank_id: id } = /** @type {any} */ (conduit);
-      const row = conduitRows.get(placeOf(ductbankTag || tag || id, conduitTag(conduit)));
+      const row = conduitRows.get(placeOf(parentOf(conduit), conduitTag(conduit)));
       return row ? [{ ...conduit, conduit_id: row.id === row.conduitId ? conduitTag(conduit) : row.id, length_ft: row.quantity }] : [];
     })
     : allConduits;

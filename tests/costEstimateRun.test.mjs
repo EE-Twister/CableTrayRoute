@@ -77,4 +77,13 @@ describe('conduits of ductbanks in a project estimate', () => {
     const { lineItems } = runCostEstimate({ ...project, routeResults: [through('A', 'DB-1', 100)] });
     assert.deepEqual(lineItems.filter(line => line.category === 'Conduit').map(line => [line.id, line.quantity]), [['C1', 100]]);
   });
+  it('counts a conduit of the list, however its row names the ductbank', () => {
+    const routeResults = [{ cable: 'A', status: 'Success', total_length: 80, route_segments: [{ type: 'conduit', conduit_id: 'C1', tray_id: 'C1', length: 80, start: [0, 0, 0], end: [80, 0, 0] }] }];
+    // The row was found by ductbankTag and the quantity kept under ductbankId, so the conduit left the estimate without a word.
+    [{ ductbankId: 'DB-1' }, { ductbankId: '17', ductbankTag: 'DB-1' }, { ductbank_tag: 'DB-1' }, {}].forEach(parent => {
+      const { routeScoped, lineItems } = runCostEstimate({ cables: [{ tag: 'A' }], conduits: [{ conduit_id: 'C1', type: 'EMT', trade_size: '4', length_ft: 80, ...parent }], routeResults });
+      assert.equal(routeScoped, true);
+      assert.deepEqual(lineItems.filter(line => line.category === 'Conduit').map(line => line.quantity), [80], JSON.stringify(parent));
+    });
+  });
 });
