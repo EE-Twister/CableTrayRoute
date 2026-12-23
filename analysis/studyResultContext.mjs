@@ -215,7 +215,7 @@ function versionStatusFor(result, provenance, options) {
 function statusWords(assessment, freshness, versionStatus) {
   const overall = [freshness, versionStatus].includes('stale') ? 'stale' : [freshness, versionStatus].includes('unknown') ? 'unknown' : 'current';
   const words = describeStudyChanges({ ...assessment, present: true, freshness: overall });
-  return { label: words.headline, statusReason: words.state === 'current' ? '' : words.text };
+  return { label: words.headline, statusReason: words.state === 'current' && !words.items.length ? '' : words.text };
 }
 
 /**

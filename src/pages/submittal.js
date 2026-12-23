@@ -53,11 +53,15 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('submittal-readiness')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   });
   renderReadiness();
-  document.getElementById('print-btn').addEventListener('click', () => {
+  // Paper and workbook carry the status too, so an issue with open items is asked about there as well.
+  document.getElementById('print-btn').addEventListener('click', async () => {
+    if (!(await confirmIssue(renderReadiness()))) return;
     generatePreview();
     setTimeout(() => window.print(), 300);
   });
-  document.getElementById('export-xlsx-btn').addEventListener('click', exportXlsx);
+  document.getElementById('export-xlsx-btn').addEventListener('click', async () => {
+    if (await confirmIssue(renderReadiness())) exportXlsx();
+  });
   document.getElementById('save-package-record-btn')?.addEventListener('click', savePackageRecord);
   ['sub-project-name', 'sub-project-number', 'sub-client', 'sub-engineer', 'sub-revision']
     .forEach(id => document.getElementById(id)?.addEventListener('change', persistProjectInfo));
@@ -79,12 +83,13 @@ function hydrateProjectInfo() {
 }
 
 function persistProjectInfo() {
-  const current = getProjectMeta();
+  // Earlier versions kept a second name and number here, which the Project Report didn't read.
+  const { projectName: _name, projectNumber: _number, ...current } = getProjectMeta();
   const info = getProjectInfo();
   setProjectMeta({
     ...current,
-    projectName: info.projectName === '(Untitled Project)' ? '' : info.projectName,
-    projectNumber: info.projectNumber === '—' ? '' : info.projectNumber,
+    name: info.projectName === '(Untitled Project)' ? '' : info.projectName,
+    number: info.projectNumber === '—' ? '' : info.projectNumber,
     client: info.client === '—' ? '' : info.client,
     engineer: info.engineer === '—' ? '' : info.engineer,
     revision: info.revision,
