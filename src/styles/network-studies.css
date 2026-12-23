@@ -1,0 +1,37 @@
+/* The studies of a network: where the network comes from, the network picture, and what their pages share. */
+
+/* ---- where the network comes from ---- */
+.network-source > fieldset { margin: 0 0 1rem; }
+.network-source__choice { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; margin-bottom: 0.5rem; }
+.network-source__choice label { display: inline-flex; align-items: center; gap: 0.4rem; width: auto; margin: 0; }
+.network-source__choice input { width: auto; margin: 0; }
+.network-typed__columns { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.network-typed__columns > .sketch { position: sticky; top: 4.5rem; }
+.net-circuit { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem 0.75rem; margin: 0 0 0.75rem; padding: 0.5rem 0.75rem; }
+.net-field { display: grid; gap: 0.15rem; flex: 0 1 7.5rem; min-width: 5.5rem; }
+.net-field label { margin: 0; font-size: 0.85rem; }
+.net-field :is(input, select) { width: 100%; min-width: 0; margin: 0; }
+.net-remove { width: auto; margin: 0; }
+
+/* ---- the network picture ---- */
+.net-line { fill: none; stroke: var(--net, var(--color-text-muted)); stroke-width: 2px; stroke-linecap: round; }
+.net-dot { fill: var(--net, var(--color-text)); stroke: var(--color-text); stroke-width: 1px; }
+.net-mark { fill: var(--net-bg, var(--color-surface-strong)); stroke: var(--net, var(--color-text-muted)); stroke-width: 1.25px; }
+.net-mark__text { fill: var(--net-fg, var(--color-text)); }
+.net-item--pass { --net: var(--chart-pass); --net-bg: var(--success-bg); --net-fg: var(--success-text); }
+.net-item--warn { --net: var(--chart-warn); --net-bg: var(--warning-bg); --net-fg: var(--warning-text); }
+.net-item--fail { --net: var(--chart-fail); --net-bg: var(--error-bg); --net-fg: var(--error-text); }
+.net-item--na { --net: var(--chart-na); --net-bg: var(--status-na-bg); --net-fg: var(--status-na-text); }
+.net-item--na .net-line { stroke-dasharray: 5 4; }
+.net-item--fail .net-line { stroke-width: 4px; }
+.sk-part--active .net-line { stroke: var(--color-primary); stroke-width: 4px; }
+
+/* ---- shared by the pages ---- */
+.study-picture { margin: 1rem 0; }
+.study-more { margin: 1rem 0; }
+.study-more > summary { cursor: pointer; font-weight: 650; }
+.study-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 1.25rem; align-items: start; }
+@media (max-width: 900px) {
+  .study-split, .network-typed__columns { grid-template-columns: minmax(0, 1fr); }
+  .network-typed__columns > .sketch { position: static; }
+}

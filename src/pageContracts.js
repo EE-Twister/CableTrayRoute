@@ -106,6 +106,8 @@ const coreProjectInputs = [equipment, loads, oneLine, panels, cables, trays, con
 const sharedValueInputs = [equipment, loads, oneLine, cables, trays, conduits, ductbanks, studies, studyProvenance, designBasis]
   .map(input => ({ ...input, required: false }));
 const optionalUnless = (inputs, declared) => inputs.filter(input => !declared.some(item => item.key === input.key));
+/** The inputs a page lists itself, with the shared values it reads besides. */
+const withSharedValues = own => [...own, ...optionalUnless(sharedValueInputs, own)];
 const racewayInputs = [cables, trays, conduits, ductbanks, designBasis];
 const powerModelInputs = [equipment, loads, oneLine, cables, studies, tccSettings, designBasis];
 const drcAcceptedFindings = projectInput('settings.drcAcceptedFindings', 'setting', false, 'Accepted design rule findings, so every page counts the same open errors.');
@@ -856,7 +858,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'motorStart.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Motor horsepower, voltage, starter type, inertia/load torque, and Thevenin source inputs.'],
-    projectInputs: [oneLine, equipment, loads, projectInput('studyResults.loadFlow', 'study-result', false, 'Prefault voltage context.'), designBasis, approvals],
+    projectInputs: withSharedValues([oneLine, equipment, loads, projectInput('studyResults.loadFlow', 'study-result', false, 'Prefault voltage context.'), designBasis, approvals]),
     outputs: [
       output('studyResults.motorStart', 'study-result', 'Saved motor starting current, controlling starting kVA/kW, torque, and voltage sag result.', ['battery.html', 'generatorsizing.html', 'projectreport.html']),
       studyApprovalOutput,
@@ -868,7 +870,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'loadFlow.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Manual buses, branches, loads, sources, and solver settings.'],
-    projectInputs: [oneLine, equipment, loads, cables, designBasis, approvals],
+    projectInputs: withSharedValues([oneLine, equipment, loads, cables, designBasis, approvals]),
     outputs: [
       output('studyResults.loadFlow', 'study-result', 'Saved bus voltage, branch loading, and power flow result.', ['quasidynamic.html', 'voltagestability.html', 'capacitorbank.html', 'projectreport.html']),
       studyApprovalOutput,
@@ -880,7 +882,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'quasidynamic.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Time-series load, generation profile, timestep settings, and voltage criteria.'],
-    projectInputs: [oneLine, networkCables, loads, projectInput('studyResults.loadFlow', 'study-result', false, 'Base load flow model and operating point.'), designBasis, approvals],
+    projectInputs: withSharedValues([oneLine, networkCables, loads, projectInput('studyResults.loadFlow', 'study-result', false, 'Base load flow model and operating point.'), designBasis, approvals]),
     outputs: [
       output('studyResults.quasiDynamic', 'study-result', 'Saved quasi-dynamic load flow time-series result.', ['projectreport.html']),
       studyApprovalOutput,
@@ -904,7 +906,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'probabilisticloadflow.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Load and generation multiplier distributions, scenario count, and random seed.'],
-    projectInputs: [oneLine, networkCables, loads, projectInput('studyResults.loadFlow', 'study-result', false, 'Base load flow model and operating point.'), designBasis, approvals],
+    projectInputs: withSharedValues([oneLine, networkCables, loads, projectInput('studyResults.loadFlow', 'study-result', false, 'Base load flow model and operating point.'), designBasis, approvals]),
     outputs: [
       output('studyResults.probabilisticLoadFlow', 'study-result', 'Saved Monte Carlo voltage/loss statistics and per-bus violation probabilities.', ['projectreport.html']),
       studyApprovalOutput,
@@ -1198,7 +1200,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'contingency.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Manual contingency cases, outage selections, and pass/fail criteria.'],
-    projectInputs: [oneLine, equipment, cables, projectInput('studyResults.loadFlow', 'study-result', false, 'Base flow result for contingency checks.'), projectInput('studyResults.reliability', 'study-result', false, 'Reliability context for outage prioritization.'), designBasis, approvals],
+    projectInputs: withSharedValues([oneLine, equipment, cables, projectInput('studyResults.loadFlow', 'study-result', false, 'Base flow result for contingency checks.'), projectInput('studyResults.reliability', 'study-result', false, 'Reliability context for outage prioritization.'), designBasis, approvals]),
     outputs: [
       output('studyResults.contingency', 'study-result', 'Saved N-1 contingency screening result.', ['projectreport.html']),
       studyApprovalOutput,

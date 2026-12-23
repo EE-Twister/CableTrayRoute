@@ -95,7 +95,7 @@
 
       <header class="page-header">
         <h1>Load Flow</h1>
-        <p>Run a Newton–Raphson load flow analysis.</p>
+        <p>Works out the voltage at every bus and the current in every cable and transformer. It uses the network on your One-Line, or a small one you type here.</p>
       </header>
       <!-- page-help -->
       <details id="page-help" class="page-help" open>
@@ -109,10 +109,13 @@
       <!-- /page-help -->
       <section class="card">
         <form id="loadflow-form" novalidate>
-          <label for="baseMVA">Base MVA <input type="number" id="baseMVA" name="baseMVA" value="100" min="0.1" step="any" aria-describedby="basemva-hint"></label>
-          <span id="basemva-hint" class="field-hint">System base power in MVA (typically 100).</span>
-          <label><input type="checkbox" name="balanced" checked> Balanced three-phase</label>
-          <span class="field-hint">Clear for an A/B/C phase study. Loads with no phase assignment are divided evenly; set Phase Assignment in One-Line Properties for single- or two-phase loads.</span>
+          <div id="network-source"></div>
+          <div class="controls-row">
+            <label for="baseMVA">Base MVA <input type="number" id="baseMVA" name="baseMVA" value="100" min="0.1" step="any" aria-describedby="basemva-hint"></label>
+            <label><input type="checkbox" name="balanced" checked aria-describedby="balanced-hint"> Balanced three-phase</label>
+          </div>
+          <p id="basemva-hint" class="field-hint">Base MVA is only the base of the calculation. It doesn’t change the answer, so 100 fits most networks.</p>
+          <p id="balanced-hint" class="field-hint">Clear this for a study of phases A, B and C. Loads with no phase are divided evenly. Set Phase Assignment in One-Line Properties for single-phase and two-phase loads.</p>
           <button class="btn primary-btn" id="run-loadflow-btn" type="submit">Run Study</button>
           <button id="export-loadflow-btn" type="button" disabled>Export Valid Result</button>
         </form>

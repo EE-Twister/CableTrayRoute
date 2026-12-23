@@ -7,6 +7,15 @@ import { downloadPDF } from '../reports/reporting.mjs';
 import { studyLifecycleMetadataRows } from '../analysis/studyExportMetadata.mjs';
 import { isStudyResultCurrent } from '../analysis/studyResultContext.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
+import { answerCoverage, studyCoverage } from '../analysis/studyCoverage.mjs';
+import { describeStudyAnswer } from '../analysis/studyAnswers.mjs';
+import '../analysis/answers/network.mjs';
+import { renderAnswer } from '../src/components/answerStrip.mjs';
+import { clearFieldMessages, showFieldMessage } from '../src/components/fieldMessage.js';
+import { readValueProject } from '../src/projectValues.js';
+import { branchLoadings, loadFlowPicture } from '../src/network-studies/loadFlowView.mjs';
+import { mountNetworkPicture } from '../src/network-studies/networkPicture.mjs';
+import { mountNetworkSource, TYPED_NOTE } from '../src/network-studies/networkSource.mjs';
 
 export function buildModel() {
   return buildLoadFlowModel(getOneLine(), { cables: getCables() });
@@ -160,6 +169,11 @@ export function exportLoadFlowResult(result) {
   return true;
 }
 
+/** Runs a network typed on the page. Nothing of it is saved, because the project's study belongs to the One-Line. */
+export function runTypedLoadFlow(model, readiness, { baseMVA, balanced }) {
+  return { ...runLoadFlow(model, { baseMVA, balanced, maxIterations: 60 }), inputReadiness: readiness, persisted: false };
+}
+
 if (typeof document !== 'undefined') {
   const form = document.getElementById('loadflow-form');
   const output = document.getElementById('loadflow-output');
@@ -167,71 +181,110 @@ if (typeof document !== 'undefined') {
   const exportBtn = document.getElementById('export-loadflow-btn');
   let lastValidResult = null;
 
-  const renderReadiness = status => {
-    if (!readiness) return;
-    const errors = status?.errors || [];
-    const warnings = status?.warnings || [];
-    const counts = status?.counts || {};
-    const stateClass = status?.ready ? 'result-ok' : 'result-warn';
-    let html = `<div class="result-card ${stateClass}"><strong>${status?.ready ? 'Ready to solve' : 'Input review required'}</strong>`;
-    if (Number.isFinite(counts.buses)) {
-      html += `<p>${counts.buses} buses, ${counts.branches} branches, ${counts.slackBuses} source buses.</p>`;
+  const readProject = () => {
+    try {
+      const model = buildModel();
+      return { model, readiness: validateLoadFlowModel(model) };
+    } catch (error) {
+      return { model: null, readiness: { ready: false, errors: [error?.message || String(error)], warnings: [], counts: {} } };
     }
-    if (errors.length) html += `<ul>${errors.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`;
-    if (warnings.length) html += `<ul>${warnings.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`;
-    readiness.innerHTML = `${html}</div>`;
   };
+
+  /** What went wrong with this run, above the output. A result says it all itself. */
+  const say = (text = '') => { if (readiness) readiness.innerHTML = text ? `<div class="result-card result-warn"><strong>Input review required</strong><p>${escapeHtml(text)}</p></div>` : ''; };
 
   // A blocked or failed run is never saved, so say that the earlier result is still there.
   const keptResultNote = () => (isUsableLoadFlowResult(getStudies()?.loadFlow) ? ' The last saved result was kept. Reload the page to see it.' : '');
 
+  /** The answer, the network with its voltages, then every number. */
+  function show(result, { typed = false, assessment = null } = {}) {
+    const stale = Boolean(assessment) && !isStudyResultCurrent(assessment);
+    const cables = typed ? [] : getCables();
+    const usable = isUsableLoadFlowResult(result);
+    output.innerHTML = `<div id="loadflow-answer"></div>${usable ? '<section class="study-picture"><h3>Where in the network</h3><div id="loadflow-picture"></div><p class="field-hint">Each bus shows its voltage, and the line that feeds it shows the current and the share of the rating. ✓ is within 3% of normal, ! is 3 to 5% off, ✕ is more than 5% off.</p></section>' : ''}
+      ${renderLoadFlowResultsHtml(result, { stale, cables, typed })}`;
+    if (!usable) return;
+    const project = typed ? {} : readValueProject();
+    const load = typed ? null : studyCoverage('loadFlow', project, result).find(row => row.what === 'load');
+    const complete = !result.buses.some(isUnsolvedBus);
+    const branches = branchLoadings(result, { cables, typed });
+    const answer = describeStudyAnswer('loadFlow', result, { assessment, ...(load && complete ? { coverage: { ...answerCoverage(load), text: load.sentence } } : {}) });
+    if (answer && typed) answer.notes.push(TYPED_NOTE);
+    if (answer && branches.length && !branches.some(branch => branch.checked)) answer.notes.push('No branch has a rating on the One-Line, so loading isn’t part of this verdict. The bars below compare the currents with the NEC table instead.');
+    renderAnswer(document.getElementById('loadflow-answer'), answer);
+    mountNetworkPicture(document.getElementById('loadflow-picture'), loadFlowPicture(result, { components: project.components, branches, stale }));
+  }
+
   if (form && output) {
-    const saved = getStudies()?.loadFlow;
     const savedOptions = getStudyProvenance()?.loadFlow?.optionsSnapshot;
     if (savedOptions && typeof savedOptions === 'object') {
       if (savedOptions.baseMVA != null && form.baseMVA) form.baseMVA.value = savedOptions.baseMVA;
       if (savedOptions.balanced != null && form.balanced) form.balanced.checked = savedOptions.balanced === true;
     }
-    let initialReadiness = null;
-    try {
-      initialReadiness = validateLoadFlowModel(buildModel());
-      renderReadiness(initialReadiness);
-    } catch (error) {
-      initialReadiness = { ready: false, errors: [error?.message || String(error)], warnings: [], counts: {} };
-      renderReadiness(initialReadiness);
-    }
-    if (initialReadiness?.ready !== false && isUsableLoadFlowResult(saved)) {
-      lastValidResult = saved;
-      const assessment = getStudyAssessments().loadFlow;
-      output.innerHTML = renderLoadFlowResultsHtml(saved, { stale: !isStudyResultCurrent(assessment) });
+    const readBase = () => {
+      const raw = String(form.baseMVA?.value ?? '').trim();
+      const baseMVA = Number(raw);
+      return raw && Number.isFinite(baseMVA) && baseMVA > 0 ? baseMVA : null;
+    };
+    const block = text => {
+      say(text);
+      output.innerHTML = '';
+      lastValidResult = null;
+      if (exportBtn) exportBtn.disabled = true;
+    };
+    const showSaved = () => {
+      const current = getStudies()?.loadFlow;
+      if (readProject().readiness.ready === false || !isUsableLoadFlowResult(current)) return false;
+      lastValidResult = current;
+      show(current, { assessment: getStudyAssessments().loadFlow });
       if (exportBtn) exportBtn.disabled = false;
-    }
+      return true;
+    };
+    /** @param {boolean} report writes problems beside the fields; while somebody types they are only counted */
+    const runTyped = report => {
+      const typed = source.read({ report });
+      const baseMVA = readBase();
+      if (!typed.model || baseMVA === null) {
+        block(report ? 'Complete the marked fields.' : 'Complete the network to see its result.');
+        return;
+      }
+      say();
+      show(runTypedLoadFlow(typed.model, typed.readiness, { baseMVA, balanced: form.balanced.checked }), { typed: true });
+      lastValidResult = null;
+      if (exportBtn) exportBtn.disabled = true;
+    };
+    const source = mountNetworkSource({
+      host: document.getElementById('network-source'), readProject, studyKey: 'loadFlow',
+      onChange: ({ typed, switched }) => {
+        clearFieldMessages(form);
+        if (typed) { if (switched || output.childElementCount || readiness?.childElementCount) runTyped(false); return; }
+        say();
+        if (!showSaved()) block('');
+      },
+    });
+    if (!source.isTyped()) showSaved();
     form.addEventListener('submit', event => {
       event.preventDefault();
-      const rawBaseMVA = String(form.baseMVA?.value ?? '').trim();
-      const baseMVA = Number(rawBaseMVA);
-      const balanced = form.balanced.checked;
-      if (!rawBaseMVA || !Number.isFinite(baseMVA) || baseMVA <= 0) {
-        const invalidResult = runLoadFlowStudy({ baseMVA: null, balanced });
-        const invalid = invalidResult.inputReadiness;
-        renderReadiness(invalid);
-        output.innerHTML = `<div class="result-card result-warn"><strong>Input review required.</strong><p>Enter a valid positive base MVA before running the study.${keptResultNote()}</p></div>`;
-        lastValidResult = null;
-        if (exportBtn) exportBtn.disabled = true;
+      clearFieldMessages(form);
+      const baseMVA = readBase();
+      if (baseMVA === null) {
+        block(`Enter a base MVA above 0.${keptResultNote()}`);
+        showFieldMessage(form.baseMVA, 'Enter a base MVA above 0.', { focus: true });
         return;
       }
+      if (source.isTyped()) { runTyped(true); return; }
+      const { readiness: network } = source.refresh();
+      if (!network.ready) { block(`Study not run. ${network.errors.join(' ')}${keptResultNote()}`); return; }
       let result;
       try {
-        result = runLoadFlowStudy({ baseMVA, balanced });
+        result = runLoadFlowStudy({ baseMVA, balanced: form.balanced.checked });
       } catch (error) {
-        renderReadiness({ ready: false, errors: [error?.message || String(error)], warnings: [], counts: {} });
-        output.innerHTML = '<div class="result-card result-fail"><strong>Study input error.</strong><p>Correct the highlighted model input before running the study.</p></div>';
-        lastValidResult = null;
-        if (exportBtn) exportBtn.disabled = true;
+        block(`Study not run. ${error?.message || error}`);
         return;
       }
-      renderReadiness(result.inputReadiness);
-      output.innerHTML = renderLoadFlowResultsHtml(result) + (isUsableLoadFlowResult(result) || !keptResultNote() ? '' : `<p class="field-hint">${keptResultNote().trim()}</p>`);
+      say();
+      show(result);
+      if (!isUsableLoadFlowResult(result) && keptResultNote()) say(keptResultNote().trim());
       lastValidResult = result.persisted === true && isUsableLoadFlowResult(result) ? result : null;
       if (exportBtn) exportBtn.disabled = !lastValidResult;
     });
