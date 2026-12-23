@@ -5,6 +5,8 @@
  * had its title at 1.0:1 on a page that stayed light, its status line at 1.06:1 and "Run Analysis" at 1.8:1; the
  * pull review of Optimal Route had its headings at 1.01:1; the numbers in the ductbank cable key were at 1.21:1. In every
  * theme the close buttons and the buttons in the header turned blue under dark text, at 1.3 to 3.1:1, when pointed at.
+ * The fields for a custom component and the search of the One-Line palette had an edge of 1.3:1 in light, and the
+ * account buttons were at 2.8 to 3.6:1 in dark when pointed at.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -68,10 +70,11 @@ const pages = fs.readdirSync(root).filter(file => file.endsWith('.html') && file
 const bundles = Object.fromEntries([...read('rollup.config.cjs').matchAll(/\b(\w+): '([^']+\.m?js)'/g)].map(([, name, script]) => [name, script]));
 
 describe('text on the pages', () => {
-  it('can be read in every theme', () => {
+  it('can be read in every theme, also when pointed at, and the edge of a field can be seen', () => {
     const problems = pages.flatMap(({ name, html }) => {
       const document = new MiniDocument(html);
-      return [...low(document, html, under(document.querySelector('main') || document.body)), ...faintEdges(document, html, under(document.body))].map(text => `${name}: ${text}`);
+      const inside = under(document.querySelector('main') || document.body);
+      return [...low(document, html, inside), ...low(document, html, inside, { states: ['hover'] }), ...faintEdges(document, html, under(document.body))].map(text => `${name}: ${text}`);
     });
     assert.deepEqual(problems, []);
   });

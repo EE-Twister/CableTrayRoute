@@ -1112,6 +1112,8 @@ body.ductbank-page .main-content input[type="checkbox"] {
     color: var(--color-primary, var(--primary-color));
 }
 
+.ductbank-clear-filter-btn:hover { color: var(--link-color); }
+
 .ductbank-clear-filter-btn[hidden] {
     display: none;
 }

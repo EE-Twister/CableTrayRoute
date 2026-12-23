@@ -551,6 +551,11 @@ body.dark-mode .auth-note {
     background: color-mix(in srgb, var(--danger-bg, #f8d7da) 30%, var(--color-surface-strong));
 }
 
+/* .secondary-btn:hover comes later and lays a mid grey behind the blue and red words. */
+body.dark-mode :is(.account-header-link, .account-action-link):is(:hover, :focus-visible) {
+    background: var(--color-surface);
+}
+
 #account-actions-status {
     min-height: 1.4rem;
 }
