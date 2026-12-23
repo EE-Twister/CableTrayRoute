@@ -120,6 +120,20 @@ export function withCheckedOutput(result) {
   };
 }
 
+/**
+ * The case while it is typed. A rating or an output of 0 or below is not entered yet, and the result says so: with an
+ * error instead, a page would go on showing its last pass. @param {any} inputs
+ */
+export function runHeatTraceAsTyped(inputs) {
+  const wrong = ['cableRatingWPerFt', 'cableOutputWPerFt'].filter(field => inputs[field] !== null && !(inputs[field] > 0));
+  const typed = { ...inputs, ...Object.fromEntries(wrong.map(field => [field, null])) };
+  const result = runHeatTraceSizingAnalysis(typed);
+  if (!wrong.length || result.outputBasis !== 'incomplete') return result;
+  const above = wrong.length > 1 ? 'Both have to be above 0' : `The ${wrong[0] === 'cableRatingWPerFt' ? 'rating' : 'output'} has to be above 0`;
+  const gap = cableOutputGap(typed);
+  return { ...result, warnings: result.warnings.map(warning => (warning === incompleteWarning(gap) ? incompleteWarning(`${gap}. ${above}`) : warning)) };
+}
+
 const NO_CABLE = Object.freeze({
   recommendedCableRatingWPerFt: null, recommendedCableOptionsWPerFt: [], installedWPerFt: null, installedHeatWatts: null, installedTotalWatts: null,
   installedLoadAmps: null, coverageRatio: null, achievableTempC: null, temperatureMarginC: null, profile: [],
