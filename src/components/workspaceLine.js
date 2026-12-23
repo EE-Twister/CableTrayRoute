@@ -141,9 +141,9 @@ async function leaveQuickCalculation(projectName) {
 }
 
 async function saveQuick(projectName) {
-  const { saved, conflicts } = saveQuickCalculation();
+  const { saved, conflicts, reason } = saveQuickCalculation();
   if (!saved) {
-    await showAlertModal('Not Saved', getOutOfDateTabMessage() || `This browser has no room to store it in "${projectName}". It is still on this page.`);
+    await showAlertModal('Not Saved', getOutOfDateTabMessage() || (reason && `${reason} Show the case this result belongs to, then calculate again.`) || `This browser has no room to store it in "${projectName}". It is still on this page.`);
     return;
   }
   notice = conflicts.length

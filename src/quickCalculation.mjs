@@ -13,6 +13,9 @@
 /** Sent on `document` when the mode is switched, or when there is first something to save. */
 export const QUICK_CALCULATION_EVENT = 'ctr:quick-calculation';
 
+/** Records that hold their parts one level down: `sets` by study, `parts` by fingerprint. */
+const NESTED_KEYS = new Set(['studyCases', 'studyInputRecords']);
+
 /** Kept per browser, not per project: these are stored as always. */
 const DISPLAY_KEYS = new Set(['session', 'ctrSession', 'collapsedGroups', 'units', 'theme']);
 
@@ -106,11 +109,14 @@ export const listHeld = () => [...state.held.values()].map(copy);
  * What to store for a held value now. Another tab may have changed the project
  * meanwhile: of a record such as the study results only the parts changed here
  * are replaced, so its newer results stay.
- * @param {HeldValue} held
+ * @param {Pick<HeldValue, 'base'|'value'> & {key?: string}} held
  * @param {any} stored What the project holds now.
  * @returns {{value: any, conflict: boolean}} `conflict` when a list was changed in both places.
  */
-export function mergeHeld({ base, value }, stored) {
+export const mergeHeld = ({ key, base, value }, stored) => mergeParts(base, value, stored, NESTED_KEYS.has(key) ? 2 : 1);
+
+/** @param {any} base @param {any} value @param {any} stored @param {number} depth @returns {{value: any, conflict: boolean}} */
+function mergeParts(base, value, stored, depth) {
   if (same(base, stored) || same(value, stored)) return { value, conflict: false };
   if (!isRecord(value) || !(isRecord(stored) || stored === undefined || stored === null) || !(isRecord(base) || base === undefined || base === null)) {
     return { value: stored, conflict: true };
@@ -118,7 +124,8 @@ export function mergeHeld({ base, value }, stored) {
   const merged = { ...stored };
   [...new Set([...Object.keys(base || {}), ...Object.keys(value)])].forEach(part => {
     if (same(base?.[part], value[part])) return;
-    if (value[part] === undefined) delete merged[part];
+    if (depth > 1 && [value[part], merged[part]].every(isRecord)) merged[part] = mergeParts(base?.[part], value[part], merged[part], depth - 1).value;
+    else if (value[part] === undefined) delete merged[part];
     else merged[part] = value[part];
   });
   return { value: merged, conflict: false };

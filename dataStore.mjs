@@ -1309,7 +1309,11 @@ const RUN_SOURCE_KEYS = [
 
 /** What a study's run is compared with. For any scenario, without storing a tidied copy as the getters do. */
 const runSource = createRunSource({
-  readTexts: scenario => readScenarioTexts(RUN_SOURCE_KEYS, scenario),
+  readTexts: scenario => {
+    const texts = readScenarioTexts(RUN_SOURCE_KEYS, scenario);
+    // What a quick calculation holds counts, as it does for readInputs.
+    return RUN_SOURCE_KEYS.map((key, index) => { const held = readHeld(scenario, key); return held ? `held ${JSON.stringify(held.value)}` : texts[index]; });
+  },
   readInputs: scenario => {
     const schedules = getOneLineScheduleCollections(scenario);
     return {
@@ -2189,12 +2193,20 @@ export function closeProject() {
 /**
  * Write what a quick calculation held to the project, and switch it off. A
  * project whose changes were all saved stays that way.
- * @returns {{saved: boolean, conflicts: string[]}} Nothing is written unless `saved`. `conflicts` are the
- *   lists another tab changed meanwhile, by storage key: they stay as that tab left them.
+ * @returns {{saved: boolean, conflicts: string[], reason?: string}} Nothing is written unless `saved`. `conflicts` are
+ *   the lists another tab changed meanwhile, by storage key: they stay as that tab left them.
  */
 export function saveQuickCalculation() {
   if (refuseOutOfDateWrite()) return { saved: false, conflicts: [] };
   const held = listHeld();
+  try {
+    // A result belongs to the case that was shown when it was worked out.
+    const cases = withStoredProject(getStudyCases);
+    held.filter(entry => entry.key === KEYS.studies).forEach(({ base, value }) => Object.keys(value || {})
+      .filter(studyKey => JSON.stringify(value[studyKey]) !== JSON.stringify(base?.[studyKey])).forEach(studyKey => assertShownCaseIsActive(cases, studyKey)));
+  } catch (error) {
+    return { saved: false, conflicts: [], reason: error.message };
+  }
   const { state, projectName } = getProjectSaveState();
   const transaction = captureProjectTransactionSnapshot();
   const conflicts = [];
