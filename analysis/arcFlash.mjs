@@ -1028,7 +1028,7 @@ export async function runArcFlash(options = {}) {
     // energy, as the standard requires (a lower arcing current can clear more
     // slowly and yield higher energy).
     const afParams = { EC: cfg, Voc_kV: V, Ibf_kA: Ibf, G_mm: gap, D_mm: dist };
-    const modelRange = withinModelRange(afParams);
+    const modelRange = withinModelRange({ ...afParams, width_mm: w });
     let energy = 0;        // worst-case incident energy, cal/cm²
     let boundary = 0;      // worst-case arc-flash boundary, mm
     let time = 0;          // clearing time of the governing case, s
@@ -1178,7 +1178,7 @@ export async function runArcFlash(options = {}) {
     }
     if (Ibf > 0 && !modelRange.ok) {
       addNote(`Inputs fall outside the IEEE 1584-2018 model validity range (${modelRange.reasons.join('; ')}); the incident energy is an extrapolation and may be inaccurate.`);
-      addRequired('Bring voltage, bolted fault current, gap, and working distance within the IEEE 1584-2018 range, or use an alternative method.');
+      addRequired('Bring voltage, bolted fault current, gap, enclosure width, and working distance within the IEEE 1584-2018 range, or use an alternative method.');
     }
     if (afError) {
       addNote('Incident energy could not be evaluated with the IEEE 1584-2018 model for this equipment; check the input parameters.');

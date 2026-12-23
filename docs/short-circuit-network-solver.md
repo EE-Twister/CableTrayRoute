@@ -18,7 +18,10 @@ which path the study took depended on the order the components were drawn in.
   uses to draw energization (`analysis/switchState.mjs`).
 - The positive-sequence admittance matrix is built in per unit on a 100 MVA base, with a base voltage
   per node taken from the sources and carried across transformer windings, and inverted. The diagonal
-  entry for a bus is the impedance the study uses there.
+  entry for a bus is the impedance the study uses there. A transformer rated away from the network it is
+  wired to (a 13.2 kV unit on a 13.8 kV bus) is an ideal ratio in series with its own impedance, up to 20%
+  away. Units in parallel may have different ratings: IEC TR 60909-4 Example 4 has them, and its eight buses
+  are within 1.3% here.
 - A source's share of the fault current at a bus is Z(source, bus) divided by that source's own
   impedance. The shares are shown in the calculation provenance (`impedanceProvenance.network`).
 
@@ -30,7 +33,7 @@ the radial result exactly on a tree; the tests check this). Set `solver: 'radial
 walk, or `solver: 'network'` to solve every part as a network.
 
 Where the network cannot be built, the bus is solved radially and a warning says why: a source with no
-voltage or impedance, winding voltages that disagree around a loop, a three-winding transformer, more
+voltage or impedance, a winding rated more than 20% from the network it is wired to, a three-winding transformer, more
 than 700 nodes, or a singular network.
 
 ## What each component adds in series

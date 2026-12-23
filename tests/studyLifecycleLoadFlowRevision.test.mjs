@@ -6,12 +6,12 @@ const source = { projectMeta: { projectId: 'lifecycle-load-flow' }, oneLine: { b
 const identity = { projectId: 'lifecycle-load-flow', projectName: 'Lifecycle load flow' };
 
 test('load-flow calculation revision invalidates old results while fresh results remain eligible', () => {
-  assert.equal(getStudyDefinition('loadFlow').calculationRevision, 'load-flow-calculation-v9');
+  assert.equal(getStudyDefinition('loadFlow').calculationRevision, 'load-flow-calculation-v10');
   const result = { status: 'pass', converged: true, buses: [{ id: 'S', Vm: 1 }, { id: 'L', Vm: 0.99 }] };
   const oldContext = captureStudyRunContext('loadFlow', {
     capturedAt: '2026-09-18T12:00:00.000Z', projectSnapshot: source, projectIdentity: identity, scenario: 'default',
     inputs: { baseMVA: 1, balanced: true }, options: { baseMVA: 1, balanced: true },
-    calculationRevision: 'load-flow-calculation-v8',
+    calculationRevision: 'load-flow-calculation-v9',
   });
   const currentContext = captureStudyRunContext('loadFlow', {
     projectSnapshot: source, projectIdentity: identity, scenario: 'default',
@@ -28,9 +28,9 @@ test('load-flow calculation revision invalidates old results while fresh results
 
 for (const studyKey of ['contingency', 'probabilisticLoadFlow', 'quasiDynamic']) {
   test(`${studyKey} rejects results from the previous shared load-flow calculation`, () => {
-    assert.equal(getStudyDefinition(studyKey).calculationRevision, `${studyKey}-calculation-v9`);
+    assert.equal(getStudyDefinition(studyKey).calculationRevision, `${studyKey}-calculation-v10`);
     const context = { projectSnapshot: source, projectIdentity: identity, scenario: 'default', inputs: {}, options: {} };
-    const previous = captureStudyRunContext(studyKey, { ...context, calculationRevision: `${studyKey}-calculation-v8` });
+    const previous = captureStudyRunContext(studyKey, { ...context, calculationRevision: `${studyKey}-calculation-v9` });
     const current = captureStudyRunContext(studyKey, context);
     const result = { status: 'pass', converged: true };
     const assessment = assessStudyResult(studyKey, result, buildStudyProvenance(studyKey, result, previous), current);
@@ -41,9 +41,9 @@ for (const studyKey of ['contingency', 'probabilisticLoadFlow', 'quasiDynamic'])
 
 test('transformer tap optimization invalidates results from before the shared load-flow solver correction', () => {
   const studyKey = 'transformerTapOptimization';
-  assert.equal(getStudyDefinition(studyKey).calculationRevision, 'transformer-tap-calculation-v8');
+  assert.equal(getStudyDefinition(studyKey).calculationRevision, 'transformer-tap-calculation-v9');
   const context = { projectSnapshot: source, projectIdentity: identity, scenario: 'default', inputs: { oneLine: source.oneLine }, options: { balanced: true } };
-  const oldContext = captureStudyRunContext(studyKey, { ...context, calculationRevision: 'transformer-tap-calculation-v7' });
+  const oldContext = captureStudyRunContext(studyKey, { ...context, calculationRevision: 'transformer-tap-calculation-v8' });
   const currentContext = captureStudyRunContext(studyKey, context);
   const result = { status: 'review', transformers: [{ transformerId: 'T1', eligible: true }] };
   const oldAssessment = assessStudyResult(studyKey, result, buildStudyProvenance(studyKey, result, oldContext), currentContext);

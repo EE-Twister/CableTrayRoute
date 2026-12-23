@@ -224,12 +224,12 @@ export function quickAssumptions(input, { method = 'ANSI' } = {}) {
   if (isKnown(input)) return ['The fault current is used as entered.'];
   return [
     method === 'IEC'
-      ? 'The voltage factor c of IEC 60909 is applied, so the current at the supply reads higher than the one entered.'
+      ? 'The impedance of the supply is worked out from the entered current as in IEC 60909, so a maximum run gives that current back at the supply.'
       : 'The voltage before the fault is taken as 105% of normal, as in the project study. So the current at the supply reads 5% above the one entered.',
     ...(above(input.supplyXr) ? [] : ['The X/R ratio of the supply is taken as 10.']),
     ...(input.hasTransformer && !above(input.xfmrXr) ? ['The X/R ratio of the transformer is taken as 10.'] : []),
     ...(above(input.motorHp) ? ['The motors are taken as one, running, with 90% efficiency, a power factor of 0.85 and a starting current of 6 times normal.'] : ['No running motors are counted.']),
-    ...(input.hasCable ? ['Cable impedance is from NEC Table 9.'] : []),
+    ...(input.hasCable ? [`Cable impedance is from NEC Table 9${method === 'IEC' ? ', with the conductor at 20 °C for the maximum' : ''}.`] : []),
   ];
 }
 

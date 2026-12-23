@@ -159,14 +159,14 @@ const cases = {
     const { byId } = page;
     assert.ok(isShown(byId('quick-network')) && isShown(byId('c-mode')) && !isShown(byId('run-btn')));
     // 20 kV, 500 MVA, X/R 10; 630 kVA, 6%, X/R 6 to 400 V, no cable. c = 1.1, and K_T = 0.95 x 1.1 / (1 + 0.6 x_T).
-    // Supply 0.4² / 500 = 0.00032 ohm. Transformer 0.06 x 0.4² / 0.63 = 0.0152381 ohm, x_T = 0.06 x 6 / √37 = 0.0591842,
-    // K_T = 1.045 / 1.0355105 = 1.0091640, so 0.0153777 ohm: R = 0.0025281, X = 0.0151685. Supply R = 0.0000318, X = 0.0003184.
-    // Z = √(0.0025599² + 0.0154869²) = 0.0156970 ohm. I″k3 = 1.1 x 400 / (√3 x 0.0156970) = 16.18 kA.
+    // Supply 1.1 x 0.4² / 500 = 0.000352 ohm, with the c of IEC 60909-0 clause 6.2. Transformer 0.06 x 0.4² / 0.63 = 0.0152381 ohm, x_T = 0.06 x 6 / √37 = 0.0591842,
+    // K_T = 1.045 / 1.0355105 = 1.0091640, so 0.0153777 ohm: R = 0.0025281, X = 0.0151685. Supply R = 0.0000350, X = 0.0003503.
+    // Z = √(0.0025631² + 0.0155188²) = 0.0157290 ohm. I″k3 = 1.1 x 400 / (√3 x 0.0157290) = 16.15 kA.
     await typeAll(page, { 'qn-has-cable': false, 'qn-supply-kv': '20', 'qn-supply-level': '500', 'qn-supply-xr': '10', 'qn-xfmr-kva': '630', 'qn-xfmr-z': '6', 'qn-xfmr-xr': '6', 'qn-xfmr-secondary-v': '400' });
     assert.match(text(byId('quick-answer')), /16\.2 kA/);
-    assert.match(text(byId('quick-detail')), /Three-phase, I″k3[\d.]+16\.18/);
+    assert.match(text(byId('quick-detail')), /Three-phase, I″k3[\d.]+16\.15/);
     assert.match(text(byId('quick-iec')), /The fault current over time.*Peak, ip.*Busbars have to withstand it/);
-    // Minimum: c = 0.9 instead of 1.1 at the fault. The impedances don't change. 16.18 x 0.9 / 1.1 = 13.24 kA.
+    // Minimum: c = 0.9 at the fault, and the supply without a factor: 0.9 x 400 / (√3 x 0.0156970) = 13.24 kA.
     page.type('c-mode', 'min');
     await page.wait(200);
     assert.match(text(byId('quick-detail')), /Three-phase, I″k3[\d.]+13\.24/);

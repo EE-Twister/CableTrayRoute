@@ -25,11 +25,13 @@ export default {
       assert.match(text(page.document.querySelector('.ductbank-bars .viz-bar__label')), /CBL29 in C15/, 'the tightest is first');
       assert.match(text(page.byId('heat-scale')), /the insulation allows/);
       assert.equal(page.all('#ampacityReport .over-limit-row').length, 1);
-      // Four times the load: the bank itself is too hot, and the page says so in words.
+      // Four times the load: the bank itself is too hot, and the page says so in words. Each cable is rated with all loads
+      // changed together, so some current is left for each.
       page.all('#cableTable [name="est_load"]').forEach(field => { field.value = String(Number(field.value) * 4); });
       await page.thermal();
       assert.equal(page.headline(), 'All 30 cables are over their limit.');
-      assert.match(page.answer(), /The other cables already heat this conduit above 194°F, so no current is left for it/);
+      assert.match(page.answer(), /allowed here \d+ A/);
+      assert.match(page.answer(), /When every cable is over, the bank as a whole is too hot/);
       page.clean();
     },
   },
