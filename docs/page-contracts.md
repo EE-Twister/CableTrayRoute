@@ -2042,7 +2042,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - Workflow step: studies
 
 **Standalone Inputs**
-- Chemistry, rated energy, room volume, separation distances, venting, and propagation assumptions.
+- Chemistry, rated energy, room volume, separation distances, venting, and the spread times of the UL 9540A test report.
 
 **Project Inputs**
 - `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.

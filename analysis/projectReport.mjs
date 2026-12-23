@@ -26,7 +26,7 @@ import { detectClashes, overallSeverity } from './clashDetect.mjs';
 import { buildHeatTraceReport } from './heatTraceReport.mjs';
 import { generateSpoolSheets } from './spoolSheets.mjs';
 import { faultResultRows } from './transformerFaultSides.mjs';
-import { withCurrentVentArea } from './bessHazard.mjs';
+import { withCurrentScreening } from './bessHazard.mjs';
 import {
   assessStudyResult,
   buildStudyContextIndex,
@@ -1437,7 +1437,7 @@ function drcSummaryHTML(drc, { esc, fmt }) {
  * @param {object} approvals
  */
 export function buildBessHazardSection(studies = {}, approvals = {}) {
-  const data = withCurrentVentArea(studies.bessHazard || null);
+  const data = withCurrentScreening(studies.bessHazard || null);
   const approval = approvals.bessHazard || null;
   if (!data || !data.valid) return { key: 'bessHazard', title: 'BESS Hazard / Thermal Runaway Screening', empty: true };
 
@@ -1461,6 +1461,7 @@ export function buildBessHazardSection(studies = {}, approvals = {}) {
       cellToCell_min:        propagation.cellToCell_min,
       cellToModule_min:      propagation.cellToModule_min,
       moduleToRack_min:      propagation.moduleToRack_min,
+      spreadCheck:           propagation.stoppedIn ? `stayed in the first ${propagation.stoppedIn} in the test` : Number.isFinite(propagation.moduleToRack_min) ? 'times from the test report' : 'Incomplete, no UL 9540A test result is entered',
       screeningVentAreaM2:   ventArea.ventAreaM2,
       providedVentAreaM2,
       meetsScreeningVentArea: summary.meetsScreeningVentArea,

@@ -353,8 +353,8 @@ export const PAGE_HELP = Object.freeze({
     means: 'Above 100 percent the equipment is not rated for its place. A check that needs a value is not a pass.'
   },
   'bessHazard.html': {
-    enter: 'Capacity, chemistry and arrangement of the batteries, the room, the vent, and what stands nearby with its distance.',
-    get: 'Distances that need review, an estimate of how a cell failure spreads and a first vent area.',
+    enter: 'Capacity, chemistry and arrangement of the batteries, the maker\'s UL 9540A test result, the room, the vent, and what stands nearby with its distance.',
+    get: 'Distances that need review, how a cell failure spread in the maker\'s test and a first vent area.',
     means: 'These are triggers for review and not code clearances. The UL 9540A test report and the adopted fire code decide.'
   },
   'hazareaclassification.html': {

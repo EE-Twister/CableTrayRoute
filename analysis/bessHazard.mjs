@@ -12,7 +12,7 @@
  * Module overview
  * ───────────────
  * 1. separationDistance()   — advisory distance used to flag layouts for review
- * 2. propagationTiming()    — generic sensitivity estimate, not a UL 9540A result
+ * 2. testedSpread()         — spread times from the project's UL 9540A report; none are built in
  * 3. deflagrationVentArea() — preliminary equation screening from project gas test data
  * 4. hmaSummary()           — review flags; never a code-compliance determination
  * 5. runBessHazardStudy()   — Unified entry point; validates inputs, returns structured result
@@ -28,18 +28,15 @@
 // ---------------------------------------------------------------------------
 
 /**
- * Battery chemistry parameters for thermal-runaway modeling. Gas explosion data is
- * not listed: it depends on the tested cell, so it is a study input.
- *
- * propagBase_min: Base cell-to-adjacent-cell thermal runaway propagation time [min]
- *                 at 25°C ambient, used only for sensitivity screening.
+ * The chemistries a study can name. No spread time and no gas data is listed: both depend on the tested cell and
+ * its arrangement, so they are study inputs.
  */
 export const CHEMISTRY_PARAMS = Object.freeze({
-  LFP:         { name: 'LiFePO₄ (LFP)',   propagBase_min: 20 },
-  NMC:         { name: 'NMC (NiMnCo)',     propagBase_min: 8  },
-  NCA:         { name: 'NCA (NiCoAl)',     propagBase_min: 4  },
-  'lead-acid': { name: 'Lead-Acid (VRLA)', propagBase_min: 30 },
-  NiCd:        { name: 'NiCd',             propagBase_min: 15 },
+  LFP:         { name: 'LiFePO₄ (LFP)' },
+  NMC:         { name: 'NMC (NiMnCo)' },
+  NCA:         { name: 'NCA (NiCoAl)' },
+  'lead-acid': { name: 'Lead-Acid (VRLA)' },
+  NiCd:        { name: 'NiCd' },
 });
 
 // ---------------------------------------------------------------------------
@@ -140,73 +137,56 @@ export function checkSeparations(ratedKwh, exposures = []) {
 }
 
 // ---------------------------------------------------------------------------
-// 2. Generic thermal-runaway propagation sensitivity estimate
+// 2. How a cell failure spreads, from the maker's test
 // ---------------------------------------------------------------------------
 
-/**
- * Ambient temperature correction factor for propagation timing.
- *
- * Based on Arrhenius kinetics: reaction rate approximately doubles every 10°C.
- * Higher ambient → faster propagation (lower factor = less time).
- *
- * @param {number} ambientC — ambient temperature [°C]
- * @returns {number} multiplicative factor (< 1 for T > 25°C, > 1 for T < 25°C)
- */
-export function propagationAmbientFactor(ambientC) {
-  return Math.pow(2, -(ambientC - 25) / 10);
-}
+/** Marks spread times that come from a test report; older saved results hold built-in times. */
+export const SPREAD_BASIS = 'entered-test-result';
+
+/** A whole rack that burns sooner than this after the first module is an alert. */
+export const SPREAD_SCREEN_MIN = 30;
+
+/** Where the failure stopped in the test, if it stopped. */
+export const SPREAD_STOPS = Object.freeze([
+  { value: 'cell',   label: 'It stayed in the first cell' },
+  { value: 'module', label: 'It stayed in the first module' },
+]);
+
+const SPREAD_HOLDS_FOR = 'It holds only for the cell, module and rack arrangement, the state of charge and the start of the failure that were tested.';
 
 /**
- * Estimate thermal runaway propagation timing through a BESS rack using a
- * simplified lumped thermal-mass model. UL 9540A is a test method; these
- * calculated values are not UL 9540A test results.
- *
- * Returns timing milestones:
- *   cellToCell_min  : time for runaway to reach an adjacent cell
- *   cellToModule_min: time for a cell runaway to cascade to full module
- *   moduleToRack_min: time from first module ignition to full rack involvement
+ * Spread times as the UL 9540A report of the maker gives them. There are no built-in times, because published tests
+ * differ by far more than any default could cover: in Sandia's tests of battery packs seven touching NMC pouch cells
+ * were all lost in 64 to 198 s, and ten LFP 26650 cells did not spread the failure at all
+ * (https://www.osti.gov/servlets/purl/1605985).
  *
  * @param {{
- *   chemistry: string,
- *   cellsPerModule: number,
- *   modulesPerRack: number,
- *   ambientC: number,
- * }} rack
- * @returns {{ cellToCell_min, cellToModule_min, moduleToRack_min, warnings: string[] }}
+ *   spreadStop?: string,            — '' or one of SPREAD_STOPS
+ *   cellSpreadMin?: number|null,    — first cell to the next cell [min]
+ *   moduleSpreadMin?: number|null,  — first cell to the whole module [min]
+ *   rackSpreadMin?: number|null,    — first module to the whole rack [min]
+ *   ambientC?: number,
+ * }} test
  */
-export function propagationTiming({ chemistry, cellsPerModule, modulesPerRack, ambientC = 25 }) {
-  const params = CHEMISTRY_PARAMS[chemistry];
-  if (!params) throw new RangeError(`Unknown chemistry: ${chemistry}`);
-
-  const warnings = [
-    'Generic propagation assumptions cannot replace UL 9540A test data for the listed cell, module, unit, and installation configuration.',
-  ];
-  const tempFactor = propagationAmbientFactor(ambientC);
-
-  const cellToCell_min = +(params.propagBase_min * tempFactor).toFixed(1);
-
-  // Module propagation: governed by number of inter-cell thermal barriers.
-  // Time scales logarithmically with cell count (more cells → first barriers
-  // reached sooner, but full module takes longer). Conservative estimate uses
-  // linear scaling with a 0.7 barrier effectiveness discount.
-  const cellToModule_min = +(cellToCell_min * cellsPerModule * 0.7).toFixed(1);
-
-  // Rack propagation: similar inter-module barrier effect, reduced effectiveness
-  // for rack-level propagation (0.5 factor — rack enclosure concentrates heat).
-  const moduleToRack_min = +(cellToModule_min * modulesPerRack * 0.5).toFixed(1);
-
+export function testedSpread({ spreadStop = '', cellSpreadMin = null, moduleSpreadMin = null, rackSpreadMin = null, ambientC = 25 } = {}) {
+  const stop = SPREAD_STOPS.find(item => item.value === spreadStop)?.value || null;
+  const warnings = [];
+  if (stop) {
+    warnings.push(`The test report is entered as: the failure stayed in the first ${stop}. ${SPREAD_HOLDS_FOR}`);
+  } else if (rackSpreadMin === null) {
+    warnings.push('Spread not checked: enter how the failure spread from the UL 9540A report of the maker. There is no built-in time, because cells in tests have taken from seconds to never.');
+  } else {
+    warnings.push(`The spread times are entered from a test report. ${SPREAD_HOLDS_FOR}`);
+  }
   if (ambientC > 40) {
     warnings.push(`Ambient temperature ${ambientC}°C is above 40°C — verify the listed equipment temperature limits and project cooling design.`);
   }
-  if (cellToCell_min < 5) {
-    warnings.push(`The generic model estimates rapid cell-to-cell propagation (${cellToCell_min} min) for ${chemistry}; review tested barriers and suppression performance.`);
-  }
-
   return {
-    cellToCell_min,
-    cellToModule_min,
-    moduleToRack_min,
-    basis: 'generic-screening-estimate',
+    cellToCell_min: cellSpreadMin,
+    cellToModule_min: moduleSpreadMin,
+    moduleToRack_min: rackSpreadMin,
+    stoppedIn: stop,
+    basis: SPREAD_BASIS,
     requiresUl9540aData: true,
     warnings,
   };
@@ -299,24 +279,29 @@ export function deflagrationVentArea({ volumeM3, pstatKpa = 5, predKpa, kgBarMs 
 }
 
 /**
- * Bring a saved study up to date for display. Studies saved before P_red was an input
- * hold a vent area several times too small, so that area and its comparison are redone.
+ * Bring a saved study up to date for display. Studies saved before P_red was an input hold a vent area several times
+ * too small, and studies saved before the test times were inputs hold built-in ones. Both are taken out, and what was
+ * compared with them is redone.
  *
  * @param {object|null} saved — stored runBessHazardStudy() result
  * @returns {object|null}
  */
-export function withCurrentVentArea(saved) {
-  if (!saved?.valid || !saved.ventArea || saved.ventArea.basis === VENT_AREA_BASIS) return saved;
-  const ventArea = deflagrationVentArea(saved);
+export function withCurrentScreening(saved) {
+  if (!saved?.valid || !saved.ventArea) return saved;
+  const ventIsCurrent = saved.ventArea.basis === VENT_AREA_BASIS;
+  const spreadIsCurrent = saved.propagation?.basis === SPREAD_BASIS;
+  if (ventIsCurrent && spreadIsCurrent) return saved;
+  const ventArea = ventIsCurrent ? saved.ventArea : deflagrationVentArea(saved);
+  const propagation = spreadIsCurrent ? saved.propagation : testedSpread({ ambientC: saved.ambientC });
   const summary = hmaSummary({
     separationChecks: saved.separationChecks || [],
-    propagation: { warnings: [], ...saved.propagation },
+    propagation,
     ventArea,
     providedVentAreaM2: saved.providedVentAreaM2,
     ratedKwh: saved.ratedKwh,
     chemistry: saved.chemistry,
   });
-  return { ...saved, ventArea, summary };
+  return { ...saved, ventArea, propagation, summary };
 }
 
 // ---------------------------------------------------------------------------
@@ -331,7 +316,7 @@ export function withCurrentVentArea(saved) {
  *
  * @param {{
  *   separationChecks:  ReturnType<checkSeparations>,
- *   propagation:       ReturnType<propagationTiming>,
+ *   propagation:       ReturnType<testedSpread>,
  *   ventArea:          ReturnType<deflagrationVentArea>,
  *   providedVentAreaM2: number,
  *   ratedKwh:          number,
@@ -350,7 +335,8 @@ export function hmaSummary({ separationChecks, propagation, ventArea, providedVe
   const issues = [];
   let meetsScreeningSeparation = true;
   let meetsScreeningVentArea = null;
-  const meetsScreeningPropagationThreshold = propagation.moduleToRack_min >= 30;
+  // Null when the test report gives no time to compare: not entered, or the failure didn't get that far.
+  const meetsScreeningPropagationThreshold = Number.isFinite(propagation.moduleToRack_min) ? propagation.moduleToRack_min >= SPREAD_SCREEN_MIN : null;
 
   issues.push(
     'Engineering review required: this screening does not establish NFPA 855 compliance, an approved HMA, or UL 9540A performance.'
@@ -379,10 +365,10 @@ export function hmaSummary({ separationChecks, propagation, ventArea, providedVe
     }
   }
 
-  if (!meetsScreeningPropagationThreshold) {
+  if (meetsScreeningPropagationThreshold === false) {
     issues.push(
       `Module-to-rack propagation time (${propagation.moduleToRack_min} min) is less than ` +
-      `the 30 min screening threshold; review UL 9540A results, suppression, and inter-module barriers.`
+      `the ${SPREAD_SCREEN_MIN} min screening threshold; review UL 9540A results, suppression, and inter-module barriers.`
     );
   }
 
@@ -417,8 +403,10 @@ export function hmaSummary({ separationChecks, propagation, ventArea, providedVe
  * @param {{
  *   ratedKwh:           number,   — total ESS rated energy (kWh)
  *   chemistry:          string,   — battery chemistry key
- *   cellsPerModule:     number,
- *   modulesPerRack:     number,
+ *   cellsPerModule:     number|null, — for the record; the entered times belong to the tested arrangement
+ *   modulesPerRack:     number|null,
+ *   spreadStop:         string,   — where the failure stopped in the test, '' if it didn't or isn't known
+ *   cellSpreadMin, moduleSpreadMin, rackSpreadMin: number|null, — times from the UL 9540A report (min)
  *   ambientC:           number,   — ambient temperature (°C)
  *   volumeM3:           number,   — room volume (m³)
  *   pstatKpa:           number,   — vent opening pressure (kPa)
@@ -437,8 +425,12 @@ export function runBessHazardStudy(inputs) {
   const {
     ratedKwh,
     chemistry,
-    cellsPerModule,
-    modulesPerRack,
+    cellsPerModule = null,
+    modulesPerRack = null,
+    spreadStop = '',
+    cellSpreadMin = null,
+    moduleSpreadMin = null,
+    rackSpreadMin = null,
     ambientC = 25,
     volumeM3,
     pstatKpa = 5,
@@ -450,10 +442,21 @@ export function runBessHazardStudy(inputs) {
 
   // Validate
   if (!ratedKwh || ratedKwh <= 0)     errors.push('Rated energy capacity must be > 0 kWh.');
-  if (!chemistry)                     errors.push('Choose the battery chemistry. The types burn at very different speeds.');
+  if (!chemistry)                     errors.push('Choose the battery chemistry, as the test report names it.');
   else if (!CHEMISTRY_PARAMS[chemistry]) errors.push(`Unknown chemistry "${chemistry}". Valid: ${Object.keys(CHEMISTRY_PARAMS).join(', ')}.`);
-  if (!cellsPerModule || cellsPerModule < 1) errors.push('Cells per module must be ≥ 1.');
-  if (!modulesPerRack || modulesPerRack < 1) errors.push('Modules per rack must be ≥ 1.');
+  if (cellsPerModule !== null && !(cellsPerModule >= 1)) errors.push('Cells per module must be ≥ 1, or blank.');
+  if (modulesPerRack !== null && !(modulesPerRack >= 1)) errors.push('Modules per rack must be ≥ 1, or blank.');
+  [['next cell', cellSpreadMin], ['whole module', moduleSpreadMin], ['whole rack', rackSpreadMin]].forEach(([name, minutes]) => {
+    if (minutes !== null && !(minutes > 0)) errors.push(`The tested time to the ${name} must be > 0 min, or blank.`);
+  });
+  if (spreadStop === 'cell' && (cellSpreadMin !== null || moduleSpreadMin !== null || rackSpreadMin !== null)) {
+    errors.push('Where the failure stopped: it can\'t stay in the first cell and also have a time to spread. Clear one of them.');
+  } else if (spreadStop === 'module' && rackSpreadMin !== null) {
+    errors.push('Where the failure stopped: it can\'t stay in the first module and also have a time to the whole rack. Clear one of them.');
+  }
+  if (cellSpreadMin > 0 && moduleSpreadMin > 0 && cellSpreadMin > moduleSpreadMin) {
+    errors.push('The tested time to the whole module can\'t be shorter than the time to the next cell.');
+  }
   if (!(ambientC >= -20 && ambientC <= 60)) errors.push('Ambient temperature must be between −20°C and 60°C.');
   if (!volumeM3 || volumeM3 <= 0)     errors.push('Room volume must be > 0 m³.');
   if (!(pstatKpa > 0))                errors.push('Vent opening pressure (P_stat) must be > 0 kPa.');
@@ -465,7 +468,7 @@ export function runBessHazardStudy(inputs) {
   if (errors.length) return { valid: false, errors };
 
   const separationChecks  = checkSeparations(ratedKwh, exposures);
-  const propagation       = propagationTiming({ chemistry, cellsPerModule, modulesPerRack, ambientC });
+  const propagation       = testedSpread({ spreadStop, cellSpreadMin, moduleSpreadMin, rackSpreadMin, ambientC });
   const ventArea          = deflagrationVentArea({ volumeM3, pstatKpa, predKpa, kgBarMs });
   const summary           = hmaSummary({ separationChecks, propagation, ventArea, providedVentAreaM2, ratedKwh, chemistry });
 

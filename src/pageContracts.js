@@ -1065,7 +1065,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   }),
   'bessHazard.html': contract({
     workflowStep: 'studies',
-    standaloneInputs: ['Chemistry, rated energy, room volume, separation distances, venting, and propagation assumptions.'],
+    standaloneInputs: ['Chemistry, rated energy, room volume, separation distances, venting, and the spread times of the UL 9540A test report.'],
     projectInputs: [siteData, equipment, projectMeta, projectInput('studyResults.batterySizing', 'study-result', false, 'Battery sizing result used to seed energy and chemistry.'), designBasis, approvals],
     outputs: [
       output('studyResults.bessHazard', 'study-result', 'Saved BESS hazard, separation, propagation, and deflagration venting result.', ['projectreport.html']),

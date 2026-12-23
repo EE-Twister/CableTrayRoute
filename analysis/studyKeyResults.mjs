@@ -7,6 +7,7 @@
  * A value a result does not hold is left out, never guessed. A pass or fail is
  * repeated only when the study itself worked it out.
  */
+import { testedRackMinutes } from './answers/bessHazardAnswer.mjs';
 import { sdcName } from './seismicBracing.mjs';
 
 /** @typedef {{label: string, value: number|string, unit?: string, warn?: boolean}} KeyResult */
@@ -52,7 +53,7 @@ const percentOf = ratio => (isNumber(ratio) ? /** @type {number} */ (ratio) * 10
 const READERS = {
   generatorSizing: r => [number('Generator size', r.exceedsCatalog ? null : r.selectedSizeKw, 'kW'), number('Required', r.requiredKw, 'kW'), number('Voltage dip', r.voltageDip?.dipPct, '%'), number('Fuel runtime', r.fuelRuntime?.runtimeHours, 'h')],
   batterySizing: r => [number('Battery bank', r.exceedsStandard ? null : r.selectedBankKwh, 'kWh'), number('Required energy', r.kwhFinal, 'kWh'), number('UPS size', r.standardKva, 'kVA'), number('Runtime', r.runtimeHours, 'h')],
-  bessHazard: r => [number('Rated energy', r.ratedKwh, 'kWh'), number('Vent area needed', r.ventArea?.ventAreaM2, 'm²'), number('Cell to module spread', r.propagation?.cellToModule_min, 'min')],
+  bessHazard: r => [number('Rated energy', r.ratedKwh, 'kWh'), number('Vent area needed', r.ventArea?.ventAreaM2, 'm²'), number('Tested spread through a rack', testedRackMinutes(r.propagation), 'min')],
   busDuctSizing: r => [number('Bus duct rating', r.selectedBusway?.rating, 'A'), number('Ampacity after derating', r.ampacity?.deratedAmpacity, 'A'), number('Utilization', r.ampacity?.utilizationPct, '%'), number('Voltage drop', r.voltageDrop?.vdPercent, '%'), verdict('Support span', r.faultStress?.spanPass)],
   capacitorBank: r => [number('Capacitor bank', r.bankSelection?.exceedsCatalog ? null : r.bankSize, 'kVAR'), number('Required', r.kvarRequired, 'kVAR'), number('Power factor after', r.achievedPf), number('Resonance at harmonic', r.resonance?.harmonicOrder)],
   cathodicProtection: r => [number('Protection current', r.requiredCurrentA, 'A'), number('Predicted life', r.predictedLifeYears, 'years'), number('Least anode mass', r.minimumAnodeMassKg, 'kg')],
