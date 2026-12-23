@@ -131,6 +131,7 @@ Coverage: 80 contracts for 80 navigation routes.
 **Project Inputs**
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `oneLineDiagram` (model, required): One-line components, connections, sheets, layers, and linked schedule references.
+- `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
 - `settings.equipmentFilterPresets` (setting, optional): Saved equipment list filter presets.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 

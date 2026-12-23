@@ -31,8 +31,8 @@ export const PAGE_HELP = Object.freeze({
   },
   'equipmentlist.html': {
     enter: 'One row for each item: tag, description, voltage and location at least. You can also import a list from Excel or CSV.',
-    get: 'The equipment register that the Load List, One-Line, arrangements and reports read.',
-    means: 'The tag ties the pages together, so keep it the same everywhere. Ready means that the core fields are filled in, not that ratings have been checked.',
+    get: 'The equipment register that the Load List, One-Line, arrangements and reports read, with a bar for each kind of value that is still missing.',
+    means: 'The tag ties the pages together, so keep it the same everywhere. Tag and voltage come first. A full bar means that the value is entered, not that a rating has been checked.',
     open: false
   },
   'equipmentarrangements.html': {

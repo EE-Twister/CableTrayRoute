@@ -221,4 +221,31 @@ await runPageCases(import.meta.url, {
     assert.equal(JSON.stringify(store.getCables()), before, 'the checks store nothing');
     assert.deepEqual(page.problems, []);
   },
+
+  async 'equipment list'() {
+    const page = await openOnSample({ html: 'equipmentlist.html', scripts: ['src/equipmentlist.js'], change: store => {
+      const rows = store.getEquipment();
+      rows.find(row => row.tag === 'PMP-101').voltage = '';
+      rows.push({ id: 'eq-copy', tag: 'MCC-101', description: 'Second row with the same tag', voltage: 'four eighty' });
+      store.setEquipment(rows);
+    } });
+    const { byId, document, store } = page;
+    await page.wait(60);
+    const before = JSON.stringify(store.getEquipment());
+    assert.match(text(byId('equipment-answer')), /Of 14 items, 2 with a tag that is used twice, 1 without a voltage and 1 with a voltage that can’t be read/);
+    assert.match(text(byId('equipment-validation-summary')), /4 values to fix\. Row .*MCC-101: This tag is used twice/);
+    const rows = document.querySelectorAll('#equipment-table tbody tr');
+    const copy = rows[rows.length - 1];
+    assert.match(text(copy), /This tag is used twice\..*Write it like 480/);
+    const pump = rows.find(row => row.querySelector('[name="tag"]').value === 'PMP-101');
+    assert.match(text(pump), /[\d.]+ kW in the Load List/);
+    assert.equal(pump.querySelector('[name="kw"]').value, '', 'the load is shown, not copied');
+    const voltage = byId('equipment-completeness').querySelectorAll('.gap-bar').find(item => /^Voltage/.test(text(item)));
+    assert.match(text(voltage), /13 of 14/);
+    voltage.querySelector('button').click();
+    const shown = document.querySelectorAll('#equipment-table tbody tr').filter(row => row.style.display !== 'none' && !row.hidden);
+    assert.deepEqual(shown.map(row => row.querySelector('[name="tag"]').value), ['PMP-101']);
+    assert.equal(JSON.stringify(store.getEquipment()), before);
+    assert.deepEqual(page.problems, []);
+  },
 });

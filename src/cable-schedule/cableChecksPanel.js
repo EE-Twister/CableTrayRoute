@@ -56,10 +56,14 @@ function drawChips(body, checked) {
       cell.append(chip);
     }
     const text = [cable.size, cable.lengthFt ? withUnit(cable.lengthFt, 'ft') : '', chipText(cable)].filter(Boolean).join(' · ');
-    if (chip.textContent !== text) chip.textContent = text;
+    // Compared as written, because in metric the shown text differs.
+    const title = cableInWords(cable);
+    if (chip.dataset.says === `${text} ${title}`) return;
+    chip.dataset.says = `${text} ${title}`;
+    chip.textContent = text;
     chip.className = `cable-chip cable-chip--${cable.status}`;
     chip.dataset.unitsText = 'ft';
-    chip.title = cableInWords(cable);
+    chip.title = title;
   });
 }
 

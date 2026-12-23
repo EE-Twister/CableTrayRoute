@@ -274,7 +274,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Planning
-- Source files: `analysis/equipmentWorkflow.mjs`, `analysis/motorDesignCurrentReference.mjs`, `analysis/motorReferenceProfiles.mjs`, `src/components/projectDeletionReview.js`, `src/crossProbe.js`, `src/equipment-list/motorDesignCurrentPicker.js`, `src/equipment-list/motorReferencePicker.js`, `src/equipmentlist.js`, `src/htmlSafety.mjs`, `src/pages/equipmentlist.js`, `src/projectManagerEntry.js`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `tableUtils.mjs`, `units.js`, `utils/csv.mjs`
+- Source files: `analysis/answerModel.mjs`, `analysis/equipmentCompleteness.mjs`, `analysis/equipmentWorkflow.mjs`, `analysis/loadPower.mjs`, `analysis/motorDesignCurrentReference.mjs`, `analysis/motorReferenceProfiles.mjs`, `analysis/systemVoltage.mjs`, `src/components/answerStrip.mjs`, `src/components/projectDeletionReview.js`, `src/components/resultViz.mjs`, `src/crossProbe.js`, `src/equipment-list/insights.js`, `src/equipment-list/motorDesignCurrentPicker.js`, `src/equipment-list/motorReferencePicker.js`, `src/equipmentlist.js`, `src/htmlSafety.mjs`, `src/pages/equipmentlist.js`, `src/projectManagerEntry.js`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `tableUtils.mjs`, `units.js`, `utils/cablePhases.js`, `utils/csv.mjs`
 
 **Undocumented Reads**
 - None
@@ -296,24 +296,27 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `equipment`
-  - src/pages/equipmentlist.js:100 TableUtils.createTable(equipment)
-  - src/pages/equipmentlist.js:85 getEquipment()
+  - src/pages/equipmentlist.js:101 TableUtils.createTable(equipment)
+  - src/pages/equipmentlist.js:86 getEquipment()
+- `loadList`
+  - src/equipment-list/insights.js:49 getLoads()
+  - src/equipment-list/insights.js:75 getLoads()
 - `oneLineDiagram`
   - src/crossProbe.js:139 getOneLine()
   - src/crossProbe.js:152 getOneLine()
   - src/crossProbe.js:201 getOneLine()
 - `settings.equipmentColumns`
-  - src/pages/equipmentlist.js:100 TableUtils.createTable(settings.equipmentColumns)
+  - src/pages/equipmentlist.js:101 TableUtils.createTable(settings.equipmentColumns)
 - `settings.equipmentFilterPresets`
-  - src/pages/equipmentlist.js:182 getEquipmentFilterPresets()
+  - src/pages/equipmentlist.js:183 getEquipmentFilterPresets()
 
 **Detected Writes**
 - `equipment`
-  - src/pages/equipmentlist.js:100 TableUtils.createTable(equipment)
+  - src/pages/equipmentlist.js:101 TableUtils.createTable(equipment)
 - `settings.equipmentColumns`
-  - src/pages/equipmentlist.js:100 TableUtils.createTable(settings.equipmentColumns)
+  - src/pages/equipmentlist.js:101 TableUtils.createTable(settings.equipmentColumns)
 - `settings.equipmentFilterPresets`
-  - src/pages/equipmentlist.js:731 setEquipmentFilterPresets()
+  - src/pages/equipmentlist.js:724 setEquipmentFilterPresets()
 
 ### MCC Lineups (`mcclineup.html`)
 

@@ -175,7 +175,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'equipmentlist.html': contract({
     workflowStep: 'equipmentList',
     standaloneInputs: ['Manual equipment rows, starter records, imports, and bulk edit selections.'],
-    projectInputs: [equipment, oneLine, equipmentFilterPresets, designBasis],
+    projectInputs: [equipment, oneLine, loads, equipmentFilterPresets, designBasis],
     outputs: [
       output('equipment', 'schedule', 'Major equipment register with tags, ratings, arrangements, dimensions, and locations.', ['equipmentarrangements.html', 'mcclineup.html', 'loadlist.html', 'oneline.html', 'equipmentevaluation.html']),
       output('settings.equipmentColumns', 'setting', 'Equipment table display configuration.', ['equipmentlist.html']),

@@ -13,6 +13,7 @@ import {
   summarizeEquipment
 } from '../../analysis/equipmentWorkflow.mjs';
 import { openOneLineProbe } from '../crossProbe.js';
+import { cellNote, issuesInWords, mountEquipmentInsights } from '../equipment-list/insights.js';
 import { openMotorReferencePicker } from '../equipment-list/motorReferencePicker.js';
 import { openMotorDesignCurrentPicker } from '../equipment-list/motorDesignCurrentPicker.js';
 import { escapeHtml } from '../htmlSafety.mjs';
@@ -54,18 +55,18 @@ if (typeof window !== 'undefined') {
         { key: 'category', label: 'Category', type: 'text' },
         { key: 'subCategory', label: 'Sub-Category', type: 'text' },
         { key: 'arrangement', label: 'Arrangement', type: 'text' },
-        { key: 'width', label: 'Width (ft)', type: 'number', step: 'any', maxlength: 15, validate: 'numeric' },
-        { key: 'depth', label: 'Depth (ft)', type: 'number', step: 'any', maxlength: 15, validate: 'numeric' },
-        { key: 'height', label: 'Height (ft)', type: 'number', step: 'any', maxlength: 15, validate: 'numeric' },
-        { key: 'baseElevation', label: 'Base Elev. (ft)', type: 'number', step: 'any', maxlength: 15, validate: 'numeric' },
+        { key: 'width', label: 'Width (ft)', baseUnit: 'ft', type: 'number', step: 'any', maxlength: 15, validate: 'numeric' },
+        { key: 'depth', label: 'Depth (ft)', baseUnit: 'ft', type: 'number', step: 'any', maxlength: 15, validate: 'numeric' },
+        { key: 'height', label: 'Height (ft)', baseUnit: 'ft', type: 'number', step: 'any', maxlength: 15, validate: 'numeric' },
+        { key: 'baseElevation', label: 'Base Elev. (ft)', baseUnit: 'ft', type: 'number', step: 'any', maxlength: 15, validate: 'numeric' },
         { key: 'lineup', label: 'Lineup', type: 'text' },
         { key: 'manufacturer', label: 'Manufacturer', type: 'text', className: 'manufacturer-input', filter: 'dropdown' },
         { key: 'model', label: 'Model', type: 'text', className: 'model-input' },
         { key: 'phases', label: 'Phases', type: 'text' },
         { key: 'notes', label: 'Notes', type: 'text' },
-        { key: 'x', label: 'X', type: 'number', step: 'any', maxlength: 15, validate: 'numeric' },
-        { key: 'y', label: 'Y', type: 'number', step: 'any', maxlength: 15, validate: 'numeric' },
-        { key: 'z', label: 'Z', type: 'number', step: 'any', maxlength: 15, validate: 'numeric' }
+        { key: 'x', label: 'Plan X (ft)', baseUnit: 'ft', tooltip: 'East of the origin of the site plan. A room layout does not change it.', type: 'number', step: 'any', maxlength: 15, validate: 'numeric' },
+        { key: 'y', label: 'Plan Y (ft)', baseUnit: 'ft', tooltip: 'North of the origin of the site plan. A room layout does not change it.', type: 'number', step: 'any', maxlength: 15, validate: 'numeric' },
+        { key: 'z', label: 'Plan Z (ft)', baseUnit: 'ft', tooltip: 'Height above the origin of the site plan.', type: 'number', step: 'any', maxlength: 15, validate: 'numeric' }
       ];
 
       const hiddenColumns = new Set([
@@ -197,7 +198,6 @@ if (typeof window !== 'undefined') {
         { label: 'Missing Tags', value: summary.missingTags, warn: summary.missingTags > 0 },
         { label: 'Duplicate Tags', value: summary.duplicateTags, warn: summary.duplicateTags > 0 },
         { label: 'Missing Voltage', value: summary.missingVoltage, warn: summary.missingVoltage > 0 },
-        { label: 'Missing Manufacturer', value: summary.missingManufacturer, warn: summary.missingManufacturer > 0 }
       ];
       const cards = [
         { label: 'Equipment', value: summary.total },
@@ -206,8 +206,8 @@ if (typeof window !== 'undefined') {
       ];
       if (!issueCards.some(card => card.value > 0)) {
         cards.push({
-          label: 'Data Quality',
-          value: summary.total ? 'Ready' : 'Not started',
+          label: 'Tags And Voltages',
+          value: summary.total ? 'Complete' : 'Not started',
           ready: summary.total > 0
         });
       }
@@ -288,6 +288,8 @@ if (typeof window !== 'undefined') {
       });
     };
 
+    const insights = mountEquipmentInsights({ table, setFilter: filter => { table.setCustomFilter('equipment-gap', filter); applyEquipmentFilters(); } });
+
     const validateEquipmentRows = () => {
       const rows = Array.from(table.tbody.rows);
       const tags = new Map();
@@ -298,53 +300,44 @@ if (typeof window !== 'undefined') {
         tags.set(value, (tags.get(value) || 0) + 1);
       });
 
-      let issueCount = 0;
-      rows.forEach(row => {
+      const issues = [];
+      let withoutMaker = 0;
+      rows.forEach((row, rowIndex) => {
         const tagInput = getCellInput(row, 'tag');
         const voltageInput = getCellInput(row, 'voltage');
         const manufacturerInput = getCellInput(row, 'manufacturer');
-        [tagInput, voltageInput, manufacturerInput].forEach(input => {
+        [tagInput, voltageInput].forEach(input => {
           if (!input) return;
           input.classList.remove('equipment-input-error');
-          input.removeAttribute('data-validation-message');
+          input.removeAttribute('aria-invalid');
         });
+        const tagText = String(tagInput?.value || '').trim();
+        const fault = (input, field, code, message) => {
+          issues.push({ row: rowIndex + 1, tag: tagText, field, code, message });
+          input.classList.add('equipment-input-error');
+          input.setAttribute('aria-invalid', 'true');
+          return message;
+        };
 
         if (tagInput) {
-          const tag = String(tagInput.value || '').trim();
-          const tagKey = tag.toLowerCase();
-          if (!tag) {
-            issueCount += 1;
-            tagInput.classList.add('equipment-input-error');
-            tagInput.setAttribute('data-validation-message', 'Tag is required.');
-          } else if ((tags.get(tagKey) || 0) > 1) {
-            issueCount += 1;
-            tagInput.classList.add('equipment-input-error');
-            tagInput.setAttribute('data-validation-message', 'Tag must be unique.');
-          }
+          cellNote(tagInput, 'fault', !tagText ? fault(tagInput, 'tag', 'missing-tag', 'Enter a tag.')
+            : (tags.get(tagText.toLowerCase()) || 0) > 1 ? fault(tagInput, 'tag', 'duplicate-tag', 'This tag is used twice.') : '');
         }
 
         if (voltageInput) {
           const voltage = String(voltageInput.value || '').trim();
           const looksValid = !voltage || /^\d+(?:\.\d+)?(?:\s*[kKmM]?[vV])?(?:\s*\/\s*\d+(?:\.\d+)?(?:\s*[kKmM]?[vV])?)?$/.test(voltage);
-          if (!looksValid) {
-            issueCount += 1;
-            voltageInput.classList.add('equipment-input-error');
-            voltageInput.setAttribute('data-validation-message', 'Use a voltage format like 480, 13.8kV, or 480/277.');
-          }
+          cellNote(voltageInput, 'fault', !looksValid ? fault(voltageInput, 'voltage', 'invalid-voltage', 'Write it like 480, 13.8kV or 480/277.') : '');
+          if (!voltage) issues.push({ row: rowIndex + 1, tag: tagText, field: 'voltage', code: 'missing-voltage', message: 'Enter a voltage.' });
         }
 
-        if (manufacturerInput && !String(manufacturerInput.value || '').trim()) {
-          issueCount += 1;
-          manufacturerInput.classList.add('equipment-input-error');
-          manufacturerInput.setAttribute('data-validation-message', 'Manufacturer is recommended for procurement/export.');
-        }
+        if (manufacturerInput && !String(manufacturerInput.value || '').trim()) withoutMaker += 1;
       });
 
       if (validationSummary) {
-        validationSummary.textContent = issueCount
-          ? `${issueCount} validation issue${issueCount === 1 ? '' : 's'} detected. Fix highlighted cells.`
-          : rows.length ? 'No validation issues detected.' : 'Nothing to check. The list has no equipment.';
+        validationSummary.textContent = rows.length ? issuesInWords(issues, withoutMaker) : 'Nothing to check. The list has no equipment.';
       }
+      insights.refresh(issues);
       renderEquipmentSummary();
     };
 
@@ -869,7 +862,7 @@ if (typeof window !== 'undefined') {
       'Model': 'model',
       'Phases': 'phases',
       'Notes': 'notes',
-      'X': 'x',
+      'X': 'x', 'Plan X (ft)': 'x', 'Plan Y (ft)': 'y', 'Plan Z (ft)': 'z',
       'Y': 'y',
       'Z': 'z'
     };

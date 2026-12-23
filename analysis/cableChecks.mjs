@@ -94,9 +94,8 @@ export function chipText(cable) {
 
 /** In a sentence, for the title of the chip and a screen reader. @param {CheckedCable} cable */
 export function cableInWords(cable) {
-  const facts = [cable.size, cable.lengthFt ? `${withUnit(cable.lengthFt, 'ft')}${cable.assumedLength ? ', assumed' : ''}` : ''].filter(Boolean).join(', ');
   const checks = cable.checks.map(check => `${check.name} ${withUnit(check.value, check.unit, check.unit === '%' ? 2 : 1)} of ${withUnit(check.limit, check.unit, check.unit === '%' ? undefined : 0)}`);
-  return `${cable.tag}${facts ? `, ${facts}` : ''}. ${[...checks, ...(cable.missing.length ? [`Not entered: ${cable.missing.join(', ')}`] : [])].join('. ')}.`;
+  return `${cable.tag}. ${[...checks, ...(cable.missing.length ? [`Not entered: ${cable.missing.join(', ')}`] : [])].join('. ')}.`;
 }
 
 /** The answer above the schedule. @param {CheckedCable[]} checked @returns {import('./answerModel.mjs').AnswerInput | null} */
