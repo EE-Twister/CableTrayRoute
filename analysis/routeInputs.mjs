@@ -10,7 +10,7 @@
  */
 
 import { normalizeDesignBasis } from './designBasis.mjs';
-import { trayInsideWidthIn, trayPlanningAllowance, trayUsableDepthIn } from './trayFill.mjs';
+import { trayInsideWidthIn, trayPlanningAllowance, trayUsableDepthIn } from './trayAllowance.mjs';
 
 /** Raised when the same project would give another fingerprint. */
 export const ROUTE_INPUTS_VERSION = 1;

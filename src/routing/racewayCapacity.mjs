@@ -1,7 +1,7 @@
 // @ts-check
 // Planning capacity of a raceway in the router's tray data.
 import { conduitFillLimit } from '../../analysis/conduitFill.mjs';
-import { trayPlanningAllowance } from '../../analysis/trayFill.mjs';
+import { trayPlanningAllowance } from '../../analysis/trayAllowance.mjs';
 
 /**
  * Cables laid side by side for one schedule row.

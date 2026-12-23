@@ -7,7 +7,8 @@
  *   // [{ key: 'allowance', name: 'NEC 392.22 allowance used', meaning: '...', value: 17.5, unit: '%', limit: 100 }, ...]
  */
 import { cableOutsideDiameterIn, physicalCableCount } from './conduitFill.mjs';
-import { cablesAssignedToTray, evaluateTrayFillWithCompartments, summarizeTrayFillResult, trayInsideWidthIn, trayPlanningAllowance, trayUsableDepthIn } from './trayFill.mjs';
+import { cablesAssignedToTray, evaluateTrayFillWithCompartments, summarizeTrayFillResult, trayInsideWidthIn, trayUsableDepthIn } from './trayFill.mjs';
+import { trayPlanningAllowance } from './trayAllowance.mjs';
 
 /** @typedef {'allowance'|'crossSection'|'routing'|'entered'|'conduit'|'loadClass'} FillMeasureKey */
 
