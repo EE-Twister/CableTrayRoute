@@ -16,7 +16,7 @@ import {
   on,
 } from '../../dataStore.mjs';
 import { showAlertModal } from '../components/modal.js';
-import { showFieldMessage, showInputError } from '../components/fieldMessage.js';
+import { showFieldMessage } from '../components/fieldMessage.js';
 import { renderAnswer } from '../components/answerStrip.mjs';
 import { renderRouteAge } from '../savedRoutes.js';
 import { EXAMPLE_TRAYS, describeSpools, keepSettings, reelLengths, settingsText, showSavedSettings, typedRun } from '../spool-sheets/parts.js';
