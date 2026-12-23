@@ -5,6 +5,8 @@ import {
 import { fetchDataFile } from "./fetchUtils.mjs";
 import "../site.js";
 import { NOT_SET_LABEL, readSheetRow } from "../tableUtils.mjs";
+import { titleWithUnit } from "./units/unitLayer.mjs";
+import { headerUnit, headerWithoutUnit, importedMeasure } from "./units/unitText.mjs";
 import "../ductbankTable.js";
 import "../e2e-helpers.js";
 import { emitAsync } from "../utils/safeEvents.mjs";
@@ -137,7 +139,7 @@ function openBimCoordinationModal() {
       const differenceTable = document.createElement('table');
       differenceTable.id = 'bim-coordination-differences';
       differenceTable.className = 'data-table';
-      differenceTable.innerHTML = '<thead><tr><th>Status</th><th>Type</th><th>Schedule / BIM ID</th><th>IFC GUID</th><th>Length Δ</th></tr></thead>';
+      differenceTable.innerHTML = '<thead><tr><th>Status</th><th>Type</th><th>Schedule / BIM ID</th><th>IFC GUID</th><th data-base-unit="ft">Length Δ (ft)</th></tr></thead>';
       const differenceBody = document.createElement('tbody');
       differenceTable.appendChild(differenceBody);
       form.appendChild(differenceTable);
@@ -145,7 +147,7 @@ function openBimCoordinationModal() {
       const quantityTable = document.createElement('table');
       quantityTable.id = 'bim-coordination-quantities';
       quantityTable.className = 'data-table';
-      quantityTable.innerHTML = '<thead><tr><th>Type</th><th>System</th><th>Level / Area</th><th>Schedule</th><th>BIM</th><th>Length Δ</th></tr></thead>';
+      quantityTable.innerHTML = '<thead><tr><th>Type</th><th>System</th><th>Level / Area</th><th>Schedule</th><th>BIM</th><th data-base-unit="ft">Length Δ (ft)</th></tr></thead>';
       const quantityBody = document.createElement('tbody');
       quantityTable.appendChild(quantityBody);
       form.appendChild(quantityTable);
@@ -1012,14 +1014,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const trayColumns=[
     {key:'tray_id',label:'Tray ID',type:'text',validate:['required']},
-    {key:'start_x',label:'Start X',type:'number',validate:['required','numeric']},
-    {key:'start_y',label:'Start Y',type:'number',validate:['required','numeric']},
-    {key:'start_z',label:'Start Z',type:'number',validate:['required','numeric']},
-    {key:'end_x',label:'End X',type:'number',validate:['required','numeric']},
-    {key:'end_y',label:'End Y',type:'number',validate:['required','numeric']},
-    {key:'end_z',label:'End Z',type:'number',validate:['required','numeric']},
-    {key:'inside_width',label:'Inside Width (in)',type:'select',options:TRAY_WIDTH_OPTIONS,validate:['required']},
-    {key:'tray_depth',label:'Tray Depth (in)',type:'select',options:TRAY_DEPTH_OPTIONS,validate:['required']},
+    {key:'start_x',label:'Start X',type:'number',baseUnit:'ft',validate:['required','numeric']},
+    {key:'start_y',label:'Start Y',type:'number',baseUnit:'ft',validate:['required','numeric']},
+    {key:'start_z',label:'Start Z',type:'number',baseUnit:'ft',validate:['required','numeric']},
+    {key:'end_x',label:'End X',type:'number',baseUnit:'ft',validate:['required','numeric']},
+    {key:'end_y',label:'End Y',type:'number',baseUnit:'ft',validate:['required','numeric']},
+    {key:'end_z',label:'End Z',type:'number',baseUnit:'ft',validate:['required','numeric']},
+    {key:'inside_width',label:'Inside Width (in)',baseUnit:'in',type:'select',options:TRAY_WIDTH_OPTIONS,validate:['required']},
+    {key:'tray_depth',label:'Tray Depth (in)',baseUnit:'in',type:'select',options:TRAY_DEPTH_OPTIONS,validate:['required']},
     {key:'tray_type',label:'Tray Type',type:'select',options:TRAY_TYPE_OPTIONS,validate:['required']},
     {key:'cover_condition',label:'Cover',type:'select',options:TRAY_COVER_OPTIONS,tooltip:'Cover condition used by wind load calculations. Solid covers are treated as flat-plate wind surfaces.'},
     {key:'material',label:'Material',type:'select',options:TRAY_MATERIAL_OPTIONS,tooltip:'Raceway material used by procurement, BIM export, and tray hardware BOM outputs.'},
@@ -1103,12 +1105,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     {key:'type',label:'Type',type:'select',options:CONDUIT_TYPES,validate:['required'],onChange:offerTradeSizes},
     {key:'material',label:'Material',type:'select',options:CONDUIT_MATERIAL_OPTIONS,tooltip:'Raceway material used by procurement and BIM export outputs.'},
     {key:'trade_size',label:'Trade Size',type:'select',options:(tr)=>tradeSizeOptions(tr.querySelector('select[name="type"]').value),validate:['required']},
-    {key:'start_x',label:'Start X',type:'number',validate:['required','numeric']},
-    {key:'start_y',label:'Start Y',type:'number',validate:['required','numeric']},
-    {key:'start_z',label:'Start Z',type:'number',validate:['required','numeric']},
-    {key:'end_x',label:'End X',type:'number',validate:['required','numeric']},
-    {key:'end_y',label:'End Y',type:'number',validate:['required','numeric']},
-    {key:'end_z',label:'End Z',type:'number',validate:['required','numeric']},
+    {key:'start_x',label:'Start X',type:'number',baseUnit:'ft',validate:['required','numeric']},
+    {key:'start_y',label:'Start Y',type:'number',baseUnit:'ft',validate:['required','numeric']},
+    {key:'start_z',label:'Start Z',type:'number',baseUnit:'ft',validate:['required','numeric']},
+    {key:'end_x',label:'End X',type:'number',baseUnit:'ft',validate:['required','numeric']},
+    {key:'end_y',label:'End Y',type:'number',baseUnit:'ft',validate:['required','numeric']},
+    {key:'end_z',label:'End Z',type:'number',baseUnit:'ft',validate:['required','numeric']},
     {key:'capacity',label:'Capacity',type:'number',validate:['numeric']},
     ...routeCatalogColumns('conduit'),
     {key:'allowed_cable_group',label:'Allowed Group',type:'text'}
@@ -1402,7 +1404,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   function wireRacewayImportPreview(table, columns, options = {}) {
     const label = options.label || 'Raceway Schedule';
     const lookup = buildRacewayImportLookup(columns, options.aliases || {});
-    const resolveHeaderKey = header => lookup.get(normalizeImportHeader(header)) || '';
+    const baseUnits = new Map(columns.filter(col => col.baseUnit).map(col => [col.key, col.baseUnit]));
+    const resolveHeaderKey = header => {
+      const plain = lookup.get(normalizeImportHeader(headerWithoutUnit(header))) || '';
+      return lookup.get(normalizeImportHeader(header)) || (baseUnits.has(plain) && headerUnit(header, baseUnits.get(plain)) ? plain : '');
+    };
     const parseValue = value => (typeof value === 'string' ? value.trim() : value ?? '');
     table.importXlsx = async file => {
       const rows = await readRacewayImportRows(file);
@@ -1420,7 +1426,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const buildRows = mappings => rows.map(source => {
         const next = {};
         mappings.forEach(([header, key]) => {
-          next[key] = parseValue(source[header]);
+          next[key] = importedMeasure(header, parseValue(source[header]), baseUnits.get(key));
         });
         return readSheetRow(next, columns);
       }).filter(row => Object.values(row).some(value => String(value ?? '').trim() !== ''));
@@ -1465,7 +1471,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             columns.forEach(col => {
               const option = document.createElement('option');
               option.value = col.key;
-              option.textContent = col.label;
+              option.textContent = titleWithUnit(col.label, col.baseUnit);
               select.appendChild(option);
             });
             select.value = resolveHeaderKey(header);
@@ -1811,13 +1817,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     return typeof option === 'object' && option !== null ? option.label : option;
   }
 
-  function modalField({ label, name, type = 'text', value = '', options = null, min = null, step = null }){
+  function modalField({ label, name, type = 'text', value = '', options = null, min = null, step = null, baseUnit = '' }){
     const wrap = document.createElement('label');
     wrap.className = 'modal-form-field';
     const span = document.createElement('span');
-    span.textContent = label;
+    span.textContent = titleWithUnit(label, baseUnit);
     wrap.appendChild(span);
     const field = options ? document.createElement('select') : document.createElement('input');
+    if(baseUnit) field.dataset.baseUnit = baseUnit;
     field.name = name;
     if(!options) field.type = type;
     if(min !== null) field.min = String(min);
@@ -1857,12 +1864,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     {value:'all',label:'All rows'}
   ];
   const GEOMETRY_BATCH_FIELDS = [
-    {key:'start_x',label:'Start X',type:'number',step:'any'},
-    {key:'start_y',label:'Start Y',type:'number',step:'any'},
-    {key:'start_z',label:'Start Z',type:'number',step:'any'},
-    {key:'end_x',label:'End X',type:'number',step:'any'},
-    {key:'end_y',label:'End Y',type:'number',step:'any'},
-    {key:'end_z',label:'End Z',type:'number',step:'any'}
+    {key:'start_x',label:'Start X',type:'number',baseUnit:'ft',step:'any'},
+    {key:'start_y',label:'Start Y',type:'number',baseUnit:'ft',step:'any'},
+    {key:'start_z',label:'Start Z',type:'number',baseUnit:'ft',step:'any'},
+    {key:'end_x',label:'End X',type:'number',baseUnit:'ft',step:'any'},
+    {key:'end_y',label:'End Y',type:'number',baseUnit:'ft',step:'any'},
+    {key:'end_z',label:'End Z',type:'number',baseUnit:'ft',step:'any'}
   ];
   const DUCTBANK_BATCH_FIELDS = [
     {key:'from',label:'From'},
@@ -1878,8 +1885,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     ...GEOMETRY_BATCH_FIELDS
   ];
   const TRAY_BATCH_FIELDS = [
-    {key:'inside_width',label:'Inside Width (in)',options:TRAY_WIDTH_OPTIONS,value:'24'},
-    {key:'tray_depth',label:'Tray Depth (in)',options:TRAY_DEPTH_OPTIONS,value:'4'},
+    {key:'inside_width',label:'Inside Width (in)',baseUnit:'in',options:TRAY_WIDTH_OPTIONS,value:'24'},
+    {key:'tray_depth',label:'Tray Depth (in)',baseUnit:'in',options:TRAY_DEPTH_OPTIONS,value:'4'},
     {key:'tray_type',label:'Tray Type',options:TRAY_TYPE_OPTIONS,value:TRAY_TYPE_OPTIONS[0]},
     {key:'cover_condition',label:'Cover',options:TRAY_COVER_OPTIONS,value:TRAY_COVER_OPTIONS[0]},
     {key:'material',label:'Material',options:TRAY_MATERIAL_OPTIONS,value:TRAY_MATERIAL_OPTIONS[0]},
@@ -1913,7 +1920,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       value:defaultValue,
       options:hasOptions ? field.options : null,
       min:field.min ?? null,
-      step:field.step ?? null
+      step:field.step ?? null,
+      baseUnit:field.baseUnit
     });
   }
 
@@ -2116,12 +2124,12 @@ document.addEventListener('DOMContentLoaded', async () => {
           {label:'From',name:'from',value:last.to || ''},
           {label:'To',name:'to',value:''},
           {label:'Concrete Encasement',name:'concrete_encasement',options:['No','Yes'],value:'No'},
-          {label:'Start X',name:'start_x',type:'number',value:last.end_x ?? '',step:'any'},
-          {label:'Start Y',name:'start_y',type:'number',value:last.end_y ?? '',step:'any'},
-          {label:'Start Z',name:'start_z',type:'number',value:last.end_z ?? '',step:'any'},
-          {label:'End X',name:'end_x',type:'number',value:'',step:'any'},
-          {label:'End Y',name:'end_y',type:'number',value:'',step:'any'},
-          {label:'End Z',name:'end_z',type:'number',value:'',step:'any'},
+          {label:'Start X',name:'start_x',type:'number',baseUnit:'ft',value:last.end_x ?? '',step:'any'},
+          {label:'Start Y',name:'start_y',type:'number',baseUnit:'ft',value:last.end_y ?? '',step:'any'},
+          {label:'Start Z',name:'start_z',type:'number',baseUnit:'ft',value:last.end_z ?? '',step:'any'},
+          {label:'End X',name:'end_x',type:'number',baseUnit:'ft',value:'',step:'any'},
+          {label:'End Y',name:'end_y',type:'number',baseUnit:'ft',value:'',step:'any'},
+          {label:'End Z',name:'end_z',type:'number',baseUnit:'ft',value:'',step:'any'},
           {label:'Conduit Count',name:'conduit_count',type:'number',value:'0',min:0,step:1},
           {label:'Conduit Type',name:'conduit_type',options:CONDUIT_TYPES,value:'PVC Sch 40'},
           {label:'Conduit Material',name:'conduit_material',options:CONDUIT_MATERIAL_OPTIONS,value:'PVC'},
@@ -2202,14 +2210,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       render(body, controller){
         const form = renderEntryForm(body, [
           {label:'Tray ID',name:'tray_id',value:''},
-          {label:'Start X',name:'start_x',type:'number',value:last.end_x ?? '',step:'any'},
-          {label:'Start Y',name:'start_y',type:'number',value:last.end_y ?? '',step:'any'},
-          {label:'Start Z',name:'start_z',type:'number',value:last.end_z ?? '',step:'any'},
-          {label:'End X',name:'end_x',type:'number',value:'',step:'any'},
-          {label:'End Y',name:'end_y',type:'number',value:'',step:'any'},
-          {label:'End Z',name:'end_z',type:'number',value:'',step:'any'},
-          {label:'Inside Width (in)',name:'inside_width',options:TRAY_WIDTH_OPTIONS,value:'24'},
-          {label:'Tray Depth (in)',name:'tray_depth',options:TRAY_DEPTH_OPTIONS,value:'4'},
+          {label:'Start X',name:'start_x',type:'number',baseUnit:'ft',value:last.end_x ?? '',step:'any'},
+          {label:'Start Y',name:'start_y',type:'number',baseUnit:'ft',value:last.end_y ?? '',step:'any'},
+          {label:'Start Z',name:'start_z',type:'number',baseUnit:'ft',value:last.end_z ?? '',step:'any'},
+          {label:'End X',name:'end_x',type:'number',baseUnit:'ft',value:'',step:'any'},
+          {label:'End Y',name:'end_y',type:'number',baseUnit:'ft',value:'',step:'any'},
+          {label:'End Z',name:'end_z',type:'number',baseUnit:'ft',value:'',step:'any'},
+          {label:'Inside Width (in)',name:'inside_width',baseUnit:'in',options:TRAY_WIDTH_OPTIONS,value:'24'},
+          {label:'Tray Depth (in)',name:'tray_depth',baseUnit:'in',options:TRAY_DEPTH_OPTIONS,value:'4'},
           {label:'Tray Type',name:'tray_type',options:TRAY_TYPE_OPTIONS,value:TRAY_TYPE_OPTIONS[0]},
           {label:'Cover',name:'cover_condition',options:TRAY_COVER_OPTIONS,value:last.cover_condition || TRAY_COVER_OPTIONS[0]},
           {label:'Material',name:'material',options:TRAY_MATERIAL_OPTIONS,value:last.material || TRAY_MATERIAL_OPTIONS[0]},
@@ -2248,12 +2256,12 @@ document.addEventListener('DOMContentLoaded', async () => {
           {label:'Type',name:'type',options:CONDUIT_TYPES,value:initialType},
           {label:'Material',name:'material',options:CONDUIT_MATERIAL_OPTIONS,value:last.material || CONDUIT_MATERIAL_OPTIONS[0]},
           {label:'Trade Size',name:'trade_size',options:tradeSizeOptions(initialType),value:last.trade_size || tradeSizeOptions(initialType)[0]},
-          {label:'Start X',name:'start_x',type:'number',value:last.end_x ?? '',step:'any'},
-          {label:'Start Y',name:'start_y',type:'number',value:last.end_y ?? '',step:'any'},
-          {label:'Start Z',name:'start_z',type:'number',value:last.end_z ?? '',step:'any'},
-          {label:'End X',name:'end_x',type:'number',value:'',step:'any'},
-          {label:'End Y',name:'end_y',type:'number',value:'',step:'any'},
-          {label:'End Z',name:'end_z',type:'number',value:'',step:'any'},
+          {label:'Start X',name:'start_x',type:'number',baseUnit:'ft',value:last.end_x ?? '',step:'any'},
+          {label:'Start Y',name:'start_y',type:'number',baseUnit:'ft',value:last.end_y ?? '',step:'any'},
+          {label:'Start Z',name:'start_z',type:'number',baseUnit:'ft',value:last.end_z ?? '',step:'any'},
+          {label:'End X',name:'end_x',type:'number',baseUnit:'ft',value:'',step:'any'},
+          {label:'End Y',name:'end_y',type:'number',baseUnit:'ft',value:'',step:'any'},
+          {label:'End Z',name:'end_z',type:'number',baseUnit:'ft',value:'',step:'any'},
           {label:'Capacity',name:'capacity',type:'number',value:'',step:'any'},
           {label:'Allowed Group',name:'allowed_cable_group',value:''}
         ]);

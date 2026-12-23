@@ -5,7 +5,7 @@
  */
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 const RAW = new Set(['script', 'style', 'textarea', 'title']);
-const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', deg: '°', sup2: '²', sup3: '³', middot: '·', times: '×', minus: '−', micro: 'µ', mdash: '—', ndash: '–' };
 const decode = text => text.replace(/&(#x?[\da-f]+|\w+);/gi, (whole, name) => {
   if (name[0] !== '#') return ENTITIES[name] ?? whole;
   return String.fromCodePoint(/^#x/i.test(name) ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10));
@@ -304,6 +304,7 @@ export class MiniElement extends Listeners {
   select() {}
   scrollIntoView() {}
   getContext() { return new Proxy({}, { get: (_t, name) => (name === 'measureText' ? () => ({ width: 0 }) : name === 'canvas' ? this : () => ({ addColorStop() {} })), set: () => true }); }
+  toDataURL() { return 'data:image/png;base64,'; }
   getBoundingClientRect() { return { top: 0, left: 0, right: 800, bottom: 400, width: 800, height: 400, x: 0, y: 0 }; }
   getClientRects() { return [this.getBoundingClientRect()]; }
   get width() { return Number(this.getAttribute('width')) || 800; }
@@ -320,11 +321,13 @@ export class MiniElement extends Listeners {
   get tHead() { return this.children.find(child => child.localName === 'thead') || null; }
   get rows() { return this.querySelectorAll('tr'); }
   get cells() { return this.children.filter(child => /^t[dh]$/.test(child.localName)); }
+  get rowIndex() { return this.closest('table')?.rows.indexOf(this) ?? -1; }
+  get cellIndex() { return this.parentElement?.cells.indexOf(this) ?? -1; }
   createTHead() { if (!this.tHead) this.prepend(new MiniElement('thead', this.ownerDocument)); return this.tHead; }
   createTBody() { return this.appendChild(new MiniElement('tbody', this.ownerDocument)); }
-  deleteRow(index) { this.rows[index].remove(); }
-  insertRow(index = -1) { return this.insertBefore(new MiniElement('tr', this.ownerDocument), this.rows[index] || null); }
-  insertCell(index = -1) { return this.insertBefore(new MiniElement('td', this.ownerDocument), this.cells[index] || null); }
+  insertRow(index = -1) { return this.insertBefore(new MiniElement('tr', this.ownerDocument), index < 0 ? null : this.rows[index] || null); }
+  insertCell(index = -1) { return this.insertBefore(new MiniElement('td', this.ownerDocument), index < 0 ? null : this.cells[index] || null); }
+  deleteRow(index) { this.rows.at(index)?.remove(); }
 }
 for (const name of ['id', 'name', 'title', 'href', 'src', 'placeholder', 'htmlFor', 'min', 'max', 'step', 'role', 'download', 'rel', 'target', 'lang']) {
   const attribute = name === 'htmlFor' ? 'for' : name;

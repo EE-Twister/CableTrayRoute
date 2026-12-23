@@ -1,3 +1,4 @@
+import { measureHtml, shownValueOf } from '../units/unitLayer.mjs';
 import { getItem, setItem, removeItem, keys as storeKeys, getTrays, getCables } from '../../dataStore.mjs';
 import { FILTER_ICON_SVG } from '../../tableUtils.mjs';
 import { showAlertModal, openModal } from '../components/modal.js';
@@ -235,7 +236,7 @@ checkPrereqs([{key:'traySchedule',page:'racewayschedule.html',label:'Raceway Sch
             const cell=row.cells[i];
             if(!cell) return;
             const input=cell.querySelector('input, select');
-            const cellVal=input?String(input.value).toLowerCase():'';
+            const cellVal=input?`${input.value} ${shownValueOf(input)}`.toLowerCase():'';
             if(val && !cellVal.includes(val)) visible=false;
           });
           row.style.display=visible?'':'none';
@@ -268,6 +269,7 @@ checkPrereqs([{key:'traySchedule',page:'racewayschedule.html',label:'Raceway Sch
           wLabel.textContent = ' Width (in): ';
           const wInp = document.createElement('input');
           wInp.type = 'number'; wInp.min = '0.5'; wInp.step = '0.5'; wInp.style.width = '60px';
+          wInp.dataset.baseUnit = 'in';
           wInp.value = comp.width;
           wInp.addEventListener('input', e => {
             compartments[i].width = parseFloat(e.target.value) || comp.width;
@@ -281,6 +283,7 @@ checkPrereqs([{key:'traySchedule',page:'racewayschedule.html',label:'Raceway Sch
           dLabel.textContent = ' Depth (in): ';
           const dInp = document.createElement('input');
           dInp.type = 'number'; dInp.min = '0.5'; dInp.step = '0.5'; dInp.style.width = '60px';
+          dInp.dataset.baseUnit = 'in';
           dInp.value = comp.depth;
           dInp.addEventListener('input', e => {
             compartments[i].depth = parseFloat(e.target.value) || comp.depth;
@@ -409,7 +412,7 @@ checkPrereqs([{key:'traySchedule',page:'racewayschedule.html',label:'Raceway Sch
           cableTable.parentElement.appendChild(fillSummaryEl);
         }
         const compLabel = compartments.length > 1 ? ' (worst compartment)' : '';
-        fillSummaryEl.textContent = `Total Cable Area: ${totalArea.toFixed(2)} in², geometric packing density: ${worstFill.toFixed(1)}%${compLabel}`;
+        fillSummaryEl.innerHTML = `Total Cable Area: ${measureHtml(totalArea, 'in2', { digits: 2 })}, geometric packing density: ${worstFill.toFixed(1)}%${compLabel}`;
         fillSummaryEl.style.color = worstFill > allow ? 'var(--color-error)' : '';
         trayGauge.update(worstFill, allow);
         updateTrayFillStatus(worstFill, allow);
@@ -505,6 +508,7 @@ checkPrereqs([{key:'traySchedule',page:'racewayschedule.html',label:'Raceway Sch
         // (7) Cable size select and OD display
         const tdOD = document.createElement("td");
         const selOD = document.createElement("select");
+        selOD.dataset.unitsSkip = "";
         const optBlank = document.createElement("option");
         optBlank.value = "";
         optBlank.textContent = "-- select --";
@@ -1239,11 +1243,11 @@ checkPrereqs([{key:'traySchedule',page:'racewayschedule.html',label:'Raceway Sch
             <strong>Compartments:</strong> ${compartments.length}
           </p>
           <p>
-            <strong>Stackable Cables Cross-Sectional Area:</strong> ${sumSmallArea.toFixed(2)} in²<br>
-            <strong>Non-Stackable Cables Sum of Diameters:</strong> ${sumLargeDiam.toFixed(2)} in
+            <strong>Stackable Cables Cross-Sectional Area:</strong> ${measureHtml(sumSmallArea, 'in2', { digits: 2 })}<br>
+            <strong>Non-Stackable Cables Sum of Diameters:</strong> ${measureHtml(sumLargeDiam, 'in', { digits: 2 })}
           </p>
           ${zoneHTML}
-          <p><strong>Total Cable Weight:</strong> ${totalWeight.toFixed(2)} lbs/ft</p>
+          <p><strong>Total Cable Weight:</strong> ${measureHtml(totalWeight, 'lb/ft', { digits: 2 })}</p>
           ${nfpaWarning}
           ${groupWarning}
           ${voltageWarning}

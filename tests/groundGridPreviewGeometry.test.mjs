@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { convertGroundGridField, deriveRodLayout, normalizePreviewGeometry } from '../src/groundgridPreviewGeometry.js';
+import { deriveRodLayout, normalizePreviewGeometry } from '../src/groundgridPreviewGeometry.js';
 
 function describe(name, fn) {
   console.log(name);
@@ -50,19 +50,6 @@ describe('groundgrid preview geometry helpers', () => {
     // It used to come out as max(2.5 h, h + 3% of the longest side) = 4.5 ft.
     assert.strictEqual(normalizePreviewGeometry({ ...base, hasRods: true, rodLengthInput: NaN }).rodLength, 0);
     assert.strictEqual(normalizePreviewGeometry({ ...base, hasRods: false, rodLengthInput: 10 }).rodLength, 0);
-  });
-
-  it('converts the length fields when the unit system changes, and back again', () => {
-    const cases = [
-      ['grid-lx', '100', '30.48'], ['burial-depth', '1.5', '0.4572'], ['conductor-diameter', '0.5', '12.7'],
-      ['rod-length', '10', '3.048'], ['surface-hs', '6', '0.1524'],
-    ];
-    for (const [id, imperial, metric] of cases) {
-      assert.strictEqual(convertGroundGridField(id, imperial, 'metric'), metric);
-      assert.strictEqual(convertGroundGridField(id, metric, 'imperial'), imperial);
-    }
-    assert.strictEqual(convertGroundGridField('grid-lx', '', 'metric'), '');
-    assert.strictEqual(convertGroundGridField('soil-rho', '100', 'metric'), '100');
   });
 
   it('builds intermediate rod layout snapped to conductor intersections', () => {

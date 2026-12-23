@@ -41,6 +41,8 @@ import {
 } from '../components/heatTraceLifecycle.mjs';
 import { showModal } from '../components/modal.js';
 import { guardSpreadsheetText } from '../../utils/csv.mjs';
+import { getUnitSystem } from '../../units.js';
+import { chooseUnits, onUnitsChange } from '../units/unitLayer.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -104,7 +106,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const productFilterVoltage = document.getElementById('product-filter-voltage');
   const productFilterHazardous = document.getElementById('product-filter-hazardous');
   const productFilterApproved = document.getElementById('product-filter-approved');
-  let activeUnitSystem = unitSystemSelect?.value || 'imperial';
+  // The fields always read in ft, in, mph and °C. This says only what the drawings and results show.
+  let activeUnitSystem = getUnitSystem();
+  if (unitSystemSelect) unitSystemSelect.value = activeUnitSystem;
   let sensitivityBaseline = null;
   let sensitivityRecommendations = [];
   let currentHeatTraceResult = null;
@@ -121,6 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
       label: 'Insulation thickness',
       inputId: 'insulation-thickness-in',
       stepDirection: 1,
+      step: () => activeUnitSystem === 'metric' ? 1 : 0.25,
       unit: () => activeUnitSystem === 'metric' ? 'mm' : 'in',
       fromInputToDisplay: value => activeUnitSystem === 'metric' ? imperialToMetric.insulationThicknessIn(value) : value,
       fromDisplayToInput: value => activeUnitSystem === 'metric' ? metricToImperial.insulationThicknessIn(value) : value,
@@ -131,6 +136,7 @@ document.addEventListener('DOMContentLoaded', () => {
       label: 'Ambient temperature',
       inputId: 'ambient-temp-c',
       stepDirection: 1,
+      step: () => 1,
       unit: () => activeUnitSystem === 'metric' ? '°C' : '°F',
       fromInputToDisplay: value => activeUnitSystem === 'metric' ? value : cToF(value),
       fromDisplayToInput: value => activeUnitSystem === 'metric' ? value : fToC(value),
@@ -141,6 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
       label: 'Wind speed',
       inputId: 'wind-speed-mph',
       stepDirection: -1,
+      step: () => 1,
       unit: () => activeUnitSystem === 'metric' ? 'km/h' : 'mph',
       fromInputToDisplay: value => activeUnitSystem === 'metric' ? imperialToMetric.windSpeedMph(value) : value,
       fromDisplayToInput: value => activeUnitSystem === 'metric' ? metricToImperial.windSpeedMph(value) : value,
@@ -151,6 +158,7 @@ document.addEventListener('DOMContentLoaded', () => {
       label: 'Maintain temperature',
       inputId: 'maintain-temp-c',
       stepDirection: -1,
+      step: () => 1,
       unit: () => activeUnitSystem === 'metric' ? '°C' : '°F',
       fromInputToDisplay: value => activeUnitSystem === 'metric' ? value : cToF(value),
       fromDisplayToInput: value => activeUnitSystem === 'metric' ? value : fToC(value),
@@ -161,6 +169,7 @@ document.addEventListener('DOMContentLoaded', () => {
       label: 'Design margin',
       inputId: 'design-margin-pct',
       stepDirection: -1,
+      step: () => 1,
       unit: () => '%',
       fromInputToDisplay: value => value,
       fromDisplayToInput: value => value,
@@ -195,52 +204,30 @@ document.addEventListener('DOMContentLoaded', () => {
   renderComponentAllowanceRows([]);
 
   const saved = getStudies().heatTraceSizing;
-  if (saved) {
-    const savedUnitSystem = saved.unitSystem || 'imperial';
-    writeInputsToForm(saved, savedUnitSystem);
-    const liveResult = getLiveAnalysisResult() || saved;
-    if (!liveResult.unitSystem) liveResult.unitSystem = savedUnitSystem;
-    renderResults(liveResult);
-    renderSystemOverview(liveResult);
-    renderWorkspaceCharts(liveResult);
-    captureSensitivityBaseline(liveResult);
-  } else {
-    if (activeUnitSystem === 'imperial') {
-      // The HTML defaults and the project-metadata ambient binding are in degrees C,
-      // but the page opens in imperial units where these two fields are degrees F.
-      // Left alone they mixed units (ambient 40 F and maintain 40 F), so the very
-      // first Run failed with "maintain must be greater than ambient".
-      ['ambient-temp-c', 'maintain-temp-c'].forEach(id => {
-        const field = document.getElementById(id);
-        const celsius = parseFloat(field?.value);
-        if (field && Number.isFinite(celsius)) field.value = roundForDisplay(cToF(celsius), id);
-      });
-    }
-    applyUnitSystem(activeUnitSystem, { convertExistingValues: false });
-    const liveResult = getLiveAnalysisResult();
-    renderResults(liveResult);
-    renderSystemOverview(liveResult);
-    renderWorkspaceCharts(liveResult);
-    captureSensitivityBaseline(liveResult);
-  }
+  if (saved) writeInputsToForm(saved);
+  const firstResult = shownResult();
+  renderResults(firstResult);
+  renderSystemOverview(firstResult);
+  renderWorkspaceCharts(firstResult);
+  captureSensitivityBaseline(firstResult);
   updateBuriedFieldVisibility();
   renderCircuitCaseList();
 
-  unitSystemSelect?.addEventListener('change', () => {
-    const nextUnitSystem = unitSystemSelect.value;
-    if (nextUnitSystem === activeUnitSystem) return;
-    applyUnitSystem(nextUnitSystem, { convertExistingValues: true });
-    activeUnitSystem = nextUnitSystem;
-    const liveResult = getLiveAnalysisResult() || getStudies().heatTraceSizing || null;
+  unitSystemSelect?.addEventListener('change', () => chooseUnits(unitSystemSelect.value));
+  onUnitsChange(system => {
+    activeUnitSystem = system;
+    if (unitSystemSelect) unitSystemSelect.value = system;
+    const liveResult = shownResult();
     renderResults(liveResult);
     renderSystemOverview(liveResult);
     renderWorkspaceCharts(liveResult);
     renderSensitivityModule();
+    renderCircuitCaseList();
     updateBuriedFieldVisibility();
   });
 
   form.addEventListener('input', () => {
-    const liveResult = getLiveAnalysisResult() || getStudies().heatTraceSizing || null;
+    const liveResult = shownResult();
     renderResults(liveResult);
     renderWorkspaceCharts(liveResult);
     renderSystemOverview(liveResult);
@@ -257,7 +244,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function runSubmitCalculation() {
     const inputs = readInputs();
-    const runUnitSystem = activeUnitSystem;
     const runInputFingerprint = fingerprintStudyValue(inputs);
     const runContext = captureStudyRunContext('heatTraceSizing', {
       inputs,
@@ -270,7 +256,7 @@ document.addEventListener('DOMContentLoaded', () => {
       showModal('Input Error', `<p>${escHtml(err.message)}</p>`, 'error');
       return;
     }
-    if (runUnitSystem !== activeUnitSystem || runInputFingerprint !== fingerprintStudyValue(readInputs())) {
+    if (runInputFingerprint !== fingerprintStudyValue(readInputs())) {
       showModal('Calculation Discarded', '<p>The heat trace inputs changed while the calculation was running. No result was saved; run the calculation again for the current inputs.</p>', 'warning');
       return;
     }
@@ -288,7 +274,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   sensitivitySetBaselineButton?.addEventListener('click', () => {
-    captureSensitivityBaseline(getLiveAnalysisResult() || getStudies().heatTraceSizing || null);
+    captureSensitivityBaseline(shownResult());
   });
 
   warningOnlyToggle?.addEventListener('change', () => {
@@ -340,19 +326,6 @@ document.addEventListener('DOMContentLoaded', () => {
       soilThermalConductivityWPerMK: soilConductivityValue,
       burialDepthFt: burialDepthValue,
     };
-
-    if (activeUnitSystem === 'metric') {
-      inputs.insulationThicknessIn = metricToImperial.insulationThicknessIn(insulationThicknessValue);
-      inputs.lineLengthFt = metricToImperial.lineLengthFt(lineLengthValue);
-      inputs.ambientTempC = ambientValue;
-      inputs.maintainTempC = maintainValue;
-      inputs.windSpeedMph = metricToImperial.windSpeedMph(windSpeedValue);
-      inputs.maxCircuitLengthFt = metricToImperial.maxCircuitLengthFt(maxCircuitLengthValue);
-      inputs.burialDepthFt = metricToImperial.burialDepthFt(burialDepthValue);
-    } else {
-      inputs.ambientTempC = imperialToMetric.ambientTempC(ambientValue);
-      inputs.maintainTempC = imperialToMetric.maintainTempC(maintainValue);
-    }
 
     return inputs;
   }
@@ -413,7 +386,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
         <div class="field-row">
           <label>Eq. length each (ft)</label>
-          <input type="number" min="0" step="0.5" value="${escHtml(lengthEach)}" aria-label="Equivalent length each (ft)" data-component-length>
+          <input type="number" min="0" step="0.5" value="${escHtml(lengthEach)}" aria-label="Equivalent length each (ft)" data-base-unit="ft" data-component-length>
         </div>
         <div class="field-row">
           <label>Label / note</label>
@@ -475,7 +448,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderLiveFromInputs() {
-    const liveResult = getLiveAnalysisResult() || getStudies().heatTraceSizing || null;
+    const liveResult = shownResult();
     renderResults(liveResult);
     renderWorkspaceCharts(liveResult);
     renderSystemOverview(liveResult);
@@ -761,7 +734,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const ambientTemp = result
         ? (result.unitSystem === 'metric' ? result.ambientTempC : cToF(result.ambientTempC))
         : null;
-      const unit = result?.unitSystem === 'metric' ? '&deg;C' : '&deg;F';
+      const unit = result?.unitSystem === 'metric' ? '°C' : '°F';
       const utilizationRatio = result
         ? (result.effectiveTraceLengthFt ?? result.lineLengthFt) / getEffectiveMaxCircuitLengthFt(result)
         : 0;
@@ -1265,6 +1238,15 @@ document.addEventListener('DOMContentLoaded', () => {
     `;
   }
 
+  /** The result of the inputs on screen, or the saved one while they can't be calculated. */
+  function shownResult() {
+    return getLiveAnalysisResult() || inShownUnits(getStudies().heatTraceSizing);
+  }
+
+  function inShownUnits(result) {
+    return result ? { ...result, unitSystem: activeUnitSystem } : null;
+  }
+
   function getLiveAnalysisResult() {
     try {
       const liveResult = runHeatTraceSizingAnalysis(readInputs());
@@ -1460,144 +1442,6 @@ document.addEventListener('DOMContentLoaded', () => {
     `;
   }
 
-  function applyUnitSystem(unitSystem, { convertExistingValues = true } = {}) {
-    const fieldConfigs = [
-      {
-        id: 'insulation-thickness-in',
-        labelId: 'insulation-thickness-label',
-        imperialLabel: 'Insulation thickness (in)',
-        metricLabel: 'Insulation thickness (mm)',
-        imperialMin: 0.25,
-        imperialMax: null,
-        imperialStep: 0.25,
-        metricMin: 6.35,
-        metricMax: null,
-        metricStep: 1,
-        toMetric: imperialToMetric.insulationThicknessIn,
-        toImperial: metricToImperial.insulationThicknessIn,
-      },
-      {
-        id: 'line-length-ft',
-        labelId: 'line-length-label',
-        imperialLabel: 'Circuit length (ft)',
-        metricLabel: 'Circuit length (m)',
-        imperialMin: 1,
-        imperialMax: null,
-        imperialStep: 1,
-        metricMin: 0.3,
-        metricMax: null,
-        metricStep: 0.1,
-        toMetric: imperialToMetric.lineLengthFt,
-        toImperial: metricToImperial.lineLengthFt,
-      },
-      {
-        id: 'ambient-temp-c',
-        labelId: 'ambient-temp-label',
-        imperialLabel: 'Ambient temperature (&deg;F)',
-        metricLabel: 'Ambient temperature (&deg;C)',
-        imperialMin: -76,
-        imperialMax: 140,
-        imperialStep: 1,
-        metricMin: -60,
-        metricMax: 60,
-        metricStep: 1,
-        toMetric: imperialToMetric.ambientTempC,
-        toImperial: metricToImperial.ambientTempC,
-      },
-      {
-        id: 'wind-speed-mph',
-        labelId: 'wind-speed-label',
-        imperialLabel: 'Wind speed (mph)',
-        metricLabel: 'Wind speed (km/h)',
-        imperialMin: 0,
-        imperialMax: 100,
-        imperialStep: 1,
-        metricMin: 0,
-        metricMax: 161,
-        metricStep: 1,
-        toMetric: imperialToMetric.windSpeedMph,
-        toImperial: metricToImperial.windSpeedMph,
-      },
-      {
-        id: 'maintain-temp-c',
-        labelId: 'maintain-temp-label',
-        imperialLabel: 'Maintain temperature (&deg;F)',
-        metricLabel: 'Maintain temperature (&deg;C)',
-        imperialMin: -4,
-        imperialMax: 482,
-        imperialStep: 1,
-        metricMin: -20,
-        metricMax: 250,
-        metricStep: 1,
-        toMetric: imperialToMetric.maintainTempC,
-        toImperial: metricToImperial.maintainTempC,
-      },
-      {
-        id: 'max-circuit-length-ft',
-        labelId: 'max-circuit-length-label',
-        imperialLabel: 'Maximum allowable circuit length (ft)',
-        metricLabel: 'Maximum allowable circuit length (m)',
-        imperialMin: 10,
-        imperialMax: null,
-        imperialStep: 10,
-        metricMin: 3,
-        metricMax: null,
-        metricStep: 1,
-        toMetric: imperialToMetric.maxCircuitLengthFt,
-        toImperial: metricToImperial.maxCircuitLengthFt,
-      },
-      {
-        id: 'burial-depth-ft',
-        labelId: 'burial-depth-label',
-        imperialLabel: 'Burial depth (ft)',
-        metricLabel: 'Burial depth (m)',
-        imperialMin: 0.5,
-        imperialMax: 20,
-        imperialStep: 0.5,
-        metricMin: 0.15,
-        metricMax: 6,
-        metricStep: 0.1,
-        toMetric: imperialToMetric.burialDepthFt,
-        toImperial: metricToImperial.burialDepthFt,
-      },
-    ];
-
-    fieldConfigs.forEach(config => {
-      const input = document.getElementById(config.id);
-      const label = document.getElementById(config.labelId);
-      if (!input || !label) return;
-
-      const currentValue = parseFloat(input.value);
-      const convertedValue = convertExistingValues && Number.isFinite(currentValue)
-        ? (unitSystem === 'metric' ? config.toMetric(currentValue) : config.toImperial(currentValue))
-        : currentValue;
-
-      if (unitSystem === 'metric') {
-        setLabelText(label, config.metricLabel);
-        input.min = String(config.metricMin);
-        input.step = String(config.metricStep);
-        if (config.metricMax == null) {
-          input.removeAttribute('max');
-        } else {
-          input.max = String(config.metricMax);
-        }
-      } else {
-        setLabelText(label, config.imperialLabel);
-        input.min = String(config.imperialMin);
-        input.step = String(config.imperialStep);
-        if (config.imperialMax == null) {
-          input.removeAttribute('max');
-        } else {
-          input.max = String(config.imperialMax);
-        }
-      }
-
-      if (convertExistingValues && Number.isFinite(convertedValue)) {
-        input.value = roundForDisplay(convertedValue, config.id);
-      }
-    });
-  }
-
   function captureSensitivityBaseline(result) {
     if (!result) {
       sensitivityBaseline = null;
@@ -1691,13 +1535,21 @@ document.addEventListener('DOMContentLoaded', () => {
   function getOrCreateSensitivitySlider(driver) {
     const existing = sensitivityControls.querySelector(`#sensitivity-${driver.inputId}`);
     const sourceInput = document.getElementById(driver.inputId);
+    // The slider moves in the shown unit, from the field's own limits and value in base units.
+    const shown = (text, fallback) => {
+      const base = parseFloat(text);
+      return Number.isFinite(base) ? String(Number(driver.fromInputToDisplay(base).toFixed(2))) : fallback;
+    };
+    const setRange = slider => {
+      slider.min = shown(sourceInput.min, '0');
+      slider.max = shown(sourceInput.max, '500');
+      slider.step = String(driver.step());
+    };
     if (existing && sourceInput) {
       const exactInput = sensitivityControls.querySelector(`#sensitivity-${driver.inputId}-number`);
-      existing.min = sourceInput.min || '0';
-      existing.max = sourceInput.max || '500';
-      existing.step = sourceInput.step || '1';
+      setRange(existing);
       if (existing.dataset.unitSystem !== activeUnitSystem) {
-        existing.value = sourceInput.value;
+        existing.value = shown(sourceInput.value, '');
       }
       existing.dataset.unitSystem = activeUnitSystem;
       if (exactInput) {
@@ -1731,10 +1583,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const valueLabel = wrapper.querySelector('.heattrace-sensitivity-value');
     if (!sourceInput) return slider;
 
-    slider.min = sourceInput.min || '0';
-    slider.max = sourceInput.max || '500';
-    slider.step = sourceInput.step || '1';
-    slider.value = sourceInput.value;
+    setRange(slider);
+    slider.value = shown(sourceInput.value, '');
     slider.dataset.unitSystem = activeUnitSystem;
     exactInput.min = slider.min;
     exactInput.max = slider.max;
@@ -1804,7 +1654,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!driver || !Number.isFinite(applyValue)) return;
     const input = document.getElementById(driver.inputId);
     if (!input) return;
-    input.value = roundForDisplay(applyValue, driver.inputId);
+    input.value = String(Number(driver.fromDisplayToInput(applyValue).toPrecision(12)));
     const slider = sensitivityControls.querySelector(`#sensitivity-${driver.inputId}`);
     if (slider) {
       slider.value = roundForDisplay(applyValue, driver.inputId);
@@ -1813,7 +1663,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const valueTag = document.getElementById(`sensitivity-${driver.inputId}-value`);
       if (valueTag) valueTag.textContent = `${driver.format(parseFloat(slider.value))} ${driver.unit()}`;
     }
-    const liveResult = getLiveAnalysisResult() || getStudies().heatTraceSizing || null;
+    const liveResult = shownResult();
     renderResults(liveResult);
     renderSystemOverview(liveResult);
     renderWorkspaceCharts(liveResult);
@@ -1982,11 +1832,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     editingCircuitCaseId = caseId;
     updateCircuitCaseActionState();
-    writeInputsToForm(circuitCase.inputs || {}, circuitCase.unitSystem || activeUnitSystem);
+    writeInputsToForm(circuitCase.inputs || {});
     if (circuitCaseNameInput) {
       circuitCaseNameInput.value = circuitCase.name || '';
     }
-    const liveResult = getLiveAnalysisResult() || circuitCase.result || null;
+    const liveResult = getLiveAnalysisResult() || inShownUnits(circuitCase.result);
     renderResults(liveResult);
     renderWorkspaceCharts(liveResult);
     renderSystemOverview(liveResult);
@@ -2030,13 +1880,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return nextName;
   }
 
-  function writeInputsToForm(inputs, unitSystem) {
-    if (unitSystemSelect) {
-      unitSystemSelect.value = unitSystem;
-    }
-    activeUnitSystem = unitSystem;
-    applyUnitSystem(unitSystem, { convertExistingValues: false });
-
+  function writeInputsToForm(inputs) {
     setControlValue('pipe-nps', inputs.pipeNps);
     setControlValue('insulation-type', inputs.insulationType);
     setControlValue('pipe-material', inputs.pipeMaterial);
@@ -2045,13 +1889,13 @@ document.addEventListener('DOMContentLoaded', () => {
     setControlValue('heat-trace-cable-type', inputs.heatTraceCableType || 'selfRegulating');
     setControlValue('trace-run-count', inputs.traceRunCount || 1);
     setControlValue('soil-conductivity', inputs.soilThermalConductivityWPerMK);
-    setDisplayValue('insulation-thickness-in', inputs.insulationThicknessIn, unitSystem === 'metric' ? imperialToMetric.insulationThicknessIn : value => value);
-    setDisplayValue('line-length-ft', inputs.lineLengthFt, unitSystem === 'metric' ? imperialToMetric.lineLengthFt : value => value);
-    setDisplayValue('ambient-temp-c', inputs.ambientTempC, unitSystem === 'metric' ? value => value : cToF);
-    setDisplayValue('maintain-temp-c', inputs.maintainTempC, unitSystem === 'metric' ? value => value : cToF);
-    setDisplayValue('wind-speed-mph', inputs.windSpeedMph, unitSystem === 'metric' ? imperialToMetric.windSpeedMph : value => value);
-    setDisplayValue('max-circuit-length-ft', inputs.maxCircuitLengthFt, unitSystem === 'metric' ? imperialToMetric.maxCircuitLengthFt : value => value);
-    setDisplayValue('burial-depth-ft', inputs.burialDepthFt, unitSystem === 'metric' ? imperialToMetric.burialDepthFt : value => value);
+    setControlValue('insulation-thickness-in', inputs.insulationThicknessIn);
+    setControlValue('line-length-ft', inputs.lineLengthFt);
+    setControlValue('ambient-temp-c', inputs.ambientTempC);
+    setControlValue('maintain-temp-c', inputs.maintainTempC);
+    setControlValue('wind-speed-mph', inputs.windSpeedMph);
+    setControlValue('max-circuit-length-ft', inputs.maxCircuitLengthFt);
+    setControlValue('burial-depth-ft', inputs.burialDepthFt);
     setControlValue('design-margin-pct', inputs.safetyMarginPct);
     renderComponentAllowanceRows(Array.isArray(inputs.componentAllowances) ? inputs.componentAllowances : []);
     updateBuriedFieldVisibility();
@@ -2061,13 +1905,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (value == null) return;
     const input = document.getElementById(id);
     if (input) input.value = String(value);
-  }
-
-  function setDisplayValue(id, value, transform) {
-    if (value == null) return;
-    const nextValue = transform(Number(value));
-    if (!Number.isFinite(nextValue)) return;
-    setControlValue(id, roundForDisplay(nextValue, id));
   }
 
   function persistCircuitCases(updatedCaseIds = new Set()) {
@@ -2148,7 +1985,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr class="heattrace-circuit-case-row${row.id === editingCircuitCaseId ? ' is-editing' : ''}" data-circuit-case-id="${escHtml(row.id)}">
               <td><strong>${escHtml(row.name)}</strong><span>${escHtml(row.warnings.join(' | ') || 'No warnings')}</span></td>
               <td>${renderBranchStatusBadge(row.status)}</td>
-              <td>${escHtml(formatLength(row.effectiveTraceLengthFt ?? row.lineLengthFt, row.unitSystem))} / ${escHtml(formatLength(row.maxCircuitLengthFt, row.unitSystem))}<br><span>${escHtml(formatLength(row.componentAllowanceLengthFt || 0, row.unitSystem))} allowance</span></td>
+              <td>${escHtml(formatLength(row.effectiveTraceLengthFt ?? row.lineLengthFt))} / ${escHtml(formatLength(row.maxCircuitLengthFt))}<br><span>${escHtml(formatLength(row.componentAllowanceLengthFt || 0))} allowance</span></td>
               <td>${escHtml(formatHeatTraceCableType(row.heatTraceCableType))}<br>${row.selectedWPerFt.toFixed(1)} W/ft x ${row.traceRunCount || 1}</td>
               <td>${row.totalWatts.toFixed(0)} W<br>${row.loadAmps.toFixed(1)} A @ ${escHtml(formatVoltage(row.voltageV))}<br><span>${row.requiredWatts.toFixed(0)} W required</span></td>
               <td>
@@ -2202,7 +2039,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function getReportActiveResult(preferredResult = null) {
-    const result = preferredResult || currentHeatTraceResult || getLiveAnalysisResult() || getStudies().heatTraceSizing || null;
+    const result = preferredResult || currentHeatTraceResult || shownResult();
     if (result && !result.unitSystem) {
       result.unitSystem = activeUnitSystem;
     }
@@ -2734,20 +2571,6 @@ function roundForDisplay(value, fieldId) {
   return value.toFixed(decimals);
 }
 
-function setLabelText(label, text) {
-  const helpButton = label.querySelector('.helpBtn');
-  if (helpButton) {
-    const existingTextNode = Array.from(label.childNodes).find(node => node.nodeType === Node.TEXT_NODE);
-    if (existingTextNode) {
-      existingTextNode.textContent = `${text} `;
-    } else {
-      label.insertBefore(document.createTextNode(`${text} `), helpButton);
-    }
-    return;
-  }
-  label.innerHTML = text;
-}
-
 function cToF(tempC) {
   return (tempC * 9 / 5) + 32;
 }
@@ -2817,7 +2640,7 @@ const imperialToMetric = {
   maintainTempC: fToC,
   insulationThicknessIn: inches => inches * 25.4,
   lineLengthFt: feet => feet * 0.3048,
-  windSpeedMph: mph => mph * 1.60934,
+  windSpeedMph: mph => mph * 1.609344,
   maxCircuitLengthFt: feet => feet * 0.3048,
   burialDepthFt: feet => feet * 0.3048,
 };
@@ -2827,7 +2650,7 @@ const metricToImperial = {
   maintainTempC: cToF,
   insulationThicknessIn: mm => mm / 25.4,
   lineLengthFt: meters => meters / 0.3048,
-  windSpeedMph: kmh => kmh / 1.60934,
+  windSpeedMph: kmh => kmh / 1.609344,
   maxCircuitLengthFt: meters => meters / 0.3048,
   burialDepthFt: meters => meters / 0.3048,
 };

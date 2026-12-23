@@ -71,6 +71,8 @@ import {
   createCableScheduleColumns,
   createCableSchedulePresets
 } from '../cable-schedule/scheduleConfig.js';
+import { shownValueOf, titleWithUnit } from '../units/unitLayer.mjs';
+import { headerUnit, headerWithoutUnit, importedMeasure } from '../units/unitText.mjs';
 import {
   CABLE_LIBRARY_EVIDENCE_STATUS,
   assessCableTypical,
@@ -581,7 +583,7 @@ async function initCableSchedule() {
         if (!cell) return false;
         const field = cell.firstElementChild || cell.firstChild;
         if (field && typeof field.value === 'string') {
-          const value = field.value.toLowerCase();
+          const value = `${field.value} ${shownValueOf(field)}`.toLowerCase();
           if (value.includes(term)) return true;
           if (col.multiple && field.selectedOptions) {
             return Array.from(field.selectedOptions).some(option => option.value.toLowerCase().includes(term));
@@ -714,6 +716,7 @@ async function initCableSchedule() {
       const listId = ensureDatalist(col, tr, rowData, options.modal || editorModal);
       if (listId) field.setAttribute('list', listId);
     }
+    if (col.baseUnit) field.dataset.baseUnit = col.baseUnit;
     field.name = col.key;
     const val = rowData[col.key];
     if (col.multiple) {
@@ -976,7 +979,7 @@ async function initCableSchedule() {
         fieldContainer.className = 'modal-form-field';
         const label = document.createElement('label');
         label.setAttribute('for', fieldId);
-        label.textContent = col.label;
+        label.textContent = titleWithUnit(col.label, col.baseUnit);
         if (col.tooltip) label.title = col.tooltip;
         const field = createEditorField(col, tr);
         field.id = fieldId;
@@ -1619,7 +1622,7 @@ async function initCableSchedule() {
           const label = document.createElement('label');
           const fieldId = `cable-library-${col.key}`;
           label.setAttribute('for', fieldId);
-          label.textContent = col.label;
+          label.textContent = titleWithUnit(col.label, col.baseUnit);
           if (col.tooltip) label.title = col.tooltip;
           const field = this.createField(col, { rowData: templateForFields, modal: this.modal });
           field.id = fieldId;
@@ -2460,9 +2463,10 @@ async function initCableSchedule() {
         tableEl.className = 'quick-add-table';
         const thead = tableEl.createTHead();
         const header = thead.insertRow();
-        ['Tag', 'From', 'To', 'Cable Type', 'Conductor Size', 'Length', 'Raceway(s)'].forEach(label => {
+        ['Tag', 'From', 'To', 'Cable Type', 'Conductor Size', 'Length (ft)', 'Raceway(s)'].forEach(label => {
           const th = document.createElement('th');
           th.textContent = label;
+          if (label.startsWith('Length')) th.dataset.baseUnit = 'ft';
           header.appendChild(th);
         });
         bodyTable = tableEl.createTBody();
@@ -2904,7 +2908,11 @@ async function initCableSchedule() {
     importHeaderLookup.set(normalizeImportHeader(col.label), col.key);
   });
   importAliasMap.forEach((value, key) => importHeaderLookup.set(key, value));
-  const resolveImportHeaderKey = header => importHeaderLookup.get(normalizeImportHeader(header)) || '';
+  const baseUnits = new Map(columns.filter(col => col.baseUnit).map(col => [col.key, col.baseUnit]));
+  const resolveImportHeaderKey = header => {
+    const plain = importHeaderLookup.get(normalizeImportHeader(headerWithoutUnit(header))) || '';
+    return importHeaderLookup.get(normalizeImportHeader(header)) || (baseUnits.has(plain) && headerUnit(header, baseUnits.get(plain)) ? plain : '');
+  };
   const parseImportValue = (key, value) => {
     if (value === undefined || value === null) return '';
     if (key === 'raceway_ids') {
@@ -2947,7 +2955,7 @@ async function initCableSchedule() {
     const buildImportedRows = mappings => rows.map(source => {
       const row = {};
       mappings.forEach(([header, key]) => {
-        row[key] = parseImportValue(key, source[header]);
+        row[key] = importedMeasure(header, parseImportValue(key, source[header]), baseUnits.get(key));
       });
       row.last_modified = new Date().toISOString();
       return readSheetRow(row, columns);
@@ -2991,7 +2999,7 @@ async function initCableSchedule() {
           columns.forEach(col => {
             const option = document.createElement('option');
             option.value = col.key;
-            option.textContent = col.label;
+            option.textContent = titleWithUnit(col.label, col.baseUnit);
             select.appendChild(option);
           });
           select.value = resolveImportHeaderKey(header);
