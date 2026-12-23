@@ -2,7 +2,7 @@
 /** What Bus Duct Sizing says: the busway to use, and which of its three checks governs. */
 import { numberOrNull, tidyNumber, withUnit } from '../answerModel.mjs';
 import { STANDARD_BUSWAY_RATINGS } from '../busDuctSizing.mjs';
-import { positive, startingValuesNote } from './sizingWords.mjs';
+import { aOrAn, positive, startingValuesNote } from './sizingWords.mjs';
 
 /** @type {import('../studyAnswers.mjs').DescribeStudy} */
 export function describeBusDuctSizing(result) {
@@ -21,7 +21,7 @@ export function describeBusDuctSizing(result) {
   const taken = 1 - Number(ampacity.combinedFactor);
   return {
     headline: !carries ? `No listed busway carries ${withUnit(load, 'A')} here.`
-      : failures.length ? `The ${name} carries the load, but ${failures.join(' and ')}.` : `Use a ${name}.`,
+      : failures.length ? `The ${name} carries the load, but ${failures.join(' and ')}.` : `Use ${aOrAn(name)}.`,
     measures: [
       { label: 'Load on the busway', value: load, unit: 'A', digits: 0, max: Number(ampacity.deratedAmpacity), limitName: 'carries here' },
       { label: 'Voltage drop over the run', value: numberOrNull(drop?.vdPercent), unit: '%', digits: 2, max: limit, limitName: 'limit' },

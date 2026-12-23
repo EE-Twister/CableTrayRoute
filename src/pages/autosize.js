@@ -10,6 +10,14 @@ import {
 } from '../../analysis/autoSize.mjs';
 import { initAutoSizeProject } from './autosizeProject.js';
 import { recalculateOnInput } from '../components/resultFreshness.js';
+import { buildAnswer } from '../../analysis/answerModel.mjs';
+import { describeFeederSize, describeMotorSize, describeTransformerSize, parallelFeederResult } from '../../analysis/answers/autoSizeAnswer.mjs';
+import { renderAnswer } from '../components/answerStrip.mjs';
+import { clearFieldMessages, showInputError } from '../components/fieldMessage.js';
+import { mountSiteDataStrip, showSiteTag } from '../components/siteDataStrip.js';
+import { siteFieldsFor } from '../siteFieldMap.mjs';
+import { feederCircuit, motorCircuit, mountCircuit, transformerCircuit } from '../sizing/circuitStrip.mjs';
+import { measureHtml } from '../units/unitLayer.mjs';
 
 const INSTALLATION_LABELS = {
   conduit: 'Conduit / Raceway',
@@ -40,6 +48,22 @@ document.addEventListener('DOMContentLoaded', () => {
       if (panel) panel.hidden = false;
     });
   });
+
+  const site = mountSiteDataStrip({ before: document.getElementById('site-strip-place'), fields: siteFieldsFor('autosize.html') });
+  // The strip tags the first of its two fields. The other shows the same value until somebody types in it.
+  const motorAmbient = document.getElementById('motor-ambient');
+  const tagMotorAmbient = () => {
+    const shared = site.read('ambientMaxC');
+    showSiteTag(motorAmbient, Number(motorAmbient.value) === Number(shared.value) ? shared : { state: motorAmbient.value === '' ? 'missing' : 'typed', source: '', detail: '' });
+  };
+  document.addEventListener('input', event => { if (['motor-ambient', 'feeder-ambient'].includes(event.target?.id)) tagMotorAmbient(); });
+  tagMotorAmbient();
+
+  /** The answer and the circuit at the top of a result. @param {string} kind feeder, motor or xfmr */
+  function showAnswer(kind, answer, circuit) {
+    renderAnswer(document.getElementById(`${kind}-answer`), answer && buildAnswer(answer), { heading: 'h3' });
+    mountCircuit(document.getElementById(`${kind}-circuit`), circuit);
+  }
 
   // -------------------------------------------------------------------------
   // Tab 1: Feeder / Branch Circuit
@@ -72,10 +96,14 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('feeder-cost-comparison').hidden = true;
       return;
     }
+    if (result.error) {
+      const asked = { loadAmps: result.loadAmps, continuous, material, ocpdRating: result.ocpdRating, installationType, ambientTempC };
+      result = parallelFeederResult(result, asked) || result;
+    }
     renderFeederResult('feeder-results', result);
     feederProject.offer(result, document.getElementById('feeder-results'));
 
-    if (!result.error && result.requiredAmps) {
+    if (!result.error && result.requiredAmps && result.ocpdRating) {
       const costOptions = minimizeCostConductors(result.requiredAmps, tempRating, {
         ambientTempC,
         bundledConductors,
@@ -85,13 +113,14 @@ document.addEventListener('DOMContentLoaded', () => {
         allowAluminum: true,
         maxParallel: 4,
       });
-      renderCostComparison('feeder-cost-comparison', costOptions, material, result.conductorSize);
+      renderCostComparison('feeder-cost-comparison', costOptions, material, result.conductorSize, result.sets || 1);
     } else {
       document.getElementById('feeder-cost-comparison').hidden = true;
     }
   }
   document.getElementById('feeder-form').addEventListener('submit', e => {
     e.preventDefault();
+    clearFieldMessages(e.currentTarget);
     runFeeder();
   });
   const feederProject = initAutoSizeProject('feeder');
@@ -126,6 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   document.getElementById('motor-form').addEventListener('submit', e => {
     e.preventDefault();
+    clearFieldMessages(e.currentTarget);
     runMotor();
   });
   const motorProject = initAutoSizeProject('motor');
@@ -169,6 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   document.getElementById('xfmr-form').addEventListener('submit', e => {
     e.preventDefault();
+    clearFieldMessages(e.currentTarget);
     runTransformer();
   });
   recalculateOnInput({ inputs: '#xfmr-form', regions: ['xfmr-results'], recalculate: runTransformer });
@@ -177,8 +208,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // Render helpers
   // -------------------------------------------------------------------------
   function renderError(containerId, message) {
-    const div = document.getElementById(containerId);
-    div.innerHTML = `<p class="alert-error" role="alert">Error: ${message}</p>`;
+    document.getElementById(containerId).innerHTML = '';
+    showInputError(message, { title: 'Nothing was sized', form: document.getElementById(containerId.replace('-results', '-form')) });
   }
 
   function row(label, value) {
@@ -190,7 +221,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (r.error) { div.innerHTML = `<p class="alert-error">${r.error}</p>`; return; }
     div.innerHTML = `
       <section class="results-panel" aria-label="Feeder sizing results">
-        <h3>Feeder / Branch Circuit Sizing</h3>
+        <div id="feeder-answer"></div>
+        <div id="feeder-circuit"></div>
+        <details class="sizing-details">
+        <summary>Every value behind this size</summary>
         <table class="results-table">
           <tbody>
             ${r.kw !== undefined ? row('Load (kW)', `${r.kw} kW @ PF ${r.pf}`) : ''}
@@ -201,21 +235,23 @@ document.addEventListener('DOMContentLoaded', () => {
             ${r.bundledConductors > 3 && r.ampacityTable !== '310.17' ? row('Bundled conductors', `${r.bundledConductors} (derating applied)`) : ''}
             ${r.installationType !== 'conduit' ? row('Installation type', INSTALLATION_LABELS[r.installationType] || r.installationType) : ''}
             ${r.deratingFactor < 1 ? row('Combined derating factor', r.deratingFactor.toFixed(3)) : ''}
-            ${row('Conductor size', `${r.conductorSize} (${r.material}, ${r.insulationTempRating || r.tempRating} C insulation)`)}
-            ${row('Terminal temperature cap', `${r.terminalTempRating} C`)}
+            ${row('Conductor size', r.sets > 1 ? `${r.sets} sets of ${r.conductorSize} (${r.material})` : `${r.conductorSize} (${r.material}, ${r.insulationTempRating || r.tempRating} C insulation)`)}
+            ${r.terminalTempRating ? row('Terminal temperature cap', `${r.terminalTempRating} C`) : ''}
             ${row('Conductor ampacity', `${r.conductorAmpacity} A`)}
             ${r.tableAmpacity && r.tableAmpacity !== r.conductorAmpacity ? row(`Table ${r.ampacityTable || '310.16'} ampacity`, `${r.tableAmpacity} A`) : ''}
             ${r.deratingFactor < 1 ? row('Installed ampacity (derated)', `${r.installedAmpacity} A`) : ''}
             ${row('OCPD rating', `${r.ocpdRating} A`)}
           </tbody>
         </table>
-        <details class="method-panel">
-          <summary>NEC References</summary>
+        </details>
+        ${r.nec ? `<details class="method-panel">
+          <summary>NEC references</summary>
           <ul>
             ${Object.values(r.nec).filter(Boolean).map(ref => `<li>${ref}</li>`).join('')}
           </ul>
-        </details>
+        </details>` : ''}
       </section>`;
+    showAnswer('feeder', describeFeederSize(r), feederCircuit(r));
   }
 
   function renderMotorResult(containerId, r) {
@@ -223,7 +259,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (r.error) { div.innerHTML = `<p class="alert-error">${r.error}</p>`; return; }
     div.innerHTML = `
       <section class="results-panel" aria-label="Motor branch circuit results">
-        <h3>Motor Branch Circuit Sizing</h3>
+        <div id="motor-answer"></div>
+        <div id="motor-circuit"></div>
+        <details class="sizing-details">
+        <summary>Every value behind these sizes</summary>
         <table class="results-table">
           <tbody>
             ${row('Motor HP', `${r.hp} HP`)}
@@ -242,13 +281,15 @@ document.addEventListener('DOMContentLoaded', () => {
             ${row('Overload relay setpoint', `${r.overloadSetpoint} A (${r.overloadPercent}% of ${r.overloadBasis === 'nameplate' ? 'nameplate FLA' : 'table FLC'} ${r.overloadBasisAmps} A)`)}
           </tbody>
         </table>
-        <details class="method-panel">
-          <summary>NEC References</summary>
+        </details>
+        ${r.nec ? `<details class="method-panel">
+          <summary>NEC references</summary>
           <ul>
             ${Object.values(r.nec).filter(Boolean).map(ref => `<li>${ref}</li>`).join('')}
           </ul>
-        </details>
+        </details>` : ''}
       </section>`;
+    showAnswer('motor', describeMotorSize(r), motorCircuit(r));
   }
 
   function secondarySetLabel({ sets, size }) {
@@ -260,7 +301,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (r.error) { div.innerHTML = `<p class="alert-error">${r.error}</p>`; return; }
     div.innerHTML = `
       <section class="results-panel" aria-label="Transformer sizing results">
-        <h3>Transformer Sizing</h3>
+        <div id="xfmr-answer"></div>
+        <div id="xfmr-circuit"></div>
+        <details class="sizing-details">
+        <summary>Every value behind these sizes</summary>
         <table class="results-table">
           <tbody>
             ${row('Required load', `${r.loadKva} kVA`)}
@@ -276,21 +320,23 @@ document.addEventListener('DOMContentLoaded', () => {
             ${r.secondaryTableAmpacity && r.secondaryTableAmpacity !== r.secondaryConductorAmpacity ? row('Secondary table ampacity before terminal cap', `${r.secondaryTableAmpacity} A`) : ''}
           </tbody>
         </table>
+        </details>
         <details class="method-panel">
-          <summary>NEC References</summary>
+          <summary>NEC references</summary>
           <ul>
             ${Object.values(r.nec).map(ref => `<li>${ref}</li>`).join('')}
           </ul>
         </details>
       </section>`;
+    showAnswer('xfmr', describeTransformerSize(r), transformerCircuit(r));
   }
 
-  function renderCostComparison(containerId, options, baseMaterial, baseSize) {
+  function renderCostComparison(containerId, options, baseMaterial, baseSize, baseSets = 1) {
     const div = document.getElementById(containerId);
     if (!options || options.length === 0) { div.hidden = true; return; }
 
-    // Baseline = single conductor with the originally-selected material
-    const baseOpt = options.find(o => o.nParallel === 1 && o.material === baseMaterial);
+    // The size chosen above is what the others are compared with.
+    const baseOpt = options.find(o => o.nParallel === baseSets && o.material === baseMaterial);
     const baseCost = baseOpt ? baseOpt.costPerFtPerPhase : null;
 
     const matAbbr = { copper: 'Cu', aluminum: 'Al' };
@@ -298,7 +344,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const rows = options.map((opt, i) => {
       const config = `${opt.nParallel === 1 ? '1×' : opt.nParallel + '×'}${opt.size} ${matAbbr[opt.material] || opt.material}`;
       const ampLabel = `${opt.installedAmpacity} A`;
-      const costLabel = opt.costPerFtPerPhase !== null ? `$${opt.costPerFtPerPhase.toFixed(2)}` : 'N/A';
+      const costLabel = opt.costPerFtPerPhase !== null ? measureHtml(opt.costPerFtPerPhase, '$/ft', { digits: 2 }) : 'N/A';
 
       let vsLabel = '—';
       let vsClass = '';
@@ -310,7 +356,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       const isCheapest = i === 0;
-      const isSelected = opt.nParallel === 1 && opt.material === baseMaterial && opt.size === baseSize;
+      const isSelected = opt.nParallel === baseSets && opt.material === baseMaterial && opt.size === baseSize;
       const rowClass = isSelected ? 'cost-row-selected' : isCheapest ? 'cost-row-best' : '';
 
       const badge = isSelected
@@ -332,8 +378,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     div.innerHTML = `
       <section class="results-panel" aria-label="Conductor cost comparison">
-        <h3>Conductor Cost Comparison
-          <small class="cost-subtitle"> — est. $/ft per phase conductor</small>
+        <h3>What other sets would cost
+          <small class="cost-subtitle">, estimated for each phase conductor</small>
         </h3>
         <p class="field-hint">Indicative pricing (RS Means-based).
           Verify with current supplier quotes before procurement.</p>
@@ -342,7 +388,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr>
               <th>Configuration</th>
               <th>Installed Ampacity</th>
-              <th>$/ft/phase</th>
+              <th>Cost per phase</th>
               <th>vs. Selected</th>
               <th>Notes</th>
             </tr>

@@ -852,6 +852,8 @@ export function sizeFeeder(params) {
     }
     return {
       error: 'Load exceeds maximum single-conductor capacity; use parallel conductors',
+      loadAmps,
+      ocpdRating: ocpd,
       parallelSuggestion,
     };
   }

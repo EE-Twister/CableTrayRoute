@@ -22,5 +22,13 @@ export default {
     type: { 'length-ft': ['100', '30.48'], 'spacing-in': ['6', '152.4'], 'span-ft': ['10', '3.048'], 'fault-ka': '65', 'current-a': '1500' },
     shows: [/30.48 m/, /at most 0\.369 m/, /152\.4 mm/, /3.048 m installed/, /kg\/m/, /Ω\/km/, /cm³/],
     neverShows: [/\d ft\b/, /\d psi\b/]
+  },
+  autosize: {
+    press: '#feeder-form',
+    regions: ['feeder-results', 'feeder-cost-comparison'],
+    // The method is the NEC's: A, V, kVA, hp, °C and AWG in both. Only the cost is for a length: $/ft x 3.28084 = $/m.
+    type: { 'feeder-amps': '60' },
+    shows: [/\$\/m/],
+    neverShows: [/\$\/ft/]
   }
 };

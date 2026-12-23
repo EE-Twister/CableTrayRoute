@@ -2,7 +2,7 @@
 /** What Battery Sizing says: the bank and the UPS to use, how long they run and what the size rests on. */
 import { countOf, numberOrNull, withUnit } from '../answerModel.mjs';
 import { runtimeCurve } from '../batterySizing.mjs';
-import { positive, servedLoadsNote, startingValuesNote } from './sizingWords.mjs';
+import { aOrAn, positive, servedLoadsNote, startingValuesNote } from './sizingWords.mjs';
 
 const SCREENING = 'This is a screening size from typical battery data. Order from the maker’s discharge table and the full duty cycle.';
 
@@ -29,7 +29,7 @@ function upsMeasure(result) {
 }
 
 /** @param {any} result */
-const upsWords = result => (result.upsAdequate === false || !positive(result.standardKva) ? 'no listed UPS is large enough' : `a ${withUnit(result.standardKva, 'kVA')} UPS`);
+const upsWords = result => (result.upsAdequate === false || !positive(result.standardKva) ? 'no listed UPS is large enough' : `${aOrAn(withUnit(result.standardKva, 'kVA'))} UPS`);
 
 /** @type {import('../studyAnswers.mjs').DescribeStudy} */
 export function describeBatterySizing(result) {
@@ -59,7 +59,7 @@ export function describeBatterySizing(result) {
   return {
     headline: tooSmall
       ? `No single standard bank holds the ${withUnit(needed, 'kWh', 0)} that is needed. The largest is ${withUnit(bank, 'kWh')}.`
-      : `Use a ${withUnit(bank, 'kWh')} battery bank and ${upsWords(result)}.`,
+      : `Use ${aOrAn(withUnit(bank, 'kWh'))} battery bank and ${upsWords(result)}.`,
     label: tooSmall || result.upsAdequate === false ? undefined : 'Large enough',
     measures: [
       { label: 'Time it runs the average load', value: runtime, unit: 'h', digits: 2, min: asked, limitName: 'needed', warnAt: 1, note: `At the end of its life and at ${withUnit(Number(result.ambientTempC), '°C')}.` },

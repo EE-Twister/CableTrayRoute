@@ -14,7 +14,10 @@ const all = (await Promise.all(files.map(name => import(new URL(name, folder).hr
 /** The values of a sketch as the page reads them, from numbers and words in place of its inputs. */
 const values = (fields, given) => Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, readSketchField(key, { ...field, input: undefined, value: given[key] })]));
 
-for (const { charts = {}, sketches = {} } of all) {
+for (const { charts = {}, sketches = {}, drawings = {} } of all) {
+  for (const [name, draw] of Object.entries(drawings)) {
+    it(`drawing: ${name}`, () => { for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(draw({ width })), [], `${name} at ${width} px`); });
+  }
   for (const [name, model] of Object.entries(charts)) {
     it(`chart: ${name}`, () => {
       assert.ok(model, 'there is something to draw');

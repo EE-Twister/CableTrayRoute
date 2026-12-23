@@ -2,7 +2,7 @@
 /** What Generator Sizing says: the set to use, whether the load or a motor start decides it, and what is left. */
 import { countOf, numberOrNull, withUnit } from '../answerModel.mjs';
 import { selectStandardSize } from '../generatorSizing.mjs';
-import { positive, servedLoadsNote, startingValuesNote } from './sizingWords.mjs';
+import { aOrAn, positive, servedLoadsNote, startingValuesNote } from './sizingWords.mjs';
 
 /** What decides the size. @param {any} result @returns {'motor' | 'load'} */
 export const generatorGovernor = result => (Number(result?.stepRequiredKw) > Number(result?.siteDeratedKw) ? 'motor' : 'load');
@@ -28,12 +28,12 @@ export function describeGeneratorSizing(result) {
   const starting = result.stepLoad ? ` Starting the ${hp} motor needs ${withUnit(Number(result.stepRequiredKw), 'kW', 0)}.` : ' No motor start was checked.';
   return {
     headline: size
-      ? `Use a ${withUnit(size, 'kW')} set. ${motor ? `Starting the ${hp} motor decides the size.` : 'The running load decides the size.'}`
+      ? `Use ${aOrAn(withUnit(size, 'kW'))} set. ${motor ? `Starting the ${hp} motor decides the size.` : 'The running load decides the size.'}`
       : `No listed set is large enough. ${withUnit(required, 'kW', 0)} is needed.`,
     measures,
     meaning: [
-      `The load needs a ${withUnit(Number(result.siteDeratedKw), 'kW', 0)} rating${share < 1 ? ` after ${withUnit((1 - share) * 100, '%', 0)} less for altitude and heat` : ''}.${starting}`,
-      size && motor && loadOnly && loadOnly < size ? `With a soft starter or a drive on that motor, a ${withUnit(loadOnly, 'kW')} set could be enough.` : '',
+      `The load needs ${aOrAn(withUnit(Number(result.siteDeratedKw), 'kW', 0))} rating${share < 1 ? ` after ${withUnit((1 - share) * 100, '%', 0)} less for altitude and heat` : ''}.${starting}`,
+      size && motor && loadOnly && loadOnly < size ? `With a soft starter or a drive on that motor, ${aOrAn(withUnit(loadOnly, 'kW'))} set could be enough.` : '',
       size ? '' : 'Use two or more sets in parallel, or ask the maker.',
     ].filter(Boolean).join(' '),
     next: [{ label: 'Check the motor start', href: 'motorStart.html' }],

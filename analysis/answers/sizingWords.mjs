@@ -15,3 +15,6 @@ export function servedLoadsNote(result) {
 /** Site values the result rests on that nobody entered. @param {any} result */
 export const startingValuesNote = result => (result?.startingValues?.length
   ? `Nobody entered these, they are the page’s starting values: ${result.startingValues.join(', ')}.` : '');
+
+/** "a 90 A", "an 80 A": the article as the number is said. @param {string} text starts with a number */
+export const aOrAn = text => `${/^(8|11(,\d{3})?(?![\d,])|18(,\d{3})?(?![\d,]))/.test(text) ? 'an' : 'a'} ${text}`;

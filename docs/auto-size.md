@@ -2,6 +2,15 @@
 
 Auto-Size picks conductors, breakers and transformer protection from selected NEC 2023 rules. Results are an engineering aid and need review by the engineer and the AHJ.
 
+
+## Reading the result
+
+The answer names the conductor and the breaker, says how much of the conductor is used and which rule decides.
+A row of symbols shows the size of each part from the source to the load. Every value behind it is one click away.
+
+When one conductor per phase isn't enough, the feeder answer gives equal parallel sets with their
+breaker. "Send this size" then writes the number of sets to the Cable Schedule as well.
+
 ## Values from the project
 
 With a project open, **Fill from the project** lists its circuits, loads and motors. Picking one fills the form, and each field says where its value comes from. A field you change says **Typed here** and can go back to the project's value. Continuous comes from the duty in the Load List, or from the design basis where no duty is entered. In a conduit the number of conductors counts every power cable that shares it. Motors on a voltage that the NEC tables do not list, such as 400 V, are not offered.
