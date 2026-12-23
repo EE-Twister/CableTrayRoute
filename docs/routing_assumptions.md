@@ -39,6 +39,8 @@ These assumptions suit early design estimates; field conditions may require adju
 
 Editing a raceway, a cable or a routing setting marks the results out of date until routing is run again. Results and cached runs from an earlier version of the router have to be run again too. **Rebalance Tray Fill** works from the routes on screen, so it asks for a new run first if the inputs have changed; it saves the new routes to the Cable Schedule.
 
+The other pages (Procurement, Spool Sheets, Cost Estimate, the Dashboard, the report and the step bar) call routes old when the ends, coordinates, group, size, diameter or raceways of a cable, a tray, a conduit, a ductbank or the project's fill limit have changed. A breaker on a panel or the current of a cable does not make them old. Routes saved before December 2026 hold no such record and are compared with the whole project.
+
 ## Where a cable joins and leaves a tray
 
 - A cable joins a tray at the nearest point to its start or end when that point is within **Tray Proximity Threshold**, and leaves it there; only the length between those points is counted. It can also change trays at any point where the end of one tray meets another, not just at the ends of both.
