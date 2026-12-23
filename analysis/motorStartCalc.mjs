@@ -183,6 +183,27 @@ export function getStarterProfile(c) {
   };
 }
 
+/** Starting (locked-rotor) power factor entered on a motor, 0 to 1, or null. */
+export function enteredStartingPowerFactor(record) {
+  const value = firstPositive(record?.starting_pf, record?.props?.starting_pf);
+  if (value === null || value > 100) return null;
+  return value > 1 ? value / 100 : value;
+}
+
+/**
+ * The share of the supply voltage lost while a start draws `x`, which is its kVA at rated voltage over the
+ * short-circuit kVA. A starting motor is a fixed impedance, so the voltage divides between it and the supply:
+ * dip = 1 - 1 / |1 + x at the angle between the two|, and x / (1 + x) with no angle.
+ * https://www.cedengineering.com/userfiles/Introduction%20to%20Motor%20Starting%20Analysis-R1.pdf : V = V0 (1 - kVAm / (kVAm + kVAsc)).
+ * @param {number} x
+ * @param {{ theveninR?: number, theveninX?: number, startingPowerFactor?: number | null }} [angles] with no starting
+ *   power factor the two add in line, which is the deepest dip they can give
+ */
+export function startingDipPu(x, { theveninR = 0, theveninX = 0, startingPowerFactor = null } = {}) {
+  const angle = startingPowerFactor ? Math.atan2(theveninX, theveninR) - Math.acos(startingPowerFactor) : 0;
+  return Math.max(0, 1 - 1 / Math.hypot(1 + x * Math.cos(angle), x * Math.sin(angle)));
+}
+
 export function isMotorComponent(component) {
   const subtype = `${component?.subtype || ''}`.toLowerCase();
   const type = `${component?.type || ''}`.toLowerCase();
@@ -348,6 +369,7 @@ export function runMotorStart(input = {}) {
     const theveninR = Number(c.thevenin_r ?? c.props?.thevenin_r ?? c.theveninR ?? c.props?.theveninR) || 0;
     const theveninX = Number(c.thevenin_x ?? c.props?.thevenin_x ?? c.theveninX ?? c.props?.theveninX) || 0;
     const Zth = Math.hypot(theveninR, theveninX);
+    const supply = { theveninR, theveninX, startingPowerFactor: enteredStartingPowerFactor(c) };
     // Without a source impedance the sag cannot be computed; report it as not
     // computed instead of a 0% sag that reads like a pass.
     const inertia = Number(c.inertia ?? c.props?.inertia) || 0;
@@ -382,10 +404,9 @@ export function runMotorStart(input = {}) {
      */
     const starterOutput = (time, slip) => {
       if (profile.type === 'soft_starter') {
-        const ramp = profile.initialVoltagePu + (1 - profile.initialVoltagePu) * Math.min(time / profile.rampTimeSec, 1);
-        const limit = profile.softStartCurrentLimitPu ? profile.softStartCurrentLimitPu / (multiple * curve.current(slip)) : 1;
-        const voltage = Math.min(ramp, limit);
-        return { voltage, line: voltage };
+        const voltage = profile.initialVoltagePu + (1 - profile.initialVoltagePu) * Math.min(time / profile.rampTimeSec, 1);
+        const limit = profile.softStartCurrentLimitPu ? profile.softStartCurrentLimitPu / (multiple * curve.current(slip)) : Infinity;
+        return { voltage, line: voltage, limit };
       }
       if (profile.type === 'wye_delta') {
         // Each winding sees 1/sqrt(3) of line voltage in wye: a third of the line current and torque.
@@ -399,14 +420,15 @@ export function runMotorStart(input = {}) {
     };
     /** Record the current and sag of one moment and give the motor torque there, in N.m. */
     const sample = (time, slip) => {
-      const { voltage, line } = starterOutput(time, slip);
-      const lineI = Ilr * line * curve.current(slip);
-      peakLineI = Math.max(peakLineI, lineI);
-      let Vterm = V - Math.sqrt(3) * lineI * Zth;
-      const Vdrop = Math.sqrt(3) * lineI * (Vterm / V) * Zth;
-      Vterm = V - Vdrop;
-      maxDrop = Math.max(maxDrop, Vdrop);
-      return baseTorque * curve.torque(slip) * (voltage * Vterm / V) ** 2;
+      const { voltage, line, limit = Infinity } = starterOutput(time, slip);
+      const fullI = Ilr * curve.current(slip);
+      peakLineI = Math.max(peakLineI, fullI * Math.min(line, limit));
+      const x = Math.sqrt(3) * fullI * Zth / V;
+      const freeDip = startingDipPu(x * line, supply);
+      // A soft starter at its limit holds the current there, however far the supply sags.
+      const dip = Math.min(freeDip, x * limit);
+      maxDrop = Math.max(maxDrop, dip);
+      return baseTorque * curve.torque(slip) * Math.min(voltage * (1 - freeDip), limit) ** 2;
     };
 
     let accelTime = null;
@@ -442,7 +464,7 @@ export function runMotorStart(input = {}) {
     results[c.id] = {
       // The highest line current the starter draws, which is what produced the reported sag.
       inrushKA: Number((peakLineI / 1000).toFixed(2)),
-      voltageSagPct: noImpedance.length ? null : Number(((maxDrop / V) * 100).toFixed(2)),
+      voltageSagPct: noImpedance.length ? null : Number((maxDrop * 100).toFixed(2)),
       accelTime: accelTime === null ? null : Number(accelTime.toFixed(2)),
       starterType: profile.type,
       ...(reachedSpeed ? {} : { reachedSpeed: false }),

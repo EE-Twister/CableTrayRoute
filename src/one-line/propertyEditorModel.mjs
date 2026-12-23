@@ -35,6 +35,7 @@ function createGeneralLabelOverrides(getHarmonicProfileOptions) {
     stall_time: 'Stall Time (s)',
     synchronous_speed_rpm: 'Synchronous Speed (rpm)',
     inrushMultiple: 'Inrush Multiple (× FLA)',
+    starting_pf: 'Starting Power Factor',
     thevenin_r: 'Thevenin R (Ω)',
     thevenin_x: 'Thevenin X (Ω)',
     inertia: 'Inertia (kg·m²)',
