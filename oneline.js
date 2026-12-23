@@ -6,6 +6,8 @@ import { scheduleNoncriticalWork } from './src/one-line/deferredStartup.js';
 import { createBoxSpatialIndex, createOneLineRenderPerformance, prepareAtomicRenderLayer, snapComponentsToGrid } from './src/one-line/renderPerformance.js';
 import { createProtectiveDeviceCatalogLoader } from './src/protectiveDevices/catalogLoader.mjs';
 import { loadReferencedProtectiveDevices } from './src/protectiveDevices/calculationCatalog.mjs';
+import { attachLinkedCurves } from './src/protectiveDevices/linkedCurve.mjs';
+import { componentTripSettings } from './analysis/tcc/tripSettingsModel.mjs';
 import { getOneLine, setOneLine, getEquipment, setEquipment, getPanels, setPanels, getLoads, setLoads, getCables, getOneLineScheduleCollections, setCables, setProjectEntityCollections, addRaceway, getItem, setItem, migrateLegacyItem, getStudies, setStudies, getDesignBasis, getStudyAssessment, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudyProjectIdentity, on, getCurrentScenario, switchScenario, STORAGE_KEYS, openProject, saveProject, keepSavedState, isRemoteChange, haveRunInputsChanged, rebaseStudyRunContext, getSiteData } from './dataStore.mjs';
 import { projectNameFromHash } from './src/projectContext.js';
 import { buildStudyProvenance } from './analysis/studyLifecycle.mjs';
@@ -3720,11 +3722,13 @@ async function renderRightRailSequence() {
     drawSequenceOfOperation(root, { message: target ? 'Run short circuit to get a fault current for this location.' : '' }, { onShow: focusComponent });
     return;
   }
-  const devices = new Map((await loadReferencedProtectiveDevices(sheets.flatMap(sheet => sheet.components || []))).map(device => [device.id, device]));
+  const referenced = await loadReferencedProtectiveDevices(sheets.flatMap(sheet => sheet.components || []), { catalog: protectiveDeviceCatalog });
+  const devices = new Map((await attachLinkedCurves(protectiveDeviceCatalog, referenced)).map(device => [device.id, device]));
   if (token !== sequenceRenderToken) return;
   const result = buildSequenceOfOperation({ // every sheet: the source may be reached through an off-page link
     components: sheets.flatMap(sheet => sheet.components || []), faultId: target.id, faultCurrentA: faultA, isSource: isSourceComponent, isProtective: isProtectionComponent,
     resolveDevice: comp => devices.get(String(comp.tccId || comp.props?.device || '')) || null,
+    settingsOf: comp => componentTripSettings({ ...comp, tccId: comp.tccId || comp.props?.device }, getItem('tccSettings', null) || {}),
     voltageOf: comp => componentSystemVoltage(comp.id, comp, { shortCircuit: cachedStudyResults?.shortCircuit, readComponentVoltage: resolveComponentVoltageVolts })
   });
   drawSequenceOfOperation(root, { targetTag: getComponentTag(target), result }, { onShow: focusComponent });
