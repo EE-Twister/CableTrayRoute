@@ -1,5 +1,5 @@
 import {
-  runQuasiDynamic,
+  runQuasiDynamicInParts,
   compactQuasiDynamic,
   parseProfileCsv,
   builtinDailyProfile,
@@ -128,9 +128,10 @@ document.addEventListener('DOMContentLoaded', () => {
     problem: result => (result?.inputs && result.runMetadata?.valid !== false && result.busEnvelope?.length ? ''
       : result?.runMetadata?.convergence?.message || 'No hour has a solution, so there is nothing to show. Check the network and the profile.'),
     restore: restoreForm,
-    run({ model, readiness, options }) {
+    async run({ model, readiness, options, work }) {
       const { profiles, ...rest } = options;
-      const result = runQuasiDynamic(model, profiles, rest);
+      const result = await runQuasiDynamicInParts(model, profiles, rest, work);
+      if (!result) return null;
       result.inputs._formState = rest;
       const coverage = evaluateConvergenceCoverage(result.convergedCount, result.timestepCount, { minimumRatio: 1, minimumConverged: profiles.length });
       result.runMetadata = createStudyRunMetadata('quasiDynamic', readiness, coverage, { source: 'One-Line Diagram', profileRows: profiles.length });

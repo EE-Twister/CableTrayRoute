@@ -201,6 +201,32 @@ const cases = {
     assert.deepEqual(page.problems, []);
   },
 
+  async quasiDynamicCancel() {
+    // A year used to hold the page until it was done, with no sign of how far it was and no way out.
+    const page = await openSample({ html: 'quasidynamic.html', scripts: ['src/quasiDynamic.js'] });
+    page.type('profile-preset', 'annual');
+    const run = page.byId('run-btn');
+    page.byId('qd-form').dispatchEvent(new Event('submit', { bubbles: true }));
+    const bar = () => page.document.querySelector('.run-progress');
+    for (let i = 0; i < 100 && !bar(); i += 1) await page.wait(20);
+    assert.match(textOf(bar()), /[\d,]+ of 8,760 steps.*Cancel/);
+    assert.equal(run.disabled, true);
+    bar().querySelector('button').click();
+    assert.equal(bar(), null);
+    assert.equal(run.disabled, false);
+    assert.equal(run.textContent, 'Run Quasi-Dynamic Study');
+    assert.match(textOf(page.byId('results')), /You cancelled the run\. Nothing was saved\./);
+    await page.wait(300);
+    assert.equal(page.document.getElementById('qd-map'), null, 'the cancelled run draws nothing later');
+    assert.equal(page.store.getStudies().quasiDynamic, undefined);
+    // The next run starts afresh.
+    page.type('profile-text', '0, 0.5\n1, 1');
+    page.byId('qd-form').dispatchEvent(new Event('submit', { bubbles: true }));
+    await page.wait(200);
+    assert.equal(page.store.getStudies().quasiDynamic.timeSeries.length, 2);
+    assert.deepEqual(page.problems, []);
+  },
+
   async quasiDynamicOld() {
     // A result as it was saved before, with every bus of every hour.
     const { runQuasiDynamic } = await import('../analysis/quasiDynamic.mjs');
@@ -441,6 +467,7 @@ it('Contingency puts the worst outage first and says when a load has no second p
 it('Contingency works on a typed network with no project', () => inOwnProcess('contingencyBlank'));
 it('Contingency draws the saved result again on return', () => inOwnProcess('contingencyReturn'));
 it('Quasi-Dynamic draws the profile while it is typed and saves no buses for each hour', () => inOwnProcess('quasiDynamic'));
+it('Quasi-Dynamic says how far a long run is, and Cancel ends it', () => inOwnProcess('quasiDynamicCancel'));
 it('Quasi-Dynamic still opens a result saved with every bus of every hour', () => inOwnProcess('quasiDynamicOld'));
 it('Quasi-Dynamic runs a day and a year on a typed network', () => inOwnProcess('quasiDynamicBlank'));
 it('Probabilistic shows what is assumed and always marks the limit', () => inOwnProcess('probabilistic'));

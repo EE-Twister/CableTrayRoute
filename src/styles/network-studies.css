@@ -104,6 +104,9 @@
 .volt-map--warn { fill: var(--chart-warn); }
 .volt-map--fail { fill: var(--chart-fail); }
 .volt-map--na { fill: var(--color-text-muted); }
+.run-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; flex: 1 1 18rem; min-width: 0; margin: 0.25rem 0; }
+.run-progress progress { flex: 1 1 8rem; min-width: 0; max-width: 24rem; accent-color: var(--color-primary); }
+.run-progress .btn { width: auto; margin: 0; }
 #profile-text { width: 100%; font-family: var(--font-mono, monospace); }
 
 /* ---- rows of buses, branches, generators and the like ---- */
