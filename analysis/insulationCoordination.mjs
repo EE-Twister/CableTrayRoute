@@ -14,7 +14,7 @@
  *      (temporary/TOV, switching impulse, lightning impulse).
  *   3. Compute the required coordination withstand voltage:
  *        Ucw = Urp × Ks × Ka
- *      where Ks is the safety factor (1.05 statistical / 1.15 deterministic) and
+ *      where Ks is the safety factor (1.15 internal / 1.05 external insulation) and
  *      Ka is the atmospheric correction factor for altitude.
  *   4. Select the lowest standard insulation level from IEC 60071-1 Table 2/3 with
  *      BIL (LIWV) ≥ Ucw_LI and PFWV ≥ Ucw_TOV.
@@ -73,11 +73,15 @@ export const MIN_PROTECTIVE_MARGIN_LI_PCT = 20;
 /** Minimum protective margin for switching impulse (%) per IEEE 1313.2 §6. */
 export const MIN_PROTECTIVE_MARGIN_SI_PCT = 15;
 
-/** Safety factor for deterministic approach (IEC 60071-2 §3.22). */
-export const SAFETY_FACTOR_DETERMINISTIC = 1.15;
+/**
+ * Safety factor Ks by kind of insulation (IEC 60071-2, recommended safety factors; ABB Switchgear Manual, chapter 4).
+ * It covers aging and the spread between pieces, so it follows the insulation and not the coordination approach.
+ *   internal: windings, oil, solid or gas inside a tank.  external: gaps and surfaces in open air.
+ */
+export const SAFETY_FACTOR = { internal: 1.15, external: 1.05 };
 
-/** Safety factor for statistical approach (IEC 60071-2 §3.22). */
-export const SAFETY_FACTOR_STATISTICAL = 1.05;
+/** The factor for a kind of insulation. One that isn't stated counts as internal, the higher factor. @param {unknown} insulationType */
+export const safetyFactorFor = insulationType => (insulationType === 'external' ? SAFETY_FACTOR.external : SAFETY_FACTOR.internal);
 
 /**
  * System temporary overvoltage (TOV) factors by earthing type.
@@ -134,11 +138,12 @@ export function getStandardLevels(umKv) {
  * where H is the altitude above sea level (m) and m is an exponent depending
  * on the type of discharge path:
  *   m = 1.0 for self-restoring insulation under lightning impulse (air gaps, surge arresters)
- *   m = 0.75 for non-self-restoring under power frequency (transformers, GIS)
- *   m = 0.5 for non-uniform-field short gaps under power frequency
+ *   m = 1.0 for power frequency on air gaps and clean insulators
+ *   m below 1.0 for polluted insulators under power frequency and long gaps under switching impulse
+ * Internal insulation doesn't see the thin air. This study corrects it all the same, which is on the safe side.
  *
  * @param {number} altitudeM   Altitude above sea level (m, ≥ 0)
- * @param {number} [m=1.0]     Exponent (1.0 for LI air gaps, 0.75 for PF non-SR)
+ * @param {number} [m=1.0]     Exponent (1.0 for impulses and for power frequency on clean insulators)
  * @returns {number} Ka (dimensionless; > 1 for altitudes above sea level)
  */
 export function atmosphericCorrectionFactor(altitudeM, m = 1.0) {
@@ -157,7 +162,7 @@ export function atmosphericCorrectionFactor(altitudeM, m = 1.0) {
  *   Ucw = Urp × Ks × Ka  (IEC 60071-2 §3)
  *
  * @param {number} representativeKvPeak  Representative overvoltage at the equipment (kV peak)
- * @param {number} safetyFactor          Ks (1.05 statistical or 1.15 deterministic)
+ * @param {number} safetyFactor          Ks (1.15 internal or 1.05 external insulation, see SAFETY_FACTOR)
  * @param {number} ka                    Atmospheric correction factor (from atmosphericCorrectionFactor())
  * @returns {number} Required coordination withstand voltage (kV peak)
  */
@@ -349,7 +354,8 @@ function standardNormalCDF(z) {
  * @param {number}   [inputs.altitudeM=0]            Site altitude above sea level (m)
  * @param {string}   [inputs.groundingType]          'solidly_grounded' | 'low_resistance' |
  *                                                   'high_resistance' | 'isolated'
- * @param {string}   [inputs.approach='deterministic'] 'deterministic' | 'statistical'
+ * @param {string}   [inputs.approach='deterministic'] 'deterministic' | 'statistical' (adds the risk of a flashover)
+ * @param {string}   [inputs.insulationType='internal'] 'internal' | 'external'; sets the safety factor Ks
  * @param {object}   [inputs.lightningImpulse]       Lightning stress inputs
  * @param {number}   [inputs.lightningImpulse.representativeKvPeak]  Urp for LI (kV peak, = arrester Ures_LI)
  * @param {number}   [inputs.lightningImpulse.arresterResidualKvPeak] Surge arrester LI residual voltage (kV peak)
@@ -374,6 +380,7 @@ export function runInsulationCoordinationStudy(inputs) {
     altitudeM = 0,
     groundingType = 'solidly_grounded',
     approach = 'deterministic',
+    insulationType = 'internal',
     lightningImpulse,
     switchingImpulse,
     surgeArresterMcovKv,
@@ -401,9 +408,9 @@ export function runInsulationCoordinationStudy(inputs) {
   }
 
   // 2. Atmospheric correction factor
-  const ks = approach === 'statistical' ? SAFETY_FACTOR_STATISTICAL : SAFETY_FACTOR_DETERMINISTIC;
+  const ks = safetyFactorFor(insulationType);
   const kaLI = atmosphericCorrectionFactor(altitudeM, 1.0);
-  const kaPF = atmosphericCorrectionFactor(altitudeM, 0.75);
+  const kaPF = atmosphericCorrectionFactor(altitudeM, 1.0);
 
   // 3. Temporary overvoltage
   const tov = temporaryOvervoltage(umKv, groundingType);
@@ -604,6 +611,7 @@ export function runInsulationCoordinationStudy(inputs) {
       altitudeM,
       groundingType,
       approach,
+      insulationType,
       surgeArresterMcovKv: surgeArresterMcovKv ?? null,
       lightningImpulse: savedImpulse(lightningImpulse),
       switchingImpulse: savedImpulse(switchingImpulse),
@@ -687,5 +695,8 @@ function validateInputs(inputs) {
   }
   if (inputs.approach != null && !['deterministic', 'statistical'].includes(inputs.approach)) {
     throw new Error("approach must be 'deterministic' or 'statistical'");
+  }
+  if (inputs.insulationType != null && !Object.keys(SAFETY_FACTOR).includes(inputs.insulationType)) {
+    throw new Error("insulationType must be 'internal' or 'external'");
   }
 }

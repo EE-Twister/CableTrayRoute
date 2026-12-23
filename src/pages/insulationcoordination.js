@@ -38,9 +38,9 @@ document.addEventListener('DOMContentLoaded', () => {
     ],
     assumptions: [
       'Standard insulation levels from IEC 60071-1 Tables 2 (Range I, Um ≤ 245 kV) and 3 (Range II, Um > 245 kV)',
-      'Deterministic safety factor Ks = 1.15; statistical Ks = 1.05',
-      'Lightning Ka uses exponent m = 1.0 (self-restoring air gaps)',
-      'Power-frequency Ka uses exponent m = 0.75 (non-self-restoring insulation)',
+      'Safety factor Ks = 1.15 for internal insulation and 1.05 for external insulation',
+      'Ka uses exponent m = 1.0 for impulses and for power frequency (clean insulators in air)',
+      'Ka is applied to internal insulation too, which is on the safe side',
     ],
     limitations: [
       'Switching impulse PFWV not separately tabulated for Range II (governed by SIWV)',
@@ -177,6 +177,7 @@ document.addEventListener('DOMContentLoaded', () => {
       altitudeM: number('altitude-m'),
       groundingType: byId('grounding-type').value,
       approach,
+      insulationType: byId('insulation-type').value,
       lightningImpulse: ticked('li-enabled') ? { representativeKvPeak: number('li-urp'), arresterResidualKvPeak: number('li-ures') } : undefined,
       switchingImpulse: ticked('si-enabled') ? { representativeKvPeak: number('si-urp'), arresterResidualKvPeak: number('si-ures') } : undefined,
       surgeArresterMcovKv: mcov ?? undefined,
@@ -224,6 +225,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const aSel = document.getElementById('approach-select');
     if (aSel && inputs.approach) aSel.value = inputs.approach;
+
+    // A study saved before the page asked has no kind: it stays on Internal, the higher factor.
+    if (inputs.insulationType) document.getElementById('insulation-type').value = inputs.insulationType;
 
     // Studies saved before the impulse inputs were kept hold only the result, so
     // the arrester voltage comes back blank rather than as the form's example.
@@ -286,7 +290,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <tbody>${rows.join('')}</tbody>
           </table>
         </div>
-        <p class="field-hint">Impulse voltages are peak values. Safety factor ${safetyFactor} (${result.approach === 'deterministic' ? 'deterministic' : 'statistical'}). Altitude correction at ${tidyNumber(air.altitudeM, 0)} m: ${air.kaLI} for impulses, ${air.kaPF} for power frequency.</p>
+        <p class="field-hint">Impulse voltages are peak values. Safety factor ${safetyFactor} (${result.inputs?.insulationType === 'external' ? 'external' : 'internal'} insulation). Altitude correction at ${tidyNumber(air.altitudeM, 0)} m: ${air.kaLI} for impulses, ${air.kaPF} for power frequency.</p>
         <h3>Standard levels at Um ${standardRow.um} kV</h3>
         <div class="table-scroll-x">
           <table class="data-table" aria-label="Standard insulation levels">

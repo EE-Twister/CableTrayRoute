@@ -46,8 +46,11 @@ Ka = e^(m × H / 8150)
 
 | Insulation type | m |
 |---|---|
-| Lightning impulse, self-restoring (air gaps, arresters) | 1.0 |
-| Power frequency, non-self-restoring (transformers, GIS) | 0.75 |
+| Lightning and switching impulse, air gaps and insulators | 1.0 |
+| Power frequency, air gaps and clean insulators | 1.0 |
+
+Internal insulation (windings, oil, solid or gas inside a tank) needs no altitude correction. The study applies it
+all the same, which is on the safe side.
 
 At sea level Ka = 1.0. At 1000 m Ka ≈ 1.13 (LI); at 2000 m Ka ≈ 1.28 (LI).
 
@@ -57,10 +60,14 @@ At sea level Ka = 1.0. At 1000 m Ka ≈ 1.13 (LI); at 2000 m Ka ≈ 1.28 (LI).
 Ucw = Urp × Ks × Ka
 ```
 
-| Approach | Safety factor Ks |
+| Kind of insulation | Safety factor Ks |
 |---|---|
-| Deterministic | 1.15 |
-| Statistical | 1.05 |
+| Internal: windings, oil, solid or gas inside a tank | 1.15 |
+| External: air gaps and the outside of bushings and insulators | 1.05 |
+
+The factor follows the insulation, not the approach (IEC 60071-2, recommended safety factors; ABB Switchgear
+Manual, chapter 4). The statistical approach adds the risk of a flashover and uses the same factor. A study
+that doesn't name the kind counts as internal.
 
 ### 5. Standard BIL selection
 
@@ -190,6 +197,7 @@ const result = runInsulationCoordinationStudy({
   altitudeM: 0,
   groundingType: 'solidly_grounded',
   approach: 'deterministic',
+  insulationType: 'internal',
   lightningImpulse: {
     representativeKvPeak: 416,  // arrester Ures at 10 kA
     arresterResidualKvPeak: 340,

@@ -565,6 +565,7 @@ export function buildInsulationCoordSection(studies = {}, approvals = {}, option
     'Standard BIL options (kV peak)': list(standardRow.liwv).join(' / ') || null,
     Grounding: humanize(inputs.groundingType),
     Approach: humanize(data.approach ?? inputs.approach),
+    'Kind of insulation': humanize(inputs.insulationType),
     'Safety factor Ks': num(data.safetyFactor),
     'Altitude (m)': num(correction.altitudeM ?? inputs.altitudeM),
     'Atmospheric correction Ka (impulse)': num(correction.kaLI),

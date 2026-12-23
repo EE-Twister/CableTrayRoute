@@ -15,8 +15,7 @@ import {
   TOV_FACTOR,
   MIN_PROTECTIVE_MARGIN_LI_PCT,
   MIN_PROTECTIVE_MARGIN_SI_PCT,
-  SAFETY_FACTOR_DETERMINISTIC,
-  SAFETY_FACTOR_STATISTICAL,
+  SAFETY_FACTOR,
 } from '../analysis/insulationCoordination.mjs';
 import { describeInsulationCoordination } from '../analysis/answers/insulationCoordinationAnswer.mjs';
 
@@ -26,8 +25,8 @@ import { describeInsulationCoordination } from '../analysis/answers/insulationCo
 (function testConstants() {
   assert.equal(MIN_PROTECTIVE_MARGIN_LI_PCT, 20, 'LI margin requirement is 20%');
   assert.equal(MIN_PROTECTIVE_MARGIN_SI_PCT, 15, 'SI margin requirement is 15%');
-  assert.equal(SAFETY_FACTOR_DETERMINISTIC, 1.15, 'deterministic Ks = 1.15');
-  assert.equal(SAFETY_FACTOR_STATISTICAL, 1.05, 'statistical Ks = 1.05');
+  // ABB Switchgear Manual, chapter 4, and IEC 60071-2: "for internal insulation: Ks = 1.15, for external insulation: Ks = 1.05".
+  assert.deepEqual(SAFETY_FACTOR, { internal: 1.15, external: 1.05 });
   assert.ok(IEC60071_RANGE_I.length >= 13, 'Range I has at least 13 entries');
   assert.ok(IEC60071_RANGE_II.length >= 6, 'Range II has at least 6 entries');
   assert.ok(Object.keys(TOV_FACTOR).includes('solidly_grounded'), 'TOV_FACTOR has solidly_grounded');
@@ -86,10 +85,9 @@ import { describeInsulationCoordination } from '../analysis/answers/insulationCo
   const ka2000 = atmosphericCorrectionFactor(2000, 1.0);
   assert.ok(ka2000 > 1.27 && ka2000 < 1.29, `Ka(2000m) ≈ 1.27, got ${ka2000}`);
 
-  // PF exponent m = 0.75
-  const kaPF1000 = atmosphericCorrectionFactor(1000, 0.75);
-  assert.ok(kaPF1000 < ka1000, 'PF Ka < LI Ka at same altitude');
-  assert.ok(kaPF1000 > 1.0, 'PF Ka > 1 at altitude');
+  // A lower exponent (a polluted insulator) corrects less.
+  assert.ok(atmosphericCorrectionFactor(1000, 0.75) < ka1000);
+  assert.ok(atmosphericCorrectionFactor(1000, 0.75) > 1.0);
 
   // Invalid inputs
   assert.throws(() => atmosphericCorrectionFactor(-10), /non-negative/, 'negative altitude throws');
@@ -110,10 +108,10 @@ import { describeInsulationCoordination } from '../analysis/answers/insulationCo
   const ucwAlt = coordinationWithstandVoltage(416, 1.15, ka);
   assert.ok(ucwAlt > ucw, 'altitude increases Ucw');
 
-  // Statistical Ks = 1.05
+  // External insulation, Ks = 1.05
   const ucwStat = coordinationWithstandVoltage(416, 1.05, 1.0);
-  assert.ok(ucwStat < ucw, 'statistical Ucw < deterministic Ucw');
-  assert.ok(Math.abs(ucwStat - 436.8) < 0.5, `statistical Ucw ≈ 436.8, got ${ucwStat}`);
+  assert.ok(ucwStat < ucw, 'external Ucw < internal Ucw');
+  assert.ok(Math.abs(ucwStat - 436.8) < 0.5, `external Ucw ≈ 436.8, got ${ucwStat}`);
 
   // Invalid inputs
   assert.throws(() => coordinationWithstandVoltage(0, 1.15, 1.0), /greater than zero/);
@@ -297,7 +295,7 @@ import { describeInsulationCoordination } from '../analysis/answers/insulationCo
   // Sea-level Ka = 1.0
   assert.equal(result.atmosphericCorrection.kaLI, 1, 'Ka = 1.0 at sea level');
 
-  // deterministic Ks = 1.15
+  // internal insulation Ks = 1.15
   assert.equal(result.safetyFactor, 1.15, 'Ks = 1.15');
 
   // BIL selection: Ucw = 416 × 1.15 × 1.0 = 478.4 → BIL = 550 kV
@@ -360,7 +358,7 @@ import { describeInsulationCoordination } from '../analysis/answers/insulationCo
     lightningImpulse: { representativeKvPeak: 416, arresterResidualKvPeak: 340 },
     statisticalLI: { meanKvPeak: 350, cov: 0.20 },
   });
-  assert.equal(r.safetyFactor, SAFETY_FACTOR_STATISTICAL, 'statistical Ks = 1.05');
+  assert.equal(r.safetyFactor, 1.15, 'the approach does not lower the safety factor');
   assert.ok(r.liResult.risk, 'risk estimate present');
   assert.ok(r.liResult.risk.riskOfFailure >= 0, 'risk is non-negative');
   assert.ok(r.liResult.risk.riskOfFailure < 1e-2, 'risk is low for well-coordinated system');
@@ -476,6 +474,26 @@ import { describeInsulationCoordination } from '../analysis/answers/insulationCo
   assert.equal(insulationVerdict(every), 'pass');
 
   console.log('✓ blank checks are incomplete, never a pass');
+})();
+
+// The safety factor follows the insulation. 138 kV, 520 kV peak: internal 520 x 1.15 = 598 -> BIL 650;
+// external 520 x 1.05 = 546 -> BIL 550. The statistical approach used to give a transformer 1.05 and BIL 550.
+(function testSafetyFactorFollowsInsulation() {
+  const study = extra => runInsulationCoordinationStudy({
+    nominalVoltageKv: 138, umKv: 145, lightningImpulse: { representativeKvPeak: 520, arresterResidualKvPeak: 400 }, ...extra,
+  });
+  for (const approach of ['deterministic', 'statistical']) {
+    const inside = study({ approach, insulationType: 'internal' });
+    assert.deepEqual([inside.liResult.ucwKvPeak, inside.liResult.selectedBilKv], [598, 650]);
+    const outside = study({ approach, insulationType: 'external' });
+    assert.deepEqual([outside.liResult.ucwKvPeak, outside.liResult.selectedBilKv], [546, 550]);
+  }
+  // Not stated counts as internal, and the saved study says so.
+  assert.deepEqual([study({ approach: 'statistical' }).safetyFactor, study({}).inputs.insulationType], [1.15, 'internal']);
+  assert.throws(() => study({ insulationType: 'other' }), /insulationType/);
+  // Power frequency on clean insulators has exponent 1.0: e^(3000 / 8150) = 1.4449, not 1.3178.
+  assert.ok(Math.abs(study({ altitudeM: 3000 }).atmosphericCorrection.kaPF - 1.4449) < 0.0002);
+  console.log('✓ the safety factor follows the insulation');
 })();
 
 // Standard levels above 245 kV, from two published tables:

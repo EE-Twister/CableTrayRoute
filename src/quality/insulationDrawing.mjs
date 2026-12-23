@@ -1,5 +1,5 @@
 /** The voltage ladder: what the arrester lets through, the surge, what is needed and the standard level, on one scale. */
-import { atmosphericCorrectionFactor, getStandardLevels, SAFETY_FACTOR_DETERMINISTIC, SAFETY_FACTOR_STATISTICAL } from '../../analysis/insulationCoordination.mjs';
+import { atmosphericCorrectionFactor, getStandardLevels, safetyFactorFor } from '../../analysis/insulationCoordination.mjs';
 import { tidyNumber } from '../../analysis/answerModel.mjs';
 import { dimension, part } from '../components/sketchParts.mjs';
 import { h, label, line, rect } from '../components/svgKit.mjs';
@@ -8,7 +8,7 @@ export const title = 'Voltage ladder: how far the insulation stands above the su
 export const fields = {
   um: { input: '#um-select', label: 'Highest voltage for equipment' },
   altitude: { input: '#altitude-m', label: 'Site altitude', unit: 'm' },
-  approach: { input: '#approach-select', label: 'Coordination approach' },
+  insulation: { input: '#insulation-type', label: 'Kind of insulation' },
   li: { input: '#li-enabled', label: 'Lightning impulse' },
   liSurge: { input: '#li-urp', label: 'Lightning surge at the equipment', unit: 'kV' },
   liArrester: { input: '#li-ures', label: 'Arrester lightning residual voltage', unit: 'kV' },
@@ -74,8 +74,7 @@ function ladder({ name, x, y, width, surge, arrester, surgeField, arresterField,
 
 export function draw(values, { width }) {
   const row = values.um.number > 0 ? getStandardLevels(values.um.number) : null;
-  const factor = (values.approach.value === 'statistical' ? SAFETY_FACTOR_STATISTICAL : SAFETY_FACTOR_DETERMINISTIC)
-    * atmosphericCorrectionFactor(Math.max(0, values.altitude.num(0)), 1);
+  const factor = safetyFactorFor(values.insulation.value) * atmosphericCorrectionFactor(Math.max(0, values.altitude.num(0)), 1);
   const wanted = [
     values.li.value && { name: 'Lightning', surge: values.liSurge, arrester: values.liArrester, surgeField: 'liSurge', arresterField: 'liArrester', levels: row?.liwv || [] },
     values.si.value && { name: 'Switching', surge: values.siSurge, arrester: values.siArrester, surgeField: 'siSurge', arresterField: 'siArrester', levels: row?.siwv || [] },
