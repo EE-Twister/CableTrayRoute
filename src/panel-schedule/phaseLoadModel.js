@@ -28,9 +28,12 @@ export function getPhaseLabel(panel, breaker) {
 
 export function getPhasePowerValue(load, system) {
   if (!load) return null;
+  const served = loadKva(load);
+  // A demand of 0% is a value: the load takes nothing on demand, as in the panel's totals.
+  if (served.connected > 0 && (system === "dc" ? served.demandKw : served.demand) === 0) return 0;
   const candidates = system === "dc"
     ? [
-        { value: loadKva(load).demandKw, scale: 1000 },
+        { value: served.demandKw, scale: 1000 },
         { value: load.kw, scale: 1000 },
         { value: load.demandKva, scale: 1000 },
         { value: load.kva, scale: 1000 },
@@ -38,8 +41,8 @@ export function getPhasePowerValue(load, system) {
       ]
     : [
         // Apparent power, counted as on the Load List (loadKva.js).
-        { value: loadKva(load).demand, scale: 1000 },
-        { value: loadKva(load).connected, scale: 1000 },
+        { value: served.demand, scale: 1000 },
+        { value: served.connected, scale: 1000 },
         { value: load.va, scale: 1 }
       ];
   let zeroFound = false;

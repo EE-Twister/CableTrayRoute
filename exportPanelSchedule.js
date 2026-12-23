@@ -33,7 +33,7 @@ function roundTo(value, digits) {
 export function getDemandKva(load) {
   if (!load) return null;
   const { connected, demand } = loadKva(load);
-  return demand || connected || demand;
+  return demand ?? connected;
 }
 
 /**

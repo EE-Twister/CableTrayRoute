@@ -13,6 +13,9 @@ for (const panel of [null, { id: 'P1', circuitCount: 12, phases: 3, voltage: 208
   const totals = calculatePanelTotalsFromData(panel, loads);
   assert.deepEqual([totals.connectedKva, totals.demandKva, totals.connectedKw, totals.demandKw], [15, 5, 12, 4]);
 }
+// The phases agree with the totals: the spare adds nothing to its phase (it added its 10 kVA).
+assert.deepEqual(loads.map(load => getPhasePowerValue(load, 'ac')), [5000, 0]);
+assert.deepEqual(loads.map(load => getPhasePowerValue(load, 'dc')), [4000, 0]);
 // Without a demand figure the connected load still stands in.
 assert.equal(calculatePanelTotalsFromData(null, [{ kva: 5, kw: 4, powerFactor: 0.8, demandKva: '', demandKw: undefined }]).demandKva, 5);
 
