@@ -11,6 +11,9 @@ import { bracingSketch, strengthChart } from '../src/cable-fault-bracing/drawing
 import { chartNode } from '../src/components/chartKit.mjs';
 import { calcCableFaultBracing } from '../analysis/cableFaultBracing.mjs';
 import { bendSketch } from '../src/conduit-bend/drawing.mjs';
+import { checkConduit, describeConduitFill } from '../analysis/conduitFillCheck.mjs';
+import { typicalCable } from '../analysis/typicalCableSize.mjs';
+import { conduitSection, packCables } from '../src/conduit-fill/drawing.mjs';
 import { lineSketch, sagChart } from '../src/sag-tension/drawing.mjs';
 import { CONDUCTOR_LIBRARY, runSagTension } from '../analysis/sagTension.mjs';
 import { combinationsSketch, seismicSketch, spanSketch, windSketch } from '../src/structural/structuralSketches.mjs';
@@ -103,4 +106,40 @@ test('the sag chart shows the sag of the longest span and is readable', () => {
   assert.equal(chart.series[0].points.find(([x]) => x === 120)[1].toFixed(2), '8.08');
   assert.equal(chart.series[0].points.at(-1)[0], 167, 'the hottest day is on it');
   for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(chartNode(chart, { width })), []);
+});
+
+test('the conduit section is readable, and says which cables have no room', () => {
+  const conduits = [
+    { type: 'EMT', tradeSize: '1', rows: [{ tag: 'C-1', quantity: 2, conductors: 3, conductor_size: '#12 AWG', od: 0.42 }] },
+    { type: 'RMC', tradeSize: '4', rows: [{ tag: 'CBL-MCC-PMP-101-A-LONG-NAME', quantity: 3, od: 0.9 }, { tag: 'B', quantity: 4, od: 0.4 }] },
+    { type: 'EMT', tradeSize: '1/2', rows: Array.from({ length: 14 }, (_, index) => ({ tag: `T${index}`, od: 0.3 })) },
+    { type: 'EMT', tradeSize: '2', rows: [{ tag: 'x', od: '' }] }, { type: 'EMT', tradeSize: '2', rows: [] }, { type: 'EMT', tradeSize: '1/2', rows: [{ tag: 'x', od: 5 }] },
+  ].map(checkConduit);
+  conduits.forEach((check, index) => WIDTHS.forEach(width => assert.deepEqual(findLayoutProblems(conduitSection(check, { width })), [], `conduit ${index} at ${width} px`)));
+  assert.match(toMarkup(conduitSection(conduits[2], { width: 640 })), /12 do not fit in the picture/);
+  // Nothing lies outside the conduit or in another cable.
+  const placed = packCables(conduits[1].cables, conduits[1].insideDiameterIn / 2);
+  placed.forEach((a, index) => {
+    assert.ok(Math.hypot(a.x, a.y) + a.r <= conduits[1].insideDiameterIn / 2 + 1e-6);
+    placed.slice(index + 1).forEach(b => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r - 0.01, 'two cables overlap'));
+  });
+});
+
+test('the conduit answer holds the fill against the limit for that many cables', () => {
+  // The review's example: 2 x pi x 0.21² / 0.864 = 32.1% with 31% allowed for two cables. EMT 1-1/4 has 1.496 in²: 18.5%.
+  const over = checkConduit({ type: 'EMT', tradeSize: '1', rows: [{ tag: 'C-1', quantity: 2, od: 0.42 }] });
+  assert.equal(describeConduitFill(over).headline, 'EMT 1 is over by 1.1 points: 32.1% filled, 31% allowed. The smallest EMT that passes is 1-1/4 (18.5%).');
+  // A cable without a diameter is no pass. When the others are over already, it is over.
+  const part = describeConduitFill(checkConduit({ type: 'EMT', tradeSize: '2', rows: [{ tag: 'A', od: 0.4 }, { tag: 'B', od: '' }] }));
+  assert.deepEqual([part.status, part.headline], ['na', 'Not calculated: B has no diameter.']);
+  assert.equal(describeConduitFill(checkConduit({ type: 'EMT', tradeSize: '1/2', rows: [{ tag: 'A', od: 0.6 }, { tag: 'B', od: '' }] })).status, 'fail');
+});
+
+test('a typical cable comes from the list, or is worked out from its conductors', () => {
+  assert.equal(typicalCable(3, '4/0 AWG').odIn, 1.55);
+  // 3 x #12: 80.8 mil bare + 2 x 25 mil = 0.131 in, x 2.155 = 0.282 in, + 2 x 0.045 in jacket = 0.37 in.
+  assert.equal(typicalCable('3', '#12 AWG').odIn, 0.37);
+  assert.match(typicalCable('3', '#12 AWG').detail, /^Estimated from 3 conductors of #12 AWG/);
+  assert.equal(typicalCable('', '#12 AWG'), null);
+  assert.equal(typicalCable(3, 'thick'), null);
 });

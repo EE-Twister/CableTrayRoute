@@ -183,15 +183,11 @@
     "count": 8,
     "reason": "A fixed set of colors that tells zones, strings, devices or people apart."
   },
-  "src/pages/cableFaultBracing.js": {
-    "count": 49,
-    "reason": "A drawing to scale or a picture of parts, on a sheet with its own background."
-  },
   "src/pages/cabletrayfill.js": {
     "count": 39,
     "reason": "A drawing to scale or a picture of parts, on a sheet with its own background."
   },
-  "src/pages/conduitfill.js": {
+  "src/conduit-fill/largePicture.mjs": {
     "count": 1,
     "reason": "A drawing to scale or a picture of parts, on a sheet with its own background."
   },

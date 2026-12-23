@@ -29,8 +29,8 @@ it('keeps names out of the markup of the print windows', () => {
 });
 
 it('writes no schedule text into Tray Fill or Conduit Fill drawings without escaping it', () => {
-  for (const file of ['cabletrayfill', 'conduitfill']) {
-    const source = readFileSync(new URL(`../src/pages/${file}.js`, import.meta.url), 'utf8');
+  for (const file of ['pages/cabletrayfill.js', 'conduit-fill/largePicture.mjs']) {
+    const source = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
     const raw = [...source.matchAll(/<(?:text|title)\b[^<\n]*?>[^<\n]*\$\{(?!escapeHtml)([^}]*)\}/g)].map(match => match[1]);
     // Numbers, the cable marker (an index) and `label`, escaped where it is made.
     assert.deepEqual(raw.filter(value => !/toFixed|^marker$|^label$/.test(value)), []);

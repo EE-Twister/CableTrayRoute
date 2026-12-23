@@ -23,8 +23,6 @@ async function runInChild(name, system, out) {
   const spec = UNIT_PAGES[name];
   const quiet = [];
   const entry = pageEntry(name.split('#')[0]);
-  // Some pages also load this small script by itself.
-  if (/src="dirtyTracker\.js"/.test(fs.readFileSync(new URL(`../${entry.html}`, import.meta.url), 'utf8'))) entry.scripts.unshift('dirtyTracker.js');
   const page = await openBlankPage({
     ...entry,
     project: spec.project ? 'Plant' : '',

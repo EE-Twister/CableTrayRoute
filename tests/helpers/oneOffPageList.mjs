@@ -52,5 +52,7 @@ export const PAGES = {
 /** What openBlankPage needs to open one of them. */
 export function pageEntry(name) {
   const [, script] = fs.readFileSync(new URL('../../rollup.config.cjs', import.meta.url), 'utf8').match(new RegExp(`\\b${name}: '([^']+)'`));
-  return { html: `${name}.html`, scripts: [script] };
+  // The few pages that keep track of unsaved typing load this before their own script.
+  const tracked = /src="dirtyTracker\.js"/.test(fs.readFileSync(new URL(`../../${name}.html`, import.meta.url), 'utf8'));
+  return { html: `${name}.html`, scripts: [...(tracked ? ['dirtyTracker.js'] : []), script] };
 }

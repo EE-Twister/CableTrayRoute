@@ -1969,14 +1969,6 @@ body.conduitfill-page #results {
     margin-top: 16px;
     font-size: 0.95rem;
 }
-body.conduitfill-page #svgContainer {
-    border: 1px solid var(--border-color);
-    margin-top: 12px;
-    width: fit-content;
-    max-width: 100%;
-    background: var(--paper-bg);
-    color: var(--paper-text);
-}
 body.conduitfill-page #expandedSVG {
     display: block;
     margin-top: 48px;

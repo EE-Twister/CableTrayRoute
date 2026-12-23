@@ -913,7 +913,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Raceway
-- Source files: `analysis/conduitFill.mjs`, `analysis/racewayAssignments.mjs`, `analysis/scheduleWorkflow.mjs`, `src/components/fillGauge.js`, `src/conduitFillProjectAdapter.mjs`, `src/conduitfill.js`, `src/htmlSafety.mjs`, `src/pages/conduitfill.js`, `src/projectManagerEntry.js`, `src/routing/cableOdEstimate.mjs`, `src/units/sizeNames.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `units.js`, `utils/cableImpedance.js`, `utils/cableLength.mjs`, `utils/conductorSize.mjs`
+- Source files: `analysis/answerModel.mjs`, `analysis/cableGroups.mjs`, `analysis/conductorData.mjs`, `analysis/conduitFill.mjs`, `analysis/conduitFillCheck.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/fillMeasures.mjs`, `analysis/iec60228.mjs`, `analysis/pullCards.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/racewayAssignments.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `analysis/typicalCableSize.mjs`, `analysis/valueRecord.mjs`, `data/cableSizes.json`, `data/conductor_properties.js`, `src/components/answerStrip.mjs`, `src/components/fieldMessage.js`, `src/components/resultFreshness.js`, `src/components/resultFreshnessRegistry.js`, `src/components/resultViz.mjs`, `src/components/svgKit.mjs`, `src/components/valueSourceTag.js`, `src/conduit-fill/drawing.mjs`, `src/conduit-fill/largePicture.mjs`, `src/conduitFillProjectAdapter.mjs`, `src/conduitfill.js`, `src/fill/pictureWindow.mjs`, `src/htmlSafety.mjs`, `src/necTable9.mjs`, `src/pages/conduitfill.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/routing/cableOdEstimate.mjs`, `src/units/sizeNames.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `units.js`, `utils/cableImpedance.js`, `utils/cableLength.mjs`, `utils/conductorSize.mjs`
 
 **Undocumented Reads**
 - None
@@ -936,11 +936,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `settings.conduitFillData`
-  - src/pages/conduitfill.js:505 getItem(conduitFillData)
+  - src/pages/conduitfill.js:244 getItem(conduitFillData)
 
 **Detected Writes**
 - `settings.conduitFillData`
-  - src/pages/conduitfill.js:522 removeItem(conduitFillData)
+  - src/pages/conduitfill.js:254 removeItem(conduitFillData)
 
 ### Conduit Bend Schedule (`conduitbend.html`)
 

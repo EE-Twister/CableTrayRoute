@@ -50,7 +50,7 @@ export default {
     type: { '[name="tag"]': 'C-1', '[name="quantity"]': '3', '[name="od"]': ['0.5', '12.7'] },
     regions: ['results', 'svgContainer'],
     // EMT 2 has an inside diameter of 2.067 in = 52.5 mm. Trade size 2 is metric designator 53. Fill is a percentage either way.
-    shows: [/EMT 2" \(metric 53\) \(ID 52\.6 mm\)/, /ID: 52\.6 mm/, /C-1 ?12\.7 mm/, /Fill: 17\.[56] %/]
+    shows: [/EMT 2" \(metric 53\) \(ID 52\.6 mm\)/, /Inside 52\.5 mm/, /3 x C-1, 12\.7 mm/, /Fill: 17\.[56] %/]
   },
   conduitbend: {
     press: '#run-btn',

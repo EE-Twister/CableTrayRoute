@@ -91,8 +91,8 @@
       <details id="page-help" class="page-help" open>
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Conduit type and trade size, then each cable with its outside diameter, which is on the cable’s data sheet.</dd></div>
-          <div><dt>What you get</dt><dd>A cross-section to scale and the fill as a percentage of the inside area.</dd></div>
+          <div><dt>What to enter</dt><dd>Conduit type and trade size, then each cable with its outside diameter from the data sheet. Without one, enter the conductors and the size to start from a typical diameter.</dd></div>
+          <div><dt>What you get</dt><dd>A cross-section to scale, the fill against the limit in use, and the smallest size that passes.</dd></div>
           <div><dt>What it means</dt><dd>NEC Chapter 9 allows 53 percent for one cable, 31 for two and 40 for three or more. Also look at the jam ratio when three cables of one size are pulled together.</dd></div>
         </dl>
       </details>
@@ -113,6 +113,9 @@
 
       <section id="conduit-fill-handoff" class="workflow-next-action" aria-live="polite" data-no-print></section>
 
+      <div class="tool-columns tool-columns--table">
+      <div class="tool-columns__sketch"><div id="svgContainer" data-units-text="in"></div></div>
+      <div class="tool-columns__inputs">
       <fieldset>
         <legend><strong>Conduit Parameters</strong></legend>
         <label for="conduitType">Type:<button class="helpBtn" data-doc="docs/nec_reference.html#conduit-fill">?</button></label>
@@ -124,7 +127,6 @@
 
       <fieldset>
         <legend><strong>Enter Cables</strong></legend>
-        <button id="addCableBtn" type="button">Add Cable</button>
         <table id="cableTable">
       <caption class="visually-hidden">Cable entries for conduit fill calculation</caption>
       <thead>
@@ -141,6 +143,8 @@
       </thead>
       <tbody></tbody>
     </table>
+    <button id="addCableBtn" type="button">Add Cable</button>
+    <p class="field-hint">Enter the conductors and the size to start from a typical outside diameter, or type the diameter from the data sheet.</p>
     <datalist id="sizeList">
       <option value="#22 AWG"></option>
       <option value="#20 AWG"></option>
@@ -170,15 +174,13 @@
     </datalist>
   </fieldset>
 
-      <div id="fill-gauge-container" class="fill-gauge-wrapper"></div>
-
       <div id="controls">
         <button class="btn primary-btn" id="drawBtn" type="button">Draw Conduit</button>
         <button id="expandBtn" type="button">Expand Image</button>
       </div>
-
-      <div id="results" data-units-text="in"></div>
-      <div id="svgContainer" data-units-text="in" class="paper-sheet"></div>
+      </div>
+      <div class="tool-columns__answer"><div id="results" data-units-text="in" aria-live="polite"></div></div>
+      </div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="cabletrayfill.html" class="step-nav-prev">&#8592; Tray Fill</a>
@@ -203,7 +205,9 @@
     <div class="modal-content">
       <button id="close-help-btn" class="close-btn" aria-label="Close Help">&times;</button>
       <h2 id="help-title">Conduit Fill Help</h2>
-      <p>This tool visualizes conduit fill based on cable sizes.</p>
+      <p>Choose the conduit and list its cables. The drawing follows what you type. <strong>Draw Conduit</strong> gives the fill against NEC Chapter 9, and from then on the result follows your changes.</p>
+      <p>If you don’t know the outside diameter, enter the conductors and the size. The page then fills in a typical one, marked Default. Replace it with the one on the data sheet.</p>
+      <p>In a project, <strong>Project conduit</strong> loads a conduit with its cables, and <strong>New blank conduit</strong> starts an empty one. Nothing is written back to the schedules.</p>
       <p><button class="helpBtn" data-doc="docs/nec_reference.html">NEC Reference Tables</button></p>
     </div>
   </div>

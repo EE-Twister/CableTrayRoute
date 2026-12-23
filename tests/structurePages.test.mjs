@@ -110,6 +110,58 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'conduit: over the limit in use, with the size that passes one click away'() {
+    const page = await open('conduitfill');
+    page.byId('conduitType').value = 'EMT';
+    page.byId('tradeSize').value = '1';
+    await press(page, 'drawBtn');
+    assert.match(text(page.document.querySelector('.field-message')), /Enter the outside diameter/);
+    const [row] = page.document.querySelectorAll('#cableTable tbody tr');
+    const type = (name, value) => { const field = row.querySelector(`[name="${name}"]`); field.value = value; change(field); };
+    type('quantity', '2');
+    type('conductors', '3');
+    type('conductor_size', '#12 AWG');
+    assert.equal(row.querySelector('[name="od"]').value, '0.37', 'a typical diameter');
+    assert.match(text(row), /Default/);
+    type('od', '0.42');
+    assert.doesNotMatch(text(row), /Default/);
+    await press(page, 'drawBtn');
+    const results = page.byId('results');
+    assert.match(headline(results), /^EMT 1 is over by 1\.1 points/);
+    results.querySelector('[data-answer-action="use-passing"]').click();
+    await page.wait(30);
+    assert.equal(page.byId('tradeSize').value, '1-1/4');
+    assert.equal(badge(results), 'Passes');
+    type('od', '');
+    await page.wait(30);
+    assert.match(headline(results), /^Not calculated: Cable 1 has no diameter/);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'conduit: a project conduit without diameters opens quietly, and a blank one is offered'() {
+    const page = await open('conduitfill', { project: 'Plant', run: store => {
+      store.setConduits([{ conduit_id: 'C-7', conduit_type: 'EMT', trade_size: '2' }]);
+      store.setCables([{ tag: 'P-1', raceway_ids: ['C-7'], conductors: 3, conductor_size: '#4 AWG' }]);
+    } });
+    assert.equal(page.document.querySelector('.component-modal'), null, 'no pop-up');
+    assert.match(headline(page.byId('results')), /^Not calculated: P-1 has no diameter/);
+    const row = page.document.querySelector('#cableTable tbody tr');
+    assert.match(text(row), /Missing.*No outside diameter in the Cable Schedule.*0\.88 in/);
+    [...row.querySelectorAll('button')].find(button => button.textContent === 'Use it').click();
+    await page.wait(30);
+    assert.match(headline(page.byId('results')), /^EMT 2 passes/);
+    const select = page.byId('conduit-fill-project-select');
+    select.value = '';
+    change(select);
+    await page.wait(30);
+    assert.match(text(page.document.querySelector('.component-modal')), /Replace conduit inputs/);
+    page.document.querySelectorAll('.component-modal button').find(button => button.textContent === 'Replace').click();
+    await page.wait(60);
+    assert.equal(page.byId('results').innerHTML, '');
+    assert.match(text(page.byId('conduit-fill-handoff')), /Reviewing a blank conduit/);
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'bend: the marks lead, the list follows the inputs, and nothing is made up'() {
     const page = await open('conduitbend');
     const [row] = page.document.querySelectorAll('#runs-container .dynamic-row');

@@ -11,6 +11,13 @@
   .tool-columns__inputs { grid-area: inputs; }
   .tool-columns__answer { grid-area: answer; }
 }
+/* Where the inputs are a wide table, they take the whole width, with the answer and the drawing beside each other below. */
+@container main-content (min-width: 48rem) {
+  .tool-columns--table { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "inputs inputs" "answer sketch"; }
+  .tool-columns--table > .tool-columns__sketch { grid-area: sketch; }
+  .tool-columns--table > .tool-columns__inputs { grid-area: inputs; }
+  .tool-columns--table > .tool-columns__answer { grid-area: answer; }
+}
 @media print { .tool-columns { display: block; } }
 
 .tray-pick { margin: 0 0 1rem; }
@@ -40,3 +47,8 @@
 .sk-conduit { fill: none; stroke: var(--color-text); stroke-width: 12px; stroke-linejoin: round; }
 .sk-conduit-inside { fill: none; stroke: color-mix(in srgb, var(--color-text-muted) 30%, var(--color-surface-strong)); stroke-width: 9px; stroke-linejoin: round; }
 .sk-part--active .sk-conduit { stroke: var(--color-primary); }
+
+/* Conduit Fill and Tray Fill: the cables in the section. */
+.sk-outline { stroke: var(--color-text); stroke-width: 1px; }
+.conduitfill-page #cableTable :is(input, select) { width: 100%; min-width: 4.5rem; max-width: 12rem; margin: 0; }
+.conduitfill-page #cableTable [name="tag"], .conduitfill-page #cableTable [name="conductor_size"] { min-width: 7rem; }

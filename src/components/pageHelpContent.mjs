@@ -111,8 +111,8 @@ export const PAGE_HELP = Object.freeze({
     means: 'Pass or fail comes from the NEC 392.22 rule that is named beside it. Packing density only shows how crowded the tray looks, so a tray may pass at a high density and fail at a low one.'
   },
   'conduitfill.html': {
-    enter: 'Conduit type and trade size, then each cable with its outside diameter, which is on the cable’s data sheet.',
-    get: 'A cross-section to scale and the fill as a percentage of the inside area.',
+    enter: 'Conduit type and trade size, then each cable with its outside diameter from the data sheet. Without one, enter the conductors and the size to start from a typical diameter.',
+    get: 'A cross-section to scale, the fill against the limit in use, and the smallest size that passes.',
     means: 'NEC Chapter 9 allows 53 percent for one cable, 31 for two and 40 for three or more. Also look at the jam ratio when three cables of one size are pulled together.'
   },
   'conduitbend.html': {
