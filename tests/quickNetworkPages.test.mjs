@@ -30,10 +30,10 @@ const cases = {
     assert.equal(page.document.querySelectorAll('.quick-form .field-message').length, 0, 'no mistakes before anything is typed');
 
     await typeAll(page, NETWORK);
-    assert.match(text(byId('quick-answer')), /The fault current at the equipment is 28\.1 kA\./, '28.046 kA by hand, see quickNetwork.test.mjs, given as 28.05');
+    assert.match(text(byId('quick-answer')), /The fault current at the equipment is 28\.1 kA\./, '28.113 kA by hand, see quickNetwork.test.mjs');
     assert.match(text(byId('quick-answer')), /at least 35 kA, the next standard size\. The rating has to cover 28\.5 kA.*The transformer holds it back most, with 85% of the impedance\./);
     assert.match(text(byId('quick-sketch')), /22 kA.*31\.3 kA.*28\.1 kA/, 'the current stands in the drawing at each point');
-    assert.match(text(byId('quick-detail')), /Three-phase21\.9631\.3228\.05/);
+    assert.match(text(byId('quick-detail')), /Three-phase21\.9631\.3228\.11/);
     assert.match(text(byId('quick-detail')), /105% of normal/);
 
     // A rating turns it into a verdict.
@@ -113,10 +113,11 @@ const cases = {
     assert.match(text(byId('qn-gap-mm').closest('[data-quick-field]')), /Typed here/);
     await typeAll(page, { 'qn-gap-mm': '5' });
     assert.match(text(byId('quick-answer')), /Outside IEEE 1584.*can’t be relied on/);
-    // The other way in: from the supply. Table 9 and the rest are in quickNetwork.test.mjs, 28.05 kA there.
+    // The other way in: from the supply. Table 9 and the rest are in quickNetwork.test.mjs. An arc is
+    // studied at the normal voltage and with the cable at 75 °C: 277.128 / 0.0103755 ohm = 26.71 kA.
     await typeAll(page, { ...NETWORK, 'qn-gap-mm': '32', 'qn-known': 'supply', 'qn-supply-xr': '10' });
-    assert.match(text(byId('quick-detail')), /Bolted fault current28\.05 kA/);
-    assert.match(text(byId('quick-answer')), /6\.7 cal\/cm²/);
+    assert.match(text(byId('quick-detail')), /Bolted fault current26\.71 kA/);
+    assert.match(text(byId('quick-answer')), /6\.4 cal\/cm²/);
     assert.doesNotMatch(page.stored(), /quick|incidentEnergy/);
     assert.deepEqual(page.problems, []);
   },
@@ -159,17 +160,24 @@ const cases = {
     const { byId } = page;
     assert.ok(isShown(byId('quick-network')) && isShown(byId('c-mode')) && !isShown(byId('run-btn')));
     // 20 kV, 500 MVA, X/R 10; 630 kVA, 6%, X/R 6 to 400 V, no cable. c = 1.1, and K_T = 0.95 x 1.1 / (1 + 0.6 x_T).
-    // Supply 0.4² / 500 = 0.00032 ohm. Transformer 0.06 x 0.4² / 0.63 = 0.0152381 ohm, x_T = 0.06 x 6 / √37 = 0.0591842,
-    // K_T = 1.045 / 1.0355105 = 1.0091640, so 0.0153777 ohm: R = 0.0025281, X = 0.0151685. Supply R = 0.0000318, X = 0.0003184.
-    // Z = √(0.0025599² + 0.0154869²) = 0.0156970 ohm. I″k3 = 1.1 x 400 / (√3 x 0.0156970) = 16.18 kA.
+    // Supply 1.1 x 0.4² / 500 = 0.000352 ohm, so that 500 MVA comes back at the supply. Transformer 0.06 x 0.4² / 0.63 = 0.0152381 ohm, x_T = 0.06 x 6 / √37 = 0.0591842,
+    // K_T = 1.045 / 1.0355105 = 1.0091640, so 0.0153777 ohm: R = 0.0025281, X = 0.0151685. Supply R = 0.0000350, X = 0.0003503.
+    // Z = √(0.0025631² + 0.0155188²) = 0.0157290 ohm. I″k3 = 1.1 x 400 / (√3 x 0.0157290) = 16.15 kA.
     await typeAll(page, { 'qn-has-cable': false, 'qn-supply-kv': '20', 'qn-supply-level': '500', 'qn-supply-xr': '10', 'qn-xfmr-kva': '630', 'qn-xfmr-z': '6', 'qn-xfmr-xr': '6', 'qn-xfmr-secondary-v': '400' });
     assert.match(text(byId('quick-answer')), /16\.2 kA/);
-    assert.match(text(byId('quick-detail')), /Three-phase, I″k3[\d.]+16\.18/);
+    assert.match(text(byId('quick-detail')), /Three-phase, I″k3[\d.]+16\.15/);
     assert.match(text(byId('quick-iec')), /The fault current over time.*Peak, ip.*Busbars have to withstand it/);
-    // Minimum: c = 0.9 instead of 1.1 at the fault. The impedances don't change. 16.18 x 0.9 / 1.1 = 13.24 kA.
+    // Minimum: c = 0.9 instead of 1.1 at the fault, and 1.0 at the 20 kV supply, whose impedance is 0.00032 ohm.
+    // Z = √(0.0025599² + 0.0154869²) = 0.0156970 ohm. I″k3 = 0.9 x 400 / (√3 x 0.0156970) = 13.24 kA.
     page.type('c-mode', 'min');
     await page.wait(200);
     assert.match(text(byId('quick-detail')), /Three-phase, I″k3[\d.]+13\.24/);
+    // The cables are at the end temperature then, 250 °C where none is entered.
+    await typeAll(page, { 'qn-has-cable': true, 'qn-cable-size': '500 kcmil', 'qn-cable-sets': '1', 'qn-cable-length-ft': '100' });
+    assert.match(text(byId('quick-detail')), /from 75 °C to 250 °C, .*because no end temperature was entered/);
+    page.type('end-temperature', '160');
+    await page.wait(200);
+    assert.match(text(byId('quick-detail')), /to 160 °C, the end temperature entered/);
     assert.deepEqual(page.problems, []);
   },
 };
@@ -189,6 +197,21 @@ cases.iec60909InProject = async () => {
   assert.match(text(byId('results-tbody')), /SWBD-10\.48.*Explain SWBD-1.*Voltage factor c/);
   assert.doesNotMatch(text(byId('results-tbody')), /[{}]/, 'no program data');
   assert.match(text(byId('iec60909-place')), /What each current is for/);
+  assert.match(text(byId('study-meta')), /Cable resistance at 20 °C/);
+  const runAt = async temperature => {
+    page.type('c-mode', 'min');
+    page.type('end-temperature', temperature);
+    byId('iec60909-form').dispatchEvent(new globalThis.Event('submit', { bubbles: true, cancelable: true }));
+    await page.wait(150);
+    return Object.values(store.getStudies().iec60909)[0].studyOptions;
+  };
+  assert.equal((await runAt('150')).endTemperatureC, 150);
+  assert.match(text(byId('study-meta')), /Cable resistance at 150 °C.*Up to date/);
+  assert.match(text(byId('results-tbody')), /to 150 °C, the end temperature entered/);
+  assert.equal((await runAt('5')).endTemperatureC, 150, 'the saved run stays');
+  assert.match(text(byId('study-meta')), /Enter an end temperature from 20 to 400 °C, or leave it blank for 250 °C/);
+  assert.equal('endTemperatureC' in (await runAt('')), false);
+  assert.match(text(byId('study-meta')), /Cable resistance at 250 °C.*Up to date/);
   assert.deepEqual(page.problems, []);
 };
 

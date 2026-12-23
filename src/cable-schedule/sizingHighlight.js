@@ -4,6 +4,7 @@ import { calculateVoltageDropResult } from '../voltageDrop.js';
 import { resolvePhaseCount } from '../../utils/cablePhases.js';
 import { collectMotorTags, isMotorCircuitCable, mentionsMotor } from '../../analysis/motorCircuit.mjs';
 import { createConduitConductorCounter } from '../../analysis/conduitConductorCount.mjs';
+import { createCableRacewayMaterial, withRacewayMaterial } from '../../analysis/cableRacewayMaterial.mjs';
 import { collectRacewayOptions } from './optionModel.js';
 import { INSULATION_TEMP_LIMIT } from './scheduleConfig.js';
 import { awgSizeProblem, conductorMaterialOf } from '../../utils/conductorSize.mjs';
@@ -54,10 +55,10 @@ export function indexStoredRowsBy(tableData, field) {
  * by sizing so the table cannot silently report a different conductor.
  *
  * `conduits` and `ductbanks` say which raceways are conduits, where every cable
- * counts toward the NEC 310.15(C)(1) adjustment; `equipment` (loads, equipment)
+ * counts toward the NEC 310.15(C)(1) adjustment, and whose material sets the voltage drop; `equipment` (loads, equipment)
  * says which destinations are motors, whose breakers do not set the size.
  */
-export function applyCableSizingHighlight({ tbody, table, tableData = [], limit = 3, rows = null, conduits = [], ductbanks = [], equipment = [] } = {}) {
+export function applyCableSizingHighlight({ tbody, table, tableData = [], limit = 3, rows = null, trays = [], conduits = [], ductbanks = [], equipment = [] } = {}) {
   if (!tbody || !table) return;
   // `rows` limits the pass to a few rows (the rows being typed in); those are
   // looked up directly. A full pass indexes the stored cables once: a find per
@@ -69,6 +70,7 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
     ? storedIndexes[field].get(value)
     : (Array.isArray(tableData) ? tableData : []).find(entry => entry?.[field] === value));
   const countConductors = createConduitConductorCounter(tableData, collectRacewayOptions({ conduits, ductbanks }));
+  const racewayMaterial = createCableRacewayMaterial({ trays, conduits, ductbanks });
   const motorTags = collectMotorTags(equipment);
   targetRows.forEach(tr => {
     const sizeSel = tr.querySelector('[name="conductor_size"]');
@@ -92,7 +94,7 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
     const storedRow = (renderedRow.id
       ? findStored('id', renderedRow.id)
       : renderedRow.tag && findStored('tag', renderedRow.tag)) || {};
-    const row = { ...storedRow, ...renderedRow };
+    const row = withRacewayMaterial({ ...storedRow, ...renderedRow }, racewayMaterial);
     const phase = resolvePhaseCount({ ...row, conductors: condIn?.value, operating_voltage: voltIn?.value });
     const phaseCount = phase.count;
     const motor = isMotorCircuitCable(row, motorTags);
@@ -126,6 +128,7 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
       conduit_material: conduitMaterial,
       terminal_rating: row.terminal_temp_rating,
       ocpd_rating: row.ocpd_rating,
+      continuous_load: row.continuous_load,
       motor,
       maxVoltageDrop: limit
     };
@@ -160,7 +163,7 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
     }
     if (vdIn) {
       vdIn.value = Number.isFinite(selectedVoltageDrop) ? selectedVoltageDrop.toFixed(2) : '';
-      vdIn.title = PHASE_NOTES[phase.source] || '';
+      vdIn.title = [PHASE_NOTES[phase.source], `Conduit: ${row._racewayMaterial.text}.`].filter(Boolean).join(' ');
       vdIn.classList.toggle(
         'voltage-exceed',
         Number.isFinite(limit) && Number.isFinite(selectedVoltageDrop) && selectedVoltageDrop > limit

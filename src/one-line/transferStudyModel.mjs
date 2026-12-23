@@ -102,7 +102,7 @@ export function summarizeTransferStudy(result, devices) {
   const worstRows = worst
     .map(([id, item]) => {
       const bus = result.steps[item.stepIndex]?.buses[id];
-      const status = item.overDuty === true ? 'Over duty' : item.overDuty === false ? 'Within rating' : 'No rating entered';
+      const status = item.overDuty === true ? 'Over duty' : item.incomplete ? 'Incomplete' : item.overDuty === false ? 'Within rating' : 'No rating entered';
       return {
         overDuty: item.overDuty === true,
         kA: item.kA,
@@ -123,13 +123,16 @@ export function summarizeTransferStudy(result, devices) {
     cards,
     stepRows,
     worstRows,
-    issues: result.issues.map(issue => issue.message),
+    issues: result.issues.filter(issue => issue.code !== 'NOT_EVALUATED').map(issue => issue.message),
+    unevaluated: result.issues.filter(issue => issue.code === 'NOT_EVALUATED').map(issue => issue.message),
     hasOverDuty: overDuty.length > 0,
     headline: overDuty.length
       ? `${overDuty.length} bus${overDuty.length === 1 ? '' : 'es'} exceed${overDuty.length === 1 ? 's' : ''} the interrupting rating at some step of this sequence.`
-      : worst.length
-        ? 'No bus with a rating entered exceeds it at any step of this sequence.'
-        : 'No bus has a fault current in this sequence.'
+      : result.issues.some(issue => issue.code === 'NOT_EVALUATED')
+        ? 'Incomplete: a bus has no fault current at some step, so its worst case is not known.'
+        : worst.length
+          ? 'No bus with a rating entered exceeds it at any step of this sequence.'
+          : 'No bus has a fault current in this sequence.'
   };
 }
 

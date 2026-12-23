@@ -15,6 +15,7 @@
  *   Pd       — active load in kW  (base case, λ = 1)
  *   Qd       — reactive load in kVAR (base case)
  *   Pg       — active generation in kW
+ *   Qg       — reactive output in kVAR of a generator that doesn't hold its voltage (default 0; not scaled by λ)
  *   Vm       — initial voltage magnitude in pu  (default 1.0)
  *   Va       — initial voltage angle in degrees (default 0)
  *   connections — [{target: busId, r: ohms, x: ohms}]
@@ -126,7 +127,7 @@ function solveNR(buses, baseMVA) {
   const Vm = buses.map(b => (Number.isFinite(b.Vm) && b.Vm > 0 ? b.Vm : 1.0));
   const Va = buses.map(b => ((Number.isFinite(b.Va) ? b.Va : 0) * Math.PI) / 180);
   const Pspec = buses.map(b => ((b.Pg || 0) - (b.Pd || 0)) * kW_to_pu);
-  const Qspec = buses.map(b => (-(b.Qd || 0)) * kW_to_pu);
+  const Qspec = buses.map(b => ((b.Qg || 0) - (b.Qd || 0)) * kW_to_pu);
 
   const slackIdx = buses.findIndex(b => (b.type || '').toLowerCase() === 'slack');
   const PV = buses.map((b, i) => ((b.type || '').toLowerCase() === 'pv' ? i : -1)).filter(i => i >= 0);

@@ -59,12 +59,37 @@ function formatRatio(ratio) {
   return Number(Number(ratio).toFixed(8));
 }
 
-function resolveNominalTapVolts(component) {
-  return firstFinite([
-    readNestedValue(component, 'ltc', ['nominal_tap_volts', 'nominal_voltage_volts']),
-    readValue(component, ['volts_secondary', 'volts_lv', 'voltage_secondary', 'voltage_lv']),
-    readValue(component, ['volts_primary', 'volts_hv', 'voltage_primary', 'voltage_hv'])
-  ]);
+const ratedVolts = component => ({
+  primary: firstFinite([readValue(component, ['volts_primary', 'volts_hv', 'voltage_primary', 'voltage_hv'])]),
+  secondary: firstFinite([readValue(component, ['volts_secondary', 'volts_lv', 'voltage_secondary', 'voltage_lv'])])
+});
+
+// Taps are a few percent either side of the winding's rated voltage, so a range further off belongs to no winding.
+const MAX_TAP_OFFSET = 1.5;
+const offsetFrom = (volts, nominal) => Math.max(volts / nominal, nominal / volts);
+
+/**
+ * The winding that carries the taps and its rated voltage. Tap volts are read against the winding whose rated
+ * voltage they are nearest to: 460 to 500 V on a 13,800/480 V unit are secondary taps, 13,110 to 14,490 V are
+ * primary taps. `ltc.tap_winding` ('primary' or 'secondary') says it outright.
+ */
+function resolveTapWinding(component) {
+  const ltc = readNested(component, 'ltc');
+  const { primary, secondary } = ratedVolts(component);
+  const windings = [{ side: 'secondary', volts: secondary }, { side: 'primary', volts: primary }].filter(winding => winding.volts > 0);
+  const entered = firstFinite([ltc.nominal_tap_volts, ltc.nominal_voltage_volts]);
+  const named = String(ltc.tap_winding ?? '').trim().toLowerCase();
+  const { minVolts, maxVolts } = readTapVolts(component);
+  const middle = entered > 0 ? entered : (minVolts > 0 && maxVolts > 0 ? (minVolts + maxVolts) / 2 : null);
+  if (named === 'primary' || named === 'secondary') {
+    return { side: named, nominalTapVolts: entered ?? windings.find(winding => winding.side === named)?.volts ?? null };
+  }
+  if (!middle) return { side: null, nominalTapVolts: entered ?? secondary ?? primary };
+  if (!windings.length) return { side: null, nominalTapVolts: entered, reason: 'tap_winding_unknown' };
+  if (windings.length === 2 && offsetFrom(primary, secondary) < 1.1) return { side: null, nominalTapVolts: entered ?? secondary, reason: 'tap_winding_unknown' };
+  const nearest = windings.reduce((best, winding) => (offsetFrom(middle, winding.volts) < offsetFrom(middle, best.volts) ? winding : best));
+  if (offsetFrom(middle, nearest.volts) > MAX_TAP_OFFSET) return { side: null, nominalTapVolts: entered, reason: 'tap_volts_match_no_winding' };
+  return { side: nearest.side, nominalTapVolts: entered ?? nearest.volts };
 }
 
 function resolveCurrentTapRatio(component) {
@@ -85,18 +110,18 @@ function resolveCurrentTapRatio(component) {
   return 1;
 }
 
+function readTapVolts(component) {
+  const ltc = readNested(component, 'ltc');
+  return {
+    minVolts: firstFinite([ltc.min_tap_volts, ltc.min_tap_voltage, readValue(component, ['min_tap_volts', 'tap_min_volts'])]),
+    maxVolts: firstFinite([ltc.max_tap_volts, ltc.max_tap_voltage, readValue(component, ['max_tap_volts', 'tap_max_volts'])])
+  };
+}
+
+/** The permitted range as ratios of the tapped winding's rated voltage. */
 function resolveRange(component, nominalTapVolts) {
   const ltc = readNested(component, 'ltc');
-  const minVolts = firstFinite([
-    ltc.min_tap_volts,
-    ltc.min_tap_voltage,
-    readValue(component, ['min_tap_volts', 'tap_min_volts'])
-  ]);
-  const maxVolts = firstFinite([
-    ltc.max_tap_volts,
-    ltc.max_tap_voltage,
-    readValue(component, ['max_tap_volts', 'tap_max_volts'])
-  ]);
+  const { minVolts, maxVolts } = readTapVolts(component);
   if (Number.isFinite(minVolts) && Number.isFinite(maxVolts) && Number.isFinite(nominalTapVolts) && nominalTapVolts > 0) {
     return { minRatio: minVolts / nominalTapVolts, maxRatio: maxVolts / nominalTapVolts, minVolts, maxVolts };
   }
@@ -150,7 +175,8 @@ export function normalizeTransformerTapConstraints(component, options = {}) {
   const enabled = explicitlyDisabled ? false : explicitlyEnabled || (enabledSetting === null || enabledSetting === undefined) && explicitConstraint;
   if (!enabled) return { eligible: false, reason: 'ltc_not_enabled' };
 
-  const nominalTapVolts = resolveNominalTapVolts(component);
+  const { side: tapWinding, nominalTapVolts, reason: windingReason } = resolveTapWinding(component);
+  if (windingReason) return { eligible: false, reason: windingReason, nominalTapVolts };
   const range = resolveRange(component, nominalTapVolts);
   if (!range || !Number.isFinite(range.minRatio) || !Number.isFinite(range.maxRatio) || range.minRatio >= range.maxRatio) {
     return { eligible: false, reason: 'missing_tap_range', nominalTapVolts };
@@ -206,11 +232,12 @@ export function normalizeTransformerTapConstraints(component, options = {}) {
     eligible: true,
     enabled: true,
     currentTapRatio: resolveCurrentTapRatio(component),
+    tapWinding,
     nominalTapVolts,
     minRatio: Math.min(range.minRatio, range.maxRatio),
     maxRatio: Math.max(range.minRatio, range.maxRatio),
-    minTapVolts: range.minVolts,
-    maxTapVolts: range.maxVolts,
+    minTapVolts: tapWinding ? range.minVolts : null,
+    maxTapVolts: tapWinding ? range.maxVolts : null,
     stepPercent: Number.isFinite(stepPercent) ? stepPercent : stepRatio * 100,
     stepRatio,
     setpointPu,
@@ -220,6 +247,7 @@ export function normalizeTransformerTapConstraints(component, options = {}) {
   };
 }
 
+/** The permitted taps, as ratios of the tapped winding's rated voltage. */
 export function buildPermittedTapRatios(constraints) {
   if (!constraints?.eligible) return [];
   const { minRatio, maxRatio, stepRatio } = constraints;
@@ -233,6 +261,20 @@ export function buildPermittedTapRatios(constraints) {
 function flattenComponents(oneLine) {
   return (Array.isArray(oneLine?.sheets) ? oneLine.sheets : [])
     .flatMap(sheet => Array.isArray(sheet?.components) ? sheet.components : []);
+}
+
+/**
+ * The winding Load Flow's tap ratio applies to: the one at the branch's "from" end. A tap of w times rated volts
+ * there is ratio w. On the other winding it is ratio 1/w: more secondary turns raise the secondary voltage, more
+ * primary turns lower it.
+ */
+function windingOfLoadFlowRatio(transformer, branch, secondaryTargetId, busesById) {
+  if (!branch) return null;
+  if (branch.from === secondaryTargetId) return 'secondary';
+  if (branch.to === secondaryTargetId) return 'primary';
+  const { primary, secondary } = ratedVolts(transformer);
+  const fromIsHigher = Number(busesById.get(branch.from)?.baseKV) >= Number(busesById.get(branch.to)?.baseKV);
+  return (primary >= secondary) === fromIsHigher ? 'primary' : 'secondary';
 }
 
 function resolveTransformerBranch(model, transformerId) {
@@ -327,6 +369,8 @@ function describeReason(reason) {
     ltc_not_enabled: 'LTC is not enabled.',
     missing_tap_range: 'A complete permitted tap range is required.',
     missing_tap_step: 'A positive tap step is required.',
+    tap_winding_unknown: 'The review can’t tell which winding the tap volts belong to. Enter both rated voltages, or set tap_winding to primary or secondary in the LTC data.',
+    tap_volts_match_no_winding: 'The tap volts are not near the rated voltage of either winding.',
     invalid_voltage_limits: 'The configured voltage limits are invalid.',
     controlled_bus_not_found: 'The configured controlled bus could not be resolved.',
     not_transformer: 'Component is not a transformer.'
@@ -347,7 +391,7 @@ export async function evaluateTransformerTapOptimization(oneLine, {
   if (typeof runStudy !== 'function') throw new TypeError('runStudy must be a function');
   const { buildLoadFlowModel } = await import('./loadFlowModel.js');
   const model = buildLoadFlowModel(oneLine || {}, { cables });
-  const modeledBusIds = new Set((model?.buses || []).map(bus => bus?.id).filter(Boolean));
+  const busesById = new Map((model?.buses || []).filter(bus => bus?.id).map(bus => [bus.id, bus]));
   const transformers = flattenComponents(oneLine).filter(component => isTransformer(component));
   const selected = transformerId ? transformers.filter(component => component.id === transformerId) : transformers;
   const studyOptions = { baseMVA, balanced, maxIterations };
@@ -376,7 +420,7 @@ export async function evaluateTransformerTapOptimization(oneLine, {
       continue;
     }
 
-    if (!controlledBusId || !modeledBusIds.has(controlledBusId)) {
+    if (!controlledBusId || !busesById.has(controlledBusId)) {
       records.push({
         ...constraints,
         transformerId: transformer.id,
@@ -390,7 +434,23 @@ export async function evaluateTransformerTapOptimization(oneLine, {
       continue;
     }
 
-    const permittedRatios = buildPermittedTapRatios(constraints);
+    const ratioWinding = windingOfLoadFlowRatio(transformer, branch, secondaryConnection?.target, busesById);
+    // A range in percent or as a ratio names no winding, and has always been read as Load Flow's own ratio.
+    const tapWinding = constraints.tapWinding || ratioWinding;
+    const nominalTapVolts = constraints.tapWinding ? constraints.nominalTapVolts : ratedVolts(transformer)[tapWinding] ?? null;
+    const onFarWinding = Boolean(ratioWinding) && tapWinding !== ratioWinding;
+    // Between a ratio as Load Flow takes it and one of the tapped winding's rated voltage. It is its own inverse.
+    const acrossWinding = ratio => (onFarWinding ? 1 / ratio : ratio);
+    /** @param {number} tapRatio the ratio Load Flow uses */
+    const tapPosition = tapRatio => {
+      const windingRatio = acrossWinding(tapRatio);
+      return {
+        tapRatio,
+        tapPercent: Number(((windingRatio - 1) * 100).toFixed(6)),
+        tapVolts: nominalTapVolts > 0 ? Number((windingRatio * nominalTapVolts).toFixed(1)) : null
+      };
+    };
+    const permittedRatios = buildPermittedTapRatios(constraints).map(ratio => formatRatio(acrossWinding(ratio)));
     if (!permittedRatios.length) {
       records.push({
         transformerId: transformer.id,
@@ -415,8 +475,7 @@ export async function evaluateTransformerTapOptimization(oneLine, {
       constraints.maxVoltagePu
     );
     const currentCase = {
-      tapRatio: currentTapRatio,
-      tapPercent: (currentTapRatio - 1) * 100,
+      ...tapPosition(currentTapRatio),
       isCurrent: true,
       permitted: permittedRatios.some(ratio => Math.abs(ratio - currentTapRatio) <= EPSILON),
       ...currentSummary
@@ -435,8 +494,7 @@ export async function evaluateTransformerTapOptimization(oneLine, {
         currentSummary.targetVoltagePu
       );
       cases.push({
-        tapRatio,
-        tapPercent: (tapRatio - 1) * 100,
+        ...tapPosition(tapRatio),
         isCurrent: false,
         permitted: true,
         ...summary
@@ -449,6 +507,8 @@ export async function evaluateTransformerTapOptimization(oneLine, {
       label,
       eligible: true,
       ...constraints,
+      tapWinding,
+      nominalTapVolts,
       controlledBusId,
       currentTapRatio,
       currentTargetVoltagePu: currentSummary.targetVoltagePu,

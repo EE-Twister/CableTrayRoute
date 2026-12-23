@@ -7,6 +7,14 @@ import {
 } from '../canonicalProject.mjs';
 
 /**
+ * The short-circuit method of the project, as the One-Line reads it: IEC unless ANSI was chosen there.
+ * With no method the study picks one bus by bus and leaves out the IEC impedance corrections.
+ */
+function shortCircuitMethod(settings) {
+  return String(settings?.studySettings?.shortCircuit?.method || '').trim().toUpperCase() === 'ANSI' ? 'ANSI' : 'IEC';
+}
+
+/**
  * The studies behind POST /api/v1/projects/:project/studies/:study. Solvers
  * receive the saved project explicitly, so they never share storage and see the
  * same normalized one-line, Cable Schedule and TCC settings as the browser.
@@ -18,6 +26,8 @@ const STUDIES = {
     const { runShortCircuit } = await import('../../analysis/shortCircuit.mjs');
     return {
       shortCircuit: runShortCircuit({
+        method: shortCircuitMethod(data.settings),
+        prefaultFactor: data.settings?.studySettings?.shortCircuit?.prefaultFactor,
         oneLine: canonical.oneLine,
         cables: canonical.cables,
         tccSettings: data.settings?.tccSettings || data.tccSettings || {},
@@ -52,6 +62,7 @@ const STUDIES = {
       voltageDrop: runVoltageDropStudy(canonical.cables, {
         loads: canonical.loads,
         loadFlow,
+        raceways: { trays: canonical.trays, conduits: canonical.conduits, ductbanks: canonical.ductbanks },
         source: {
           inputHash: getCanonicalProjectInputFingerprint(canonical),
           studyProvenance,

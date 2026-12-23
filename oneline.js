@@ -6,13 +6,15 @@ import { scheduleNoncriticalWork } from './src/one-line/deferredStartup.js';
 import { createOneLineRenderPerformance, prepareAtomicRenderLayer, snapComponentsToGrid } from './src/one-line/renderPerformance.js';
 import { createProtectiveDeviceCatalogLoader } from './src/protectiveDevices/catalogLoader.mjs';
 import { loadReferencedProtectiveDevices } from './src/protectiveDevices/calculationCatalog.mjs';
-import { getOneLine, setOneLine, getEquipment, setEquipment, getPanels, setPanels, getLoads, setLoads, getCables, getOneLineScheduleCollections, setCables, setProjectEntityCollections, addRaceway, getItem, setItem, migrateLegacyItem, getStudies, setStudies, getDesignBasis, getStudyAssessment, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudyProjectIdentity, on, getCurrentScenario, switchScenario, STORAGE_KEYS, openProject, saveProject, keepSavedState, isRemoteChange, haveRunInputsChanged, hasNamedProjectContext, rebaseStudyRunContext, getSiteData } from './dataStore.mjs';
+import { attachLinkedCurves } from './src/protectiveDevices/linkedCurve.mjs';
+import { componentTripSettings } from './analysis/tcc/tripSettingsModel.mjs';
+import { getOneLine, setOneLine, getEquipment, setEquipment, getPanels, setPanels, getLoads, setLoads, getCables, getConduits, getDuctbanks, getOneLineScheduleCollections, setCables, setProjectEntityCollections, addRaceway, getItem, setItem, migrateLegacyItem, getStudies, setStudies, getDesignBasis, getStudyAssessment, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudyProjectIdentity, on, getCurrentScenario, switchScenario, STORAGE_KEYS, openProject, saveProject, keepSavedState, isRemoteChange, haveRunInputsChanged, hasNamedProjectContext, rebaseStudyRunContext, getSiteData } from './dataStore.mjs';
 import { projectNameFromHash } from './src/projectContext.js';
 import { previewScheduleReconcile, applyScheduleReconcilePreview } from './analysis/scheduleReconcile.mjs';
 import { runLoadFlow } from './analysis/loadFlow.js';
 import { renderLoadFlowResultsHtml } from './analysis/loadFlowResultsRenderer.js';
 import { applyTapRatioToOneLine, evaluateTransformerTapOptimization } from './analysis/transformerTapOptimization.mjs';
-import { formatTapReviewPercent, formatTapReviewPu, isCurrentTransformerTapReview } from './src/one-line/transformerTapReviewGuard.mjs';
+import { isCurrentTransformerTapReview, tapReviewPosition, tapReviewWinding } from './src/one-line/transformerTapReviewGuard.mjs';
 import { renderTransformerTapReviewPanel } from './src/one-line/transformerTapReviewView.mjs';
 import { applyTreeLayout, shouldUseTreeLayout } from './src/one-line/treeLayoutModel.mjs';
 import { buildSequenceOfOperation } from './analysis/sequenceOfOperation.mjs';
@@ -102,7 +104,7 @@ import {
 } from './src/one-line/viewSettingsModel.mjs';
 import { openViewAttributesDialog } from './src/one-line/viewAttributesView.mjs';
 import {
-  buildCableSpecFromComponent as buildCableSpecFromComponentModel,
+  buildCableSpecFromComponent,
   buildScheduleDataFromComponents,
   formatLoadFlowCurrentValue
 } from './src/one-line/scheduleDataModel.mjs';
@@ -190,6 +192,7 @@ import {
 } from './src/one-line/shapeDefaults.mjs';
 import { openShapeDialog } from './src/one-line/shapeDialogView.mjs';
 import { serializeDiagramState } from './src/one-line/diagramSerialization.mjs';
+import { createDrawnCableConduits } from './analysis/cableRacewayMaterial.mjs';
 import { designLimits } from './analysis/designLimits.mjs';
 import { createCableChooser } from './src/one-line/cableChooserView.mjs';
 import { issuesForComponent, validationToastMessage } from './src/one-line/validationIssueModel.mjs';
@@ -1735,9 +1738,9 @@ function normalizeStudySettings(raw = {}) {
         : defaultStudySettings.loadFlow.maxIterations
     },
     shortCircuit: {
-      method: typeof sc.method === 'string' && sc.method.trim().toUpperCase() === 'ANSI' ? 'ANSI' : 'IEC'
+      method: typeof sc.method === 'string' && sc.method.trim().toUpperCase() === 'ANSI' ? 'ANSI' : 'IEC', ...(sc.prefaultFactor ? { prefaultFactor: sc.prefaultFactor } : {})
     },
-    ...(raw?.arcFlash ? { arcFlash: raw.arcFlash } : {}) // set on the Arc Flash page
+    ...(raw?.arcFlash ? { arcFlash: raw.arcFlash } : {}) // set on the Arc Flash page, as the factor is on Short Circuit
   };
 }
 
@@ -3308,7 +3311,7 @@ async function applyTransformerTapRecommendation(transformerId, tapRatio) {
   }
   const approved = await confirmDialog(
     'Approve transformer tap change',
-    `Apply ${formatTapReviewPercent(candidate.tapPercent)} (${formatTapReviewPu(candidate.tapRatio)}) to ${record.label}? This changes the One-Line transformer setting and creates a revision-history entry.`,
+    `Apply tap ${tapReviewPosition(candidate)}${tapReviewWinding(record)} to ${record.label}? This changes the One-Line transformer setting and creates a revision-history entry.`,
     { primaryText: 'Approve & Apply' }
   );
   if (!approved) return;
@@ -3739,11 +3742,12 @@ async function renderRightRailSequence() {
     drawSequenceOfOperation(root, { message: target ? 'Run short circuit to get a fault current for this location.' : '' }, { onShow: focusComponent });
     return;
   }
-  const devices = new Map((await loadReferencedProtectiveDevices(sheets.flatMap(sheet => sheet.components || []))).map(device => [device.id, device]));
+  const devices = new Map((await attachLinkedCurves(protectiveDeviceCatalog, await loadReferencedProtectiveDevices(sheets.flatMap(sheet => sheet.components || []), { catalog: protectiveDeviceCatalog }))).map(device => [device.id, device]));
   if (token !== sequenceRenderToken) return;
   const result = buildSequenceOfOperation({ // every sheet: the source may be reached through an off-page link
     components: sheets.flatMap(sheet => sheet.components || []), faultId: target.id, faultCurrentA: faultA, isSource: isSourceComponent, isProtective: isProtectionComponent,
     resolveDevice: comp => devices.get(String(comp.tccId || comp.props?.device || '')) || null,
+    settingsOf: comp => componentTripSettings({ ...comp, tccId: comp.tccId || comp.props?.device }, getItem('tccSettings', null) || {}),
     voltageOf: comp => componentSystemVoltage(comp.id, comp, { shortCircuit: cachedStudyResults?.shortCircuit, readComponentVoltage: resolveComponentVoltageVolts })
   });
   drawSequenceOfOperation(root, { targetTag: getComponentTag(target), result }, { onShow: focusComponent });
@@ -7111,6 +7115,7 @@ async function init() {
     getItem,
     getOneLine,
     getOneLineViewSetting,
+    getShortCircuitOptions: studyExecutionController.getShortCircuitOptions,
     getViewportCenter,
     groupSelection,
     handleImport,
@@ -7234,15 +7239,10 @@ function getCategory(c) {
   return subtypeCategory[metaKey] || (c.subtype ? subtypeCategory[c.subtype] : '') || c.type;
 }
 
-function buildCableSpecFromComponent(comp, allComps) {
-  return buildCableSpecFromComponentModel(comp, allComps, {
-    findSourceComponent,
-    hasImpedance,
-    getComponentTag,
-    parseCablePhases,
-    diagramScale,
-    dropLimitPct: getDropLimitPct()
-  });
+/** The cable-to-row step for one pass over the drawing, so the schedules are read once. */
+function createCableSpecBuilder() {
+  const withConduit = createDrawnCableConduits(getCables(), { conduits: getConduits(), ductbanks: getDuctbanks() });
+  return (comp, allComps) => buildCableSpecFromComponent(comp, allComps, { findSourceComponent, hasImpedance, getComponentTag, parseCablePhases, diagramScale, dropLimitPct: getDropLimitPct(), withConduit });
 }
 
 /** The Dashboard's voltage-drop limit, for a load with none of its own. */
@@ -7460,7 +7460,7 @@ function buildScheduleDataFromDiagram() {
     isConductorSegmentComponent,
     isBusComponent,
     hasStoredPhases,
-    buildCableSpecFromComponent,
+    buildCableSpecFromComponent: createCableSpecBuilder(),
     formatLoadFlowCurrentValue,
     propSchemas
   });
@@ -7530,7 +7530,7 @@ function serializeState() {
     getCategory,
     isBusComponent,
     isConductorSegmentComponent,
-    buildCableSpecFromComponent,
+    buildCableSpecFromComponent: createCableSpecBuilder(),
     getComponentTag
   });
 }

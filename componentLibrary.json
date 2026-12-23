@@ -216,9 +216,9 @@
         },
         {
           "DeviceType": "Utility",
-          "PropertyName": "Source Impedance (R + jX)",
-          "PurposeUseCase": "Sets Thevenin equivalent",
-          "NotesOrComments": "Core short circuit input"
+          "PropertyName": "Source Impedance (R + jX, ohms)",
+          "PurposeUseCase": "Another way to enter the source",
+          "NotesOrComments": "Fills in the short circuit capacity and X/R ratio"
         },
         {
           "DeviceType": "Utility",
@@ -228,9 +228,9 @@
         },
         {
           "DeviceType": "Utility",
-          "PropertyName": "Sequence Impedances (Z1,Z2,Z0)",
-          "PurposeUseCase": "For asymmetrical faults",
-          "NotesOrComments": "Required for detailed calc"
+          "PropertyName": "Sequence Impedances (Z1, Z2, Z0)",
+          "PurposeUseCase": "For line-to-ground faults",
+          "NotesOrComments": "Short Circuit reads how large Z0 is against Z1"
         },
         {
           "DeviceType": "Utility",
@@ -2577,10 +2577,6 @@
         "working_distance": 455,
         "electrode_config": "VCB",
         "inrushMultiple": 6,
-        "thevenin_r": 0.02,
-        "thevenin_x": 0.08,
-        "inertia": 0.5,
-        "load_torque_curve": "0:0 100:100",
         "start_time_s": 1.5,
         "stall_time": 8,
         "load": {

@@ -19,6 +19,7 @@
  *   95 mm² Al XLPE, direct buried, 20 °C → roughly 78% of Cu result
  */
 
+import { lookupAmpacity } from '../analysis/intlCableSize.mjs';
 import assert from 'assert';
 import {
   calcAmpacity,
@@ -146,13 +147,13 @@ describe('thermalResistances — T1–T4 components', () => {
     assert.ok(t2.T4 > t1.T4, 'deeper burial → higher T4');
   });
 
-  it('free-air T4 > direct-burial T4 in good soil (ρ=1.0 K·m/W)', () => {
-    // At ρ=1.0 K·m/W, soil is thermally conductive. The Kennelly formula gives a
-    // lower T4 than natural convection (h≈9 W/(m²·K)) for typical cable sizes.
-    // Therefore direct burial in good soil is thermally MORE favourable than free air.
-    const tBuried = thermalResistances({ sizeMm2: 95, insulation: 'XLPE', insulThickMm: 1.6, installMethod: 'direct-burial', soilResistivity: 1.0 });
-    const tAir = thermalResistances({ sizeMm2: 95, insulation: 'XLPE', insulThickMm: 1.6, installMethod: 'air' });
-    assert.ok(tAir.T4 > tBuried.T4, 'free-air T4 > direct-burial T4 in good soil (ρ=1.0)');
+  it('free-air T4 follows the IEC 60287-2-1 formula', () => {
+    // 95 mm², De = 36.7 mm: h = 0.21 / 0.0367^0.6 + 3.94 = 5.466. With T4 = 0.62 the surface takes 43.6 K of the
+    // 60 K rise: T4 = 1 / (pi x 0.0367 x 5.466 x 43.6^0.25) = 0.617.
+    const { T4 } = thermalResistances({ sizeMm2: 95, insulation: 'XLPE', insulThickMm: 1.6, installMethod: 'air' });
+    within(T4, 0.618, 0.003, 'T4 in air ');
+    // Less heat, less draught.
+    assert.ok(thermalResistances({ sizeMm2: 95, insulation: 'XLPE', insulThickMm: 1.6, installMethod: 'air', temperatureRiseK: 20 }).T4 > T4);
   });
 
   it('free-air T4 < direct-burial T4 in dry/poor soil (ρ=3.0 K·m/W)', () => {
@@ -173,36 +174,28 @@ describe('thermalResistances — T1–T4 components', () => {
 // ---------------------------------------------------------------------------
 // groupDerating
 // ---------------------------------------------------------------------------
-describe('groupDerating — IEC 60287-2-1 grouping factors', () => {
+describe('groupDerating — IEC 60364-5-52 group factors for cables in air', () => {
   it('single cable: factor = 1.0', () => {
     assert.strictEqual(groupDerating(1), 1.0);
     assert.strictEqual(groupDerating(1, 'trefoil'), 1.0);
   });
 
-  it('flat spaced: 2 cables → 0.90, 3 cables → 0.82', () => {
-    assert.strictEqual(groupDerating(2, 'flat'), 0.90);
-    assert.strictEqual(groupDerating(3, 'flat'), 0.82);
+  // IEC 60364-5-52, read from Prysmian, Electrical Information for Low Voltage Cables, sections 2.5 and 2.8.
+  it('one layer touching, on a perforated tray: Table B.52.17 item 4', () => {
+    assert.deepStrictEqual([2, 3, 4, 6, 9, 30].map(n => groupDerating(n, 'flat-touching')), [0.88, 0.82, 0.77, 0.73, 0.72, 0.72]);
   });
 
-  it('trefoil touching: 3 cables → 0.79', () => {
-    assert.strictEqual(groupDerating(3, 'trefoil'), 0.79);
+  it('one cable diameter apart: Table B.52.20, and touching beyond its six cables', () => {
+    assert.deepStrictEqual([2, 3, 4, 5, 6].map(n => groupDerating(n, 'flat')), [1, 0.98, 0.95, 0.91, 0.91]);
+    assert.strictEqual(groupDerating(7, 'flat'), groupDerating(7, 'flat-touching'));
   });
 
-  it('flat-touching: 3 cables → 0.76', () => {
-    assert.strictEqual(groupDerating(3, 'flat-touching'), 0.76);
+  it('three-core cables in a bundle: Table B.52.17 item 1, the next larger group between its columns', () => {
+    assert.deepStrictEqual([2, 3, 9, 10, 20, 60].map(n => groupDerating(n, 'trefoil')), [0.80, 0.70, 0.50, 0.45, 0.38, 0.38]);
   });
 
-  it('factor decreases monotonically with n', () => {
-    let prev = 1.0;
-    for (let n = 2; n <= 8; n++) {
-      const f = groupDerating(n, 'flat');
-      assert.ok(f < prev, `f(${n}) should be < f(${n - 1})`);
-      prev = f;
-    }
-  });
-
-  it('extrapolation for n > 6 stays above 0.45', () => {
-    assert.ok(groupDerating(10, 'flat') > 0.45, 'factor must stay above floor');
+  it('single-core cables: no factor for one touching circuit, then by the circuit', () => {
+    assert.deepStrictEqual([2, 3, 4, 6, 9].map(n => groupDerating(n, 'trefoil', 1)), [1, 1, 0.88, 0.88, 0.82]);
   });
 });
 
@@ -322,12 +315,14 @@ describe('calcAmpacity — grouping derating', () => {
     burialDepthMm: 800, soilResistivity: 1.0, ambientTempC: 20,
   };
 
-  it('3-cable flat group in air: I_rated ≈ 0.82 × I_base', () => {
+  it('3-cable flat group in air: I_rated ≈ 0.98 × I_base, and the result says what the gap is worth', () => {
     const air = { ...BASE, installMethod: 'air' };
     const single = calcAmpacity({ ...air, nCables: 1 });
     const grouped = calcAmpacity({ ...air, nCables: 3, groupArrangement: 'flat' });
-    within(grouped.I_rated / grouped.I_base, 0.82, 0.005, 'grouping factor ');
-    assert.strictEqual(grouped.groupingMethod, 'table');
+    within(grouped.I_rated / grouped.I_base, 0.98, 0.001, 'grouping factor ');
+    assert.strictEqual(grouped.groupingMethod, 'iec-60364-table');
+    const touching = calcAmpacity({ ...air, nCables: 3, groupArrangement: 'flat-touching' });
+    assert.ok(grouped.warnings.some(text => text.includes(`gap of one cable diameter`) && text.includes(`${Math.round(touching.I_rated)} A`)), grouped.warnings.join());
     assert.ok(grouped.I_rated < single.I_rated, 'grouped rating < single cable rating');
   });
 
@@ -369,8 +364,8 @@ describe('calcAmpacity — grouping derating', () => {
   });
 
   it('leaves a single cable unchanged in every installation', () => {
-    // Values from the calculator before buried groups were rated by position.
-    [['direct-burial', 315.3], ['conduit', 249.8], ['tray', 267], ['air', 280.1]].forEach(([installMethod, expected]) => {
+    // Buried: from the calculator before buried groups were rated by position. A perforated tray cools as free air.
+    [['direct-burial', 315.3], ['conduit', 249.8], ['tray', 336.1], ['air', 336.1]].forEach(([installMethod, expected]) => {
       const r = calcAmpacity({ ...BASE, installMethod, conduitOD_mm: 100 });
       assert.strictEqual(r.I_rated, expected, installMethod);
       assert.strictEqual(r.I_base, r.I_rated);
@@ -418,15 +413,6 @@ describe('calcAmpacity — installation method comparison', () => {
     nCores: 3, ambientTempC: 20,
   };
 
-  it('direct-burial (ρ=1.0) rates higher than free-air for medium cable', () => {
-    // In good soil (ρ=1.0), the Kennelly burial T4 ≈ 0.71 K·m/W is LOWER than
-    // the natural-convection free-air T4 ≈ 0.96 K·m/W for a ~37mm cable.
-    // Lower external T4 → higher current rating. This is physically correct.
-    const buried = calcAmpacity({ ...BASE95, installMethod: 'direct-burial', soilResistivity: 1.0, burialDepthMm: 800 });
-    const air = calcAmpacity({ ...BASE95, installMethod: 'air' });
-    assert.ok(buried.I_rated > air.I_rated, 'buried (ρ=1.0) > free-air: good soil is better than nat. convection');
-  });
-
   it('free-air rates higher than direct-burial in dry soil (ρ=3.0)', () => {
     // In dry/rocky soil (ρ=3.0), the burial T4 is much larger than free-air T4.
     const buriedDry = calcAmpacity({ ...BASE95, installMethod: 'direct-burial', soilResistivity: 3.0, burialDepthMm: 800 });
@@ -434,14 +420,35 @@ describe('calcAmpacity — installation method comparison', () => {
     assert.ok(air.I_rated > buriedDry.I_rated, 'free-air > buried in dry soil (ρ=3.0)');
   });
 
-  it('tray rates lower than burial in good soil', () => {
-    // Tray (h=8 W/(m²·K)) has T4 ≈ 1.08 K·m/W > air T4 ≈ 0.96 K·m/W > burial T4 ≈ 0.71
-    // So: burial > air > tray (in good soil)
-    const buried = calcAmpacity({ ...BASE95, installMethod: 'direct-burial', soilResistivity: 1.0, burialDepthMm: 800 });
-    const tray = calcAmpacity({ ...BASE95, installMethod: 'tray' });
-    const air = calcAmpacity({ ...BASE95, installMethod: 'air' });
-    assert.ok(buried.I_rated > tray.I_rated, 'burial > tray in good soil');
-    assert.ok(air.I_rated > tray.I_rated, 'air > tray (air h=9 > tray h=8)');
+  it('is close to the IEC 60364-5-52 tables for cables in air (methods E and F)', () => {
+    const at30 = (sizeMm2, extra) => calcAmpacity({ sizeMm2, insulThickMm: defaultInsulThickMm(sizeMm2), ambientTempC: 30, installMethod: 'tray', ...extra });
+    const near = (rated, published, low, high, label) => {
+      const share = rated / published;
+      assert.ok(share > low && share < high, `${label}: ${rated} A against ${published} A`);
+    };
+    const sizes = [16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300];
+    for (const insulation of ['XLPE', 'PVC']) for (const material of ['Cu', 'Al']) for (const size of sizes) {
+      // One three-core cable. The fixed cooling value read 5 to 25 % low here.
+      near(at30(size, { insulation, material }).I_rated, lookupAmpacity('IEC_60364', 'E', 3, material, insulation, size), 0.94, material === 'Al' ? 1.095 : 1.06, `E ${material} ${insulation} ${size}`);
+      if (size < 25) continue;
+      // Three single cores in trefoil.
+      near(at30(size, { insulation, material, nCores: 1, nCables: 3, groupArrangement: 'trefoil' }).I_rated,
+        lookupAmpacity('IEC_60364', 'F', 3, material, insulation, size), 0.94, 1.075, `F ${material} ${insulation} ${size}`);
+    }
+  });
+
+  it('says what the IEC table has for a three-core cable in air', () => {
+    const { warnings } = at240Al();
+    assert.ok(warnings.some(text => /gives 409 A for this cable alone in 30 °C air/.test(text)), warnings.join());
+    function at240Al() { return calcAmpacity({ sizeMm2: 240, material: 'Al', insulThickMm: 2.2, ambientTempC: 30, installMethod: 'air' }); }
+  });
+
+  it('rates nine three-core cables between a tidy layer and a bundle as the tables do', () => {
+    // 240 mm² at 30 °C: 538 x 0.72 = 387 A in one layer, 538 x 0.50 = 269 A in a bundle. It was 285 A for both.
+    const nine = groupArrangement => calcAmpacity({ sizeMm2: 240, insulThickMm: 2.2, ambientTempC: 30, installMethod: 'tray', nCables: 9, groupArrangement }).I_rated;
+    within(nine('flat-touching'), 387, 25, 'layer ');
+    within(nine('trefoil'), 269, 17, 'bundle ');
+    assert.strictEqual(nine('flat'), nine('flat-touching'));
   });
 });
 
@@ -519,6 +526,48 @@ describe('calcAmpacity — PVC insulation (70 °C max)', () => {
     const xlpe = calcAmpacity({ ...base, material: 'Cu', insulation: 'XLPE' });
     const pvc = calcAmpacity({ ...base, material: 'Cu', insulation: 'PVC' });
     assert.ok(pvc.I_rated < xlpe.I_rated, 'PVC (70 °C max) < XLPE (90 °C max)');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Rated voltage: insulation resistivity, and what the model leaves out
+// ---------------------------------------------------------------------------
+describe('calcAmpacity — rated voltage', () => {
+  // IEC 60287-2-1 Table 1: EPR 3.5 up to 3 kV and 5.0 above, PVC 5.0 and 6.0 K·m/W.
+  // https://www.cableizer.com/documentation/rho_i/ and
+  // https://www.buyawg.com/wp-content/uploads/thermal-resistivities-of-materials.pdf
+  const base = { sizeMm2: 95, insulThickMm: 5.5, nCores: 1, nCables: 3, groupArrangement: 'trefoil' };
+  const T1 = (insulation, more) => calcAmpacity({ ...base, insulation, ...more }).thermalResistances.T1;
+  const wall = rho => Math.round((rho / (2 * Math.PI)) * Math.log(1 + 11 / (2 * Math.sqrt(95 / Math.PI))) * 1e4) / 1e4;
+
+  it('EPR and PVC have a higher resistivity above 3 kV, XLPE does not', () => {
+    assert.strictEqual(T1('EPR', { voltageClass: '12/20kV' }), wall(5.0));
+    assert.strictEqual(T1('EPR', { U0_kV: 12 }), wall(5.0));
+    assert.strictEqual(T1('EPR', { voltageClass: '0.6/1kV' }), wall(3.5));
+    assert.strictEqual(T1('EPR', { U0_kV: 1.8 }), wall(3.5), '1.8/3 kV is not above 3 kV');
+    assert.strictEqual(T1('EPR'), wall(3.5));
+    assert.strictEqual(T1('PVC', { voltageClass: '3.6/6kV' }), wall(6.0));
+    assert.strictEqual(T1('XLPE', { voltageClass: '12/20kV' }), wall(3.5));
+  });
+
+  it('says how far off a screened cable can be', () => {
+    const warned = more => calcAmpacity({ ...base, ...more }).warnings.join(' ');
+    assert.match(warned({ voltageClass: '12/20kV' }), /currents in the screens is not included.*about 7 % too high/);
+    assert.match(warned({ voltageClass: '12/20kV', nCores: 3 }), /filling between the screened cores.*about 6 % too high/);
+    assert.doesNotMatch(warned({ voltageClass: '0.6/1kV' }), /too high/);
+    assert.doesNotMatch(warned({ nCores: 3 }), /too high/);
+  });
+
+  // The numbers in the warning. TB 880 Case 0 as calculated by Cableizer: 132 kV, 630 mm² copper, trefoil, 1 m deep,
+  // 1.0 K·m/W, 20 °C: 821.78 A with the screens bonded at both ends. Eupen MV data, 12/20 kV three-core copper,
+  // 0.8 m, 20 °C, 1.5 K·m/W: 262 A for 95 mm² and 434 A for 240 mm².
+  it('reads no more above the published ratings than the warnings say', () => {
+    const tb880 = calcAmpacity({ sizeMm2: 630, insulThickMm: 15.5, nCores: 1, nCables: 3, groupArrangement: 'trefoil', burialDepthMm: 1000, U0_kV: 76.2 }).I_rated;
+    assert.ok(tb880 / 821.78 > 1.05 && tb880 / 821.78 < 1.07, `${tb880} A`);
+    for (const [sizeMm2, published] of [[95, 262], [240, 434]]) {
+      const rated = calcAmpacity({ sizeMm2, insulThickMm: 6, nCores: 3, soilResistivity: 1.5, voltageClass: '12/20kV' }).I_rated;
+      assert.ok(rated / published > 1.05 && rated / published < 1.065, `${sizeMm2} mm²: ${rated} A`);
+    }
   });
 });
 

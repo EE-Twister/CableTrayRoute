@@ -36,6 +36,14 @@ export function describeHarmonicNetwork(network) {
       meaning: 'Give a drive, a UPS or another nonlinear load a harmonic spectrum on the One-Line.', next: [{ label: 'Open the One-Line', href: 'oneline.html' }],
     };
   }
+  const unread = Object.values(network.sources || {}).filter((/** @type {any} */ source) => source.spectrumIssue);
+  const banks = network.capacitorBanks || [];
+  if (unread.length && unread.length === sources) {
+    return {
+      status: 'na', headline: `The network was not checked. ${sources === 1 ? 'The harmonic source has' : 'None of the harmonic sources has'} ${sources === 1 ? 'no' : 'a'} spectrum that can be read.`,
+      meaning: unread[0].spectrumIssue, next: [{ label: 'Open the One-Line', href: 'oneline.html' }],
+    };
+  }
   const buses = busesWorstFirst(network).filter(bus => isNumber(bus.voltageThdPct));
   const worst = buses[0];
   const over = buses.filter(bus => bus.voltageThdPct > bus.voltageLimitPct);
@@ -55,10 +63,12 @@ export function describeHarmonicNetwork(network) {
       pcc.currentTddEvaluated ? { label: 'Current distortion of the demand (TDD)', value: numberOrNull(pcc.currentTddPct), unit: '%', digits: 2, note: 'Its limit depends on the fault level against the demand current: see IEEE 519 Table 2.' }
         : { label: 'Current distortion of the demand (TDD)', value: null, note: 'Enter the maximum demand current at the supply.' },
     ],
+    coverage: unread.length ? { done: sources - unread.length, total: sources, unit: 'harmonic sources', missed: unread.map((/** @type {any} */ source) => ({ label: source.label || source.id, reason: source.spectrumIssue })) } : null,
     worst: { item: worst.label || worst.id, text: `${withUnit(worst.voltageThdPct, '%', 2)}${worst.dominantOrder ? `, mostly order ${worst.dominantOrder}` : ''}` },
     meaning: over.length && worst.dominantOrder ? `Start with order ${worst.dominantOrder} at ${worst.label || worst.id}: it adds the most. A line reactor, a filter for that order or an 18-pulse or active front end lowers it.`
       : 'This is a screening from the drawn impedances and spectra. A measurement at the supply decides about IEEE 519.',
-    notes: [`${countOf(sources, 'harmonic sources')} on the drawing.${network.faultLevel ? ` The supply is ${withUnit(network.faultLevel.mva, 'MVA')} from ${network.faultLevel.source}${/ on the One-Line$/.test(network.faultLevel.source) ? '.' : ', because the drawing has no fault level there.'}${network.faultLevel.xrAssumed ? ' Its X/R ratio is taken as 10.' : ''}` : ''}`],
+    notes: [`${countOf(sources, 'harmonic sources')} on the drawing.${network.faultLevel ? ` The supply is ${withUnit(network.faultLevel.mva, 'MVA')} from ${network.faultLevel.source}${/ on the One-Line$/.test(network.faultLevel.source) ? '.' : ', because the drawing has no fault level there.'}${network.faultLevel.xrAssumed ? ' Its X/R ratio is taken as 10.' : ''}` : ''}`,
+      banks.length ? `${countOf(banks.length, 'capacitor banks')} ${banks.length === 1 ? 'is' : 'are'} included, with all steps on. With fewer steps on, the resonance is at a higher order. Close to a resonance the real distortion is lower than this, because the loads damp it and they are left out.` : ''],
     next: pcc.currentTddEvaluated ? [] : [{ label: 'Enter the demand current', action: 'demand' }],
   };
 }

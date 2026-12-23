@@ -81,6 +81,22 @@ describe('GRID_EMISSION_FACTORS constant', () => {
 
 // ---------------------------------------------------------------------------
 describe('CABLE_CO2E constant', () => {
+  it('counts at least the metal in the conductor', () => {
+    // Copper cathode 3.965 kg CO2e/kg (International Copper Association, 2019 world average):
+    //   https://internationalcopper.org/wp-content/uploads/2023/05/ICA-LCI-GlobalSummary-202305-F.pdf
+    // Primary aluminum 8.51 kg CO2e/kg (Aluminum Association EPD 102.1, North America):
+    //   https://www.aluminum.org/sites/default/files/2022-10/102.1_EPD_AA_Primary_Ingot.pdf
+    // By hand for 240 mm²: 0.00024 x 8890 = 2.134 kg/m x 3.965 = 8.46; 0.00024 x 2703 = 0.649 kg/m x 8.51 = 5.52.
+    assert.ok(approx(CABLE_CO2E[240].Cu, 8.46, 0.005) && approx(CABLE_CO2E[240].Al, 5.52, 0.005), JSON.stringify(CABLE_CO2E[240]));
+    // Whole cables by their makers' declarations (addresses in the module): 3.52, 17.0 and 67.5 kg/m. The metal is part of that.
+    [[35, 3.52], [240, 17.0], [630, 67.5]].forEach(([size, declared]) => assert.ok(CABLE_CO2E[size].Cu < declared && CABLE_CO2E[size].Cu > declared * 0.3, String(size)));
+    Object.entries(CABLE_CO2E).forEach(([size, entry]) => {
+      assert.ok(entry.Cu >= size * 0.00889 * 3.965 - 0.001 && entry.Al >= size * 0.002703 * 8.51 - 0.001, size);
+    });
+    // 1013 mm² (2000 kcmil) was counted as 630 mm².
+    assert.ok(approx(cableCO2eFactor(1013, 'Cu').kgPerM, 35.7, 0.05));
+  });
+
   it('contains key sizes 2.5, 10, 25, 95, 240 mm²', () => {
     for (const s of [2.5, 10, 25, 95, 240]) {
       assert.ok(CABLE_CO2E[s], `Missing size ${s} mm²`);

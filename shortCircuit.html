@@ -134,6 +134,10 @@
             </select>
           </label>
           <span id="method-hint" class="field-hint">Choose ANSI or IEC calculation standard.</span>
+          <label for="shortcircuit-prefault-factor">Voltage before the fault, ANSI (× normal)
+            <input id="shortcircuit-prefault-factor" name="prefaultFactor" type="number" min="0.8" max="1.2" step="any" placeholder="1.05" aria-describedby="shortcircuit-prefault-factor-hint">
+            <small id="shortcircuit-prefault-factor-hint" class="field-hint">Blank is 1.05, which reads 5% above a hand calculation at normal voltage. Enter 1 to compare with one. IEC runs use the voltage factor c instead, and Arc Flash uses normal voltage.</small>
+          </label>
           <div class="study-actions">
             <button type="submit" class="primary-btn">Run Study</button>
             <button id="shortcircuit-export-btn" type="button" class="btn" disabled>Export Results</button>

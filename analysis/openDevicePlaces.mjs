@@ -11,6 +11,10 @@ import { isSwitchOpen } from './switchState.mjs';
 const SWITCHING = new Set(['breaker', 'fuse', 'recloser', 'switch', 'contactor', 'disconnect']);
 const SOURCES = new Set(['utility_source', 'generator', 'pv_inverter', 'ups', 'solar', 'pv', 'bess', 'bess_inverter', 'ibr']);
 
+const UPS = new Set(['ups']);
+/** A UPS with no rating passes on what feeds it, as in Short Circuit. @param {any} comp */
+const hasRating = comp => [comp?.rated_kva, comp?.kva, comp?.props?.rated_kva, comp?.props?.kva].some(value => Number(value) > 0);
+
 /** @typedef {{ tag: string, kind: string }} OpenDevice */
 /** @typedef {{ id: string, tag: string, open: OpenDevice[] }} OpenPlace */
 
@@ -54,7 +58,7 @@ export function placesBehindOpenDevices(drawn, operatingState = 'normal') {
     links.get(target)?.add(String(comp.id));
   }));
   const open = new Set([...byId].filter(([, comp]) => isOpen(comp)).map(([id]) => id));
-  const supplies = [...byId].filter(([id, comp]) => isOneOf(comp, SOURCES) && !open.has(id)).map(([id]) => id);
+  const supplies = [...byId].filter(([id, comp]) => isOneOf(comp, SOURCES) && !(isOneOf(comp, UPS) && !hasRating(comp)) && !open.has(id)).map(([id]) => id);
   const live = reach(supplies, links, id => open.has(id));
   const connected = reach(supplies, links, () => false);
   const done = new Set();

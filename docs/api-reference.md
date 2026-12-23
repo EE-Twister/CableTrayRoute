@@ -124,6 +124,10 @@ rows, and protective-device data comes from the saved `settings.tccSettings`.
 The endpoint evaluates the supplied project data directly and does not depend
 on process-global browser storage.
 
+The study uses the method chosen on the One-Line (`settings.studySettings.shortCircuit.method`,
+`IEC` or `ANSI`). A project with no saved choice is run with IEC, as on the One-Line. Each bus
+result names its `method`.
+
 Computes three-phase (3LG), single-line-to-ground (SLG), line-to-line (L-L), and
 double-line-to-ground (DLG) fault currents for each bus. Each bus result's
 `impedanceProvenance.segments` lists the source of every impedance segment
@@ -138,6 +142,7 @@ currents and voltage at every side.
 {
   "shortCircuit": {
     "BUS-001": {
+      "method": "IEC",
       "threePhaseKA": 12.4,
       "lineToGroundKA": 10.1,
       "lineToLineKA": 10.8,
@@ -451,7 +456,7 @@ The protective device library (`data/protectiveDevices.json`) includes four IEC 
 
 **Tolerance:** ±5% on operating time per IEC 60255-151 Class E1 (minCurve = 95%, maxCurve = 105% of nominal time).
 
-These relay types are fully supported by the Auto-Coordinate algorithm (`greedyCoordinate`), which searches for the minimum TMS value that achieves selective coordination with the downstream device.
+These relay types are fully supported by the Auto-Coordinate algorithm (`greedyCoordinate`), which picks the lowest TMS setting that achieves selective coordination with the downstream device.
 
 **Example — use NI relay in a TCC study via the REST API:**
 
@@ -464,6 +469,15 @@ curl -X PUT http://localhost:3000/api/v1/projects/myproject/cables \
 ```
 
 **Internal implementation:** `analysis/iecRelayCurves.mjs` — `computeIecCurvePoints(familyKey, tms, pickupAmps)`. Integrated into the main curve engine via `analysis/tccUtils.js` (`scaleCurve`).
+
+---
+
+## Auto-Coordinate
+
+`greedyCoordinate(entries, faultA, { margin })` works from the load to the source and gives each upstream device the lowest time setting that keeps the margin above the device below it.
+
+- Only a time setting that the device has is changed: TMS for an IEC relay, TD for an IEEE or SEL relay, otherwise the long-time delay, time or delay that the device lists. A fuse and a breaker with a fixed curve have none. They are checked as they stand: `timeDial` is `null`, `found` says whether the margin is met, and the page suggests a slower device where it is not.
+- A device with a list of settings gets the lowest one on the list that passes the check, never the nearest one below it. If even the highest falls short, the result is `found: false` with that setting and its gaps. Without a list the dial is searched for between 0.05 and 10 and rounded up to 0.001.
 
 ---
 

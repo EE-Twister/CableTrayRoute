@@ -68,17 +68,18 @@ describe('quick short circuit', () => {
     // With X/R 6 for the transformer: R = 0.008832 / √37 = 0.0014520, X = 6 R = 0.0087119.
     // Supply R = 0.0004608 / √101 = 0.0000459, X = 0.0004585.
     // 100 ft of 500 kcmil copper in PVC, NEC Table 9: 0.027 and 0.039 ohm per 1000 ft, in 4 sets 0.000675 and 0.000975.
-    // R = 0.0021729, X = 0.0101454, Z = 0.0103755 ohm. 1.05 x 277.128 / 0.0103755 = 28,046 A.
-    // X/R = 4.669. Peak = 28.046 x √2 x (1 + e^(-π / 4.669)) = 59.9 kA.
+    // R at 20 °C for the maximum current: 0.000675 / (1 + 0.004 x 55) = 0.0005533.
+    // R = 0.0020512, X = 0.0101454, Z = 0.0103507 ohm. 1.05 x 277.128 / 0.0103507 = 28,113 A.
+    // X/R = 4.946. Peak = 28.113 x √2 x (1 + e^(-π / 4.946)) = 60.8 kA.
     const { bus, results } = runQuickShortCircuit(QUICK_EXAMPLE);
-    near(bus.threePhaseKA, 28.05, 0.01, 'kA with a cable');
-    near(bus.asymXR, 4.67, 0.01, 'X/R');
-    near(bus.asymKA, 59.9, 0.05, 'peak');
+    near(bus.threePhaseKA, 28.11, 0.01, 'kA with a cable');
+    near(bus.asymXR, 4.95, 0.01, 'X/R');
+    near(bus.asymKA, 60.8, 0.05, 'peak');
     // Supply alone: 1.05 x 500 / (√3 x 13.8) = 21.96 kA.
-    assert.deepEqual(faultAlongPath(results, QUICK_EXAMPLE).map(point => [point.key, point.kA]), [['supply', 21.96], ['transformer', 31.32], ['bus', 28.05]]);
-    // Share of the transformer along Z: (0.0014520 x 0.0021729 + 0.0087119 x 0.0101454) / 0.0103755² = 0.8504.
+    assert.deepEqual(faultAlongPath(results, QUICK_EXAMPLE).map(point => [point.key, point.kA]), [['supply', 21.96], ['transformer', 31.32], ['bus', 28.11]]);
+    // Share of the transformer along Z: (0.0014520 x 0.0020512 + 0.0087119 x 0.0101454) / 0.0103507² = 0.8528.
     const shares = impedanceShares(bus);
-    near(shares.find(part => part.type === 'transformer').share, 0.8504, 0.0002, 'share of the transformer');
+    near(shares.find(part => part.type === 'transformer').share, 0.8528, 0.0002, 'share of the transformer');
     near(shares.reduce((sum, part) => sum + part.share, 0), 1, 1e-12, 'all shares');
   });
 
@@ -134,8 +135,8 @@ describe('quick arc flash', () => {
     near(now.energy, location.incidentEnergy, 0.01, 'the curve goes through the result');
     near(now.boundaryMm, location.boundary, 1, 'and so does the boundary');
     near(half.energy * 2, now.energy, 1e-9, 'half the time, half the energy');
-    // 6.655 cal/cm² in 0.2 s, so 8 cal/cm² takes 0.2 x 8 / 6.655 = 0.2404 s.
-    near(longestTimeFor(location, 8), 0.2404, 0.0002, 'time to 8 cal/cm²');
+    // 6.358 cal/cm² in 0.2 s, so 8 cal/cm² takes 0.2 x 8 / 6.358 = 0.2516 s.
+    near(longestTimeFor(location, 8), 0.2516, 0.0002, 'time to 8 cal/cm²');
   });
 
   for (const [name, change] of Object.entries({

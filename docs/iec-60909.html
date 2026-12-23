@@ -112,7 +112,7 @@
     <p>where:</p>
     <ul>
       <li><strong>n</strong> — the implementation uses (Ib/I&quot;k3)², with breaking-current decay evaluated at contact-separation delay rather than integrated over Tk. Agreement with the governing thermal method has not been independently established for near-generator faults.</li>
-      <li><strong>m</strong> — the implemented DC-heating approximation reconstructs a time constant from κ and uses -expm1(-2Tk/τ)/(2Tk/τ). Endpoint limits are 0 at κ = 1.02 and 1 at κ = 2.</li>
+      <li><strong>m</strong> — the implemented DC-heating approximation reconstructs a time constant from κ and uses -2 expm1(-2Tk/τ)/(2Tk/τ). Endpoint limits are near 0 at κ = 1.02 and 2 at κ = 2.</li>
     </ul>
     <p>The DC heating factor m decreases as fault duration Tk increases. Numerical overflow and endpoint defects have been corrected; invalid duration/frequency withholds the result. Confirm the approximation's applicability and standards basis before making thermal withstand conclusions.</p>
 
@@ -178,6 +178,7 @@
     </table>
 
     <h2>Limitations and assumptions</h2>
+    <p>On an explicit IEC run the supply impedance is Z<sub>Q</sub> = c × U<sub>nQ</sub>² / S″<sub>kQ</sub>, with the c of the run, so the study gives the entered fault level back at the supply. Enter the minimum fault level of the supply for a minimum run. Cables are taken at 20 °C for the maximum and at the end of the fault for the minimum, as the table below says.</p>
     <p>The September 17 voltage-base correction refers cumulative upstream impedance through supported two-winding transformers using the squared winding-voltage ratio. This applies to ANSI and IEC runs, reversed edge orientation, and cascaded transformers. Generator rated current uses the nominal fault-side base, independent of a prefault operating-voltage override.</p>
     <p>Missing winding voltages or unsupported three-winding referral produce an incomplete result with currents withheld. Impedance-path records retain winding voltages and the referral factor. Recalculate previously saved studies. The <a href="guide.html?doc=calculation-evidence-verification-2026-09-17">independent evidence verification</a> records the cases and limits; power-station-unit corrections and validated generator thermal decay remain outside the implemented scope.</p>
     <table>
@@ -185,6 +186,9 @@
       <tbody>
         <tr><td>Generator contribution apportionment</td><td>The cascade assumes a radial single infeed and treats the whole initial current as the terminal synchronous machine's contribution. Multiple-infeed and meshed generator networks are not validated; do not assume their machine shares or breaking duty are correctly apportioned.</td></tr>
         <tr><td>IEC impedance corrections</td><td>K_T is applied to qualifying transformer impedance and K_G to qualifying directly connected synchronous generators before the IEC impedance cascade. Power-station-unit K_S / K_SO corrections are not modeled.</td></tr>
+        <tr><td>Grid impedance</td><td>Z_Q = c × Un / (√3 × I"kQ), so a fault at the grid's own bus gives back the fault level entered on the One-Line. For a minimum run, enter the minimum fault level of the grid.</td></tr>
+        <tr><td>Generator voltage</td><td>Z_G = x"d × U_rG² / S_rG is worked out on the generator's rated voltage. One more than 1.2 times off the system voltage is taken as left behind from another machine, and the system voltage is used.</td></tr>
+        <tr><td>Cable resistance</td><td>NEC Table 9 resistances are at 75 °C. A maximum run brings them to 20 °C and a minimum run to the conductor temperature at the end of the fault, by R × (1 + 0.004 (T − 20)) / 1.22. With no Conductor End Temperature entered, 250 °C is used, the short-circuit limit of XLPE and EPR insulation. PVC up to 300 mm² has 160 °C. Ohms entered for a cable are used as entered.</td></tr>
         <tr><td>Balanced three-phase system</td><td>No provision for unbalanced pre-fault conditions.</td></tr>
         <tr><td>Frequency</td><td>m factor computation assumes constant AC frequency (50 or 60 Hz).</td></tr>
         <tr><td>Motor contributions</td><td>Running motors on the drawing feed a maximum fault. A minimum fault leaves them out, and leaves out inverters where another source feeds the bus.</td></tr>
@@ -216,6 +220,7 @@
         <tr><td><code>opts.cMode</code></td><td><code>'max'</code></td><td><code>'max'</code> for c_max (equipment ratings) or <code>'min'</code> for c_min (protection settings)</td></tr>
         <tr><td><code>opts.lvTolerancePct</code></td><td><code>10</code></td><td>LV voltage tolerance %; above 6 → c_max = 1.10, c_min = 0.90; 6 or less → c_max = 1.05, c_min = 0.95</td></tr>
         <tr><td><code>opts.faultDurationS</code></td><td><code>1.0</code></td><td>Fault duration Tk in seconds, for Ith calculation</td></tr>
+        <tr><td><code>opts.endTemperatureC</code></td><td><code>250</code></td><td>Conductor temperature at the end of the fault, 20 to 400 °C, for the cable resistance of a minimum run</td></tr>
         <tr><td><code>opts.freqHz</code></td><td>drawing, else <code>60</code></td><td>System frequency in Hz; without it the study uses the frequency entered on the drawing, then 60 Hz</td></tr>
       </tbody>
     </table>

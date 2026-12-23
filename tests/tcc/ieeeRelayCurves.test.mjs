@@ -254,10 +254,11 @@ describe('auto-coordination with IEEE relays', () => {
     assert.equal(result.scaledResult.settings.td, result.timeDial);
     assert.ok(result.timeDial > 0.05 && result.timeDial < 10, `TD ${result.timeDial}`);
     assert.equal(checkCoordination(scaleCurve(device, { pickup: 200, td: result.timeDial }), downstream, testCurrents, 0.3).coordinated, true);
-    assert.equal(checkCoordination(scaleCurve(device, { pickup: 200, td: result.timeDial * 0.98 }), downstream, testCurrents, 0.3).coordinated, false);
     // At 2000 A the upstream relay sees M = 10: lower band 0.95 × TD × 0.689081 must
     // exceed the downstream upper band 1.05 × 0.540148 (M = 20) + 0.3 s, so TD ≥ 1.324.
-    assert.ok(result.timeDial >= (1.05 * 0.540148 + 0.3) / (0.95 * 0.689081) - 1e-3, `TD ${result.timeDial}`);
+    // The relay offers 1 and 1.5: the higher one is set, because the lower one misses the margin.
+    assert.equal(result.timeDial, 1.5);
+    assert.equal(checkCoordination(scaleCurve(device, { pickup: 200, td: 1 }), downstream, testCurrents, 0.3).coordinated, false);
   });
 
   it('greedyCoordinate reports the TD of a single IEEE relay', () => {
@@ -280,7 +281,7 @@ describe('arc-flash clearing time from an IEEE relay', () => {
     const device = byId('ieee_vi_relay');
     setItem('tccSettings', { devices: [], settings: {} });
     setOneLine({ activeSheet: 0, sheets: [{ name: 'MV', components: [
-      { id: 'src', type: 'utility_source', voltage: 13800, thevenin_mva: Math.sqrt(3) * 13.8 * 20 / 1.1, connections: [{ target: 'cb', sourcePort: 0, targetPort: 0 }] },
+      { id: 'src', type: 'utility_source', voltage: 13800, thevenin_mva: Math.sqrt(3) * 13.8 * 20, connections: [{ target: 'cb', sourcePort: 0, targetPort: 0 }] },
       { id: 'cb', type: 'breaker', subtype: 'breaker', tccId: device.id, voltage: 13800, tccOverrides: { pickup: 1200, td: 2 }, connections: [{ target: 'swgr', sourcePort: 0, targetPort: 0 }] },
       { id: 'swgr', type: 'bus', subtype: 'Bus', kV: 13.8, enclosure: 'Box', gap: 152, working_distance: 914, electrode_config: 'VCB',
         enclosure_height: 1143, enclosure_width: 762, enclosure_depth: 762 }

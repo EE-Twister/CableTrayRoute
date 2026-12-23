@@ -291,9 +291,10 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr><td>Combined derating factor</td><td><strong>${a.combinedFactor.toFixed(4)}</strong></td><td></td></tr>
             <tr><td>Resistance (selected)</td><td>${measureHtml(sb.rMohmPerFt, 'ohm/kft', { digits: 4 })}</td><td></td></tr>
             <tr><td>Reactance (selected)</td><td>${measureHtml(sb.xMohmPerFt, 'ohm/kft', { digits: 4 })}</td><td></td></tr>
-            <tr><td>Weight (indicative)</td><td>${measureHtml(sb.weightLbPerFt, 'lb/ft')}</td><td></td></tr>
+            <tr><td>Weight (indicative, without a neutral)</td><td>${measureHtml(sb.weightLbPerFt, 'lb/ft')}</td><td></td></tr>
           </tbody>
         </table>
+        <p class="field-hint">A full neutral and a ground bar can make the duct up to 45% heavier, and a double neutral more. Take the weight for the hangers from the data sheet.</p>
       </section>
 
       <!-- Voltage drop card -->

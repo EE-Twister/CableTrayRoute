@@ -243,7 +243,7 @@ function sustainabilityStored(options = { gridRegion: 'us', projectLifeYears: 25
     altitudeM: 0,
     groundingType: 'solidly_grounded',
     approach: 'deterministic',
-    lightningImpulse: { representativeKvPeak: 60, arresterResidualKvPeak: 45 },
+    lightningImpulse: { representativeKvPeak: 60, arresterResidualKvPeak: 45, distanceM: 3, steepnessKvPerUs: 500 },
     surgeArresterMcovKv: 10.2,
   });
   const stored = roundTrip({ ...engine, projectLink: { scopeValue: 'equipment:SWGR-1' } });
@@ -253,7 +253,7 @@ function sustainabilityStored(options = { gridRegion: 'us', projectLifeYears: 25
   assert.strictEqual(sec.title, 'Insulation Coordination (BIL/SIL)');
   assert.deepStrictEqual(labels(sec), [
     'Check', 'Voltage basis', 'Representative overvoltage (kV)', 'Required withstand / minimum (kV)',
-    'Selected standard level / provided (kV)', 'Arrester protective margin (%)', 'Required margin (%)', 'Result', 'Note',
+    'Selected standard level / provided (kV)', 'Protective margin (%)', 'Required margin (%)', 'Result', 'Note',
   ]);
   assert.deepStrictEqual(sec.rows.map(row => row.check), [
     'Lightning impulse (BIL)', 'Temporary overvoltage (PFWV)', 'Surge arrester MCOV',
@@ -267,6 +267,12 @@ function sustainabilityStored(options = { gridRegion: 'us', projectLifeYears: 25
   assert.strictEqual(li.marginPct, engine.liResult.protectiveMargin.marginPct);
   assert.strictEqual(li.minMarginPct, 20);
   assert.strictEqual(li.status, 'PASS');
+  assert.match(li.note, /^55 kV at the equipment, 3 m from the arrester, for a surge of 500 kV\/µs$/);
+  // Without the distance there is no verdict, also for a study saved when only the margin at the arrester was worked out.
+  const { equipmentKvPeak: _at, arresterMargin, ...oldLi } = engine.liResult;
+  const [oldRow] = section('insulationCoord', 'insulationCoordination', { ...engine, liResult: { ...oldLi, protectiveMargin: arresterMargin } }).rows;
+  assert.deepStrictEqual([oldRow.marginPct, oldRow.status], [null, null]);
+  assert.match(oldRow.note, /Margin at the equipment not checked.*At the arrester it is 66\.7%/);
   const tov = sec.rows[1];
   assert.strictEqual(tov.voltageBasis, 'kV rms');
   assert.strictEqual(tov.selectedKv, engine.tovResult.selectedPfwvKv);
@@ -331,8 +337,7 @@ function sustainabilityStored(options = { gridRegion: 'us', projectLifeYears: 25
     ceilingReflPct: 80,
     wallReflPct: 50,
     fixturePositions: [{ x: 10, y: 4 }, { x: 30, y: 4 }],
-    vertAngles: [0, 30, 60, 90],
-    candelas: [400, 350, 150, 0],
+    photometry: { horizAngles: [0], vertAngles: [0, 30, 60, 90], candelaSets: [[400, 350, 150, 0]] },
   };
   const engine = runLightingStudy(inputs);
   // Shape saved by lighting.js: { ...result, _inputs, _iesData, _iesFileName }.
@@ -363,7 +368,7 @@ function sustainabilityStored(options = { gridRegion: 'us', projectLifeYears: 25
   assert.strictEqual(sec.summary['NFPA 101 max:min ratio limit'], '40:1');
   assert.strictEqual(sec.summary['Photometric file'], 'corridor.ies');
 
-  const averageOnly = { ...inputs, fixturePositions: null, vertAngles: null, candelas: null };
+  const averageOnly = { ...inputs, fixturePositions: null, photometry: null };
   const averageSection = section('lighting', 'lighting', roundTrip({ ...runLightingStudy(averageOnly), _inputs: averageOnly }));
   assert.strictEqual(averageSection.rows[0].basis, 'Lumen-method average only');
   assert.strictEqual(averageSection.rows[0].minFc, null, 'no minimum without a point grid');
@@ -373,6 +378,19 @@ function sustainabilityStored(options = { gridRegion: 'us', projectLifeYears: 25
   const oldSave = roundTrip({ ...runLightingStudy(averageOnly), _inputs: averageOnly });
   oldSave.egressCheck = { pass: true, avgFc: 2, minFc: null, avgThresholdFc: 1, minThresholdFc: 0.1, violations: [] };
   assert.strictEqual(section('lighting', 'lighting', oldSave).rows[0].status, 'INCOMPLETE');
+  // So can one from before the app read every direction in the IES file. It holds one list of candelas.
+  const { photometry, ...oneSide } = { ...inputs, vertAngles: [0, 30, 60, 90], candelas: { 0: 400, 1: 350, 2: 150, 3: 0 } };
+  const oldGrid = roundTrip({ ...runLightingStudy(inputs), _inputs: oneSide });
+  oldGrid.egressCheck = { status: 'pass', pass: true, avgFc: 2, minFc: 0.2, avgThresholdFc: 1, minThresholdFc: 0.1, violations: [] };
+  assert.strictEqual(section('lighting', 'lighting', oldGrid).rows[0].status, 'INCOMPLETE');
+  assert.ok(section('lighting', 'lighting', oldGrid).warnings.some(warning => /one side of the luminaire only\. Load its IES file again/.test(warning)));
+  // The direction of the luminaires is told only where it matters.
+  const direction = 'Direction of the 0° plane (degrees from the length)';
+  const turned = more => section('lighting', 'lighting', roundTrip({ ...runLightingStudy(inputs), _inputs: { ...inputs, photometry: { horizAngles: [0, 90], vertAngles: [0, 90], candelaSets: [[400, 0], [100, 0]] }, ...more } })).summary[direction];
+  assert.ok(sec.summary[direction] == null);
+  assert.strictEqual(turned({}), 'Not entered, taken as 0');
+  assert.strictEqual(turned({ planeZeroDeg: 90 }), 90);
+  assert.strictEqual(section('lighting', 'lighting', { ...oldGrid, _inputs: { ...oneSide, photometry } }).rows[0].status, 'PASS');
   assert.ok(averageSection.warnings.some(warning => /The light at each point is an estimate/.test(warning)));
 
   // lighting.js also saves runs that failed input validation.

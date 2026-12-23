@@ -59,6 +59,7 @@ const motorResult = calculateMotorStartCase({
   theveninR: 0.01,
   theveninX: 0.02,
   inertia: 2,
+  loadTorqueCurve: '0:0 100:100',
   speedRpm: 1800
 }, { maxVoltageSagPct: 15, maxAccelerationTimeSec: 10 });
 assert.strictEqual(motorResult.ready, true);

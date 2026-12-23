@@ -8,10 +8,14 @@ import {
   normalizeFillLevel,
   normalizeTrayConstruction,
   NEMA_LOAD_CLASSES,
+  OLD_WIND_NOTE,
+  SCHEDULE_SIDE_NOTE,
+  SIDE_FROM,
+  SIDE_HEIGHT_NOTE,
 } from '../../analysis/windLoad.mjs';
 import { getTrays, getCables, getStudies } from '../../dataStore.mjs';
 import { missingWeightMessage } from '../../analysis/supportSpan.mjs';
-import { projectTrayLoads, trayCountSentence } from '../../analysis/projectTrayLoads.mjs';
+import { projectTrayLoads, trayCountSentence, traySideForWind } from '../../analysis/projectTrayLoads.mjs';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
 import { createInputSketch } from '../components/inputSketch.mjs';
 import { createStructuralSaver } from '../structuralSave.mjs';
@@ -155,6 +159,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ['force-coefficient-override', readOptionalNumber('force-coefficient-override') <= 0, 'The force coefficient must be more than 0, or blank to use the one for this tray.'],
     ['projected-area-factor', readOptionalNumber('projected-area-factor') <= 0, 'The projected area factor must be more than 0. Blank is taken as 1.0.'],
   ];
+  const sideProblem = side => ['side-height', !(side > 0), inUnits('Enter the height of the tray’s side. It must be more than 0 in.', 'in')];
   const spanProblem = span => ['span-length', !(span > 0), inUnits('Enter the distance between supports. It must be more than 0 ft.', 'ft')];
 
   // ---- Single tray mode ----
@@ -164,12 +169,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const exposure    = document.getElementById('exposure').value;
     const K_zt        = readKzt();
     const trayWidth   = parseFloat(document.getElementById('tray-width').value);
+    const sideHeight  = parseFloat(document.getElementById('side-height').value);
     const spanLength  = parseFloat(document.getElementById('span-length').value);
     const aerodynamicInputs = getAerodynamicInputs();
     const cableWeight = parseFloat(document.getElementById('cable-weight').value) || 0;
     const nemaClass   = document.getElementById('nema-class').value;
 
-    if (firstProblem(fail, [...windProblems({ V, z_ft }), ['tray-width', !(trayWidth > 0), inUnits('Enter the tray width. It must be more than 0 in.', 'in')], spanProblem(spanLength),
+    if (firstProblem(fail, [...windProblems({ V, z_ft }), ['tray-width', !(trayWidth > 0), inUnits('Enter the tray width. It must be more than 0 in.', 'in')], sideProblem(sideHeight), spanProblem(spanLength),
       ['cable-weight', cableWeight < 0, 'The cable load must be 0 or more, or blank.']])) return;
 
     let result;
@@ -179,7 +185,7 @@ document.addEventListener('DOMContentLoaded', () => {
         z_ft,
         exposure,
         K_zt,
-        trayWidth_in: trayWidth,
+        sideHeight_in: sideHeight,
         spanLength_ft: spanLength,
         ...aerodynamicInputs,
       });
@@ -195,7 +201,7 @@ document.addEventListener('DOMContentLoaded', () => {
       spanLength_ft: spanLength,
     });
 
-    const inputs = { mode: 'single', V, z_ft, exposure, K_zt, trayWidth_in: trayWidth, spanLength_ft: spanLength, ...aerodynamicInputs, cableWeight_lbs_ft: cableWeight, nemaClass, trayId: picker?.trayId() || '' };
+    const inputs = { mode: 'single', V, z_ft, exposure, K_zt, trayWidth_in: trayWidth, sideHeight_in: sideHeight, spanLength_ft: spanLength, ...aerodynamicInputs, cableWeight_lbs_ft: cableWeight, nemaClass, trayId: picker?.trayId() || '' };
     const saved = { mode: 'single', inputs, ...result, capacity };
     renderSingleResult(saved);
     saver[save](saved, inputs, { dependencies: usedStudies() });
@@ -225,7 +231,9 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr><th scope="row">Cover Condition</th><td>${esc(r.coverConditionLabel)}</td></tr>
             <tr><th scope="row">Force Coefficient C<sub>f</sub></th><td>${formatCf(r.Cf)}</td></tr>
             <tr><th scope="row">C<sub>f</sub> Basis</th><td>${esc(r.forceCoefficientSource)}</td></tr>
-            <tr><th scope="row">Effective Wind Pressure</th><td>${r.windPressure_psf.toFixed(2)} lb/ft²</td></tr>
+            ${r.K_d ? `<tr><th scope="row">Directionality Factor K<sub>d</sub></th><td>${r.K_d.toFixed(2)}</td></tr>` : ''}
+            <tr><th scope="row">Effective Wind Pressure</th><td>${r.windPressure_psf.toFixed(2)} lb/ft²${r.minimumGoverns ? ', the least that ASCE 7 allows' : ''}</td></tr>
+            <tr><th scope="row">Side Height</th><td>${r.sideHeight_in ? `${esc(r.sideHeight_in)} in` : 'Not in this result'}</td></tr>
             <tr><th scope="row">Base Projected Area</th><td>${r.baseProjectedArea_ft2.toFixed(2)} ft²</td></tr>
             <tr><th scope="row">Projected Area Factor</th><td>${r.projectedAreaFactor.toFixed(2)}</td></tr>
             <tr><th scope="row">Effective Projected Area</th><td>${r.projectedArea_ft2.toFixed(2)} ft²</td></tr>
@@ -240,6 +248,7 @@ document.addEventListener('DOMContentLoaded', () => {
     : 'Not entered, not checked'}</td></tr>` : ''}
           </tbody>
         </table>
+        <p class="field-hint">${r.sideHeight_in ? SIDE_HEIGHT_NOTE : OLD_WIND_NOTE}</p>
         <p>${checked ? esc(cap.note) : 'Enter the cable load to check it against the NEMA load class.'}</p>`)}
         <details class="method-note" data-units-skip>
           <summary>How this was calculated</summary>
@@ -248,8 +257,11 @@ document.addEventListener('DOMContentLoaded', () => {
     = 0.00256 × ${r.Kz.toFixed(4)} × ${params.K_zt} × 1.0 × ${params.V}²
     = ${r.q_z_psf.toFixed(2)} lb/ft²</pre>
           <p>Design wind force (ASCE 7-22 §29.4):</p>
-          <pre>F = q_z × G × C_f × A_f
-  = ${r.q_z_psf.toFixed(2)} × ${r.G.toFixed(2)} × ${formatCf(r.Cf)} × ${r.projectedArea_ft2.toFixed(2)}
+          <pre>${r.sideHeight_in ? `p = q_z × K_d × G × C_f = ${r.q_z_psf.toFixed(2)} × ${r.K_d.toFixed(2)} × ${r.G.toFixed(2)} × ${formatCf(r.Cf)} = ${r.calculatedPressure_psf.toFixed(2)} lb/ft²${r.minimumGoverns ? `
+    less than the minimum of 16 lb/ft² (ASCE 7 §29.7), so p = ${r.windPressure_psf.toFixed(2)} lb/ft²` : ''}
+A_f = side height × span × area factor = ${(r.sideHeight_in / 12).toFixed(3)} × ${params.spanLength} × ${r.projectedAreaFactor} = ${r.projectedArea_ft2.toFixed(2)} ft²
+F = p × A_f` : `F = q_z × G × C_f × width × span
+  = ${r.q_z_psf.toFixed(2)} × ${r.G.toFixed(2)} × ${formatCf(r.Cf)} × ${r.projectedArea_ft2.toFixed(2)}`}
   = ${r.windForce_lbs.toFixed(1)} lbs</pre>
           <p>Force per foot = ${r.windForce_lbs.toFixed(1)} / ${params.spanLength} = ${r.windForce_per_ft.toFixed(1)} lb/ft</p>
         </details>`);
@@ -272,13 +284,16 @@ document.addEventListener('DOMContentLoaded', () => {
       const aerodynamicDefaults = getAerodynamicInputs();
       const nemaClass = document.getElementById('nema-class').value;
       const spanLength = parseFloat(document.getElementById('span-length').value);
+      const defaultSide = parseFloat(document.getElementById('side-height').value);
 
-      if (firstProblem(fail, [...windProblems({ V, z_ft }), spanProblem(spanLength)])) return;
+      if (firstProblem(fail, [...windProblems({ V, z_ft }), sideProblem(defaultSide), spanProblem(spanLength)])) return;
 
       const useElevations = document.getElementById('use-elevations').checked;
       const defaultWidth = parseFloat(document.getElementById('tray-width').value) || 12;
-      const rows = trays.map(({ tray, load, trayWidth_in }) => {
+      const rows = trays.map(row => {
+        const { tray, load, trayWidth_in } = row;
         const trayWidth = trayWidth_in ?? defaultWidth;
+        const { height: sideHeight, from: sideHeightFrom } = traySideForWind(row, defaultSide);
         const elevation = useElevations ? scheduleHeightFt(tray) : null;
         const height = elevation !== null && elevation >= 0 ? elevation : z_ft;
         const aerodynamicInputs = scheduleAerodynamicInputs(tray, aerodynamicDefaults);
@@ -289,7 +304,7 @@ document.addEventListener('DOMContentLoaded', () => {
             z_ft: height,
             exposure,
             K_zt,
-            trayWidth_in: trayWidth,
+            sideHeight_in: sideHeight,
             spanLength_ft: spanLength,
             ...aerodynamicInputs,
           });
@@ -301,16 +316,16 @@ document.addEventListener('DOMContentLoaded', () => {
           nemaClass,
           spanLength_ft: spanLength,
         }) : null;
-        return { tray, trayWidth, height, heightFrom: height === elevation ? 'Raceway Schedule' : 'typed above', result, capacity, cableWeight, load, aerodynamicInputs };
+        return { tray, trayWidth, sideHeight, sideHeightFrom, height, heightFrom: height === elevation ? 'Raceway Schedule' : 'typed above', result, capacity, cableWeight, load, aerodynamicInputs };
       });
 
       renderScheduleResults(rows, { V, z_ft, exposure, spanLength, nemaClass }, trays);
       const done = rows.filter(row => row.result);
-      const inputs = { mode: 'schedule', V, z_ft, exposure, K_zt, spanLength_ft: spanLength, ...aerodynamicDefaults, nemaClass, useElevations };
+      const inputs = { mode: 'schedule', V, z_ft, exposure, K_zt, sideHeight_in: defaultSide, spanLength_ft: spanLength, ...aerodynamicDefaults, nemaClass, useElevations };
       const saved = {
         mode: 'schedule', inputs, trayCount: rows.length,
-        trays: done.map(({ tray, trayWidth, height, result, capacity, cableWeight, load }) => ({
-          tray_id: `${tray.tray_id ?? tray.id ?? '?'}`, trayWidth_in: trayWidth, z_ft: height, windForce_per_ft: result.windForce_per_ft, windForce_lbs: result.windForce_lbs, q_z_psf: result.q_z_psf, Cf: result.Cf,
+        trays: done.map(({ tray, trayWidth, sideHeight, sideHeightFrom, height, result, capacity, cableWeight, load }) => ({
+          tray_id: `${tray.tray_id ?? tray.id ?? '?'}`, trayWidth_in: trayWidth, sideHeight_in: sideHeight, sideHeightFrom, z_ft: height, windForce_per_ft: result.windForce_per_ft, windForce_lbs: result.windForce_lbs, q_z_psf: result.q_z_psf, Cf: result.Cf,
           cableWeight_lbs_ft: cableWeight, cableCount: load.cableCount, weightMissing: load.missing.length > 0, capacityStatus: capacityStatus(capacity, load),
         })),
       };
@@ -328,12 +343,12 @@ document.addEventListener('DOMContentLoaded', () => {
   })), { ariaLabel: 'Wind load of each tray, highest first' });
 
   function renderScheduleResults(rows, params, loads) {
-    const tableRows = rows.map(({ tray, trayWidth, height, heightFrom, result, capacity, cableWeight, load }) => {
+    const tableRows = rows.map(({ tray, trayWidth, sideHeight, sideHeightFrom, height, heightFrom, result, capacity, cableWeight, load }) => {
       if (!result) {
         return `<tr>
           <td>${esc(tray.tray_id)}</td>
           <td>${esc(String(trayWidth))}</td>
-          <td colspan="10">—</td>
+          <td colspan="11">—</td>
         </tr>`;
       }
       const status = capacityStatus(capacity, load);
@@ -341,6 +356,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return `<tr class="${rowClass}">
         <td>${esc(tray.tray_id)}</td>
         <td>${esc(String(trayWidth))}</td>
+        <td title="${esc(sideHeightFrom)}">${esc(String(sideHeight))}</td>
         <td title="${esc(heightFrom)}">${height}</td>
         <td>${esc(result.trayConstructionLabel)}</td>
         <td>${esc(result.coverConditionLabel)}</td>
@@ -354,6 +370,8 @@ document.addEventListener('DOMContentLoaded', () => {
       </tr>`;
     }).join('');
 
+    const sideFrom = from => rows.filter(row => row.sideHeightFrom === from).map(row => row.tray.tray_id);
+    const [noDepth, rising] = [sideFrom(SIDE_FROM.typed), sideFrom(SIDE_FROM.rising)];
     const missingWeights = rows.filter(row => row.load.missing.length)
       .map(row => `<li>${esc(row.tray.tray_id)}: ${esc(missingWeightMessage(row.load))}</li>`);
 
@@ -364,6 +382,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <tr>
             <th scope="col">Tray ID</th>
             <th scope="col" data-base-unit="in">Width (in)</th>
+            <th scope="col" data-base-unit="in">Side height (in)</th>
             <th scope="col" data-base-unit="ft">Height (ft)</th>
             <th scope="col">Construction</th>
             <th scope="col">Cover</th>
@@ -378,9 +397,11 @@ document.addEventListener('DOMContentLoaded', () => {
         </thead>
         <tbody>${tableRows}</tbody>
       </table>
-      <p class="method-note">Wind force per ASCE 7-22 §29.4, span = ${esc(String(params.spanLength))} ft.
+      <p class="method-note">Wind force per ASCE 7-22 §29.4 and §29.7, span = ${esc(String(params.spanLength))} ft. ${SCHEDULE_SIDE_NOTE}
       Construction is inferred from Raceway Schedule tray type; cover is read from Raceway Schedule when present and otherwise uses the page default.
       Vertical cable load is the entered cable weights, or published 600 V copper cable weights by conductor count and size, for the cables assigned to each tray; verify with cable data sheets.</p>
+      ${noDepth.length ? `<p class="alert warning">The Raceway Schedule has no depth for ${esc(noDepth.join(', '))}. The side height typed above was used there.</p>` : ''}
+      ${rising.length ? `<p class="method-note">On trays that rise the wind meets the width: ${esc(rising.join(', '))}.</p>` : ''}
       ${trayCountSentence(loads) ? `<p class="alert warning">${esc(trayCountSentence(loads))}</p>` : ''}
       ${missingWeights.length ? `<h3>Cable weights to enter</h3><ul>${missingWeights.join('')}</ul>` : ''}`;
   }
@@ -397,7 +418,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---- The saved result ----
   const RESTORED = {
-    V: 'wind-speed', z_ft: 'tray-height', exposure: 'exposure', K_zt: 'k-zt', trayWidth_in: 'tray-width', spanLength_ft: 'span-length',
+    V: 'wind-speed', z_ft: 'tray-height', exposure: 'exposure', K_zt: 'k-zt', trayWidth_in: 'tray-width', sideHeight_in: 'side-height', spanLength_ft: 'span-length',
     trayConstruction: 'tray-construction', fillLevel: 'fill-level', coverCondition: 'cover-condition',
     forceCoefficientOverride: 'force-coefficient-override', projectedAreaFactor: 'projected-area-factor',
     cableWeight_lbs_ft: 'cable-weight', nemaClass: 'nema-class',
@@ -427,6 +448,7 @@ document.addEventListener('DOMContentLoaded', () => {
     onFill: () => { updateQzPreview(); sketch.refresh(); if (resultsDiv.childElementCount) calculate(() => {}); },
     fieldsFor: tray => ({
       'tray-width': tray.widthIn,
+      'side-height': tray.sideHeightIn,
       'cable-weight': tray.cableLoadLbPerFt,
       'tray-height': tray.found ? tray.heightFt : other.height_ft || missingValue('ft', 'Pick a tray, or type the height.', 'Raceway Schedule'),
       'span-length': other.spanLength_ft || missingValue('ft', 'No span is saved on Support Span or Load Combinations.', 'Support Span'),

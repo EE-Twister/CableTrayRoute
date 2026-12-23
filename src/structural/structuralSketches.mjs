@@ -23,8 +23,8 @@ const weightText = (name, value) => `${name} ${value.text.replace('lbf', 'lb')}`
 
 // ---------------------------------------------------------------- Wind Load
 
-const windPush = values => (values.speed.number === null || values.height.number === null || !(values.width.number > 0) || !(values.span.number > 0) ? null : attempt(() => calcWindForce({
-  V: values.speed.number, z_ft: values.height.number, exposure: values.exposure.value, K_zt: values.kzt.num(1), trayWidth_in: values.width.number, spanLength_ft: values.span.number,
+const windPush = values => (values.speed.number === null || values.height.number === null || !(values.side.number > 0) || !(values.span.number > 0) ? null : attempt(() => calcWindForce({
+  V: values.speed.number, z_ft: values.height.number, exposure: values.exposure.value, K_zt: values.kzt.num(1), sideHeight_in: values.side.number, spanLength_ft: values.span.number,
   trayConstruction: values.construction.value, fillLevel: values.fill.value, coverCondition: values.cover.value,
   forceCoefficientOverride: optional(values.coefficient), projectedAreaFactor: values.area.num(1),
 })));
@@ -35,6 +35,7 @@ export const windSketch = {
     speed: measured('#wind-speed', 'Wind speed', 'mph'),
     height: measured('#tray-height', 'Height above grade', 'ft'),
     width: measured('#tray-width', 'Tray width', 'in'),
+    side: measured('#side-height', 'Side height', 'in'),
     span: measured('#span-length', 'Support span', 'ft'),
     cover: { input: '#cover-condition', label: 'Cover' },
     fill: { input: '#fill-level', label: 'Fill' },
@@ -58,14 +59,14 @@ export const windSketch = {
         support: push ? { field: 'span', text: `${pounds(push.windForce_lbs)} sideways each` } : null,
       }) },
     ]);
-    return { ...views, description: `Tray ${values.width.text} wide, ${values.height.text} above grade, on supports ${values.span.text} apart, in a wind of ${values.speed.text}${push ? `. The wind pushes ${perFoot(push.windForce_per_ft)}` : ''}` };
+    return { ...views, description: `Tray ${values.width.text} wide with sides ${values.side.text} high, ${values.height.text} above grade, on supports ${values.span.text} apart, in a wind of ${values.speed.text}${push ? `. The wind pushes ${perFoot(push.windForce_per_ft)}` : ''}` };
   },
 };
 
 // ---------------------------------------------------------------- Seismic Bracing
 
 const braceForces = values => (values.sds.number === null || values.sd1.number === null || !(values.roof.number > 0) || values.height.number === null || !(values.weight.number > 0) || values.height.number > values.roof.number
-  ? null : attempt(() => calcBraceForces({ sds: values.sds.number, sd1: values.sd1.number, riskCategory: values.risk.value, wp: values.weight.number, z: values.height.number, h: values.roof.number, ip: values.ip.num(1) })));
+  ? null : attempt(() => calcBraceForces({ sds: values.sds.number, sd1: values.sd1.number, riskCategory: values.risk.value, wp: values.weight.number, z: values.height.number, h: values.roof.number, ip: values.ip.num(1), edition: values.edition?.value })));
 
 export const seismicSketch = {
   title: 'Tray, braces and building',
@@ -78,6 +79,7 @@ export const seismicSketch = {
     everyTray: { input: '#modeSchedule', label: 'Every tray of the project' },
     risk: { input: '#riskCategory', label: 'Risk category' },
     ip: { input: '#ip', label: 'Importance factor' },
+    edition: { input: '#edition', label: 'Edition' },
   },
   draw(values, { width }) {
     const forces = braceForces(values);

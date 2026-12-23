@@ -208,6 +208,7 @@ export function formatLoadFlowCurrentValue(value) {
  * @param {(source: unknown) => string[]} helpers.parseCablePhases
  * @param {{ unitPerPx: number, unit: string }} [helpers.diagramScale]
  * @param {number} [helpers.dropLimitPct] the project's voltage-drop limit, for a load with none of its own
+ * @param {(cable: object) => object} [helpers.withConduit] the cable with the material of the conduit its schedule row is assigned to
  */
 export function buildCableSpecFromComponent(comp, allComps, {
   findSourceComponent,
@@ -215,7 +216,8 @@ export function buildCableSpecFromComponent(comp, allComps, {
   getComponentTag,
   parseCablePhases,
   diagramScale = null,
-  dropLimitPct = 3
+  dropLimitPct = 3,
+  withConduit = cable => cable
 }) {
   if (!comp || comp.type !== 'cable') return null;
   const cable = comp.cable || {};
@@ -250,8 +252,8 @@ export function buildCableSpecFromComponent(comp, allComps, {
     maxVoltageDrop: finalLen ? parseFloat(target?.maxVoltageDrop) || dropLimitPct : undefined, // no length: ampacity only
     code: target?.code || 'NEC',
     power_factor: spec.power_factor, parallel_count: spec.parallel_count,
-    conduit_material: spec.conduit_material,
-    terminal_rating: spec.terminal_temp_rating, ocpd_rating: spec.ocpd_rating, motor: isDrawnMotorCable(spec, target)
+    conduit_material: withConduit(spec).conduit_material,
+    terminal_rating: spec.terminal_temp_rating, ocpd_rating: spec.ocpd_rating, continuous_load: spec.continuous_load, motor: isDrawnMotorCable(spec, target)
   };
   const result = sizeConductor(load, params);
   const installedSize = String(spec.conductor_size ?? '').trim();
@@ -261,7 +263,7 @@ export function buildCableSpecFromComponent(comp, allComps, {
     const installed = { ...spec, conductor_size: installedSize, conductor_material: params.material };
     const installedAmpacity = calculateAmpacityResult({ ...installed, insulation_rating: params.insulation_rating, est_load: load.current },
       { ambient: params.ambient, conductors: params.conductors, code: params.code, motor: params.motor }).value;
-    const installedVoltageDrop = !finalLen ? null : calculateVoltageDropResult({ ...installed, est_load: load.current,
+    const installedVoltageDrop = !finalLen ? null : calculateVoltageDropResult({ ...installed, conduit_material: params.conduit_material, est_load: load.current,
       operating_voltage: load.voltage }, finalLen, load.phases).value;
     spec.calc_ampacity = Number.isFinite(installedAmpacity) ? installedAmpacity.toFixed(2) : '';
     spec.voltage_drop_pct = Number.isFinite(installedVoltageDrop) ? installedVoltageDrop.toFixed(2) : '';

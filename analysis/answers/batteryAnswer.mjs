@@ -1,14 +1,15 @@
 // @ts-check
 /** What Battery Sizing says: the bank and the UPS to use, how long they run and what the size rests on. */
 import { countOf, numberOrNull, withUnit } from '../answerModel.mjs';
-import { runtimeCurve } from '../batterySizing.mjs';
+import { MAKER_DATA_NEEDED, SHORTEST_SCREEN_HOURS, energyScreenCovers, runtimeCurve } from '../batterySizing.mjs';
 import { startingPeakWords } from '../startingPeak.mjs';
 import { aOrAn, positive, servedLoadsNote, startingValuesNote } from './sizingWords.mjs';
 
 const SCREENING = 'This is a screening size from typical battery data. Order from the maker’s discharge table and the full duty cycle.';
 
 /**
- * Hours a bank of this size runs the average load at the end of its life, at the temperature entered.
+ * Hours a bank of this size runs the average load at the end of its life, at the temperature entered. Null under the
+ * hour that the energy screen covers.
  * @param {any} result @param {number | null} [bankKwh]
  */
 export function batteryRuntimeHours(result, bankKwh = positive(result?.selectedBankKwh)) {
@@ -45,8 +46,25 @@ function peakCoverage(result) {
   return { coverage: { done: 0, total: 1, text: `The UPS size does not count the start of ${motor}. It is larger than ${peak.motor || 'the motor that was counted'} and has no result in Motor Starting. Study it there, or type the peak load here.` } };
 }
 
+/** Under an hour the energy screen gives no bank, also for a result saved before that limit. @param {any} result @returns {import('../answerModel.mjs').AnswerInput} */
+function bankNotSized(result) {
+  const hours = Number(result.dischargeHours ?? result.runtimeHours);
+  return {
+    headline: `The battery is not sized. A discharge of ${withUnit(hours * 60, 'min', 0)} needs the maker’s discharge table.`,
+    status: 'na', label: 'Incomplete',
+    measures: [
+      { label: 'Battery bank', value: null, unit: 'kWh', note: `The energy screen covers ${SHORTEST_SCREEN_HOURS} h and longer.` },
+      upsMeasure(result),
+    ],
+    meaning: `A battery that is emptied fast gives much less energy than at a slow rate: one lead-acid block gives 47% of its 20-hour energy in 15 minutes. ${MAKER_DATA_NEEDED} For the peak load, ${upsWords(result)}${result.upsAdequate === false ? '' : ' is enough'}.`,
+    next: [{ label: 'Enter the maker’s data', action: 'maker-data' }],
+    notes: [startNote(result), servedLoadsNote(result), startingValuesNote(result)],
+  };
+}
+
 /** @type {import('../studyAnswers.mjs').DescribeStudy} */
 export function describeBatterySizing(result) {
+  if (positive(result?.runtimeHours) && positive(result?.kvaRequired) && !energyScreenCovers(result)) return bankNotSized(result);
   const bank = positive(result?.selectedBankKwh);
   const needed = positive(result?.kwhFinal);
   if (!bank || !needed) return null;
@@ -78,7 +96,7 @@ export function describeBatterySizing(result) {
     label: tooSmall || result.upsAdequate === false ? undefined : 'Large enough',
     ...peakCoverage(result),
     measures: [
-      { label: 'Time it runs the average load', value: runtime, unit: 'h', digits: 2, min: asked, limitName: 'needed', warnAt: 1, note: `At the end of its life and at ${withUnit(Number(result.ambientTempC), '°C')}.` },
+      { label: 'Time it runs the average load', value: runtime, unit: 'h', digits: 2, min: asked, limitName: 'needed', warnAt: 1, note: runtime === null ? `Under ${SHORTEST_SCREEN_HOURS} h, which the energy screen does not cover.` : `At the end of its life and at ${withUnit(Number(result.ambientTempC), '°C')}.` },
       { label: 'Energy needed', value: needed, unit: 'kWh', digits: 0, max: bank, limitName: 'bank', warnAt: 1 },
       upsMeasure(result),
     ],

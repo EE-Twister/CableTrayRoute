@@ -17,6 +17,12 @@ import { enteredVoltage, readSystemVoltage } from './systemVoltage.mjs';
 export const KW_PER_HP = 0.746;
 /** Used where nobody entered one; the caller has to show them as assumed. */
 export const ASSUMED_POWER_FACTOR = 0.9;
+/**
+ * A motor's power factor at standstill, where nobody entered one. Published examples use 0.25 for 200 hp
+ * (https://www.ecmweb.com/basics/article/20885994/sizing-gen-sets-for-large-motor-starting) and 0.20 for motors under
+ * 1000 hp, with "much higher" for small ones (https://www.cedengineering.com/userfiles/Introduction%20to%20Motor%20Starting%20Analysis-R1.pdf).
+ */
+export const ASSUMED_STARTING_POWER_FACTOR = 0.3;
 const ASSUMED_MOTOR_EFFICIENCY = 0.9;
 
 const KW_FIELDS = ['kw', 'kW', 'power_kw', 'powerKw', 'load_kw'];
@@ -118,6 +124,24 @@ export function loadPower(load, { defaultPowerFactor = ASSUMED_POWER_FACTOR, bas
   return {
     outputKw, inputKw, runningKw, demandKw: runningKw * demandFactor, from, efficiency, powerFactor, usedPowerFactor,
     kva: inputKw / usedPowerFactor, loadFactor, demandFactor, assumptions,
+  };
+}
+
+/**
+ * What a symbol drawn from a Load List row holds: the row's full-load input as kW and kvar, by the rule above, and
+ * the hp that delivers its kW. A row with no size gives none, so that a symbol's default size doesn't stand in for it.
+ * @param {any} row
+ * @returns {{ load: { kw: number, kvar: number }, hp: number, powerFactor: number, efficiency: number|null } | null}
+ */
+export function drawnLoadPower(row) {
+  const power = loadPower(row);
+  if (!(power.inputKw > 0)) return null;
+  const round = (/** @type {number} */ value) => Number(value.toFixed(3));
+  return {
+    load: { kw: round(power.inputKw), kvar: round(power.inputKw * Math.tan(Math.acos(power.usedPowerFactor))) },
+    hp: firstPositive(row, HP_FIELDS) ?? round(power.outputKw / KW_PER_HP),
+    powerFactor: power.usedPowerFactor,
+    efficiency: power.efficiency
   };
 }
 

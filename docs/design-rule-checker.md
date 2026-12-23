@@ -30,7 +30,7 @@ What each rule needs:
 | Tray fill (DRC-01) | A cable in the tray with its outside diameter and size, and the tray's width and type. A typed fill area alone is only a capacity screen. |
 | Conduit fill (DRC-10) | A cable in the conduit with its outside diameter, and a listed conduit type and trade size. Conduits inside a ductbank are checked in the same way. Where two ductbanks have a conduit with the same ID, such as C1, the cable must name the ductbank too, as in DB-1-C1. The conduits that Optimal Route put a cable in count as well. |
 | Ampacity in trays (DRC-03) | A conductor size or ampacity, the load current, a tray, and an ambient of 30 °C or less. A power cable in a conduit, with no raceway, or in a hotter place reads as not checked. |
-| Overcurrent protection (DRC-09) | A conductor size and the OCPD rating. A motor cable also needs its load current. |
+| Overcurrent protection (DRC-09) | A conductor size and the OCPD rating. A motor cable also needs its load current. A blank ambient temperature, conductor count or insulation is assumed, and the table names what was assumed for which cables. |
 | Grounding (DRC-04) | The EGC size and the OCPD rating. |
 | Separation of cable groups (DRC-02) | A cable group on the cables that share a tray. |
 
@@ -65,6 +65,10 @@ DRC-03 does not apply the single-conductor cable rules of NEC 392.80(A)(2); sing
 
 ## DRC-09 — Conductor overcurrent protection
 
+- The breaker is compared with the ampacity as installed, worked out as the Cable Schedule's Calc Ampacity is: the Table 310.16 value of the insulation, corrected for the row's ambient temperature (NEC 310.15(B)(1)) and the number of current-carrying conductors in the cable or its conduit (310.15(C)(1)), and not above the terminal column (110.14(C)). For example, #3 THHN copper at 40 °C with 6 conductors has 83.7 A, so a 90 A breaker is the largest it may have.
+- Blank fields are assumed: 30 °C ambient, the conductors that the phases need, and insulation rated as the terminals. The table under the result names them. An ambient outside the correction table reads as not checked.
+- Up to 800 A, the next standard breaker rating above the ampacity protects the conductor (NEC 240.4(B)). Such a cable is listed for information, for example #4 copper (85 A at 75 °C) on 90 A. A larger breaker gets a warning that names the largest one allowed. An ampacity that is itself a standard rating gets no step up (240.4(B)(2)): #3 copper, 100 A at 75 °C, may not have 110 A. The rule doesn't apply to conductors that start at a transformer in the Equipment List (240.21(C)), so those get the warning.
+- A load above the corrected ampacity is an error.
 - With no Terminal Temp entered, a circuit with an OCPD above 100 A uses the 75 °C column (NEC 110.14(C)(1)).
 - Parallel sets are added up: four sets of 600 kcmil copper are compared as 1680 A. Above 800 A the ampacity must reach the OCPD rating (NEC 240.4(C)).
 - A size the NEC tables don't list, such as a metric one, gets a warning that it was not checked.

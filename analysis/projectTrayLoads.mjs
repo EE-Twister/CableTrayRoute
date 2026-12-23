@@ -1,10 +1,41 @@
 // @ts-check
 /** The weight and width of each tray of the project, and the snow on one, for the structural pages. */
 import { estimateTraySelfWeight, trayCableLoad } from './supportSpan.mjs';
-import { cablesAssignedToTray, trayInsideWidthIn } from './trayFill.mjs';
+import { cablesAssignedToTray, trayInsideWidthIn, trayUsableDepthIn } from './trayFill.mjs';
+import { SIDE_FROM } from './windLoad.mjs';
 
 /**
- * Weight and width of each tray, from the Raceway Schedule and the cables assigned to it.
+ * The side of a tray that the wind meets: its depth in the Raceway Schedule, or null.
+ * A cover, or cables stacked above the rail, are not in it. @param {any} tray @returns {number | null}
+ */
+export const traySideHeightIn = tray => trayUsableDepthIn({ tray_depth: tray.tray_depth, height: tray.height, depth: tray.depth });
+
+/**
+ * How much of its width a tray that rises shows to the wind: the width times rise over length (in). 0 for a level tray
+ * or one without both ends. @param {any} tray @param {number} width @returns {number}
+ */
+function risingSideIn(tray, width) {
+  const [dx, dy, dz] = ['x', 'y', 'z'].map(axis => [tray[`end_${axis}`], tray[`start_${axis}`]].some(value => value === undefined || value === null || value === '') ? NaN : Number(tray[`end_${axis}`]) - Number(tray[`start_${axis}`]));
+  const length = Math.hypot(dx, dy, dz);
+  return width > 0 && length > 0 ? Math.round(width * Math.abs(dz) / length * 10) / 10 : 0;
+}
+
+/**
+ * What the wind meets on one tray of the schedule: its depth, or the height typed on the page where it has none. A riser
+ * shows its width, where that is more. @param {{ sideHeight_in: number | null, risingSide_in: number }} row
+ * @param {number | null} [typed] @returns {{ height: number | null, from: string }}
+ */
+export function traySideForWind(row, typed = null) {
+  const height = row.sideHeight_in ?? typed;
+  if (row.risingSide_in > (height ?? 0)) return { height: row.risingSide_in, from: SIDE_FROM.rising };
+  return { height, from: row.sideHeight_in ? SIDE_FROM.schedule : SIDE_FROM.typed };
+}
+
+/** What to say beside a side height taken from the schedule. @param {string} from @param {string} id */
+export const sideDetail = (from, id) => (from === SIDE_FROM.rising ? `${id} rises, so the wind meets its width.` : `Depth of ${id}. A cover, cables above the rail, and an outside height of more than the depth are not in it.`);
+
+/**
+ * Weight, width and side height of each tray, from the Raceway Schedule and the cables assigned to it.
  * @param {any[]} trays @param {any[]} cables
  */
 export function projectTrayLoads(trays = [], cables = []) {
@@ -17,6 +48,8 @@ export function projectTrayLoads(trays = [], cables = []) {
       trayWeight_lbs_ft: estimateTraySelfWeight(tray),
       cableWeight_lbs_ft: load.loadPerFt,
       trayWidth_in: Number.isFinite(width) && width > 0 ? width : null,
+      sideHeight_in: traySideHeightIn(tray),
+      risingSide_in: risingSideIn(tray, width),
       load,
     };
   });

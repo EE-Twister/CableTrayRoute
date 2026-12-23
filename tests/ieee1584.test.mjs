@@ -86,6 +86,13 @@ test('open-air configurations ignore the enclosure and stay below the boxed ones
   }
 });
 
+test('withinModelRange flags an enclosure narrower than four times the gap', () => {
+  const medium = { EC: 'VCB', Voc_kV: 13.8, Ibf_kA: 20, G_mm: 152, D_mm: 914 };
+  assert.ok(withinModelRange({ ...medium, width_mm: 762 }).ok);
+  assert.match(withinModelRange({ ...medium, width_mm: 508 }).reasons.join(), /enclosure width 508 mm below 608 mm, four times the gap/);
+  assert.ok(withinModelRange({ ...medium, EC: 'VOA', width_mm: 508 }).ok, 'open air has no enclosure');
+});
+
 test('withinModelRange flags out-of-range inputs', () => {
   assert.ok(withinModelRange({ Voc_kV: 0.48, Ibf_kA: 45, G_mm: 32, D_mm: 609.6 }).ok);
   assert.ok(!withinModelRange({ Voc_kV: 25, Ibf_kA: 45, G_mm: 32, D_mm: 609.6 }).ok);

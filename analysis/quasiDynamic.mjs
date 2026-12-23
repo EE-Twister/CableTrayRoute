@@ -71,7 +71,7 @@ export function parseProfileCsv(csvText) {
     }
     if (!Number.isFinite(loadScale) || loadScale < 0) continue;
     steps.push({
-      hour: Math.round(Math.max(0, hour)),
+      hour: Math.max(0, hour), // 0.25 is a quarter past midnight: rounded, a 15 min row would count as an hour
       loadScale: Math.max(0, loadScale),
       genScale: Number.isFinite(genScale) ? Math.max(0, genScale) : 1.0,
     });
@@ -344,6 +344,11 @@ function* solveSteps(baseModel, profiles, opts) {
   }
   if (unsolvedBuses) {
     warnings.push(`Left out of the voltage envelope: ${unsolvedBuses}.`);
+  }
+  // Profiles saved before kept whole hours only, so their quarter hours come back as 0, 0, 1, 1.
+  const sameHour = profiles.filter((step, i) => i > 0 && Number(step.hour) === Number(profiles[i - 1].hour)).length;
+  if (sameHour > 0) {
+    warnings.push(`${sameHour} of ${profiles.length} rows have the same hour as the row before, so the energy lost can be too high. Enter the profile again with the time of each row, such as 0.25 for a quarter past midnight.`);
   }
   if (overVoltageCount > 0) {
     warnings.push(`${overVoltageCount} bus(es) exceeded ${VOLTAGE_HIGH_PU} pu — consider reactive compensation or tap adjustment.`);

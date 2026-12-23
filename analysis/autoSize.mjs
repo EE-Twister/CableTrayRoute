@@ -779,11 +779,23 @@ function trayRuleText(installationType, size) {
 }
 
 /**
+ * How much of a load runs for 3 hours or more: none, all, or the part entered.
+ * @param {number} load @param {{ continuous?: boolean, continuousPart?: number | null }} duty @returns {number}
+ */
+function continuousPartOf(load, { continuous, continuousPart }) {
+  if (!continuous) return 0;
+  if (continuousPart == null) return load;
+  if (!Number.isFinite(continuousPart) || continuousPart < 0) throw new Error('Continuous part must be zero or a positive number');
+  // A part worked out from kW can miss the whole by round-off.
+  if (continuousPart > load * (1 + 1e-9)) throw new Error('Continuous part must not be more than the whole load');
+  return Math.min(continuousPart, load);
+}
+
+/**
  * Size a feeder or branch circuit for a general load (NEC 210.20 / 215.3 / 240.4).
  *
  * Rules applied:
- *   - If continuous: required ampacity = 125% of load current (NEC 210.20/215.3)
- *   - If non-continuous: required ampacity = 100% of load current
+ *   - Required ampacity = 125% of the continuous part of the load and 100% of the rest (NEC 210.20/215.3)
  *   - Conductor: smallest size whose ampacity is at least the required ampacity before
  *     ambient (NEC 310.15(B)(1)(a)) and bundling (NEC 310.15(C)(1)) factors, at least the
  *     load current after them, and protected by the OCPD (NEC 240.4)
@@ -791,7 +803,8 @@ function trayRuleText(installationType, size) {
  *
  * @param {object} params
  * @param {number} params.loadAmps              Load current (A)
- * @param {boolean} [params.continuous]         True if load is continuous (≥3 hours). Default: true
+ * @param {boolean} [params.continuous]         True if the load, or a part of it, is continuous (≥3 hours). Default: true
+ * @param {number|null} [params.continuousAmps] The part of the load current that is continuous; blank means all of it
  * @param {'copper'|'aluminum'} [params.material]  Conductor material. Default: 'copper'
  * @param {60|75|90} [params.tempRating]        Conductor temperature rating. Default: 75
  * @param {number} [params.ambientTempC]        Ambient temperature in °C. Default: 30
@@ -805,6 +818,7 @@ export function sizeFeeder(params) {
   const {
     loadAmps,
     continuous = true,
+    continuousAmps = null,
     material = 'copper',
     tempRating = 75,
     ambientTempC = 30,
@@ -816,7 +830,8 @@ export function sizeFeeder(params) {
 
   requirePositive(loadAmps, 'Load current');
 
-  const requiredAmps = continuous ? loadAmps * 1.25 : loadAmps;
+  const continuousPart = continuousPartOf(loadAmps, { continuous, continuousPart: continuousAmps });
+  const requiredAmps = loadAmps + 0.25 * continuousPart;
   const ocpd = nextStandardOcpd(requiredAmps);
   // With no equipment rating entered, the feeder OCPD is the equipment rating
   // that governs the NEC 110.14(C)(1) terminal temperature screen.
@@ -853,6 +868,8 @@ export function sizeFeeder(params) {
     return {
       error: 'Load exceeds maximum single-conductor capacity; use parallel conductors',
       loadAmps,
+      continuousAmps: continuousPart,
+      requiredAmps: Math.round(requiredAmps * 100) / 100,
       ocpdRating: ocpd,
       parallelSuggestion,
     };
@@ -862,7 +879,8 @@ export function sizeFeeder(params) {
 
   return {
     loadAmps,
-    continuous,
+    continuous: continuousPart > 0,
+    continuousAmps: continuousPart,
     requiredAmps: Math.round(requiredAmps * 100) / 100,
     conductorSize: conductor.size,
     conductorAmpacity: conductor.ampacity,
@@ -881,9 +899,9 @@ export function sizeFeeder(params) {
     tempRating,
     ocpdRating: ocpd,
     nec: {
-      continuousRule: 'NEC 210.20(A) / 215.3 — 125% of continuous load',
+      continuousRule: 'NEC 210.20(A) / 215.3: 125% of the continuous load and 100% of the rest',
       conductorRule: `NEC Table ${conductor.ampacityTable} — ${conductor.insulationTempRating}C insulation data with NEC 110.14(C) ${conductor.terminalTempRating}C terminal cap (Table 310.16)`,
-      adjustmentRule: conductor.deratingFactor < 1 && continuous ? 'NEC 210.19(A)(1) / 215.2(A)(1) — 125% of the continuous load before ambient and bundling factors, 100% of it after' : null,
+      adjustmentRule: conductor.deratingFactor < 1 && continuousPart > 0 ? 'NEC 210.19(A)(1) / 215.2(A)(1): 125% of the continuous load before ambient and bundling factors, 100% of it after' : null,
       terminalRule: `NEC 110.14(C) — conductor ampacity limited by ${conductor.terminalTempRating}C equipment termination rating`,
       ambientRule: ambientTempC !== 30 ? `NEC 310.15(B)(1)(a) — ambient ${ambientTempC}°C correction factor ${ambientTempFactor(ambientTempC, conductor.insulationTempRating).toFixed(2)}` : null,
       bundlingRule: bundledConductors > 3 && !isSingleConductorTray(installationType) ? `NEC 310.15(C)(1) — ${bundledConductors} conductors bundling factor ${bundlingFactor(bundledConductors).toFixed(2)}` : null,
@@ -917,6 +935,7 @@ export function sizeFeeder(params) {
  * @param {number} params.voltage                System voltage (V)
  * @param {'3ph'|'1ph'} [params.phase]           Motor phase. Default '3ph'
  * @param {'copper'|'aluminum'} [params.material]  Default 'copper'
+ * @param {60|75|90} [params.tempRating]         Conductor insulation temperature rating (°C). Default 75
  * @param {boolean} [params.highSF]              True if service factor ≥ 1.15 or rise ≤ 40 C. Default: true
  * @param {number|null} [params.nameplateFla]    Motor nameplate full-load amps for the overload (NEC 430.6(A)(2))
  * @param {number} [params.ambientTempC]         Ambient temperature in °C. Default: 30
@@ -932,6 +951,7 @@ export function sizeMotorBranch(params) {
     voltage,
     phase = '3ph',
     material = 'copper',
+    tempRating = 75,
     highSF = true,
     nameplateFla = null,
     ambientTempC = 30,
@@ -965,7 +985,7 @@ export function sizeMotorBranch(params) {
   // NEC 430.22 asks for an ampacity of 125% of the FLC, so the 125% is kept after the
   // ambient and bundling factors. The OCPD does not set the size: Table 240.4(G)
   // sends motor circuits to Article 430.
-  const conductor = selectConductorSize(conductorRequired, material, 75, {
+  const conductor = selectConductorSize(conductorRequired, material, tempRating, {
     ambientTempC,
     bundledConductors,
     installationType,
@@ -996,7 +1016,7 @@ export function sizeMotorBranch(params) {
     tableAmpacity: conductor ? conductor.tableAmpacity : null,
     terminalAmpacity: conductor ? conductor.terminalAmpacity : null,
     terminalTempRating: conductor ? conductor.terminalTempRating : appliedTerminalTempRating,
-    insulationTempRating: conductor ? conductor.insulationTempRating : 75,
+    insulationTempRating: conductor ? conductor.insulationTempRating : tempRating,
     installedAmpacity: conductor ? Math.round(conductor.installedAmpacity * 10) / 10 : null,
     deratingFactor: derating,
     ambientTempC,
@@ -1016,7 +1036,7 @@ export function sizeMotorBranch(params) {
       flcSource: phase === '1ph' ? 'NEC Table 430.248' : 'NEC Table 430.250',
       conductorRule: `NEC 430.22 — 125% of motor FLC; NEC 110.14(C) ${appliedTerminalTempRating}C terminal cap`,
       terminalRule: `NEC 110.14(C) — conductor ampacity limited by ${appliedTerminalTempRating}C equipment termination rating`,
-      ambientRule: ambientTempC !== 30 ? `NEC 310.15(B)(1)(a) — ambient ${ambientTempC}°C correction factor ${ambientTempFactor(ambientTempC, 75).toFixed(2)}` : null,
+      ambientRule: ambientTempC !== 30 ? `NEC 310.15(B)(1)(a) — ambient ${ambientTempC}°C correction factor ${ambientTempFactor(ambientTempC, tempRating).toFixed(2)}` : null,
       bundlingRule: bundledConductors > 3 && !isSingleConductorTray(installationType) ? `NEC 310.15(C)(1) — ${bundledConductors} conductors bundling factor ${bundlingFactor(bundledConductors).toFixed(2)}` : null,
       trayRule: trayRuleText(installationType, conductor?.size),
       ocpdRule: 'NEC 430.52, Table 430.52 — 250% FLC (inverse time breaker)',
@@ -1060,12 +1080,44 @@ function transformerSecondaryOptions(ocpd, terminalTempRating) {
 }
 
 /**
- * Size a transformer and its overcurrent protection per NEC 450.3(B).
+ * NEC Table 450.3(A), any location, circuit breakers and fuses, in percent of the rated current. Note 1 allows the next
+ * higher standard rating. A secondary of 1000 V or less takes 125% at either impedance. In supervised locations
+ * the table allows more on the secondary (250%), which is not used here.
+ * Copies of the table: https://www.lornmac.com/highVoltageTransformers.html and
+ * https://electrical-engineering-portal.com/overcurrent-protection-transformer-nec-450-3
+ */
+const TABLE_450_3_A = [
+  { maxImpedancePct: 6, range: 'not more than 6%', primaryBreaker: 6, primaryFuse: 3, secondaryBreaker: 3, secondaryFuse: 2.5 },
+  { maxImpedancePct: 10, range: 'more than 6% and not more than 10%', primaryBreaker: 4, primaryFuse: 3, secondaryBreaker: 2.5, secondaryFuse: 2.25 },
+];
+// NEC 240.6(A) lists 1, 3, 6 and 10 A for fuses only.
+const SMALL_FUSE_RATINGS = [1, 3, 6, 10];
+
+/** @param {unknown} value */
+const positiveNumberOrNull = value => {
+  const number = Number.parseFloat(String(value ?? ''));
+  return Number.isFinite(number) && number > 0 ? number : null;
+};
+
+/** Primary or secondary device of 1000 V or less by NEC Table 450.3(B): Note 1 allows the next size up at 9 A or more only. */
+function table450_3B(ratedAmps) {
+  const percent = ratedAmps >= 9 ? 125 : ratedAmps >= 2 ? 167 : 300;
+  const required = ratedAmps * percent / 100;
+  const rating = percent === 125
+    ? nextStandardOcpd(required)
+    : [...SMALL_FUSE_RATINGS, ...STANDARD_OCPD_RATINGS].filter(size => size <= required + 1e-9).pop() ?? null;
+  return { percent, required, rating };
+}
+
+/**
+ * Size a transformer and its overcurrent protection per NEC 450.3.
  *
- * Rules applied (for transformers ≤600V primary):
- *   - Primary OCPD: 125% of primary rated current (NEC 450.3(B), Table 450.3(B))
- *   - If primary OCPD ≤ 9A: 167% is permitted
- *   - Secondary OCPD: 125% of secondary rated current
+ * Rules applied:
+ *   - Primary of 1000 V or less: 125% of the rated current, next standard size up; below 9 A 167%, which is a hard
+ *     limit (NEC 450.3(B), Table 450.3(B))
+ *   - Primary above 1000 V: Table 450.3(A) for any location with a circuit breaker. The impedance decides between
+ *     600% and 400%; with none given the lower holds
+ *   - Secondary OCPD: 125% of secondary rated current (both tables, 1000 V or less)
  *   - Secondary conductors: ampacity not less than the secondary OCPD rating. NEC 240.21(C)
  *     does not allow the 240.4(B) next-size-up step for transformer secondary conductors:
  *     https://www.ecmweb.com/national-electrical-code/code-basics/article/20892739/transformer-secondary-conductors
@@ -1078,6 +1130,7 @@ function transformerSecondaryOptions(ocpd, terminalTempRating) {
  * @param {'3ph'|'1ph'|number|string} [params.phase]   Default '3ph'; 1 or 2 phases size as '1ph'
  * @param {number|string|null} [params.secondaryTerminalTempRating]  Secondary equipment termination rating; blank means not stated
  * @param {number|null} [params.secondaryEquipmentRatedAmps]   Secondary equipment rating
+ * @param {number|null} [params.impedancePct]   Nameplate impedance (%), for a primary above 1000 V; blank means not known
  * @returns {object} Transformer sizing results
  */
 export function sizeTransformer(params) {
@@ -1088,6 +1141,7 @@ export function sizeTransformer(params) {
     phase: phaseInput = '3ph',
     secondaryTerminalTempRating = null,
     secondaryEquipmentRatedAmps = null,
+    impedancePct = null,
   } = params;
 
   requirePositive(loadKva, 'Load kVA');
@@ -1105,19 +1159,34 @@ export function sizeTransformer(params) {
   const primaryRatedAmps = (xfmrKva * 1000) / (sqrtPhase * primaryVoltage);
   const secondaryRatedAmps = (xfmrKva * 1000) / (sqrtPhase * secondaryVoltage);
 
-  // Primary OCPD: 125%, or 167% if ≤ 9A (NEC 450.3(B), Table 450.3(B))
-  const primaryOcpdFactor = primaryRatedAmps <= 9 ? 1.67 : 1.25;
-  const primaryOcpdRequired = primaryRatedAmps * primaryOcpdFactor;
-  const primaryOcpd = nextStandardOcpd(primaryOcpdRequired);
+  const impedance = positiveNumberOrNull(impedancePct);
+  const mediumVoltage = primaryVoltage > 1000;
+  // With no impedance the second row holds for both: a device within it is allowed at 6% or less too.
+  const limits = mediumVoltage ? (impedance === null ? TABLE_450_3_A[1] : TABLE_450_3_A.find(item => impedance <= item.maxImpedancePct)) : null;
+  const beyondTable = mediumVoltage && !limits;
+  const mediumVoltageSecondary = mediumVoltage && secondaryVoltage > 1000;
+  /** One side of a transformer above 1000 V. Note 1 of the table allows the next higher standard rating. */
+  const byTableA = (ratedAmps, factor) => ({ percent: Math.round(factor * 100), required: ratedAmps * factor, rating: nextStandardOcpd(ratedAmps * factor) });
+  const NOT_COVERED = { percent: null, required: null, rating: null };
 
-  // Secondary OCPD: 125% (NEC 450.3(B))
-  const secondaryOcpdRequired = secondaryRatedAmps * 1.25;
-  const secondaryOcpd = nextStandardOcpd(secondaryOcpdRequired);
+  const primary = !mediumVoltage ? table450_3B(primaryRatedAmps)
+    : limits ? byTableA(primaryRatedAmps, limits.primaryBreaker) : NOT_COVERED;
+  const primaryFuse = limits ? byTableA(primaryRatedAmps, limits.primaryFuse) : null;
+  // The same percentages with a primary device of 1000 V or less: 125%, or 167% below 9 A.
+  const secondary = beyondTable ? NOT_COVERED
+    : mediumVoltageSecondary && limits ? byTableA(secondaryRatedAmps, limits.secondaryBreaker)
+      : mediumVoltage ? byTableA(secondaryRatedAmps, 1.25) : table450_3B(secondaryRatedAmps);
+  const primaryOcpdRequired = primary.required;
+  const primaryOcpd = primary.rating;
+  const secondaryOcpdRequired = secondary.required;
+  const secondaryOcpd = secondary.rating;
+  const round1 = value => (value === null ? null : Math.round(value * 10) / 10);
   const appliedSecondaryTerminalTempRating = secondaryTerminalTempRating == null || secondaryTerminalTempRating === ''
-    ? inferTerminalTempRating({ requiredOcpd: secondaryOcpd ?? secondaryOcpdRequired, equipmentRatedAmps: secondaryEquipmentRatedAmps })
+    ? inferTerminalTempRating({ requiredOcpd: secondaryOcpd ?? secondaryOcpdRequired ?? secondaryRatedAmps * 1.25, equipmentRatedAmps: secondaryEquipmentRatedAmps })
     : secondaryTerminalTempRating;
 
-  const secondaryOptions = secondaryOcpd === null
+  // Table 310.16 covers cables up to 2000 V, so the conductors of a higher secondary are not sized here.
+  const secondaryOptions = secondaryOcpd === null || mediumVoltageSecondary
     ? []
     : transformerSecondaryOptions(secondaryOcpd, appliedSecondaryTerminalTempRating);
   const secondaryConductor = secondaryOptions[0]?.conductor ?? null;
@@ -1129,12 +1198,19 @@ export function sizeTransformer(params) {
     primaryVoltage,
     secondaryVoltage,
     primaryRatedAmps: Math.round(primaryRatedAmps * 10) / 10,
-    primaryOcpdRequired: Math.round(primaryOcpdRequired * 10) / 10,
+    primaryOcpdRequired: round1(primaryOcpdRequired),
     primaryOcpdRating: primaryOcpd,
-    primaryOcpdFactor: primaryOcpdFactor === 1.25 ? '125%' : '167%',
+    primaryOcpdFactor: primary.percent === null ? null : `${primary.percent}%`,
+    primaryFuseRating: primaryFuse?.rating ?? null,
+    primaryFuseFactor: primaryFuse ? `${primaryFuse.percent}%` : null,
+    protectionTable: mediumVoltage ? '450.3(A)' : '450.3(B)',
+    impedancePct: impedance,
+    impedanceAssumed: mediumVoltage && impedance === null,
+    mediumVoltageSecondary,
     secondaryRatedAmps: Math.round(secondaryRatedAmps * 10) / 10,
-    secondaryOcpdRequired: Math.round(secondaryOcpdRequired * 10) / 10,
+    secondaryOcpdRequired: round1(secondaryOcpdRequired),
     secondaryOcpdRating: secondaryOcpd,
+    secondaryOcpdFactor: secondary.percent === null ? null : `${secondary.percent}%`,
     secondaryConductorSize: secondaryConductor ? secondaryConductor.size : null,
     secondaryConductorSets: secondaryConductor ? secondaryOptions[0].sets : null,
     secondaryConductorOptions: secondaryOptions.map(({ sets, conductor }) => ({
@@ -1146,11 +1222,17 @@ export function sizeTransformer(params) {
     secondaryTerminalTempRating: secondaryConductor ? secondaryConductor.terminalTempRating : appliedSecondaryTerminalTempRating,
     nec: {
       xfmrSizing: 'Next NEMA standard kVA (phase-specific) ≥ required load kVA',
-      primaryRule: `NEC 450.3(B), Table 450.3(B) — ${primaryOcpdFactor === 1.25 ? '125%' : '167%'} of primary rated current`,
-      secondaryRule: 'NEC 450.3(B), Table 450.3(B) — 125% of secondary rated current',
+      primaryRule: beyondTable
+        ? `NEC Table 450.3(A) has no limits for an impedance above 10% (${impedance}%), so the devices are not sized`
+        : limits
+          ? `NEC 450.3(A), Table 450.3(A), any location — circuit breaker up to ${primary.percent}% of primary rated current, fuse up to ${primaryFuse?.percent}% (${primaryFuse?.rating} A), ${impedance === null ? 'the limits for an impedance of more than 6% and up to 10%, because none is entered' : `for an impedance of ${limits.range}`}. These are the largest devices allowed, with a secondary device as below`
+          : `NEC 450.3(B), Table 450.3(B) — ${primary.percent}% of primary rated current${primary.percent === 125 ? '' : ', next lower standard rating'}`,
+      secondaryRule: beyondTable ? null : `NEC ${mediumVoltage ? '450.3(A), Table 450.3(A)' : '450.3(B), Table 450.3(B)'} — ${secondary.percent}% of secondary rated current${mediumVoltage ? ' (any location)' : ''}`,
       conductorRule: secondaryConductor
         ? `NEC 240.21(C) — secondary conductor ampacity at least the ${secondaryOcpd} A secondary device; the 240.4(B) next-size-up rule does not apply. NEC Table 310.16 with NEC 110.14(C) ${appliedSecondaryTerminalTempRating}C terminal cap`
-        : 'Secondary conductors not sized: the secondary current is above the largest standard device rating (6000 A). Use busway or several secondary mains',
+        : beyondTable ? 'Secondary conductors not sized, because their device is not sized'
+          : mediumVoltageSecondary ? 'Secondary conductors not sized: they need medium-voltage cable, and NEC Table 310.16 covers up to 2000 V'
+            : 'Secondary conductors not sized: the secondary current is above the largest standard device rating (6000 A). Use busway or several secondary mains',
       lengthRule: 'NEC 240.21(C)(2) to (6) — check the secondary conductor length limit (10 ft, 25 ft or outdoor) and the primary-device ratio for the installation',
     }
   };
@@ -1169,6 +1251,7 @@ export function sizeTransformer(params) {
  * @param {number} params.voltage         Line-to-line voltage (V)
  * @param {'3ph'|'1ph'|number|string} [params.phase]   Default '3ph'; 1 or 2 phases (line to line) size as '1ph'
  * @param {boolean} [params.continuous]   Default: true
+ * @param {number|null} [params.continuousKw]  The part of the kW that is continuous; blank means all of it
  * @param {'copper'|'aluminum'} [params.material]
  * @param {60|75|90} [params.tempRating]
  * @returns {object}
@@ -1179,6 +1262,7 @@ export function sizeFeederFromKw(params) {
     pf = 0.85,
     voltage,
     phase: phaseInput = '3ph',
+    continuousKw = null,
     ...rest
   } = params;
   // A two-phase (line-to-line) load is single phase: I = P / (V · pf).
@@ -1191,8 +1275,10 @@ export function sizeFeederFromKw(params) {
   const sqrtPhase = phase === '3ph' ? Math.sqrt(3) : 1;
   const loadAmps = (kw * 1000) / (sqrtPhase * voltage * pf);
 
+  const continuousAmps = continuousKw == null ? null : loadAmps * continuousKw / kw;
+
   return {
-    ...sizeFeeder({ loadAmps, ...rest }),
+    ...sizeFeeder({ loadAmps, continuousAmps, ...rest }),
     kw,
     pf,
     voltage,

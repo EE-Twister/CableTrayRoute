@@ -16,8 +16,8 @@
  */
 
 import { assessStudyResult, decorateStudyRows } from './studyResultContext.mjs';
-import { insulationVerdict } from './insulationCoordination.mjs';
-import { NFPA_EGRESS_MAX_MIN_RATIO } from './lighting.mjs';
+import { insulationVerdict, marginAtArrester, marginAtEquipment } from './insulationCoordination.mjs';
+import { lightDependsOnDirection, NFPA_EGRESS_MAX_MIN_RATIO, usesOneSideOnly } from './lighting.mjs';
 import { plainWords } from './projectReport.mjs';
 
 const SECTION_TITLES = {
@@ -383,7 +383,7 @@ export function buildHazAreaClassSection(studies = {}, approvals = {}, options =
       label: text(check.label ?? input.label),
       ...areaColumns(areaById.get(check.areaId), check.areaId),
       exProtection: text(input.exProtection),
-      exGroup: text(input.exGroup),
+      exGroup: text([input.exGroup, input.exDustGroup].filter(Boolean).join(' and ')),
       equipmentTRating: text(input.tRating),
       certNumber: text(input.certNumber),
       status: hazEquipmentStatus(check, mapped),
@@ -466,7 +466,8 @@ function marginStatus(margin) {
   return isRecord(margin) ? passLabel(margin.pass) : null;
 }
 
-function impulseNote(selectedKv, margin, levelName) {
+function impulseNote(selectedKv, margin, levelName, levelsNotHeld = false) {
+  if (levelsNotHeld) return 'Not checked: this study does not hold the standard levels for this Um. Take them from IEC 60071-1 Table 3';
   if (selectedKv == null) return `No standard ${levelName} meets the required withstand`;
   return margin ? null : 'Arrester protective margin not checked';
 }
@@ -480,20 +481,28 @@ export function buildInsulationCoordSection(studies = {}, approvals = {}, option
   const correction = isRecord(data.atmosphericCorrection) ? data.atmosphericCorrection : {};
   const rows = [];
   let unassessedChecks = 0;
+  const levelsNotHeld = standardRow.levelsNotHeld === true;
 
   const li = isRecord(data.liResult) ? data.liResult : null;
   if (li) {
-    const margin = isRecord(li.protectiveMargin) ? li.protectiveMargin : null;
+    if (levelsNotHeld) unassessedChecks += 1;
+    const [atEquipment, atArrester] = [marginAtEquipment(li), marginAtArrester(li)];
+    // Until the distance is known, only a margin that is too small at the arrester itself decides anything.
+    const margin = atEquipment ?? (atArrester?.pass === false ? atArrester : null);
+    const path = isRecord(inputs.lightningImpulse) ? inputs.lightningImpulse : {};
+    const distanceNote = atEquipment
+      ? `${num(li.equipmentKvPeak)} kV at the equipment, ${num(path.distanceM)} m from the arrester, for a surge of ${num(path.steepnessKvPerUs)} kV/µs`
+      : atArrester?.pass ? `Margin at the equipment not checked: the distance to the arrester or the steepness of the surge is missing. At the arrester it is ${num(atArrester.marginPct)}%` : null;
     rows.push({
       check: 'Lightning impulse (BIL)',
       voltageBasis: 'kV peak',
-      representativeKv: num(li.representativeKvPeak),
+      representativeKv: num(li.surgeKvPeak ?? li.representativeKvPeak),
       requiredKv: num(li.ucwKvPeak),
-      selectedKv: num(li.selectedBilKv) ?? 'None found',
+      selectedKv: num(li.selectedBilKv) ?? (levelsNotHeld ? 'Not checked' : 'None found'),
       marginPct: num(margin?.marginPct),
       minMarginPct: num(margin?.minMarginPct),
       status: marginStatus(margin),
-      note: impulseNote(num(li.selectedBilKv), margin, 'BIL'),
+      note: (num(li.selectedBilKv) != null && distanceNote) || impulseNote(num(li.selectedBilKv), margin, 'BIL', levelsNotHeld),
     });
   }
 
@@ -507,13 +516,13 @@ export function buildInsulationCoordSection(studies = {}, approvals = {}, option
       voltageBasis: 'kV peak',
       representativeKv: num(si.representativeKvPeak),
       requiredKv: num(si.ucwKvPeak),
-      selectedKv: num(si.selectedSilKv) ?? (noStandardLevel ? 'No standard SIWV for this Um' : 'None found'),
+      selectedKv: num(si.selectedSilKv) ?? (levelsNotHeld ? 'Not checked' : noStandardLevel ? 'No standard SIWV for this Um' : 'None found'),
       marginPct: num(margin?.marginPct),
       minMarginPct: num(margin?.minMarginPct),
       status: marginStatus(margin),
-      note: noStandardLevel
+      note: noStandardLevel && !levelsNotHeld
         ? 'Not assessed against a standard level (IEC 60071-1 Range I)'
-        : impulseNote(num(si.selectedSilKv), margin, 'SIL'),
+        : impulseNote(num(si.selectedSilKv), margin, 'SIL', levelsNotHeld),
     });
   }
 
@@ -563,6 +572,7 @@ export function buildInsulationCoordSection(studies = {}, approvals = {}, option
     'Standard BIL options (kV peak)': list(standardRow.liwv).join(' / ') || null,
     Grounding: humanize(inputs.groundingType),
     Approach: humanize(data.approach ?? inputs.approach),
+    'Kind of insulation': humanize(inputs.insulationType),
     'Safety factor Ks': num(data.safetyFactor),
     'Altitude (m)': num(correction.altitudeM ?? inputs.altitudeM),
     'Atmospheric correction Ka (impulse)': num(correction.kaLI),
@@ -586,7 +596,7 @@ export function buildInsulationCoordSection(studies = {}, approvals = {}, option
       { key: 'representativeKv', label: 'Representative overvoltage (kV)' },
       { key: 'requiredKv', label: 'Required withstand / minimum (kV)' },
       { key: 'selectedKv', label: 'Selected standard level / provided (kV)' },
-      { key: 'marginPct', label: 'Arrester protective margin (%)' },
+      { key: 'marginPct', label: 'Protective margin (%)' },
       { key: 'minMarginPct', label: 'Required margin (%)' },
       { key: 'status', label: 'Result' },
       { key: 'note', label: 'Note' },
@@ -617,9 +627,10 @@ export function buildLightingSection(studies = {}, approvals = {}, options = {})
   const roomLabel = text(inputs.label) || 'Egress area';
 
   const minFc = num(egress?.minFc);
-  // An average alone never shows the minimum, so it isn't a pass (older saves say it is).
-  const averageOnlyPass = egress?.status === 'incomplete' || (egress?.pass === true && minFc == null);
-  const egressResult = averageOnlyPass ? 'INCOMPLETE' : passLabel(egress?.pass);
+  // An average alone never shows the minimum, and one side of a luminaire says nothing of the others, so neither is a
+  // pass (older saves say it is).
+  const noPass = egress?.status === 'incomplete' || (egress?.pass === true && (minFc == null || usesOneSideOnly(data)));
+  const egressResult = noPass ? 'INCOMPLETE' : passLabel(egress?.pass);
   const maxFc = num(grid?.maxFc);
   const rows = [{
     label: roomLabel,
@@ -661,6 +672,9 @@ export function buildLightingSection(studies = {}, approvals = {}, options = {})
     'NFPA 101 max:min ratio limit': `${NFPA_EGRESS_MAX_MIN_RATIO}:1`,
     'Egress result': egressResult,
     'Photometric file': text(data._iesFileName),
+    'Direction of the 0° plane (degrees from the length)': grid && inputs.photometry && lightDependsOnDirection(inputs.photometry)
+      ? num(inputs.planeZeroDeg) ?? 'Not entered, taken as 0'
+      : null,
   } : {
     'Egress area': roomLabel,
     'Egress result': 'Not calculated (input errors)',
@@ -670,6 +684,7 @@ export function buildLightingSection(studies = {}, approvals = {}, options = {})
     ...list(data.errors).map(error => `Input error: ${error}`),
     ...list(egress?.violations),
     ...list(data.warnings),
+    ...(egress?.pass === true && usesOneSideOnly(data) ? ['The light at each point was worked out from one side of the luminaire only. Load its IES file again and run the study.'] : []),
   ];
 
   return studySection({

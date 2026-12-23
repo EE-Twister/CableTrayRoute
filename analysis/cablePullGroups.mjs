@@ -1,6 +1,8 @@
 import { buildCablePullPlan, kcmilSize } from './cablePullPlan.mjs';
 import { cableOutsideDiameterIn } from './conduitFill.mjs';
 import { normalizePullCable } from './pullCards.mjs';
+import { bundleTensionFactor, cablesAlike } from './pullWeightCorrection.mjs';
+import { cableConductorCount } from './trayFill.mjs';
 
 const EPSILON = 1e-6;
 
@@ -153,22 +155,22 @@ const buildBundleCable = (entries, options) => {
     sum + Math.pow(item.diameter || 0, 2)
   ), 0));
   const share = item => combinedWeight > EPSILON ? (item.weight || 0) / combinedWeight : 0;
-  const groupTensionLimit = Math.min(...properties.map(item => {
+  const tensionLimitFactor = bundleTensionFactor(entries.map(entry => cableConductorCount(entry.cable)));
+  const groupTensionLimit = tensionLimitFactor * Math.min(...properties.map(item => {
     const fraction = share(item);
     return item.maxTension && fraction > EPSILON ? item.maxTension / fraction : Number.POSITIVE_INFINITY;
   }));
-  const groupSidewallLimit = Math.min(...properties.map(item => {
-    const fraction = share(item);
-    return item.maxSidewallPressure && fraction > EPSILON
-      ? item.maxSidewallPressure / fraction
-      : Number.POSITIVE_INFINITY;
-  }));
+  // The plan works out the pressure on the cable pressed hardest (sidewallPressureShare), so it is held
+  // against the lowest limit of one cable. The cables of a bend do not share the pressure equally.
+  const groupSidewallLimit = Math.min(...properties.map(item => item.maxSidewallPressure || Number.POSITIVE_INFINITY));
   const first = entries[0].cable || {};
   return {
     name: entries.map(entry => entry.name).join(' + '),
     weight: combinedWeight,
     bundleCableCount: entries.length,
+    bundleCablesAlike: cablesAlike(properties.map(item => item.diameter)),
     diameter: equivalentDiameter,
+    tensionLimitFactor,
     max_tension: Number.isFinite(groupTensionLimit) ? groupTensionLimit : null,
     max_sidewall_pressure: Number.isFinite(groupSidewallLimit) ? groupSidewallLimit : null,
     coeffFriction: Math.max(...properties.map(item => item.coeffFriction)),
@@ -248,7 +250,9 @@ const createGroup = (entries, sequence, options) => {
       ? [
           'The cables share the complete start-to-end route.',
           `All cables are assigned to the ${entries[0].className} circuit class.`,
-          `The combined pull remains within the configured screening limits using ${plan.sections.length} pull section${plan.sections.length === 1 ? '' : 's'}.`
+          `The combined pull remains within the configured screening limits using ${plan.sections.length} pull section${plan.sections.length === 1 ? '' : 's'}.`,
+          plan.assumptions.sidewallShare.note,
+          ...(bundleCable.tensionLimitFactor < 1 ? ['The tension limit of the set is 20% below the sum of its cables, as cable makers ask when more than three conductors are pulled together or the count is not known.'] : [])
         ]
       : [
           missingInputs.length ? `Missing bundle inputs: ${missingInputs.join(', ')}.` : 'The combined pull exceeds at least one configured screening or equipment limit.',

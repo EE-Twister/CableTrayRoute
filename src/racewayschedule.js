@@ -1017,7 +1017,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     {key:'inside_width',label:'Inside Width (in)',baseUnit:'in',type:'select',options:TRAY_WIDTH_OPTIONS,validate:['required']},
     {key:'tray_depth',label:'Tray Depth (in)',baseUnit:'in',type:'select',options:TRAY_DEPTH_OPTIONS,validate:['required']},
     {key:'tray_type',label:'Tray Type',type:'select',options:TRAY_TYPE_OPTIONS,validate:['required']},
-    {key:'cover_condition',label:'Cover',type:'select',options:TRAY_COVER_OPTIONS,tooltip:'Cover condition used by wind load calculations. Solid covers are treated as flat-plate wind surfaces.'},
+    {key:'cover_condition',label:'Cover',type:'select',options:TRAY_COVER_OPTIONS,tooltip:'Kept with the wind load of the tray. The height of a cover is not counted there: add it to the side height.'},
     {key:'material',label:'Material',type:'select',options:TRAY_MATERIAL_OPTIONS,tooltip:'Raceway material used by procurement, BIM export, and tray hardware BOM outputs.'},
     {key:'num_slots',label:'Slots',type:'number',tooltip:'Number of longitudinal compartments (divider strips). Fill capacity is divided equally among slots. Default: 1 (single undivided tray).'},
     {key:'slot_groups',label:'Slot Groups (JSON)',type:'text',tooltip:'Optional JSON mapping slot index (0-based) to cable group name. Example: {"0":"power","1":"instrument"}. Leave blank for an undivided tray.'},

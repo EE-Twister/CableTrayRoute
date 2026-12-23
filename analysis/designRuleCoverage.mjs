@@ -13,12 +13,13 @@ import { addToGroup } from '../utils/addToGroup.mjs';
  * @typedef {{
  *   ruleId: string, title: string, reference: string, status: RuleStatus,
  *   checked: number, notChecked: number, errors: number, warnings: number, nearLimit: number,
- *   accepted: number, acceptedErrors: number, compartments: number, checkedItems: string[], missed: MissedItem[], note: string,
+ *   accepted: number, acceptedErrors: number, compartments: number, checkedItems: string[], missed: MissedItem[], assumed: MissedItem[], note: string,
  * }} RuleCoverage
  * @typedef {{
  *   check: (ruleId: string, item: string, of?: string) => void,
  *   miss: (ruleId: string, item: string, reason: string, of?: string) => void,
- *   entries: Map<string, { checked: Map<string, string>, missed: Map<string, { reason: string, of: string }> }>,
+ *   assume: (ruleId: string, item: string, assumption: string) => void,
+ *   entries: Map<string, { checked: Map<string, string>, missed: Map<string, { reason: string, of: string }>, assumed: Map<string, Set<string>> }>,
  * }} CoverageRecorder
  */
 
@@ -50,13 +51,14 @@ export const DRC_RULE_STATUS_TEXT = Object.freeze({
 
 /**
  * `of` names the thing to count when a rule looks at parts of it, such as the tray of a compartment.
+ * `assume` names a value that was missing on a checked item and what was taken for it.
  * @returns {CoverageRecorder}
  */
 export function createRuleCoverage() {
   /** @type {CoverageRecorder['entries']} */
   const entries = new Map();
   const entry = ruleId => {
-    const found = entries.get(ruleId) ?? { checked: new Map(), missed: new Map() };
+    const found = entries.get(ruleId) ?? { checked: new Map(), missed: new Map(), assumed: new Map() };
     entries.set(ruleId, found);
     return found;
   };
@@ -64,6 +66,10 @@ export function createRuleCoverage() {
     entries,
     check: (ruleId, item, of = item) => { entry(ruleId).checked.set(item, of); },
     miss: (ruleId, item, reason, of = item) => { entry(ruleId).missed.set(item, { reason, of }); },
+    assume: (ruleId, item, assumption) => {
+      const { assumed } = entry(ruleId);
+      assumed.set(item, (assumed.get(item) ?? new Set()).add(assumption));
+    },
   };
 }
 
@@ -101,6 +107,8 @@ export function summarizeRuleCoverage(recorder, findings, { skipped = [] } = {})
       const missedWhole = new Set(missed.map(({ of }) => of));
       const checkedParts = [...(entry?.checked ?? [])].filter(([item]) => !missedItems.has(item));
       const checkedItems = checkedParts.map(([item]) => item);
+      const assumed = [...(entry?.assumed ?? [])].filter(([item]) => !missedItems.has(item))
+        .flatMap(([item, reasons]) => [...reasons].map(reason => ({ item, reason })));
       const checkedWhole = new Set(checkedParts.map(([, of]) => of).filter(of => !missedWhole.has(of)));
       const open = own.filter(finding => !finding.isAccepted);
       const counts = {
@@ -123,15 +131,16 @@ export function summarizeRuleCoverage(recorder, findings, { skipped = [] } = {})
         compartments: rule.ruleId === 'DRC-01' && checkedItems.length > checkedWhole.size ? checkedItems.length : 0,
         checkedItems,
         missed: missed.map(({ item, reason }) => ({ item, reason })),
-        note: coverageNote(rule, status, missed),
+        assumed,
+        note: coverageNote(rule, status, missed, assumed),
       };
     });
 }
 
-function coverageNote(rule, status, missed) {
+function coverageNote(rule, status, missed, assumed) {
   if (status === 'none') return rule.none;
   if (status === 'skipped') return 'This check was switched off for this run.';
-  return missedText(missed);
+  return [missedText(missed), missedText(assumed)].filter(Boolean).join(' ');
 }
 
 /** How many were checked, with the compartments when trays have them: "3 (5 compartments)". @param {RuleCoverage} rule */

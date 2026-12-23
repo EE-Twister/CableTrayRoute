@@ -8,8 +8,10 @@ import { joinSheetLinks } from './sheetLinkJoin.mjs';
 import { isSwitchOpen } from './switchState.mjs';
 import { unusedSourceNotes } from './unusedSources.mjs';
 import { createCableScheduleResolver, hasImpedance, isConductorSegment, toImpedance } from './drawnCableImpedance.mjs';
-import { loadPower } from './loadPower.mjs';
+import { enteredPowerFactor, loadPower } from './loadPower.mjs';
 import { joinSeriesPaths } from './loadFlowSeriesPaths.mjs';
+import { assignedPhases, phasePowerShare } from './phaseShares.mjs';
+import { MAX_RATING_MISMATCH, RATIO_TOLERANCE } from './shortCircuitNetwork.mjs';
 
 const DEFAULT_COMPONENT_DEFINITIONS = [
   { type: 'bus', subtype: 'Bus' }
@@ -248,11 +250,17 @@ const WINDING_VOLTAGE_MATCH = 1.25;
  * Series ohms of a transformer branch from its nameplate %Z, on the from-bus side, which is the side the
  * solver puts branch ohms in per unit on. The winding is picked by voltage, not by field order: the
  * one-line stores its own ohms on the low side, and a 480 V value read as 13.8 kV ohms is 827 times too small.
+ * %Z is on the rated voltages. The solver takes the branch ohms past the tap, so where the rated ratio is a tap,
+ * the ohms of the from winding are divided by its square, which leaves %Z on the rated voltage of the other winding.
  */
-function deriveTransformerImpedance(comp, fromRole, toRole, fromBus) {
+function deriveTransformerImpedance(comp, fromRole, toRole, fromBus, ratedRatio) {
   if (!isTransformerComponent(comp)) return null;
   const { percent, kva } = getTransformerPairRating(comp, fromRole, toRole);
   if (percent === null || !kva) return null;
+  if (ratedRatio?.used) {
+    const voltageKV = ratedRatio.fromRatedKV / ratedRatio.ratio;
+    return calculateTransformerImpedance({ kva, percentZ: percent, voltageKV, xrRatio: getTransformerXr(comp) }) || null;
+  }
   const windings = ['primary', 'secondary', 'tertiary']
     .map(role => getTransformerSideVoltage(comp, role))
     .filter(kv => kv > 0);
@@ -267,6 +275,67 @@ function deriveTransformerImpedance(comp, fromRole, toRole, fromBus) {
   }
   if (!kv) return null;
   return calculateTransformerImpedance({ kva, percentZ: percent, voltageKV: kv, xrRatio: getTransformerXr(comp) }) || null;
+}
+
+const voltageMismatch = (a, b) => Math.max(a / b, b / a);
+
+/** The voltage entered for one winding, or null. `voltage` and `baseKV` don't say which winding they are for. */
+function ratedWindingKV(comp, role) {
+  const keys = transformerVoltageKeysByRole[role].filter(key => key !== 'voltage' && !(role === 'tertiary' && key === 'volts_lv'));
+  return keys.map(key => toKVValue(pickNestedValue(comp, key), key)).find(kv => kv > 0) ?? null;
+}
+
+/**
+ * The rated voltages of the two windings a branch joins, against the voltages of its buses. A 13.8/0.48 kV unit on
+ * a 13.2 kV bus gives 459 V, not 480 V: in per unit it is an ideal ratio of (13.8/13.2) / (0.48/0.48) ahead of its
+ * impedance, the off-nominal turns ratio of Stevenson, Elements of Power System Analysis, example 8.3
+ * (https://tbc-python.fossee.in/convert-notebook/Elements_of_Power_System_Analysis_by_W.D._Stevenson,_Jr./ChapterNo08_1.ipynb).
+ * The windings are the ones the wires are drawn to, or the other way round where only that fits the voltages.
+ * A rating more than 20 % from its bus is a wrong entry, as in the short-circuit study, and is not used.
+ * @returns {{ ratio: number, used: boolean, fromRatedKV: number, toRatedKV: number, toScale: number } | null}
+ */
+function transformerRatedRatio(comp, fromRole, toRole, fromBus, toBus) {
+  if (!isTransformerComponent(comp)) return null;
+  const [fromKV, toKV] = [Number(fromBus?.baseKV), Number(toBus?.baseKV)];
+  if (!(fromKV > 0) || !(toKV > 0)) return null;
+  const windings = WINDINGS.map(role => ({ role, kv: ratedWindingKV(comp, role) })).filter(winding => winding.kv !== null);
+  const pairs = windings.flatMap(from => windings.filter(to => to !== from)
+    .map(to => ({ from, to, apart: Math.max(voltageMismatch(from.kv, fromKV), voltageMismatch(to.kv, toKV)) - 1 })));
+  const closest = list => list.reduce((best, pair) => (!best || pair.apart < best.apart ? pair : best), null);
+  const isAt = (winding, role) => !role || winding.role === role;
+  const drawn = closest(pairs.filter(({ from, to }) => isAt(from, fromRole) && isAt(to, toRole)));
+  const turned = closest(pairs.filter(({ from, to }) => isAt(to, fromRole) && isAt(from, toRole)));
+  const fits = pair => Boolean(pair) && pair.apart <= MAX_RATING_MISMATCH;
+  const pair = fits(drawn) || !fits(turned) ? drawn : turned;
+  if (!pair) return null;
+  const toScale = pair.to.kv / toKV;
+  const ratio = pair.from.kv / fromKV / toScale;
+  return {
+    ratio: Math.abs(ratio - 1) < RATIO_TOLERANCE ? 1 : ratio,
+    used: fits(pair),
+    fromRatedKV: pair.from.kv,
+    toRatedKV: pair.to.kv,
+    toScale
+  };
+}
+
+const kvText = kv => String(Number(Number(kv).toPrecision(5)));
+
+/** What the result says about a transformer rated for other voltages than those of its buses. */
+function ratedRatioWarning(comp, rated, fromBus, toBus, explicitTap) {
+  if (!rated || (rated.used && rated.ratio === 1)) return null;
+  const name = `Transformer ${describeComponent(comp)}`;
+  const isRated = `${name} is rated ${kvText(rated.fromRatedKV)}/${kvText(rated.toRatedKV)} kV but joins buses of ${kvText(fromBus.baseKV)} and ${kvText(toBus.baseKV)} kV.`;
+  if (!rated.used) return `${isRated} That is more than ${MAX_RATING_MISMATCH * 100}% apart, so the study used the ratio of the buses. Correct the transformer or the bus voltage.`;
+  const change = (1 / rated.ratio - 1) * 100;
+  const tapped = Number(explicitTap?.ratio ?? explicitTap ?? 1) !== 1 ? ' Its tap setting comes on top of that.' : '';
+  return `${isRated} The study used the rated ratio of ${(rated.fromRatedKV / rated.toRatedKV).toFixed(3)} in place of ${(fromBus.baseKV / toBus.baseKV).toFixed(3)}, which ${change > 0 ? 'raises' : 'lowers'} the voltage at ${describeComponent(toBus)} by ${Math.abs(change).toFixed(1)}%.${tapped}`;
+}
+
+/** The solver's tap for a branch: the entered tap times the rated ratio. */
+function combineTap(tap, ratio) {
+  if (ratio === 1) return tap;
+  return tap && typeof tap === 'object' ? { ...tap, ratio: tap.ratio * ratio } : (tap ?? 1) * ratio;
 }
 
 function toNumber(value, scale = 1) {
@@ -511,7 +580,7 @@ function transformerTapValue(comp) {
   return undefined;
 }
 
-function transformerElectricalExtras(comp, fromBus) {
+function transformerElectricalExtras(comp, fromBus, ratedRatio) {
   if (!isTransformerComponent(comp)) return { shunt: cloneData(comp?.shunt), tap: cloneData(comp?.tap ?? comp?.tap_ratio ?? comp?.tapRatio ?? comp?.props?.tap ?? comp?.props?.tap_ratio ?? comp?.props?.tapRatio) };
   const coreLossKw = finiteNonnegativeTransformerValue(comp, 'coreLossKw');
   const magnetizingKvar = finiteNonnegativeTransformerValue(comp, 'magnetizingKvar');
@@ -526,7 +595,7 @@ function transformerElectricalExtras(comp, fromBus) {
   if (coreLossKw !== null || magnetizingKvar !== null) {
     const baseKV = Number(fromBus?.baseKV);
     if (!Number.isFinite(baseKV) || baseKV <= 0) throw new TypeError('Transformer named losses require a positive primary bus baseKV.');
-    const baseV2 = baseKV * baseKV;
+    const baseV2 = (baseKV * (ratedRatio?.used ? ratedRatio.toScale : 1)) ** 2;
     // Named no-load losses are represented on the transformer's internal
     // post-tap side; the branch solver applies the 1/|tap|² conversion.
     shunt = {
@@ -660,6 +729,88 @@ function isLoadDevice(comp) {
   return type.includes('load') || subtype.includes('load');
 }
 
+/** The One-Line's "Motor" symbol, which keeps its nameplate in rated_hp, rated_kw, full_load_pf and so on. */
+function isMotorSymbol(comp) {
+  return [comp?.type, comp?.subtype].some(kind => String(kind || '').trim().toLowerCase() === 'motor');
+}
+
+/** A "Motor" symbol as a load record. Its rated kW is the same rating as its hp, so it counts only without one. */
+function motorSymbolRecord(comp) {
+  const record = { ...(comp.props || {}), ...comp, props: undefined };
+  if (!(Number(record.rated_hp ?? record.hp) > 0) && !(Number(record.kw ?? record.kW) > 0)) record.kw = record.rated_kw;
+  const pf = enteredPowerFactor(record);
+  return pf === null ? record : { ...record, pf };
+}
+
+/** 1 for a capacitor symbol, -1 for a reactor symbol, 0 for anything else. */
+function shuntVarSign(comp) {
+  const kinds = [comp?.type, comp?.subtype].map(kind => String(kind || '').trim().toLowerCase());
+  if (kinds.some(kind => kind.includes('capacitor'))) return 1;
+  return kinds.includes('reactor') || kinds.some(kind => kind.includes('shunt_reactor')) ? -1 : 0;
+}
+
+const SHUNT_KVAR_KEYS = ['rated_kvar', 'kvar', 'kVAr', 'reactive_power_kvar', 'kvar_absorb'];
+/** A capacitor may run up to 110 % of its rated voltage (IEEE Std 18), and one rated for 480 V is also used on 208 V. */
+const SHUNT_VOLTAGE_RANGE = { min: 0.4, max: 1.2 };
+
+/** Rated kvar of a capacitor or reactor symbol, all steps in, without its sign. */
+function shuntRatedKvar(comp) {
+  const entered = SHUNT_KVAR_KEYS.map(key => pickNestedValue(comp, key)).find(value => parseNumeric(value) !== null);
+  return Math.abs(parseNumeric(entered ?? pickNestedValue(comp, 'shunt')?.kvar) ?? 0);
+}
+
+/**
+ * A capacitor or reactor symbol as a shunt on its bus, in siemens: B = Q / V² at its rated voltage, so its kvar
+ * follow the square of the voltage it sees.
+ */
+function shuntDeviceAdmittance(comp, bus, warnings) {
+  const kvar = shuntRatedKvar(comp);
+  const busKV = Number(bus.baseKV);
+  if (!kvar || !(busKV > 0)) return null;
+  const rated = ['rated_kv', 'rated_voltage_kv'].map(key => toKVValue(pickNestedValue(comp, key), key)).find(kv => kv > 0) ?? busKV;
+  const ratio = busKV / rated;
+  const believable = ratio >= SHUNT_VOLTAGE_RANGE.min && ratio <= SHUNT_VOLTAGE_RANGE.max;
+  const name = describeComponent(comp);
+  if (!believable) warnings.push(`${name} is rated ${kvText(rated)} kV but is on a ${kvText(busKV)} kV bus. The study took its ${kvText(kvar)} kvar at the bus voltage. Correct its rated voltage.`);
+  else if (Math.abs(ratio - 1) > 0.05) warnings.push(`${name} is rated ${kvText(kvar)} kvar at ${kvText(rated)} kV, which is ${kvText(kvar * ratio ** 2)} kvar at ${kvText(busKV)} kV.`);
+  return { g: 0, b: (shuntVarSign(comp) * kvar) / 1000 / (believable ? rated : busKV) ** 2 };
+}
+
+const addAdmittance = (a, b) => ({ g: (Number(a?.g) || 0) + b.g, b: (Number(a?.b) || 0) + b.b });
+
+/**
+ * Add a shunt to a bus. `g` and `b` are what the balanced study uses. Where a shunt is assigned to phases, `phases`
+ * holds the siemens each phase of an A/B/C study sees.
+ */
+function addBusShunt(shunt, admittance, phases) {
+  const total = { ...(shunt || {}), ...addAdmittance(shunt, admittance) };
+  if (!phases.length && !shunt?.phases) return total;
+  total.phases = Object.fromEntries(['A', 'B', 'C'].map(phase => {
+    // Siemens of one phase are three times its share: B = Q_phase / V_LN². The share acts on S = V²Y*, so on Y it is conjugated.
+    const share = phasePowerShare(phases, phase);
+    const own = {
+      g: 3 * (admittance.g * share.re + admittance.b * share.im),
+      b: 3 * (admittance.b * share.re - admittance.g * share.im)
+    };
+    return [phase, addAdmittance(shunt?.phases ? shunt.phases[phase] : shunt, own)];
+  }));
+  return total;
+}
+
+const RATING_KEYS = ['kw', 'kW', 'load_kw', 'power_kw', 'kva', 'kVA', 'hp', 'horsepower', 'watts', 'rated_hp', 'rated_kw', 'kvar', 'kVAr'];
+
+/** Whether a number is entered in any of a load's power fields. */
+function hasPowerEntry(comp) {
+  return RATING_KEYS.some(key => parseNumeric(pickNestedValue(comp, key)) !== null)
+    || [comp.load, comp.props?.load, comp.parameters?.load].some(load => (typeof load === 'object' ? parseNumeric(load?.kw ?? load?.kva) !== null : parseNumeric(load) !== null));
+}
+
+/** kW entered on a panel, MCC, switchboard or bus. Load flow counts the loads drawn on it, not this number. */
+function uncountedPanelKw(comp) {
+  if (!/panel|mcc|switchboard|switchgear|equipment|bus$/.test(typeText(comp).trim()) || isSeriesDevice(comp) || extractLoadPQ(comp)) return 0;
+  return ['kw', 'kW', 'load_kw', 'power_kw'].map(key => parseNumeric(pickNestedValue(comp, key))).find(kw => kw > 0) || 0;
+}
+
 function isGeneratorDevice(comp) {
   const type = String(comp?.type || '').toLowerCase();
   const subtype = String(comp?.subtype || '').toLowerCase();
@@ -735,6 +886,29 @@ export function deriveIBRProfile(comp) {
   };
 }
 
+/** A generator with a rotating machine, not an inverter. Its `kw` is its rating. */
+function isRotatingGenerator(comp) {
+  return !isIBRDevice(comp) && [comp?.type, comp?.subtype].some(kind => String(kind || '').toLowerCase().includes('generator'));
+}
+
+/** What a generator is running at, or null where no operating kW is entered. A rating says nothing about that. */
+function generatorOperatingPoint(comp) {
+  const kw = parseNumeric(pickNestedValue(comp, 'operating_kw'));
+  return kw === null ? null : { kw, kvar: parseNumeric(pickNestedValue(comp, 'operating_kvar')) ?? 0 };
+}
+
+/**
+ * The impedance of a utility behind its fault level, as megavolt-amperes and X/R, or null where no level is entered. A generator
+ * holds its own voltage with its regulator, so it has none here.
+ */
+function gridFaultLevel(comp) {
+  if (slackSourceRank(comp) !== 0) return null;
+  const mva = parseNumeric(pickNestedValue(comp, 'thevenin_mva'));
+  if (!(mva > 0)) return null;
+  const xr = parseNumeric(pickNestedValue(comp, 'xr_ratio'));
+  return { mva, xr: xr > 0.01 ? xr : DEFAULT_GRID_XR };
+}
+
 function deriveUpsOperatingProfile(comp) {
   if (!isUpsDevice(comp)) return null;
   const props = comp?.props && typeof comp.props === 'object' ? comp.props : {};
@@ -805,19 +979,20 @@ function extractLoadPQ(comp) {
     const pq = extractPQ(src);
     if (pq) total = addPQ(total, pq);
   });
-  if (!total && isLoadDevice(comp)) {
+  if (!total && (isLoadDevice(comp) || isMotorSymbol(comp))) {
     // Its kW is what the load delivers, so the network carries that divided by the efficiency. A row that holds
     // both kW and hp names one motor twice.
-    const kw = loadPower({ ...comp, props: undefined, kva: undefined, kVA: undefined }).inputKw;
+    const record = isMotorSymbol(comp) ? motorSymbolRecord(comp) : comp;
+    const kw = loadPower({ ...record, props: undefined, kva: undefined, kVA: undefined }).inputKw;
     let kvar = 0;
-    const directKvar = comp?.kvar ?? comp?.kVAr;
+    const directKvar = record?.kvar ?? record?.kVAr;
     const kvarProvided = directKvar !== undefined;
-    const kvarAuthoritative = isReactiveAuthoritative(comp, kvarProvided);
+    const kvarAuthoritative = isReactiveAuthoritative(record, kvarProvided);
     if (kvarProvided && kvarAuthoritative) {
       kvar += toNumber(directKvar);
     }
     if ((!kvarAuthoritative || !kvarProvided) && kw) {
-      const derived = deriveReactiveFromPF(kw, comp);
+      const derived = deriveReactiveFromPF(kw, record);
       if (derived) kvar += derived;
     }
     if (kw || kvar) total = addPQ(total, { kw, kvar });
@@ -838,6 +1013,10 @@ function extractGenerationPQ(comp) {
   });
   // The library battery inverter has only a rated output; with no kW of its own it discharges at that.
   if (!total && bess?.kw > 0) return { kw: bess.kw, kvar: toNumber(comp?.kvar) };
+  if (!total && isRotatingGenerator(comp)) {
+    const running = generatorOperatingPoint(comp);
+    return running && (running.kw || running.kvar) ? running : null;
+  }
   if (!total && isGeneratorDevice(comp)) {
     let kw = toNumber(comp?.kw ?? comp?.kW ?? comp?.power_kw ?? comp?.output_kw);
     let kvar = toNumber(comp?.kvar ?? comp?.kVAr ?? comp?.reactive_kw);
@@ -922,6 +1101,8 @@ function mapIslands(adjacency, busMap) {
 }
 
 const INVERTER_RANK = 2;
+/** X/R of a utility with none entered, as Short Circuit takes it. */
+const DEFAULT_GRID_XR = 10;
 
 /** A utility or other grid source is the reference first, then a generator, and an inverter last. */
 function slackSourceRank(comp) {
@@ -1328,8 +1509,24 @@ function standInBuses(components) {
 const WINDINGS = ['primary', 'secondary', 'tertiary'];
 const carriesPower = pq => Boolean(pq) && (Boolean(pq.phases) || Math.abs(pq.kw || 0) > 0 || Math.abs(pq.kvar || 0) > 0);
 
+/**
+ * The capacitor and reactor symbols that hang on one point of the drawing, and those wired through. A reactor
+ * between two devices is a series reactor, whose kvar are not a shunt. One with a load record is counted as that load.
+ */
+function findShuntDevices(components) {
+  const neighbors = new Map();
+  components.forEach(comp => (Array.isArray(comp?.connections) ? comp.connections : []).forEach(conn => {
+    const target = typeof conn === 'string' ? conn : conn?.target;
+    registerConnection(neighbors, comp.id, target);
+    registerConnection(neighbors, target, comp.id);
+  }));
+  const devices = components.filter(comp => shuntVarSign(comp) && shuntRatedKvar(comp) > 0 && !carriesPower(extractLoadPQ(comp)));
+  const isWiredThrough = comp => (neighbors.get(comp.id)?.size || 0) > 1;
+  return { shuntIds: new Set(devices.filter(comp => !isWiredThrough(comp)).map(comp => comp.id)), wiredThrough: devices.filter(isWiredThrough) };
+}
+
 /** How joinSeriesPaths reads the equipment on the drawing. */
-function seriesPathReaders(cableReader) {
+function seriesPathReaders(cableReader, shuntIds) {
   return {
     seriesOhms: comp => {
       if (!isSeriesDevice(comp)) return null;
@@ -1342,7 +1539,7 @@ function seriesPathReaders(cableReader) {
     windingKV: (comp, side) => getTransformerSideVoltage(comp, WINDINGS[side]),
     ownKV: resolveBusBaseKV,
     isSource: isGeneratorDevice,
-    hasDuty: comp => isGeneratorDevice(comp) || carriesPower(extractLoadPQ(comp)) || carriesPower(extractGenerationPQ(comp)),
+    hasDuty: comp => shuntIds.has(comp.id) || isGeneratorDevice(comp) || carriesPower(extractLoadPQ(comp)) || carriesPower(extractGenerationPQ(comp)),
     describe: describeComponent
   };
 }
@@ -1368,12 +1565,13 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
   const busesDrawn = closed.some(isBusComponent);
   const drawnBusIds = new Set((busesDrawn ? closed.filter(isBusComponent) : standInBuses(closed)).map(comp => comp.id));
   const cableReader = createCableReader(cables);
+  const { shuntIds, wiredThrough } = findShuntDevices(closed);
   const { components, links: connections } = joinSeriesPaths({
     components: closed,
     links: closedLinks,
     busIds: drawnBusIds,
     standIns: !busesDrawn,
-    read: seriesPathReaders(cableReader)
+    read: seriesPathReaders(cableReader, shuntIds)
   });
   const adjacency = new Map();
 
@@ -1423,10 +1621,12 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
     if (!held || rank < held.rank) referenceByIsland.set(island, { rank, bus: sourceBus, source });
   });
   // The study holds one reference per network. A second utility on it gives nothing, so say which ones those are.
+  // Utilities on the reference bus itself are counted together, by their fault levels.
   const unusedSources = [...utilitiesByIsland].flatMap(([island, utilities]) => {
-    const held = referenceByIsland.get(island)?.source;
-    const unused = utilities.filter(source => source !== held);
-    return utilities.length > 1 ? [{ used: describeComponent(held || buses.find(bus => isSlackBus(bus) && islandByNode.get(bus.id) === island)), unused: unused.map(describeComponent) }] : [];
+    const { source: held, bus: heldBus, rank } = referenceByIsland.get(island) ?? {};
+    const shares = source => rank === 0 && Boolean(gridFaultLevel(source)) && (nearestBusByNode.get(source.id) || source.id) === heldBus?.id;
+    const unused = utilities.filter(source => source !== held && !shares(source));
+    return utilities.length > 1 && unused.length ? [{ used: describeComponent(held || buses.find(bus => isSlackBus(bus) && islandByNode.get(bus.id) === island)), unused: unused.map(describeComponent) }] : [];
   });
   warnings.push(...unusedSourceNotes({ unusedSources }));
   referenceByIsland.forEach(({ bus, rank, source }, island) => {
@@ -1437,7 +1637,33 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
     }
   });
 
+  // A utility drawn on its reference bus feeds it through the impedance of its fault level. A bus set as the slack by hand is
+  // the point whose voltage is known, so it is held there.
+  const gridSourceIds = new Set();
+  referenceByIsland.forEach(({ bus, rank }) => {
+    if (rank !== 0) return;
+    const grids = drawnSources.filter(source => (nearestBusByNode.get(source.id) || source.id) === bus.id && gridFaultLevel(source));
+    if (!grids.length) return;
+    // Admittances add where two services feed one bus.
+    const total = grids.map(gridFaultLevel).reduce((sum, { mva, xr }) => {
+      const g = mva / Math.sqrt(1 + xr * xr);
+      return { g: sum.g + g, b: sum.b - g * xr };
+    }, { g: 0, b: 0 });
+    grids.forEach(source => gridSourceIds.add(source.id));
+    bus.gridSource = { label: grids.map(describeComponent).join(' and '), faultMVA: Math.hypot(total.g, total.b), xr: -total.b / total.g };
+  });
+
+  if (wiredThrough.length) {
+    warnings.push(`Wired on two sides, so taken as in series and their kvar not counted: ${wiredThrough.map(describeComponent).join(', ')}. Give a shunt capacitor or reactor one wire, to its bus.`);
+  }
   const cutOffLoads = [];
+  const unsizedLoads = [];
+  const idleGenerators = [];
+  const referenceSourceIds = new Set([...referenceByIsland.values()].map(({ source }) => source.id));
+  components.forEach(comp => {
+    const panelKw = comp?.id ? uncountedPanelKw(comp) : 0;
+    if (panelKw) warnings.push(`The ${kvText(panelKw)} kW entered on ${describeComponent(comp)} is not in the study. Load flow counts the loads drawn on the One-Line, so draw its load there.`);
+  });
   components.forEach(comp => {
     if (!comp || isBusComponent(comp) || typeof comp.busType === 'string' && comp.busType) return;
     const busId = findDirectBusId(comp, busMap)
@@ -1451,8 +1677,18 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
       return;
     }
     if (load) bus.load = addPhaseAwarePQ(bus.load, attachPhaseAssignment(load, comp));
+    if (shuntIds.has(comp.id)) {
+      // A device standing in for a bus is on itself.
+      const at = busMap.get(comp.id) || bus;
+      const admittance = shuntDeviceAdmittance(comp, at, warnings);
+      if (admittance) at.shunt = addBusShunt(at.shunt, admittance, assignedPhases(phaseAssignmentForComponent(comp)));
+    }
+    if ((isLoadDevice(comp) || isMotorSymbol(comp)) && !isSeriesDevice(comp) && !hasPowerEntry(comp)) unsizedLoads.push(describeComponent(comp));
     const gen = extractGenerationPQ(comp);
     if (gen) bus.generation = addPhaseAwarePQ(bus.generation, attachPhaseAssignment(gen, comp));
+    // What the bus makes for itself doesn't come through the utility's impedance.
+    if (gen && bus.gridSource && !gridSourceIds.has(comp.id)) bus.gridSource.beside = addPhaseAwarePQ(bus.gridSource.beside, attachPhaseAssignment({ ...gen }, comp));
+    if (!gen && isRotatingGenerator(comp) && !generatorOperatingPoint(comp) && !referenceSourceIds.has(comp.id)) idleGenerators.push(describeComponent(comp));
     const smallerKva = gen && isIBRDevice(comp)
       ? ['kva', 'rated_kva'].map(key => toNumber(comp[key] ?? comp.props?.[key])).find(kva => kva > 0 && gen.kw > kva * 1.001) : null;
     if (smallerKva) {
@@ -1463,6 +1699,12 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
     }
   });
 
+  if (unsizedLoads.length) {
+    warnings.push(`Counted as 0 kW, with no kW, kVA or hp entered: ${unsizedLoads.join(', ')}.`);
+  }
+  if (idleGenerators.length) {
+    warnings.push(`No operating kW is entered for ${idleGenerators.join(', ')}, so ${idleGenerators.length === 1 ? 'it is taken as not running' : 'each is taken as not running'}. Enter Operating Power (kW) in One-Line Properties, or 0 for a standby unit.`);
+  }
   if (cutOffLoads.length) {
     warnings.push(`De-energized, with no bus on their side of an open device: ${cutOffLoads.join(', ')}. Their load is not in the study.`);
   }
@@ -1555,11 +1797,17 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
       if (!target) return;
       registerTargetDetail(target, typeof conn === 'object' ? conn : null);
     });
-    if (detailMap.size < 2) {
+    // A three-winding unit has two wires of its own and still needs the one drawn into it, usually from its supply.
+    if (detailMap.size < (String(comp.subtype || '').includes('three_winding') ? 3 : 2)) {
       const neighborSet = adjacency.get(comp.id);
       if (neighborSet) {
         neighborSet.forEach(n => {
-          registerTargetDetail(n, null);
+          if (detailMap.has(n)) return;
+          const detail = registerTargetDetail(n, null);
+          // The wire is drawn from the bus, so the winding it lands on is its target port.
+          const incoming = (Array.isArray(busMap.get(n)?.connections) ? busMap.get(n).connections : []).find(conn => conn?.target === comp.id);
+          const role = getTransformerPortRole(comp, incoming?.targetPort);
+          if (detail && role && ![...detailMap.values()].some(other => other.role === role)) detail.role = role;
         });
       }
     }
@@ -1625,21 +1873,28 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
       const toConnectionEntry = typeof toDetail.entry === 'object' ? toDetail.entry : null;
       const fromPortIndex = fromDetail.portIndex;
       const toPortIndex = toDetail.portIndex;
-      const fromSide = getTransformerPortRole(comp, fromPortIndex);
-      const toSide = getTransformerPortRole(comp, toPortIndex);
+      const fromSide = getTransformerPortRole(comp, fromPortIndex) || fromDetail.role;
+      const toSide = getTransformerPortRole(comp, toPortIndex) || toDetail.role;
       // A transformer's stored ohms are on its low side, so its nameplate always comes first. They are
       // read only when there is no nameplate to work from.
-      const nameplateImpedance = deriveTransformerImpedance(comp, fromSide, toSide, fromBus);
+      const ratedRatio = transformerRatedRatio(comp, fromSide, toSide, fromBus, toBus);
+      const nameplateImpedance = deriveTransformerImpedance(comp, fromSide, toSide, fromBus, ratedRatio);
       const readsAsCable = !isTransformerComponent(comp) && isConductorSegment(comp);
       let impedance = cloneData(nameplateImpedance || comp.seriesOhms || (readsAsCable ? cableReader.symbol(comp) : extractImpedance(comp)));
       let zeroImpedance = isZeroImpedance(impedance);
       if (isTransformerComponent(comp) && !nameplateImpedance && !zeroImpedance) {
         warnings.push(`Transformer ${describeComponent(comp)} has no %Z and kVA, so its entered ohms are used as ${fromBus.baseKV} kV side ohms. Enter %Z and kVA to be sure of the voltage drop.`);
       }
-      // Cables set on the wires to the two buses are in series with the device. The solver takes branch
-      // ohms on the from-bus side, so a cable past a transformer is referred across its voltage ratio.
+      const electricalExtras = transformerElectricalExtras(comp, fromBus, ratedRatio);
+      const tap = combineTap(electricalExtras.tap, ratedRatio?.used ? ratedRatio.ratio : 1);
+      const ratioWarning = ratedRatioWarning(comp, ratedRatio, fromBus, toBus, electricalExtras.tap);
+      if (ratioWarning) warnings.push(ratioWarning);
+      // Cables set on the wires to the two buses are in series with the device. The solver takes branch ohms on
+      // the voltage of the from bus but past the tap, so a cable ahead of a transformer is referred through its
+      // tap, and one behind it across the ratio of the bus voltages.
       const voltageRatio = fromBus.baseKV > 0 && toBus.baseKV > 0 ? fromBus.baseKV / toBus.baseKV : 1;
-      [[wireOhmsBetween(comp, fromBus), 1], [wireOhmsBetween(comp, toBus), voltageRatio ** 2]].forEach(([wireOhms, scale]) => {
+      const tapRatio = Number(tap?.ratio ?? tap ?? 1) || 1;
+      [[wireOhmsBetween(comp, fromBus), 1 / tapRatio ** 2], [wireOhmsBetween(comp, toBus), voltageRatio ** 2]].forEach(([wireOhms, scale]) => {
         if (!wireOhms) return;
         impedance = { r: impedance.r + wireOhms.r * scale, x: impedance.x + wireOhms.x * scale };
         zeroImpedance = isZeroImpedance(impedance);
@@ -1665,8 +1920,6 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
         }
       }
       const explicitTie = zeroImpedance;
-      const electricalExtras = transformerElectricalExtras(comp, fromBus);
-      const tap = electricalExtras.tap;
       const shunt = electricalExtras.shunt;
       const rating = comp.rating ?? comp.ampacity ?? comp.currentRating;
       const phases = comp.phases ? cloneData(comp.phases) : undefined;
@@ -1766,7 +2019,7 @@ export function busesFromSupply(buses) {
     for (const next of neighbors.get(id) || []) {
       const bus = byId.get(next);
       if (!bus.internalNode) supplyBus = supplyBus || bus;
-      else if (!bus.load) ahead.add(next);
+      else if (!bus.load && !bus.shunt) ahead.add(next);
     }
   }
   return supplyBus ? { supplyBus, buses: buses.filter(bus => !ahead.has(bus.id)) } : { supplyBus: slack, buses };

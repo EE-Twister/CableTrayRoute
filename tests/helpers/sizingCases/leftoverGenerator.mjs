@@ -38,8 +38,8 @@ export default {
       }
       await page.run('#gen-sizing-form');
       assert.equal(messages(), '');
-      // 250 + 80 = 330 kW.
-      assert.match(page.headline(), /^Use a 350 kW set\. The running load decides the size\.$/);
+      // 250 + 80 = 330 kW, and the engine starts the 50 hp motor on top: 330 + 85.9 = 415.9 kW.
+      assert.match(page.headline(), /^Use a 500 kW set\. The engine power while the 50 hp motor starts decides the size\.$/);
       // With no motor and no tank their other fields don't matter.
       page.type('motor-hp', '0');
       page.type('lrc-multiplier', '');

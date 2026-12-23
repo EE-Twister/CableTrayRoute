@@ -165,7 +165,7 @@ const CASES = {
     assert.match(text(page.byId('table-note')), /^Example\./);
     await run();
     // Row 138 kV: 43 + 6 + 26 + 6 + 24 + 6 + 20 = 131 ft, and 9 + 10 ft on each side.
-    assert.equal(headline(page.byId('results')), 'The fence encloses 169 by 152 ft for 8 items.');
+    assert.equal(headline(page.byId('results')), 'The fence encloses 169 by 153 ft for 8 items.');
     assert.match(text(page.byId('results')), /This is the example yard\. It was not saved/);
     assert.equal(page.store.getStudies().substationLayout, undefined);
     assert.equal(page.document.querySelectorAll('#sl-plan [data-item]').length, 8);
@@ -546,8 +546,27 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'bend: a U pull has its own choice, and is incomplete without the locknuts'() {
+    const page = await open('conduitbend');
+    page.document.querySelector('.bend-dim').value = '6';
+    page.byId('add-pullbox-btn').click();
+    const card = page.document.querySelector('#pullbox-container .dynamic-card');
+    const set = (name, value) => { const field = card.querySelector(name); field.value = value; change(field); };
+    set('.pb-type', 'u');
+    set('.pb-walla', '2, 2');
+    assert.equal(card.querySelector('.pb-wallb').closest('label').hidden, true);
+    await press(page, 'run-btn');
+    const boxes = page.byId('pullbox-results');
+    assert.match(text(boxes), /U pull.*Min depth from the wall ?14".*More than 16".*At least 12".*18" × 18" ?Incomplete/);
+    assert.notEqual(badge(page.byId('results')), 'Passes');
+    set('.pb-fitting', '3');
+    await page.wait(60);
+    assert.match(text(boxes), /Min size along the wall ?18".*Standard size selected/);
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'bend: a conduit of the project fills its run'() {
-    const page = await open('conduitbend', { project: 'Plant', run: store => store.setConduits([{ conduit_id: 'C-7', trade_size: '2', type: 'EMT', start_x: 1, start_y: 2, start_z: 3, end_x: 41, end_y: 2, end_z: 3 }]) });
+    const page = await open('conduitbend', { project: 'Plant', run: store => store.setConduits([{ conduit_id: 'C-7', trade_size: '2', type: 'RMC', start_x: 1, start_y: 2, start_z: 3, end_x: 41, end_y: 2, end_z: 3 }]) });
     const card = page.document.querySelector('#runs-container .dynamic-card');
     const pick = card.querySelector('.run-conduit-pick select');
     pick.value = 'C-7';
@@ -559,6 +578,17 @@ const CASES = {
     card.querySelector('.run-trade-size').value = '1';
     change(card.querySelector('.run-trade-size'));
     assert.match(text(card), /The project has 2 in for C-7/);
+    // Its type comes along: 2 in rigid conduit has no take-up here, so the stub-up is incomplete and its degrees still count.
+    assert.equal(card.querySelector('.run-conduit-type').value, 'rigid');
+    card.querySelector('.run-trade-size').value = '2';
+    change(card.querySelector('.run-trade-size'));
+    card.querySelector('.bend-type').value = '90';
+    change(card.querySelector('.bend-type'));
+    card.querySelector('.bend-dim').value = '40';
+    await press(page, 'run-btn');
+    assert.match(headline(page.byId('results')), /no take-up for this size.*uses 90° of the 360°/);
+    assert.equal(badge(page.byId('results')), 'Partly checked');
+    assert.match(text(page.byId('results')), /90° Incomplete/);
     assert.deepEqual(page.problems, []);
   },
 
@@ -619,7 +649,7 @@ const CASES = {
     const run = async () => { page.byId('st-form').requestSubmit(); await page.wait(60); };
     await run();
     const results = page.byId('results');
-    assert.match(headline(results), /^The 600 ft span sags 8\.1 ft at most \(hot, 120 °F\)\.$/, 'not the 6.13 ft under ice');
+    assert.match(headline(results), /^The 600 ft span sags 8\.1 ft after the design load \(hot, 120 °F\), and up to 12\.0 ft after years of creep\.$/, 'not the 6.13 ft under ice');
     assert.match(text(results.querySelector('.answer')), /Tension without load at 60 °F 29\.7%/, 'the warning stands at the top');
     page.type('temp-operating', '167');
     page.type('attachment-height', '35');
@@ -628,15 +658,44 @@ const CASES = {
     assert.equal(badge(results), 'Fails');
     page.type('required-clearance', '20');
     await run();
-    assert.match(headline(results), /^The line clears the ground by 24\.3 ft, and 20 ft is needed\./);
+    assert.match(headline(results), /^The line clears the ground by 20\.5 ft after years of creep, and 20 ft is needed\./);
+    // 24.3 ft before creep: 23 ft is met only until the conductor has crept.
+    page.type('required-clearance', '23');
+    await run();
+    assert.equal(badge(results), 'Incomplete');
+    page.type('maker-sag', '11.5');
+    await run();
+    assert.match(headline(results), /^The line clears the ground by 23\.5 ft, and 23 ft is needed\. The 600 ft span sags 11\.5 ft by the final sag that you entered\./);
+    page.type('maker-sag', '');
+    page.type('required-clearance', '-5');
+    await run();
+    assert.match(text(page.document.querySelector('.field-message')), /The clearance needed must be more than 0, or blank/);
+    page.type('required-clearance', '20');
     // A conductor of one's own: the same numbers as Drake give the same sag.
     page.type('conductor', 'custom');
     await run();
     assert.match(text(page.document.querySelector('.field-message')), /Enter this value of the conductor/);
     Object.entries({ weight: 1.094, diameter: 1.108, area: 0.7264, uts: 31500, e: 11.2, alpha: 10.6 }).forEach(([key, value]) => page.type(`custom-${key}`, `${value}`));
     await run();
-    assert.match(headline(results), /^The line clears the ground by 24\.3 ft/);
+    assert.equal(badge(results), 'Incomplete', 'nobody said what it is made of');
+    page.type('custom-kind', 'acsr');
+    await run();
+    assert.match(headline(results), /^The line clears the ground by 20\.5 ft after years of creep/);
     assert.ok(page.byId('line-sketch').querySelector('svg'));
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'sag: the condition with the largest sag after creep is the one that is marked'() {
+    const page = await open('sagtension');
+    // Drake on 1,000 ft, 50%, 90 °F at most. After the design load ice and wind sag most, after creep the hot conductor does.
+    Object.entries({ spans: '1000', 'temp-operating': '90' }).forEach(([id, value]) => page.type(id, value));
+    page.byId('st-form').requestSubmit();
+    await page.wait(60);
+    const rows = page.byId('results').querySelector('[aria-label="Sag of the longest span"]').querySelectorAll('tbody tr').map(text);
+    const marked = rows.filter(row => /\(largest\)/.test(row));
+    assert.equal(marked.length, 1);
+    assert.match(marked[0], /^Hot, 90 °F \(largest\) ?\d+\.\d\d ?24\.24/);
+    assert.ok(rows.some(row => /^Ice and wind.*23\.95$/.test(row)), rows.join(' | '));
     assert.deepEqual(page.problems, []);
   },
 
@@ -648,7 +707,7 @@ const CASES = {
     for (const [id, value, words] of [
       ['design-pct', '', /^Enter the design tension/], ['design-pct', '-10', /^Enter the design tension/],
       ['temp-step', '-20', /^Enter the step/], ['temp-step', '', /^Enter the step/],
-      ['required-clearance', '-5', /must be 0 or more/], ['attachment-height', '0', /must be more than 0/],
+      ['required-clearance', '-5', /must be more than 0/], ['attachment-height', '0', /must be more than 0/],
       ['spans', '500, 600, -550', /^Span 3 must be a number above 0/], ['spans', '500, 6OO', /^Span 2 must be a number/], ['spans', '1,200', /^Span 1 is less than 10 ft/],
     ]) {
       const before = page.byId(id).value;

@@ -41,6 +41,9 @@ function byDay(steps, hourOf, high, low = high) {
   return { highest: rows.map(([day, [top]]) => /** @type {[number, number]} */ ([day, top])), lowest: rows.map(([day, [, bottom]]) => /** @type {[number, number]} */ ([day, bottom])) };
 }
 
+/** The axis of a period: whole hours, or two decimals where the rows are closer together. @param {Array<{ hour: number }>} steps */
+const hourAxis = steps => ({ label: 'Hour', digits: steps.some(step => !Number.isInteger(step.hour)) ? 2 : 0 });
+
 /** @param {Array<{ hour: number, loadScale: number, genScale: number }>} profiles @returns {import('../components/chartKit.mjs').LineModel | null} */
 export function profileChart(profiles) {
   if (profiles.length < 2) return null;
@@ -53,7 +56,7 @@ export function profileChart(profiles) {
   }
   const facts = /** @type {NonNullable<ReturnType<typeof profileFacts>>} */ (profileFacts(profiles));
   return {
-    type: 'line', title: 'The profile you entered', x: { label: 'Hour', digits: 0 }, y, height: 170,
+    type: 'line', title: 'The profile you entered', x: hourAxis(profiles), y, height: 170,
     series: [{ name: 'Load', step: true, points: profiles.map(step => [step.hour, step.loadScale * 100]) }, ...(generation ? [{ name: 'Generation', step: true, points: profiles.map(step => /** @type {[number, number]} */ ([step.hour, step.genScale * 100])) }] : [])],
     points: [{ x: facts.peak.hour, y: facts.peak.loadScale * 100, label: 'Peak' }],
   };
@@ -84,7 +87,7 @@ export function seriesCharts(result) {
       voltage: { type: 'line', title: 'Voltage, day by day', x, y: volts, limits, series: [{ name: 'Lowest at any bus', points: voltage.lowest }, { name: 'Highest at any bus', points: voltage.highest }], marker: { x: 1, label: 'Day' } },
     };
   }
-  const x = { label: 'Hour', digits: 0 };
+  const x = hourAxis(steps);
   const peak = steps.reduce((best, step) => (step.kW > best.kW ? step : best), steps[0]);
   return {
     load: { type: 'line', title: 'Load through the period', x, y: { label: 'Load', unit: 'kW', min: 0 }, series: [{ name: 'Load', points: steps.map(step => [step.hour, step.kW]) }], marker: { x: peak.hour, label: 'Hour' } },
@@ -96,6 +99,8 @@ const MAP = {
   fail: `Outside ${VOLTAGE_LOW_PU} to ${VOLTAGE_HIGH_PU} pu`, warn: `Near a limit (below ${VOLTAGE_WARN_LOW_PU} or above ${VOLTAGE_WARN_HIGH_PU})`, pass: 'Well inside', na: 'Not solved',
 };
 
+const WORST_FIRST = ['fail', 'na', 'warn', 'pass'];
+
 /** A year as a map: a column for each day, a row for each hour, colored by the worst voltage. Null for a shorter period. @param {any} result */
 export function voltageMap(result) {
   const steps = result.timeSeries || [];
@@ -106,9 +111,11 @@ export function voltageMap(result) {
   steps.forEach(step => {
     const volts = step.converged ? stepVoltages(step) : null;
     const status = !volts ? 'na' : volts.min < VOLTAGE_LOW_PU || volts.max > VOLTAGE_HIGH_PU ? 'fail' : volts.min < VOLTAGE_WARN_LOW_PU || volts.max > VOLTAGE_WARN_HIGH_PU ? 'warn' : 'pass';
-    counts[status] += 1;
-    cells.set(`${step.hour % 24}|${Math.floor(step.hour / 24)}`, status);
+    const cell = `${Math.floor(step.hour % 24)}|${Math.floor(step.hour / 24)}`;
+    // Several rows within one hour share its cell, which shows the worst of them.
+    if (!cells.has(cell) || WORST_FIRST.indexOf(status) < WORST_FIRST.indexOf(String(cells.get(cell)))) cells.set(cell, status);
   });
+  cells.forEach(status => { counts[status] += 1; });
   const days = Math.max(...steps.map(step => Math.floor(step.hour / 24))) + 1;
   return { cells, counts, days, words: `${Object.entries(MAP).filter(([status]) => counts[status]).map(([status, text]) => `${text}: ${countOf(counts[status], 'hours')}`).join('. ')}.` };
 }

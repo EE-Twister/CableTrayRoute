@@ -24,8 +24,8 @@ const FIELDS = [
   { key: 'conduitId', label: 'Conduit inside diameter', unit: 'in', optional: true },
   { key: 'friction', label: 'Friction coefficient', start: '0.35', hint: 'Between the cable and the conduit, with the lubricant used.' },
   { key: 'reelTension', label: 'Tension off the reel', unit: 'lbf', optional: true, hint: 'Blank is taken as 0.' },
-  { key: 'maxTension', label: 'Highest tension allowed', unit: 'lbf', optional: true, hint: 'From the cable maker, for the way it is gripped.' },
-  { key: 'maxSidewall', label: 'Highest sidewall pressure allowed', unit: 'lbf/ft', optional: true, hint: 'From the cable maker.' },
+  { key: 'maxTension', label: 'Highest tension allowed', unit: 'lbf', optional: true, hint: 'From the cable maker, for the way it is gripped. It is compared with the tension of all the cables together.' },
+  { key: 'maxSidewall', label: 'Highest sidewall pressure allowed', unit: 'lbf/ft', optional: true, hint: 'From the cable maker, for one cable. Don’t use a higher limit printed for two or more.' },
 ];
 export const PULL_COLUMNS = [
   { key: 'length', label: 'Straight run', kind: 'number', unit: 'ft', baseUnit: 'ft', names: ['Length', 'Run'] },
@@ -107,7 +107,7 @@ export function mountTypedPull({ host, startTyped }) {
       ${row('From the start', forward, card.pull_direction !== 'reverse')}${row('From the far end', reverse, card.pull_direction === 'reverse')}</tbody></table></div>` : ''}
       <details class="quick-basis"><summary>How it is worked out</summary><ul>
         <li>A straight run adds weight × friction × length. A bend multiplies the tension by e to the power friction × angle.</li>
-        <li>Sidewall pressure is the tension leaving a bend divided by its radius.</li>
+        <li>${escapeHtml(card.sidewall_share?.note || '')}</li>
         <li>${escapeHtml(card.weight_correction?.note || '')}</li>
         <li data-units-text="ft">A bend with no radius is taken as ${USUAL_BEND_RADIUS_FT} ft.</li>
         <li>Jam check: ${escapeHtml(card.jam_check?.message || 'none')}</li></ul></details>`;

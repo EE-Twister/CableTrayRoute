@@ -81,6 +81,26 @@ describe('Zero-sequence network', () => {
     assert.ok(z1LV.r > 0);
   });
 
+  // Zero-sequence current in one winding needs a balancing current in the other, and an ungrounded wye has no
+  // return: the unit is an open circuit. Star-star with one neutral grounded, case (b) of
+  // https://archive.nptel.ac.in/content/storage2/courses/108107028/module4/lecture7/lecture7.pdf
+  it('a grounded wye opposite an ungrounded wye is no ground source, on either side', () => {
+    const { zsMV, base } = pieces();
+    const primary = run(plant('Wye (Grounded)', 'Wye (Ungrounded)'));
+    // Only the utility feeds a ground fault at the primary bus. The unit used to stand in parallel with it.
+    close(primary.MV.lineToGroundKA, lineToGroundKA(phaseKV(13.8, 1.1), zOf(primary.MV), zsMV), 0.011, 'primary-bus I_LG');
+    assert.equal(primary.MV.lineToGroundKA, run(plant('Delta', 'Wye (Ungrounded)')).MV.lineToGroundKA);
+    // On an ungrounded supply nothing feeds one at all.
+    assert.equal(run(plant('Wye (Grounded)', 'Wye (Ungrounded)', {}, { grounding: 'ungrounded' })).MV.lineToGroundKA, 0);
+    assert.ok(run(plant('Wye (Grounded)', 'Delta', {}, { grounding: 'ungrounded' })).MV.lineToGroundKA > 0, 'a delta still gives a path');
+    const secondary = run(plant('Wye (Ungrounded)', 'Wye (Grounded)'));
+    assert.equal(secondary.LV.lineToGroundKA, 0); // was the same as for a delta primary, 31.8 kA
+    assert.equal(secondary.LV.impedanceProvenance.zeroSequence.open, true);
+    assert.ok(secondary.LV.impedanceProvenance.zeroSequence.assumptions.some(message => /no ground path/.test(message)));
+    assert.equal(secondary.LV.threePhaseKA, base.LV.threePhaseKA);
+    assert.ok(run(plant('Wye (Ungrounded)', 'Zig-zag')).LV.lineToGroundKA > 0, 'a zig-zag winding balances itself');
+  });
+
   it('a delta primary leaves the source zero-sequence impedance alone at the primary bus', () => {
     const { zsMV } = pieces();
     const result = run(plant('Delta', 'Wye (Grounded)'));

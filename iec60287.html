@@ -123,7 +123,8 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
         <p><strong>Grouping:</strong> buried groups are rated from the cable positions with the
         IEC 60287-2-1 image method, ΔT4 = ρ_s/2π · Σ ln(d′/d), at the hottest cable. Cables in a conduit
         share its air gap, wall and soil path when they fit in it; otherwise each gets its own conduit.
-        Groups in tray or free air use a screening factor table.</p>
+        Cables in tray or free air cool as in IEC 60287-2-1 §4.2.1, out of the sun and in still air, and groups
+        take the factors of IEC 60364-5-52 for one layer, spaced or touching, or for a bundle.</p>
 
         <p>See full documentation: <a href="docs/guide.html?doc=iec60287">IEC 60287 Ampacity Guide</a>.
         See also: <a href="autosize.html">Auto-Size Equipment</a> (NEC),
@@ -292,7 +293,7 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
             <select id="install-method" aria-describedby="install-hint">
               <option value="direct-burial" selected>Direct burial (IEC 60364 method D)</option>
               <option value="conduit">In conduit / duct (buried)</option>
-              <option value="tray">Cable tray / ladder (in air)</option>
+              <option value="tray">Perforated cable tray or ladder (in air)</option>
               <option value="air">Free air</option>
             </select>
             <p id="install-hint" class="field-hint">
@@ -430,11 +431,12 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
             <select id="group-arrangement" aria-describedby="arrange-hint">
               <option value="flat" selected>Flat (spaced one diameter apart)</option>
               <option value="flat-touching">Flat (touching)</option>
-              <option value="trefoil">Trefoil (touching)</option>
+              <option value="trefoil">Trefoil or a bundle (touching)</option>
             </select>
             <p id="arrange-hint" class="field-hint">
               Flat spaced gives the best heat dissipation. Touching cables run hotter.
               Trefoil touching is common for three-phase single-core cable sets.
+              In a tray, three-core cables set to trefoil are rated as a bundle.
             </p>
           </div>
         </fieldset>

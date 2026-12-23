@@ -13,6 +13,7 @@ import {
   runConduitBendSchedule,
   BEND_TYPES,
   TAKE_UP,
+  bendConduitType,
   OFFSET_TABLE,
 } from '../analysis/conduitBendSchedule.mjs';
 import {
@@ -78,6 +79,16 @@ describe('bendGeometry() — 90° stub-up', () => {
     const g = bendGeometry('90', 6, { tradeSize: 1 });
     assert.strictEqual(g.markSpacing, 0);
     assert.match(g.note, /too short/);
+  });
+
+  // 90° deduct for rigid or IMC: 1/2 in 6, 3/4 in 8, 1 in 12 in. https://images.toolsid.com/gardner-bender/items/pdf/b-0040-guide.pdf
+  it('uses the take-up of rigid conduit and IMC', () => {
+    const mark = tradeSize => bendGeometry('90', 14, { tradeSize, conduitType: 'rigid' }).markSpacing;
+    assert.deepStrictEqual([0.5, 0.75, 1].map(mark), [8, 6, 2], '3/4 in: 14 - 8 = 6, it was 14 - 6 = 8');
+    const large = bendGeometry('90', 40, { tradeSize: 2, conduitType: 'rigid' });
+    assert.deepStrictEqual([large.markSpacing, large.noTakeUp, large.degrees], [null, true, 90]);
+    assert.match(large.note, /^Incomplete/);
+    assert.deepStrictEqual(['RMC', 'IMC', 'Rigid', 'GRC', 'EMT', 'PVC Sch 40', 'Rigid PVC', undefined].map(bendConduitType), ['rigid', 'rigid', 'rigid', 'rigid', 'emt', 'emt', 'emt', 'emt']);
   });
 
   it('uses correct take-up for 2" EMT', () => {
@@ -164,9 +175,11 @@ describe('bendGeometry() — 3-bend saddle', () => {
     assert.ok(Math.abs(g.run - 20) < 0.01, `Expected 20, got ${g.run}`);
   });
 
-  it('shrink ≈ 0.213 per inch', () => {
-    const g = bendGeometry('saddle', 8);
-    assert.ok(Math.abs(g.shrink - 1.70) < 0.05, `Expected ~1.70, got ${g.shrink}`);
+  // Klein 51609 chart: a saddle over 6 in shrinks 1-1/8 in and a 10 in offset at 22.5° 1-7/8 in.
+  // https://www.itm.com/pdfs/cache/www.itm.com/51609/manual/51609-manual.pdf
+  it('shrinks 3/16 in per inch, as a 22.5° offset does', () => {
+    assert.strictEqual(bendGeometry('saddle', 6).shrink, 1.13);
+    assert.strictEqual(bendGeometry('offset', 10, { angle: 22.5 }).shrink, 1.88);
   });
 });
 
@@ -487,6 +500,37 @@ describe('sizePullBox()', () => {
   it('angle pull: wall B [2] → min width 12"', () => {
     const r = sizePullBox({ label: 'PB-3', pullType: 'angle', wallA: [2], wallB: [2] });
     assert.strictEqual(r.minWidth, 12);
+  });
+
+  // Two 2 in conduits on one wall: 6 x 2 + 2 = 14 in deep, and 12 in between the entries plus 3 in for each locknut = 18 in.
+  // https://www.ecmag.com/magazine/articles/article-detail/codes-standards-pull-and-junction-box-calculations-part-v
+  it('U pull: 14 x 18 in for two 2 in conduits, not 14 x 0', () => {
+    const r = sizePullBox({ pullType: 'u', wallA: [2, 2], fittingWidth: 3 });
+    assert.deepStrictEqual([r.minLength, r.minWidth, r.entrySpacing, r.incomplete], [14, 18, 12, undefined]);
+    assert.deepStrictEqual(r.standardBox, { length: 18, width: 18, adequate: true });
+  });
+
+  it('U pull without the locknut width counts the conduits and is incomplete', () => {
+    const r = sizePullBox({ pullType: 'u', wallA: [2, 2] });
+    assert.deepStrictEqual([r.minLength, r.minWidth], [14, 16]);
+    assert.match(r.incomplete, /locknuts/);
+    assert.strictEqual(r.standardBox.width, 18, 'a 16 in box leaves no room for the locknuts');
+    assert.strictEqual(sizePullBox({ pullType: 'u', wallA: [2], wallB: [2], fittingWidth: 3 }).minWidth, 18, 'one conduit listed on each wall');
+    assert.throws(() => sizePullBox({ pullType: 'u', wallA: [2] }), /both conduits/);
+    assert.throws(() => sizePullBox({ pullType: 'u', wallA: [2, 2], fittingWidth: 1 }), /at least the 2"/);
+  });
+
+  it('reads an angle pull saved with one wall as the U pull it was', () => {
+    assert.strictEqual(sizePullBox({ pullType: 'angle', wallA: [4, 4], wallB: [] }).pullType, 'u');
+    assert.strictEqual(sizePullBox({ pullType: 'angle', wallA: [], wallB: [4, 4] }).minWidth, 32);
+    assert.throws(() => sizePullBox({ pullType: 'angle', wallA: [2], wallB: [] }), /both walls/);
+  });
+
+  // Example 2 of EC&M: 3 and 2 in on the left, 3 in on top: 20 x 18 in, and 18 in between the two 3 in entries.
+  // https://www.ecmweb.com/national-electrical-code/code-basics/article/21234199/taking-the-mystery-out-of-sizing-pull-boxes-and-junction-boxes
+  it('angle pull states the distance between entries with the same conductors', () => {
+    const r = sizePullBox({ pullType: 'angle', wallA: [3, 2], wallB: [3] });
+    assert.deepStrictEqual([r.minLength, r.minWidth, r.entrySpacing], [20, 18, 18]);
   });
 
   it('returns standardBox with adequate flag', () => {

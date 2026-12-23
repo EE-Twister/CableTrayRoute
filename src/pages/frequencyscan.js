@@ -90,7 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
     site.refresh();
     captureImportedSource(imported);
     sourceDiv.className = imported.warnings.length ? 'result-warn' : 'result-ok';
-    sourceDiv.textContent = `Imported project source data, ${imported.inputs.capacitorBanks.length} capacitor bank(s), ${imported.inputs.filters.length} filter(s), and ${imported.inputs.cables.length} cable(s). ${imported.warnings.join(' ')}`;
+    sourceDiv.textContent = `Imported project source data, ${imported.inputs.capacitorBanks.length} capacitor bank(s) and ${imported.inputs.filters.length} filter(s). The fault level at the bus already holds the cables ahead of it, so no cable is added. ${imported.warnings.join(' ')}`;
   });
 
   // Restore saved result

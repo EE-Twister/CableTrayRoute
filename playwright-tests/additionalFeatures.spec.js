@@ -61,6 +61,7 @@ test.describe('Wind Load Analysis', () => {
     await expect(page.locator('#exposure')).toBeVisible();
     await expect(page.locator('#tray-height')).toBeVisible();
     await expect(page.locator('#tray-width')).toBeVisible();
+    await expect(page.locator('#side-height')).toBeVisible();
     await expect(page.locator('#span-length')).toBeVisible();
     await expect(page.locator('#tray-construction')).toBeVisible();
     await expect(page.locator('#cover-condition')).toBeVisible();

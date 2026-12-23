@@ -36,7 +36,7 @@ near(values.load('PMP-101').inputKw.value, 20.217, 0.001, 'pump input');
 // A feeder has no load of its own. Its current is the one that Voltage Drop takes from the same Load Flow:
 // 60.222 kW at 0.871 into MCC-101, 60222 / (1.732 x 480 x 0.871) = 83.2 A.
 const feeder = values.cable('CBL-SWBD-MCC-101');
-assert.deepEqual([feeder.currentA.value, feeder.currentA.state, feeder.currentA.source], [83.19, 'study', 'Load Flow']);
+assert.deepEqual([feeder.currentA.value, feeder.currentA.state, feeder.currentA.source], [83.2, 'study', 'Load Flow']);
 near(feeder.loadKw.value, 60.222, 0.01, 'power of the feeder');
 assert.deepEqual([feeder.powerFactor.value, feeder.powerFactor.source], [0.871, 'Load Flow']);
 {
@@ -76,8 +76,8 @@ assert.match(pump.faultKA.detail, /at MCC-101\.$/);
 at = values.location('MCC-101');
 near(at.loadKw.value, 20.217 + 39.681, 0.5, 'load through MCC-101');
 assert.equal(at.loadKw.state, 'study');
-// 1.732 x 0.48 kV x 16.89 kA = 14.04 MVA.
-near(at.faultMva.value, 14.042, 0.005, 'fault MVA');
+// 1.732 x 0.48 kV x 17.13 kA = 14.24 MVA.
+near(at.faultMva.value, 14.242, 0.005, 'fault MVA');
 assert.equal(values.location('comp-mcc-101').faultKA.value, at.faultKA.value, 'by component id as well as by tag');
 
 // Tray: five cables, weights from the Cable Schedule.

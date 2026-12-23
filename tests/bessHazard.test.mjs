@@ -3,8 +3,7 @@
  *
  * Covers: CHEMISTRY_PARAMS constants, separationDistance (boundary crossing,
  * all exposure types), checkSeparations (review/screening-alert statuses),
- * propagationAmbientFactor (Arrhenius correction), propagationTiming
- * (structure, ordering, ambient effect), deflagrationVentArea (formula,
+ * testedSpread (only entered test times), deflagrationVentArea (formula,
  * monotonicity, applicability warnings), hmaSummary (mandatory review routing),
  * and runBessHazardStudy (integration, validation errors).
  */
@@ -15,13 +14,14 @@ import {
   EXPOSURE_TYPES,
   separationDistance,
   checkSeparations,
-  propagationAmbientFactor,
-  propagationTiming,
+  testedSpread,
+  SPREAD_BASIS,
   deflagrationVentArea,
   hmaSummary,
   runBessHazardStudy,
-  withCurrentVentArea,
+  withCurrentScreening,
 } from '../analysis/bessHazard.mjs';
+import { describeBessHazard } from '../analysis/answers/bessHazardAnswer.mjs';
 import { buildBessHazardSection } from '../analysis/projectReport.mjs';
 
 function describe(name, fn) {
@@ -51,19 +51,8 @@ describe('CHEMISTRY_PARAMS constant', () => {
     assert.ok('NiCd' in CHEMISTRY_PARAMS);
   });
 
-  it('LFP has lower K_G than NCA', () => {
-    assert.ok(CHEMISTRY_PARAMS.LFP.propagBase_min > CHEMISTRY_PARAMS.NCA.propagBase_min);
-  });
-
-  it('LFP has longer propagBase_min than NCA', () => {
-    assert.ok(CHEMISTRY_PARAMS.LFP.propagBase_min > CHEMISTRY_PARAMS.NCA.propagBase_min);
-  });
-
-  it('all chemistries have required fields', () => {
-    for (const [key, c] of Object.entries(CHEMISTRY_PARAMS)) {
-      assert.ok(typeof c.name === 'string', `${key}.name must be string`);
-      assert.ok(c.propagBase_min > 0, `${key}.propagBase_min must be positive`);
-    }
+  it('names each one', () => {
+    for (const [key, c] of Object.entries(CHEMISTRY_PARAMS)) assert.ok(c.name, key);
   });
 });
 
@@ -175,70 +164,34 @@ describe('checkSeparations()', () => {
 });
 
 // ---------------------------------------------------------------------------
-describe('propagationAmbientFactor()', () => {
-  it('returns 1.0 at 25°C (reference temperature)', () => {
-    assert.ok(approx(propagationAmbientFactor(25), 1.0));
+describe('testedSpread()', () => {
+  it('has no built-in time for any chemistry', () => {
+    // It was 8 min per NMC cell. Sandia lost 7 touching NMC pouch cells in 64 to 198 s, 11 to 33 s for each of the
+    // 6 steps, and 10 LFP 26650 cells did not spread it at all: https://www.osti.gov/servlets/purl/1605985
+    Object.values(CHEMISTRY_PARAMS).forEach(params => assert.deepStrictEqual(Object.keys(params), ['name']));
+    const result = testedSpread({ ambientC: 25 });
+    assert.deepStrictEqual([result.cellToCell_min, result.cellToModule_min, result.moduleToRack_min, result.stoppedIn], [null, null, null, null]);
+    assert.ok(result.warnings.some(w => /Spread not checked: enter how the failure spread from the UL 9540A report/.test(w)));
   });
 
-  it('returns < 1.0 above 25°C (faster propagation)', () => {
-    assert.ok(propagationAmbientFactor(35) < 1.0);
-    assert.ok(propagationAmbientFactor(45) < 1.0);
+  it('gives the entered test times back unchanged, whatever the ambient', () => {
+    // Sandia, thermal ramp at full charge: 65 s for the pack, 65 / 6 = 10.8 s = 0.18 min per step.
+    const entered = { cellSpreadMin: 0.18, moduleSpreadMin: 1.08, rackSpreadMin: 12 };
+    for (const ambientC of [10, 25, 45]) {
+      const result = testedSpread({ ...entered, ambientC });
+      assert.deepStrictEqual([result.cellToCell_min, result.cellToModule_min, result.moduleToRack_min], [0.18, 1.08, 12]);
+      assert.strictEqual(result.basis, SPREAD_BASIS);
+    }
   });
 
-  it('returns > 1.0 below 25°C (slower propagation)', () => {
-    assert.ok(propagationAmbientFactor(15) > 1.0);
-  });
-
-  it('halves at 35°C (doubles at 35°C per Arrhenius 10°C rule)', () => {
-    // Factor should be ~0.5 at 25+10 = 35°C
-    assert.ok(approx(propagationAmbientFactor(35), 0.5, 0.001));
-  });
-});
-
-// ---------------------------------------------------------------------------
-describe('propagationTiming()', () => {
-  const baseRack = { chemistry: 'LFP', cellsPerModule: 16, modulesPerRack: 8, ambientC: 25 };
-
-  it('returns cellToCell_min, cellToModule_min, moduleToRack_min', () => {
-    const result = propagationTiming(baseRack);
-    assert.ok('cellToCell_min' in result);
-    assert.ok('cellToModule_min' in result);
-    assert.ok('moduleToRack_min' in result);
-    assert.ok('warnings' in result);
-    assert.strictEqual(result.requiresUl9540aData, true);
-    assert.strictEqual(result.basis, 'generic-screening-estimate');
-  });
-
-  it('cellToCell_min equals LFP propagBase_min at 25°C', () => {
-    const result = propagationTiming(baseRack);
-    assert.strictEqual(result.cellToCell_min, CHEMISTRY_PARAMS.LFP.propagBase_min);
-  });
-
-  it('timings are monotonically increasing: cell < module < rack', () => {
-    const result = propagationTiming(baseRack);
-    assert.ok(result.cellToCell_min < result.cellToModule_min);
-    assert.ok(result.cellToModule_min < result.moduleToRack_min);
-  });
-
-  it('NCA propagates faster than LFP (shorter times)', () => {
-    const lfp = propagationTiming({ ...baseRack, chemistry: 'LFP' });
-    const nca = propagationTiming({ ...baseRack, chemistry: 'NCA' });
-    assert.ok(nca.cellToCell_min < lfp.cellToCell_min);
-  });
-
-  it('higher ambient → shorter propagation times', () => {
-    const cool = propagationTiming({ ...baseRack, ambientC: 15 });
-    const warm = propagationTiming({ ...baseRack, ambientC: 40 });
-    assert.ok(warm.cellToCell_min < cool.cellToCell_min);
+  it('keeps where the failure stopped in the test', () => {
+    const result = testedSpread({ spreadStop: 'module', cellSpreadMin: 2 });
+    assert.strictEqual(result.stoppedIn, 'module');
+    assert.ok(result.warnings.some(w => /stayed in the first module\. It holds only for/.test(w)));
   });
 
   it('warns when ambient > 40°C', () => {
-    const result = propagationTiming({ ...baseRack, ambientC: 45 });
-    assert.ok(result.warnings.some(w => /40/i.test(w)));
-  });
-
-  it('throws for unknown chemistry', () => {
-    assert.throws(() => propagationTiming({ ...baseRack, chemistry: 'mystery' }), /Unknown chemistry/);
+    assert.ok(testedSpread({ ambientC: 45 }).warnings.some(w => /above 40/.test(w)));
   });
 });
 
@@ -425,7 +378,7 @@ describe('runBessHazardStudy() integration', () => {
       ventArea: { ventAreaM2: 0.585, ventAreaFt2: 6.3, kG_barMs: 50, pMax_bar: 4, pStat_bar: 0.05, basis: 'generic-screening-estimate', warnings: [] },
       summary: { ...current.summary, meetsScreeningVentArea: true },
     }));
-    const shown = withCurrentVentArea(saved);
+    const shown = withCurrentScreening(saved);
     assert.strictEqual(shown.ventArea.ventAreaM2, null);
     assert.strictEqual(shown.summary.meetsScreeningVentArea, null);
     assert.deepStrictEqual(shown.separationChecks, saved.separationChecks);
@@ -435,15 +388,59 @@ describe('runBessHazardStudy() integration', () => {
     assert.strictEqual(section.summary.screeningVentAreaM2, null);
     assert.strictEqual(section.summary.meetsScreeningVentArea, null);
 
-    assert.strictEqual(withCurrentVentArea(current), current, 'a current result is returned as is');
-    assert.strictEqual(withCurrentVentArea(null), null);
-    assert.strictEqual(withCurrentVentArea(undefined), undefined);
+    assert.strictEqual(withCurrentScreening(current), current, 'a current result is returned as is');
+    assert.strictEqual(withCurrentScreening(null), null);
+    assert.strictEqual(withCurrentScreening(undefined), undefined);
   });
 
   it('returns valid result for well-formed inputs', () => {
     const result = runBessHazardStudy(baseInputs);
     assert.strictEqual(result.valid, true);
     assert.deepStrictEqual(result.errors, []);
+  });
+
+  it('a rack is never past the 30 min screening time without a test result', () => {
+    // An NMC module of 16 cells and a rack of 8: was 8 x 16 x 0.7 = 90 min for a module and 358 min for the rack, a pass.
+    const nmc = { ...baseInputs, chemistry: 'NMC' };
+    const blank = runBessHazardStudy(nmc);
+    assert.strictEqual(blank.summary.meetsScreeningPropagationThreshold, null);
+    assert.match(describeBessHazard(blank).headline, /are left out/);
+    assert.ok(describeBessHazard(blank).coverage.missed.some(item => item.label === 'Spread of a cell failure' && /UL 9540A/.test(item.reason)));
+    const fast = runBessHazardStudy({ ...nmc, rackSpreadMin: 12 });
+    assert.strictEqual(fast.summary.meetsScreeningPropagationThreshold, false);
+    assert.match(describeBessHazard(fast).headline, /In the test a whole rack burned 12 min after one module, under the 30 min screening time/);
+    const slow = runBessHazardStudy({ ...nmc, rackSpreadMin: 45 });
+    assert.strictEqual(slow.summary.meetsScreeningPropagationThreshold, true);
+    assert.strictEqual(slow.summary.propagationOk, null);
+    const stopped = runBessHazardStudy({ ...nmc, spreadStop: 'module' });
+    assert.strictEqual(stopped.summary.meetsScreeningPropagationThreshold, null);
+    assert.ok(!describeBessHazard(stopped).coverage.missed.some(item => item.label === 'Spread of a cell failure'));
+    assert.match(describeBessHazard(stopped).meaning, /stayed in the first module/);
+  });
+
+  it('refuses test times that contradict each other, and blank counts are no obstacle', () => {
+    for (const change of [{ rackSpreadMin: 0 }, { cellSpreadMin: -1 }, { cellSpreadMin: 5, moduleSpreadMin: 2 }, { spreadStop: 'cell', cellSpreadMin: 1 }, { spreadStop: 'module', rackSpreadMin: 9 }, { cellsPerModule: 0 }]) {
+      assert.strictEqual(runBessHazardStudy({ ...baseInputs, ...change }).valid, false, JSON.stringify(change));
+    }
+    assert.strictEqual(runBessHazardStudy({ ...baseInputs, cellsPerModule: null, modulesPerRack: null }).valid, true);
+  });
+
+  it('a study saved with built-in spread times no longer shows them', () => {
+    const current = runBessHazardStudy({ ...baseInputs, predKpa: 20, kgBarMs: 100 });
+    const saved = JSON.parse(JSON.stringify({
+      ...current,
+      propagation: { cellToCell_min: 20, cellToModule_min: 224, moduleToRack_min: 896, basis: 'generic-screening-estimate', warnings: [] },
+      summary: { ...current.summary, meetsScreeningPropagationThreshold: true },
+    }));
+    assert.strictEqual(describeBessHazard(saved).measures.at(-1).value, null, 'also where the saved record is read as it is');
+    const shown = withCurrentScreening(saved);
+    assert.strictEqual(shown.propagation.moduleToRack_min, null);
+    assert.strictEqual(shown.summary.meetsScreeningPropagationThreshold, null);
+    assert.strictEqual(shown.ventArea, saved.ventArea, 'the vent area was right already');
+    assert.strictEqual(saved.propagation.moduleToRack_min, 896, 'the stored record is left alone');
+    const section = buildBessHazardSection({ bessHazard: saved });
+    assert.strictEqual(section.summary.moduleToRack_min, null);
+    assert.match(section.summary.spreadCheck, /^Incomplete/);
   });
 
   it('result contains required top-level keys', () => {

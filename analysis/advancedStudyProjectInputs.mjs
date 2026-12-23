@@ -40,15 +40,17 @@ export function buildVoltageStabilityProjectInputs(oneLine = {}, options = {}) {
   // A bus nothing feeds has no angle reference and would make the voltage-stability solve singular.
   const isFed = bus => !bus.deEnergized && !bus.feedNotModelled;
   const unfed = model.buses.filter(bus => !isFed(bus));
+  // As in Load Flow: a generator gives its kW and kvar, and only a bus drawn as PV holds its voltage.
+  const kinds = { slack: 'slack', pv: 'PV' };
   const buses = model.buses.filter(isFed).map(bus => ({
     id: bus.id,
     label: String(bus.displayLabel || bus.label || bus.id).replace(/ terminals$/, ''),
-    type: String(bus.busType || bus.type || '').toLowerCase() === 'slack' ? 'slack'
-      : (bus.generation?.p > 0 ? 'PV' : 'PQ'),
+    type: kinds[String(bus.busType || bus.type || '').toLowerCase()] || 'PQ',
     baseKV: finite(bus.baseKV, 13.8) || 13.8,
     Pd: finite(bus.load?.kw, bus.load?.p, bus.Pd, 0) || 0,
     Qd: finite(bus.load?.kvar, bus.load?.q, bus.Qd, 0) || 0,
     Pg: finite(bus.generation?.kw, bus.generation?.p, bus.Pg, 0) || 0,
+    Qg: finite(bus.generation?.kvar, bus.generation?.q, bus.Qg, 0) || 0,
     Vm: 1,
     Va: 0,
     connections: [],
@@ -57,6 +59,9 @@ export function buildVoltageStabilityProjectInputs(oneLine = {}, options = {}) {
   const warnings = unfed.length
     ? [`Left out, with no modeled path from a source: ${unfed.map(bus => bus.label || bus.id).join(', ')}.`]
     : [];
+  model.buses.filter(bus => isFed(bus) && busMap.get(bus.id)?.type === 'PV' && Number(bus.Vm) > 0 && Number(bus.Vm) !== 1).forEach(bus => {
+    warnings.push(`${busMap.get(bus.id).label} is held at 1.0 pu here, not at the ${Number(bus.Vm)} pu of the One-Line.`);
+  });
 
   model.branches.forEach(branch => {
     const source = busMap.get(branch.from);
@@ -68,6 +73,13 @@ export function buildVoltageStabilityProjectInputs(oneLine = {}, options = {}) {
     }
     source.connections.push({ target: branch.to, r, x });
   });
+
+  // The study's bus table has no column for a shunt or a tap.
+  const nameOf = item => item.label || item.name || item.id;
+  const shuntBuses = model.buses.filter(bus => isFed(bus) && bus.shunt?.b).map(bus => String(nameOf(bus)).replace(/ terminals$/, ''));
+  const tapped = [...new Set(model.branches.filter(branch => (branch.tap?.ratio ?? branch.tap ?? 1) !== 1).map(nameOf))];
+  if (shuntBuses.length) warnings.push(`This study has no capacitors or reactors, so those at ${shuntBuses.join(', ')} are left out. Load Flow counts them.`);
+  if (tapped.length) warnings.push(`This study has no transformer taps, so ${tapped.join(', ')} ${tapped.length === 1 ? 'is' : 'are'} taken at the ratio of the bus voltages. Load Flow counts the tap or rated ratio.`);
 
   const firstPq = buses.find(bus => bus.type === 'PQ');
   const inputs = {

@@ -37,6 +37,35 @@ if (!(process.send && process.argv[2])) {
     assert.deepEqual(loading.missing, ['short-circuit rating', 'fed from']);
   });
 
+  it('gives a 2-pole load its line-to-line current', () => {
+    // Autodesk Revit help, "Panel schedule: apparent load and current", 208Y/120 V: 3456 / 3060 / 2160 VA by phase give
+    // 29.95 / 26.65 / 18.0 A, because the 1800 VA load at 208 V draws 1800 / 208 = 8.65 A on both of its phases.
+    //   https://help.autodesk.com/cloudhelp/2020/ENU/Revit-Model/files/GUID-2266E299-35D3-4A1A-8E76-EC17616F2C75.htm
+    // Phase A: 2160 / 120 + 8.65 + 396 / 120 = 29.95 A.
+    const revit = [
+      { tag: '3P', kva: 6.48, demandKva: 6.48, panelId: 'LP-1', breaker: 1, breakerPoles: 3 },
+      { tag: '2P', kva: 1.8, demandKva: 1.8, panelId: 'LP-1', breaker: 2, breakerPoles: 2 },
+      { tag: '1P', kva: 0.396, demandKva: 0.396, panelId: 'LP-1', breaker: 7, breakerPoles: 1 },
+    ];
+    const amps = loading => loading.phases.map(entry => Math.round(entry.amps * 100) / 100);
+    assert.deepEqual(amps(panelLoading(placed(revit), 'LP-1', revit)), [29.95, 26.65, 18]);
+
+    // 5.5 kVA continuous at 208 V: 26.44 A x 1.25 = 33.1 A, too much for 30 A. Halves over 120 V gave 28.6 A.
+    const heater = [{ tag: 'H1', kva: 5.5, demandKva: 5.5, panelId: 'LP-1', breaker: 1, breakerPoles: 2, duty: 'Continuous' }];
+    const on = (voltage, over = {}) => ({ ...placed(heater, { voltage, ...over }), breakerDetails: { 1: { rating: '30' } } });
+    const wye = panelLoading(on('208/120'), 'LP-1', heater);
+    assert.deepEqual(wye.small.map(check => Math.round(check.needed * 10) / 10), [33.1]);
+    assert.match(describePanel(wye, 'LP-1').notes.join(' '), /A 2-pole load draws its whole VA divided by the line-to-line volts/);
+    // 120/240 V: 5500 / 240 = 22.9 A, as before.
+    const split = panelLoading(on('120/240', { phases: '1' }), 'LP-1', heater);
+    assert.deepEqual([amps(split), split.lineToLine, split.small.length], [[22.92, 22.92], false, 0]);
+    // The VA typed on the breaker counts the same way: 900 + 900 VA is 8.65 A.
+    const typed = { ...placed(heater), breakerDetails: { 1: { rating: '30', loadVaPerPhase: { A: 900, B: 900 } } } };
+    assert.deepEqual(amps(panelLoading(typed, 'LP-1', [])), [8.65, 8.65, 0]);
+    // 125 V DC, 2-pole: 5500 / 125 = 44 A out on one pole and back on the other.
+    assert.deepEqual(amps(panelLoading(on('125', { powerType: 'dc' }), 'LP-1', heater)), [44, 44]);
+  });
+
   it('does not call a panel fine when its main is unknown or a load is on no circuit', () => {
     const loads = [{ tag: 'L1', kva: 1.2, demandKva: 1.2, phases: 1, panelId: 'LP-1', breaker: 1 }, { tag: 'L2', kw: 1, phases: 1, source: 'LP-1' }];
     const own = placed(loads);

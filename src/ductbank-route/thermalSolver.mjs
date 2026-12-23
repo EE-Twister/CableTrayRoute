@@ -166,8 +166,8 @@ export function solveDuctbankTemperatures({conduits,cables,params,width,height,h
   const ny=Math.ceil(solverHeight/step);
   /* Thermal resistivity model based on Neher-McGrath and IEEE Std 835
      see docs/AMPACITY_METHOD.md#soil-resistivity-ranges */
-  let soil=(params.soilResistivity)||90;
-  soil*=1-Math.min(params.moistureContent||0,100)/200;
+  // The resistivity is used as entered: a measured value already holds the soil's moisture.
+  const soil=(params.soilResistivity)||90;
   const k=100/soil;
   const hConv=10; // W/(m^2*K)
   const Bi=hConv*dx/k;

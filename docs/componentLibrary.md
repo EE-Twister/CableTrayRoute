@@ -126,7 +126,7 @@ The one-line property editor augments placed components with a **Studies** tab s
 | Load Flow / Short Circuit | Rated voltage, source strength, impedance, transformer kVA/%Z/X/R, transformer LTC enabled/range/step/setpoint, cable length and R/X per length |
 | Arc Flash | Clearing time, enclosure/open-air basis, electrode gap, working distance, enclosure height/width/depth, electrode configuration |
 | TCC | Protective curve assignment, transformer inrush multiple/duration, motor locked-rotor/start/stall data, cable conductor size/material/temperature rating |
-| Motor Start | HP, FLA, PF, efficiency, locked-rotor multiple, Thevenin R/X, inertia, load torque curve, starter limits and ramp settings |
+| Motor Start | HP, FLA, PF, efficiency, locked-rotor multiple, starter limits and ramp settings. Thevenin R/X, inertia and the load torque curve are blank until entered |
 | Harmonics | Harmonic source flag, harmonic profile library selection, current/estimated-voltage order chart modal, editable spectrum, saved custom profiles, per-phase spectra, and short-circuit strength at the study bus |
 | Reliability | MTBF and MTTR |
 

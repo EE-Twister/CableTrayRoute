@@ -98,7 +98,7 @@
       <details id="page-help" class="page-help" open>
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Room size, mounting height, reflectances, number of luminaires, lumens and the light loss factor. Add the IES file of the luminaire if you have it.</dd></div>
+          <div><dt>What to enter</dt><dd>Room size, mounting height, reflectances, number of luminaires, lumens and the light loss factor. Add the IES file of the luminaire if you have it, and which way its 0° plane points.</dd></div>
           <div><dt>What you get</dt><dd>Average light on the floor, a map of the light, and the darkest point. Without an IES file the darkest point is an estimate.</dd></div>
           <div><dt>What it means</dt><dd>NFPA 101 asks for an average of 1 fc and at least 0.1 fc at any point when the lights start on emergency power. An estimate is never a pass.</dd></div>
         </dl>
@@ -113,7 +113,7 @@
           <thead><tr><th>Symbol</th><th>Parameter</th><th>Typical value</th></tr></thead>
           <tbody>
             <tr><td>N</td><td>Number of luminaires</td><td>—</td></tr>
-            <tr><td>F</td><td>Initial rated lumens per luminaire</td><td>From IES file or manufacturer</td></tr>
+            <tr><td>F</td><td>Initial rated lumens per luminaire</td><td>From IES file or manufacturer. The light that leaves the luminaire, not the rating of its lamps</td></tr>
             <tr><td>CU</td><td>Coefficient of Utilization</td><td>From CU table (RCR + reflectances)</td></tr>
             <tr><td>LLF</td><td>Light Loss Factor (maintained)</td><td>0.80 typical for LED</td></tr>
             <tr><td>A</td><td>Room area (ft²)</td><td>L × W</td></tr>
@@ -121,8 +121,8 @@
         </table>
         <p><strong>Room Cavity Ratio (RCR):</strong> RCR = 5 × H<sub>c</sub> × (L + W) / (L × W), where H<sub>c</sub> = fixture mounting height − workplane height.</p>
         <p><strong>CU table:</strong> Based on a representative generic direct-component LED troffer/panel. For final designs, use the CU table from the manufacturer's IES photometric file.</p>
-        <p><strong>Point-by-point grid:</strong> With an IES file the page works out the light at points up to 2 ft apart with the cosine-cube method, E = I(θ) × cos(θ) / D². Without one it does the same for an evenly diffuse luminaire, I(θ) = lumens / π × cos(θ), and calls the result an estimate. The estimate never makes a pass.</p>
-        <p><strong>Egress compliance (NFPA 101-2021 §7.9.2.1):</strong> Average illuminance ≥ 1.0 fc and minimum illuminance ≥ 0.1 fc along the path of egress. The minimum needs an IES file and fixture positions; without them the result is Incomplete.</p>
+        <p><strong>Point-by-point grid:</strong> With an IES file the page works out the light at points up to 2 ft apart with the cosine-cube method, E = I(θ, φ) × cos(θ) / D². I is taken between the measured directions of the file, down (θ) and around (φ), times its ballast factor. Without one it does the same for an evenly diffuse luminaire, I(θ) = lumens / π × cos(θ), and calls the result an estimate. The estimate never makes a pass.</p>
+        <p><strong>Egress compliance (NFPA 101-2021 §7.9.2.1):</strong> Average illuminance ≥ 1.0 fc and minimum illuminance ≥ 0.1 fc along the path of egress. The minimum needs an IES file and fixture positions; without them the result is Incomplete. A luminaire that isn’t the same all round also needs the direction of its 0° plane.</p>
         <p class="hint"><strong>Note:</strong> The CU table values are indicative. Results should be verified against the selected luminaire's manufacturer-supplied photometric data for final design documentation.</p>
       </details>
 
@@ -206,6 +206,12 @@
           </label>
           <div id="ies-status" class="field-hint" aria-live="polite">No file loaded</div>
         </div>
+        <div class="field-row-inline">
+          <label for="plane-zero">Direction of the 0° plane (degrees)
+            <input type="number" id="plane-zero" step="any" min="-360" max="360" placeholder="0, along the length" aria-describedby="plane-zero-hint">
+          </label>
+        </div>
+        <p id="plane-zero-hint" class="hint">Many luminaires throw their light to some sides more than to others. The maker’s sheet shows the 0° plane of the file. On a fixture with long lamps it usually runs along them. Enter 0 when it points along the room length, to the right in the drawing, and 90 when it points across, up in the drawing. All luminaires are turned the same way. A blank field counts as 0, and a luminaire that isn’t the same all round then stays incomplete.</p>
 
         <details id="fixture-positions-section">
           <summary>Where the luminaires hang (evenly spaced unless you enter positions)</summary>
@@ -241,7 +247,7 @@
       <p>Enter the room dimensions, reflectances, and luminaire parameters, then click <strong>Calculate</strong> to get the average illuminance and NFPA 101 §7.9.2 egress compliance result.</p>
       <p><strong>Room Cavity Ratio (RCR):</strong> The tool calculates RCR automatically from the room dimensions and fixture mounting height. A higher RCR means more light is absorbed by wall surfaces before reaching the workplane, resulting in a lower CU.</p>
       <p><strong>Light Loss Factor (LLF):</strong> Accounts for luminaire lumen depreciation, dirt accumulation, and other maintenance-related losses. A value of 0.80 is typical for LED luminaires on a regular cleaning and relamping schedule.</p>
-      <p><strong>IES file (optional):</strong> Upload the ANSI/IES LM-63 file of your luminaire to work out the darkest point. The luminaires are evenly spaced unless you enter their positions, X and Y from the corner.</p>
+      <p><strong>IES file (optional):</strong> Upload the ANSI/IES LM-63 file of your luminaire to work out the darkest point. The luminaires are evenly spaced unless you enter their positions, X and Y from the corner. If the luminaire doesn’t shine the same all round, enter which way its 0° plane points. Files of photometric type A and B can’t be read.</p>
       <p><strong>NFPA 101 §7.9.2.1:</strong> Emergency means of egress lighting must provide not less than an average of 1.0 fc (10.8 lux) and not less than 0.1 fc (1.1 lux) at any point along the path of egress.</p>
       <p>Use <strong>Export CSV</strong> to download the full calculation summary for report inclusion.</p>
     </div>

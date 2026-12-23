@@ -45,6 +45,16 @@ trade size ([bending guide](https://elliottelectric.com/StaticPages/ElectricalRe
 | 1½" | 13" |
 | 2" | 16" |
 
+Those are for EMT. Rigid conduit and IMC need a larger shoe, so choose **Rigid or IMC** for the run ([Gardner Bender](https://images.toolsid.com/gardner-bender/items/pdf/b-0040-guide.pdf), [Klein](https://www.itm.com/pdfs/cache/www.itm.com/51609/manual/51609-manual.pdf) for the first two):
+
+| Trade Size | Take-Up, rigid or IMC |
+|---|---|
+| ½" | 6" |
+| ¾" | 8" |
+| 1" | 12" |
+
+There is no value for larger rigid conduit. Its stub-up then reads Incomplete, and the degrees still count. A conduit taken from the project brings its own type.
+
 #### Two-Bend Offset
 
 Two bends at the same angle, separated by the **mark spacing**:
@@ -52,7 +62,7 @@ Two bends at the same angle, separated by the **mark spacing**:
 | Angle | Multiplier (mark spacing = height × M) | Shrink per inch |
 |---|---|---|
 | 10° | 5.76 | 0.094" |
-| 22.5° | 2.60 | 0.213" |
+| 22.5° | 2.60 | 0.1875" (3/16") |
 | 30° | 2.00 | 0.250" |
 | 45° | 1.414 | 0.375" |
 
@@ -63,7 +73,7 @@ A single bend at the specified angle. No shrink; mark spacing = height × multip
 #### 3-Bend Saddle
 
 Centre 45° bend with two outer 22.5° bends. Outer-to-centre spacing = **2.5 × height**.
-Total span = **5 × height**. Shrink ≈ 0.213" per inch of height.
+Total span = **5 × height**. Shrink = 3/16" per inch of height, as in the [Klein](https://www.itm.com/pdfs/cache/www.itm.com/51609/manual/51609-manual.pdf) and [Bamford](https://www.mikeholt.com/documents/freestuff/Hand_bending_conduit_and_tubing_by_Bill_Bamford.pdf) charts.
 
 ### NEC 358.26 — Cumulative Bend Limit
 
@@ -89,7 +99,14 @@ minimum dimension = **6 × largest trade size + sum of other trade sizes on the 
 
 Example: Wall A has 2", 1½", 1½" conduits → 6 × 2 + 1.5 + 1.5 = 15".
 
-Enter wall sizes as decimals, fractions or mixed numbers separated by commas (for example `2, 1-1/2, 3/4`). An unrecognised size or an empty entry is reported as an error rather than ignored, because a dropped conduit would undersize the box. The standard-box selection accepts a box turned on its side, so a required 24" × 30" is met by a 30" × 24" box. NEC 314.28(A)(2) also requires the distance between the entries of conduits carrying the same conductor to be at least 6 × the largest trade size; check that separately when laying out the wall.
+Enter wall sizes as decimals, fractions or mixed numbers separated by commas (for example `2, 1-1/2, 3/4`). An unrecognised size or an empty entry is reported as an error rather than ignored, because a dropped conduit would undersize the box. The standard-box selection accepts a box turned on its side, so a required 24" × 30" is met by a 30" × 24" box.
+
+NEC 314.28(A)(2) also asks for a distance of at least **6 × the larger trade size** between two entries that hold the same conductors, measured between the nearest edges of the openings. The page shows it for every angle and U pull.
+
+In a U pull the conduits enter and leave through one wall, so this distance sets the box along that wall:
+size along the wall = **6 × largest trade size + the width of a locknut or bushing for each conduit**, with all conduits in one row.
+
+Example: two 2" conduits on one wall, with 3" for each locknut. Depth: 6 × 2 + 2 = 14". Along the wall: 12 + 3 + 3 = 18" ([Electrical Contractor, part V](https://www.ecmag.com/magazine/articles/article-detail/codes-standards-pull-and-junction-box-calculations-part-v)). Without the width of the locknuts the page counts only the conduits, shows "more than 16"" and marks the box Incomplete. An older angle pull with every conduit on one wall opens as a U pull.
 
 ## Input Fields
 
@@ -99,6 +116,7 @@ Enter wall sizes as decimals, fractions or mixed numbers separated by commas (fo
 |---|---|
 | Run label | Identifier for the conduit run |
 | Trade size | Conduit trade size in inches (½" to 4") |
+| Conduit | EMT, or rigid or IMC. It sets the take-up of 90° stub-ups. EMT when nothing is chosen |
 | Bend type | 90°, Offset, Kick, or 3-Bend Saddle |
 | Height | Stub height, offset height, kick height or height of the obstacle, by bend type |
 | Angle | Bend angle in degrees - used for Offset and Kick types only |
@@ -118,7 +136,8 @@ Enter wall sizes as decimals, fractions or mixed numbers separated by commas (fo
 | Box X, Y, Z | Optional physical pull-box coordinates in feet for the 3D layout view |
 | Wall A / Wall B label | Optional physical wall orientation labels used in the 3D callouts |
 | Largest trade size | For straight pulls: the largest conduit entering |
-| Wall A / Wall B | For angle/U pulls: comma-separated list of all conduit trade sizes on each wall |
+| Wall A / Wall B | For angle pulls: comma-separated list of all conduit trade sizes on each wall. A U pull has one wall |
+| Width of each locknut or bushing | For U pulls, optional: the room each conduit takes on the wall |
 
 ## Output
 

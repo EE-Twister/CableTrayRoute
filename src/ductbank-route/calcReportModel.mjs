@@ -39,8 +39,8 @@ const METHOD_NOTE = 'The page-level ampacity value uses a simplified Neher-McGra
 
 const VARIABLE_LEGEND = [
   'load - estimated cable load (A)',
-  'Screening - simplified steady-state screening ampacity (A)',
-  'Finite - ampacity from finite-element solver (A)',
+  'Screening - simplified steady-state screening ampacity with the heat of the other cables, all loads changed together (A)',
+  'Finite - ampacity from the finite-difference solver, all loads changed together (A)',
   'Rdc - dc conductor resistance at T_c (Ω/m)',
   'Yc - ac resistance factor (dimensionless)',
   'ΔTd - dielectric-loss temperature rise (°C)',
@@ -64,11 +64,11 @@ export function reportNumber(value, digits) {
  * The screening result of every cable, in the order of `cables`.
  * @param {CalcReportInput} input
  */
-function screeningDetails({ params, cables, ampacityDetails }) {
+function screeningDetails({ params, conduits, cables, ampacityDetails }) {
   const celsius = {
     ...params,
     earthTemp: fahrenheitToCelsius(params.earthTemp),
-    airTemp: fahrenheitToCelsius(params.airTemp)
+    airTemp: fahrenheitToCelsius(params.airTemp), bank: { conduits, cables }
   };
   /** @type {Record<string, number>} */
   const countByConduit = {};

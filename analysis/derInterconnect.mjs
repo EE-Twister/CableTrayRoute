@@ -26,11 +26,14 @@
 /**
  * ANSI C84.1-2020 voltage range limits (per-unit of nominal).
  * Range A applies to sustained normal operating conditions.
- * Range B applies to infrequent/short-duration conditions.
+ * Range B applies to infrequent/short-duration conditions: 110 to 127 V on a 120 V base.
+ *   USDA RUS Bulletin 1724D-113, https://rd.usda.gov/sites/default/files/UEP_Bulletin_1724D-113.pdf
+ *   Pacific Power 1C.2.1, https://www.pacificpower.net/content/dam/pcorp/documents/en/pp-rmp/power-quality-standards/1C_2_1_PF.pdf (105.8%)
+ * (An earlier limit of 1.083 mirrored the lower one and called 1.06 to 1.083 pu acceptable.)
  */
 export const ANSI_C84_1 = {
   rangeA: { min: 0.95, max: 1.05 },
-  rangeB: { min: 0.917, max: 1.083 },
+  rangeB: { min: 0.917, max: 1.058 },
 };
 
 /**
@@ -87,8 +90,14 @@ export const FREQUENCY_RIDE_THROUGH = { I: FREQUENCY_WINDOW, II: FREQUENCY_WINDO
 
 /**
  * IEEE 1547-2018 Tables 26 and 27 — maximum harmonic current distortion, % of the DER rated current
- * capability, by harmonic band (odd harmonics). Even harmonics are limited to 25% of the odd
- * limit of the band. Total rated-current distortion (TDD) limit: 5%.
+ * capability, by harmonic band (odd harmonics). The 2nd, 4th and 6th have limits of their own; from the
+ * 8th up an even harmonic has the limit of its band. Total rated-current distortion (TRD) limit: 5%.
+ *   AEP interconnection requirements, Tables 19 and 20, https://docs.aep.com/docs/requiredpostings/DER_TIIR_V2_0-2025_12.pdf
+ *     (even: 1.0, 2.0, 3.0%, then "associated range" of the odd table)
+ *   EPRI 3002010422, https://restservice.epri.com/publicdownload/000000003002010422/0/Product
+ *     ("the even and odd harmonic limits are the same" above the 8th)
+ * (The older rule of 25% of the odd limit, as in IEEE 519, rejected inverters that comply. One paper,
+ * https://www.mdpi.com/2076-3417/15/3/1110, prints 1.5% for the 8th to the 16th; the sources above do not.)
  *
  * (An earlier table listed per-harmonic values such as 3% at h = 3, 0.5% at h = 9 and 0.3% at
  * h = 15 that do not appear in Table 26, so compliant units were reported as violations.)
@@ -101,17 +110,19 @@ export const HARMONIC_BANDS_PCT = [
   { from: 35, to: 50, limit: 0.3 },   // 35 <= h <= 50
 ];
 
+/** Limits of the low even harmonics, IEEE 1547-2018 Table 27 (%). @type {Record<number, number>} */
+export const EVEN_HARMONIC_LIMITS_PCT = { 2: 1.0, 4: 2.0, 6: 3.0 };
+
 export const HARMONIC_CURRENT_LIMITS_PCT = { thd: 5.0 };
 
 /** Individual harmonic limit (%) for harmonic order h, or null outside 2..50. */
 export function harmonicLimitPct(order) {
   const h = Number(order);
   if (!Number.isInteger(h) || h < 2 || h > 50) return null;
-  const isEven = h % 2 === 0;
+  if (EVEN_HARMONIC_LIMITS_PCT[h]) return EVEN_HARMONIC_LIMITS_PCT[h];
   // Each harmonic, odd or even, falls in the band containing its own order.
   const band = HARMONIC_BANDS_PCT.find(b => h >= b.from - 1 && h <= b.to) || HARMONIC_BANDS_PCT[0];
-  const base = band.limit;
-  return isEven ? 0.25 * base : base;
+  return band.limit;
 }
 
 /**
@@ -435,7 +446,7 @@ export function checkHarmonicsCompliance({
     const actual = Number(h.pct);
     if (!Number.isFinite(order) || !Number.isFinite(actual)) continue;
 
-    // Band limit; even harmonics are 25% of the odd limit. Orders outside 2-50 are not limited.
+    // Orders outside 2 to 50 are not limited.
     const limit = harmonicLimitPct(order);
     if (limit === null) continue;
 

@@ -1,8 +1,9 @@
 /** The rows of the Motor Starting page: what each motor's fields hold, where each value is from, and how they are read back. */
 import { escapeHtml } from '../htmlSafety.mjs';
-import { enteredPowerFactor } from '../../analysis/loadPower.mjs';
-import { getStarterProfile, normalizeMotorStartInput } from '../../analysis/motorStartCalc.mjs';
+import { ASSUMED_STARTING_POWER_FACTOR, enteredPowerFactor } from '../../analysis/loadPower.mjs';
+import { LIBRARY_MOTOR_DATA, getStarterProfile, loadTorqueState, normalizeMotorStartInput, supplyUnconfirmed, unconfirmedMotorData, unconfirmedWords } from '../../analysis/motorStartCalc.mjs';
 import { defaultValue, missingValue, projectValue, studyValue, typedValue } from '../../analysis/valueRecord.mjs';
+import { showFieldMessage } from '../components/fieldMessage.js';
 import { showValueSource } from '../components/valueSourceTag.js';
 
 export const STARTERS = [
@@ -25,7 +26,8 @@ const STARTER_FIELDS = {
 /** The columns: field, heading, unit note, smallest value, step. */
 const NUMBERS = [
   ['hp', 'Horsepower', 0.1, 0.1], ['volts', 'Voltage', 1, 1], ['pf', 'Power factor', 0.01, 0.01], ['eff', 'Efficiency', 0.01, 0.01],
-  ['inrush', 'Locked rotor current multiple', 0.1, 0.1], ['r', 'Source resistance', 0, 0.001], ['x', 'Source reactance', 0, 0.001], ['inertia', 'Inertia of motor and load', 0, 0.01],
+  ['inrush', 'Locked rotor current multiple', 0.1, 0.1], ['startpf', 'Starting power factor', 0.01, 0.01],
+  ['r', 'Source resistance', 0, 0.001], ['x', 'Source reactance', 0, 0.001], ['inertia', 'Inertia of motor and load', 0, 0.01],
 ];
 /** Power and voltage come first, then the starter: it is what one changes after a deep dip. */
 const RATING_COLUMNS = 2;
@@ -51,13 +53,15 @@ function motorValues(component) {
       pf: enteredPowerFactor(component) ? own(input.powerFactor) : defaultValue(0.9, ''),
       eff: hasEfficiency ? own(input.efficiency) : defaultValue(0.9, ''),
       inrush: input.inrushMultiple > 0 ? own(input.inrushMultiple) : defaultValue(6, ''),
+      startpf: input.startingPowerFactor ? own(input.startingPowerFactor) : defaultValue(ASSUMED_STARTING_POWER_FACTOR, ''),
       r: ohms(input.theveninR), x: ohms(input.theveninX),
       inertia: input.inertia > 0 ? own(input.inertia) : missingValue(''),
+      load: loadTorqueState(input.loadTorqueCurve) === 'missing' ? missingValue('') : own([input.loadTorqueCurve].flat().join(' ')),
     },
   };
 }
 
-const numberCell = (id, field, name, min, step, value, tag) => `<td><input class="motor-${field}" type="number" min="${min}" step="any" data-step="${step}"${['pf', 'eff'].includes(field) ? ' max="1"' : ''} value="${escapeHtml(value)}" aria-label="${escapeHtml(name)} for ${escapeHtml(tag)}"></td>`;
+const numberCell = (id, field, name, min, step, value, tag) => `<td><input class="motor-${field}" type="number" min="${min}" step="any" data-step="${step}"${['pf', 'eff', 'startpf'].includes(field) ? ' max="1"' : ''} value="${escapeHtml(value)}" aria-label="${escapeHtml(name)} for ${escapeHtml(tag)}"></td>`;
 
 /** @param {any[]} components */
 export function motorRowsHtml(components) {
@@ -76,13 +80,20 @@ export function motorRowsHtml(components) {
       <td><select class="motor-starter" aria-label="Starting method for ${escapeHtml(tag)}">${starters}</select></td>
       ${['setting', 'limit', 'time'].map(field => `<td><span class="motor-starter-label" data-for="${field}"></span><input class="motor-${field}" type="number" min="0.01" step="any"></td>`).join('')}
       ${cells(NUMBERS.slice(RATING_COLUMNS))}
+      <td><input class="motor-load" type="text" list="motor-load-shapes" value="${escapeHtml(records.load.value ?? '')}" aria-label="Load torque for ${escapeHtml(tag)}"></td>
     </tr>`;
   }).join('');
 }
 
+/** Shapes to pick for the load torque, in percent of synchronous speed and of the motor's rated torque. A fan's goes with the square of its speed. */
+export const LOAD_SHAPES_HTML = `<datalist id="motor-load-shapes">
+  <option value="0:0 25:6 50:25 75:56 100:100">Fan or centrifugal pump at the motor’s full torque</option>
+  <option value="0:100 100:100">Constant torque, such as a conveyor</option>
+  <option value="0:0 100:100">Torque that rises evenly with speed</option></datalist>`;
+
 export const MOTOR_TABLE_HEAD = `<thead>
-  <tr><td colspan="2"></td><th colspan="2" scope="colgroup">Rating</th><th colspan="4" scope="colgroup">Starter</th><th colspan="3" scope="colgroup">Motor data</th><th colspan="2" scope="colgroup">Supply at the motor, per phase</th><td></td></tr>
-  <tr><th>Use</th><th>Name</th><th>Power (hp)</th><th>Voltage (V)</th><th>Method</th><th>Setting</th><th>Limit</th><th>Time</th><th>Power factor</th><th>Efficiency</th><th>Locked-rotor current (× FLA)</th><th>R (Ω)</th><th>X (Ω)</th><th data-base-unit="kg-m2">Inertia, motor and load (kg·m²)</th></tr></thead>`;
+  <tr><td colspan="2"></td><th colspan="2" scope="colgroup">Rating</th><th colspan="4" scope="colgroup">Starter</th><th colspan="4" scope="colgroup">Motor data</th><th colspan="2" scope="colgroup">Supply at the motor, per phase</th><th colspan="2" scope="colgroup">Driven machine</th></tr>
+  <tr><th>Use</th><th>Name</th><th>Power (hp)</th><th>Voltage (V)</th><th>Method</th><th>Setting</th><th>Limit</th><th>Time</th><th>Power factor</th><th>Efficiency</th><th>Locked-rotor current (× FLA)</th><th>Starting power factor</th><th>R (Ω)</th><th>X (Ω)</th><th data-base-unit="kg-m2">Inertia, motor and load (kg·m²)</th><th>Load torque (speed %:torque %)</th></tr></thead>`;
 
 /** Names the starter fields for the chosen method, and fills in that method's own settings when `fill` is set. */
 export function showStarterFields(row, component, { fill = false } = {}) {
@@ -136,17 +147,40 @@ export function readMotorRow(row, source) {
   const speeds = ['speed', 'synchronous_speed_rpm', 'locked_rotor_torque_pct', 'breakdown_torque_pct'];
   const pick = (record, names) => Object.fromEntries(names.filter(key => record?.[key] !== undefined).map(key => [key, record[key]]));
   const motor = { ...pick(source, ['id', 'tag', 'name', 'label', ...speeds]), props: pick(source?.props, speeds) };
-  return normalizeMotorStartInput(motor, {
+  const input = normalizeMotorStartInput(motor, {
     ...(name ? { tag: name } : {}),
     hp: number('hp'),
-    voltage: number('volts'), pf: number('pf'), efficiency: number('eff'), inrushMultiple: number('inrush'),
-    thevenin_r: ohms('r'), thevenin_x: ohms('x'), inertia: number('inertia'), starter_type: type,
+    voltage: number('volts'), pf: number('pf'), efficiency: number('eff'), inrushMultiple: number('inrush'), starting_pf: number('startpf'),
+    thevenin_r: ohms('r'), thevenin_x: ohms('x'), inertia: number('inertia'), load_torque_curve: row.querySelector('.motor-load').value.trim(), starter_type: type,
     vfd_current_limit_pu: type === 'vfd' ? setting : undefined,
     current_limit_pu: type === 'soft_starter' ? row.querySelector('.motor-limit').value : undefined,
     initial_voltage_pu: type === 'soft_starter' ? setting : undefined,
     autotransformer_tap: type === 'autotransformer' ? setting : undefined,
     ramp_time_s: ['vfd', 'soft_starter'].includes(type) ? time : undefined,
     wye_delta_switch_time_s: type === 'wye_delta' ? time : undefined,
+  });
+  // A number typed here is confirmed, also when it is the library's own. One that Short Circuit worked out never was the library's.
+  const worked = (source?.projectSources || []).some(({ path }) => path?.startsWith('studyResults.'));
+  const untouched = part => !(worked && supplyUnconfirmed([part])) && LIBRARY_MOTOR_DATA[part].fields.every(field => row.querySelector(`.motor-${field}`)?.dataset.projectInputState === 'linked');
+  const unconfirmed = unconfirmedMotorData(input).filter(untouched);
+  return unconfirmed.length ? { ...input, unconfirmed } : input;
+}
+
+/** Marks each field that still holds the library's value, with a button that confirms that one. */
+export function showUnconfirmed(row, input) {
+  (input.unconfirmed || []).forEach(part => {
+    const control = row.querySelector(`.motor-${LIBRARY_MOTOR_DATA[part].fields[0]}`);
+    const message = showFieldMessage(control, `The ${unconfirmedWords([part])} came with the library symbol. Type the real value, or the same one again to confirm it. `);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn motor-confirm-btn';
+    button.textContent = `Confirm this ${LIBRARY_MOTOR_DATA[part].name}`;
+    // The same as typing it again: the field counts as entered here, and its message goes.
+    button.addEventListener('click', () => {
+      control.dispatchEvent(new Event('input', { bubbles: true }));
+      control.focus();
+    });
+    message.append(button);
   });
 }
 
@@ -158,6 +192,7 @@ export function missingInRow(row, input) {
     ['inrush', input.inrushMultiple > 0, 'Enter the locked-rotor current.'], ['r', Number.isFinite(input.theveninR) && (Math.hypot(input.theveninR, input.theveninX) > 0 || !Number.isFinite(input.theveninX)), 'Enter R and X, or use a fault current below.'],
     ['x', Number.isFinite(input.theveninX) || !Number.isFinite(input.theveninR), 'Enter X as well, or use a fault current below.'],
     ['inertia', input.type === 'vfd' || input.inertia > 0, 'Enter the inertia.'],
+    ['load', input.type === 'vfd' || loadTorqueState(input.loadTorqueCurve) !== 'invalid', 'Enter pairs of speed and torque in percent, such as 0:0 50:25 100:100.'],
   ];
   return say.filter(([, fine]) => !fine).map(([field, , words]) => [row.querySelector(`.motor-${field}`), words]);
 }

@@ -54,10 +54,25 @@ Embodied CO₂e [kg] = Σ (quantity × co2eKgPerUnit)
 
 | Category | Source |
 |----------|--------|
-| Cable (Cu, Al, XLPE/PVC) | Nexans, Prysmian, Southwire EPD averages |
+| Cable (Cu, Al) | Mass of the conductor times a published factor for the metal, see below |
 | Cable tray (steel, Al, FRP) | Niedax, OBO, B-Line, Enduro EPD ranges |
 | Conduit (EMT, IMC, RGS, PVC) | Atkore, ABB Thomas & Betts EPDs |
 | Equipment | ETH ecoinvent v3.9, Siemens Eco Declarations, ABB EPD ranges |
+
+### Cables
+
+A metre of conductor counts its area × density × factor:
+
+| Metal | Density | kg CO₂e per kg | Source |
+|-------|---------|----------------|--------|
+| Copper | 8,890 kg/m³ | 3.965 | [International Copper Association](https://internationalcopper.org/wp-content/uploads/2023/05/ICA-LCI-GlobalSummary-202305-F.pdf), cathode, world average, 2019 data |
+| Aluminum | 2,703 kg/m³ | 8.51 | [Aluminum Association EPD 102.1](https://www.aluminum.org/sites/default/files/2022-10/102.1_EPD_AA_Primary_Ingot.pdf), primary ingot, North America, 2016 data |
+
+For 240 mm² of copper that is 2.13 kg/m × 3.965 = 8.46 kg CO₂e/m. The earlier table had 4.45.
+
+This is the metal alone, so it is a lower bound. Declarations for whole 1 × 240 mm² copper cables read [17.0](https://materials.oneclicklca.com/en/material/power-cable-with-copper-conductor-and-xlpe-insulation/688d0b0555a7de15631eb3e4) and [23.4 kg CO₂e/m](https://www.aenor.com/documents/d/guest/globalepd-en-50693-042-bruno-baldassari-n1vv-k-unipolar). Use the maker's figure as `co2eKgPerUnit` where you have it. In 2.5 and 4 mm² cables the insulation outweighs the metal, so 2.5 mm² (both metals) and 4 mm² copper keep the earlier, higher figures. A conductor above 630 mm² counts by its own area.
+
+The [world average for primary aluminum](https://international-aluminium.org/landing/aluminium-carbon-footprint-faqs/) is 14.8 kg CO₂e per kg (2023). With the North American figure used here, copper cables and the larger aluminum cables in their place come out about the same. With the world average, the aluminum design in the comparison comes out higher than the copper one.
 
 ---
 
@@ -179,7 +194,7 @@ listed under the result. Common causes:
 
 ## Disclaimer
 
-Embodied CO₂e factors are representative industry EPD averages for **screening-level design**
+Embodied CO₂e factors are industry averages, and for cables the metal alone, for **screening-level design**
 only. Final sustainability reports, LEED submittals, and BREEAM assessments must be verified
 against:
 - Manufacturer-specific EPDs for selected products

@@ -71,18 +71,20 @@ function voltVar(saved) {
   const volts = numberOrNull(inputs.vBus_pu);
   const [rating, apparent, room] = [numberOrNull(inputs.sRated_kVA), numberOrNull(result.operatingPoint?.sApparent_kVA), numberOrNull(result.qMax_kvar)];
   const over = rating !== null && Number(inputs.pOutput_kW) > rating;
+  const [cut, left] = [numberOrNull(result.pCut_kW) || 0, numberOrNull(result.operatingPoint?.pOutput_kW)];
   const at = volts === null ? '' : `At ${Number(volts.toFixed(3))} pu `;
-  const headline = kvar === 0 ? `${at}the inverter gives no reactive power.` : `${at}the inverter ${kvar > 0 ? 'supplies' : 'absorbs'} ${withUnit(Math.abs(kvar), 'kvar')} to ${kvar > 0 ? 'raise' : 'lower'} the voltage.`;
+  const headline = kvar === 0 ? `${at}the inverter gives no reactive power.` : `${at}the inverter ${kvar > 0 ? 'supplies' : 'absorbs'} ${withUnit(Math.abs(kvar), 'kvar')} to ${kvar > 0 ? 'raise' : 'lower'} the voltage${cut > 0 ? `, and gives up ${kw(cut)} of active power for it` : ''}.`;
   return {
     status: over ? 'fail' : 'info', label: over ? 'Above the rating' : undefined,
-    headline: over ? `${kw(numberOrNull(inputs.pOutput_kW))} is more than the inverter’s ${withUnit(rating, 'kVA')}, so no reactive power is left.` : headline[0].toUpperCase() + headline.slice(1),
+    headline: over ? `${kw(numberOrNull(inputs.pOutput_kW))} is more than the inverter’s ${withUnit(rating, 'kVA')}.` : headline[0].toUpperCase() + headline.slice(1),
     measures: [
       { label: 'Apparent power', value: apparent, unit: 'kVA', max: rating, limitName: 'rating', status: over ? 'fail' : 'info' },
-      { label: 'Reactive power', value: Math.abs(kvar), unit: 'kvar', max: room, limitName: 'left beside the active power', status: over ? 'fail' : 'info' },
+      { label: 'Reactive power', value: Math.abs(kvar), unit: 'kvar', max: cut > 0 ? null : room, limitName: 'left beside the active power', status: 'info' },
+      ...(cut > 0 ? [{ label: 'Active power', value: left, unit: 'kW', max: numberOrNull(inputs.pOutput_kW), limitName: 'entered', status: /** @type {'info'} */ ('info') }] : []),
     ],
     meaning: over ? 'Lower the active power, or choose a larger inverter.'
       : kvar === 0 ? 'The voltage is inside the band where the curve asks for nothing.'
-        : Math.abs(kvar) >= Number(room) * 0.999 ? 'The curve asks for more, but the active power leaves no room for it.' : 'The curve of the category decides how much. The utility may ask for another curve.',
+        : cut > 0 ? 'IEEE 1547 puts the reactive power of the curve first, so the active power drops. A larger inverter would keep it.' : 'The curve of the category decides how much. The utility may ask for another curve.',
     next: over ? [{ label: 'Change the active power', action: 'vv-pout' }] : [],
   };
 }

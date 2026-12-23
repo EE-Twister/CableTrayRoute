@@ -5,10 +5,11 @@
  * withheld there, as for every other study. Pure computation: no DOM and no dataStore import.
  */
 import { studySection } from './reportSupplementalSections.mjs';
-import { sdcName } from './seismicBracing.mjs';
+import { ASCE_7_22, BRACED_CAR, BRACED_RPO, editionOf, sdcName } from './seismicBracing.mjs';
 import { SITE_FIELDS } from './siteDataFields.mjs';
+import { OLD_WIND_NOTE, SCHEDULE_SIDE_NOTE, SIDE_HEIGHT_NOTE, windOnWidth } from './windLoad.mjs';
 import {
-  describeSeismicBracing, describeStructuralCombinations, describeSupportSpan, describeWindLoad,
+  anchorsNotChecked, describeSeismicBracing, describeStructuralCombinations, describeSupportSpan, describeWindLoad,
 } from './structuralAnswers.mjs';
 
 /** Report section key -> study key, title and what puts the answer into words. */
@@ -29,24 +30,25 @@ const head = (/** @type {Record<string, string>} */ labels) => Object.entries(la
 const TABLES = {
   windLoad(data) {
     const { inputs } = data;
-    const rows = data.mode === 'schedule' ? data.trays || [] : [{ ...data, tray_id: ONE_TRAY, trayWidth_in: inputs.trayWidth_in }];
+    const rows = data.mode === 'schedule' ? data.trays || [] : [{ ...data, tray_id: ONE_TRAY, trayWidth_in: inputs.trayWidth_in, sideHeight_in: inputs.sideHeight_in }];
     return {
-      headers: head({ id: 'Tray', width: 'Width (in)', pressure: 'Wind pressure (psf)', perFoot: 'Sideways load (lb/ft)', perSpan: 'On each span (lb)' }),
-      rows: rows.map((/** @type {any} */ row) => ({ id: row.tray_id, width: row.trayWidth_in, pressure: number(row.q_z_psf), perFoot: number(row.windForce_per_ft), perSpan: number(row.windForce_lbs, 0) })),
-      inputs: { 'Wind speed (mph)': inputs.V, Exposure: inputs.exposure, 'Topographic factor Kzt': inputs.K_zt, 'Tray height (ft)': inputs.z_ft, 'Span (ft)': inputs.spanLength_ft },
+      headers: head({ id: 'Tray', width: 'Width (in)', side: 'Side height (in)', pressure: 'Wind pressure (psf)', perFoot: 'Sideways load (lb/ft)', perSpan: 'On each span (lb)' }),
+      rows: rows.map((/** @type {any} */ row) => ({ id: row.tray_id, width: row.trayWidth_in, side: number(row.sideHeight_in), pressure: number(row.q_z_psf), perFoot: number(row.windForce_per_ft), perSpan: number(row.windForce_lbs, 0) })),
+      inputs: { 'Wind speed (mph)': inputs.V, Exposure: inputs.exposure, 'Topographic factor Kzt': inputs.K_zt, 'Tray height (ft)': inputs.z_ft, 'Span (ft)': inputs.spanLength_ft,
+        'Side height counts': windOnWidth(data) ? OLD_WIND_NOTE : data.mode === 'schedule' ? SCHEDULE_SIDE_NOTE : SIDE_HEIGHT_NOTE },
     };
   },
   seismicBracing(data) {
     const { inputs } = data;
     const rows = data.mode === 'schedule' ? data.trays || [] : [{ ...data, tray_id: ONE_TRAY, weight_lbs_ft: inputs.wp }];
     return {
-      headers: head({ id: 'Tray', weight: 'Weight (lb/ft)', lateral: 'Sideways (lb/ft)', longitudinal: 'Lengthwise (lb/ft)', vertical: 'Vertical ± (lb/ft)', note: 'Note' }),
+      headers: head({ id: 'Tray', weight: 'Weight (lb/ft)', lateral: 'Sideways (lb/ft)', longitudinal: 'Lengthwise (lb/ft)', anchor: 'Anchor in concrete or masonry (lb/ft)', vertical: 'Vertical ± (lb/ft)', note: 'Note' }),
       rows: rows.map((/** @type {any} */ row) => ({
-        id: row.tray_id, weight: number(row.weight_lbs_ft), lateral: number(row.lateralForce), longitudinal: number(row.longitudinalForce), vertical: number(row.verticalForce),
+        id: row.tray_id, weight: number(row.weight_lbs_ft), lateral: number(row.lateralForce), longitudinal: number(row.longitudinalForce), anchor: Number.isFinite(row.anchorForce) ? number(row.anchorForce) : 'Not in this result', vertical: number(row.verticalForce),
         note: row.weightMissing ? 'Too low: a cable weight is missing.' : '',
       })),
       inputs: {
-        'Seismic Design Category': data.sdc && sdcName(data.sdc), Bracing: data.bracingRequired ? 'Required' : 'Not required',
+        'Edition of the force': editionOf(data), 'Seismic Design Category': data.sdc && sdcName(data.sdc), Bracing: data.bracingRequired ? 'Required' : 'Not required',
         'Most between lateral braces (ft)': data.bracingRequired ? data.maxLateralSpacing : null, 'Most between longitudinal braces (ft)': data.bracingRequired ? data.maxLongSpacing : null,
         'SDS (g)': inputs.sds, 'SD1 (g)': inputs.sd1, 'Risk category': inputs.riskCategory, Ip: inputs.ip, 'Tray height z (ft)': inputs.z, 'Roof height h (ft)': inputs.h,
       },
@@ -63,17 +65,20 @@ const TABLES = {
   },
   structuralCombinations(data) {
     const { inputs } = data;
+    const oldWind = windOnWidth(data);
+    const edition = inputs.sds > 0 ? editionOf({ edition: inputs.seismicEdition }) : null;
     const shared = {
       Method: data.designMethod === 'ASD' ? 'Allowable stress design (ASD)' : 'Strength design (LRFD)', 'Span (ft)': inputs.spanLength_ft,
       'Capacity down (lb/ft)': inputs.verticalCapacity_lbs_ft, 'Capacity sideways (lb/ft)': inputs.lateralCapacity_lbs_ft,
-      'Wind speed (mph)': inputs.windSpeed_mph, 'SDS (g)': inputs.sds, 'Snow on the tray (lb/ft)': inputs.snow_lbs_ft || null,
+      'Wind speed (mph)': inputs.windSpeed_mph, 'Side height for the wind (in)': windOnWidth(data) ? 'None, the wind was taken on the width' : data.mode === 'schedule' ? 'Depth of each tray' : inputs.sideHeight_in, 'SDS (g)': inputs.sds, 'Edition of the earthquake force': edition,
+      CAR: edition === ASCE_7_22 ? inputs.car ?? BRACED_CAR : null, Rpo: edition === ASCE_7_22 ? inputs.rpo ?? BRACED_RPO : null, 'Snow on the tray (lb/ft)': inputs.snow_lbs_ft || null,
     };
     if (data.mode === 'schedule') {
       return {
-        headers: head({ id: 'Tray', weight: 'Weight (lb/ft)', down: 'Down (lb/ft)', downIn: 'Governed by', side: 'Sideways (lb/ft)', sideIn: 'Governed by', used: 'Capacity used', status: 'Result' }),
+        headers: head({ id: 'Tray', weight: 'Weight (lb/ft)', down: 'Down (lb/ft)', downIn: 'Governed by', side: 'Sideways (lb/ft)', sideIn: 'Governed by', anchor: 'Sideways, anchor in concrete or masonry (lb/ft)', used: 'Capacity used', status: 'Result' }),
         rows: (data.trays || []).map((/** @type {any} */ row) => ({
-          id: row.tray_id, weight: number(row.weight_lbs_ft), down: number(row.vertical_lbs_ft), downIn: row.governingVertical, side: number(row.lateral_lbs_ft), sideIn: row.governingLateral,
-          used: percent(row.utilization), status: row.weightMissing ? 'Not checked' : passFail(row),
+          id: row.tray_id, weight: number(row.weight_lbs_ft), down: number(row.vertical_lbs_ft), downIn: row.governingVertical, side: number(row.lateral_lbs_ft), sideIn: row.governingLateral, anchor: Number.isFinite(row.anchor_lbs_ft) ? number(row.anchor_lbs_ft) : 'Not in this result',
+          used: percent(row.utilization), status: row.weightMissing || ((oldWind || anchorsNotChecked(data, row)) && row.status === 'pass') ? 'Not checked' : row.anchorAdequate === false && !(row.utilization > 1) ? 'Check the anchors' : passFail(row),
         })),
         inputs: shared,
       };
@@ -84,7 +89,7 @@ const TABLES = {
         id: row.id, formula: row.formula, down: number(row.verticalDemand_lbs_ft), side: number(row.lateralDemand_lbs_ft),
         governs: [row.id === data.governingVertical?.id && 'Down', row.id === data.governingLateral?.id && data.governingLateral.demand_lbs_ft > 0 && 'Sideways'].filter(Boolean).join(', '),
       })),
-      inputs: { 'Tray weight (lb/ft)': inputs.trayWeight_lbs_ft, 'Cable load (lb/ft)': inputs.cableWeight_lbs_ft, ...shared },
+      inputs: { 'Sideways on an anchor in concrete or masonry (lb/ft)': data.governingAnchor ? `${number(data.governingAnchor.demand_lbs_ft)}, in ${data.governingAnchor.id}` : null, 'Tray weight (lb/ft)': inputs.trayWeight_lbs_ft, 'Cable load (lb/ft)': inputs.cableWeight_lbs_ft, ...shared },
     };
   },
 };

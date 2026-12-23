@@ -382,6 +382,8 @@ export function scaleCurve(device = {}, overrides = {}) {
       instLimit = ratedCeiling && ratedCeiling > instCurrent ? ratedCeiling : instCurrent * 10;
     }
     resolvedInstMax = instLimit;
+    // The curve ends at the ceiling. A point beyond it would follow the closing drop and read as 0.0001 s.
+    curve = curve.filter(point => point.current <= instLimit);
     let referenceTime = instTime;
     for (let idx = curve.length - 1; idx >= 0; idx -= 1) {
       const point = curve[idx];

@@ -65,8 +65,8 @@ describe('Transformer Tap Review model', () => {
   it('words the ineligible, keep, change and no-solution recommendations', () => {
     assert.match(tapReviewIneligibleText({}), /^Tap constraints are incomplete\. Add or verify LTC/);
     assert.match(tapReviewIneligibleText({ reasonText: 'LTC disabled.' }), /^LTC disabled\. Add or verify/);
-    assert.deepEqual(tapReviewRecommendation(eligible), { text: 'Recommendation: 2.5% tap (1.025 pu ratio). Raises the low bus.', warning: false });
-    assert.equal(tapReviewRecommendation({ ...eligible, recommendedTapRatio: 1 }).text, 'Recommendation: keep the current 0% tap. Raises the low bus.');
+    assert.deepEqual(tapReviewRecommendation(eligible), { text: 'Recommendation: tap 2.5% (1.025 pu). Raises the low bus.', warning: false });
+    assert.equal(tapReviewRecommendation({ ...eligible, recommendedTapRatio: 1 }).text, 'Recommendation: keep the current tap, 0% (1 pu). Raises the low bus.');
     assert.deepEqual(tapReviewRecommendation({ recommendedTapRatio: null }), { text: 'No feasible permitted tap step was found.', warning: true });
   });
 

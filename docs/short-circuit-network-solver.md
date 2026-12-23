@@ -21,10 +21,16 @@ which path the study took depended on the order the components were drawn in.
   Circuit, IEC 60909, Arc Flash, their exports and the Project Report name such places and the open
   device (`analysis/openDevicePlaces.mjs`).
 - The positive-sequence admittance matrix is built in per unit on a 100 MVA base, with a base voltage
-  per node taken from the sources and carried across transformer windings, and inverted. The diagonal
-  entry for a bus is the impedance the study uses there.
+  per voltage level taken from the first source and carried across each transformer by its rated ratio,
+  and inverted. The diagonal entry for a bus is the impedance the study uses there.
+- A transformer may be rated off the system voltage (13.2 kV on a 13.8 kV bus, 120 kV on 110 kV). Its rated
+  ratio is used, as on a radial feed. Where transformers in a loop or in parallel have different ratios, the
+  one that closes the loop is a branch with an ideal off-nominal ratio in the matrix. The current that would
+  circulate before the fault is not part of the method. Neither is the 30 degree shift of a delta-wye unit:
+  transformers in parallel or in a loop are taken to have matching vector groups.
 - A source's share of the fault current at a bus is Z(source, bus) divided by that source's own
-  impedance. The shares are shown in the calculation provenance (`impedanceProvenance.network`).
+  impedance. With different ratios round a loop those shares do not add to exactly one, so what reaches the
+  bus across a transformer is scaled to make up the whole. The shares are shown in the calculation provenance (`impedanceProvenance.network`).
 
 ## When it is used
 
@@ -33,9 +39,21 @@ counting open devices as present, so a plain radial tree keeps the radial walk (
 the radial result exactly on a tree; the tests check this). Set `solver: 'radial'` to force the old
 walk, or `solver: 'network'` to solve every part as a network.
 
-Where the network cannot be built, the bus is solved radially and a warning says why: a source with no
-voltage or impedance, winding voltages that disagree around a loop, a three-winding transformer, more
-than 700 nodes, or a singular network.
+A wire may be drawn from either end. Before a drawing is studied, `analysis/feedDirection.mjs` finds the wires
+with no source beyond them, where current has only one way to go, and reads the ones drawn from the load up to the
+supply the other way round. A board wired up to its transformer then gets the same result as one wired down from
+it, on a drawing of any size. Until this step was added such a board had no result, or the result of another path.
+The chain a result lists, the feeding voltage and the nearest protective device are read the same way. A Cable
+Schedule row that names the two ends in the drawn order is found too. Wires inside a loop or between two sources
+have no one direction; the network solver does not need one. The drawing itself is not changed.
+
+Some networks cannot be built: a source with no voltage or impedance, a transformer with no winding voltage,
+a winding or source more than 1.2 times above or below the voltage it is wired to (read as a wrong entry; the
+limit is the app's own), a three-winding transformer with missing data, more than 700 nodes, or a singular
+network. Where that part of the drawing has a loop, more than one source or converter, or running motors, one
+path cannot stand for it, so every result in it is incomplete and says what to correct. Only a plain radial
+feed is then solved radially, with a warning that says why. A plain radial plant with motors that is only too
+large is also solved radially, without the motors, and the warning says so.
 
 ## What each component adds in series
 
@@ -83,6 +101,20 @@ result's own fields are the side away from the source, named in `reportedSide`, 
 always belong together. The Short Circuit table and PDF, the IEC 60909 page, CSV and PDF, and the project
 report list one row per side. A winding whose voltage was not entered is listed as not evaluated and says so.
 
+The maximum current takes cables at 20 °C by either method, which is the resistance of NEC Table 9 over 1.22. A cool cable
+lets more current through. An ANSI run that asks for the minimum keeps the 75 °C of the table; an IEC one takes the
+temperature at the end of the fault. An ANSI run takes 1.05 times the normal voltage before the fault. The Short Circuit
+page has a field for another value, from 0.8 to 1.2, and the One-Line, the curves page and the API use the same one.
+
+Each result also saves the supply for a voltage dip (`impedanceProvenance.supply`): the sources and the way from them, without
+running motors and with cables at 75 °C, by any method and for a maximum or a minimum run. Motor Starting, Voltage Flicker,
+network harmonics, the capacitor bank and DER pages read that one, because a cool cable hides part of a dip. A result saved without it asks for a new
+Short Circuit run. An impedance typed for a cable is used as typed in both.
+
+Arc flash takes its bolted current at the normal voltage and with cables at 75 °C, so it reads 5% below the current shown
+here at low voltage and up to 10% below it above 1 kV, and a little more behind a long cable. The factors 1.05 and c give the highest current for
+equipment ratings. In arc flash a higher current can make a device look faster and the energy lower.
+
 Arc flash works out the incident energy at each winding, with its own fault current and voltage, and reports
 the higher one. `transformerSide` names it and the notes give every side's figure. If a side could not be
 evaluated, the result is incomplete.
@@ -101,13 +133,15 @@ for a correction. A breaker, fuse, switch, recloser or contactor that far off is
 
 ## Generator rating
 
-A generator's impedance is kV² / rating × X″d, worked out on every run. The rating is read from `rated_mva`,
+A generator's impedance is kV² / rating × X″d, worked out on every run. An IEC run uses its rated voltage for kV, an ANSI run the system voltage. The rating is read from `rated_mva`,
 `rated_kva`, `kva` or `mva` and the reactance from `xdpp_pu`, `xd_double_prime_pu` or `reactance_pu`
 (`utils/generatorRating.mjs`). The library fills all of them, so in a project where only one was edited, a
 field still at its library value is ignored beside one that is not. If two edited values disagree, the one
 that gives more fault current is used and the result carries a warning. With no X″d the current is withheld
 and the result asks for it, at every bus the generator reaches through closed devices, also where a utility
-feeds the same bus. A utility with no short-circuit capacity is treated the same way. `thevenin_mva` on a generator is a calculated display value (rating / X″d); it is
+feeds the same bus. A utility with no short-circuit capacity is treated the same way. The utility's Source Impedance box (`source_impedance`) is a second way to type the source: in
+the property dialog, R + jX in ohms at the source voltage fills in the short-circuit capacity and the X/R ratio. The
+study itself reads those two. Where a saved box differs from them by more than 5%, the result carries a warning. `thevenin_mva` on a generator is a calculated display value (rating / X″d); it is
 read only when no rating was entered. In the property dialog, editing one name of the rating or of X″d updates
 the others.
 
@@ -159,7 +193,7 @@ its feeder cable, and through any transformer between the motor and the fault.
   shown on its own and the total with motors in parallel, in Show calculation
   (`impedanceProvenance.network.motors`). The assumptions above are listed there, not as warnings.
 - Pass `motorContribution: 'off'` to leave motors out. If the network cannot be built for a part of the
-  drawing (see above), motors are left out of it and the calculation says so.
+  drawing with running motors, its results are incomplete (see above).
 - Motors add no zero-sequence path and no ground-fault current of their own; negative sequence is taken
   equal to positive, so a line-to-ground current moves with the positive-sequence impedance only.
 
@@ -271,7 +305,8 @@ one exists:
 | --- | --- |
 | Grounded wye on both sides | Series Z_T + 3 Z_n on each grounded side |
 | Grounded wye on one side, delta on the other | Shunt Z_T + 3 Z_n to ground on the wye side; the delta side is isolated |
-| Delta on both sides, or any ungrounded wye side with no ground behind it | No path |
+| Grounded wye on one side, ungrounded wye on the other | No path on either side. The ungrounded winding can carry no zero-sequence current, so the grounded one has nothing to balance it. The small current that a three-legged core lets through is not modelled |
+| Delta on both sides, delta with an ungrounded wye, or ungrounded wye on both sides | No path |
 | Zig-zag winding | Treated as a grounded wye (stated in the result) |
 | Three windings | Star equivalent: a grounded wye joins its terminal to the centre through Z + 3 Z_n; a delta ties the centre to ground through Z; an ungrounded wye does neither |
 
@@ -286,11 +321,21 @@ one exists:
   three-winding, auto or grounding transformer is "unknown": the bus keeps z0 = z1 and the reason is
   recorded in `impedanceProvenance.zeroSequence.reason` (shown in the calculation, not as a warning,
   because it applies to every drawing whose transformer data is incomplete). The study never reports zero for missing data.
+- **The utility's Z0** comes from its Sequence Impedances box (`sequence_impedances`): `Z1=0.1+j1, Z0=0.3+j3`, or
+  three values in the order Z1, Z2, Z0. Only how large Z0 is against Z1 is read, so ohms and per unit both work as
+  long as both values use the same one, and Z1 stays the one of the short-circuit capacity. With Z0 three times Z1
+  a ground fault at the utility's own bus is 3/5 of the three-phase current. Sizes without a reactance
+  (`Z1=1, Z0=3`) take the source's X/R. Z2 is taken equal to Z1. Older versions did not read this box.
+- **Where the source's Z0 was not given**, it is taken equal to Z1, and the result says so in `lineToGroundNote`
+  wherever that source feeds the ground fault. The Short Circuit page marks the current with a star and prints the
+  note under the table, the IEC 60909 page shows it under Explain, and the exports and the project report list it
+  with the warnings. It is not a warning on the result, because a warning would replace the duty verdict. The real
+  current can be lower (a remote station) or higher (a station with delta-wye units close by).
 - An explicit `z0` on a component still wins.
 - Defaults that are assumptions, not data, are listed in
   `impedanceProvenance.zeroSequence.assumptions` and in the Show calculation text (not as warnings,
-  which would replace the over-duty verdict in the alerts): transformer Z0 equals Z1, source Z0 equals Z1, a
-  utility neutral that is not stated is solidly grounded, and cable and busway Z0 equals Z1 unless the
+  which would replace the over-duty verdict in the alerts): transformer Z0 equals Z1, source Z0 equals Z1
+  where none was typed, a utility neutral that is not stated is solidly grounded, and cable and busway Z0 equals Z1 unless the
   connection carries `z0` or `cableZeroSequenceRatio` is passed (typical 3-conductor cable is nearer
   3). Pass `zeroSequence: 'off'` to get the previous behaviour.
 

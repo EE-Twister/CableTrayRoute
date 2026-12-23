@@ -14,12 +14,13 @@
  *      (temporary/TOV, switching impulse, lightning impulse).
  *   3. Compute the required coordination withstand voltage:
  *        Ucw = Urp × Ks × Ka
- *      where Ks is the safety factor (1.05 statistical / 1.15 deterministic) and
+ *      where Ks is the safety factor (1.15 internal / 1.05 external insulation) and
  *      Ka is the atmospheric correction factor for altitude.
  *   4. Select the lowest standard insulation level from IEC 60071-1 Table 2/3 with
  *      BIL (LIWV) ≥ Ucw_LI and PFWV ≥ Ucw_TOV.
- *   5. Verify protective margins of the surge arrester:
- *        Mp_LI (%) = (BIL_selected / Ures_LI − 1) × 100  ≥ 20 %
+ *   5. Verify protective margins of the surge arrester, for lightning at the equipment and not only at the arrester:
+ *        U_equipment = Ures_LI + 2 × S × L / 300, at most 2 × Ures_LI
+ *        Mp_LI (%) = (BIL_selected / U_equipment − 1) × 100  ≥ 20 %
  *        Mp_SI (%) = (SIL_selected / Ures_SI − 1) × 100  ≥ 15 %
  *   6. (Optional) Estimate statistical risk of failure per IEC 60071-2 Annex A using
  *      a simplified Gaussian convolution model.
@@ -60,9 +61,11 @@ export const IEC60071_RANGE_II = [
   { um: 300,  liwv: [850, 950, 1050],           siwv: [750, 850] },
   { um: 362,  liwv: [950, 1050, 1175],           siwv: [850, 950] },
   { um: 420,  liwv: [1050, 1175, 1300, 1425],   siwv: [850, 950, 1050] },
-  { um: 550,  liwv: [1175, 1300, 1425, 1550],   siwv: [950, 1050] },
-  { um: 800,  liwv: [1425, 1550, 1800],          siwv: [1050, 1175] },
-  { um: 1200, liwv: [1800, 2100],                siwv: [1300, 1425] },
+  { um: 550,  liwv: [1175, 1300, 1425, 1550],   siwv: [950, 1050, 1175] },
+  { um: 800,  liwv: [1675, 1800, 1950, 2100],   siwv: [1300, 1425, 1550] },
+  // The levels at 1200 kV could not be confirmed in two readable sources, so none are given and the study
+  // stays incomplete there. Take them from IEC 60071-1 Table 3.
+  { um: 1200, liwv: [],                          siwv: [], levelsNotHeld: true },
 ];
 
 /** Minimum protective margin for lightning impulse (%) per IEEE 1313.2 §6. */
@@ -71,24 +74,63 @@ export const MIN_PROTECTIVE_MARGIN_LI_PCT = 20;
 /** Minimum protective margin for switching impulse (%) per IEEE 1313.2 §6. */
 export const MIN_PROTECTIVE_MARGIN_SI_PCT = 15;
 
-/** Safety factor for deterministic approach (IEC 60071-2 §3.22). */
-export const SAFETY_FACTOR_DETERMINISTIC = 1.15;
+/**
+ * Safety factor Ks by kind of insulation (IEC 60071-2, recommended safety factors; ABB Switchgear Manual, chapter 4).
+ * It covers aging and the spread between pieces, so it follows the insulation and not the coordination approach.
+ *   internal: windings, oil, solid or gas inside a tank.  external: gaps and surfaces in open air.
+ */
+export const SAFETY_FACTOR = { internal: 1.15, external: 1.05 };
 
-/** Safety factor for statistical approach (IEC 60071-2 §3.22). */
-export const SAFETY_FACTOR_STATISTICAL = 1.05;
+/** The factor for a kind of insulation. One that isn't stated counts as internal, the higher factor. @param {unknown} insulationType */
+export const safetyFactorFor = insulationType => (insulationType === 'external' ? SAFETY_FACTOR.external : SAFETY_FACTOR.internal);
 
 /**
  * System temporary overvoltage (TOV) factors by earthing type.
  * Values represent U_TOV / (Um / √3) — the TOV expressed as a multiple
- * of the phase-to-earth voltage at Um.
- * Source: IEC 60071-2 Table 1 (informative indicative values).
+ * of the phase-to-earth voltage at Um, on the healthy phases during an earth fault.
+ * A solidly earthed neutral still lets them rise, by up to 1.4 times. A neutral resistor limits the fault
+ * current but not this rise, so a resistance earthed system goes to the phase-to-phase voltage.
+ * Sources: Hinrichsen, Metal-Oxide Surge Arrester Fundamentals 2024 (k up to 1.4 and 1.73);
+ * Hitachi Energy, MV surge arrester guidelines (k up to 1.4 directly earthed).
  */
 export const TOV_FACTOR = {
-  solidly_grounded:    1.0,
-  low_resistance:      1.3,
+  solidly_grounded:    1.4,
+  low_resistance:      1.73,
   high_resistance:     1.73,
   isolated:            1.73,
 };
+
+/** Speed of a surge along an overhead conductor, in m/µs. */
+const SURGE_SPEED = 300;
+
+/**
+ * Lightning voltage at equipment that stands away from its arrester. The surge is reflected there, so the voltage rises
+ * above what the arrester holds until the relief from the arrester arrives.
+ *
+ *   Urp = Upl + 2 × S × T for Upl ≥ 2 × S × T, otherwise Urp = 2 × Upl, with T = L / 300 m/µs
+ *   L is the conductor between arrester and equipment, plus both leads of the arrester and its own length.
+ *
+ * Source: IS/IEC 60071-2:1996, clause 2.3.4.5 (law.resource.org/pub/in/bis/S05/is.iec.60071.2.1996.pdf). It is a
+ * simplified estimate, and the clause warns that the capacitance of a transformer can raise the voltage further.
+ * For switching surges the distance doesn't count within a substation (clause 2.3.3.7).
+ *
+ * @param {number} arresterResKvPeak  Lightning residual voltage of the arrester (kV peak)
+ * @param {number} steepnessKvPerUs   Steepness S of the incoming surge (kV/µs)
+ * @param {number} distanceM          Distance L (m)
+ * @returns {number} Voltage at the equipment (kV peak)
+ */
+export function voltageAtEquipment(arresterResKvPeak, steepnessKvPerUs, distanceM) {
+  if (![arresterResKvPeak, steepnessKvPerUs, distanceM].every(value => Number.isFinite(value) && value > 0)) {
+    throw new Error('The residual voltage, the steepness and the distance must be greater than zero');
+  }
+  return round(Math.min(2 * arresterResKvPeak, arresterResKvPeak + (2 * steepnessKvPerUs * distanceM) / SURGE_SPEED), 2);
+}
+
+/** The lightning margin at the equipment, or null. A study saved before the distance counted holds only the one at the arrester. @param {any} li */
+export const marginAtEquipment = li => (li?.equipmentKvPeak > 0 ? li.protectiveMargin ?? null : null);
+
+/** The lightning margin at the terminals of the arrester, also of a study saved before the distance counted. @param {any} li */
+export const marginAtArrester = li => (li && 'arresterMargin' in li ? li.arresterMargin : li?.protectiveMargin) ?? null;
 
 function round(v, d = 3) {
   const p = 10 ** d;
@@ -100,7 +142,8 @@ function round(v, d = 3) {
  * Returns the exact match or the next higher Um in the combined Range I + II tables.
  *
  * @param {number} umKv  Highest voltage for equipment (kV rms)
- * @returns {{ um: number, liwv: number[], pfwv?: number[], siwv?: number[], rangeII: boolean } | null}
+ * @returns {{ um: number, liwv: number[], pfwv?: number[], siwv?: number[], rangeII: boolean, levelsNotHeld?: boolean } | null}
+ *   `levelsNotHeld` marks a voltage whose standard levels this module does not hold: nothing is chosen there.
  */
 export function getStandardLevels(umKv) {
   if (!Number.isFinite(umKv) || umKv <= 0) throw new Error('umKv must be a positive number');
@@ -128,11 +171,12 @@ export function getStandardLevels(umKv) {
  * where H is the altitude above sea level (m) and m is an exponent depending
  * on the type of discharge path:
  *   m = 1.0 for self-restoring insulation under lightning impulse (air gaps, surge arresters)
- *   m = 0.75 for non-self-restoring under power frequency (transformers, GIS)
- *   m = 0.5 for non-uniform-field short gaps under power frequency
+ *   m = 1.0 for power frequency on air gaps and clean insulators
+ *   m below 1.0 for polluted insulators under power frequency and long gaps under switching impulse
+ * Internal insulation doesn't see the thin air. This study corrects it all the same, which is on the safe side.
  *
  * @param {number} altitudeM   Altitude above sea level (m, ≥ 0)
- * @param {number} [m=1.0]     Exponent (1.0 for LI air gaps, 0.75 for PF non-SR)
+ * @param {number} [m=1.0]     Exponent (1.0 for impulses and for power frequency on clean insulators)
  * @returns {number} Ka (dimensionless; > 1 for altitudes above sea level)
  */
 export function atmosphericCorrectionFactor(altitudeM, m = 1.0) {
@@ -151,7 +195,7 @@ export function atmosphericCorrectionFactor(altitudeM, m = 1.0) {
  *   Ucw = Urp × Ks × Ka  (IEC 60071-2 §3)
  *
  * @param {number} representativeKvPeak  Representative overvoltage at the equipment (kV peak)
- * @param {number} safetyFactor          Ks (1.05 statistical or 1.15 deterministic)
+ * @param {number} safetyFactor          Ks (1.15 internal or 1.05 external insulation, see SAFETY_FACTOR)
  * @param {number} ka                    Atmospheric correction factor (from atmosphericCorrectionFactor())
  * @returns {number} Required coordination withstand voltage (kV peak)
  */
@@ -343,10 +387,13 @@ function standardNormalCDF(z) {
  * @param {number}   [inputs.altitudeM=0]            Site altitude above sea level (m)
  * @param {string}   [inputs.groundingType]          'solidly_grounded' | 'low_resistance' |
  *                                                   'high_resistance' | 'isolated'
- * @param {string}   [inputs.approach='deterministic'] 'deterministic' | 'statistical'
+ * @param {string}   [inputs.approach='deterministic'] 'deterministic' | 'statistical' (adds the risk of a flashover)
+ * @param {string}   [inputs.insulationType='internal'] 'internal' | 'external'; sets the safety factor Ks
  * @param {object}   [inputs.lightningImpulse]       Lightning stress inputs
  * @param {number}   [inputs.lightningImpulse.representativeKvPeak]  Urp for LI (kV peak, = arrester Ures_LI)
  * @param {number}   [inputs.lightningImpulse.arresterResidualKvPeak] Surge arrester LI residual voltage (kV peak)
+ * @param {number}   [inputs.lightningImpulse.distanceM] Distance from arrester to equipment, with the leads (m)
+ * @param {number}   [inputs.lightningImpulse.steepnessKvPerUs] Steepness of the incoming lightning surge (kV/µs)
  * @param {object}   [inputs.switchingImpulse]       Switching stress inputs (Range II or large systems)
  * @param {number}   [inputs.switchingImpulse.representativeKvPeak]  Urp for SI (kV peak, = arrester Ures_SI)
  * @param {number}   [inputs.switchingImpulse.arresterResidualKvPeak] Surge arrester SI residual voltage (kV peak)
@@ -368,6 +415,7 @@ export function runInsulationCoordinationStudy(inputs) {
     altitudeM = 0,
     groundingType = 'solidly_grounded',
     approach = 'deterministic',
+    insulationType = 'internal',
     lightningImpulse,
     switchingImpulse,
     surgeArresterMcovKv,
@@ -390,10 +438,14 @@ export function runInsulationCoordinationStudy(inputs) {
     );
   }
 
+  if (standardRow.levelsNotHeld) {
+    missingInputs.push(`Standard insulation levels for Um = ${standardRow.um} kV (this study does not hold them; take them from IEC 60071-1 Table 3)`);
+  }
+
   // 2. Atmospheric correction factor
-  const ks = approach === 'statistical' ? SAFETY_FACTOR_STATISTICAL : SAFETY_FACTOR_DETERMINISTIC;
+  const ks = safetyFactorFor(insulationType);
   const kaLI = atmosphericCorrectionFactor(altitudeM, 1.0);
-  const kaPF = atmosphericCorrectionFactor(altitudeM, 0.75);
+  const kaPF = atmosphericCorrectionFactor(altitudeM, 1.0);
 
   // 3. Temporary overvoltage
   const tov = temporaryOvervoltage(umKv, groundingType);
@@ -430,25 +482,40 @@ export function runInsulationCoordinationStudy(inputs) {
     if (!Number.isFinite(lightningImpulse.arresterResidualKvPeak)) {
       missingInputs.push('Lightning arrester residual voltage Ures (kV peak)');
     }
+    // Zero is no distance: the leads of the arrester always count.
+    if (!(lightningImpulse.distanceM > 0)) missingInputs.push('Distance from the arrester to the equipment, with its leads (m)');
+    if (!(lightningImpulse.steepnessKvPerUs > 0)) missingInputs.push('Steepness of the lightning surge (kV/µs)');
     if (approach === 'statistical' && statisticalLI && !Number.isFinite(statisticalLI.meanKvPeak)) {
       missingInputs.push('Mean lightning overvoltage for the statistical risk (kV peak)');
     }
   }
   if (lightningImpulse && Number.isFinite(lightningImpulse.representativeKvPeak)) {
-    const ucwLI = coordinationWithstandVoltage(lightningImpulse.representativeKvPeak, ks, kaLI);
+    const { representativeKvPeak: enteredKv, arresterResidualKvPeak: residualKv, steepnessKvPerUs, distanceM } = lightningImpulse;
+    const equipmentKvPeak = [residualKv, steepnessKvPerUs, distanceM].every(value => value > 0) ? voltageAtEquipment(residualKv, steepnessKvPerUs, distanceM) : null;
+    // The surge that was entered can leave the distance out. The level then goes by the higher of the two.
+    const surgeKvPeak = Math.max(enteredKv, equipmentKvPeak ?? 0);
+    if (surgeKvPeak > enteredKv) {
+      warnings.push(
+        `${equipmentKvPeak} kV works out at the equipment, ${distanceM} m from the arrester. That is more than the ${enteredKv} kV entered as the lightning surge, so the level is chosen for ${equipmentKvPeak} kV.`
+      );
+    }
+    const ucwLI = coordinationWithstandVoltage(surgeKvPeak, ks, kaLI);
     const { selectedBilKv, availableBilKv } = selectStandardBil(umKv, ucwLI);
 
-    let liMargin = null;
-    if (selectedBilKv !== null && Number.isFinite(lightningImpulse.arresterResidualKvPeak)) {
-      liMargin = protectiveMargin(selectedBilKv, lightningImpulse.arresterResidualKvPeak, 'li');
-      if (!liMargin.pass) {
-        warnings.push(
-          `Lightning impulse protective margin (${liMargin.marginPct}%) is below the required ${MIN_PROTECTIVE_MARGIN_LI_PCT}%. Consider a lower arrester protective level or higher BIL.`
-        );
-      }
+    const marginOver = kvPeak => (selectedBilKv !== null && Number.isFinite(kvPeak) ? protectiveMargin(selectedBilKv, kvPeak, 'li') : null);
+    const arresterMargin = marginOver(residualKv);
+    const liMargin = marginOver(equipmentKvPeak ?? NaN);
+    if (liMargin?.pass === false) {
+      warnings.push(
+        `The lightning margin at the equipment (${liMargin.marginPct}%) is below the required ${MIN_PROTECTIVE_MARGIN_LI_PCT}%. At the arrester it is ${arresterMargin.marginPct}%. Move the arrester closer, or choose a lower arrester protective level or a higher BIL.`
+      );
+    } else if (arresterMargin?.pass === false) {
+      warnings.push(
+        `Lightning impulse protective margin (${arresterMargin.marginPct}%) is below the required ${MIN_PROTECTIVE_MARGIN_LI_PCT}%, even at the arrester itself. Consider a lower arrester protective level or higher BIL.`
+      );
     }
 
-    if (selectedBilKv === null) {
+    if (selectedBilKv === null && !standardRow.levelsNotHeld) {
       warnings.push(
         `No standard BIL in IEC 60071-1 Table 2/3 for Um = ${standardRow.um} kV satisfies the required Ucw = ${ucwLI} kV. Consider a higher voltage class.`
       );
@@ -467,12 +534,15 @@ export function runInsulationCoordinationStudy(inputs) {
 
     liResult = {
       representativeKvPeak: lightningImpulse.representativeKvPeak,
+      surgeKvPeak,
+      equipmentKvPeak,
       ucwKvPeak: ucwLI,
       ks,
       ka: kaLI,
       selectedBilKv,
       availableBilKv,
-      protectiveMargin: liMargin,
+      protectiveMargin: liMargin, // at the equipment; null while the distance or the steepness is missing
+      arresterMargin,
       risk: liRisk,
     };
   }
@@ -511,7 +581,7 @@ export function runInsulationCoordinationStudy(inputs) {
       }
     }
 
-    if (availableSiwv.length === 0) {
+    if (availableSiwv.length === 0 && !standardRow.levelsNotHeld) {
       warnings.push(
         `IEC 60071-1 lists no standard switching impulse withstand voltage for Um = ${standardRow.um} kV (Range I). The switching-impulse stress was not assessed against a standard level; verify it in a detailed study.`
       );
@@ -560,8 +630,8 @@ export function runInsulationCoordinationStudy(inputs) {
   }
 
   // Summary
-  const liPass = liResult
-    ? (liResult.selectedBilKv !== null && (liResult.protectiveMargin ? liResult.protectiveMargin.pass : true))
+  const liPass = liResult && !standardRow.levelsNotHeld
+    ? (liResult.selectedBilKv !== null && [liResult.arresterMargin, liResult.protectiveMargin].every(margin => margin?.pass !== false))
     : null;
   // With no standard switching level for this Um (Range I) there is nothing to pass.
   const siPass = siResult && siResult.availableSiwv.length > 0
@@ -574,7 +644,7 @@ export function runInsulationCoordinationStudy(inputs) {
   if (liPass === null && siPass === null && !missingInputs.length) {
     missingInputs.push('A lightning or switching impulse check');
   }
-  if (siResult && siResult.availableSiwv.length === 0) {
+  if (siResult && siResult.availableSiwv.length === 0 && !standardRow.levelsNotHeld) {
     notChecked.push(`Switching impulse (no standard level for Um = ${standardRow.um} kV)`);
   }
   // A failed check decides the result even when others are blank; a pass needs
@@ -594,8 +664,9 @@ export function runInsulationCoordinationStudy(inputs) {
       altitudeM,
       groundingType,
       approach,
+      insulationType,
       surgeArresterMcovKv: surgeArresterMcovKv ?? null,
-      lightningImpulse: savedImpulse(lightningImpulse),
+      lightningImpulse: savedImpulse(lightningImpulse, { distanceM: finiteOrNull(lightningImpulse?.distanceM), steepnessKvPerUs: finiteOrNull(lightningImpulse?.steepnessKvPerUs) }),
       switchingImpulse: savedImpulse(switchingImpulse),
       statisticalLI: statisticalLI
         ? { meanKvPeak: finiteOrNull(statisticalLI.meanKvPeak), cov: finiteOrNull(statisticalLI.cov) }
@@ -607,6 +678,7 @@ export function runInsulationCoordinationStudy(inputs) {
       pfwv: standardRow.pfwv ?? null,
       siwv: standardRow.siwv ?? null,
       rangeII: standardRow.rangeII,
+      ...(standardRow.levelsNotHeld ? { levelsNotHeld: true } : {}),
     },
     atmosphericCorrection: { kaLI, kaPF, altitudeM },
     safetyFactor: ks,
@@ -639,6 +711,8 @@ export function runInsulationCoordinationStudy(inputs) {
 export function insulationVerdict(result) {
   const status = result?.status ?? (result?.allPassed === true ? 'pass' : result?.allPassed === false ? 'fail' : 'incomplete');
   if (status !== 'pass') return status;
+  // Saved before the distance from the arrester counted: the margin at the equipment was never worked out.
+  if (result.liResult && !marginAtEquipment(result.liResult)) return 'not-fully-checked';
   const complete = Array.isArray(result.notChecked)
     ? !result.notChecked.length
     : Boolean(result.liResult && result.mcovCheck && result.siResult?.availableSiwv?.length);
@@ -649,11 +723,12 @@ function finiteOrNull(value) {
   return Number.isFinite(value) ? value : null;
 }
 
-function savedImpulse(impulse) {
+function savedImpulse(impulse, lightningPath = {}) {
   return impulse
     ? {
         representativeKvPeak: finiteOrNull(impulse.representativeKvPeak),
         arresterResidualKvPeak: finiteOrNull(impulse.arresterResidualKvPeak),
+        ...lightningPath,
       }
     : null;
 }
@@ -676,5 +751,8 @@ function validateInputs(inputs) {
   }
   if (inputs.approach != null && !['deterministic', 'statistical'].includes(inputs.approach)) {
     throw new Error("approach must be 'deterministic' or 'statistical'");
+  }
+  if (inputs.insulationType != null && !Object.keys(SAFETY_FACTOR).includes(inputs.insulationType)) {
+    throw new Error("insulationType must be 'internal' or 'external'");
   }
 }

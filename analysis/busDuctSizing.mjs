@@ -42,19 +42,24 @@ export const STANDARD_BUSWAY_RATINGS = Object.freeze([
  * An earlier table was about ten times higher (a 2000 A copper duct had the resistance of
  * 4/0 AWG cable), which made ordinary runs fail the 3% check. These remain generic
  * order-of-magnitude values: use the manufacturer's published impedance for final design.
+ *
+ * Weight: three phases without a neutral. Copper is the heavier of two makers' tables, Siemens Sentron (section 13,
+ * "Approximate Weight") and ABB ReliaGear (BuyLog section 13): 9 and 8, 10 and 10, 12 and 12, 14 and 14, 17 and 16,
+ * 22 and 21, 30 and 26, 33 and 32, 43 and 42, 56 and 52 lb/ft from 800 to 5000 A. Aluminum is at or
+ * above both tables. A full neutral and an internal ground bar make the copper duct up to 45% heavier (80 lb/ft at 5000 A).
  */
 export const BUSWAY_LIBRARY = Object.freeze({
-  //  rating    Cu_R    Cu_X    Al_R    Al_X   weight_lb_per_ft
-  800: { Cu: { r: 0.025, x: 0.012 }, Al: { r: 0.0375, x: 0.0126 }, weightLbPerFt: 6.5 },
-  1000: { Cu: { r: 0.02, x: 0.0111 }, Al: { r: 0.03, x: 0.01165 }, weightLbPerFt: 7.8 },
-  1200: { Cu: { r: 0.01667, x: 0.01041 }, Al: { r: 0.025, x: 0.01093 }, weightLbPerFt: 9.2 },
-  1350: { Cu: { r: 0.01481, x: 0.00999 }, Al: { r: 0.02222, x: 0.01049 }, weightLbPerFt: 10.1 },
-  1600: { Cu: { r: 0.0125, x: 0.00942 }, Al: { r: 0.01875, x: 0.00989 }, weightLbPerFt: 11.8 },
-  2000: { Cu: { r: 0.01, x: 0.00871 }, Al: { r: 0.015, x: 0.00914 }, weightLbPerFt: 14.0 },
-  2500: { Cu: { r: 0.008, x: 0.00805 }, Al: { r: 0.012, x: 0.00846 }, weightLbPerFt: 17.2 },
-  3000: { Cu: { r: 0.00667, x: 0.00756 }, Al: { r: 0.01, x: 0.00793 }, weightLbPerFt: 20.5 },
-  4000: { Cu: { r: 0.005, x: 0.00683 }, Al: { r: 0.0075, x: 0.00717 }, weightLbPerFt: 26.0 },
-  5000: { Cu: { r: 0.004, x: 0.00632 }, Al: { r: 0.006, x: 0.00663 }, weightLbPerFt: 32.0 },
+  //  rating    Cu_R    Cu_X    Al_R    Al_X   weight in lb/ft
+  800: { Cu: { r: 0.025, x: 0.012 }, Al: { r: 0.0375, x: 0.0126 }, weightLbPerFt: { Cu: 9, Al: 6.5 } },
+  1000: { Cu: { r: 0.02, x: 0.0111 }, Al: { r: 0.03, x: 0.01165 }, weightLbPerFt: { Cu: 10, Al: 7.8 } },
+  1200: { Cu: { r: 0.01667, x: 0.01041 }, Al: { r: 0.025, x: 0.01093 }, weightLbPerFt: { Cu: 12, Al: 9.2 } },
+  1350: { Cu: { r: 0.01481, x: 0.00999 }, Al: { r: 0.02222, x: 0.01049 }, weightLbPerFt: { Cu: 14, Al: 10.1 } },
+  1600: { Cu: { r: 0.0125, x: 0.00942 }, Al: { r: 0.01875, x: 0.00989 }, weightLbPerFt: { Cu: 17, Al: 11.8 } },
+  2000: { Cu: { r: 0.01, x: 0.00871 }, Al: { r: 0.015, x: 0.00914 }, weightLbPerFt: { Cu: 22, Al: 14.0 } },
+  2500: { Cu: { r: 0.008, x: 0.00805 }, Al: { r: 0.012, x: 0.00846 }, weightLbPerFt: { Cu: 30, Al: 17.2 } },
+  3000: { Cu: { r: 0.00667, x: 0.00756 }, Al: { r: 0.01, x: 0.00793 }, weightLbPerFt: { Cu: 33, Al: 20.5 } },
+  4000: { Cu: { r: 0.005, x: 0.00683 }, Al: { r: 0.0075, x: 0.00717 }, weightLbPerFt: { Cu: 43, Al: 26.0 } },
+  5000: { Cu: { r: 0.004, x: 0.00632 }, Al: { r: 0.006, x: 0.00663 }, weightLbPerFt: { Cu: 56, Al: 32.0 } },
 });
 
 // ---------------------------------------------------------------------------
@@ -312,12 +317,15 @@ export function peakFactorForFault(faultCurrentKA) {
 
 /**
  * IEEE 605-2008 §5.2 / IEC 60865-1 — maximum electromagnetic force on a bus conductor during
- * a three-phase fault. The force follows the PEAK (first-cycle, asymmetrical) current, not the
+ * a fault, three-phase unless `phases` is 1. The force follows the PEAK (first-cycle, asymmetrical) current, not the
  * symmetrical RMS value:
  *
  *   F/L = (√3 / 2) × (μ₀ / 2π) × I_peak² / d
  *   with μ₀/2π = 2×10⁻⁷ N/A², which in lbf/ft with d in inches is 5.4×10⁻⁷ × I_peak² / d_in,
  *   so F/L [lbf/ft] = 0.866 × 5.4×10⁻⁷ × I_peak² / d_in
+ *
+ * The √3/2 belongs to three currents out of phase. Two conductors that carry the same current out and back have
+ * the factor 1 (Schneider Cahier Technique 162, chapter 4: "0.87 if the fault is three phase, 1 if the fault is two phase").
  *
  * I_peak = peakFactor × I_rms. Using I_rms directly (as an earlier version did) understates
  * the force by the square of the peak factor, about 5×.
@@ -325,15 +333,16 @@ export function peakFactorForFault(faultCurrentKA) {
  * @param {number} faultCurrentKA  Symmetrical RMS fault current (kA)
  * @param {number} conductorSpacingIn  Centre-to-centre conductor spacing (in)
  * @param {number} [peakFactor]  I_peak / I_rms; default from peakFactorForFault()
+ * @param {1|3} [phases=3]
  * @returns {number}  Maximum electromagnetic force per foot of bus (lbf/ft)
  */
-export function busStressForcePerFt(faultCurrentKA, conductorSpacingIn, peakFactor) {
+export function busStressForcePerFt(faultCurrentKA, conductorSpacingIn, peakFactor, phases = 3) {
   const I = parseFloat(faultCurrentKA)    || 0;
   const d = parseFloat(conductorSpacingIn)|| 0;
   if (d <= 0) return 0;
   const kp = Number.isFinite(peakFactor) && peakFactor > 0 ? peakFactor : peakFactorForFault(I);
   const peakA = I * 1000 * kp;
-  return round4((Math.sqrt(3) / 2) * 5.4e-7 * peakA * peakA / d);
+  return round4((phases === 1 ? 1 : Math.sqrt(3) / 2) * 5.4e-7 * peakA * peakA / d);
 }
 
 /**
@@ -574,7 +583,7 @@ export function runBusDuctStudy(inputs) {
     material: mat,
     rMohmPerFt: finalLibEntry[mat]?.r ?? finalLibEntry.Al.r,
     xMohmPerFt: finalLibEntry[mat]?.x ?? finalLibEntry.Al.x,
-    weightLbPerFt: finalLibEntry.weightLbPerFt,
+    weightLbPerFt: finalLibEntry.weightLbPerFt[mat] ?? finalLibEntry.weightLbPerFt.Al,
   };
 
   // 3. Voltage drop
@@ -600,7 +609,7 @@ export function runBusDuctStudy(inputs) {
 
   // 4. Fault stress. Spacing and span come from the chosen product and drawings, so a blank one is not filled in.
   const spacing       = positiveOrNull(conductorSpacingIn);
-  const forcePerFt    = spacing === null || faultUnknown ? null : busStressForcePerFt(Ik, spacing);
+  const forcePerFt    = spacing === null || faultUnknown ? null : busStressForcePerFt(Ik, spacing, undefined, parseInt(phases) === 1 ? 1 : 3);
   const Sy            = ALLOWABLE_STRESS_PSI[mat];
   const ZEntry        = TYPICAL_SECTION_MODULUS[finalRating] || TYPICAL_SECTION_MODULUS[800];
   const Z             = ZEntry[mat];

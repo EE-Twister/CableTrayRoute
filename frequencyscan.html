@@ -110,7 +110,7 @@
       <div class="tool-columns">
       <form id="freq-scan-form" class="tool-columns__inputs" novalidate>
         <div class="form-actions">
-          <button type="button" id="import-frequency-project-btn" class="btn btn-sm">Import Project Source, Banks &amp; Cables</button>
+          <button type="button" id="import-frequency-project-btn" class="btn btn-sm">Import Project Source and Banks</button>
         </div>
         <div id="frequency-input-source" class="field-hint" aria-live="polite">Inputs are currently manual.</div>
 
@@ -170,7 +170,7 @@
         </fieldset>
 
         <fieldset>
-          <legend><strong>Series Cables</strong> <span class="field-hint">(between source and bus)</span></legend>
+          <legend><strong>Series Cables</strong> <span class="field-hint">(between source and bus, only when the short-circuit strength above is the one at the source end)</span></legend>
           <table class="data-table" id="cables-table" aria-label="Cable rows">
             <thead><tr><th scope="col">Name</th><th scope="col" data-base-unit="ohm/kft">R (Ω/kft)</th><th scope="col" data-base-unit="ohm/kft">X (Ω/kft)</th><th scope="col" data-base-unit="ft">Length (ft)</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
             <tbody id="cables-list"><!-- Rows added by the page --></tbody>

@@ -850,7 +850,7 @@
       },
       "loadFlow": {
         "status": "Run",
-        "minBusVoltagePercent": 98,
+        "minBusVoltagePercent": 97.5,
         "updatedAt": "2026-05-01T14:10:00.000Z"
       }
     },

@@ -202,7 +202,7 @@ test('keeps the rows once, as differences from the newest, and drops what no run
   const rows = p => { p.cables = Array.from({ length: 40 }, (_, i) => ({ ...p.cables[0], id: `c${i}`, tag: `CBL-${i}`, length: 95 + i })); return p; };
   const first = captureInputRecord(rows(project()));
   let store = updateRecordStore(null, [run('voltageDropStudy', first, '1'), run('loadFlow', first, '1')]);
-  assert.deepEqual(Object.values(store.parts).map(entry => entry.part).sort(), ['cables', 'loads', 'oneLine'], 'one copy for both studies, and no part they don\'t read');
+  assert.deepEqual(Object.values(store.parts).map(entry => entry.part).sort(), ['cables', 'conduits', 'ductbanks', 'loads', 'oneLine'], 'one copy for both studies, and no part they don\'t read');
   assert.equal(updateRecordStore(store, [run('voltageDropStudy', first, '1'), run('loadFlow', first, '1')]), store, 'nothing is written when nothing changes');
   const second = captureInputRecord(edited(p => { rows(p).cables[2].length = 7; p.cables.splice(3, 1); }));
   store = clone(updateRecordStore(store, [run('voltageDropStudy', second, '2'), run('loadFlow', first, '1')]));
@@ -210,7 +210,8 @@ test('keeps the rows once, as differences from the newest, and drops what no run
   forgetSeenRows();
   assert.deepEqual(readRowSet(store, first.parts.cables).rows.map(row => [row.id, row.fields.length]), Array.from({ length: 40 }, (_, i) => [`c${i}`, 95 + i]), 'the same rows in the same order');
   store = updateRecordStore(store, [run('voltageDropStudy', second, '2')]);
-  assert.deepEqual(Object.keys(store.parts).sort(), [second.parts.cables, second.parts.loads].sort());
+  // The voltage drop study reads the conduits too: a cable's conduit decides its resistance and reactance.
+  assert.deepEqual(Object.keys(store.parts).sort(), [...new Set([second.parts.cables, second.parts.conduits, second.parts.ductbanks, second.parts.loads])].sort());
   // A damaged or missing store costs the names, never the verdict.
   forgetSeenRows();
   const now = captureInputRecord(project());

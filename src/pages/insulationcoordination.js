@@ -1,5 +1,5 @@
 import { insulationChecks, sparePct } from '../../analysis/answers/insulationCoordinationAnswer.mjs';
-import { getStandardLevels, IEC60071_RANGE_I, IEC60071_RANGE_II, runInsulationCoordinationStudy } from '../../analysis/insulationCoordination.mjs';
+import { getStandardLevels, marginAtArrester, marginAtEquipment, IEC60071_RANGE_I, IEC60071_RANGE_II, runInsulationCoordinationStudy } from '../../analysis/insulationCoordination.mjs';
 import { tidyNumber } from '../../analysis/answerModel.mjs';
 import { defaultValue, missingValue } from '../../analysis/valueRecord.mjs';
 import { captureStudyRunContext, getStudies, hasNamedProjectContext } from '../../dataStore.mjs';
@@ -33,18 +33,20 @@ document.addEventListener('DOMContentLoaded', () => {
     formulas: [
       'Ucw = Urp × Ks × Ka — coordination withstand voltage',
       'Ka = e^(m × H / 8150) — atmospheric correction (IEC 60071-2 §3.3)',
-      'Mp (%) = (selected BIL or SIL / Ures − 1) × 100 — equipment-to-arrester protective margin',
+      'U = Ures + 2 × S × L / 300, at most 2 × Ures: lightning voltage at the equipment (IEC 60071-2, 2.3.4.5)',
+      'Mp (%) = (selected BIL / U − 1) × 100 for lightning, (selected SIL / Ures − 1) × 100 for switching: protective margin',
       'R ≈ Φ((μs − U50) / √(σs² + σw²)) — statistical risk of failure (Gaussian convolution)',
     ],
     assumptions: [
       'Standard insulation levels from IEC 60071-1 Tables 2 (Range I, Um ≤ 245 kV) and 3 (Range II, Um > 245 kV)',
-      'Deterministic safety factor Ks = 1.15; statistical Ks = 1.05',
-      'Lightning Ka uses exponent m = 1.0 (self-restoring air gaps)',
-      'Power-frequency Ka uses exponent m = 0.75 (non-self-restoring insulation)',
+      'Safety factor Ks = 1.15 for internal insulation and 1.05 for external insulation',
+      'Ka uses exponent m = 1.0 for impulses and for power frequency (clean insulators in air)',
+      'Ka is applied to internal insulation too, which is on the safe side',
     ],
     limitations: [
       'Switching impulse PFWV not separately tabulated for Range II (governed by SIWV)',
       'Full statistical convolution integral requires site-measured overvoltage distributions',
+      'The voltage at the equipment is a simplified estimate. The capacitance of a transformer can raise it further',
       'Transferred overvoltages from transformer coupling not modeled',
       'Detailed simulation and the complete IEC 60071-2:2023 application workflow are not implemented',
     ],
@@ -150,7 +152,7 @@ document.addEventListener('DOMContentLoaded', () => {
     sel.appendChild(Object.assign(document.createElement('option'), { value: '', textContent: 'Choose Um' }));
     const all = [
       ...IEC60071_RANGE_I.map(e => ({ um: e.um, range: 'I' })),
-      ...IEC60071_RANGE_II.map(e => ({ um: e.um, range: 'II' })),
+      ...IEC60071_RANGE_II.map(e => ({ um: e.um, range: e.levelsNotHeld ? 'II, levels not held here' : 'II' })),
     ];
     all.forEach(({ um, range }) => {
       const opt = document.createElement('option');
@@ -177,7 +179,8 @@ document.addEventListener('DOMContentLoaded', () => {
       altitudeM: number('altitude-m'),
       groundingType: byId('grounding-type').value,
       approach,
-      lightningImpulse: ticked('li-enabled') ? { representativeKvPeak: number('li-urp'), arresterResidualKvPeak: number('li-ures') } : undefined,
+      insulationType: byId('insulation-type').value,
+      lightningImpulse: ticked('li-enabled') ? { representativeKvPeak: number('li-urp'), arresterResidualKvPeak: number('li-ures'), distanceM: number('li-distance'), steepnessKvPerUs: number('li-steepness') } : undefined,
       switchingImpulse: ticked('si-enabled') ? { representativeKvPeak: number('si-urp'), arresterResidualKvPeak: number('si-ures') } : undefined,
       surgeArresterMcovKv: mcov ?? undefined,
       statisticalLI: approach === 'statistical' && ticked('li-enabled') ? { meanKvPeak: number('stat-li-mean'), cov: number('stat-li-cov') } : undefined,
@@ -193,6 +196,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const positiveOrBlank = (id, text) => { if (byId(id).value.trim() && !(readNumber(id) > 0)) problems.push([id, text]); };
     positiveOrBlank('arrester-mcov', 'Enter an MCOV above 0 kV, or leave it blank.');
     if (inputs.lightningImpulse) ['li-urp', 'li-ures'].forEach(id => positiveOrBlank(id, 'Enter a voltage above 0 kV.'));
+    if (inputs.lightningImpulse) {
+      positiveOrBlank('li-distance', 'Enter a distance above 0 m. The leads of the arrester always count.');
+      positiveOrBlank('li-steepness', 'Enter a steepness above 0 kV/µs.');
+    }
     if (inputs.switchingImpulse) ['si-urp', 'si-ures'].forEach(id => positiveOrBlank(id, 'Enter a voltage above 0 kV.'));
     if (inputs.statisticalLI) {
       positiveOrBlank('stat-li-mean', 'Enter a mean overvoltage above 0 kV.');
@@ -225,6 +232,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const aSel = document.getElementById('approach-select');
     if (aSel && inputs.approach) aSel.value = inputs.approach;
 
+    // A study saved before the page asked has no kind: it stays on Internal, the higher factor.
+    if (inputs.insulationType) document.getElementById('insulation-type').value = inputs.insulationType;
+
     // Studies saved before the impulse inputs were kept hold only the result, so
     // the arrester voltage comes back blank rather than as the form's example.
     const fill = (id, value) => { const el = document.getElementById(id); if (el) el.value = value ?? ''; };
@@ -238,6 +248,8 @@ document.addEventListener('DOMContentLoaded', () => {
       fill(`${prefix}-ures`, impulse.arresterResidualKvPeak);
     };
     restoreImpulse('lightningImpulse', 'li', savedStudy.liResult);
+    fill('li-distance', inputs.lightningImpulse?.distanceM);
+    fill('li-steepness', inputs.lightningImpulse?.steepnessKvPerUs);
     restoreImpulse('switchingImpulse', 'si', savedStudy.siResult);
     if (inputs.statisticalLI) {
       fill('stat-li-mean', inputs.statisticalLI.meanKvPeak);
@@ -254,14 +266,24 @@ document.addEventListener('DOMContentLoaded', () => {
     const { standardRow, atmosphericCorrection: air, safetyFactor, mcovCheck, tovResult: tov, liResult: li, siResult: si, warnings } = result;
     const kv = value => (Number.isFinite(value) ? `${tidyNumber(value, value % 1 ? 1 : 0)} kV` : '–');
     const percent = value => (value === null || value === undefined ? '–' : `${tidyNumber(value, 1)}%`);
-    const list = levels => (levels?.length ? levels.map(level => ([li?.selectedBilKv, si?.selectedSilKv, tov?.selectedPfwvKv].includes(level) && levels.length > 1 ? `<strong>${level}</strong>` : level)).join(', ') : 'None listed');
+    const noLevel = standardRow.levelsNotHeld ? 'Not held here' : 'No standard level';
+    const list = levels => (levels?.length ? levels.map(level => ([li?.selectedBilKv, si?.selectedSilKv, tov?.selectedPfwvKv].includes(level) && levels.length > 1 ? `<strong>${level}</strong>` : level)).join(', ') : standardRow.levelsNotHeld ? noLevel : 'None listed');
     const verdict = pass => (pass === null || pass === undefined ? 'Not checked' : pass ? 'Pass' : 'Fail');
+    const arresterRow = (name, stress, margin, chosen, result) => `<tr><th scope="row">${name}</th><td>${stress}</td><td>${margin ? `${margin.minMarginPct}% above` : '–'}</td><td>${chosen ? kv(chosen) : '–'}</td><td>${percent(margin?.marginPct)}</td><td>${result ?? verdict(margin?.pass)}</td></tr>`;
+    const lightningMargin = () => {
+      const [atEquipment, atArrester] = [marginAtEquipment(li), marginAtArrester(li)];
+      const residual = result.inputs.lightningImpulse?.arresterResidualKvPeak;
+      return [
+        arresterRow('Lightning: level against the arrester', 'Residual voltage', atArrester, li.selectedBilKv, atArrester?.pass && !atEquipment ? 'Only at the arrester' : undefined),
+        arresterRow('Lightning: level at the equipment', li.equipmentKvPeak ? `${kv(residual)} + ${kv(li.equipmentKvPeak - residual)} over ${tidyNumber(result.inputs.lightningImpulse.distanceM)} m` : 'Distance or steepness missing', atEquipment, li.selectedBilKv),
+      ];
+    };
     const impulse = (name, part, chosen, levels) => {
       if (!part) return [`<tr><th scope="row">${name}</th><td>–</td><td>–</td><td>–</td><td>–</td><td>Not checked</td></tr>`];
-      const none = levels?.length ? 'None is high enough' : 'No standard level';
+      const none = levels?.length ? 'None is high enough' : noLevel;
       return [
-        `<tr><th scope="row">${name}: level against the surge</th><td>${kv(part.representativeKvPeak)} × ${part.ks} × ${part.ka}</td><td>${kv(part.ucwKvPeak)}</td><td>${chosen ? kv(chosen) : none}</td><td>${percent(sparePct(chosen, part.ucwKvPeak))}</td><td>${verdict(chosen ? true : levels?.length ? false : null)}</td></tr>`,
-        `<tr><th scope="row">${name}: level against the arrester</th><td>Residual voltage</td><td>${part.protectiveMargin ? `${part.protectiveMargin.minMarginPct}% above` : '–'}</td><td>${chosen ? kv(chosen) : '–'}</td><td>${percent(part.protectiveMargin?.marginPct)}</td><td>${verdict(part.protectiveMargin?.pass)}</td></tr>`,
+        `<tr><th scope="row">${name}: level against the surge</th><td>${kv(part.surgeKvPeak ?? part.representativeKvPeak)} × ${part.ks} × ${part.ka}</td><td>${kv(part.ucwKvPeak)}</td><td>${chosen ? kv(chosen) : none}</td><td>${percent(sparePct(chosen, part.ucwKvPeak))}</td><td>${verdict(chosen ? true : levels?.length ? false : null)}</td></tr>`,
+        ...(part === li ? lightningMargin() : [arresterRow(`${name}: level against the arrester`, 'Residual voltage', part.protectiveMargin, chosen)]),
       ];
     };
     const rows = [
@@ -285,7 +307,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <tbody>${rows.join('')}</tbody>
           </table>
         </div>
-        <p class="field-hint">Impulse voltages are peak values. Safety factor ${safetyFactor} (${result.approach === 'deterministic' ? 'deterministic' : 'statistical'}). Altitude correction at ${tidyNumber(air.altitudeM, 0)} m: ${air.kaLI} for impulses, ${air.kaPF} for power frequency.</p>
+        <p class="field-hint">Impulse voltages are peak values. Safety factor ${safetyFactor}${result.inputs?.insulationType ? ` (${result.inputs.insulationType === 'external' ? 'external' : 'internal'} insulation)` : ', from before the kind of insulation was asked'}. Altitude correction at ${tidyNumber(air.altitudeM, 0)} m: ${air.kaLI} for impulses, ${air.kaPF} for power frequency.</p>
         <h3>Standard levels at Um ${standardRow.um} kV</h3>
         <div class="table-scroll-x">
           <table class="data-table" aria-label="Standard insulation levels">
@@ -293,14 +315,14 @@ document.addEventListener('DOMContentLoaded', () => {
             <tbody><tr><td>${list(standardRow.liwv)}</td><td>${list(standardRow.siwv)}</td><td>${list(standardRow.pfwv)}</td></tr></tbody>
           </table>
         </div>
-        <p class="field-hint">IEC 60071-1, ${standardRow.rangeII ? 'Range II' : 'Range I'}. The level in bold is the one that was chosen.</p>
+        <p class="field-hint">IEC 60071-1, ${standardRow.rangeII ? 'Range II' : 'Range I'}. ${standardRow.levelsNotHeld ? 'This study does not hold the levels for this voltage. Take them from Table 3 of the standard.' : `The level in bold is the one that was chosen.${li?.selectedBilKv && si?.selectedSilKv ? ' The two are chosen one by one, so check that they are a standard pair in Table 3.' : ''}`}</p>
         ${risk ? `<h3>Risk of a flashover per lightning surge</h3>
         <p><strong>${risk.riskOfFailure > 0 ? risk.riskOfFailure.toExponential(2) : 'Below 1e-8'}</strong>. The usual targets are 1e-4 or less for transmission and 1e-3 or less for distribution (IEC 60071-2 Annex A).</p>
         <p class="field-hint">Insulation that flashes over in half of all cases at ${kv(risk.u50)}, z = ${risk.z}.</p>` : ''}
         ${warnings.length ? `<ul class="drc-findings">${warnings.map(warning => `<li class="drc-finding drc-warn"><span class="drc-msg">${escapeHtml(warning)}</span></li>`).join('')}</ul>` : ''}
       </section>`;
     showStudyAnswer(byId('inscoord-answer'), 'insulationCoordination', result, {
-      restored, onAction: action => goToField({ mcov: 'arrester-mcov', residual: 'li-ures', switching: 'si-enabled' }[action]),
+      restored, onAction: action => goToField({ mcov: 'arrester-mcov', residual: 'li-ures', distance: byId('li-distance').value.trim() ? 'li-steepness' : 'li-distance', switching: 'si-enabled' }[action]),
     });
   }
 });

@@ -3,23 +3,26 @@
  *
  * Preliminary generator sizing workflow:
  *   1. Sum all continuous loads with demand factors → required kW
- *   2. Apply site altitude derating (NFPA 110 Annex B):
+ *   2. Apply site altitude derating, from the maker's free altitude and loss where entered, or typically:
  *        3% per 1000 ft above 500 ft (naturally-aspirated diesel)
- *        1% per 1000 ft above 500 ft (turbocharged diesel)
+ *        3.5% per 1000 ft above 2300 ft (turbocharged diesel)
  *   3. Apply ambient temperature derating:
  *        1% per °C above 40 °C standard rating point
  *   4. Evaluate largest motor step load (IEEE 446 §5.3):
  *        startingKva = (HP × 0.746 / (PF × eff)) × LRC_multiplier
  *        Transient voltage dip: dip% = stepLoadKva / (genKva / X'd%)
- *   5. Divide the required site load by the combined capacity factor and
- *      select the nearest standard generator nameplate size
- *   6. Calculate fuel runtime from tank capacity and specific fuel consumption
+ *   5. Check the engine: the running load of everything else plus the kW of the motor start
+ *   6. Divide the largest of the running load, the dip and the engine power by the combined
+ *      capacity factor and select the nearest standard generator nameplate size
+ *   7. Calculate fuel runtime from tank capacity and specific fuel consumption
  *
  * References:
  *   NFPA 110-2022  — Standard for Emergency and Standby Power Systems
  *   NEC 700/701/702 — Emergency / Legally Required / Optional Standby Systems
  *   IEEE 446-1995  — Recommended Practice for Emergency Power Systems in Commercial Buildings
  */
+
+import { ASSUMED_STARTING_POWER_FACTOR, KW_PER_HP } from './loadPower.mjs';
 
 /** Standard generator nameplate kW ratings per EGSA / ISO 8528 commercial availability. */
 export const STANDARD_GEN_SIZES_KW = [
@@ -61,35 +64,49 @@ export const LOWEST_ALTITUDE_FACTOR = 0.5;
 export const LOWEST_TEMPERATURE_FACTOR = 0.6;
 
 /**
+ * The altitude up to which an engine gives its full rating, and the loss above it, where the maker's figures are not
+ * entered. Turbocharged: the lowest free altitude and the highest loss of three published sets.
+ *   Cummins DQFAD, 1000 kW: 2300 ft, 3.5%. https://www.globalpwr.com/wp-content/uploads/cut-sheets/gps-cummins-1000-kw-dqfad-data-sheet.pdf
+ *   Cummins DFEK, 500 kW: 4593 ft, 3.1%. https://www.globalpwr.com/wp-content/uploads/cut-sheets/gps-cummins-500-kw-dfek-data-sheet.pdf
+ *   Caterpillar sample engine at 104 °F: full at 3281 ft, 83.7% at 8202 ft. https://electrical-engineering-portal.com/site-conditions-impact-on-caterpillar-genset-ratings
+ * Naturally aspirated: the 3% NFPA 20 takes for fire pump engines, https://fpdt.naffco.com/engine-derating.php
+ */
+export const TYPICAL_ALTITUDE_LOSS = Object.freeze({
+  'naturally-aspirated': Object.freeze({ freeAltitudeFt: 500, lossPctPer1000Ft: 3 }),
+  turbocharged: Object.freeze({ freeAltitudeFt: 2300, lossPctPer1000Ft: 3.5 }),
+});
+
+/**
  * Apply altitude derating to a generator's rated kW output.
- *
- * Per NFPA 110 Annex B and generator manufacturer data:
- *   - Naturally-aspirated engines:   3% derating per 1,000 ft above 500 ft MSL
- *   - Turbocharged (T/C) engines:    1% derating per 1,000 ft above 500 ft MSL
- *
- * The 500 ft threshold matches the standard reference altitude used by EGSA and most
- * manufacturer curves; no derating is applied below 500 ft.
  *
  * @param {number} ratedKw       Generator nameplate kW at standard site conditions
  * @param {number} altitudeFt    Installation altitude above mean sea level (ft)
  * @param {'naturally-aspirated'|'turbocharged'} [aspiration='naturally-aspirated']
+ * @param {{ freeAltitudeFt?: number|null, lossPctPer1000Ft?: number|null }} [maker] the set's own figures. One that is
+ *   null is taken from TYPICAL_ALTITUDE_LOSS.
  * @returns {{ deratedKw: number, altitudeFactor: number, stopped: boolean, note: string }} `stopped` when the rule would take off more than this page does
  */
-export function derateForAltitude(ratedKw, altitudeFt, aspiration = 'naturally-aspirated') {
+export function derateForAltitude(ratedKw, altitudeFt, aspiration = 'naturally-aspirated', maker = {}) {
   if (!(ratedKw > 0)) throw new Error('ratedKw must be greater than zero');
   if (altitudeFt < 0) throw new Error('altitudeFt must be ≥ 0');
+  const typical = TYPICAL_ALTITUDE_LOSS[aspiration] || TYPICAL_ALTITUDE_LOSS['naturally-aspirated'];
+  const free = maker.freeAltitudeFt ?? typical.freeAltitudeFt;
+  const loss = maker.lossPctPer1000Ft ?? typical.lossPctPer1000Ft;
+  if (!(free >= 0)) throw new Error('The altitude with full rating must be 0 or more.');
+  if (!(loss > 0 && loss <= 20)) throw new Error('The loss per 1,000 ft must be above 0% and no more than 20%.');
 
-  const excessKft = Math.max(0, (altitudeFt - 500) / 1000);
-  const pctPerKft = aspiration === 'turbocharged' ? 0.01 : 0.03;
-  const altitudeFactor = Math.max(LOWEST_ALTITUDE_FACTOR, 1 - pctPerKft * excessKft);
-  const stopped = 1 - pctPerKft * excessKft < LOWEST_ALTITUDE_FACTOR;
+  const excessKft = Math.max(0, (altitudeFt - free) / 1000);
+  const altitudeFactor = Math.max(LOWEST_ALTITUDE_FACTOR, 1 - loss / 100 * excessKft);
+  const stopped = 1 - loss / 100 * excessKft < LOWEST_ALTITUDE_FACTOR;
   const deratedKw = Math.round(ratedKw * altitudeFactor * 10) / 10;
 
-  const note = altitudeFt <= 500
-    ? 'No altitude derating — site is at or below 500 ft MSL.'
-    : `${(pctPerKft * 100).toFixed(0)}% per 1,000 ft derating applied above 500 ft ` +
-      `(${aspiration}). Excess altitude: ${excessKft.toFixed(2)} kft. ` +
-      `Altitude factor: ${(altitudeFactor * 100).toFixed(1)}%.${stopped ? ' It is not lowered further here, although the rule goes on.' : ''}`;
+  const entered = [maker.freeAltitudeFt, maker.lossPctPer1000Ft].filter(value => value !== null && value !== undefined).length;
+  const basis = entered === 2 ? 'the maker’s figures' : `${entered ? 'one of the maker’s figures, the other ' : ''}typical of a ${aspiration} engine`;
+  const freeText = `${free.toLocaleString('en-US')} ft`;
+  const note = altitudeFt <= free
+    ? `No altitude derating. The site is at or below ${freeText} (${basis}).`
+    : `${loss}% per 1,000 ft derating applied above ${freeText} (${basis}). ` +
+      `Excess altitude: ${excessKft.toFixed(2)} kft. Altitude factor: ${(altitudeFactor * 100).toFixed(1)}%.${stopped ? ' It is not lowered further here, although the rule goes on.' : ''}`;
 
   return { deratedKw, altitudeFactor: Math.round(altitudeFactor * 10000) / 10000, stopped, note };
 }
@@ -141,6 +158,7 @@ export function derateForTemperature(ratedKw, ambientC) {
  * @param {number} params.powerFactor     Motor running power factor (0–1, default 0.85)
  * @param {number} params.efficiency      Motor full-load efficiency (0–1, default 0.92)
  * @param {number} params.lrcMultiplier   LRC multiplier (typically 5–7, default 6)
+ * @param {number} params.startingPowerFactor Motor power factor at standstill (0–1, default 0.3). It gives the starting kW.
  * @returns {{ startingKva: number, startingKw: number, recommendedGenKw: number }}
  */
 export function largestMotorStepLoad({
@@ -148,15 +166,18 @@ export function largestMotorStepLoad({
   powerFactor = 0.85,
   efficiency = 0.92,
   lrcMultiplier = 6,
+  startingPowerFactor = ASSUMED_STARTING_POWER_FACTOR,
 }) {
   if (!(motorHp > 0)) throw new Error('motorHp must be greater than zero');
   if (powerFactor <= 0 || powerFactor > 1) throw new Error('powerFactor must be in (0, 1]');
   if (efficiency <= 0 || efficiency > 1) throw new Error('efficiency must be in (0, 1]');
   if (!(lrcMultiplier > 0)) throw new Error('lrcMultiplier must be greater than zero');
 
+  if (!(startingPowerFactor > 0 && startingPowerFactor <= 1)) throw new Error('startingPowerFactor must be in (0, 1]');
+
   const runningKw = (motorHp * 0.746) / efficiency;
   const startingKva = Math.round((runningKw / powerFactor) * lrcMultiplier * 10) / 10;
-  const startingKw = Math.round(startingKva * powerFactor * 10) / 10;
+  const startingKw = Math.round(startingKva * startingPowerFactor * 10) / 10;
   // Generator sizing from step load — assume 0.80 pf rating on generator nameplate
   const recommendedGenKw = Math.ceil(startingKva * 0.80);
 
@@ -178,6 +199,29 @@ export function stepLoadGeneratorKw({ startingKva, xdPrimePct = 25, limitPct = 3
   if (!(xdPrimePct > 0 && xdPrimePct < 100)) throw new Error('xdPrimePct must be in (0, 100)');
   if (!(limitPct > 0 && limitPct < 100)) throw new Error('limitPct must be in (0, 100)');
   return Math.ceil(startingKva * (xdPrimePct / limitPct) * 0.8);
+}
+
+/**
+ * The kW the engine has to give while the largest motor starts last, with everything else running. The voltage dip is the
+ * alternator's limit and says nothing about this one.
+ * Generac GPS-300 guide, https://goemc.com/wp-content/uploads/2022/04/GPS_300_Learners_Guide.pdf : "Start 50hp x 2 = 100
+ * skW + 255 rkW = 355 pkW (400 kW engine)", with 0.85 running kW and 2 starting kW per hp.
+ *
+ * @param {object} params
+ * @param {number} params.continuousKw      Running load of the load table
+ * @param {number} params.startingKw        Starting kW of the motor
+ * @param {number} params.motorRunningKw    Its running kW. A start never counts for less, on a drive for example.
+ * @param {number|null} [params.motorLoadKw] What the load table already counts for this motor. Null counts it on top.
+ * @returns {{ otherLoadKw: number, motorLoadKw: number, motorRunningKw: number, startingKw: number, peakKw: number }}
+ */
+export function engineStartPower({ continuousKw, startingKw, motorRunningKw, motorLoadKw = null }) {
+  if (motorLoadKw !== null && !(motorLoadKw >= 0)) throw new Error('The kW of this motor in the load table must be 0 or more.');
+  // More than the motor takes would be other loads, and those keep running.
+  const inTable = Math.min(motorLoadKw ?? 0, motorRunningKw, continuousKw);
+  const otherLoadKw = continuousKw - inTable;
+  const start = Math.max(startingKw, motorRunningKw);
+  const tidy = value => Math.round(value * 10) / 10;
+  return { otherLoadKw: tidy(otherLoadKw), motorLoadKw: tidy(inTable), motorRunningKw: tidy(motorRunningKw), startingKw: tidy(start), peakKw: tidy(otherLoadKw + start) };
 }
 
 /**
@@ -307,11 +351,15 @@ export function selectStandardSize(requiredKw) {
  * @param {number}  inputs.altitudeFt             Site altitude (ft MSL)
  * @param {number}  inputs.ambientC               Site design ambient temperature (°C)
  * @param {'naturally-aspirated'|'turbocharged'} [inputs.aspiration='naturally-aspirated']
+ * @param {number|null} [inputs.freeAltitudeFt]   Altitude up to which the maker gives the full rating (ft)
+ * @param {number|null} [inputs.altitudeLossPct]  Maker's loss per 1000 ft above it (%)
  * @param {string}  [inputs.nfpa110Type='type-10'] NFPA 110 type key
  * @param {number}  [inputs.motorHp=0]            Largest motor HP (0 = skip step-load check)
  * @param {number}  [inputs.motorPf=0.85]         Largest motor running power factor
  * @param {number}  [inputs.motorEff=0.92]        Largest motor full-load efficiency
  * @param {number}  [inputs.lrcMultiplier=6]      Motor locked-rotor current multiplier
+ * @param {number}  [inputs.motorStartPf=0.3]     Largest motor power factor at standstill
+ * @param {number|null} [inputs.motorLoadKw]      What the loads already count for that motor (kW), null when they don't or nobody said
  * @param {number}  [inputs.xdPrimePct=25]        Generator transient reactance X'd (%)
  * @param {number}  [inputs.voltageDipLimitPct=35] Project-specific voltage-dip screening limit (%)
  * @param {number}  [inputs.fuelCapGal=0]         Fuel tank capacity (gal), 0 = skip
@@ -325,11 +373,15 @@ export function runGeneratorSizingAnalysis(inputs) {
     altitudeFt = 0,
     ambientC = 40,
     aspiration = 'naturally-aspirated',
+    freeAltitudeFt = null,
+    altitudeLossPct = null,
     nfpa110Type = 'type-10',
     motorHp = 0,
     motorPf = 0.85,
     motorEff = 0.92,
     lrcMultiplier = 6,
+    motorStartPf = ASSUMED_STARTING_POWER_FACTOR,
+    motorLoadKw = null,
     xdPrimePct = 25,
     voltageDipLimitPct = 35,
     fuelCapGal = 0,
@@ -348,7 +400,7 @@ export function runGeneratorSizingAnalysis(inputs) {
   // Steps 2 and 3 — Capacity factors describe how much of a generator's
   // standard-condition nameplate rating remains available at the site. The
   // required nameplate rating therefore DIVIDES the load by these factors.
-  const altResult = derateForAltitude(continuousKw, altitudeFt, aspiration);
+  const altResult = derateForAltitude(continuousKw, altitudeFt, aspiration, { freeAltitudeFt, lossPctPer1000Ft: altitudeLossPct });
   const tempResult = derateForTemperature(continuousKw, ambientC);
   const siteCapacityFactor = altResult.altitudeFactor * tempResult.tempFactor;
   const siteDeratedKw = Math.round((continuousKw / siteCapacityFactor) * 10) / 10;
@@ -356,6 +408,7 @@ export function runGeneratorSizingAnalysis(inputs) {
   // Step 4 — Motor step load
   let stepLoad = null;
   let voltageDip = null;
+  let engineStart = null;
 
   if (motorHp > 0) {
     requiredInputs.push(
@@ -366,6 +419,7 @@ export function runGeneratorSizingAnalysis(inputs) {
       powerFactor: motorPf,
       efficiency: motorEff,
       lrcMultiplier,
+      startingPowerFactor: motorStartPf,
     });
 
     // Determine required kW accounting for motor start: the smallest set whose
@@ -377,8 +431,13 @@ export function runGeneratorSizingAnalysis(inputs) {
     });
     const requiredFromStep = stepLoad.dipLimitedGenKw / siteCapacityFactor;
 
+    const power = engineStartPower({
+      continuousKw, startingKw: stepLoad.startingKw, motorRunningKw: motorHp * KW_PER_HP / motorEff, motorLoadKw,
+    });
+    engineStart = { ...power, requiredKw: Math.ceil(Number((power.peakKw / siteCapacityFactor * 10).toFixed(6))) / 10 };
+
     // Select a tentative standard size for voltage dip calculation
-    const tentativeRequiredKw = Math.max(siteDeratedKw, requiredFromStep);
+    const tentativeRequiredKw = Math.max(siteDeratedKw, requiredFromStep, engineStart.requiredKw);
     const tentativeSize = selectStandardSize(tentativeRequiredKw);
     const tentativeNameplateKw = tentativeSize.selectedKw ?? tentativeRequiredKw;
     const siteAvailableKva = tentativeNameplateKw * siteCapacityFactor / 0.8;
@@ -399,12 +458,12 @@ export function runGeneratorSizingAnalysis(inputs) {
     }
   }
 
-  // Step 5 — Required standard-condition nameplate kW. Both the continuous
-  // load and the step-load screen must be supported after site derating.
+  // Step 5 — Required standard-condition nameplate kW. The continuous load, the
+  // step-load screen and the engine power of the start must be supported after site derating.
   const stepRequiredKw = stepLoad
     ? Math.round((stepLoad.dipLimitedGenKw / siteCapacityFactor) * 10) / 10
     : 0;
-  const requiredKw = Math.max(siteDeratedKw, stepRequiredKw);
+  const requiredKw = Math.max(siteDeratedKw, stepRequiredKw, engineStart?.requiredKw ?? 0);
 
   // Step 6 — Standard size selection
   const sizeResult = selectStandardSize(requiredKw);
@@ -471,6 +530,8 @@ export function runGeneratorSizingAnalysis(inputs) {
     altitudeFt,
     ambientC,
     aspiration,
+    freeAltitudeFt,
+    altitudeLossPct,
     altitudeFactor: altResult.altitudeFactor,
     altitudeNote: altResult.note,
     tempFactor: tempResult.tempFactor,
@@ -482,8 +543,11 @@ export function runGeneratorSizingAnalysis(inputs) {
     motorPf,
     motorEff,
     lrcMultiplier,
+    motorStartPf,
+    motorLoadKw,
     xdPrimePct,
     stepLoad,
+    engineStart,
     stepRequiredKw,
     voltageDip,
     requiredKw: Math.round(requiredKw * 10) / 10,

@@ -97,9 +97,9 @@
       <details id="page-help" class="page-help" open>
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Basic wind speed from the ASCE 7 Hazard Tool, the exposure category, the height, the tray width, its covers and the support span.</dd></div>
-          <div><dt>What you get</dt><dd>Design wind pressure and the side force along the tray and on each support.</dd></div>
-          <div><dt>What it means</dt><dd>The side force is what the support and its bracing must resist. Speed counts most, because the force grows with its square. Tray height, covers and a longer span raise it too.</dd></div>
+          <div><dt>What to enter</dt><dd>Basic wind speed from the ASCE 7 Hazard Tool, the exposure category, the height of the tray above grade, the height of its side and the support span.</dd></div>
+          <div><dt>What you get</dt><dd>Design wind pressure and the side force per foot and on each support.</dd></div>
+          <div><dt>What it means</dt><dd>The side force is what the support and its bracing must resist. Speed counts most, because the force grows with its square. A higher tray, a higher side and a longer span raise it too.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
@@ -113,7 +113,7 @@
         <pre>q_z = 0.00256 × K_z × K_zt × K_e × V²   (lb/ft²)</pre>
 
         <p>Design wind force on tray projected area:</p>
-        <pre>F = q_z × G × C_f × A_f</pre>
+        <pre>F = q_z × K_d × G × C_f × A_f, and at least 16 lb/ft² × A_f</pre>
 
         <p>Parameters:</p>
         <ul>
@@ -121,12 +121,13 @@
           <li><strong>K_zt</strong> — topographic factor (1.0 flat terrain, &gt;1.0 near hilltops or ridges)</li>
           <li><strong>V</strong> — basic wind speed (mph) from ASCE 7-22 Fig. 26.5-1A (Risk Cat II)</li>
           <li><strong>G = 0.85</strong> — gust factor for rigid structures (ASCE 7-22 §26.11)</li>
-          <li><strong>C_f</strong> — force coefficient from tray construction, fill condition, cover condition, or engineer override</li>
-          <li><strong>A_f</strong> — projected area = tray width (ft) × span length (ft) × optional exposed-area factor.
-          The width is taken for every tray. It is the true face of a tray on edge. On a tray that lies flat it is
-          larger than the side rail that the wind meets, so the force comes out high. To use the real face, enter
-          its height divided by the tray width as the projected area factor.</li>
+          <li><strong>C_f</strong> — force coefficient 2.0 for every fill, cover and tray type, or your own value. ASCE 7 has no value for cable tray. 2.0 is the value of ASCE's guide for petrochemical plants</li>
+          <li><strong>K_d = 0.85</strong> — wind directionality factor (ASCE 7-22 §26.6)</li>
+          <li><strong>A_f</strong> — projected area = side height (ft) × span length (ft) × optional exposed-area factor. The wind blows sideways, so it meets the side of the tray and not its width</li>
+          <li><strong>16 lb/ft²</strong> — the least wind pressure on the projected area (ASCE 7 §29.7)</li>
         </ul>
+
+        <p>One tray on its own is calculated. Uplift on covers, and shelter from other trays or a pipe rack, are not covered.</p>
 
         <p>NEMA tray capacity screening uses traditional load-class definitions. A
         class is a strength rating, so on a span shorter than the rated one the
@@ -227,8 +228,20 @@
                  value="12" aria-describedby="trayWidthHint" aria-required="true">
           <p id="trayWidthHint" class="field-hint">
             Standard widths: 4, 6, 9, 12, 18, 24, 30, 36 inches.
-            The calculation takes the full width as the face the wind hits. On a tray that lies flat the real face is
-            the side rail and the cables above it, so a wide tray gets a higher force than it sees.
+            For the drawing and the record. The wind meets the side of a level tray, not its width.
+            For a vertical run, enter the width as the side height.
+          </p>
+        </div>
+
+        <div class="field-row">
+          <label for="side-height">
+            Side height, what the wind meets (inches)
+          </label>
+          <input type="number" id="side-height" data-base-unit="in" min="1" max="60" step="any"
+                 value="6" aria-describedby="sideHeightHint" aria-required="true">
+          <p id="sideHeightHint" class="field-hint">
+            The outside height of the side rail. The page starts with a 6 inch rail. A tray of the Raceway Schedule brings its depth.
+            If that is the inside depth, enter the outside height here, often 1 inch more. Add the height of a cover, or of cables stacked above the rail.
           </p>
         </div>
 
@@ -254,7 +267,7 @@
           </select>
           <p id="constructionHint" class="field-hint">
             Schedule mode infers this from each tray's Raceway Schedule type when available.
-            Solid-bottom trays are treated as flat-plate wind surfaces.
+            It is kept with the result and does not change the wind force.
           </p>
         </div>
 
@@ -266,8 +279,8 @@
             <option value="full">Fully filled</option>
           </select>
           <p id="fillHint" class="field-hint">
-            Affects the force coefficient C_f. Fully filled trays are treated as
-            solid surfaces; empty open trays allow more wind to pass through.
+            Kept with the result and drawn. It does not change the force, because the wind meets the side rail
+            whatever lies in the tray. If cables stand above the rail, add their height to the side height.
           </p>
         </div>
 
@@ -279,8 +292,8 @@
             <option value="solid">Solid cover / hood</option>
           </select>
           <p id="coverHint" class="field-hint">
-            Solid covers make the tray behave more like a flat plate. Schedule mode
-            uses each tray's cover value when the Raceway Schedule includes one.
+            Kept with the result. If the cover stands above the rail, add its height to the side height.
+            Schedule mode uses each tray's cover value when the Raceway Schedule includes one.
           </p>
         </div>
 
@@ -289,7 +302,7 @@
           <input type="number" id="force-coefficient-override" min="0.1" max="5" step="any"
                  placeholder="Auto" aria-describedby="cfOverrideHint">
           <p id="cfOverrideHint" class="field-hint">
-            Leave blank to use the selected assumptions. Enter a project-specific
+            Leave blank to use 2.0. Enter a project-specific
             coefficient only when directed by manufacturer data or engineering criteria.
           </p>
         </div>
@@ -299,7 +312,7 @@
           <input type="number" id="projected-area-factor" min="0.1" max="5" step="any"
                  value="1.00" aria-describedby="areaFactorHint">
           <p id="areaFactorHint" class="field-hint">
-            Multiplies tray width × span for unusually exposed covers, side plates,
+            Multiplies side height × span for unusually exposed covers, side plates,
             or project-specific effective area adjustments.
           </p>
         </div>
@@ -354,7 +367,7 @@
 
       <!-- Schedule mode section -->
       <section id="schedule-section" hidden aria-label="Schedule evaluation">
-        <p>Reads tray widths, tray type, and cover condition from the Raceway
+        <p>Reads tray widths, tray depths, tray type, and cover condition from the Raceway
         Schedule where available. Cable weights come from the cable schedule.
         Fill condition and engineering overrides use the defaults entered above.</p>
         <div class="field-row">
@@ -382,7 +395,7 @@
       cable tray installations per ASCE 7-22.</p>
       <p><strong>Single tray mode:</strong> enter wind parameters and tray geometry,
       then click <em>Calculate Wind Load</em>.</p>
-      <p><strong>Schedule mode:</strong> reads tray widths, tray type, and cover
+      <p><strong>Schedule mode:</strong> reads tray widths, tray depths, tray type, and cover
       condition from the current project's Raceway Schedule where available, then
       evaluates every tray using the entered wind parameters.</p>
       <p><strong>Site data:</strong> in a project, the wind speed, exposure and Kzt are entered

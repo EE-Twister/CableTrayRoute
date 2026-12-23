@@ -22,7 +22,7 @@ import { NO_FAULT_STUDY, resolveTccFaultStudy, showFaultSource } from './tcc/fau
 import { joinOneLineSheetLinks } from './sheetLinkJoin.mjs';
 import { saveProjectOnChange } from '../src/projectSaveState.js';
 import { scaleCurve, sanitizeCurve } from './tccUtils.js';
-import { checkCoordination, dialOverrideKey, greedyCoordinate, greedyCoordinateGFP, generateFaultCurrents, interpolateTime } from './tccAutoCoord.mjs';
+import { checkCoordination, describeCoordinationResult, dialOverrideKey, greedyCoordinate, greedyCoordinateGFP, generateFaultCurrents, interpolateTime } from './tccAutoCoord.mjs';
 import {
   createDirectedConnectionMap,
   addDirectedConnection,
@@ -2172,11 +2172,14 @@ async function refreshFaultStudy() {
     calculate: async options => {
       const projectDevices = libraryDevices.filter(device => !device.catalogShard);
       const deviceCatalog = await loadReferencedProtectiveDevices(getOneLine(), { catalog: protectiveDeviceCatalog, additionalDevices: projectDevices }).catch(() => projectDevices);
-      return runShortCircuit({ ...options, deviceCatalog });
+      return runShortCircuit({ ...options, prefaultFactor: getItem('studySettings', null)?.shortCircuit?.prefaultFactor, deviceCatalog });
     }
   });
   faultStudy = next;
   faultStudyBasis = basis;
+  // The damage curve of a large transformer includes the source impedance, which these currents give.
+  const damageCurves = new Map(buildTransformerDamageEntries(getActiveComponentId()).map(entry => [entry.uid, entry]));
+  deviceEntries.forEach(entry => { Object.assign(entry, damageCurves.get(entry.uid)); });
   showFaultSource(document.getElementById('tcc-fault-source'), next);
   faultLine.refresh();
 }
@@ -2954,7 +2957,7 @@ function buildTransformerDamageEntries(targetId) {
     if (!transformers.has(component.id)) transformers.set(component.id, component);
   });
   transformers.forEach(transformer => {
-    const damage = buildTransformerDamageCurve(transformer, refVoltage, refPhases);
+    const damage = buildTransformerDamageCurve(transformer, refVoltage, refPhases, faultStudy.results?.[transformer.id]);
     if (!damage) return;
     overlays.push({
       uid: `transformer-damage:${transformer.id}:${targetId}`,
@@ -4093,13 +4096,8 @@ function autoCoordinate() {
     result.results.forEach((r, i) => {
       if (i === 0) return;
       const entry = phaseOrderedEntries[i];
-      if (!entry || !r.found) return;
-      const baseDevice = entry.selection?.baseDevice;
-      const baseSettings = baseDevice?.settings || {};
-      const phaseDialKey = (baseSettings.longTimePickup !== undefined || baseSettings.longTimeDelay !== undefined)
-        ? 'longTimeDelay'
-        : (baseDevice?.iec60255 === true ? 'tms' : (baseDevice?.ieeeC37112 === true ? 'td' : 'time'));
-      entry.overrides = { ...entry.overrides, [phaseDialKey]: r.timeDial };
+      if (!entry || !r.found || r.timeDial === null) return;
+      entry.overrides = { ...entry.overrides, [dialOverrideKey(entry.selection?.baseDevice)]: r.timeDial };
       if (activeDeviceInputsUpdater) activeDeviceInputsUpdater(entry);
     });
   } else if (phaseDeviceEntries.length === 1) {
@@ -4113,7 +4111,7 @@ function autoCoordinate() {
     gfpResult.results.forEach((r, i) => {
       if (i === 0) return;
       const entry = gfpOrderedEntries[i];
-      if (!entry || !r.found) return;
+      if (!entry || !r.found || r.timeDial === null) return;
       entry.overrides = { ...entry.overrides, [dialOverrideKey(entry.selection?.baseDevice)]: r.timeDial };
       if (activeDeviceInputsUpdater) activeDeviceInputsUpdater(entry);
     });
@@ -4137,7 +4135,8 @@ function autoCoordinate() {
 function coordinationNextAction(result, violation) {
   const device = result?.id || 'upstream device';
   const current = Number.isFinite(violation?.current) ? ` near ${formatCoordinationCurrent(violation.current)} A` : '';
-  return `Next step: increase delay or pickup on ${device}${current}, then rerun Auto-Coordinate and verify equipment references.`;
+  const step = result?.timeDial === null ? `replace ${device}, whose curve has no time setting here, with a slower device or a higher rating` : `increase delay or pickup on ${device}`;
+  return `Next step: ${step}${current}, then rerun Auto-Coordinate and verify equipment references.`;
 }
 
 function showCoordResults(results, allCoordinated, message) {
@@ -4184,11 +4183,11 @@ function showCoordResults(results, allCoordinated, message) {
     }
     if (r.found) {
       lines.push(
-        `<p class="coord-ok-item"><strong>${escapeHtml(r.id)}</strong> – time dial set to ${r.timeDial.toFixed(3)}</p>`
+        `<p class="coord-ok-item"><strong>${escapeHtml(r.id)}</strong> – ${escapeHtml(describeCoordinationResult(r))}</p>`
       );
     } else {
       lines.push(
-        `<p class="coord-warn"><strong>${escapeHtml(r.id)}</strong> – cannot achieve coordination (${r.violations?.length ?? 0} violations at max dial)</p>`
+        `<p class="coord-warn"><strong>${escapeHtml(r.id)}</strong> – ${escapeHtml(describeCoordinationResult(r))}</p>`
       );
       (r.violations ?? []).slice(0, 3).forEach(v => {
         if (!Number.isFinite(v.gap)) return;

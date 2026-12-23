@@ -34,9 +34,12 @@ import { measure, onUnitsChange, unitLabel } from '../units/unitLayer.mjs';
 const STATUS_WORDS = { PASS: ['pass', 'Pass'], FAIL: ['fail', 'Fail'], WARN: ['warn', 'To check'], INCOMPLETE: ['warn', 'Incomplete'] };
 const statusBadge = status => statusBadgeHtml(...(STATUS_WORDS[status] || ['na', 'Not checked']));
 
+/** Group III, for a second group beside the one for gas. */
+const DUST_GROUPS = IEC_EQUIPMENT_GROUPS.filter(group => group.value.startsWith('III'));
+
 const EXAMPLE = {
   area: { id: 'zone-1', label: 'Pump Room', standard: 'IEC', iecZone: '1', gasGroup: 'IIB', tRating: 'T3', geometry: { shape: 'circle', xFt: 40, yFt: 25, radiusFt: 12, zMinFt: 0, zMaxFt: 12 } },
-  device: { id: 'e1', label: 'Junction Box', hazAreaId: 'zone-1', exProtection: 'e', exGroup: 'IIB', tRating: 'T3', xFt: 40, yFt: 25, zFt: 4 },
+  device: { id: 'e1', label: 'Junction Box', hazAreaId: 'zone-1', exProtection: 'eb', exGroup: 'IIB', tRating: 'T3', xFt: 40, yFt: 25, zFt: 4 },
 };
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -379,6 +382,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <label>Gas Zone <select class="area-iec-zone" aria-label="IEC gas zone">${iecGasOpts}</select></label>
         <label>Dust Zone <select class="area-dust-zone" aria-label="IEC dust zone">${iecDustOpts}</select></label>
         <label>Equipment Group <select class="area-iec-group" aria-label="IEC equipment group">${iecGroupOpts}</select></label>
+        <label class="area-second-group">Dust Group (gas and dust) <select class="area-iec-dust-group" aria-label="IEC dust group, where the area has gas and dust">${optionMarkup(DUST_GROUPS, defaults.gasGroup ? defaults.dustGroup : '')}</select></label>
       </div>
       <div class="field-row-inline">
         <label>Minimum T-Rating <select class="area-t-rating" aria-label="Minimum T-rating required">${tRatingOpts}</select></label>
@@ -429,6 +433,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     row.addEventListener('input', handleStudyInputChanged);
     row.addEventListener('change', handleStudyInputChanged);
+    const zones = [row.querySelector('.area-iec-zone'), row.querySelector('.area-dust-zone')];
+    const showSecondGroup = () => { row.querySelector('.area-second-group').hidden = zones.some(zone => !zone.value); };
+    zones.forEach(zone => zone.addEventListener('change', showSecondGroup));
+    showSecondGroup();
 
     areasContainer.appendChild(row);
     updateAreaGeometryFields(row);
@@ -471,6 +479,7 @@ document.addEventListener('DOMContentLoaded', () => {
         area.iecZone  = row.querySelector('.area-iec-zone').value || undefined;
         area.dustZone = row.querySelector('.area-dust-zone').value || undefined;
         area.gasGroup = row.querySelector('.area-iec-group').value || undefined;
+        if (area.iecZone && area.dustZone) area.dustGroup = row.querySelector('.area-iec-dust-group').value || undefined;
       }
 
       return area;
@@ -504,6 +513,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="field-row-inline">
         <label>Ex Protection Type <select class="equip-protection" aria-label="Ex protection type">${protOpts}</select></label>
         <label>Equipment Group <select class="equip-group" aria-label="Equipment group">${groupOpts}</select></label>
+        <label>Second Group, for dust <select class="equip-dust-group" aria-label="Dust group, where the nameplate has a gas and a dust group">${optionMarkup(DUST_GROUPS, defaults.exDustGroup, '-- None --')}</select></label>
         <label>T-Rating <select class="equip-t-rating" aria-label="Equipment T-rating">${tOpts}</select></label>
         <label>Cert Number <input type="text" class="equip-cert" value="${escapeHtml(defaults.certNumber || '')}" placeholder="e.g. IECEx UL 22.0001" aria-label="Certification number"></label>
       </div>
@@ -542,6 +552,7 @@ document.addEventListener('DOMContentLoaded', () => {
       hazAreaId:    row.querySelector('.equip-area-id').value.trim(),
       exProtection: row.querySelector('.equip-protection').value || undefined,
       exGroup:      row.querySelector('.equip-group').value || undefined,
+      exDustGroup:  row.querySelector('.equip-dust-group').value || undefined,
       tRating:      row.querySelector('.equip-t-rating').value || undefined,
       certNumber:   row.querySelector('.equip-cert').value.trim() || undefined,
       xFt:          readOptionalNumber(row.querySelector('.equip-map-x')),

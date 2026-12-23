@@ -1,6 +1,7 @@
 import {
   runQuasiDynamicInParts,
   compactQuasiDynamic,
+  hourText,
   parseProfileCsv,
   builtinDailyProfile,
   builtinAnnualProfile,
@@ -173,7 +174,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function snapshot(step, title) {
     if (!step?.buses) return '';
-    return `<h4>${title}, hour ${step.hour}</h4><p class="field-hint">${(step.loadScale * 100).toFixed(1)}% of what is drawn: ${step.totalLoadKw.toFixed(1)} kW, with ${step.totalLossKw.toFixed(2)} kW lost.</p>
+    return `<h4>${title}, ${hourText(step.hour)}</h4><p class="field-hint">${(step.loadScale * 100).toFixed(1)}% of what is drawn: ${step.totalLoadKw.toFixed(1)} kW, with ${step.totalLossKw.toFixed(2)} kW lost.</p>
       <div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">Bus</th><th scope="col">Voltage (pu)</th><th scope="col">Load (kW)</th><th scope="col">Generation (kW)</th></tr></thead>
       <tbody>${step.buses.map(bus => `<tr><th scope="row">${escapeHtml(bus.label)}</th><td>${bus.Vm.toFixed(4)}</td><td>${(bus.Pd ?? 0).toFixed(1)}</td><td>${(bus.Pg ?? 0).toFixed(1)}</td></tr>`).join('')}</tbody></table></div>`;
   }

@@ -70,9 +70,10 @@ for (const { id } of SAMPLE_REGISTRY) {
 test('the depot carries the current worked out by hand', async () => {
   const { loadFlow, drops } = await open('ev-charging-depot');
   // Four chargers: 600 kW / 0.96 efficiency / 0.98 power factor = 638 kVA, and 2.4 / 0.90 = 2.7 kVA for the controls.
-  // 640 kVA / (1.732 x 0.48 kV) = 770 A, and 775 to 780 A at the 0.99 pu the chargers see.
+  // 640 kVA / (1.732 x 0.48 kV) = 770 A, and 782 A at the 0.984 pu the chargers see.
+  // The utility holds 1.0 pu behind the impedance of its 43.5 MVA, which takes 0.5% at this load.
   const { amps } = loadFlow.lines.find(line => /UTIL-SWBD/.test(`${line.componentName} ${line.componentId}`));
-  assert.ok(amps > 770 && amps < 782, `${amps} A`);
+  assert.ok(amps > 775 && amps < 785, `${amps} A`);
   // One charger: 150 / 0.96 / 0.98 / (1.732 x 0.48) = 191.8 A.
   assert.ok(Math.abs(drops.find(row => row.tag === 'CBL-CHGA-EVSE-301').currentA - 191.8) < 0.1);
 });

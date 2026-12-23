@@ -51,9 +51,9 @@ document.addEventListener('DOMContentLoaded', () => {
     assumptions: [
       'Steady-state thermal equilibrium (single operating point).',
       'Buried groups: mutual heating from cable positions (IEC 60287-2-1 image method); cables share a conduit when they fit.',
-      'Tray groups: screening factor table by cable count.',
+      'Tray groups: factors of IEC 60364-5-52 for one layer, spaced or touching, or for a bundle.',
       'Identical cables in any group; symmetric duct-bank geometry.',
-      'Single-layer tray; touching trefoil for >3-core groups.',
+      'Perforated tray in still air, out of the sun.',
     ],
     limitations: [
       'No transient overload analysis beyond first-order RC screening.',

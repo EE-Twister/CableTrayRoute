@@ -220,7 +220,7 @@ async function runTests() {
       assert.strictEqual(res.status, 200);
       const { shortCircuit } = await res.json();
       const { runShortCircuit } = await import('../analysis/shortCircuit.mjs');
-      const expected = runShortCircuit({ buses: studyComponents, cables: studyCables }, {});
+      const expected = runShortCircuit({ buses: studyComponents, cables: studyCables }, { method: 'IEC' });
       assert.strictEqual(shortCircuit.load_bus.threePhaseKA, expected.load_bus.threePhaseKA);
       assert.ok(shortCircuit.load_bus.threePhaseKA < shortCircuit.source.threePhaseKA,
         'Feeder impedance should reduce the downstream fault current');

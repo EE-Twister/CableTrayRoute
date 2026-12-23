@@ -30,8 +30,11 @@ const cases = {
     assert.match(text(page.byId('bess-sketch')), /Battery, 200 kWh.*Review when closer than 1\.5 m.*Review when closer than 3 m/);
     await run();
     assert.match(answer(page), /^! ?Partly checked|Partly checked/);
-    assert.match(answer(page), /1 of 3 checks was checked\. 2 were not\..*Distances: nothing nearby is entered.*Vent area: the pressure the room can withstand and the gas test value KG are not entered/);
+    assert.match(answer(page), /0 of 3 checks were checked\. 3 were not\..*Distances: nothing nearby is entered.*Vent area: the pressure the room can withstand and the gas test value KG are not entered.*Spread of a cell failure: the UL 9540A test result of the maker is not entered/);
     assert.doesNotMatch(answer(page), /Passes/);
+    // No built-in spread time: it was 896 min for a rack that nobody tested.
+    assert.match(text(page.byId('results')), /Incomplete\. Enter the time through the rack, or where the failure stopped, from the UL 9540A report/);
+    assert.doesNotMatch(text(page.byId('results')), /896|\d min\b(?! screening)/);
     // The next step adds a row and the drawing follows it.
     page.document.querySelector('[data-answer-action="nearby"]').click();
     const row = page.document.querySelector('.exposure-row');
@@ -47,7 +50,16 @@ const cases = {
     page.type('kg-barms', '200');
     await run();
     assert.match(answer(page), /Screening alert The room needs about 8\.1 m² of vent panels, and none is entered\. Office is 2 m away, and the review distance is 3 m\./);
-    assert.match(answer(page), /Time until a whole rack burns 896 min/, '20 min x 16 cells x 0.7 x 8 modules x 0.5');
+    page.type('rack-spread-min', '12');
+    await run();
+    assert.match(answer(page), /In the test a whole rack burned 12 min after one module, under the 30 min screening time\..*Time until a whole rack burns 12 min/);
+    page.type('spread-stop', 'module');
+    await run();
+    assert.match(text(page.byId('spread-stop').closest('label').nextElementSibling), /can't stay in the first module and also have a time/);
+    page.type('rack-spread-min', '');
+    await run();
+    assert.match(text(page.byId('results')), /In the test the failure stayed in the first module\./);
+    assert.doesNotMatch(answer(page), /Passes|Time until a whole rack burns/);
     // A blank or wrong input is named beside its field, and the old result doesn't come back.
     page.type('chemistry', '');
     page.type('volume-m3', '');
@@ -77,7 +89,24 @@ const cases = {
     page.type('chemistry', 'NMC');
     page.byId('calculate-btn').click();
     await page.wait(30);
-    assert.match(answer(page), /generic estimate for NMC/);
+    assert.match(answer(page), /How fast a failure spreads can only come from a test of this battery/);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async bessBlankCells() {
+    const { runBessHazardStudy } = await import('../analysis/bessHazard.mjs');
+    const _inputs = {
+      ratedKwh: 500, chemistry: 'NMC', cellsPerModule: null, modulesPerRack: null, spreadStop: '', cellSpreadMin: 0.2, moduleSpreadMin: 3, rackSpreadMin: 45,
+      ambientC: 25, volumeM3: 100, pstatKpa: 5, predKpa: 20, kgBarMs: 80, providedVentAreaM2: 50, exposures: [],
+    };
+    const page = await open('bessHazard', { project: 'Plant', before: store => store.setStudies({ bessHazard: { ...runBessHazardStudy(_inputs), _inputs } }) });
+    // They came back as the page's 16 cells and 8 modules, which nobody entered, and the next run saved them.
+    assert.deepEqual([page.byId('cells-per-module').value, page.byId('modules-per-rack').value, page.byId('rack-spread-min').value], ['', '', '45']);
+    page.byId('calculate-btn').click();
+    await page.wait(30);
+    const study = (await import('../dataStore.mjs')).getStudies().bessHazard;
+    assert.deepEqual([study._inputs.cellsPerModule, study._inputs.modulesPerRack], [null, null]);
+    assert.match(text(page.byId('results')), /The spread times are entered from a test report\. They hold only for/);
     assert.deepEqual(page.problems, []);
   },
 
@@ -112,14 +141,14 @@ const cases = {
     assert.equal(text(find('.equip-area-problem')), 'No area has this ID.');
     set(find('.equip-area-id'), 'pumps');
     assert.match(text(page.byId('haz-map-inspector')), /–Not checked/);
-    set(find('.equip-protection'), 'd');
+    set(find('.equip-protection'), 'db');
     set(find('.equip-group'), 'IIB');
     set(find('.equip-t-rating'), 'T4');
     page.byId('run-study-btn').click();
     await page.wait(20);
-    // Ex d is for Zones 1 and 2. The area list, the device list and the answer say the same.
-    assert.match(answer(page), /Not allowed Pump junction box may not stand in Pump room\..*Ex d is not rated for Zone 0 \(permitted zones: 1, 2\)/);
-    assert.match(text(find('.haz-zones')), /Ex d ?✕ ?Here, not allowed ?Allowed ?Allowed/);
+    // Ex db is for Zones 1 and 2. The area list, the device list and the answer say the same.
+    assert.match(answer(page), /Not allowed Pump junction box may not stand in Pump room\..*Ex db is not rated for Zone 0 \(permitted zones: 1, 2\)/);
+    assert.match(text(find('.haz-zones')), /Ex db ?✕ ?Here, not allowed ?Allowed ?Allowed/);
     assert.match(text(page.byId('area-results')), /pumps ?Pump room ?✕ ?Fail 1.*Ex ia, Ex ma/);
     set(find('.equip-protection'), 'ia');
     page.byId('run-study-btn').click();
@@ -130,6 +159,41 @@ const cases = {
     page.byId('run-study-btn').click();
     await page.wait(20);
     assert.match(answer(page), /^✓ ?Suitable Pump junction box suits its area\. What/);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async hazareaSaved() {
+    // A project saved when Ex e had no level: it opens with what was saved, and asks for the level when it is run again.
+    const area = { id: 'z1', label: 'Pump room', standard: 'IEC', iecZone: '1', gasGroup: 'IIB', tRating: 'T3', geometry: {} };
+    const device = { id: 'M-1', label: 'Motor', hazAreaId: 'z1', exProtection: 'e', exGroup: 'IIC', tRating: 'T4', certNumber: 'X 1' };
+    const saved = { areas: [{ id: 'z1', label: 'Pump room', standard: 'IEC', iecZone: '1', designation: 'Zone 1', gasGroup: 'IIB', tRating: 'T3', equipCount: 1, status: 'PASS' }],
+      equipment: [{ equipId: 'M-1', label: 'Motor', areaId: 'z1', areaLabel: 'Pump room', pass: true, incomplete: false, warnings: [], failures: [], status: 'PASS' }],
+      summary: { totalAreas: 1, totalEquipment: 1, passCount: 1, failCount: 0, incompleteCount: 0, warnCount: 0, status: 'PASS' }, _inputs: { layout: {}, areas: [area], equipment: [device] } };
+    const page = await open('hazareaclassification', { project: 'Plant', before: store => store.setStudies({ hazAreaClassification: saved }) });
+    const find = selector => page.document.querySelector(selector);
+    const { getStudies } = await import('../dataStore.mjs');
+    assert.equal(find('.equip-protection').value, 'e');
+    assert.deepEqual(getStudies().hazAreaClassification._inputs.equipment, [device], 'opening the page changes nothing');
+    page.byId('run-study-btn').click();
+    await page.wait(20);
+    assert.match(answer(page), /Partly checked Motor can’t be judged.*Ex e does not state its level, and Zone 1 needs Ex eb\. Select the level on the nameplate/);
+    assert.match(text(find('.haz-zones')), /Here, level unknown/);
+    // Gas and dust in one area: the second group appears with the second zone, and both are saved.
+    const set = (selector, value) => { find(selector).value = value; find(selector).dispatchEvent(new Event('change', { bubbles: true })); };
+    assert.equal(find('.area-second-group').hidden, true);
+    set('.area-dust-zone', '21');
+    assert.equal(find('.area-second-group').hidden, false);
+    set('.area-iec-dust-group', 'IIIB');
+    set('.equip-protection', 'ia');
+    page.byId('run-study-btn').click();
+    await page.wait(20);
+    assert.match(answer(page), /Partly checked.*no dust group is entered for the equipment/);
+    set('.equip-dust-group', 'IIIC');
+    page.byId('run-study-btn').click();
+    await page.wait(20);
+    assert.match(answer(page), /Suitable Motor suits its area/);
+    const { areas: [kept], equipment: [keptDevice] } = getStudies().hazAreaClassification._inputs;
+    assert.deepEqual([kept.gasGroup, kept.dustGroup, keptDevice.exGroup, keptDevice.exDustGroup], ['IIB', 'IIIB', 'IIC', 'IIIC']);
     assert.deepEqual(page.problems, []);
   },
 
@@ -161,6 +225,61 @@ const cases = {
     await run();
     assert.match(answer(page), /Not worked out\. 1 input above needs another look/);
     assert.match(text(page.byId('mounting-height').closest('label').nextElementSibling), /Mounting height must be above the workplane height/);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async lightingFile() {
+    // A made-up file: 2 lamps of 1000 lm, 1000 cd along its 0 degree plane and 500 cd across, at every angle down.
+    // Out of the luminaire: 2π x 750 cd = 4712 lm x ballast factor 0.5 = 2356 lm. Its lamps: 2000 x 0.5 = 1000 lm.
+    const file = 'IESNA:LM-63-2002\nTILT=NONE\n2 1000 1 2 2 1 1 0 0 0\n0.5 1 40\n0 90\n0 90\n1000 1000\n500 500\n';
+    const page = await open('lighting');
+    // The test page has no FileReader. This one hands over the text that the "file" holds.
+    globalThis.FileReader = class { readAsText(given) { queueMicrotask(() => this.onload({ target: { result: given.contents } })); } };
+    const load = async contents => {
+      Object.defineProperty(page.byId('ies-file'), 'files', { configurable: true, value: [{ name: 'wide.ies', contents }] });
+      page.byId('ies-file').dispatchEvent(new Event('change', { bubbles: true }));
+      await page.wait(60);
+    };
+    const run = async () => { page.byId('calculate-btn').click(); await page.wait(30); };
+    await load(file.replace('2 2 1 1', '2 2 2 1'));
+    assert.match(text(page.byId('ies-status')), /can't be read: its photometry is type B/);
+    await load(file);
+    assert.match(text(page.byId('ies-status')), /Loaded wide\.ies: 2356 lm out of the luminaire, 40 W\. The bare lamps give 1000 lm, which is less\. Check the file\. Its light is not the same all round, so the direction of its 0° plane matters/);
+    const take = [...page.byId('ies-status').querySelectorAll('button')].find(button => text(button) === 'Use 2356 lm');
+    take.click();
+    assert.equal(String(page.byId('lumens-per-fixture').value), '2356');
+    await run();
+    assert.match(answer(page), /Partly checked The average of .* are enough if the 0° plane of the luminaires points along the room\. Their direction is not entered\./);
+    assert.match(text(page.byId('results')), /Overall result.*Incomplete.*Not checked.*Not checked/);
+    page.document.querySelector('[data-answer-action="direction"]').click();
+    assert.equal(page.document.activeElement.id, 'plane-zero');
+    page.type('plane-zero', '90');
+    await run();
+    assert.match(answer(page), /Passes The path is lit well enough/);
+    assert.match(text(page.byId('results')), /The tick on each luminaire points along its 0° plane/);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async lightingOldProject() {
+    // As the page saved it before it read every direction in the file: one list of candelas, and a pass.
+    const inputs = { label: 'Hall', roomLengthFt: 30, roomWidthFt: 10, ceilingHeightFt: 9, mountingHeightFt: 9, workplaneHeightFt: 0, numFixtures: 1, lumensPerFixture: 2000, llf: 0.8, ceilingReflPct: 80, wallReflPct: 70, fixturePositions: [{ x: 15, y: 5 }], vertAngles: [0, 90], candelas: { 0: 1000, 1: 1000 }, iesLumens: 2000 };
+    const { runLightingStudy } = await import('../analysis/lighting.mjs');
+    const page = await open('lighting', {
+      project: 'Plant',
+      before: store => {
+        const result = runLightingStudy(inputs);
+        const saved = { ...result, warnings: [], egressCheck: { ...result.egressCheck, status: 'pass', pass: true }, _inputs: inputs, _iesData: { totalLumens: 2000, horizAngles: [0, 90], vertAngles: [0, 90], candelaSets: [{ 0: 1000, 1: 1000 }, { 0: 100, 1: 100 }] }, _iesFileName: 'wing.ies' };
+        store.saveStudyResult('lighting', saved, store.captureStudyRunContext('lighting', { inputs, options: inputs, dependencies: [] }));
+      },
+    });
+    assert.equal(page.byId('room-length').value, '30');
+    assert.match(text(page.byId('ies-status')), /Load wing\.ies again\. The project was saved with one side of the luminaire only\./);
+    assert.match(answer(page), /Partly checked The light at each point comes from one side of the luminaire only, so it is not checked\./);
+    assert.doesNotMatch(text(page.byId('results')), /Passes/);
+    // Without the file it is an estimate again, as for any luminaire whose light is not known.
+    page.byId('calculate-btn').click();
+    await page.wait(30);
+    assert.match(answer(page), /by estimate/);
     assert.deepEqual(page.problems, []);
   },
 
@@ -318,6 +437,30 @@ const cases = {
     assert.equal(page.byId('soil-ph').getAttribute('aria-invalid'), 'true');
     assert.doesNotMatch(text(page.byId('cp-form')), /soilPh/);
     assert.equal(page.byId('cp-errors').hidden, true);
+    assert.deepEqual(page.problems, []);
+  },
+
+  // One protection criterion is enough for steel, and a missing reading is never a pass.
+  async cathodicEvidence() {
+    const page = await open('cathodicprotection');
+    const run = async () => { page.byId('cp-form').requestSubmit(); await page.wait(120); };
+    const badge = () => text(page.document.querySelector('#cp-criteria-results .result-badge'));
+    page.byId('criteria-evidence-enabled').click();
+    page.type('test-point-count', '5');
+    page.type('test-point-pass-count', '5');
+    await run();
+    assert.match(text(page.byId('measured-off-potential').closest('.field-row')), /Enter the potential here or the polarization shift below\./);
+    page.type('measured-off-potential', '-780');
+    await run();
+    assert.match(badge(), /^Incomplete/);
+    assert.match(text(page.byId('cp-criteria-results')), /One of the two potential criteria is enough.*A reading is missing.*Not entered.*Not evaluated/);
+    assert.match(answer(page), /Field readings: a reading is missing/);
+    page.type('simulated-polarization-shift', '150');
+    await run();
+    assert.match(badge(), /^Pass/);
+    page.type('simulated-polarization-shift', '60');
+    await run();
+    assert.match(badge(), /^Fail/);
     assert.deepEqual(page.problems, []);
   },
 

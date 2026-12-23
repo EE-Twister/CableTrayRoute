@@ -28,17 +28,21 @@ export function buildAliasMap(records, keys) {
   return map;
 }
 
+/** Less power (kW) or current (A) than this is what the solver leaves on a branch that carries nothing, not a load. */
+const SOLVER_NOISE = 1e-3;
+
 /**
  * Each bus row with the power that passes through it in `Pd` and `Qd`: its own load plus what leaves it by its
  * branches. A load drawn on its own cable has a node of its own, so the row of the MCC that feeds it holds none
- * of its kW, and a feeder read from the row alone would be left without a current or with part of it.
+ * of its kW, and a feeder read from the row alone would be left without a current or with part of it. A capacitor
+ * bank on the bus gives its kvar there, so the feeder doesn't bring them.
  * @param {any} loadFlowResult
  */
 function busesWithThroughPower(loadFlowResult) {
   const keyOf = (id, phase) => `${phase || ''}|${id}`;
   const leaving = new Map();
   const add = (id, phase, kw, kvar) => {
-    if (!(kw > 0)) return;
+    if (!(kw > SOLVER_NOISE)) return;
     const sum = leaving.get(keyOf(id, phase)) || { kw: 0, kvar: 0 };
     leaving.set(keyOf(id, phase), { kw: sum.kw + kw, kvar: sum.kvar + (Number(kvar) || 0) });
   };
@@ -48,7 +52,8 @@ function busesWithThroughPower(loadFlowResult) {
   });
   return (Array.isArray(loadFlowResult?.buses) ? loadFlowResult.buses : []).map(bus => {
     const out = leaving.get(keyOf(bus?.id, bus?.phase));
-    return out ? { ...bus, Pd: (Number(bus.Pd) || 0) + out.kw, Qd: (Number(bus.Qd) || 0) + out.kvar } : bus;
+    const given = Number(bus?.shuntKvar) || 0;
+    return out || given ? { ...bus, Pd: (Number(bus.Pd) || 0) + (out?.kw || 0), Qd: (Number(bus.Qd) || 0) + (out?.kvar || 0) - given } : bus;
   });
 }
 
@@ -111,7 +116,7 @@ export function loadFlowPlaces(loadFlowResult) {
 export function flowLinesByCable(loadFlowResult) {
   const map = new Map();
   (Array.isArray(loadFlowResult?.lines) ? loadFlowResult.lines : []).forEach((/** @type {any} */ line) => {
-    if (!(Number(line?.amps) > 0)) return;
+    if (!(Number(line?.amps) > SOLVER_NOISE)) return;
     new Set(aliases(line, ['id', 'componentId'])).forEach(name => { if (!(map.get(name)?.amps > line.amps)) map.set(name, line); });
   });
   return map;
@@ -151,5 +156,5 @@ function endFlow(bus, volts, phases) {
   const kw = Number(phases === 3 ? bus.linePd ?? bus.Pd : bus.Pd) || 0;
   const powerFactor = powerFactorFromPQ(kw, phases === 3 ? bus.lineQd ?? bus.Qd : bus.Qd);
   const amps = loadCurrent({ kw, powerFactor, voltage, phases }, { volts: voltage || null, phases, basis: 'input' }).amps || 0;
-  return amps > 0 ? { amps, kw: Number(bus.Pd) || kw, powerFactor, at: String(bus.displayLabel || bus.label || bus.name || bus.id) } : null;
+  return amps > SOLVER_NOISE ? { amps, kw: Number(bus.Pd) || kw, powerFactor, at: String(bus.displayLabel || bus.label || bus.name || bus.id) } : null;
 }

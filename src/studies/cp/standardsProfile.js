@@ -22,7 +22,7 @@ export const CP_STANDARDS_PROFILE = {
         {
           key: 'polarizationShift',
           label: 'Polarization criterion',
-          requirement: 'Measured/simulated polarization shift ≥ 100 mV.'
+          requirement: 'Measured/simulated polarization shift ≥ 100 mV. For steel and ductile iron either potential criterion is enough.'
         },
         {
           key: 'testPointCoverage',

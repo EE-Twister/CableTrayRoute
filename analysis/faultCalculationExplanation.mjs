@@ -6,7 +6,7 @@
 
 import { governingFault } from './governingFault.mjs';
 import { interruptingDuty } from './interruptingDuty.mjs';
-/** @typedef {{ type?: string, tag?: string, method?: string, rOhm?: number, xOhm?: number }} ImpedanceSegment */
+/** @typedef {{ type?: string, tag?: string, method?: string, rOhm?: number, xOhm?: number, conductorTemperatureC?: number }} ImpedanceSegment */
 
 /** @param {number} ohm */
 function formatOhm(ohm) {
@@ -39,7 +39,7 @@ export function explainFaultCurrent(shortCircuit, { ratingKA = null, component =
   /** @type {string[]} */
   const lines = [`Fault bus voltage: ${sig(kv)} kV line to line.`];
   for (const segment of segments) {
-    const label = `${segment.tag || segment.type || 'segment'}${segment.type ? ` (${segment.type}${segment.method ? `, ${segment.method}` : ''})` : ''}`;
+    const label = `${segment.tag || segment.type || 'segment'}${segment.type ? ` (${segment.type}${segment.method ? `, ${segment.method}` : ''}${segment.conductorTemperatureC ? ` at ${segment.conductorTemperatureC} °C` : ''})` : ''}`;
     lines.push(`${label}: R ${formatOhm(Number(segment.rOhm) || 0)}, X ${formatOhm(Number(segment.xOhm) || 0)}.`);
   }
   const motors = provenance.network?.motors;
@@ -51,6 +51,10 @@ export function explainFaultCurrent(shortCircuit, { ratingKA = null, component =
   if (motors) {
     lines.push(`${motors.count} running motor${motors.count === 1 ? '' : 's'} supply about ${sig(motors.sharePct)}% of this current (${sig((reportedKA * motors.sharePct) / 100)} kA).`);
     for (const note of Array.isArray(motors.assumptions) ? motors.assumptions : []) lines.push(`Assumed: ${note}`);
+  }
+  const supply = provenance.supply;
+  if (supply && Math.hypot(supply.r, supply.x) > 0) {
+    lines.push(`For the voltage dip of a motor start and for flicker, the supply is taken with cables at ${supply.cableTemperatureC} °C and without running motors: R ${formatOhm(supply.r)} + jX ${formatOhm(supply.x)}.`);
   }
   if (provenance.xrNote) lines.push(provenance.xrNote);
   if (shortCircuit?.kappaMethod === 'c') {

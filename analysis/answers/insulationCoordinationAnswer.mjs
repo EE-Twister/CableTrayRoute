@@ -1,6 +1,6 @@
 // @ts-check
 /** What the insulation coordination study says: the standard level, and how far each rating stands above what it has to hold. */
-import { insulationVerdict } from '../insulationCoordination.mjs';
+import { insulationVerdict, marginAtArrester, marginAtEquipment } from '../insulationCoordination.mjs';
 import { numberOrNull, tidyNumber, withUnit } from '../answerModel.mjs';
 
 /** An arrester rating with less to spare than this reads "near the limit". It only colors the bar; the study passes any rating at or above the need. */
@@ -12,7 +12,7 @@ export const sparePct = (have, need) => (Number(have) > 0 && Number(need) > 0 ? 
 /** @param {any} result the checks that were made and those that were not, in words */
 export function insulationChecks(result) {
   const checks = [
-    ['Lightning', result?.liResult && (result.liResult.selectedBilKv === null || result.liResult.protectiveMargin)],
+    ['Lightning', result?.liResult && !result.standardRow?.levelsNotHeld && (result.liResult.selectedBilKv === null || marginAtEquipment(result.liResult) || marginAtArrester(result.liResult)?.pass === false)],
     ['Switching', result?.siResult?.availableSiwv?.length && (result.siResult.selectedSilKv === null || result.siResult.protectiveMargin)],
     ...(result?.standardRow?.rangeII ? [] : [['Power frequency', result?.tovResult]]),
     ['Arrester voltage rating (MCOV)', result?.mcovCheck],
@@ -26,14 +26,21 @@ export function describeInsulationCoordination(result) {
   const { liResult: li, siResult: si, tovResult: tov, mcovCheck: mcov, standardRow } = result;
   const verdict = insulationVerdict(result);
   const kv = value => withUnit(numberOrNull(value), 'kV');
-  const margin = (part, name) => (part?.protectiveMargin ? [{
-    label: `${name} level above the arrester`, value: numberOrNull(part.protectiveMargin.marginPct), unit: '%', digits: 1,
-    min: numberOrNull(part.protectiveMargin.minMarginPct) ?? (name === 'Lightning' ? 20 : 15), from: 0, limitName: 'needs',
-    status: /** @type {'pass' | 'fail'} */ (part.protectiveMargin.pass ? 'pass' : 'fail'),
+  const margin = (/** @type {any} */ found, /** @type {string} */ label, /** @type {number} */ least) => (found ? [{
+    label, value: numberOrNull(found.marginPct), unit: '%', digits: 1,
+    min: numberOrNull(found.minMarginPct) ?? least, from: 0, limitName: 'needs',
+    status: /** @type {'pass' | 'fail'} */ (found.pass ? 'pass' : 'fail'),
   }] : []);
+  const [atEquipment, atArrester] = [marginAtEquipment(li), marginAtArrester(li)];
+  const liMargin = atEquipment ?? (atArrester?.pass === false ? atArrester : null);
+  // A good margin at the arrester says nothing yet about equipment further on.
+  const marginMissing = Boolean(li?.selectedBilKv && !liMargin);
+  const distanceMissing = marginMissing && Boolean(atArrester);
   const mcovSpare = mcov ? sparePct(mcov.providedMcovKv, mcov.requiredMcovKv) : null;
   const measures = [
-    ...margin(li, 'Lightning'), ...margin(si, 'Switching'),
+    ...margin(liMargin, atEquipment ? 'Lightning level above the voltage at the equipment' : 'Lightning level above the arrester', 20),
+    ...(distanceMissing ? [{ label: 'Lightning level above the voltage at the equipment', value: null, note: `It is ${tidyNumber(atArrester.marginPct, 1)}% at the arrester, and less at the equipment.` }] : []),
+    ...margin(si?.protectiveMargin, 'Switching level above the arrester', 15),
     ...(mcov ? [{
       label: 'Arrester voltage rating (MCOV)', value: numberOrNull(mcov.providedMcovKv), unit: 'kV', min: numberOrNull(mcov.requiredMcovKv), limitName: 'needs', from: 0,
       status: /** @type {'pass' | 'warn' | 'fail'} */ (!mcov.pass ? 'fail' : mcovSpare !== null && mcovSpare < THIN_SPARE * 100 ? 'warn' : 'pass'),
@@ -41,9 +48,9 @@ export function describeInsulationCoordination(result) {
     }] : []),
   ];
   const problems = [
-    li && li.selectedBilKv === null ? `no standard lightning level at Um ${standardRow.um} kV reaches the ${kv(li.ucwKvPeak)} needed` : '',
+    li && li.selectedBilKv === null && !standardRow.levelsNotHeld ? `no standard lightning level at Um ${standardRow.um} kV reaches the ${kv(li.ucwKvPeak)} needed` : '',
     si && si.availableSiwv?.length && si.selectedSilKv === null ? `no standard switching level at Um ${standardRow.um} kV reaches the ${kv(si.ucwKvPeak)} needed` : '',
-    li?.protectiveMargin?.pass === false ? `the lightning margin is ${tidyNumber(li.protectiveMargin.marginPct)}%, below 20%` : '',
+    liMargin?.pass === false ? `the lightning margin ${atEquipment ? 'at the equipment' : 'at the arrester'} is ${tidyNumber(liMargin.marginPct)}%, below 20%` : '',
     si?.protectiveMargin?.pass === false ? `the switching margin is ${tidyNumber(si.protectiveMargin.marginPct)}%, below 15%` : '',
     mcov?.pass === false ? `the arrester’s MCOV of ${kv(mcov.providedMcovKv)} is below the ${kv(mcov.requiredMcovKv)} needed` : '',
     tov && tov.availablePfwvKv?.length && tov.selectedPfwvKv === null ? `no standard power-frequency level at Um ${standardRow.um} kV reaches the ${kv(tov.ucwTovKvRms)} needed` : '',
@@ -56,22 +63,29 @@ export function describeInsulationCoordination(result) {
     // A pass turns into "Partly checked" by itself when a check was left out.
     status: verdict === 'fail' ? 'fail' : !chosen ? 'na' : undefined,
     headline: problems.length ? `${first}.${problems.length > 1 ? ` ${problems.length - 1} more ${problems.length === 2 ? 'check fails' : 'checks fail'}.` : ''}`
-      : chosen ? `Choose equipment with ${chosen}.` : 'No insulation level was chosen, because a surge voltage is missing.',
+      : chosen && marginMissing ? `The equipment needs at least ${chosen}. The lightning margin at the equipment is not checked.`
+      : chosen ? `Choose equipment with ${chosen}.`
+        : standardRow.levelsNotHeld ? `No insulation level was chosen. This study does not hold the standard levels for Um ${standardRow.um} kV.` : 'No insulation level was chosen, because a surge voltage is missing.',
     measures,
     coverage: checks.done < checks.total || !measures.length ? { ...checks, text: `${checks.done} of ${checks.total} checks were made.` } : null,
     meaning: [
+      distanceMissing ? 'Enter the distance from the arrester to the equipment and the steepness of the surge. The level can then come out higher.' : '',
+      atEquipment ? `The arrester holds ${kv(result.inputs?.lightningImpulse?.arresterResidualKvPeak)}, and ${kv(li.equipmentKvPeak)} reaches the equipment ${tidyNumber(numberOrNull(result.inputs?.lightningImpulse?.distanceM))} m away.` : '',
       li?.selectedBilKv ? `The lightning surge needs ${kv(li.ucwKvPeak)} with safety and altitude. ${kv(li.selectedBilKv)} is the next standard level.` : '',
       si?.selectedSilKv ? `The switching surge needs ${kv(si.ucwKvPeak)}. ${kv(si.selectedSilKv)} is the next standard level.` : '',
-      problems.length ? 'Choose an arrester with a lower residual voltage, or equipment for a higher voltage class.' : '',
+      standardRow.levelsNotHeld ? `Take the levels from IEC 60071-1 Table 3 and compare them with the ${[li ? `${kv(li.ucwKvPeak)} for lightning` : '', si ? `${kv(si.ucwKvPeak)} for switching` : ''].filter(Boolean).join(' and the ') || 'surge'} needed.` : '',
+      problems.length ? 'Move the arrester closer, or choose an arrester with a lower residual voltage, or equipment for a higher voltage class.' : '',
     ].filter(Boolean).join(' '),
     next: [
       ...(!mcov ? [{ label: 'Enter the arrester’s MCOV', action: 'mcov' }] : []),
-      ...(li && !li.protectiveMargin && li.selectedBilKv ? [{ label: 'Enter the arrester’s residual voltage', action: 'residual' }] : []),
+      ...(distanceMissing ? [{ label: 'Enter the distance to the arrester', action: 'distance' }] : []),
+      ...(li && !atArrester && li.selectedBilKv ? [{ label: 'Enter the arrester’s residual voltage', action: 'residual' }] : []),
       ...(standardRow.rangeII && !si ? [{ label: 'Switch on the switching check', action: 'switching' }] : []),
     ],
     notes: [
       missing.length ? `Missing: ${missing.join('; ')}.` : '',
       Number(result.inputs?.nominalVoltageKv) <= 1 ? 'IEC 60071 covers equipment above 1 kV. This system is below that.' : '',
+      atEquipment ? 'The voltage at the equipment is the simplified estimate of IEC 60071-2. The capacitance of a transformer can raise it further.' : '',
       'Screening. Confirm the surge voltages and the arrester data with the project’s own insulation study.',
     ],
   };

@@ -53,7 +53,7 @@ export function outageGrid(result) {
       status: !words.length ? 'pass' : radial ? 'warn' : 'fail', lostKW: Number(outage.interruptedLoadKW) || 0,
       overloads: (outage.violations || []).filter(violation => violation.type === 'overload').map(violation => `${violation.element} ${violation.value}`),
       quiet: !words.length && outage.deEnergizedBuses?.length ? `Takes ${outage.deEnergizedBuses.join(', ')} off, with no load on it` : '',
-      stability: !stability?.checked ? '' : `${stability.stable === false ? 'Falls out of step' : 'Stays in step'}${Number.isFinite(stability.deltaMax_deg) ? `, ${tidyNumber(stability.deltaMax_deg, 0)}° at most` : ''}`,
+      stability: !stability?.checked ? '' : `${stability.stable === false ? 'Falls out of step' : 'Stays in step'}${stability.stable !== false && Number.isFinite(stability.deltaMax_deg) ? `, ${tidyNumber(stability.deltaMax_deg, 0)}° at most` : ''}`,
       cells: shown.map(({ bus }) => {
         if (outage.converged === false) return /** @type {CellState} */ ('unknown');
         const own = all.filter(violation => isAt(violation, bus));

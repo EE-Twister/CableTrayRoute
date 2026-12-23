@@ -170,7 +170,15 @@ export function interpolateVoltVar(v_pu, curve) {
  * @param {number} [p.vBus_pu=1.0]         — bus voltage in per-unit
  * @param {boolean} [p.voltVarEnabled=true] — enable Volt-VAR droop per IEEE 1547
  * @param {'A'|'B'} [p.voltVarCategory='B'] — IEEE 1547 Volt-VAR category
- * @returns {{ qMin_kvar, qMax_kvar, qDroop_kvar, pf_min, pf_max, operatingPoint }}
+ * @param {boolean} [p.reactivePriority=false] — true: follow the curve and give up active power for it, as
+ *   IEEE 1547-2018 asks. P = min(P, √(S² − Q²)).
+ *     NREL, https://www.nrel.gov/docs/fy20osti/72701.pdf ("requires reactive power priority")
+ *     NREL, https://www.nrel.gov/docs/fy21osti/77156.pdf ("the DER must follow the volt-var curve even if it
+ *     needs to reduce active power")
+ *   false: hold the active power and cut the reactive power. Load Flow still calls it so, because it keeps
+ *   the active power of the inverter as drawn.
+ * @returns {{ qMin_kvar, qMax_kvar, qDroop_kvar, pCut_kW, pf_min, pf_max, operatingPoint }} qMin and qMax are what is
+ *   left beside the full active power; pCut is the active power given up
  */
 export function ibrPQCapability({
   sRated_kVA,
@@ -178,6 +186,7 @@ export function ibrPQCapability({
   vBus_pu = 1.0,
   voltVarEnabled = true,
   voltVarCategory = IBR_DEFAULTS.voltVarCategory,
+  reactivePriority = false,
 }) {
   const S = Number(sRated_kVA);
   const P = Number(pOutput_kW);
@@ -195,11 +204,12 @@ export function ibrPQCapability({
   if (voltVarEnabled && Number.isFinite(V)) {
     const curve = VOLT_VAR_CURVES[voltVarCategory] || VOLT_VAR_CURVES.B;
     const q_pu = interpolateVoltVar(V, curve);
-    qDroop_kvar = Math.max(qMin_kvar, Math.min(qMax_kvar, q_pu * S));
+    qDroop_kvar = reactivePriority ? q_pu * S : Math.max(qMin_kvar, Math.min(qMax_kvar, q_pu * S));
   }
 
-  const s_op = Math.sqrt(P ** 2 + qDroop_kvar ** 2);
-  const pf_op = s_op > 0 ? P / s_op : 1;
+  const pOp_kW = reactivePriority ? Math.min(P, Math.sqrt(Math.max(0, S ** 2 - qDroop_kvar ** 2))) : P;
+  const s_op = Math.sqrt(pOp_kW ** 2 + qDroop_kvar ** 2);
+  const pf_op = s_op > 0 ? pOp_kW / s_op : 1;
 
   const pf_min = S > 0 ? Math.min(1, P / S) : 1;
   const pf_max = 1;
@@ -208,9 +218,10 @@ export function ibrPQCapability({
     qMin_kvar,
     qMax_kvar,
     qDroop_kvar,
+    pCut_kW: P - pOp_kW,
     pf_min,
     pf_max,
-    operatingPoint: { pOutput_kW: P, qOutput_kvar: qDroop_kvar, sApparent_kVA: s_op, pf: pf_op },
+    operatingPoint: { pOutput_kW: pOp_kW, qOutput_kvar: qDroop_kvar, sApparent_kVA: s_op, pf: pf_op },
   };
 }
 
@@ -496,6 +507,7 @@ export function runIBRStudy(inputs) {
     vBus_pu,
     voltVarEnabled,
     voltVarCategory,
+    reactivePriority: true,
   });
 
   // Update PV Volt-VAR dispatch if applicable
@@ -537,7 +549,7 @@ export function runIBRStudy(inputs) {
 
   // 5. Freq-Watt response
   const freqWatt = freqWattResponse({
-    pMax_kW: pActive_kW,
+    pMax_kW: pqCapability.operatingPoint.pOutput_kW,
     pRated_kW: resourceType === 'bess' ? Number(sRated_kW) || S : S,
     freq_Hz,
   });
