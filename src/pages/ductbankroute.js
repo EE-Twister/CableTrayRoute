@@ -165,6 +165,8 @@ function initPanZoom(){
     place();
   }
   fitDuctbankDrawing=()=>{ if(!moved) fit(); };
+  // The window gets its size after the first drawing, and another one when the browser window changes.
+  if(typeof ResizeObserver==='function') new ResizeObserver(()=>fitDuctbankDrawing()).observe(wrapper);
   function apply(){
     moved=true;
     place();
@@ -1287,8 +1289,8 @@ function autoPlaceConduits(){
      const cells=tr.querySelectorAll('td');
      const x=cells[3].querySelector('input');
      const y=cells[4].querySelector('input');
-     x.value=xCursor+(colMaxR[c]-Rin);
-     y.value=yCursor+(rowMaxR[r]-Rin);
+     x.value=Math.round((xCursor+(colMaxR[c]-Rin))*1000)/1000;
+     y.value=Math.round((yCursor+(rowMaxR[r]-Rin))*1000)/1000;
      xCursor+=2*colMaxR[c]+h;
    }
    yCursor+=2*rowMaxR[r];

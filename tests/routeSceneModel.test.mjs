@@ -4,7 +4,8 @@ import { describe, it } from 'node:test';
 import {
   buildRouteMetrics,
   buildRouteDecisionScore,
-  buildRouteSceneModel
+  buildRouteSceneModel,
+  maxFillText
 } from '../src/routing/routeSceneModel.mjs';
 
 describe('route scene model', () => {
@@ -111,5 +112,15 @@ describe('route scene model', () => {
     });
     assert.equal(model.routes[0].segments.length, 1);
     assert.equal(model.routes[0].segments[0].type, 'tray');
+  });
+
+  it('does not call an unknown fill 0% (N21)', () => {
+    const route = { route_segments: [{ type: 'tray', tray_id: 'A', start: [0, 0, 0], end: [10, 0, 0] }, { type: 'tray', tray_id: 'B', start: [10, 0, 0], end: [20, 0, 0] }] };
+    const tray = (tray_id, filled) => ({ tray_id, start_x: 0, start_y: 0, start_z: 0, end_x: 10, end_y: 0, end_z: 0, current_fill: 0, ...(filled ? { maxFill: 10, slotFills: [1.3], numSlots: 1 } : {}) });
+    const fillOf = trays => maxFillText(buildRouteMetrics(route, buildRouteSceneModel({ raceways: trays }).raceways));
+    assert.equal(fillOf([tray('A'), tray('B')]), 'Not known');
+    assert.equal(fillOf([tray('A', true), tray('B')]), 'Not known', 'the fill of one is not the highest of both');
+    assert.equal(fillOf([tray('A', true), tray('B', true)]), '13%');
+    assert.equal(maxFillText(buildRouteMetrics({ route_segments: [{ type: 'field', start: [0, 0, 0], end: [1, 0, 0] }] })), 'None');
   });
 });

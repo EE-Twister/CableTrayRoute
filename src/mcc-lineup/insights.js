@@ -63,7 +63,7 @@ export function sectionBarsHtml(lineup) {
     ],
     limit: section.room, limitText: `Room for buckets ${inches(section.room)}`,
     valueText: `${inches(Number(section.used.toFixed(1)))} of ${inches(section.room)}`,
-    status: /** @type {any} */ (section.free < -0.001 ? 'fail' : 'pass'),
+    status: /** @type {any} */ (section.free < -0.001 ? 'fail' : section.used > 0 ? 'pass' : 'info'),
     statusText: section.free < -0.001 ? `Over by ${inches(-section.free)}` : section.free < 0.001 ? 'Full' : `Free: ${inches(section.free)}`,
   })), { label: 'Bucket height used in each section', partText: true, legend: false });
 }

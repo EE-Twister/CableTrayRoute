@@ -1295,7 +1295,10 @@ body.ductbank-page .toolbar-btn[aria-disabled="true"] {
 
 .ductbank-page .db-table td input,
 .ductbank-page .db-table td select {
+    box-sizing: border-box;
+    width: 100%;
     min-width: 7rem;
+    margin: 0;
 }
 
 .ductbank-page #conduitTable td:nth-child(6),

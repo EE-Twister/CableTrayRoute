@@ -229,8 +229,10 @@ document.addEventListener('DOMContentLoaded', () => {
     [document.getElementById('voltage-path'), resultsEl].forEach(element => element.classList.toggle('is-outdated', lastStudyStale));
     const { evaluated, total } = study.summary;
     if (options.stale) {
-      const { headline, why } = staleResultWords(getStudyAssessment('voltageDropStudy'));
-      setReadiness('warn', headline, why, 'Run the study again before you export it or use it in a report.');
+      const assessment = getStudyAssessment('voltageDropStudy');
+      const { headline, why } = staleResultWords(assessment);
+      // The notice at the top of the page lists what changed. Once is enough.
+      setReadiness('warn', headline, assessment?.freshness === 'stale' ? 'The numbers here are from before the changes listed at the top of the page.' : why, 'Run the study again before you export it or use it in a report.');
     } else if (!evaluated) {
       setReadiness('warn', 'Nothing to save yet', 'No cable has everything this study needs. The list below says what each one lacks.', study.loadFlowUse);
     } else if (study.runMetadata?.valid === true) {

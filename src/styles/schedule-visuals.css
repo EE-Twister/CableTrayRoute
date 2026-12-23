@@ -228,6 +228,7 @@ body.dark-mode .job-tile img { filter: invert(0.92); }
 #registerTable input[type="number"] { min-width: 6rem; }
 #coverageWarnings { margin-top: 0.75rem; }
 #coverageWarnings li + li { margin-top: 0.4rem; }
+#coverageWarnings .field-hint { display: block; margin: 0.3rem 0 0; }
 
 /* ---- Switching Procedures ---- */
 .procedure-states { margin: 1rem 0; }
