@@ -5,6 +5,7 @@
 // deliverableWorkflow.mjs so the workflow status shown on every page does not
 // pull in pull-card, spool-sheet, and report-package code.
 
+import { everyConduitName } from './projectConduits.mjs';
 import { normalizeRouteResults, routeResultTag } from './routeResults.mjs';
 
 function hasValue(value) {
@@ -92,11 +93,10 @@ export function filterRouteResultsForProject(routeResults = [], {
     : '';
   if (savedFingerprint && currentInputFingerprint && savedFingerprint !== currentInputFingerprint) return [];
   const cableTags = knownCableTags(cables);
-  const nestedConduits = meaningfulRecords(ductbanks).flatMap(ductbank => meaningfulRecords(ductbank.conduits));
   const racewayIds = new Set([
     ...collectRacewayIds(trays, ['tray_id', 'trayId', 'id', 'tag']),
-    ...collectRacewayIds(conduits, ['conduit_id', 'conduitId', 'id', 'tag']),
-    ...collectRacewayIds(nestedConduits, ['conduit_id', 'conduitId', 'id', 'tag']),
+    // Optimal Route calls conduit CND-1 of ductbank DB-1 "DB-1-CND-1".
+    ...everyConduitName({ conduits, ductbanks }),
     ...collectRacewayIds(ductbanks, ['tag', 'id', 'ductbankTag', 'ductbank_id']),
   ]);
 

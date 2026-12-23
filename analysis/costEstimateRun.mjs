@@ -19,7 +19,10 @@ const conduitTag = (/** @type {any} */ conduit) => conduit.conduit_id || conduit
 export function runCostEstimate({ cables = [], trays = [], conduits = [], ductbanks = [], routeResults = [], prices = {} }) {
   const ledger = buildRouteQuantityLedger(/** @type {any} */ ({ routeResults, cables, trays, conduits, ductbanks }));
   const rowsOf = (/** @type {string} */ type) => new Map(ledger.rows.filter((/** @type {any} */ row) => row.type === type).map((/** @type {any} */ row) => [key(row.id), row]));
-  const [cableRows, trayRows, conduitRows] = ['cable', 'tray', 'conduit'].map(rowsOf);
+  const [cableRows, trayRows] = ['cable', 'tray'].map(rowsOf);
+  // C1 of one ductbank is not C1 of another, so a conduit is found by its ductbank and its ID.
+  const placeOf = (/** @type {any} */ parent, /** @type {any} */ id) => `${key(parent)}:${key(id)}`;
+  const conduitRows = new Map(ledger.rows.filter((/** @type {any} */ row) => row.type === 'conduit').map((/** @type {any} */ row) => [placeOf(row.ductbankId, row.conduitId), row]));
   const allConduits = listEveryConduit({ conduits, ductbanks });
   const routeScoped = ledger.status === 'pass' && ledger.summary.routes > 0;
   const scopedCables = routeScoped ? cables.filter(cable => cableRows.has(key(cableTag(cable)))) : cables;
@@ -27,7 +30,11 @@ export function runCostEstimate({ cables = [], trays = [], conduits = [], ductba
     ? trays.filter(tray => trayRows.has(key(trayTag(tray)))).map(tray => { const row = trayRows.get(key(trayTag(tray))); return { ...tray, length_ft: row.quantity, support_quantity: row.supportQuantity || 0 }; })
     : trays;
   const scopedConduits = routeScoped
-    ? allConduits.filter(conduit => conduitRows.has(key(conduitTag(conduit)))).map(conduit => ({ ...conduit, length_ft: conduitRows.get(key(conduitTag(conduit))).quantity }))
+    ? allConduits.flatMap(conduit => {
+      const { ductbankTag, ductbank_tag: tag, ductbank_id: id } = /** @type {any} */ (conduit);
+      const row = conduitRows.get(placeOf(ductbankTag || tag || id, conduitTag(conduit)));
+      return row ? [{ ...conduit, conduit_id: row.id === row.conduitId ? conduitTag(conduit) : row.id, length_ft: row.quantity }] : [];
+    })
     : allConduits;
   const ductbank = routeScoped ? estimateDuctbankCosts(ductbanks, ledger.rows, prices) : { lineItems: [], assemblies: [] };
   return {

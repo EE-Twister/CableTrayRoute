@@ -8,7 +8,7 @@ import {
 import { sizePullBox, parseTradeSizeList } from '../../analysis/pullBoxSizing.mjs';
 import { captureStudyRunContext, getConduits, getDuctbanks, getStudies, hasNamedProjectContext, on, STORAGE_KEYS } from '../../dataStore.mjs';
 import { conduitRecordId } from '../../analysis/ductbankConduitAssignment.mjs';
-import { listEveryConduit } from '../../analysis/projectConduits.mjs';
+import { assignConduitCables } from '../../analysis/conduitCableAssignments.mjs';
 import { describeStudyAnswer } from '../../analysis/studyAnswers.mjs';
 import { projectValue, typedValue } from '../../analysis/valueRecord.mjs';
 import '../../analysis/answers/raceway.mjs';
@@ -39,6 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const addPullboxBtn = document.getElementById('add-pullbox-btn');
   const runBtn        = document.getElementById('run-btn');
   const exportBtn     = document.getElementById('export-btn');
+  const exampleNote   = document.getElementById('example-note');
   const isoCanvas     = document.getElementById('conduit-iso-canvas');
   const isoSummary    = document.getElementById('conduit-iso-summary');
   const isoStatus     = document.getElementById('conduit-iso-status');
@@ -63,6 +64,13 @@ document.addEventListener('DOMContentLoaded', () => {
   ['focusin', 'click'].forEach(type => runsHost.addEventListener(type, event => {
     const row = event.target.closest('.dynamic-row') || (chosenRow?.closest('.dynamic-card') === event.target.closest('.dynamic-card') ? chosenRow : event.target.closest('.dynamic-card')?.querySelector('.dynamic-row'));
     if (row && row !== chosenRow) { chosenRow = row; sketch.refresh(); }
+  }));
+
+  /** The cards of the example as it was added. While they stand there, the page is worked out and not saved. */
+  const exampleCards = () => [...document.querySelectorAll('.dynamic-card[data-example]')];
+  // Typing in the example makes it the person's own run.
+  ['runs-container', 'pullbox-container'].forEach(id => document.getElementById(id).addEventListener('input', event => {
+    if (event.target.closest('.dynamic-card[data-example]')) exampleCards().forEach(card => card.removeAttribute('data-example'));
   }));
 
   addRunBtn.addEventListener('click', () => addRunCard());
@@ -107,6 +115,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (first && ![...first.querySelectorAll('.bend-dim')].some(field => field.value !== '')) first.remove();
     addRunCard('Example run', 1, [{ type: 'offset', dimension: 6, angle: 45 }, { type: '90', dimension: 24 }]);
     addPullBoxCard('Example pull box', 'straight', [1]);
+    [runsHost, document.getElementById('pullbox-container')].forEach(host => { [...host.querySelectorAll('.dynamic-card')].at(-1).dataset.example = 'true'; });
     chosenRow = [...runsHost.querySelectorAll('.dynamic-card')].at(-1).querySelector('.dynamic-row');
     calculate();
   }
@@ -116,7 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // -------------------------------------------------------------------
 
   function projectConduits() {
-    return hasNamedProjectContext() ? listEveryConduit({ conduits: getConduits(), ductbanks: getDuctbanks() }).filter(conduit => conduitRecordId(conduit)) : [];
+    return hasNamedProjectContext() ? assignConduitCables({ conduits: getConduits(), ductbanks: getDuctbanks() }).conduits.filter(conduit => conduitRecordId(conduit)) : [];
   }
   function sizeOf(conduit) { return parseTradeSizeList(`${conduit?.trade_size ?? ''}`).sizes[0]; }
 
@@ -415,6 +424,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const result = { ...runConduitBendSchedule(runsInput), pullBoxResults: sizeBoxes(pullboxInput), _inputs: runInputs };
     renderResults(result);
     exportBtn.disabled = false;
+    exampleNote.hidden = !exampleCards().length;
+    if (!exampleNote.hidden) return;
     saveShownStudy('conduitBendSchedule', result, runContext);
   }
 
@@ -526,6 +537,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     renderIsoPreview(result);
     sketch.refresh();
+    exampleNote.hidden = !exampleCards().length;
   }
 
   function renderIsoPreview(result) {

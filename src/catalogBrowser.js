@@ -201,8 +201,8 @@ export function renderCatalogTable(container, products, {
     { key: 'manufacturer', label: 'Manufacturer' },
     { key: 'catalogNumber', label: 'Catalog No.' },
     { key: 'description', label: 'Description' },
-    { key: 'dimensions.widthIn', label: 'Width (in)' },
-    { key: 'dimensions.depthIn', label: 'Depth (in)' },
+    { key: 'dimensions.widthIn', label: 'Width (in)', baseUnit: 'in' },
+    { key: 'dimensions.depthIn', label: 'Depth (in)', baseUnit: 'in' },
     { key: 'material', label: 'Material' },
     { key: 'unit', label: 'Unit' },
     { key: 'commercial.listPriceUsd', label: 'List Price' },
@@ -215,6 +215,7 @@ export function renderCatalogTable(container, products, {
     const th = document.createElement('th');
     th.scope = 'col';
     th.textContent = col.label;
+    if (col.baseUnit) th.dataset.baseUnit = col.baseUnit;
     headerRow.appendChild(th);
   }
   thead.appendChild(headerRow);
@@ -399,9 +400,9 @@ const ADD_FORM_FIELDS = `
     <legend>Physical &amp; commercial</legend>
     <label class="catalog-filter-label">Material <input class="catalog-filter-input" name="material" placeholder="steel"></label>
     <label class="catalog-filter-label">Finish <input class="catalog-filter-input" name="finish" placeholder="pre-galvanized"></label>
-    <label class="catalog-filter-label">Width (in) <input class="catalog-filter-input" name="width_in" type="number" min="0" step="0.25"></label>
-    <label class="catalog-filter-label">Depth (in) <input class="catalog-filter-input" name="depth_in" type="number" min="0" step="0.25"></label>
-    <label class="catalog-filter-label">Weight (lb) <input class="catalog-filter-input" name="weight_lb" type="number" min="0" step="0.1"></label>
+    <label class="catalog-filter-label">Width (in) <input class="catalog-filter-input" name="width_in" data-base-unit="in" type="number" min="0" step="0.25"></label>
+    <label class="catalog-filter-label">Depth (in) <input class="catalog-filter-input" name="depth_in" data-base-unit="in" type="number" min="0" step="0.25"></label>
+    <label class="catalog-filter-label">Weight (lb) <input class="catalog-filter-input" name="weight_lb" data-base-unit="lb" type="number" min="0" step="0.1"></label>
     <label class="catalog-filter-label">Load Class <input class="catalog-filter-input" name="load_class" placeholder="20A"></label>
     <label class="catalog-filter-label">Unit
       <select class="catalog-filter-select" name="unit">

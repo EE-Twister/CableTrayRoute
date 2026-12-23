@@ -18,7 +18,7 @@ provides a printable/exportable CSV schedule.
 
 In a project, **Take a conduit of the project** fills the name, the trade size and the end coordinates of a run from the Raceway Schedule. The run keeps the bends you type, since the project holds none. If the conduit changes in the schedule afterwards, the saved result reads out of date.
 
-The page starts empty. **Show an example** adds a run and a pull box to try. It works without a project, and then nothing is stored. Lengths follow **Settings > Units**. The CSV stays in inches.
+The page starts empty. **Show an example** adds a run and a pull box to try. The example is worked out and not saved until you change it. The page works without a project, and then nothing is stored. Lengths follow **Settings > Units**. The CSV stays in inches.
 
 ## Calculation Basis
 

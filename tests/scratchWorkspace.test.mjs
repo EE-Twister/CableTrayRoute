@@ -56,6 +56,25 @@ beforeEach(async () => {
 });
 
 describe('work typed with no project open', () => {
+  it('counts what was typed on Optimal Route, puts it aside and brings it back in the schedules', async () => {
+    const session = { fillLimit: 30, cableList: [{ name: 'R-1', start: [0, 0, 0], end: [9, 0, 0], typedWithoutProject: true }, { name: 'FROM-SCHEDULE' }],
+      manualTrays: [{ tray_id: 'T-1', start_x: 0, width: 12, height: 4, shape: 'STR', raceway_type: 'tray', typedWithoutProject: true }] };
+    const trays = inTab => inTab(({ store }) => store.getTrays().map(tray => [tray.tray_id, tray.inside_width, tray.tray_depth]));
+    await tab(({ store }, value) => { store.setCables([]); store.setItem('ctrSession', value); }, session);
+    await run(tab, 'openProjectByName', [], 'P');
+    assert.deepEqual([await tags(tab), await trays(tab), await kept(tab)], [['P-1'], [], ['1 cable and 1 tray']]);
+    await run(tab, 'closeProject');
+    assert.deepEqual([await tags(tab), await trays(tab), await kept(tab)], [['R-1'], [['T-1', 12, 4]], []]);
+    // The rows of a sample are nobody's work.
+    await tab(({ store }, value) => { store.setCables([]); store.setTrays([]); store.setItem('ctrSession', { ...value, sampleDataMode: true }); }, session);
+    assert.equal(await tab(({ store }) => store.scratch.describe()), null);
+  });
+
+  it('closing a project takes its rows off Optimal Route, and keeps the settings of the page', async () => {
+    await tab(({ store }) => { store.setCables([]); store.loadProject('P'); store.setItem('ctrSession', { fillLimit: 30, cableList: [{ name: 'P-1' }], manualTrays: [{ tray_id: 'P-T' }] }); store.closeProject(); });
+    assert.deepEqual(await tab(({ storage }) => storage.getProjectState().settings.session), { fillLimit: 30 });
+  });
+
   it('counts a bank drawn on the Ductbank page, so that opening a project puts it aside', async () => {
     await tab(({ store }) => { store.setCables([]); store.setItem('ductbankSession', { ductbankDepth: '36', conduits: [], cables: [] }); });
     assert.equal(await tab(({ store }) => store.scratch.describe()), null, 'the settings of an empty bank are no work');

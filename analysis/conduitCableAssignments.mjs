@@ -6,8 +6,22 @@
  */
 import { buildConduitCableMap, extractRacewayIds, recordId } from './conduitFill.mjs';
 import { listEveryConduit } from './projectConduits.mjs';
+import { cableRacewayPlaces } from './racewayAssignments.mjs';
 
 const key = value => String(value ?? '').trim().toLowerCase();
+const text = value => String(value ?? '').trim();
+
+/**
+ * Every raceway a cable names, or was routed through. Samples and imported files can give the ductbank and the conduit
+ * in two fields: together they are the full name of the conduit.
+ * @param {any} cable @returns {string[]}
+ */
+function racewayNames(cable) {
+  const { ids } = cableRacewayPlaces(cable, extractRacewayIds(cable));
+  const conduits = [cable?.conduit_id, cable?.conduitId, cable?.conduit].map(text).filter(Boolean);
+  const parents = [...ids, text(cable?.ductbankTag), text(cable?.ductbank_id)].filter(Boolean);
+  return [...new Set([...ids, ...conduits, ...conduits.flatMap(id => parents.map(parent => `${parent}-${id}`))])];
+}
 
 /**
  * @param {{ conduits?: object[], ductbanks?: object[], cables?: object[], conduitCableMap?: any }} project
@@ -39,7 +53,7 @@ export function assignConduitCables({ conduits = [], ductbanks = [], cables = []
   const unclear = new Map();
   if (!explicit) {
     cables.forEach(cable => {
-      const matches = extractRacewayIds(cable).map(name => ({ name, labels: [...(byName.get(key(name)) ?? [])] }));
+      const matches = racewayNames(cable).map(name => ({ name, labels: [...(byName.get(key(name)) ?? [])] }));
       const found = new Set(matches.filter(({ labels }) => labels.length === 1).map(({ labels }) => labels[0]));
       // A second field of the cable, such as "DB-1-C1" beside "C1", can say which one is meant.
       matches.filter(({ labels }) => labels.length > 1 && !labels.some(label => found.has(label))).forEach(({ name, labels }) => {

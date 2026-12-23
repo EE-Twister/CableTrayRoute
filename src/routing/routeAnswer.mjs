@@ -59,9 +59,9 @@ export function useBarHtml(value, { verdict = true } = {}) {
     <span class="util-label">${share.toFixed(1)}%</span>${verdict ? ` ${statusBadgeHtml(status, VERDICTS[status])}` : ''}</span>`;
 }
 
-/** What an edit in the two tables of the page changes. @param {{ sample: boolean, inProject: boolean, keepsTyping: boolean }} state */
-export function editScopeText({ sample, inProject, keepsTyping }) {
+/** What an edit in the two tables of the page changes. @param {{ sample: boolean, inProject: boolean }} state */
+export function editScopeText({ sample, inProject }) {
   if (sample) return 'This is sample data. Your edits here change no project.';
   if (inProject) return 'An edited or deleted cable changes the Cable Schedule of the open project at once, and a new cable joins it when you run the routing. Trays that you edit here stay on this page.';
-  return keepsTyping ? 'No project is open. The cables go to the Cable Schedule of this browser, and the trays stay on this page.' : 'No project is open. What you type stays on this page.';
+  return 'No project is open. The cables and trays that you type are kept in this browser. Save as a project puts them in its Cable Schedule and Raceway Schedule.';
 }

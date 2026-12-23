@@ -75,7 +75,7 @@ When something was typed in a schedule with no project open, the result is kept 
 
 ## Working with no project open
 
-Equipment List, Load List, Cable Schedule, Raceway Schedule, Panel Schedule and the One-Line keep what is entered with no project open. It is one shared workspace in this browser: the Cable Schedule sees the loads typed in the Load List, and all of it is there after a reload. A line under the page heading reads "Not in a project. Kept in this browser." with two buttons:
+Equipment List, Load List, Cable Schedule, Raceway Schedule, Panel Schedule and the One-Line keep what is entered with no project open. It is one shared workspace in this browser: the Cable Schedule sees the loads typed in the Load List, and all of it is there after a reload. The cables and trays typed on Optimal Route belong to it too: they go to the Cable Schedule and the Raceway Schedule when the workspace is saved as a project. A line under the page heading reads "Not in a project. Kept in this browser." with two buttons:
 
 - **Save as a project** names the workspace. Every row, drawing, setting, scenario and study result goes into the new project, and the workspace is empty the next time no project is open. A name that is in use is refused.
 - **Clear** deletes the workspace after a question.

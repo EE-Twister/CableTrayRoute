@@ -10,6 +10,7 @@ import { savedFaultAt, savedStudyResult } from './savedStudyValues.mjs';
 import { cableRacewayPlaces } from './racewayAssignments.mjs';
 import { isPowerCable, powerCablesTogether } from './cableGroupCount.mjs';
 import { cableFrom, cableRunCount } from './cableScheduleFields.mjs';
+import { locateConduit } from './projectConduits.mjs';
 import { siteValue } from './siteData.mjs';
 import { DEFAULT_SYSTEM_FREQUENCY_HZ, drawnFrequencyHz } from './systemFrequency.mjs';
 
@@ -790,11 +791,7 @@ function cableRacewayAssignments(cable = {}) {
 }
 
 function projectDuctbankId(ductbank = {}) {
-  return text(ductbank.ductbank_id || ductbank.id || ductbank.tag);
-}
-
-function projectConduitId(conduit = {}) {
-  return text(conduit.conduit_id || conduit.id || conduit.tag);
+  return text(ductbank.tag || ductbank.ductbank_id || ductbank.id);
 }
 
 function cableVoltageClass(cable = {}, operatingVoltage = 0) {
@@ -861,16 +858,8 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
   const designBasis = project.designBasis || {};
   const racewayIds = cableRacewayAssignments(cable);
   const ductbanks = Array.isArray(project.ductbanks) ? project.ductbanks : [];
-  const nestedConduits = ductbanks.flatMap(ductbank => (ductbank.conduits || []).map(conduit => ({ ...conduit, ductbank })));
-  const assignedConduit = [...(project.conduits || []), ...nestedConduits]
-    .find(conduit => racewayIds.includes(projectConduitId(conduit)));
-  const assignedDuctbank = ductbanks.find(ductbank => (
-    racewayIds.includes(projectDuctbankId(ductbank))
-    || (ductbank.conduits || []).some(conduit => racewayIds.includes(projectConduitId(conduit)))
-  )) || assignedConduit?.ductbank || null;
+  const { conduit: assignedConduit, ductbank: assignedDuctbank, inConduit, ductbankPlace } = locateConduit(racewayIds, { conduits: project.conduits, ductbanks });
   const inTray = racewayIds.some(id => (project.trays || []).some(tray => [tray.id, tray.tray_id, tray.tag].includes(id)));
-  const inConduit = Boolean(assignedConduit || assignedDuctbank)
-    || racewayIds.some(id => (project.conduits || []).some(conduit => [conduit.id, conduit.conduit_id, conduit.tag].includes(id)));
   const voltage = scope.voltageV;
   const rawSizeMm2 = cableSizeMm2(cable.conductor_size || cable.size) || finite(cable.size_mm2, 0);
   // Use the cable's actual cross-section. Rounding UP to the next IEC size (a
@@ -889,7 +878,7 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
     .filter(({ ids }) => ids.some(id => racewayIds.includes(id)));
   const group = powerCablesTogether(cable, project.cables, ownTrays.length ? ownTrays : assignedDuctbank ? [{
     name: projectDuctbankId(assignedDuctbank),
-    ids: [projectDuctbankId(assignedDuctbank), ...(assignedDuctbank.conduits || []).map(projectConduitId)],
+    ids: ductbankPlace,
   }] : []);
   const tradeSize = finite(assignedConduit?.trade_size || assignedConduit?.size || assignedDuctbank?.trade_size, 0);
   // Somebody can rate the cable for another installation. Its surroundings are then those of that one.

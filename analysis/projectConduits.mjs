@@ -61,3 +61,53 @@ export function listEveryConduit({ conduits = [], ductbanks = [] } = {}) {
   }));
   return [...inDuctbanks, ...others];
 }
+
+/** What cables and routes call a conduit: short names such as "C1", and full ones such as "DB-1-C1". All in lower case. */
+function namesOf(conduit, ductbank) {
+  const short = ['conduit_id', 'conduitId', 'id', 'tag', 'tray_id'].map(field => key(conduit[field])).filter(Boolean);
+  const id = key(conduitRecordId(conduit));
+  const parents = [...(ductbank ? ductbankNames(ductbank) : []), ...PARENT_FIELDS.map(field => key(conduit[field]))].filter(Boolean);
+  return { short, full: id ? [...new Set(parents.map(parent => `${parent}-${id}`))] : [] };
+}
+
+/**
+ * Where a cable lies among the conduits and ductbanks, from the raceways it names.
+ *
+ * Conduits are numbered per ductbank, so "C1" alone can fit several. Then `conduit` is null and `inConduit` still true:
+ * the cable lies in a conduit, and nobody can tell which.
+ * @param {string[]} racewayIds
+ * @param {{ conduits?: object[], ductbanks?: object[] }} project
+ * @returns {{ conduit: any, ductbank: any, inConduit: boolean, ductbankPlace: string[] }} `ductbankPlace` is every name
+ *   that puts another cable in the same ductbank
+ */
+export function locateConduit(racewayIds, { conduits = [], ductbanks = [] } = {}) {
+  const wanted = new Set(racewayIds.map(key).filter(Boolean));
+  const isWanted = names => names.some(name => wanted.has(name));
+  const entries = [
+    ...rows(ductbanks).flatMap(ductbank => rows(ductbank.conduits).map(conduit => ({ conduit, ductbank, ...namesOf(conduit, ductbank) }))),
+    ...conduitsOutsideDuctbanks(conduits, ductbanks).map(conduit => ({ conduit, ductbank: null, ...namesOf(conduit, null) })),
+  ];
+  const short = entries.filter(entry => isWanted(entry.short));
+  const only = list => (list.length === 1 ? list[0] : null);
+  const beside = short.filter(entry => entry.ductbank && isWanted(ductbankNames(entry.ductbank)));
+  const found = entries.find(entry => isWanted(entry.full)) || only(short) || only(beside) || only(short.filter(entry => entry.ductbank));
+  const ductbank = found?.ductbank || rows(ductbanks).find(bank => isWanted(ductbankNames(bank))) || null;
+  const times = new Map();
+  entries.filter(entry => entry.ductbank).forEach(entry => new Set(entry.short).forEach(name => times.set(name, (times.get(name) || 0) + 1)));
+  const own = entries.filter(entry => ductbank && entry.ductbank === ductbank);
+  return {
+    conduit: found?.conduit || null,
+    ductbank,
+    inConduit: Boolean(found || short.length || ductbank),
+    ductbankPlace: ductbank ? [...new Set([...ductbankNames(ductbank), ...own.flatMap(entry => [...entry.full, ...entry.short.filter(name => times.get(name) === 1)])])] : [],
+  };
+}
+
+/** Every name a route or a cable can use for a conduit of the project, short or full, in lower case. @returns {Set<string>} */
+export function everyConduitName({ conduits = [], ductbanks = [] } = {}) {
+  const names = [
+    ...rows(ductbanks).flatMap(ductbank => rows(ductbank.conduits).map(conduit => namesOf(conduit, ductbank))),
+    ...rows(conduits).map(conduit => namesOf(conduit, null)),
+  ];
+  return new Set(names.flatMap(({ short, full }) => [...short, ...full]));
+}
