@@ -127,8 +127,7 @@ export function parseHarmonicSpectrumPoints(spectrum) {
     });
   } else if (typeof spectrum === 'string') {
     // In the notations that the studies read (analysis/harmonics.js, parseSpectrum), such as "5: 20%; 7=14".
-    spectrum.replace(/%/g, '').replace(/\s*([:=])\s*/g, '$1').split(/[,;\s]+/).forEach(part => {
-      if (!part) return;
+    spectrum.replace(/%/g, '').replace(/\s*([:=])\s*/g, '$1').split(/[,;\s]+/).filter(Boolean).forEach(part => {
       const [orderPart, percentPart] = part.split(/[:=]/);
       const order = Number(orderPart);
       const percent = Number(percentPart ?? orderPart);

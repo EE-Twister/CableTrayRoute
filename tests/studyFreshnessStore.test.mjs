@@ -264,3 +264,22 @@ test('a teammate\'s save and a share link keep what the verdict needs', async ()
   assert.match(describeStudyChanges(assessment).text, /Cable Schedule/);
   assert.equal(store.getStudyAssessment('sagTension').freshness, 'current');
 });
+
+test('Arc Flash run from the One-Line stays up to date when Short Circuit is run again by another method', async () => {
+  const { createStudyExecutionController } = await import('../src/one-line/studyExecutionController.mjs');
+  const { buildStudyProvenance } = await import('../analysis/studyLifecycle.mjs');
+  const nothing = () => {};
+  const controller = createStudyExecutionController({
+    ...store, buildStudyProvenance, buttons: {}, getStudySettings: () => ({ shortCircuit: { method: 'ANSI' } }), getActiveSheet: () => 0,
+    getProtectiveDeviceCatalog: () => [], loadReferencedProtectiveDevices: async () => [], getSheetsRevision: () => 1, assertSheetsUnchanged: store.getOneLine,
+    runShortCircuit: () => ({ 'comp-mcc-101': { threePhaseKA: 20 } }), runArcFlash: async () => ({ 'comp-mcc-101': { incidentEnergy: 4 } }),
+    generateArcFlashReport: nothing, renderStudyResults: nothing, render: nothing,
+  });
+  await controller.runArcFlashStudy();
+  assert.equal(store.getStudies().shortCircuit['comp-mcc-101'].threePhaseKA, 20);
+  assert.equal(store.getStudyAssessment('arcFlash').freshness, 'current');
+  await runShortCircuitStudy({ method: 'IEC' });
+  // The page of Arc Flash already recorded no Short Circuit. The One-Line still did.
+  assert.equal(store.getStudyAssessment('arcFlash').freshness, 'current');
+  assert.deepEqual(store.getStudyProvenance().arcFlash.dependencies, []);
+});

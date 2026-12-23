@@ -3,12 +3,12 @@ import {
   applyShortCircuitResultsToDiagram,
 } from './studyResultProjection.mjs';
 import { isUsableLoadFlowResult } from '../../analysis/loadFlowBusStatus.mjs';
-import { dependencySnapshot, fingerprintDependencies, isFailedRunOverSavedResult } from '../../analysis/studyLifecycle.mjs';
+import { isFailedRunOverSavedResult } from '../../analysis/studyLifecycle.mjs';
 
 export function createStudyExecutionController({
   buttons, getOneLine, setOneLine, getStudies, setStudies, captureStudyRunContext,
   saveStudyResult, getStudyAssessment, haveRunInputsChanged, rebaseStudyRunContext,
-  getStudyProjectIdentity, getCurrentScenario, buildStudyProvenance,
+  getStudyProjectIdentity, getCurrentScenario,
   getStudySettings, getActiveSheet, getProtectiveDeviceCatalog, loadReferencedProtectiveDevices,
   getCables, getTccSettings, getSiteFrequencyHz, runLoadFlow, runShortCircuitOffMain, runShortCircuit, runArcFlash, runHarmonics,
   runNetworkHarmonics, runMotorStart, runReliability, assertSheetsUnchanged,
@@ -115,16 +115,10 @@ export function createStudyExecutionController({
     const options = await buildShortCircuitOptions(solverInput, settings);
     const { deviceCatalog } = options;
     const shortCircuit = runShortCircuit(options);
-    const shortCircuitContextForSave = contextAfterOverlay(shortCircuitContext);
-    const shortCircuitProvenance = buildStudyProvenance?.('shortCircuit', shortCircuit, shortCircuitContextForSave);
     // The run context records the study options; the cable schedule and TCC
     // settings are already covered by the project input fingerprint.
     const { cables: _cables, tccSettings: _tccSettings, ...contextOptions } = options;
-    const arcFlashContext = beginStudy('arcFlash', { oneLine: solverInput, settings: settings.shortCircuit }, contextOptions, {
-      dependencies: shortCircuitProvenance ? {
-        shortCircuit: dependencySnapshot(shortCircuit, shortCircuitProvenance),
-      } : undefined
-    });
+    const arcFlashContext = beginStudy('arcFlash', { oneLine: solverInput, settings: settings.shortCircuit }, contextOptions);
     const arcFlash = await runArcFlash({ shortCircuit: { ...options }, deviceCatalog });
     const current = assertSheetsUnchanged(revision, 'Arc flash');
     assertRunContextUnchanged('shortCircuit', shortCircuitContext);
@@ -133,25 +127,10 @@ export function createStudyExecutionController({
     applyShortCircuitResultsToDiagram(current, shortCircuit);
     current.sheets.flatMap(sheet => sheet.components).forEach(component => { component.arcFlash = arcFlash[component.id]; });
     setOneLine({ activeSheet: getActiveSheet(), sheets: current.sheets });
-    // The synchronous short-circuit projection is part of this run's saved
-    // source. Recompute its provenance after projection, then bind Arc
-    // Flash to that actual same-run dependency rather than the pre-overlay
-    // prediction. Async edit/project guards above still reject intervening
-    // changes before this controlled commit.
-    const shortCircuitSaveContext = contextAfterOverlay(shortCircuitContext);
-    const actualShortCircuitProvenance = buildStudyProvenance?.(
-      'shortCircuit', shortCircuit, shortCircuitSaveContext,
-    );
-    const arcFlashDependencies = actualShortCircuitProvenance ? [{
-      studyKey: 'shortCircuit', ...dependencySnapshot(shortCircuit, actualShortCircuitProvenance), status: null,
-    }] : arcFlashContext?.dependencies;
-    const arcFlashSaveContext = {
-      ...contextAfterOverlay(arcFlashContext),
-      dependencies: arcFlashDependencies,
-      ...(arcFlashDependencies ? { dependencyFingerprint: fingerprintDependencies(arcFlashDependencies) } : {}),
-    };
-    commitStudy('shortCircuit', shortCircuit, shortCircuitSaveContext);
-    commitStudy('arcFlash', arcFlash, arcFlashSaveContext);
+    // Both ran on the drawing as it is now, results drawn. Arc Flash works out its own fault currents, so a later
+    // Short Circuit, maybe by another method, doesn't put it out of date (DEPENDENCIES in analysis/studyLifecycle.mjs).
+    commitStudy('shortCircuit', shortCircuit, contextAfterOverlay(shortCircuitContext));
+    commitStudy('arcFlash', arcFlash, contextAfterOverlay(arcFlashContext));
     generateArcFlashReport(arcFlash, { assessment: getStudyAssessment?.('arcFlash') });
     if (buttons.printArcFlashLabels) buttons.printArcFlashLabels.disabled = Boolean(getStudyAssessment && !getStudyAssessment('arcFlash').eligible);
     renderStudyResults(); render();
