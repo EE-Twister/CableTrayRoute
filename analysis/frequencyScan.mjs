@@ -126,6 +126,33 @@ export function parallelImpedances(zList) {
 }
 
 /**
+ * The orders at which resonances are searched: every hundredth, and much closer around the tuning of each filter.
+ * @param {number} hMin @param {number} hMax @param {Array<{reactorPct: number}>} filters
+ */
+function searchOrders(hMin, hMax, filters) {
+  const orders = new Set();
+  for (let step = Math.round(hMin * 100); step <= hMax * 100; step++) orders.add(step / 100);
+  filters.forEach(({ reactorPct }) => {
+    const tuning = Math.sqrt(100 / reactorPct);
+    orders.add(tuning);
+    for (let away = 0.05; away > 1e-7; away *= 0.8) orders.add(tuning * (1 - away)).add(tuning * (1 + away));
+  });
+  return [...orders].filter(order => order >= hMin && order <= hMax).sort((a, b) => a - b);
+}
+
+/** One resonance of the result. @param {{h, freqHz, zMagOhm}} point @param {boolean} isPeak @param {readonly number[]} orders that the loads make */
+const resonanceAt = ({ h, freqHz, zMagOhm }, isPeak, orders) => ({
+  h,
+  freqHz,
+  zMagOhm,
+  type: isPeak ? 'parallel' : 'series',
+  risk: isPeak ? judgeResonance(h, orders).risk : 'info',
+  description: isPeak
+    ? `Parallel resonance at h = ${h} — voltage amplification risk`
+    : `Series resonance at h = ${h} — current amplification risk`,
+});
+
+/**
  * Run a complete harmonic frequency scan.
  *
  * @param {object} inputs
@@ -203,28 +230,17 @@ export function runFrequencyScan(inputs) {
     points.push(toPoint(raw / 2));
   }
 
-  // The 0.5-order grid can miss a sharp resonance by up to 0.25 orders, which
-  // matters when deciding whether it sits on a characteristic harmonic. Refine
-  // each extremum on the true impedance curve at 0.01-order resolution.
-  const resonances = identifyResonances(points, harmonicOrders).map(res => {
-    const wantPeak = res.type === 'parallel';
-    let best = toPoint(res.h);
-    for (let hh = Math.max(hMin, res.h - 0.5); hh <= Math.min(hMax, res.h + 0.5) + 1e-9; hh += 0.01) {
-      const cand = toPoint(hh);
-      if (wantPeak ? cand.zMagOhm > best.zMagOhm : cand.zMagOhm < best.zMagOhm) best = cand;
-    }
-    const risk = wantPeak ? judgeResonance(best.h, harmonicOrders).risk : 'info';
-    return {
-      ...res,
-      h: best.h,
-      freqHz: best.freqHz,
-      zMagOhm: best.zMagOhm,
-      risk,
-      description: wantPeak
-        ? `Parallel resonance at h = ${best.h} — voltage amplification risk`
-        : `Series resonance at h = ${best.h} — current amplification risk`,
-    };
-  });
+  // The 0.5-order grid of the points can step over a resonance: a small tuned filter has its peak within a
+  // hundredth of an order below its own tuning. So the peaks and troughs are searched on a fine grid.
+  const zMagAt = h => { const z = zDpAt(h); return Math.hypot(z.r, z.x); };
+  const orders = searchOrders(hMin, hMax, filters);
+  const sizes = orders.map(zMagAt);
+  const resonances = [];
+  for (let i = 1; i < orders.length - 1; i++) {
+    const isPeak = sizes[i] > sizes[i - 1] && sizes[i] >= sizes[i + 1];
+    const isTrough = sizes[i] < sizes[i - 1] && sizes[i] <= sizes[i + 1];
+    if (isPeak || isTrough) resonances.push(resonanceAt(toPoint(orders[i]), isPeak, harmonicOrders));
+  }
   const warnings = buildWarnings(inputs);
 
   return { inputs, points, resonances, warnings };
@@ -253,19 +269,7 @@ export function identifyResonances(points, orders = DOMINANT_HARMONICS) {
 
     if (!isPeak && !isTrough) continue;
 
-    const { h, freqHz, zMagOhm } = points[i];
-    const risk = isPeak ? judgeResonance(h, orders).risk : 'info';
-
-    resonances.push({
-      h,
-      freqHz,
-      zMagOhm,
-      type: isPeak ? 'parallel' : 'series',
-      risk,
-      description: isPeak
-        ? `Parallel resonance at h = ${h} — voltage amplification risk`
-        : `Series resonance at h = ${h} — current amplification risk`,
-    });
+    resonances.push(resonanceAt(points[i], isPeak, orders));
   }
 
   return resonances;
