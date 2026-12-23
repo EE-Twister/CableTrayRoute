@@ -818,7 +818,7 @@ export function checkAllEquipment(equipmentList, areas) {
         label:    equip.label,
         areaId:   equip.hazAreaId,
         pass:     null,
-        warnings: [`Area ID "${equip.hazAreaId}" is not one of the areas, so this device was not checked`],
+        warnings: [`Area ID "${equip.hazAreaId}" was not found, so this device was not checked`],
         failures: [],
       });
       warnCount++;

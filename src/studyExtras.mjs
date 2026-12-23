@@ -21,6 +21,9 @@ export function keepStudyExtras(studyKey, extras) {
   if (JSON.stringify(next) === JSON.stringify(saved)) return false;
   const record = getStudyProvenance()?.[studyKey];
   const matched = Boolean(record?.resultHash) && record.resultHash === fingerprintStudyValue(saved);
-  setStudies({ ...studies, [studyKey]: next }, record ? { provenance: { [studyKey]: matched ? { ...record, resultHash: fingerprintStudyValue(next) } : record } } : {});
+  const kept = matched ? { ...record, resultHash: fingerprintStudyValue(next) } : record;
+  const nextStudies = { ...studies, [studyKey]: next };
+  const options = record ? { provenance: { [studyKey]: kept } } : {};
+  setStudies(nextStudies, options);
   return true;
 }

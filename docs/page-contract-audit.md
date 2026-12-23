@@ -261,8 +261,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/scenarioPanels.js:53 listScenarios()
   - src/scenarioPanels.js:57 listScenarios()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:277 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:505 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:278 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:506 captureStudyRunContext()
 - `studyResults.every`
   - analysis/scenarioReport.mjs:63 studies.every
 - `studyResults.filter`
@@ -539,7 +539,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/motorStart.js:224 captureStudyRunContext()
   - analysis/motorStart.js:250 getStudyAssessments()
   - analysis/motorStart.js:47 getStudyAssessments()
-  - analysis/studyLifecycle.mjs:277 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:278 captureStudyRunContext()
   - ... 20 more
 - `settings.studySettings`
   - analysis/arcFlash.mjs:878 getItem(studySettings)
@@ -676,8 +676,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `loadList`
   - src/pages/demandschedule.js:97 getLoads()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:277 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:505 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:278 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:506 captureStudyRunContext()
   - src/pages/demandschedule.js:136 captureStudyRunContext()
   - src/pages/demandschedule.js:393 getStudyAssessment()
   - src/sizing/studyAnswerView.mjs:17 getStudyAssessment()
@@ -1603,8 +1603,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/studyCaseStore.mjs:26 getStudyApprovals()
   - src/studyCaseStore.mjs:42 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:277 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:505 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:278 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:506 captureStudyRunContext()
   - src/studyCaseStore.mjs:25 getStudyProvenance()
   - src/studyCaseStore.mjs:42 getStudyProvenance()
 - `studyResults`
@@ -1782,8 +1782,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/studyCaseStore.mjs:26 getStudyApprovals()
   - src/studyCaseStore.mjs:42 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:277 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:505 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:278 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:506 captureStudyRunContext()
   - src/projectreport.js:327 getStudyProvenance()
   - src/projectreport.js:328 getStudyAssessments()
   - src/projectreport.js:692 captureStudyRunContext()
@@ -2303,8 +2303,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:277 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:505 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:278 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:506 captureStudyRunContext()
   - src/pages/frequencyscan.js:102 getStudyProvenance()
   - src/pages/frequencyscan.js:112 getStudyAssessments()
   - src/pages/frequencyscan.js:113 getStudyAssessments()
@@ -2624,8 +2624,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:277 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:505 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:278 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:506 captureStudyRunContext()
   - src/pages/ibr.js:112 getStudyProvenance()
   - src/pages/ibr.js:211 captureStudyRunContext()
   - src/pages/ibr.js:254 captureStudyRunContext()
@@ -2855,8 +2855,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:277 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:505 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:278 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:506 captureStudyRunContext()
   - studies/loadFlow.js:117 captureStudyRunContext()
   - studies/loadFlow.js:148 getStudyAssessments()
   - studies/loadFlow.js:165 getStudyAssessments()
@@ -2976,8 +2976,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:277 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:505 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:278 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:506 captureStudyRunContext()
   - studies/shortCircuit.js:143 captureStudyRunContext()
   - studies/shortCircuit.js:172 getStudyAssessments()
   - studies/shortCircuit.js:259 getStudyAssessments()
@@ -3124,8 +3124,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.designBasis`
   - src/projectValues.js:26 getDesignBasis()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:277 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:505 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:278 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:506 captureStudyRunContext()
   - src/equipmentEvaluation.js:128 captureStudyRunContext()
   - src/equipmentEvaluation.js:162 captureStudyRunContext()
   - src/equipmentEvaluation.js:178 getStudyAssessments()
@@ -3233,28 +3233,28 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `equipment`
-  - src/pages/hazareaclassification.js:300 getEquipment()
+  - src/pages/hazareaclassification.js:301 getEquipment()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - src/pages/hazareaclassification.js:1398 getStudyAssessments()
-  - src/pages/hazareaclassification.js:583 captureStudyRunContext()
+  - src/pages/hazareaclassification.js:1399 getStudyAssessments()
+  - src/pages/hazareaclassification.js:584 captureStudyRunContext()
 - `studyResults`
-  - src/pages/hazareaclassification.js:125 getStudies()
-  - src/pages/hazareaclassification.js:1398 getStudyAssessments()
+  - src/pages/hazareaclassification.js:126 getStudies()
+  - src/pages/hazareaclassification.js:1399 getStudyAssessments()
 - `studyResults.hazAreaClassification`
-  - src/pages/hazareaclassification.js:125 getStudies().hazAreaClassification
+  - src/pages/hazareaclassification.js:126 getStudies().hazAreaClassification
 
 **Detected Writes**
 - `settings.studyApprovals`
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - src/pages/hazareaclassification.js:583 saveShownStudy()
+  - src/pages/hazareaclassification.js:584 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 - `studyResults`
-  - src/pages/hazareaclassification.js:583 saveShownStudy()
+  - src/pages/hazareaclassification.js:584 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 
@@ -3363,24 +3363,24 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - src/pages/lighting.js:238 captureStudyRunContext()
-  - src/pages/lighting.js:487 getStudyAssessments()
+  - src/pages/lighting.js:247 captureStudyRunContext()
+  - src/pages/lighting.js:496 getStudyAssessments()
 - `studyResults`
-  - src/pages/lighting.js:487 getStudyAssessments()
-  - src/pages/lighting.js:95 getStudies()
+  - src/pages/lighting.js:496 getStudyAssessments()
+  - src/pages/lighting.js:97 getStudies()
 - `studyResults.lighting`
-  - src/pages/lighting.js:95 getStudies().lighting
+  - src/pages/lighting.js:97 getStudies().lighting
 
 **Detected Writes**
 - `settings.studyApprovals`
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - src/pages/lighting.js:246 saveShownStudy()
+  - src/pages/lighting.js:255 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 - `studyResults`
-  - src/pages/lighting.js:246 saveShownStudy()
+  - src/pages/lighting.js:255 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 
@@ -3425,8 +3425,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/studyBasis.js:37 getDesignBasis()
   - src/projectValues.js:26 getDesignBasis()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:277 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:505 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:278 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:506 captureStudyRunContext()
   - src/pages/groundgrid.js:168 captureStudyRunContext()
   - src/projectValues.js:25 getStudyAssessments()
 - `studyResults`
@@ -3446,7 +3446,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Corrosion Control
-- Source files: `analysis/answerModel.mjs`, `analysis/answers/bessHazardAnswer.mjs`, `analysis/answers/cathodicAnswer.mjs`, `analysis/answers/cyberAnswer.mjs`, `analysis/answers/dissimilarMetalsAnswer.mjs`, `analysis/answers/equipment.mjs`, `analysis/answers/groundGridAnswer.mjs`, `analysis/answers/hazAreaAnswer.mjs`, `analysis/answers/lightingAnswer.mjs`, `analysis/answers/lightningAnswer.mjs`, `analysis/hazAreaClassification.mjs`, `analysis/lighting.mjs`, `analysis/siteData.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `src/cathodicprotection.js`, `src/components/answerStrip.mjs`, `src/components/chartKit.mjs`, `src/components/fieldMessage.js`, `src/components/inputSketch.mjs`, `src/components/resultViz.mjs`, `src/components/sketchParts.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/components/svgKit.mjs`, `src/cpLayoutCanvas.js`, `src/cpProfiles.js`, `src/htmlSafety.mjs`, `src/lifecycle/pageBootstrap.js`, `src/pages/cathodicprotection.js`, `src/performance/performanceMetrics.js`, `src/projectManagerEntry.js`, `src/quickCalculation.mjs`, `src/safety/anodeCoverage.mjs`, `src/safety/anodeSketch.mjs`, `src/safety/measureField.mjs`, `src/saveShownStudy.mjs`, `src/siteFieldMap.mjs`, `src/studies/cp/analysisEngine.js`, `src/studies/cp/coatingModel.js`, `src/studies/cp/criteriaChecks.js`, `src/studies/cp/distributionModel.js`, `src/studies/cp/interferenceAssessment.js`, `src/studies/cp/measurementCorrections.js`, `src/studies/cp/standardsProfile.js`, `src/studies/cp/workerOperations.js`, `src/studyCases.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `src/utils/pageName.js`, `src/workers/cathodicProtectionClient.js`, `src/workers/createWorkerClient.js`, `units.js`
+- Source files: `analysis/answerModel.mjs`, `analysis/answers/bessHazardAnswer.mjs`, `analysis/answers/cathodicAnswer.mjs`, `analysis/answers/cyberAnswer.mjs`, `analysis/answers/dissimilarMetalsAnswer.mjs`, `analysis/answers/equipment.mjs`, `analysis/answers/groundGridAnswer.mjs`, `analysis/answers/hazAreaAnswer.mjs`, `analysis/answers/lightingAnswer.mjs`, `analysis/answers/lightningAnswer.mjs`, `analysis/hazAreaClassification.mjs`, `analysis/lighting.mjs`, `analysis/siteData.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyLifecycle.mjs`, `analysis/studyNames.mjs`, `src/cathodicprotection.js`, `src/components/answerStrip.mjs`, `src/components/chartKit.mjs`, `src/components/fieldMessage.js`, `src/components/inputSketch.mjs`, `src/components/resultFreshness.js`, `src/components/resultFreshnessRegistry.js`, `src/components/resultViz.mjs`, `src/components/sketchParts.mjs`, `src/components/studyApproval.js`, `src/components/studyChangeNotice.js`, `src/components/studyLifecycle.js`, `src/components/studyLifecycleMetadata.js`, `src/components/studyLifecycleRegistry.js`, `src/components/svgKit.mjs`, `src/cpLayoutCanvas.js`, `src/cpProfiles.js`, `src/htmlSafety.mjs`, `src/lifecycle/pageBootstrap.js`, `src/pages/cathodicprotection.js`, `src/performance/performanceMetrics.js`, `src/projectManagerEntry.js`, `src/quickCalculation.mjs`, `src/safety/anodeCoverage.mjs`, `src/safety/anodeSketch.mjs`, `src/safety/cpHotspots.mjs`, `src/safety/measureField.mjs`, `src/saveShownStudy.mjs`, `src/siteFieldMap.mjs`, `src/studies/cp/analysisEngine.js`, `src/studies/cp/coatingModel.js`, `src/studies/cp/criteriaChecks.js`, `src/studies/cp/distributionModel.js`, `src/studies/cp/interferenceAssessment.js`, `src/studies/cp/measurementCorrections.js`, `src/studies/cp/standardsProfile.js`, `src/studies/cp/workerOperations.js`, `src/studyCases.mjs`, `src/studyExtras.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `src/utils/pageName.js`, `src/workers/cathodicProtectionClient.js`, `src/workers/createWorkerClient.js`, `units.js`
 
 **Undocumented Reads**
 - None
@@ -3470,50 +3470,51 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Reads**
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
-  - src/pages/cathodicprotection.js:1381 getStudyApprovals()
-  - src/pages/cathodicprotection.js:1619 getStudyApprovals()
-  - src/pages/cathodicprotection.js:1821 getStudyApprovals()
-  - src/pages/cathodicprotection.js:861 getStudyApprovals()
+  - src/pages/cathodicprotection.js:1327 getStudyApprovals()
+  - src/pages/cathodicprotection.js:1571 getStudyApprovals()
+  - src/pages/cathodicprotection.js:1773 getStudyApprovals()
+  - src/pages/cathodicprotection.js:828 getStudyApprovals()
 - `settings.studyProvenance`
-  - src/pages/cathodicprotection.js:1383 getStudyAssessments()
-  - src/pages/cathodicprotection.js:1611 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:278 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:506 captureStudyRunContext()
+  - src/components/studyLifecycle.js:410 getStudyAssessment()
+  - src/components/studyLifecycle.js:466 getStudyProvenance()
+  - src/components/studyLifecycle.js:523 getStudyProvenance()
+  - ... 4 more
 - `studyResults`
-  - src/pages/cathodicprotection.js:1247 getStudies()
-  - src/pages/cathodicprotection.js:1279 getStudies()
-  - src/pages/cathodicprotection.js:1372 getStudies()
-  - src/pages/cathodicprotection.js:1383 getStudyAssessments()
-  - src/pages/cathodicprotection.js:1466 getStudies()
-  - ... 11 more
+  - src/components/studyLifecycle.js:410 getStudyAssessment()
+  - src/components/studyLifecycle.js:65 getStudyAssessment()
+  - src/pages/cathodicprotection.js:1193 getStudies()
+  - src/pages/cathodicprotection.js:1225 getStudies()
+  - src/pages/cathodicprotection.js:1318 getStudies()
+  - ... 10 more
 - `studyResults.cathodicProtection`
-  - src/pages/cathodicprotection.js:1247 getStudies().cathodicProtection
-  - src/pages/cathodicprotection.js:1279 getStudies().cathodicProtection
-  - src/pages/cathodicprotection.js:1373 studies.cathodicProtection
-  - src/pages/cathodicprotection.js:1411 studies.cathodicProtection
-  - src/pages/cathodicprotection.js:1443 studies.cathodicProtection
-  - ... 40 more
+  - src/pages/cathodicprotection.js:1193 getStudies().cathodicProtection
+  - src/pages/cathodicprotection.js:1225 getStudies().cathodicProtection
+  - src/pages/cathodicprotection.js:1319 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1357 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1390 studies.cathodicProtection
+  - ... 24 more
 
 **Detected Writes**
 - `settings.studyApprovals`
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - src/pages/cathodicprotection.js:1650 saveShownStudy()
+  - src/pages/cathodicprotection.js:1602 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 - `studyResults`
-  - src/pages/cathodicprotection.js:1410 setStudies()
-  - src/pages/cathodicprotection.js:1442 setStudies()
-  - src/pages/cathodicprotection.js:1497 setStudies()
-  - src/pages/cathodicprotection.js:1650 saveShownStudy()
-  - src/pages/cathodicprotection.js:795 setStudies()
-  - ... 6 more
+  - src/pages/cathodicprotection.js:1389 setStudies()
+  - src/pages/cathodicprotection.js:1602 saveShownStudy()
+  - src/saveShownStudy.mjs:33 saveShownStudy()
+  - src/saveShownStudy.mjs:37 saveStudyResult()
+  - src/studyExtras.mjs:27 setStudies()
 - `studyResults.cathodicProtection`
-  - src/pages/cathodicprotection.js:1404 studies.cathodicProtection
-  - src/pages/cathodicprotection.js:1436 studies.cathodicProtection
-  - src/pages/cathodicprotection.js:1491 studies.cathodicProtection
-  - src/pages/cathodicprotection.js:1621 studies.cathodicProtection
-  - src/pages/cathodicprotection.js:789 studies.cathodicProtection
-  - ... 4 more
+  - src/pages/cathodicprotection.js:1350 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1383 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1442 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1573 studies.cathodicProtection
 
 ### Dissimilar Metals (`dissimilarmetals.html`)
 
@@ -3620,7 +3621,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Equipment Sizing
-- Source files: `analysis/answerModel.mjs`, `analysis/answers/batteryAnswer.mjs`, `analysis/answers/busDuctAnswer.mjs`, `analysis/answers/cableRatingAnswer.mjs`, `analysis/answers/demandAnswer.mjs`, `analysis/answers/generatorAnswer.mjs`, `analysis/answers/heatTraceAnswer.mjs`, `analysis/answers/sizing.mjs`, `analysis/answers/sizingWords.mjs`, `analysis/answers/sustainabilityAnswer.mjs`, `analysis/answers/thermalEnvAnswer.mjs`, `analysis/answers/voltageDropAnswer.mjs`, `analysis/autoSize.mjs`, `analysis/batterySizing.mjs`, `analysis/busDuctSizing.mjs`, `analysis/designBasis.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/generatorSizing.mjs`, `analysis/heatTraceReport.mjs`, `analysis/heatTraceSizing.mjs`, `analysis/serviceSize.mjs`, `analysis/siteData.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyLifecycle.mjs`, `analysis/studyNames.mjs`, `data/heatTraceProducts.json`, `src/components/answerStrip.mjs`, `src/components/chartKit.mjs`, `src/components/heatTraceLifecycle.mjs`, `src/components/resultViz.mjs`, `src/components/studyApproval.js`, `src/components/studyBasis.js`, `src/components/studyLifecycleMetadata.js`, `src/components/svgKit.mjs`, `src/heattracesizing.js`, `src/pages/heattracesizing.js`, `src/projectManagerEntry.js`, `src/quickCalculation.mjs`, `src/saveShownStudy.mjs`, `src/siteFieldMap.mjs`, `src/sizing/heatTraceView.mjs`, `src/sizing/studyAnswerView.mjs`, `src/studyCases.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `src/workers/createWorkerClient.js`, `src/workers/heatTraceClient.js`, `units.js`, `utils/cablePhases.js`, `utils/conductorSize.mjs`, `utils/csv.mjs`
+- Source files: `analysis/answerModel.mjs`, `analysis/answers/batteryAnswer.mjs`, `analysis/answers/busDuctAnswer.mjs`, `analysis/answers/cableRatingAnswer.mjs`, `analysis/answers/demandAnswer.mjs`, `analysis/answers/generatorAnswer.mjs`, `analysis/answers/heatTraceAnswer.mjs`, `analysis/answers/sizing.mjs`, `analysis/answers/sizingWords.mjs`, `analysis/answers/sustainabilityAnswer.mjs`, `analysis/answers/thermalEnvAnswer.mjs`, `analysis/answers/voltageDropAnswer.mjs`, `analysis/autoSize.mjs`, `analysis/batterySizing.mjs`, `analysis/busDuctSizing.mjs`, `analysis/designBasis.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/generatorSizing.mjs`, `analysis/heatTraceReport.mjs`, `analysis/heatTraceSizing.mjs`, `analysis/serviceSize.mjs`, `analysis/siteData.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyLifecycle.mjs`, `analysis/studyNames.mjs`, `data/heatTraceProducts.json`, `src/components/answerStrip.mjs`, `src/components/chartKit.mjs`, `src/components/heatTraceLifecycle.mjs`, `src/components/resultViz.mjs`, `src/components/studyApproval.js`, `src/components/studyBasis.js`, `src/components/studyLifecycleMetadata.js`, `src/components/svgKit.mjs`, `src/heattracesizing.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/pages/heattracesizing.js`, `src/projectManagerEntry.js`, `src/quickCalculation.mjs`, `src/saveShownStudy.mjs`, `src/siteFieldMap.mjs`, `src/sizing/heatTraceView.mjs`, `src/sizing/studyAnswerView.mjs`, `src/studyCases.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `src/workers/createWorkerClient.js`, `src/workers/heatTraceClient.js`, `units.js`, `utils/cablePhases.js`, `utils/conductorSize.mjs`, `utils/csv.mjs`
 
 **Undocumented Reads**
 - None
@@ -3649,8 +3650,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/studyApproval.js:213 getStudyApprovals()
   - src/pages/heattracesizing.js:2099 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:277 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:505 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:278 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:506 captureStudyRunContext()
   - src/pages/heattracesizing.js:1958 captureStudyRunContext()
   - src/pages/heattracesizing.js:1965 captureStudyRunContext()
   - src/pages/heattracesizing.js:1974 captureStudyRunContext()
