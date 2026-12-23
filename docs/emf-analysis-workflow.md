@@ -11,7 +11,7 @@ This guide documents user expectations for the EMF workflow (`emf.html`) after i
 - **Load current** must be greater than zero.
 - **Frequency** is selected from supported mains options (`50 Hz` or `60 Hz`).
 - Geometry inputs are valid numbers:
-  - cable sets,
+  - cable sets (a whole number from 1 to 200),
   - tray width (in),
   - cable outer diameter (in),
   - measurement distance (in).
