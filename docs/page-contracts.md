@@ -2183,6 +2183,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - `studyResults.loadFlow` (study-result, optional): Operating bus values used for harmonic context.
 - `studyResults.harmonicScan` (study-result, optional): Previously saved resonance sweep restored by the embedded frequency-scan panel.
 - `studyResults.frequencyScan` (study-result, optional): Resonance sweep of an older project, where both scan pages shared one record.
+- `settings.siteData` (setting, optional): System frequency of the site, for the reactances and the capacitor banks.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 - `settings.studyApprovals` (setting, optional): Engineer review records for study outputs.
 - `loadList` (schedule, optional): Load tags, source relationships, demand values, and operating metadata.

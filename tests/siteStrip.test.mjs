@@ -301,7 +301,7 @@ const CASES = {
     const shown = text(page.byId('results'));
     assert.match(shown, /has no side height: the wind was taken on the width/);
     assert.doesNotMatch(shown, /NaN|undefined/);
-    assert.match(shown, /Lateral[\d.]+% ?Incomplete/);
+    assert.match(shown, /Incomplete This saved result has no side height/);
     assert.match(shown, /has ap 1\.0 and Rp 2\.5/);
     const section = await reportSection('structuralCombinations');
     assert.match(JSON.stringify(section), /has no side height/);

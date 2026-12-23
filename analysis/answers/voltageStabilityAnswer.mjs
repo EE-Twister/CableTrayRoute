@@ -45,7 +45,7 @@ export function describeVoltageStability(study, context = {}) {
       ? 'Where the steps stop, the calculation stops. That is a sign that the network is near its end, not proof of where the voltage collapses.'
       : `${fixed.length ? 'The loads' : 'All loads'} grow together here, with their power factor kept. The real collapse point needs a continuation power flow with the limits of generators and taps.`,
     notes: [fixed.length ? `The load at ${fixed.join(', ')} stays as it is while the others grow, because a generator holds the voltage there. The room for more load is without it.` : '',
-      belowRangeA ? `${nameOf(lowestOf(belowRangeA).id)} falls below ${RANGE_A_LOW} pu, the low end of ANSI C84.1 Range A, at about ${multiple(belowRangeA.lambda)} times today’s load, ${powerText(belowRangeA.totalLoadMW)}.` : ''],
+      belowRangeA ? `${nameOf(lowestOf(belowRangeA).id)} falls below ${RANGE_A_LOW} pu, the low end of ANSI C84.1 Range A, at about ${multiple(belowRangeA.lambda)} times today’s load, ${powerText(belowRangeA.totalLoadMW)}.` : ''].filter(Boolean),
     next: [{ label: 'Look at today’s voltages', href: 'loadFlow.html' }, { label: 'Size a capacitor bank to raise the voltage', href: 'capacitorbank.html' }],
   };
 }

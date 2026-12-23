@@ -8,7 +8,6 @@ import { describeSeismicBracing, describeStructuralCombinations, describeSupport
 import { calcBraceForces, sdcName } from '../analysis/seismicBracing.mjs';
 import { calcWindForce } from '../analysis/windLoad.mjs';
 import { calcStructuralCombinations } from '../analysis/structuralLoadCombinations.mjs';
-import { calcBraceForces } from '../analysis/seismicBracing.mjs';
 import { combinationCharts } from '../src/structural/combinationCharts.mjs';
 import { chartNode } from '../src/components/chartKit.mjs';
 import { toMarkup } from '../src/components/svgKit.mjs';
@@ -197,12 +196,12 @@ check('a category that needs S1 is not stated as a fact', () => {
   assert.equal(sdcName('D'), 'D');
 });
 
-check('the wind says that it takes the full width as the face', () => {
-  // The review's tray: 24 in wide, so 2 ft x 12 ft = 24 ft² on a 12 ft span.
-  const params = { V: 120, z_ft: 20, exposure: 'C', trayWidth_in: 24, spanLength_ft: 12, fillLevel: 'partial', trayConstruction: 'ladder' };
+check('the wind takes the side of the tray as the face, and says so', () => {
+  // The review's tray: 24 in wide with a 6 in side, so 0.5 ft x 12 ft = 6 ft² on a 12 ft span, not the 24 ft² of its width.
+  const params = { V: 120, z_ft: 20, exposure: 'C', trayWidth_in: 24, sideHeight_in: 6, spanLength_ft: 12, fillLevel: 'partial', trayConstruction: 'ladder' };
   const wind = calcWindForce(params);
-  assert.equal(wind.projectedArea_ft2, 24);
-  assert.match(describeWindLoad({ mode: 'single', inputs: params, ...wind, capacity: {} }).meaning, /full width of the tray is counted as the face.*comes out high/);
+  assert.equal(wind.projectedArea_ft2, 6);
+  assert.match(describeWindLoad({ mode: 'single', inputs: params, ...wind, capacity: {} }).meaning, /The wind pushes on the side of the tray, 6 in high/);
 });
 
 const link = { href: 'structuralcombinations.html', getAttribute: () => 'structuralcombinations.html', setAttribute(_name, value) { this.href = value; } };
