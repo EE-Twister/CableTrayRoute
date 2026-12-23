@@ -98,7 +98,7 @@
       <details id="page-help" class="page-help" open>
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Load current, run length, conductor, voltage, orientation, ambient temperature, stacked runs, fault current and support span.</dd></div>
+          <div><dt>What to enter</dt><dd>Load current and power factor, run length, conductor, voltage, orientation, ambient temperature, stacked runs, and the fault current with the support span if you know them.</dd></div>
           <div><dt>What you get</dt><dd>The standard busway rating to order, the voltage drop and the longest support span at the fault current.</dd></div>
           <div><dt>What it means</dt><dd>The rating after all reductions must be at least the load current. The span check protects the bars from the fault forces: put supports closer if it fails.</dd></div>
         </dl>
@@ -126,6 +126,7 @@
       <!-- ------------------------------------------------------------------ -->
       <!-- Input form                                                          -->
       <!-- ------------------------------------------------------------------ -->
+      <div class="sizing-columns">
       <section aria-label="Bus duct run inputs" class="field-group">
         <h2>Run Parameters</h2>
 
@@ -135,7 +136,7 @@
           </label>
           <label for="material">Conductor material
             <select id="material" aria-label="Conductor material">
-              <option value="Al" selected>Aluminium (Al)</option>
+              <option value="Al" selected>Aluminum (Al)</option>
               <option value="Cu">Copper (Cu)</option>
             </select>
           </label>
@@ -155,10 +156,14 @@
             <input type="number" id="current-a" value="1500" min="1" step="1" aria-label="Load current in amperes">
           </label>
           <label for="length-ft">Run length (ft)
-            <input type="number" id="length-ft" value="100" min="1" step="1" aria-label="Busway run length in feet">
+            <input type="number" id="length-ft" data-base-unit="ft" value="100" min="1" step="1" aria-label="Busway run length">
+          </label>
+          <label for="power-factor">Load power factor
+            <input type="number" id="power-factor" value="0.85" min="0.1" max="1" step="0.01">
           </label>
         </div>
 
+        <div id="site-strip-place"></div>
         <h2>Installation Conditions</h2>
 
         <div class="field-row-inline">
@@ -178,16 +183,17 @@
         </div>
 
         <h2>Fault &amp; Structural</h2>
+        <p class="field-hint">Leave the fault current blank when you don't know it. The load and the voltage drop are still answered, and the support span is then not checked.</p>
 
         <div class="field-row-inline">
           <label for="fault-ka">Available fault current (kA)
-            <input type="number" id="fault-ka" value="65" min="0.1" step="0.1" aria-label="Symmetrical RMS fault current in kiloamperes">
+            <input type="number" id="fault-ka" placeholder="Not entered" min="0.1" step="0.1" aria-label="Symmetrical RMS fault current in kiloamperes">
           </label>
           <label for="spacing-in">Conductor spacing (in)
-            <input type="number" id="spacing-in" value="6" min="1" step="0.5" aria-label="Centre-to-centre conductor spacing in inches">
+            <input type="number" id="spacing-in" data-base-unit="in" value="6" min="1" step="0.5" aria-label="Center-to-center conductor spacing">
           </label>
           <label for="span-ft">Installed support span (ft)
-            <input type="number" id="span-ft" value="10" min="1" step="0.5" aria-label="Distance between support hangers in feet">
+            <input type="number" id="span-ft" data-base-unit="ft" value="10" min="1" step="0.5" aria-label="Distance between support hangers">
           </label>
         </div>
 
@@ -197,11 +203,12 @@
         </div>
       </section>
 
-      <!-- ------------------------------------------------------------------ -->
-      <!-- Results                                                             -->
-      <!-- ------------------------------------------------------------------ -->
+      <div>
+      <div id="busduct-sketch"></div>
       <div id="warnings-panel" hidden role="alert" aria-live="assertive" aria-label="Sizing warnings"></div>
       <div id="results" hidden role="region" aria-live="polite" aria-label="Bus duct sizing results"></div>
+      </div>
+      </div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="autosize.html" class="step-nav-prev">&#8592; Auto-Size Equipment</a>
@@ -216,7 +223,7 @@
       <button id="close-help-btn" class="close-btn" aria-label="Close Help">&times;</button>
       <h2 id="help-title">Bus Duct Sizing Help</h2>
       <p>Enter the busway run parameters and click <strong>Calculate</strong> to obtain ampacity, voltage drop, and fault-stress results.</p>
-      <p><strong>Conductor material:</strong> Aluminium busway typically costs less; copper has lower resistance per foot. The tool selects the smallest standard rating (800–5000 A) that meets the derated load current.</p>
+      <p><strong>Conductor material:</strong> Aluminum busway typically costs less; copper has lower resistance per foot. The tool selects the smallest standard rating (800–5000 A) that meets the derated load current.</p>
       <p><strong>Orientation derating (NEC 368.12):</strong> Edge-on installation (conductors stacked vertically with flanges up/down) reduces the effective cooling surface and requires a 0.80 derating factor.</p>
       <p><strong>Voltage drop (NEC 215.2):</strong> NEC recommends ≤ 3% on feeder circuits. Long runs or high loads may require a higher-rated busway or intermediate sub-feed tap.</p>
       <p><strong>Fault stress (IEEE 605):</strong> The tool calculates the electromagnetic force per foot at the stated fault current and checks whether the installed support span is within the maximum allowable span for the selected busway conductor cross-section.</p>

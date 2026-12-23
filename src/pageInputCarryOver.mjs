@@ -49,8 +49,8 @@ function writeField(field, value) {
   else field.value = value;
 }
 
-// Set by src/components/projectInputBinding.js. A field the user changed reads "override".
-const isLinked = field => field.dataset?.projectInputState === 'linked';
+// Set by src/components/projectInputBinding.js, valueSourceTag.js and siteDataStrip.js. A field the user changed reads "override" or "typed".
+const isLinked = field => field.dataset?.projectInputState === 'linked' || ['project', 'study'].includes(field.dataset?.valueState);
 
 const isPressed = button => button.getAttribute('aria-pressed') === 'true';
 

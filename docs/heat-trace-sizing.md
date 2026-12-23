@@ -176,10 +176,14 @@ In this release, cable type changes the recorded basis and warning language; it 
 
 ## Heat Trace dashboard sections and interpretation
 
+The lowest ambient temperature comes from the project's site data when it is entered there.
+
 The Heat Trace Sizing workspace is organized into five dashboard sections so reviewers can move from quick screening to traceable assumptions without leaving the page:
 
 1. **Overview**
-   - High-level KPI cards: base heat loss, required heat input, recommended watt density, and circuit length check.
+   - The answer first: which heat trace to use, its watts and amps, and whether it is warm enough and short enough.
+   - A chart that builds up from the heat lost, over your margin, to the heat needed, with the heat installed beside it.
+   - Captions under the temperature lines and the loss ring that follow the case at hand.
    - Current assumptions snapshot for ambient, maintain, insulation, and selected multipliers.
    - The system overview image includes numbered callouts for pipe wall, insulation, heat trace cable, and ambient exposure to match the legend below the image.
 2. **Heat Loss**
@@ -199,7 +203,7 @@ The Heat Trace Sizing workspace is organized into five dashboard sections so rev
    - Baseline-delta explorer for insulation thickness, ambient temperature, wind speed, maintain temperature, and safety margin.
    - Ranks single-change recommendations and exposes quick-apply controls.
 
-The sidebar also includes an **Assumptions** tab for the simplified sizing method and a **Pipe / Circuit List** for building a branch schedule. Use **Add Current Branch** to store the active form values, **Edit** to load and update a saved case, **Duplicate** to copy an existing case for a similar run, and **Remove** to delete a case from the schedule. Saved branches are independent in this release; panel/source grouping is intentionally left out of scope.
+The sidebar also includes an **Assumptions** tab for the simplified sizing method and a **Pipe / Circuit List** for building a branch schedule. Use **Add Current Branch** to store the active form values, **Edit** to load and update a saved case, **Duplicate** to copy an existing case for a similar run, and **Remove** to delete a case from the schedule. **Clear List** asks first and says how many branches go. Both can be undone until you leave the page. With a project open, **Send to Load List** adds the branch as a single-phase load with its installed kW and a power factor of 1. When the Load List already has a load with that name, you see its old values and confirm the change. Saved branches are independent in this release; panel/source grouping is intentionally left out of scope.
 
 Saved branch cases are normalized for reporting with:
 
@@ -226,16 +230,16 @@ These outputs are intentionally transparent so engineering teams can replicate t
 
 ## Recommendation insight generation logic
 
-Recommendation insights in the Sensitivity section are generated from one-step perturbation analysis around the saved baseline:
+Recommendation insights in the Sensitivity section are generated from one-step changes to the case in the form:
 
 1. Hold all other inputs constant.
-2. Apply a bounded change to one driver (for example, +insulation thickness or -ambient severity).
+2. Apply a bounded change to one driver (insulation thickness, maintain temperature or design margin; the weather is not suggested, because nobody can change it).
 3. Recompute required heat input.
 4. Rank actions by absolute reduction in required output and by practical applicability.
 
 **Quick Apply** actions copy the recommended single change back into the active form controls and trigger a full recalculation so users can continue iterative screening from the suggested case.
 
-Use **Use Current Inputs as Baseline** whenever assumptions change materially and you want future deltas to compare against the new operating point.
+The sliders start from the values in the form and follow it. **Back to my values** puts them back there after you moved them.
 
 ## Scope and final verification
 

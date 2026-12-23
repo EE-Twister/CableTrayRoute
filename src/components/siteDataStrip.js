@@ -62,6 +62,15 @@ const announce = element => ['input', 'change'].forEach(type => element.dispatch
 
 const fieldSpec = spec => (typeof spec === 'string' ? { id: spec } : Array.isArray(spec) ? { id: spec[0], also: spec.slice(1) } : { id: '', ...spec });
 
+/**
+ * Show where one field's value comes from, for a field that the strip itself doesn't fill.
+ * @param {HTMLInputElement | HTMLSelectElement | null} element
+ * @param {{ state: string, source: string, detail: string, value?: any }} record
+ */
+export function showSiteTag(element, record) {
+  if (element) showValueSource(element, tagRecord({ unit: '', href: '', ...record, value: element.value }));
+}
+
 const shortChoice = (field, value) => (field.options || []).find(option => sameValue(option.value, value))?.label.split(':')[0] || `${value}`;
 const showValue = (field, value) => (value === null || value === '' ? 'not entered' : field.type === 'choice' ? shortChoice(field, value)
   : CHANGING_UNITS.has(field.unit) && Number.isFinite(Number(value)) ? formatMeasure(Number(value), field.unit) : `${value}${field.unit ? ` ${field.unit}` : ''}`);

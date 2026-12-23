@@ -29,7 +29,10 @@ const PAGE_ROWS = Object.freeze([
   { add: '#add-row-btn', row: '.e-tag', remove: '.remove-row' },
   { add: '#add-load-step-btn', row: '.load-rph', remove: '.remove-row-btn' },
   { add: '#add-bus-btn', row: '.bus-id', remove: '.remove-row-btn' },
-  { add: '#add-branch-btn', row: '.branch-from', remove: '.remove-row-btn' }
+  { add: '#add-branch-btn', row: '.branch-from', remove: '.remove-row-btn' },
+  { add: '#typed-items .typed-add', row: '#typed-items .item-type', remove: '.item-remove' },
+  { add: '#alt-items .typed-add', row: '#alt-items .item-type', remove: '.item-remove' },
+  { add: '#typed-loads-table .typed-add', row: '#typed-loads-table .typed-kva', remove: '.typed-remove' }
 ]);
 
 const PREFIX = 'rows|';

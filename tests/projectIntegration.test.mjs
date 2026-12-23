@@ -261,6 +261,12 @@ assert.equal(ductbankThermalInputs.inputs.frequencyHz, 60);
 assert.equal(ductbankThermalInputs.inputs.U0_kV, 7.967);
 assert.equal(ductbankThermalInputs.inputs.nCables, 2);
 
+// 300 A over two parallel sets is 150 A in the cable that is rated.
+const twoSets = { cables: [{ id: 'c2', tag: 'C-2', conductor_size: '#4/0 AWG', conductors: 3, parallel_count: 2, operating_voltage: 480, est_load: 300 }] };
+const twoSetInputs = buildCableThermalProjectInputs(resolveProjectScope('circuit:c2', twoSets), twoSets);
+assert.equal(twoSetInputs.inputs.loadCurrentA, 150);
+assert.match(twoSetInputs.bindings.loadCurrentA.detail, /300 A shared by 2 parallel sets/);
+
 const bessInputs = buildBessHazardProjectInputs({
   equipment: [],
   projectMeta: { maxAmbientTempC: 42 },

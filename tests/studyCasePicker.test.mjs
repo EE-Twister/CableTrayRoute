@@ -104,7 +104,7 @@ const STEPS = {
   },
   /** The project's altitude changes while GEN-1 is not shown. */
   async linkedStart({ page, press, dialog, out, run, reloaded, store }) {
-    out.linked = page.byId('altitude-ft').getAttribute('data-project-input-state');
+    out.linked = page.byId('altitude-ft').dataset.valueState;
     out.altitude = page.byId('altitude-ft').value;
     page.byId('add-load-btn').click();
     page.document.querySelector('.load-kw').value = '250';
@@ -227,7 +227,7 @@ it('adds, names, copies, compares and deletes cases', async () => {
 
 it('shows the project\'s value in a linked field when a case comes back, and says that its result is out of date', async () => {
   const start = await open('linkedStart');
-  assert.deepEqual([start.linked, start.altitude], ['linked', '1000']);
+  assert.deepEqual([start.linked, start.altitude], ['project', '1000']);
   const back = await open('linkedBack', start.storage);
   assert.equal(back.altitude, '6000');
   const end = await open('linkedEnd', back.storage);

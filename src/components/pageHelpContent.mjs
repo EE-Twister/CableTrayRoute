@@ -77,9 +77,9 @@ export const PAGE_HELP = Object.freeze({
     means: 'The checks look at the order of steps and at devices that are missing. This is a planning record: it does not confirm that anything is de-energized or safe to work on.'
   },
   'demandschedule.html': {
-    enter: 'The loads and their Load Type come from the Load List. Choose NEC 220 or IEC diversity, and the occupancy for lighting.',
-    get: 'Connected and demand load for each category and panel, and the demand for the service entrance.',
-    means: 'The demand load is the current to size the service for. A load whose type is not recognized is taken at 100 percent, so correct its Load Type if the total looks high.'
+    enter: 'The loads come from the Load List, or type a few here. Choose NEC 220 or IEC diversity, the occupancy for lighting and the service voltage.',
+    get: 'The demand in kVA and amps, the next standard main, and what each kind of load adds.',
+    means: 'The demand is what the service has to carry. A load whose type is not recognized is taken at 100 percent, so check its category if the total looks high.'
   },
   'cableschedule.html': {
     enter: 'One row for each cable: tag, from, to, conductors, size, insulation, voltage, load current and length. Raceways can be typed or come from Optimal Route.',
@@ -101,7 +101,7 @@ export const PAGE_HELP = Object.freeze({
   },
   'ductbankroute.html': {
     enter: 'Cover depth, concrete, soil and earth temperature, the conduits by row and column, and the cable with its current in each conduit.',
-    get: 'Conduit fill, conductor temperature, and the ampacity of each cable with all of them loaded.',
+    get: 'Whether every cable fits its limit and which one is closest, with conduit fill, temperatures and a heat map.',
     means: 'A cable passes when its current is below its ampacity in this bank. The center conduits run hottest, so move the heaviest cables outward before you increase a size.',
     open: false
   },
@@ -208,23 +208,23 @@ export const PAGE_HELP = Object.freeze({
   },
   'intlCableSize.html': {
     enter: 'The standard, how the cable is installed, conductor, insulation, design current, ambient temperature and number of grouped circuits.',
-    get: 'The smallest size that carries the current, or a check of the size you give.',
-    means: 'The ampacity after the temperature and grouping factors must be at least the design current. Voltage drop, fault rating and the protective device are separate checks.'
+    get: 'The smallest size that carries the current, or a check of the size you give, beside the sizes next to it.',
+    means: 'What the cable carries after the temperature and grouping factors must be at least the design current. Voltage drop, fault rating and the protective device are separate checks.'
   },
   'iec60287.html': {
-    enter: 'Conductor size, insulation, sheath and armor, how it is installed, burial depth, soil resistivity and ambient temperature.',
+    enter: 'Conductor size, insulation, sheath and armor, how it is installed, burial depth, soil resistivity and ambient temperature. Add the load current to compare.',
     get: 'The steady current that brings the conductor to its limit, with the losses and each thermal resistance.',
     means: 'The load current must stay below the rating. In the ground, soil resistivity changes the answer most, so use a measured or a dry-season value.'
   },
   'cablethermalenv.html': {
-    enter: 'One cable, the air and soil conditions, and the installations to compare: tray, conduit, duct bank or direct burial.',
-    get: 'Ampacity for each installation, with the steps that reduce it, and the conductor temperature through a day.',
-    means: 'The largest step down is the limiting factor to work on. A negative margin means that the design current is more than that installation can carry.'
+    enter: 'One cable and its load, the air and soil conditions, and the installations to compare: tray, conduit, duct bank or direct burial.',
+    get: 'What the cable can carry in each installation against the load, the steps that reduce it, and the conductor temperature through a day.',
+    means: 'Choose the installation you plan and the answer is about that one. When it is too small, work on the step that takes the most off.'
   },
   'directburial.html': {
     enter: 'Current per circuit, soil resistivity and temperature, cover, and the conductor sizes and spacings to try.',
-    get: 'How many circuits fit side by side for each size and spacing, with trench width and cost per foot.',
-    means: 'The marked row is the lowest installed cost that carries the current in the hottest position. A higher soil resistivity reduces the number of circuits quickly.'
+    get: 'What to lay: conductor size, circuits and the distance between them, with the trench drawn to scale and the cost per foot.',
+    means: 'The marked option is the cheapest one that carries the current in the hottest position. A higher soil resistivity reduces the number of circuits quickly.'
   },
   'tcc.html': {
     enter: 'Pick devices from the One-Line or the library, set their trips, and pick the cable or transformer to protect.',
@@ -253,14 +253,14 @@ export const PAGE_HELP = Object.freeze({
     means: 'Up to 0.8 is comfortable, up to 1.0 is marginal, and above 1.0 people will see the light flicker. Fewer or softer starts lower it.'
   },
   'busdust.html': {
-    enter: 'Load current, run length, conductor, voltage, orientation, ambient temperature, stacked runs, fault current and support span.',
+    enter: 'Load current and power factor, run length, conductor, voltage, orientation, ambient temperature, stacked runs, and the fault current with the support span if you know them.',
     get: 'The standard busway rating to order, the voltage drop and the longest support span at the fault current.',
     means: 'The rating after all reductions must be at least the load current. The span check protects the bars from the fault forces: put supports closer if it fails.'
   },
   'sustainability.html': {
-    enter: 'The grid region or your own factor, the project life and the conductor losses. Materials come from the schedules.',
-    get: 'Carbon from materials and carbon from losses over the project life, by category.',
-    means: 'Losses usually outweigh materials over a long life, which can justify a larger conductor. Items with no factor are skipped and listed, so the total is a lower limit.'
+    enter: 'The grid region or your own factor, the project life and the losses. Cables, trays and conduits come from the schedules, or type a few items here.',
+    get: 'The carbon in the materials and in the losses over the project life, split by kind, beside another design if you want one.',
+    means: 'The largest part of the bar is the part worth working on. Rows without a length or size are listed and not counted, and neither is equipment, so the total is a lower bound.'
   },
   'battery.html': {
     enter: 'Average and peak load, runtime, chemistry, temperature and margins. For a real cell selection, add the duty cycle and the maker’s discharge table.',
@@ -399,8 +399,8 @@ export const PAGE_HELP = Object.freeze({
   },
   'heattracesizing.html': {
     enter: 'Pipe size, insulation, lowest ambient temperature, wind, the temperature to maintain, supply voltage and circuit length.',
-    get: 'Heat loss per foot, the cable rating needed, the circuit load and a bill of materials.',
-    means: 'The cable’s output at the maintain temperature must be at least the heat loss with margin. If the circuit is too long for its breaker, split it.'
+    get: 'The heat trace to use with its watts and amps, the heat lost against the heat installed, and a bill of materials.',
+    means: 'The heat installed must be at least the heat lost with your margin. If the circuit is too long for its limit, split it. A branch can be sent to the Load List.'
   },
   'reliability.html': {
     enter: 'Time between failures and time to repair for each One-Line component. Defaults are filled in and can be replaced.',

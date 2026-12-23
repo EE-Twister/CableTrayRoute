@@ -92,12 +92,8 @@
           </div>
           <div>
             <h1>Heat Trace Sizing</h1>
-            <p>Visualize how your inputs impact performance and requirements.</p>
+            <p>How much heat a pipe loses, and which heat trace keeps it warm.</p>
           </div>
-        </div>
-        <div class="heattrace-header-actions" aria-label="Heat trace project actions">
-          <button type="button" class="btn heattrace-share-action" id="heattrace-share-action">Share Project</button>
-          <button type="button" class="btn heattrace-more-action" aria-label="More heat trace options">...</button>
         </div>
       </header>
       <!-- page-help -->
@@ -105,12 +101,13 @@
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>Pipe size, insulation, lowest ambient temperature, wind, the temperature to maintain, supply voltage and circuit length.</dd></div>
-          <div><dt>What you get</dt><dd>Heat loss per foot, the cable rating needed, the circuit load and a bill of materials.</dd></div>
-          <div><dt>What it means</dt><dd>The cable’s output at the maintain temperature must be at least the heat loss with margin. If the circuit is too long for its breaker, split it.</dd></div>
+          <div><dt>What you get</dt><dd>The heat trace to use with its watts and amps, the heat lost against the heat installed, and a bill of materials.</dd></div>
+          <div><dt>What it means</dt><dd>The heat installed must be at least the heat lost with your margin. If the circuit is too long for its limit, split it. A branch can be sent to the Load List.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
 
+      <div id="site-strip-place"></div>
       <div class="heattrace-shell">
         <form id="heat-trace-form" class="heattrace-sidebar" novalidate>
           <div class="heattrace-sidebar-tabs" role="tablist" aria-label="Heat trace input categories">
@@ -377,7 +374,6 @@ selectedWperFt = nearest standard cable rating ≥ required W/ft</pre>
               <section class="card heattrace-dashboard-card heattrace-overview-card" aria-labelledby="system-overview-heading">
                 <div class="heattrace-card-heading">
                   <h2 id="system-overview-heading">System Overview</h2>
-                  <button type="button" class="heattrace-help-link">What am I seeing?</button>
                 </div>
                 <div class="heattrace-overview-visual-wrap">
                   <svg id="system-overview-visual" class="heattrace-overview-visual" viewBox="0 0 900 340" role="img" aria-labelledby="system-overview-title system-overview-desc">
@@ -406,7 +402,7 @@ selectedWperFt = nearest standard cable rating ≥ required W/ft</pre>
               <section class="card heattrace-dashboard-card heattrace-results-card" aria-labelledby="results-heading">
                 <div class="heattrace-card-heading">
                   <h2 id="results-heading">Key Results</h2>
-                  <button type="button" class="heattrace-help-link">How are these calculated?</button>
+                  <button type="button" class="heattrace-help-link" data-heattrace-open="heattrace-assumptions-tab">How are these calculated?</button>
                 </div>
                 <div id="results" role="region" aria-live="polite" aria-label="Heat trace sizing results and warnings"></div>
               </section>
@@ -414,7 +410,7 @@ selectedWperFt = nearest standard cable rating ≥ required W/ft</pre>
               <section class="card heattrace-dashboard-card heattrace-routing-card" aria-labelledby="component-routing-heading">
                 <div class="heattrace-card-heading">
                   <h2 id="component-routing-heading">Component Routing Patterns</h2>
-                  <button type="button" class="heattrace-help-link">Construction guide</button>
+                  <button type="button" class="heattrace-help-link" data-heattrace-open="heattrace-tab-installation">Installation notes</button>
                 </div>
                 <div class="heattrace-routing-visual-wrap">
                   <svg id="component-routing-guide" class="heattrace-routing-visual" viewBox="0 0 960 520" role="img" aria-labelledby="component-routing-title component-routing-desc">
@@ -428,7 +424,6 @@ selectedWperFt = nearest standard cable rating ≥ required W/ft</pre>
               <section class="card heattrace-dashboard-card heattrace-temperature-card" aria-labelledby="temperature-profile-heading">
                 <div class="heattrace-card-heading">
                   <h2 id="temperature-profile-heading">Temperature Profile Along Pipe</h2>
-                  <button type="button" class="heattrace-help-link">What am I seeing?</button>
                 </div>
                 <ul id="temperature-profile-legend" class="heattrace-chart-legend heattrace-inline-legend" aria-label="Temperature profile legend"></ul>
                 <div class="heattrace-chart-wrap">
@@ -437,13 +432,12 @@ selectedWperFt = nearest standard cable rating ≥ required W/ft</pre>
                     <desc id="temperature-chart-desc">Line chart for pipe surface, maintain target, and ambient temperature along pipe length.</desc>
                   </svg>
                 </div>
-                <p class="heattrace-card-note">The pipe surface temperature stays above the fluid temperature, preventing heat loss to ambient.</p>
+                <p class="heattrace-card-note" id="temperature-profile-caption"></p>
               </section>
 
               <section class="card heattrace-dashboard-card heattrace-breakdown-card" aria-labelledby="heatloss-breakdown-heading">
                 <div class="heattrace-card-heading">
                   <h2 id="heatloss-breakdown-heading">Heat Loss Breakdown</h2>
-                  <button type="button" class="heattrace-help-link">What am I seeing?</button>
                 </div>
                 <div class="heattrace-donut-layout">
                   <div class="heattrace-chart-wrap">
@@ -454,16 +448,16 @@ selectedWperFt = nearest standard cable rating ≥ required W/ft</pre>
                   </div>
                   <ul id="heatloss-breakdown-legend" class="heattrace-chart-legend" aria-label="Heat-loss contribution legend"></ul>
                 </div>
-                <p class="heattrace-card-note">Insulation performance has the biggest impact on reducing heat loss.</p>
+                <p class="heattrace-card-note" id="heatloss-breakdown-caption"></p>
               </section>
 
               <section class="card heattrace-dashboard-card heattrace-sensitivity-card" aria-labelledby="sensitivity-heading">
                 <div class="heattrace-card-heading heattrace-card-heading--stacked">
                   <div>
                     <h2 id="sensitivity-heading">Input Sensitivity</h2>
-                    <p>See how changes impact results</p>
+                    <p>Move a slider to see what one change does. Your inputs stay as they are.</p>
                   </div>
-                  <button type="button" id="sensitivity-set-baseline" class="btn heattrace-small-action">Set Baseline</button>
+                  <button type="button" id="sensitivity-set-baseline" class="btn heattrace-small-action">Back to my values</button>
                 </div>
                 <div id="sensitivity-controls" class="heattrace-sensitivity-controls" aria-live="polite"></div>
                 <div id="sensitivity-summary" class="heattrace-sensitivity-summary"></div>
@@ -615,11 +609,11 @@ selectedWperFt = nearest standard cable rating ≥ required W/ft</pre>
 
           <div class="heattrace-action-bar" role="region" aria-label="Heat trace actions">
             <div class="heattrace-footer-meta">
-              <span>Project: <strong>Demo Heat Trace Project</strong></span>
-              <span>Last saved: local session</span>
+              <strong id="heattrace-project-name"></strong>
+              <span id="heattrace-saved-state" role="status"></span>
             </div>
             <div class="heattrace-footer-actions">
-              <button type="button" id="heattrace-save-action" class="btn">Save as Scenario</button>
+              <button type="button" id="heattrace-save-action" class="btn">Save Project</button>
               <button type="button" id="heattrace-report-action" class="btn">Calculation Sheet</button>
               <button type="submit" class="primary-btn" form="heat-trace-form">Run Analysis</button>
             </div>

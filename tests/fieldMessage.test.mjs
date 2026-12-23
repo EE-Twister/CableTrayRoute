@@ -86,8 +86,7 @@ describe('every message the pages write themselves', () => {
         if (!control) lost.push(`${file}: ${text}`);
       }
     }
-    // Two fields at once: the window is right for it.
-    assert.deepEqual(lost, ['src/pages/iec60287.js: Burial depth and soil thermal resistivity must be finite positive values.']);
+    assert.deepEqual(lost, []);
   });
 });
 

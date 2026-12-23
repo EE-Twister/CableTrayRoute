@@ -166,7 +166,7 @@ test.describe('shared project data integration', () => {
 
     await page.goto(pageUrl('busdust.html'));
     await expect(page.locator('#ambient-c')).toHaveValue('46');
-    await expect(page.getByLabel('Linked source: Maximum ambient')).toBeVisible();
+    await expect(page.locator('#ambient-c ~ .value-source, .unit-field:has(#ambient-c) + .value-source').first()).toContainText('From site data');
 
     await page.goto(pageUrl('submittal.html'));
     await expect(page.locator('#sub-project-name')).toHaveValue('Project Alpha');

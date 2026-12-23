@@ -470,7 +470,7 @@ export const PAGE_CONTRACT_READINESS = Object.freeze({
       "generatorsizing.html",
       "projectreport.html"
     ],
-    "studyOutput": null
+    "studyOutput": "demandSchedule"
   },
   "intlCableSize.html": {
     "readiness": {
