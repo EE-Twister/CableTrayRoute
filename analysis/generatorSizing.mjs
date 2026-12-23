@@ -3,9 +3,9 @@
  *
  * Preliminary generator sizing workflow:
  *   1. Sum all continuous loads with demand factors → required kW
- *   2. Apply site altitude derating (NFPA 110 Annex B):
+ *   2. Apply site altitude derating, from the maker's free altitude and loss where entered, or typically:
  *        3% per 1000 ft above 500 ft (naturally-aspirated diesel)
- *        1% per 1000 ft above 500 ft (turbocharged diesel)
+ *        3.5% per 1000 ft above 2300 ft (turbocharged diesel)
  *   3. Apply ambient temperature derating:
  *        1% per °C above 40 °C standard rating point
  *   4. Evaluate largest motor step load (IEEE 446 §5.3):
@@ -59,34 +59,51 @@ export const NFPA110_TYPES = {
 export const DIESEL_SFC_LB_PER_HP_HR = 0.38; // Typical for 75% load, 4-stroke diesel
 
 /**
+ * The altitude up to which an engine gives its full rating, and the loss above it, where the maker's figures are not
+ * entered. Turbocharged: the lowest free altitude and the highest loss of three published sets.
+ *   Cummins DQFAD, 1000 kW: 2300 ft, 3.5%. https://www.globalpwr.com/wp-content/uploads/cut-sheets/gps-cummins-1000-kw-dqfad-data-sheet.pdf
+ *   Cummins DFEK, 500 kW: 4593 ft, 3.1%. https://www.globalpwr.com/wp-content/uploads/cut-sheets/gps-cummins-500-kw-dfek-data-sheet.pdf
+ *   Caterpillar sample engine at 104 °F: full at 3281 ft, 83.7% at 8202 ft. https://electrical-engineering-portal.com/site-conditions-impact-on-caterpillar-genset-ratings
+ * Naturally aspirated: the 3% NFPA 20 takes for fire pump engines, https://fpdt.naffco.com/engine-derating.php
+ */
+export const TYPICAL_ALTITUDE_LOSS = Object.freeze({
+  'naturally-aspirated': Object.freeze({ freeAltitudeFt: 500, lossPctPer1000Ft: 3 }),
+  turbocharged: Object.freeze({ freeAltitudeFt: 2300, lossPctPer1000Ft: 3.5 }),
+});
+
+/**
  * Apply altitude derating to a generator's rated kW output.
- *
- * Per NFPA 110 Annex B and generator manufacturer data:
- *   - Naturally-aspirated engines:   3% derating per 1,000 ft above 500 ft MSL
- *   - Turbocharged (T/C) engines:    1% derating per 1,000 ft above 500 ft MSL
- *
- * The 500 ft threshold matches the standard reference altitude used by EGSA and most
- * manufacturer curves; no derating is applied below 500 ft.
  *
  * @param {number} ratedKw       Generator nameplate kW at standard site conditions
  * @param {number} altitudeFt    Installation altitude above mean sea level (ft)
  * @param {'naturally-aspirated'|'turbocharged'} [aspiration='naturally-aspirated']
+ * @param {{ freeAltitudeFt?: number|null, lossPctPer1000Ft?: number|null }} [maker] the set's own figures. One that is
+ *   null is taken from TYPICAL_ALTITUDE_LOSS.
  * @returns {{ deratedKw: number, altitudeFactor: number, note: string }}
  */
-export function derateForAltitude(ratedKw, altitudeFt, aspiration = 'naturally-aspirated') {
+export function derateForAltitude(ratedKw, altitudeFt, aspiration = 'naturally-aspirated', maker = {}) {
   if (!(ratedKw > 0)) throw new Error('ratedKw must be greater than zero');
   if (altitudeFt < 0) throw new Error('altitudeFt must be ≥ 0');
+  const typical = TYPICAL_ALTITUDE_LOSS[aspiration] || TYPICAL_ALTITUDE_LOSS['naturally-aspirated'];
+  const free = maker.freeAltitudeFt ?? typical.freeAltitudeFt;
+  const loss = maker.lossPctPer1000Ft ?? typical.lossPctPer1000Ft;
+  if (!(free >= 0)) throw new Error('The altitude with full rating must be 0 or more.');
+  if (!(loss > 0 && loss <= 20)) throw new Error('The loss per 1,000 ft must be above 0% and no more than 20%.');
 
-  const excessKft = Math.max(0, (altitudeFt - 500) / 1000);
-  const pctPerKft = aspiration === 'turbocharged' ? 0.01 : 0.03;
-  const altitudeFactor = Math.max(0.5, 1 - pctPerKft * excessKft);
+  const excessKft = Math.max(0, (altitudeFt - free) / 1000);
+  const altitudeFactor = 1 - loss / 100 * excessKft;
+  if (altitudeFactor < 0.5) {
+    throw new Error('At this altitude the engine would lose more than half of its rating. Check the altitude and the maker’s figures.');
+  }
   const deratedKw = Math.round(ratedKw * altitudeFactor * 10) / 10;
 
-  const note = altitudeFt <= 500
-    ? 'No altitude derating — site is at or below 500 ft MSL.'
-    : `${(pctPerKft * 100).toFixed(0)}% per 1,000 ft derating applied above 500 ft ` +
-      `(${aspiration}). Excess altitude: ${excessKft.toFixed(2)} kft. ` +
-      `Altitude factor: ${(altitudeFactor * 100).toFixed(1)}%.`;
+  const entered = [maker.freeAltitudeFt, maker.lossPctPer1000Ft].filter(value => value !== null && value !== undefined).length;
+  const basis = entered === 2 ? 'the maker’s figures' : `${entered ? 'one of the maker’s figures, the other ' : ''}typical of a ${aspiration} engine`;
+  const freeText = `${free.toLocaleString('en-US')} ft`;
+  const note = altitudeFt <= free
+    ? `No altitude derating. The site is at or below ${freeText} (${basis}).`
+    : `${loss}% per 1,000 ft derating applied above ${freeText} (${basis}). ` +
+      `Excess altitude: ${excessKft.toFixed(2)} kft. Altitude factor: ${(altitudeFactor * 100).toFixed(1)}%.`;
 
   return { deratedKw, altitudeFactor: Math.round(altitudeFactor * 10000) / 10000, note };
 }
@@ -307,6 +324,8 @@ export function selectStandardSize(requiredKw) {
  * @param {number}  inputs.altitudeFt             Site altitude (ft MSL)
  * @param {number}  inputs.ambientC               Site design ambient temperature (°C)
  * @param {'naturally-aspirated'|'turbocharged'} [inputs.aspiration='naturally-aspirated']
+ * @param {number|null} [inputs.freeAltitudeFt]   Altitude up to which the maker gives the full rating (ft)
+ * @param {number|null} [inputs.altitudeLossPct]  Maker's loss per 1000 ft above it (%)
  * @param {string}  [inputs.nfpa110Type='type-10'] NFPA 110 type key
  * @param {number}  [inputs.motorHp=0]            Largest motor HP (0 = skip step-load check)
  * @param {number}  [inputs.motorPf=0.85]         Largest motor running power factor
@@ -326,6 +345,8 @@ export function runGeneratorSizingAnalysis(inputs) {
     altitudeFt = 0,
     ambientC = 40,
     aspiration = 'naturally-aspirated',
+    freeAltitudeFt = null,
+    altitudeLossPct = null,
     nfpa110Type = 'type-10',
     motorHp = 0,
     motorPf = 0.85,
@@ -350,7 +371,7 @@ export function runGeneratorSizingAnalysis(inputs) {
   // Steps 2 and 3 — Capacity factors describe how much of a generator's
   // standard-condition nameplate rating remains available at the site. The
   // required nameplate rating therefore DIVIDES the load by these factors.
-  const altResult = derateForAltitude(continuousKw, altitudeFt, aspiration);
+  const altResult = derateForAltitude(continuousKw, altitudeFt, aspiration, { freeAltitudeFt, lossPctPer1000Ft: altitudeLossPct });
   const tempResult = derateForTemperature(continuousKw, ambientC);
   const siteCapacityFactor = altResult.altitudeFactor * tempResult.tempFactor;
   const siteDeratedKw = Math.round((continuousKw / siteCapacityFactor) * 10) / 10;
@@ -465,6 +486,8 @@ export function runGeneratorSizingAnalysis(inputs) {
     altitudeFt,
     ambientC,
     aspiration,
+    freeAltitudeFt,
+    altitudeLossPct,
     altitudeFactor: altResult.altitudeFactor,
     altitudeNote: altResult.note,
     tempFactor: tempResult.tempFactor,

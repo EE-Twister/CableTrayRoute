@@ -35,6 +35,19 @@ export default {
       assert.equal(page.headline(), 'Use a 400 kW set. Starting the 100 hp motor decides the size.');
       assert.match(page.answer(), /With a soft starter or a drive on that motor, a 250 kW set could be enough\./);
       assert.match(text(page.byId('generator-chart')), /What decides the size.*Next smaller set 350 kW|What decides the size/);
+      page.type('motor-hp', '0');
+      page.type('altitude-ft', '8202');
+      page.byId('aspiration').value = 'turbocharged';
+      await page.run('#gen-sizing-form');
+      // A blank field is the typical engine: 1 - 0.035 x (8202 - 2300) / 1000 = 0.793, so 200 / 0.793 = 252 kW.
+      assert.equal(page.headline(), 'Use a 300 kW set. The running load decides the size.');
+      assert.match(text(page.byId('results')), /3\.5% per 1,000 ft derating applied above 2,300 ft \(typical of a turbocharged engine\)/);
+      page.type('free-altitude-ft', '4593');
+      page.type('altitude-loss', '3.1');
+      await page.run('#gen-sizing-form');
+      // The maker's own: 1 - 0.031 x 3.609 = 0.888, so 225 kW.
+      assert.equal(page.headline(), 'Use a 250 kW set. The running load decides the size.');
+      assert.deepEqual([page.store.getStudies().generatorSizing.freeAltitudeFt, page.store.getStudies().generatorSizing.altitudeLossPct], [4593, 3.1]);
       page.clean();
     },
   },

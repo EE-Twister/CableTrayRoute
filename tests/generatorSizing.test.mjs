@@ -63,7 +63,7 @@ function approx(actual, expected, tol = 0.02) {
 // ---------------------------------------------------------------------------
 // derateForAltitude
 // ---------------------------------------------------------------------------
-describe('derateForAltitude — NFPA 110 Annex B altitude derating', () => {
+describe('derateForAltitude — loss of rating with altitude', () => {
   it('no derating below 500 ft', () => {
     const r = derateForAltitude(500, 300);
     assert.strictEqual(r.altitudeFactor, 1.0);
@@ -83,12 +83,45 @@ describe('derateForAltitude — NFPA 110 Annex B altitude derating', () => {
     approx(r.deratedKw, 432.5, 0.005);
   });
 
-  it('turbocharged engine: 3% per kft becomes 1% per kft', () => {
-    const rNA = derateForAltitude(1000, 5000, 'naturally-aspirated');
-    const rTC = derateForAltitude(1000, 5000, 'turbocharged');
-    assert.ok(rTC.deratedKw > rNA.deratedKw, 'Turbocharged should derate less than naturally-aspirated');
-    // TC factor = 1 - 0.01×4.5 = 0.955
-    approx(rTC.altitudeFactor, 0.955, 0.001);
+  // It took 1% per 1000 ft above 500 ft, which no data sheet gives, and kept 92.3% at 8202 ft.
+  const cummins1000 = { freeAltitudeFt: 2300, lossPctPer1000Ft: 3.5 }; // DQFAD standby sheet
+  const cummins500 = { freeAltitudeFt: 4593, lossPctPer1000Ft: 3.1 }; // DFEK standby sheet
+  const caterpillar = { 4921: 2726 / 2876, 6562: 2563 / 2876, 8202: 2407 / 2876, 9843: 2261 / 2876 }; // sample engine at 104 °F
+  const exactly = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.0006, `${actual} for ${expected}`);
+
+  it('turbocharged engine: never more than three published sets keep', () => {
+    for (const [feet, kept] of Object.entries(caterpillar)) {
+      const typical = derateForAltitude(1000, Number(feet), 'turbocharged').altitudeFactor;
+      assert.ok(typical <= kept, `${typical} at ${feet} ft, Caterpillar ${kept}`);
+      for (const maker of [cummins1000, cummins500]) assert.ok(typical <= derateForAltitude(1000, Number(feet), 'turbocharged', maker).altitudeFactor);
+    }
+    // 1 - 0.035 x (8202 - 2300) / 1000 = 0.7934.
+    exactly(derateForAltitude(1000, 8202, 'turbocharged').altitudeFactor, 0.7934);
+    assert.equal(derateForAltitude(1000, 2300, 'turbocharged').altitudeFactor, 1);
+  });
+
+  it('uses the maker’s figures, and only those that are entered', () => {
+    // 1 - 0.031 x (8202 - 4593) / 1000 = 0.8881.
+    exactly(derateForAltitude(1000, 8202, 'turbocharged', cummins500).altitudeFactor, 0.8881);
+    assert.match(derateForAltitude(1000, 8202, 'turbocharged', cummins500).note, /^3\.1% per 1,000 ft derating applied above 4,593 ft \(the maker’s figures\)/);
+    // A free altitude of 0 is a value, a blank is not: 1 - 0.035 x 2 = 0.93.
+    exactly(derateForAltitude(1000, 2000, 'turbocharged', { freeAltitudeFt: 0, lossPctPer1000Ft: null }).altitudeFactor, 0.93);
+    exactly(derateForAltitude(1000, 5000, 'naturally-aspirated', { freeAltitudeFt: null, lossPctPer1000Ft: null }).altitudeFactor, 0.865);
+  });
+
+  it('gives no factor from figures that can’t be right', () => {
+    assert.throws(() => derateForAltitude(1000, 5000, 'turbocharged', { lossPctPer1000Ft: 0 }), /loss per 1,000 ft/);
+    assert.throws(() => derateForAltitude(1000, 5000, 'turbocharged', { freeAltitudeFt: -1 }), /full rating/);
+    // It stopped at half the rating, however high the site.
+    assert.throws(() => derateForAltitude(1000, 20000, 'naturally-aspirated'), /more than half/);
+  });
+
+  it('sizes the set with them', () => {
+    const size = more => runGeneratorSizingAnalysis({ loads: [{ label: 'Load', kw: 900 }], altitudeFt: 8202, aspiration: 'turbocharged', ...more });
+    // 900 / 0.7934 = 1134 kW. It asked for 900 / 0.923 = 975 kW and chose 1000 kW, which gives 793 kW there.
+    assert.equal(size().selectedSizeKw, 1250);
+    // 900 / 0.8881 = 1013 kW.
+    approx(size({ freeAltitudeFt: 4593, altitudeLossPct: 3.1 }).siteDeratedKw, 1013.4, 0.001);
   });
 
   it('altitude at 1500 ft: 1 kft excess → 3% NA derating', () => {

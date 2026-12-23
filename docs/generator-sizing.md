@@ -57,20 +57,30 @@ Compile every load that will be served by the generator:
 
 Apply a **demand factor** (0–1) to loads that are unlikely to operate simultaneously at full rating. For example, a 200 kW HVAC system running at 80% demand contributes 160 kW to the generator requirement.
 
-### Step 2 — Apply site altitude derating (NFPA 110 Annex B)
+### Step 2 — Apply site altitude derating
 
 Generator output decreases with altitude because thinner air reduces combustion efficiency:
 
 ```
-altitudeFactor = 1 − derating_rate × max(0, (altitude_ft − 500) / 1000)
+altitudeFactor = 1 − loss × max(0, (altitude_ft − full_rating_altitude_ft) / 1000)
 ```
 
-| Engine type | Derating rate | Example: 5,000 ft |
-|---|---|---|
-| Naturally-aspirated | 3% per 1,000 ft above 500 ft | 1 − 0.03 × 4.5 = **0.865** (13.5% derating) |
-| Turbocharged | 1% per 1,000 ft above 500 ft | 1 − 0.01 × 4.5 = **0.955** (4.5% derating) |
+Enter the maker's own two figures from the data sheet: the altitude up to which the set gives its full rating, and
+the loss for each 1,000 ft above it. A blank field uses these typical figures:
 
-No derating applies below 500 ft MSL. Most generators above 150 kW are turbocharged.
+| Engine type | Full rating up to | Loss above it | Example: 5,000 ft | Example: 8,200 ft |
+|---|---|---|---|---|
+| Naturally-aspirated | 500 ft | 3% per 1,000 ft | 1 − 0.03 × 4.5 = **0.865** | **0.769** |
+| Turbocharged | 2,300 ft | 3.5% per 1,000 ft | 1 − 0.035 × 2.7 = **0.906** | **0.794** |
+
+The turbocharged figures are those of the [Cummins DQFAD, 1,000 kW](https://www.globalpwr.com/wp-content/uploads/cut-sheets/gps-cummins-1000-kw-dqfad-data-sheet.pdf),
+the strictest of three published sets. The [Cummins DFEK, 500 kW](https://www.globalpwr.com/wp-content/uploads/cut-sheets/gps-cummins-500-kw-dfek-data-sheet.pdf)
+keeps its full standby rating up to 4,593 ft and then loses 3.1% per 1,000 ft. A
+[Caterpillar sample engine](https://electrical-engineering-portal.com/site-conditions-impact-on-caterpillar-genset-ratings) at 104 °F
+keeps it up to 3,281 ft and gives 83.7% at 8,202 ft. Other engines can start to lose power lower down, so check yours.
+The 3% for naturally-aspirated engines is the rate [NFPA 20](https://fpdt.naffco.com/engine-derating.php) takes for fire pump
+engines, there from 300 ft. Most generators above 150 kW are turbocharged. Where the loss would pass half of the rating, the page gives no size
+and asks you to check the figures.
 
 ### Step 3 — Apply ambient temperature derating (ISO 8528-1)
 
@@ -198,7 +208,8 @@ runtime.
 | `STANDARD_GEN_SIZES_KW` | Array of standard generator nameplate kW ratings |
 | `NFPA110_TYPES` | Object of NFPA 110 type classifications with response times |
 | `DIESEL_SFC_LB_PER_HP_HR` | Default SFC constant (0.38 lb/hp-hr) |
-| `derateForAltitude(ratedKw, altitudeFt, aspiration)` | Altitude derating per NFPA 110 Annex B |
+| `TYPICAL_ALTITUDE_LOSS` | Full-rating altitude and loss per 1,000 ft by engine type, used where the maker's are not entered |
+| `derateForAltitude(ratedKw, altitudeFt, aspiration, { freeAltitudeFt, lossPctPer1000Ft })` | Altitude derating from the maker's or the typical figures |
 | `derateForTemperature(ratedKw, ambientC)` | Temperature derating per ISO 8528-1 |
 | `largestMotorStepLoad({ motorHp, powerFactor, efficiency, lrcMultiplier, startingPowerFactor })` | Motor starting kVA and kW demand (IEEE 446 §5.3) |
 | `estimateVoltageDip({ stepLoadKva, genKva, xdPrimePct })` | Transient voltage dip check (IEEE 446 §5.4) |
