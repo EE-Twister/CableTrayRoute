@@ -4123,7 +4123,7 @@ function autoCoordinate() {
 function coordinationNextAction(result, violation) {
   const device = result?.id || 'upstream device';
   const current = Number.isFinite(violation?.current) ? ` near ${formatCoordinationCurrent(violation.current)} A` : '';
-  const step = result?.timeDial === null ? `replace ${device}, which has no time setting, with a slower device or a higher rating` : `increase delay or pickup on ${device}`;
+  const step = result?.timeDial === null ? `replace ${device}, whose curve has no time setting here, with a slower device or a higher rating` : `increase delay or pickup on ${device}`;
   return `Next step: ${step}${current}, then rerun Auto-Coordinate and verify equipment references.`;
 }
 

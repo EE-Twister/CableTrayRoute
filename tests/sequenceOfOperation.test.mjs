@@ -157,6 +157,7 @@ describe('Sequence of operation', () => {
       assert.ok(above.meltSec < above.timeSec);
       assert.equal(above.selective, above.meltSec - below.timeSec >= 0.1);
       assert.equal(above.selective, false);
+      assert.ok(time(chain, 1200).issues.some(text => text.includes('F100 can start to melt only 0.06 s after F65 clears')));
     });
 
     it('does not put a fuse without a curve on the generic breaker curve, or say that nothing operates', () => {

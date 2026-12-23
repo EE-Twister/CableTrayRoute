@@ -72,6 +72,10 @@ describe('damage categories', () => {
       assert.equal(curve.estimated, false);
     }
     assert.equal(transformerSourcePercentZ(undefined, 30000), null);
+    // A three-winding unit fed at its tertiary: 3000 MVA there, against 260 MVA through the unit at the secondary.
+    const side = (name, prefaultKV, mva) => ({ side: name, prefaultKV, threePhaseKA: 1.05 * mva / (Math.sqrt(3) * prefaultKV) });
+    const windings = [side('primary', 230, 300), side('secondary', 34.5, 260), side('tertiary', 13.8, 3000)];
+    near(transformerSourcePercentZ({ reportedSide: 'primary', windings }, 30000), 1, 1e-9);
     const alone = buildTransformerDamageCurve(drawing[2], 230000, 3);
     assert.equal(alone.estimated, true);
     assert.match(alone.basis, /source impedance is not included/);
