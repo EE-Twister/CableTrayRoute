@@ -91,9 +91,37 @@ describe('large radial load-flow performance', () => {
     assert.ok(Math.abs(optimized.losses.Q - reference.losses.Q) < 0.01);
   });
 
-  it('retains Newton-Raphson when a large network includes a tap', () => {
+  it('matches the Newton-Raphson solution with taps on either end of a branch, and with shunts', () => {
+    const buses = buildRadialBuses(260);
+    const byId = new Map(buses.map(bus => [bus.id, bus]));
+    // Three steps deep, with the tap at the end near the source, at the far end, and with an angle.
+    buses[0].connections = buses[0].connections.filter(conn => !['BUS-2', 'BUS-3', 'BUS-4'].includes(conn.target));
+    buses[0].connections[0].tap = { ratio: 1.045, angle: 0 };
+    byId.get('BUS-2').connections.push({ target: 'BUS-1', impedance: { r: 0.4, x: 1.9 }, tap: { ratio: 0.96, angle: 0 } });
+    byId.get('BUS-2').connections.push({ target: 'BUS-3', impedance: { r: 0.3, x: 1.2 }, tap: { ratio: 1.02, angle: -30 } });
+    byId.get('BUS-4').connections.push({ target: 'BUS-3', impedance: { r: 0.3, x: 1.2 }, tap: 1.03 });
+    byId.get('BUS-3').shunt = { g: 0, b: 0.6 / 13.8 ** 2 };
+    byId.get('BUS-9').shunt = { g: 0.001, b: -0.4 / 13.8 ** 2 };
+    const swept = runLoadFlow({ buses }, { baseMVA: 100 });
+    const reference = runLoadFlow({ buses }, { baseMVA: 100, radialOptimization: false });
+    assert.equal(swept.converged, true);
+    assert.equal(reference.converged, true);
+    assert.equal(swept.solver, 'radial-backward-forward-sweep');
+    assert.equal(reference.solver, 'newton-raphson');
+    swept.buses.forEach((bus, index) => {
+      assert.ok(Math.abs(bus.Vm - reference.buses[index].Vm) < 1e-7, `${bus.id} voltage magnitude differs`);
+      // Newton-Raphson can end whole turns away on a 30° shift.
+      const turns = (bus.Va - reference.buses[index].Va) / 360;
+      assert.ok(Math.abs(turns - Math.round(turns)) < 1e-7, `${bus.id} voltage angle differs`);
+      assert.ok(Math.abs(bus.Qg - reference.buses[index].Qg) < 0.01, `${bus.id} kvar differ`);
+    });
+    assert.ok(Math.abs(swept.losses.P - reference.losses.P) < 0.001);
+    assert.ok(Math.abs(swept.losses.Q - reference.losses.Q) < 0.001);
+  });
+
+  it('retains Newton-Raphson when a large network includes a loop', () => {
     const buses = buildRadialBuses(250);
-    buses[0].connections[0].tap = { ratio: 1.01, angle: 0 };
+    buses[1].connections.push({ target: 'BUS-2', impedance: { r: 0.01, x: 0.02 } });
     const result = runLoadFlow({ buses }, { baseMVA: 100 });
 
     assert.equal(result.converged, true);

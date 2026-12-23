@@ -145,7 +145,8 @@ function buildSummaryList(summary, lossContext = {}) {
     const unserved = data.unservedLoadKW || data.unservedLoadKVAR
       ? `, Not served ${formatNumber(data.unservedLoadKW, 1, '0.0')} kW / ${formatNumber(data.unservedLoadKVAR, 1, '0.0')} kvar`
       : '';
-    html += `<li><strong>${escapeHtml(label)}</strong>: Load ${loadKw} kW / ${loadKvar} kvar${unserved}, Generation ${genKw} kW / ${genKvar} kvar, Loss ${loss.text} kW / ${lossKvar} kvar</li>`;
+    const shunts = data.totalShuntKVAR ? `, Capacitors and reactors ${formatNumber(data.totalShuntKVAR, 1, '0.0')} kvar` : '';
+    html += `<li><strong>${escapeHtml(label)}</strong>: Load ${loadKw} kW / ${loadKvar} kvar${unserved}${shunts}, Generation ${genKw} kW / ${genKvar} kvar, Loss ${loss.text} kW / ${lossKvar} kvar</li>`;
   });
   html += '</ul>';
   if (lossWarnings.length) {

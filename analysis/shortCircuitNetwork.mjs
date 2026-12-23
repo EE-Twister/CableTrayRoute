@@ -20,9 +20,9 @@ export const SLOTS = 4;
 export const portOrDefault = (port, fallback) => (port === undefined || port === null || !Number.isFinite(Number(port)) ? fallback : Number(port));
 const TINY_PU = 1e-12;
 /** A winding rated further than this from the network it is wired to is taken as a data error, not as a ratio to use. */
-const MAX_RATING_MISMATCH = 0.2;
+export const MAX_RATING_MISMATCH = 0.2;
 /** Ratios closer to one than this are rounding in the entered voltages. */
-const RATIO_TOLERANCE = 1e-6;
+export const RATIO_TOLERANCE = 1e-6;
 
 /**
  * @typedef {{ r: number, x: number }} Impedance
