@@ -80,4 +80,30 @@ export default {
       assert.match(page.tag('ambient-temp-c'), /^Typed here/);
     },
   },
+  batteryMotorStart: {
+    title: 'The peak of a UPS is the start of its largest motor plus everything else that runs, and an older result says so once',
+    async run() {
+      const page = await openPage('battery', store => {
+        store.setLoads([...LOADS, { id: 'M1', tag: 'CMP-101', description: 'Air compressor', source: 'UPS-1', loadType: 'Motor', kw: '46', powerFactor: '0.85', efficiency: '92', loadFactor: '100', demandFactor: '100' }]);
+        const demand = { startingKva: 143, startingKw: 121.55, peakLoadKw: 121.55, controllingMotor: { id: 'comp-cmp-101', label: 'CMP-101', hp: 61.7, startingKva: 143, startingKw: 121.55 } };
+        const save = (key, result) => store.saveStudyResult(key, result, store.captureStudyRunContext(key, { inputs: {}, options: {}, dependencies: [] }));
+        save('motorStart', { motors: [{ id: 'comp-cmp-101' }], ...demand });
+        save('batterySizing', { ...runBatterySizingAnalysis({ averageLoadKw: 150, peakLoadKw: 150, runtimeHours: 2, chemistry: 'lead-acid-agm', ambientTempC: 25, designMarginPct: 10, upsPowerFactor: 0.9 }),
+          projectLink: { inputHash: 'older', overrides: [], bindings: {}, sourceSnapshot: { inputs: { averageLoadKw: 150, peakLoadKw: 150 } } } });
+      });
+      // 12 + 8 + 80 kW run beside it, and the motor itself draws 46 / 0.92 = 50 kW: 121.55 + 100 = 221.55 kW.
+      assert.equal(page.byId('avg-load-kw').value, '150');
+      assert.equal(page.byId('peak-load-kw').value, '221.55');
+      assert.match(text(page.byId('peak-load-kw').closest('.field-row')), /121\.55 kW while CMP-101 starts \+ 100 kW for everything else that runs = 221\.55 kW\./);
+      const notice = page.document.querySelector('.study-global-freshness');
+      assert.match(text(notice), /Out of date.*Peak load went from 150 kW to 221\.55 kW\./);
+      assert.doesNotMatch(text(page.document.querySelector('main')), /peakLoadKw|matches the inputs|up to date/i);
+      await page.run('#battery-form');
+      // 221.55 / 0.9 = 246.2 kVA, so 250 kVA.
+      assert.match(page.headline(), /a 250 kVA UPS/);
+      assert.match(page.answer(), /The start of CMP-101 alone takes 143 kVA/);
+      assert.doesNotMatch(text(notice), /Out of date/);
+      page.clean();
+    },
+  },
 };

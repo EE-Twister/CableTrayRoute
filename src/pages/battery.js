@@ -14,13 +14,17 @@ import {
   applyLinkedValue,
   bindProjectField,
   renderProjectInputPanel,
-  renderStudyStaleBanner,
+  showProjectValueNote,
+  staleFieldSentences,
 } from '../components/projectInputBinding.js';
 import { clearFieldMessages, showFieldMessage, showInputError } from '../components/fieldMessage.js';
 import { mountChart } from '../components/chartKit.mjs';
 import { mountLoadPicker } from '../components/projectLoadPicker.js';
+import { reportFieldChanges } from '../components/studyLifecycle.js';
+import { startingPeakWords } from '../../analysis/startingPeak.mjs';
 import { batteryBuildUp, batteryRuntimeChart, dutySectionChart } from '../sizing/batteryCharts.mjs';
 import { showStudyAnswer } from '../sizing/studyAnswerView.mjs';
+import { escapeHtml } from '../htmlSafety.mjs';
 import { formatMeasure, onUnitsChange } from '../units/unitLayer.mjs';
 
 const CELL_VOLTAGE_DEFAULTS = {
@@ -126,6 +130,7 @@ document.addEventListener('DOMContentLoaded', () => {
       bindProjectField(element, binding, projectOverrides, fieldName);
       applyLinkedValue(element, projectInputModel.inputs[fieldName], projectOverrides, fieldName, binding, { force });
     });
+    showProjectValueNote(document.getElementById('peak-load-kw'), startingPeakWords(projectOverrides.has('peakLoadKw') ? null : projectInputModel.startingPeak));
   }
 
   projectInputModel = readProjectInputModel();
@@ -170,7 +175,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const currentInputs = readFormInputs();
     if (currentInputs) {
       const currentSnapshot = createStudyInputSnapshot('batterySizing', currentInputs, projectInputModel.bindings, projectOverrides);
-      renderStudyStaleBanner(resultsDiv, getStudyStaleness(saved, currentSnapshot), () => applyProjectInputs(true));
+      reportFieldChanges('batterySizing', staleFieldSentences(getStudyStaleness(saved, currentSnapshot)));
     }
   } else {
     applyProjectInputs(false);
@@ -198,6 +203,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const rackLayout = buildBatteryRackLayoutModel(result, inputs.rackLayoutInputs);
       result.sizingMethod = inputs.sizingMethod;
       result.servedLoads = servedLoads();
+      if (usesMotorStart) result.startingPeak = projectInputModel.startingPeak;
       result.startingValues = document.getElementById('ambient-temp-c').dataset.valueState === 'default' ? [`Battery room ${inputs.ambientTempC} °C`] : [];
       result.rackLayoutInputs = rackLayout.inputs;
       result.rackLayoutSummary = rackLayout.summary;
@@ -578,6 +584,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <span class="result-label">Required UPS kVA</span>
             <span class="result-value">${r.kvaRequired.toFixed(1)} kVA</span>
           </div>
+          ${r.startingPeak ? `<p class="field-hint">Peak load: ${escapeHtml(startingPeakWords(r.startingPeak))}</p>` : ''}
           <p class="field-hint result-formula">
             ${r.peakStartingKva > r.peakLoadKw / r.upsPowerFactor
     ? `The motor start of ${r.kvaRequired.toFixed(1)} kVA sets it. ${r.peakLoadKw} kW / ${r.upsPowerFactor} PF is less.`

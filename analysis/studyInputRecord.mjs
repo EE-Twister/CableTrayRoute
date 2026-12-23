@@ -15,7 +15,7 @@
 
 import { cableRacewayPlaces } from './racewayAssignments.mjs';
 import { deriveSiteData } from './siteData.mjs';
-import { ALL_PARTS, IGNORED, ROW_PARTS, VALUE_PARTS, CYBER_FIELDS, DRAWN_WIRE_FIELDS, readsValue, studyInputParts } from './studyInputFields.mjs';
+import { ALL_PARTS, IGNORED, ROW_PARTS, VALUE_PARTS, CYBER_FIELDS, DRAWN_WIRE_FIELDS, PANEL_CIRCUITS, readsValue, studyInputParts } from './studyInputFields.mjs';
 
 /** @typedef {import('./studyInputFields.mjs').RowPart} RowPart */
 /** @typedef {import('./studyInputFields.mjs').ValuePart} ValuePart */
@@ -108,6 +108,22 @@ const makeRow = (id, name, fields) => ({ id, name: name || id, fields, print: fi
 /** Where Optimal Route saved the way of a cable, piece by piece. */
 const ROUTE = /^route_segments\.(.+)\.([^.]+)$/;
 
+const panelCircuit = (/** @type {string} */ field) => PANEL_CIRCUITS.includes(field.split('.')[0]);
+const lower = (/** @type {any} */ value) => text(value).toLowerCase();
+/**
+ * Fields that a stored row may hold and that don't count, by part. A load that is placed on the panel its Source names
+ * already is fed from the same place as before, and every study reads the two as one.
+ * @type {Partial<Record<RowPart, (field: string, fields: Fields) => boolean>>}
+ */
+const UNCOUNTED = {
+  cables: field => IGNORED.cables.has(field),
+  oneLine: field => panelCircuit(field) || (field.startsWith('cable.') && IGNORED.cables.has(field.slice(6))),
+  // The Panel Schedule writes the last two down by itself: that a panel has breakers, and its source under a second name.
+  panels: (field, fields) => panelCircuit(field) || (field === 'branchDeviceType' && fields.branchDeviceType === 'breaker')
+    || (field === 'fedFrom' && lower(fields.fedFrom) === lower(fields.source || fields.fed_from)),
+  loads: (field, fields) => IGNORED.loads.has(field) || (field === 'panelId' && lower(fields.panelId) === lower(fields.source)),
+};
+
 /**
  * A row as it is compared: without what the app writes down by itself. Of a saved route only the raceways count that
  * the Cable Schedule doesn't assign, because those decide which tray carries the cable. A route through the trays a
@@ -115,10 +131,10 @@ const ROUTE = /^route_segments\.(.+)\.([^.]+)$/;
  * @param {RowPart} part @param {InputRow} row @returns {InputRow}
  */
 function compared(part, row) {
-  if (!row.fields || row.dropped || (part !== 'cables' && part !== 'oneLine')) return row;
+  if (!row.fields || row.dropped || !UNCOUNTED[part]) return row;
   const { fields } = row;
   const names = Object.keys(fields);
-  const written = names.filter(field => (part === 'cables' ? IGNORED.cables.has(field) : field.startsWith('cable.') && IGNORED.cables.has(field.slice(6))));
+  const written = names.filter(field => UNCOUNTED[part]?.(field, fields));
   const onRoute = part === 'cables' ? names.filter(field => ROUTE.test(field)) : [];
   if (!written.length && !onRoute.length) return row;
   const left = new Set([...written, ...onRoute]);

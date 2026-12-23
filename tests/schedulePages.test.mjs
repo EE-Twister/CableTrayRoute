@@ -71,6 +71,12 @@ if (!(process.send && process.argv[2])) {
     const own = placed(loads);
     own.breakerDetails = { 1: { rating: '20' } };
     assert.equal(buildAnswer(describePanel(panelLoading(own, 'LP-1', loads), 'LP-1')).label, 'Partly checked');
+    // A breaker without a rating leaves no load out of the amperes.
+    own.breakerDetails = {};
+    const open = buildAnswer(describePanel(panelLoading(own, 'LP-1', loads.slice(0, 1)), 'LP-1'));
+    assert.deepEqual([open.status, open.label, open.coverage.text], ['warn', 'Partly checked', 'The only load was checked.']);
+    assert.match(open.notes[0], /^1 breaker has no rating yet: L1\. Its load is in the amperes above/);
+    assert.deepEqual(open.next, [{ label: 'Enter the breaker rating for L1', action: 'rating' }]);
     own.mainRating = '';
     assert.equal(buildAnswer(describePanel(panelLoading(own, 'LP-1', loads), 'LP-1')).status, 'na');
   });
@@ -368,6 +374,20 @@ await runPageCases(import.meta.url, {
     if (store.listScenarios().length < 2) store.cloneScenario('future');
     byId('sc-compare-btn').click();
     assert.doesNotMatch(text(byId('sc-status')), /No project differences/);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'spool sheets pressed right after typing'() {
+    const page = await openOnSample({ html: 'spoolsheets.html', scripts: ['src/spoolsheets.js'] });
+    const { byId, document } = page;
+    await page.wait(400);
+    page.type('clampKitsPerSupport', '3');
+    byId('generateBtn').click();
+    const rows = () => document.querySelectorAll('[data-spool-row]').length;
+    const made = [rows(), text(byId('results'))];
+    assert.ok(made[0] > 0);
+    await page.wait(600);
+    assert.deepEqual([rows(), text(byId('results'))], made, 'the sheets stay, and already count the value typed last');
     assert.deepEqual(page.problems, []);
   },
 

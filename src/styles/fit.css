@@ -41,6 +41,8 @@
     font-size: var(--font-size-xs);
     font-weight: 600;
 }
+/* On a low window the first rows matter more than this line. */
+@media (max-height: 640px) { .table-box.is-wide::before { display: none; } }
 /* The right edge fades while there is more to see, but not over the buttons of a row that stay in view there. */
 .table-box.is-wide:not(.is-at-end):not(:has(.sticky-action-col)) {
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), rgba(0, 0, 0, 0.35));
@@ -85,16 +87,15 @@ table.is-first-column-pinned > thead > tr > :first-child:not([colspan]) {
 /* Drawings that are laid out for one width shrink like a photo, words and all. In a narrow window they stop at a width
    where the words are still about 11 px, and scroll in their own place. */
 @media screen and (max-width: 760px) {
-    main :has(> :is(.iso-svg, .heattrace-overview-visual, .heattrace-routing-visual, .heattrace-chart-svg, .lp-protection-preview, .battery-rack-svg)),
+    main :has(> :is(.iso-svg, .heattrace-chart-svg, .lp-protection-preview, .battery-rack-svg)),
     #cp-profile-chart-root {
         max-width: 100%;
         overflow-x: auto;
     }
-    main :is(.heattrace-overview-visual, .heattrace-chart-svg, .lp-protection-preview) { min-width: 44rem; }
+    main :is(.heattrace-chart-svg:not(#heatloss-breakdown-chart), .lp-protection-preview) { min-width: 44rem; }
     main .iso-svg { min-width: 50rem; }
     main .battery-rack-svg { min-width: 56rem; }
     #cp-profile-chart-root > svg { min-width: 53rem; }
-    main .heattrace-routing-visual { min-width: 60rem; }
 }
 
 /* ---- Toolbars in a narrow page ---- */

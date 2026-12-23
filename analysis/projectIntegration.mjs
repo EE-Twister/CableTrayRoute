@@ -11,6 +11,7 @@ import { isPowerCable, powerCablesTogether } from './cableGroupCount.mjs';
 import { cableFrom, cableRunCount } from './cableScheduleFields.mjs';
 import { motorStartStep } from './motorStartStep.mjs';
 import { siteValue } from './siteData.mjs';
+import { isLeftOut, startingPeak, startingPeakWords } from './startingPeak.mjs';
 import { drawnFrequencyHz } from './systemFrequency.mjs';
 
 const PROJECT_META_DEFAULTS = Object.freeze({
@@ -151,6 +152,7 @@ export function largestProjectMotor(equipment = [], loads = []) {
       return {
         id: text(item.id || item.ref || item.tag, `motor-${index + 1}`),
         label: text(item.description || item.label || item.tag || item.ref, `Motor ${index + 1}`),
+        tag: text(item.tag || item.ref),
         hp: explicitHp || Number(inferredHp.toFixed(1)),
         powerFactor: unitFactor(item.powerFactor || item.pf, 0.85),
         efficiency
@@ -159,14 +161,6 @@ export function largestProjectMotor(equipment = [], loads = []) {
     .filter(item => item.hp > 0)
     .sort((a, b) => b.hp - a.hp);
   return candidates[0] || null;
-}
-
-function topLevelNumber(source, keys) {
-  for (const key of keys) {
-    const value = finite(source?.[key], Number.NaN);
-    if (Number.isFinite(value) && value > 0) return value;
-  }
-  return null;
 }
 
 function studyIsEligible(studyAssessments, studyKey, allowUnassessedStudies = false) {
@@ -184,6 +178,14 @@ function servedLoads(loads, ids) {
   return { rows, served, sourceLabel: served.length === rows.length ? `Load List (${rows.length} loads)` : `Load List (${served.length} of ${rows.length} loads)` };
 }
 
+/** The Load List rows behind the served loads, with their horsepower. */
+function servedLoadRows(loads, { rows, served }) {
+  const all = Array.isArray(loads) ? loads : [];
+  if (served.length === rows.length) return all;
+  const ids = new Set(served.map(load => load.id));
+  return all.filter(load => { const id = text(load?.id || load?.ref || load?.tag); return !id || ids.has(id); });
+}
+
 /** The motor of the Motor Start study is one of these loads, or nothing says which one it is. */
 function servesMotor(motor, { rows, served }) {
   const keys = [motor?.id, motor?.label].map(value => text(value).toLowerCase()).filter(Boolean);
@@ -197,10 +199,10 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
   const averageLoadKw = linkedLoads.reduce((sum, load) => sum + load.kw * load.demandFactor, 0);
   const motorStart = studyIsEligible(studyAssessments, 'motorStart', allowUnassessedStudies)
     && studies && typeof studies === 'object' ? studies.motorStart || {} : {};
-  const peakFromStudy = servesMotor(motorStart.controllingMotor, choice)
-    ? topLevelNumber(motorStart, ['peakLoadKw', 'startingKw', 'maximumKw', 'peakKw']) : 0;
+  const start = startingPeak(motorStart, linkedLoads, motor => servesMotor(motor, choice), largestProjectMotor([], servedLoadRows(loads, choice)));
+  const peakFromStudy = start && start.peakKw > averageLoadKw ? start.peakKw : 0;
   // A UPS has to carry the starting current, which is many times what the motor's starting kW suggests.
-  const startingKva = peakFromStudy ? topLevelNumber(motorStart, ['startingKva']) : null;
+  const startingKva = (peakFromStudy && start?.startKva) || null;
   const sizingDefaults = designBasis?.sizingDefaults || {};
   const meta = normalizeProjectMeta(projectMeta);
   const rawMeta = projectMeta && typeof projectMeta === 'object' ? projectMeta : {};
@@ -228,10 +230,11 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
   };
   return {
     inputs,
+    startingPeak: peakFromStudy ? start : null,
     bindings: {
       systemLabel: { sourcePath: meta.site ? 'projectMeta.site' : 'projectMeta.name', sourceLabel: 'Project metadata' },
       averageLoadKw: { sourcePath: 'loads', sourceLabel: choice.sourceLabel },
-      peakLoadKw: { sourcePath: peakFromStudy ? 'studyResults.motorStart' : 'loads', sourceLabel: peakFromStudy ? 'Motor Starting' : choice.sourceLabel },
+      peakLoadKw: { sourcePath: peakFromStudy ? 'studyResults.motorStart' : 'loads', sourceLabel: peakFromStudy ? 'Motor Starting' : choice.sourceLabel, ...(peakFromStudy ? { detail: startingPeakWords(start) } : {}) },
       peakStartingKva: { sourcePath: startingKva ? 'studyResults.motorStart.startingKva' : 'manual.peakStartingKva', sourceLabel: startingKva ? 'Motor Starting' : 'Manual input' },
       runtimeHours: { sourcePath: 'projectMeta.batteryRuntimeHours', sourceLabel: 'Project metadata' },
       ambientTempC: { sourcePath: 'projectMeta.batteryAmbientTempC', sourceLabel: 'Project details' },
@@ -244,9 +247,8 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
 export function buildGeneratorProjectInputs({ loads = [], equipment = [], studies = {}, studyAssessments = {}, projectMeta = {}, allowUnassessedStudies = false, servedLoadIds = null } = {}) {
   const choice = servedLoads(loads, servedLoadIds);
   const linkedLoads = choice.served;
-  const servedIds = new Set(linkedLoads.map(load => load.id));
   // A motor that the generator doesn't feed can't set its size.
-  const servedRows = choice.served.length === choice.rows.length ? loads : loads.filter(load => { const id = text(load?.id || load?.ref || load?.tag); return !id || servedIds.has(id); });
+  const servedRows = servedLoadRows(loads, choice);
   const servedEquipment = choice.served.length === choice.rows.length ? equipment
     : (Array.isArray(equipment) ? equipment : []).filter(item => linkedLoads.some(load => [item.id, item.ref, item.tag].filter(Boolean).some(key => [load.equipmentId, load.tag, load.id].includes(String(key)))));
   const motorStart = studyIsEligible(studyAssessments, 'motorStart', allowUnassessedStudies) && studies && typeof studies === 'object' ? studies.motorStart || {} : {};
@@ -259,7 +261,9 @@ export function buildGeneratorProjectInputs({ loads = [], equipment = [], studie
     startingPowerFactor: finite(motorStart.controllingMotor.startingPowerFactor, 0) || null,
     fromMotorStart: true,
   } : null;
-  const motor = studiedMotor || largestProjectMotor(servedEquipment, servedRows);
+  // A motor that the study left out can still be the one that sets the size.
+  const largest = largestProjectMotor(servedEquipment, servedRows);
+  const motor = studiedMotor && !isLeftOut(motorStart, largest) ? studiedMotor : largest;
   const meta = normalizeProjectMeta(projectMeta);
   return {
     inputs: {
@@ -311,7 +315,7 @@ export function getStudyStaleness(result, currentSnapshot) {
   const after = currentSnapshot?.sourceSnapshot?.inputs || {};
   const changedFields = [...new Set([...Object.keys(before), ...Object.keys(after)])]
     .filter(key => stableSerialize(before[key]) !== stableSerialize(after[key]));
-  return { status: 'stale', stale: true, changedFields };
+  return { status: 'stale', stale: true, changedFields, before, after, known: Boolean(previous.sourceSnapshot?.inputs) };
 }
 
 function identityToken(value) {

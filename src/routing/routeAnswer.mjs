@@ -33,7 +33,7 @@ export function describeRoutes(rows, raceways, { formatDistance, inPageUnits = t
     headline: !good.length ? 'No cable got a route.'
       : `${lost ? `${good.length} of ${countOf(rows.length, 'cables')} got a route` : rows.length === 1 ? `${rows[0].cable} has a route` : `All ${rows.length} cables have a route`}, ${formatDistance(total)} in all.${over.length ? ` ${some(over.map(row => row.id))} ${over.length === 1 ? 'is' : 'are'} over the fill limit.` : ''}${overNec.length ? ` ${some(overNec.map(row => row.tray_id))} ${overNec.length === 1 ? 'holds' : 'hold'} more cable than NEC Table ${overNec[0].table} allows.` : ''}`,
     measures: [
-      ...(used.length ? [{ label: 'Fullest raceway', value: used[0].share, unit: '%', digits: 0, max: 100, limitName: 'fill limit', item: used[0].id }] : []),
+      ...(used.length ? [{ label: 'Fullest raceway, share of its fill limit', value: used[0].share, unit: '%', digits: 0, max: 100, limitName: 'the limit', item: used[0].id }] : []),
       ...(fullest ? [{ label: 'Fullest tray by the NEC table', value: fullest.share, unit: '%', digits: 0, max: 100, limitName: `NEC Table ${fullest.table}`, item: fullest.tray_id, note: `${fullest.used.toFixed(1)} of ${fullest.necArea.toFixed(1)} in². Tray Fill has the full rule, by cable size.` }] : []),
       ...(total > 0 ? [{ label: 'Length inside raceways', value: (1 - field / total) * 100, unit: '%', digits: 0, note: field > 0 ? `${formatDistance(field)} is outside a raceway.` : 'No cable leaves its raceway.' }] : []),
     ],
@@ -45,7 +45,7 @@ export function describeRoutes(rows, raceways, { formatDistance, inPageUnits = t
         ...empty.map(row => ({ label: row.cable, reason: 'it starts and ends at the same point. Enter where its ends are' })),
       ],
     },
-    meaning: `${lost ? 'A cable without a route has no length for the other studies. ' : ''}The fill limit set above is a share of the cross-section. ${fullest ? 'The NEC table goes by the width of the tray, so a tray has to pass both.' : 'It is not the NEC allowance of Tray Fill. Check the fullest trays there.'}`,
+    meaning: `${lost ? 'A cable without a route has no length for the other studies. ' : ''}${good.length && !used.length ? 'These routes were saved without the fill of the raceways. Run the routing to get it. ' : ''}The fill limit of the routing setup is a share of the cross-section. ${fullest ? 'The NEC table goes by the width of the tray, so a tray has to pass both.' : 'It is not the NEC allowance of Tray Fill. Check the fullest trays there.'}`,
     next: [
       ...(over.length || near.length ? [{ label: `Show the ${over.length + near.length === 1 ? 'raceway' : `${over.length + near.length} raceways`} above ${REVIEW_FROM}%`, action: 'show-full' }] : []),
       ...(overNec.length ? [{ label: `Check ${overNec[0].tray_id} in Tray Fill`, href: `cabletrayfill.html?tray=${encodeURIComponent(overNec[0].tray_id)}` }] : []),

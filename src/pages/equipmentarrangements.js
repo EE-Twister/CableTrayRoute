@@ -97,8 +97,9 @@ function equipmentHeightFromSource(source) {
   return clamp(numberFromFields(source, ['height', 'heightFt', 'equipmentHeight', 'elevationHeight', 'enclosureHeight'], DEFAULT_EQUIPMENT_HEIGHT), 1, 40);
 }
 
+/** The Z of an equipment row is where its cables land, not where it stands, so it is no base elevation. */
 function equipmentBaseElevationFromSource(source) {
-  return clamp(numberFromFields(source, ['baseElevation', 'baseElevationFt', 'mountingHeight', 'z'], 0), 0, 60);
+  return clamp(numberFromFields(source, ['baseElevation', 'baseElevationFt', 'mountingHeight'], 0), 0, 60);
 }
 
 function snapToStep(value, step = 0.5) {

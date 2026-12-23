@@ -4,6 +4,7 @@ import { checkDuctCables, describeDuctbank, overReason, usedText } from '../../a
 import { renderAnswer } from '../components/answerStrip.mjs';
 import { barChartHtml } from '../components/resultViz.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
+import { loadSourceNote } from './cableLoads.mjs';
 import { scheduleDifferences } from './scheduleChanges.mjs';
 import { drawingTemperature } from './unitDisplay.mjs';
 
@@ -45,7 +46,7 @@ export function showDuctbankResult(cables, terms, number, warning = '') {
   const checked = checkDuctCables(cables);
   const details = new Map(checked.map(cable => [cable, terms.get(cable.tag)]));
   const withHeat = cables.some(cable => cable.finite !== null);
-  const described = describeDuctbank(checked, { withHeat, assumed: assumed(), temperature: inDrawing });
+  const described = describeDuctbank(checked, { withHeat, assumed: assumed(), loadNote: loadSourceNote(checked), temperature: inDrawing });
   if (answer) {
     answer.innerHTML = described ? '<div></div><div class="ductbank-bars"></div>' : '';
     if (described) {

@@ -94,7 +94,7 @@ export function exportPanelSchedule(panelId) {
   const loads = dataStore.getLoads().filter(l => l.panelId === panelId);
 
   const circuitCount = getPanelCircuitCount(panel);
-  const panelLabel = panel.ref || panel.panel_id || panel.tag || panel.id || panelId;
+  const panelLabel = panel.ref || panel.panel_id || panel.tag || panelId || panel.id;
   const systemType = getPanelSystem(panel);
 
   const data = [];
@@ -156,7 +156,7 @@ export function exportPanelSchedule(panelId) {
         demandVal = demandKva != null ? roundTo(demandKva, 2) : '';
         const recordedKw = demandKva == null ? getRecordedKw(load) : null;
         if (recordedKw != null) {
-          kwOnlyNotes.push(`Circuit ${circuit}${description ? ` (${description})` : ''}: the load records ${recordedKw.toFixed(2)} kW but no kVA, so Demand (kVA) is blank; no power factor conversion is assumed. Panel kVA totals likewise do not convert kW.`);
+          kwOnlyNotes.push(`Circuit ${circuit}${description ? ` (${description})` : ''}: the load records ${recordedKw.toFixed(2)} kW but no kVA, so Demand (kVA) is blank. The panel totals count it at its power factor, or at 0.90 where none is entered.`);
         }
       } else {
         const startRef = parsePositiveInt(load.breaker) || startCircuit || (circuit - position);

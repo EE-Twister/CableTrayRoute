@@ -36,7 +36,8 @@ async function openPage(page, file) {
 }
 
 async function addEquipment(page, tag) {
-  await page.locator('#add-row-btn').click();
+  // An empty list offers its own button.
+  await page.locator('#empty-add-equipment-btn:visible, #add-row-btn:visible').first().click();
   const dialog = page.getByRole('dialog', { name: 'Add Equipment' });
   await dialog.locator('[name="tag"]').fill(tag);
   await dialog.locator('[name="voltage"]').fill('480');

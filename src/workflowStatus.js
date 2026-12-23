@@ -14,6 +14,7 @@ import {
   getProjectInputFingerprint,
   getItem
 } from '../dataStore.mjs';
+import { getLatestRouteResults } from './savedRoutes.js';
 import { conduitsOutsideDuctbanks } from '../analysis/projectConduits.mjs';
 import { filterRouteResultsForProject } from '../analysis/routeResultFilter.mjs';
 import { normalizeRouteResults } from '../analysis/routeResults.mjs';
@@ -384,7 +385,7 @@ export function getStepStatus(key, overrides = {}) {
     const conduits = meaningfulRecords(conduitsOutsideDuctbanks(conduitRows, ductbankRows)).length;
     const ductbanks = meaningfulRecords(ductbankRows).length;
     const raceways = trays + conduits + ductbanks;
-    const storedRouteResults = readData(overrides, 'latestRouteResults', () => getItem('latestRouteResults', null), null);
+    const storedRouteResults = readData(overrides, 'latestRouteResults', getLatestRouteResults, null);
     const routeResults = filterRouteResultsForProject(storedRouteResults, {
       cables: cableRows,
       trays: trayRows,
@@ -453,6 +454,10 @@ export function getStepStatus(key, overrides = {}) {
         hint: 'Run the studies again that are out of date, not complete or not confirmed. The Project Dashboard names them.'
       };
     }
+    // The strip of a step's own page counts the results without checking them, so it can't call the step done.
+    if (count > 0 && !overrides.studies && overrides.studyAssessments && !Object.keys(overrides.studyAssessments).length) {
+      return { complete: false, label: `${pluralize(count, 'study result', 'study results')} saved`, hint: 'The Project Dashboard says which of them are current.' };
+    }
     if (count > 0) return { complete: true, label: pluralize(count, 'study result', 'study results') };
     return { complete: false, label: 'No studies saved', hint: 'Run demand, load flow, short-circuit, arc flash, or other studies.' };
   }
@@ -460,7 +465,7 @@ export function getStepStatus(key, overrides = {}) {
   if (canonicalKey === 'deliverables') {
     const packages = readData(overrides, 'lifecyclePackages', getLifecyclePackages, []);
     const snapshots = readData(overrides, 'reportSnapshots', getReportSnapshots, {});
-    const routeResults = readData(overrides, 'latestRouteResults', () => getItem('latestRouteResults', null), null);
+    const routeResults = readData(overrides, 'latestRouteResults', getLatestRouteResults, null);
     const packageCount = Array.isArray(packages) ? packages.length : 0;
     const snapshotCount = countReportSnapshots(snapshots);
     const routeCount = filterRouteResultsForProject(routeResults, {

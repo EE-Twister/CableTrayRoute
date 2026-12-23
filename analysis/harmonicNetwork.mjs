@@ -10,6 +10,8 @@ import { siteValue } from './siteData.mjs';
 import { resolveSystemFrequencyHz } from './systemFrequency.mjs';
 
 const MIN_MAGNITUDE = 1e-12;
+// What draws a distorted current whether the drawing says so or not.
+const NONLINEAR = /(^|[ _-])(vfd|vsd|ups|rectifier|adjustable_speed_drive|dc_drive)([ _-]|$)/i;
 
 function complex(re = 0, im = 0) {
   return { re, im };
@@ -305,10 +307,15 @@ export function runNetworkHarmonics(options = {}) {
   // A load behind a cable has a node of its own at its terminals.
   buses.forEach(bus => (bus.terminalOf || []).forEach(id => nearestBus.set(id, bus.id)));
   const sources = {};
+  /** Drives and the like that the drawing doesn't mark as a harmonic source. @type {string[]} */
+  const unmarked = [];
   const localSources = Array.from({ length: buses.length }, () => []);
   const harmonicOrders = new Set();
   components.forEach(component => {
-    if (!truthy(readField(component, ['harmonicSource', 'harmonic_source']))) return;
+    if (!truthy(readField(component, ['harmonicSource', 'harmonic_source']))) {
+      if (NONLINEAR.test(`${component.type || ''} ${component.subtype || ''}`)) unmarked.push(String(component.label || component.name || component.ref || component.id));
+      return;
+    }
     const busId = busIndexById.has(component.id) ? component.id : nearestBus.get(component.id);
     const busIndex = busIndexById.get(busId);
     if (busIndex === undefined) return;
@@ -482,6 +489,7 @@ export function runNetworkHarmonics(options = {}) {
       busCount: buses.length,
       branchCount: Object.keys(branchResults).length,
       sourceCount: Object.keys(sources).length,
+      ...(unmarked.length ? { unmarkedSources: unmarked } : {}),
       pccBusId
     },
     sources,

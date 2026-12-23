@@ -76,6 +76,27 @@ const cases = {
     assert.deepEqual(opened.problems, []);
   },
 
+  async outdated() {
+    const { openBlankPage } = await import('./helpers/blankPage.mjs');
+    const { document, problems } = await openBlankPage({
+      ...page, project: 'Core sample',
+      before: async dataStore => {
+        const { migrateSampleProject, sampleProjectToImportPayload } = await import('../analysis/sampleGallery.mjs');
+        const { runVoltageDropStudy } = await import('../analysis/voltageDropStudy.mjs');
+        dataStore.importProject(sampleProjectToImportPayload(migrateSampleProject(JSON.parse(fs.readFileSync(new URL('../samples/project-workflow-core.json', import.meta.url), 'utf8')))));
+        dataStore.setStudies({});
+        dataStore.saveStudyResult('voltageDropStudy', runVoltageDropStudy(dataStore.getCables(), { loads: dataStore.getLoads() }), dataStore.captureStudyRunContext('voltageDropStudy', { inputs: {}, options: {}, dependencies: [] }));
+        dataStore.setCables(dataStore.getCables().map(cable => (cable.tag === 'CBL-MCC-PMP-101' ? { ...cable, length: 1200, length_ft: 1200 } : cable)));
+      },
+    });
+    // Bars, table, path and counts of the old run carried a green Pass, also on the cable that fails now.
+    const main = document.querySelector('main');
+    assert.equal(main.querySelectorAll('#results .viz-badge--pass, #summary .viz-badge--pass, #voltage-path .viz-badge--pass, #results .status-pass').length, 0);
+    assert.equal([...main.querySelectorAll('#results td.status-cell')].every(cell => /Out of date/.test(text(cell))), true);
+    assert.equal(main.querySelectorAll('#results .viz-bar--na').length, 14);
+    assert.deepEqual(problems, []);
+  },
+
   async blank() {
     const { openBlankPage } = await import('./helpers/blankPage.mjs');
     const opened = await openBlankPage(page);
@@ -109,6 +130,7 @@ const inOwnProcess = name => new Promise((resolve, reject) => {
 });
 
 it('answers, draws the path and keeps a partial result in a project', () => inOwnProcess('project'));
+it('gives no Pass to a result that is out of date', () => inOwnProcess('outdated'));
 it('says where to start when there are no cables and no project', () => inOwnProcess('blank'));
 
 it('draws a path of up to eight cables on a phone without words running into each other', async () => {

@@ -407,12 +407,15 @@ function renderProfilePresetOptions() {
   )).join('');
 }
 
+/** The tag and the name, once where they are the same. */
+const lineupTitle = ({ tag, name }) => (!name || String(name).trim() === String(tag).trim() ? String(tag) : `${tag} - ${name}`);
+
 function renderLineupSelector() {
   const select = document.getElementById('mcc-lineup-select');
   const deleteButton = document.getElementById('delete-mcc-lineup');
   if (!select) return;
   select.innerHTML = state.lineups.map((lineup, index) => (
-    `<option value="${escapeXml(lineup.id)}">${index + 1}. ${escapeXml(lineup.tag)} - ${escapeXml(lineup.name)}</option>`
+    `<option value="${escapeXml(lineup.id)}">${index + 1}. ${escapeXml(lineupTitle(lineup))}</option>`
   )).join('');
   select.value = state.activeId;
   if (deleteButton) deleteButton.disabled = state.lineups.length <= 1;
@@ -1881,7 +1884,7 @@ function addPdfHeader(doc, lineup, subtitle) {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(75, 85, 99);
-  doc.text(`${lineup.tag} - ${lineup.name} / ${subtitle}`, 36, 50);
+  doc.text(`${lineupTitle(lineup)} / ${subtitle}`, 36, 50);
   doc.text(report.reportDate || new Date().toLocaleDateString(), pageWidth - 36, 50, { align: 'right' });
   doc.setDrawColor(203, 213, 225);
   doc.line(36, 60, pageWidth - 36, 60);

@@ -31,6 +31,8 @@ const lifecycleState = {
   lastInputChangeAtByStudyKey: {},
   banner: null,
   lastProvenance: {},
+  /** What a page found changed in its own fields since the saved run, by study. */
+  fieldChanges: {},
 };
 
 function mainElement() {
@@ -58,11 +60,31 @@ export function summarizeStudyAssessments(assessments, { dirty = false } = {}) {
   return { state, assessments };
 }
 
+/** A result that the project calls current is still old when the page's own fields hold other values now. */
+function withFieldChanges(assessment, items) {
+  if (!items?.length || !assessment?.present) return assessment;
+  const { items: known = [], total = known.length, unnamed = false } = assessment.changes || {};
+  const added = items.filter(item => !known.includes(item));
+  return {
+    ...assessment, freshness: 'stale', eligible: false, reasons: [...(assessment.reasons || []), 'page_fields_changed'],
+    changes: { items: [...added, ...known], total: total + added.length, unnamed },
+  };
+}
+
+/**
+ * Say in the page's one notice which of its fields hold other values than the saved run had.
+ * @param {string} studyKey @param {string[]} items whole sentences; none takes it back
+ */
+export function reportFieldChanges(studyKey, items) {
+  lifecycleState.fieldChanges[studyKey] = items;
+  refreshStudyLifecycle();
+}
+
 function aggregateAssessments(route, resultKeys = route.resultKeys) {
   const hidden = studiesWithHiddenResult(route);
   const assessments = resultKeys.map(studyKey => ({
     studyKey,
-    assessment: getStudyAssessment(studyKey),
+    assessment: withFieldChanges(getStudyAssessment(studyKey), lifecycleState.fieldChanges[studyKey]),
     dirty: lifecycleState.dirtyByStudyKey[studyKey] === true || hidden.has(studyKey),
   }));
   const present = assessments.filter(item => item.assessment?.present);
@@ -454,6 +476,7 @@ function handleDataStoreChange(key, detail) {
     });
     lifecycleState.lastProvenance = nextProvenance || {};
     changedStudyKeys.forEach(studyKey => {
+      delete lifecycleState.fieldChanges[studyKey];
       if (!lifecycleState.dirtyByStudyKey[studyKey]) return;
       const capturedAt = Date.parse(nextProvenance?.[studyKey]?.capturedAt || '');
       const lastInputChangeAt = lifecycleState.lastInputChangeAtByStudyKey[studyKey] || 0;
@@ -523,6 +546,7 @@ export function initStudyLifecycle() {
     lifecycleState.dirty = false;
     lifecycleState.dirtyByStudyKey = {};
     lifecycleState.lastInputChangeAtByStudyKey = {};
+    lifecycleState.fieldChanges = {};
     refreshStudyLifecycle();
   });
   if (typeof window !== 'undefined') window.addEventListener('storage', () => refreshStudyLifecycle());

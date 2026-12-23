@@ -231,7 +231,7 @@ test.describe("CableTrayRoute workflow", () => {
     const qualityDetails = page.locator('details[aria-label="Project quality details"]');
     await expect(qualityDetails).toBeVisible();
     await expect(qualityDetails).toHaveJSProperty('open', true);
-    await expect(qualityDetails.locator('summary')).toContainText('blocking gate');
+    await expect(qualityDetails.locator('summary')).toContainText(/Design basis: .*points? holds? the project back/);
     await expect(page.locator('[data-review-gate="protective-device-settings"]')).toBeVisible();
     await page.click('[data-review-gate="protective-device-settings"]');
     await expect(page.locator(".component-modal")).toContainText("Review Gate: Confirm protective-device settings");

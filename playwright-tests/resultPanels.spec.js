@@ -84,7 +84,7 @@ test('the chart marker moves by mouse and by keyboard', async ({ page }) => {
   await expect(says).toHaveText('Time 2 s: 80 cal/cm²');
   await expect(marker).toBeFocused();
   // The mouse goes by the window, so the whole chart must be in it.
-  await page.locator('#t-chart svg').evaluate(chart => chart.scrollIntoView({ block: 'center' }));
+  await page.locator('#t-chart svg').evaluate(chart => chart.scrollIntoView({ block: 'center', behavior: 'instant' }));
   const box = await page.locator('#t-chart svg').boundingBox();
   await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2);
   await page.mouse.down();

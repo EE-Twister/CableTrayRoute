@@ -10,6 +10,7 @@ import { showAlertModal } from '../components/modal.js';
 import { runProjectDesignRules } from '../../analysis/projectDesignRules.mjs';
 import { formatDrcReport, DRC_SEVERITY, DRC_STATUS_TEXT } from '../../analysis/designRuleChecker.mjs';
 import { getTrays, getConduits, getDesignBasis, getDuctbanks, getCables, getLoads, getEquipment, getItem, getDrcAcceptedFindings, setDrcAcceptedFindings, getStudies, getStudyAssessments } from '../../dataStore.mjs';
+import { getLatestRouteResults } from '../savedRoutes.js';
 import { openModal } from '../components/modal.js';
 import { highlightQuery } from '../components/crossHighlight.mjs';
 import { linkFieldsToProject } from '../components/valueSourceTag.js';
@@ -173,7 +174,7 @@ document.addEventListener('DOMContentLoaded', () => {
       result = runProjectDesignRules(
         {
           trays, conduits, ductbanks: getDuctbanks(), cables, loads: getLoads(), equipment: getEquipment(),
-          routeResults: getItem('latestRouteResults', null), designBasis: getDesignBasis(), studies: getStudies(), studyAssessments: getStudyAssessments(),
+          routeResults: getLatestRouteResults(), designBasis: getDesignBasis(), studies: getStudies(), studyAssessments: getStudyAssessments(),
         },
         {
           fillLimit,
@@ -192,7 +193,7 @@ document.addEventListener('DOMContentLoaded', () => {
     lastResult = result;
     readKnownRows({ cables, trays, conduits, ductbanks: getDuctbanks() });
     renderAnswer(document.getElementById('drc-answer'), describeRules(result));
-    document.getElementById('drc-raceway-fill').innerHTML = racewayFillHtml({ trays, conduits, ductbanks: getDuctbanks(), cables, routeSource: getItem('latestRouteResults', null) });
+    document.getElementById('drc-raceway-fill').innerHTML = racewayFillHtml({ trays, conduits, ductbanks: getDuctbanks(), cables, routeSource: getLatestRouteResults() });
     renderCurrents(result.currentsUsed);
     renderSummary(result);
     renderFindings(result);

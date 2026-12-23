@@ -16,7 +16,7 @@ export function calculatePanelTotalsFromData(panel, loads) {
     const cKva = kva.connected || 0;
       const cKw = parseFloat(l.kw) || 0;
       const dKva = numberOr(kva.demand, cKva);
-      const dKw = numberOr(l.demandKw, cKw);
+      const dKw = kva.demandKw ?? cKw;
       acc.connectedKva += cKva;
       acc.connectedKw += cKw;
       acc.demandKva += dKva;
@@ -38,13 +38,20 @@ export function calculatePanelTotalsFromData(panel, loads) {
   const breakerDetails = ensureBreakerDetails(panel);
 
   const totals = loads.reduce((acc, l) => {
+    // A VA typed on the breaker replaces that of the Load List, and its kW goes along at the same power factor.
+    const typed = (connected, demand, kva) => {
+      acc.connectedKva += connected / 1000;
+      acc.demandKva += demand / 1000;
+      if (kva.connected > 0) acc.connectedKw += connected / 1000 * Math.min(1, (parseFloat(l.kw) || 0) / kva.connected);
+      if (kva.demand > 0) acc.demandKw += demand / 1000 * Math.min(1, (kva.demandKw ?? 0) / kva.demand);
+    };
     const span = getLoadBreakerSpan(l, panel, circuitCount);
     const startCircuit = span.length ? span[0] : null;
     const kva = loadKva(l);
     const cKva = kva.connected || 0;
     const cKw = parseFloat(l.kw) || 0;
     const dKva = numberOr(kva.demand, cKva);
-    const dKw = numberOr(l.demandKw, cKw);
+    const dKw = kva.demandKw ?? cKw;
     acc.connectedKva += cKva;
     acc.connectedKw += cKw;
     acc.demandKva += dKva;
@@ -69,8 +76,7 @@ export function calculatePanelTotalsFromData(panel, loads) {
         const rawValue = phaseKey ? detail.loadVaPerPhase[phaseKey] : null;
         const parsed = parseFloat(rawValue);
         if (!Number.isFinite(parsed) || parsed < 0) return;
-        acc.connectedKva += (parsed - connectedShare) / 1000;
-        acc.demandKva += (parsed - demandShare) / 1000;
+        typed(parsed - connectedShare, parsed - demandShare, kva);
       });
       return acc;
     }
@@ -79,8 +85,7 @@ export function calculatePanelTotalsFromData(panel, loads) {
     if (!Number.isFinite(parsed) || parsed < 0) {
       return acc;
     }
-    acc.connectedKva += (parsed - (cKva * 1000)) / 1000;
-    acc.demandKva += (parsed - (dKva * 1000)) / 1000;
+    typed(parsed - (cKva * 1000), parsed - (dKva * 1000), kva);
     return acc;
   }, { connectedKva: 0, connectedKw: 0, demandKva: 0, demandKw: 0 });
 

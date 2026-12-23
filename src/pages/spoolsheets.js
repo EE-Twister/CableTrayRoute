@@ -18,7 +18,7 @@ import {
 import { showAlertModal } from '../components/modal.js';
 import { showFieldMessage } from '../components/fieldMessage.js';
 import { renderAnswer } from '../components/answerStrip.mjs';
-import { renderRouteAge } from '../savedRoutes.js';
+import { getLatestRouteResults, renderRouteAge } from '../savedRoutes.js';
 import { EXAMPLE_TRAYS, describeSpools, keepSettings, reelLengths, settingsText, showSavedSettings, typedRun } from '../spool-sheets/parts.js';
 
 const SVG_WIDTH = 860;
@@ -283,7 +283,9 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   generateBtn.addEventListener('click', () => {
-    const model = currentPreviewModel || buildCurrentPreviewModel();
+    // A value typed just before the press counts, and its delayed preview must not clear the sheets again.
+    clearTimeout(previewTimer);
+    const model = buildCurrentPreviewModel();
     if (!model.hasTrayData) {
       showAlertModal('No trays yet', 'Add trays with coordinates in the Raceway Schedule, or type one run or show the example on this page.');
       return;
@@ -439,7 +441,7 @@ document.addEventListener('DOMContentLoaded', () => {
       conduits: getConduits(),
       ductbanks: getDuctbanks(),
       studies: getStudies(),
-      routeResults: getItem('latestRouteResults', null),
+      routeResults: getLatestRouteResults(),
       reportSnapshots: getReportSnapshots(),
       lifecyclePackages: getLifecyclePackages(),
     });

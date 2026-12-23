@@ -170,20 +170,21 @@ export function describePanel(loading, name) {
   const phase = loading.system === "dc" ? `Pole ${highest.phase}` : `Phase ${highest.phase}`;
   const percent = rating.amps ? (highest.amps / rating.amps) * 100 : null;
   const over = percent !== null && percent > 100;
+  const open = unrated.length ? `${unrated.length === 1 ? "1 breaker has" : `${unrated.length} breakers have`} no rating yet: ${unrated.map(check => check.name).slice(0, 5).join(", ")}${unrated.length > 5 ? ` and ${unrated.length - 5} more` : ""}. ${unrated.length === 1 ? "Its load is" : "Their loads are"} in the amperes above, but ${unrated.length === 1 ? "the breaker" : "the breakers"} can’t be checked yet.` : "";
   return {
     headline: percent === null
       ? `${phase} carries the most, ${withUnit(highest.amps, "A")}. The main rating isn’t entered, so it can’t be compared.`
       : `${phase} carries ${withUnit(highest.amps, "A")}, ${tidyNumber(percent, 0)}% of the ${withUnit(rating.amps, "A")} ${rating.name}.${small.length ? ` ${small.length} breaker${small.length === 1 ? " is" : "s are"} smaller than ${small.length === 1 ? "its" : "their"} load.` : ""}`,
-    ...(small.length && !over ? { status: "fail", label: small.length === 1 ? "A breaker is too small" : "Breakers are too small" } : percent === null ? { status: "na", label: "Not compared" } : {}),
+    ...(small.length && !over ? { status: "fail", label: small.length === 1 ? "A breaker is too small" : "Breakers are too small" } : percent === null ? { status: "na", label: "Not compared" } : unrated.length && !over ? { status: "warn", label: "Partly checked" } : {}),
     measures: loading.phases.map(entry => ({ label: loading.system === "dc" ? `Pole ${entry.phase}` : `Phase ${entry.phase}`, value: entry.amps, unit: "A", max: rating.amps, limitName: rating.name })),
     worst: small.length ? { item: small[0].name, text: `needs ${withUnit(small[0].needed, "A")}${small[0].continuous ? " with 125% for continuous load (NEC 210.20)" : ""} on a ${withUnit(small[0].rating, "A")} breaker` } : null,
-    coverage: { done: breakers.length - unrated.length, total: breakers.length + unplaced.length, unit: "loads",
-      missed: [...unrated.map(check => ({ label: check.name, reason: "its breaker has no rating" })), ...unplaced.map(entry => ({ label: entry.tag, reason: "it is on no circuit" }))] },
+    coverage: { done: breakers.length, total: breakers.length + unplaced.length, unit: "loads",
+      missed: [...unplaced.map(entry => ({ label: entry.tag, reason: "it is on no circuit" }))] },
     meaning: [
       unevenPct !== null && unevenPct >= 10 ? `${phase} is ${tidyNumber(unevenPct, 0)}% above the average of the phases. Moving a single-phase load to a lighter phase evens it out.` : unevenPct !== null ? "The phases are even to within 10% of their average." : "",
       percent !== null && !over ? `${withUnit(rating.amps - highest.amps, "A")} is left on that phase. Continuous load needs 125% of its current (NEC 215.3).` : over ? "Move load to another panel or use a larger main and feeder." : ""
     ].filter(Boolean).join(" "),
-    notes, next: place
+    notes: [open, ...notes], next: [...place, ...(unrated.length ? [{ label: `Enter the breaker rating for ${unrated[0].name}`, action: "rating" }] : [])]
   };
 }
 

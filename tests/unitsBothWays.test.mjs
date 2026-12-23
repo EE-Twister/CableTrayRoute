@@ -68,8 +68,15 @@ async function runInChild(name, system, out) {
   const { chooseUnits, unitsUsedHere } = await import('../src/units/unitLayer.mjs');
   const used = unitsUsedHere();
   chooseUnits('imperial');
-  // A large page redraws in steps, so wait until it has stopped changing.
-  for (let before = '', tries = 0; before !== read() && tries < 40; tries += 1) { before = read(); await page.wait(spec.wait || 150); }
+  // A large page redraws in steps, and the line above a result a moment later, so wait until the whole page is
+  // still. The bar above a results table comes 300 ms after the table (src/components/resultAutoSummary.js).
+  const all = () => page.document.querySelector('main').textContent + read();
+  for (let before = '', still = 0, tries = 0; still * (spec.wait || 150) < 900 && tries < 60; tries += 1) {
+    const now = all();
+    still = now === before ? still + 1 : 0;
+    before = now;
+    await page.wait(spec.wait || 150);
+  }
   const dialogs = page.document.querySelectorAll('[role="dialog"],[role="alertdialog"],.modal').filter(item => !item.hidden && !item.id).map(item => clean(item.textContent)).join(' | ');
   // A number typed in metric comes back with its last digits off: 1.49999999999 is 1.5.
   const whole = clean(page.document.querySelector('main').textContent).replace(/\d+\.\d{6,}/g, number => String(Number(Number(number).toPrecision(8))));

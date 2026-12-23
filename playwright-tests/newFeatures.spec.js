@@ -165,7 +165,8 @@ test.describe('Ground Grid Analysis', () => {
     await expect(topPreview.locator('circle.grid-rod')).toHaveCount(5);
 
     const elevationPreview = page.locator('#ground-grid-preview-elevation');
-    await expect(elevationPreview.locator('line.grid-rod')).toHaveCount(1);
+    // One in the section and one in its key.
+    await expect(elevationPreview.locator('line.grid-rod')).toHaveCount(2);
   });
 
   test('has all required input fields', async ({ page }) => {
