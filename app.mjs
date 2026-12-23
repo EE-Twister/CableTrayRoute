@@ -148,6 +148,7 @@ import {
     ROUTE_PLOT_CONFIG as plotConfig,
     ROUTE_VIEW_PRESETS
 } from './src/routing/routeVisualizationModel.mjs';
+import { isFieldSegment } from './src/routing/fieldSegment.mjs';
 import { getRouteGraphTheme } from './src/routing/routeGraphTheme.mjs';
 import { buildPlotlyRouteScene } from './src/routing/plotlyRouteScene.mjs';
 import { CONDUIT_INTERNAL_AREA_IN2 } from './analysis/conduitFill.mjs';
@@ -3851,7 +3852,7 @@ const renderBatchResults = async (results) => {
         const fieldPoints = { x: [], y: [], z: [] };
         const focusPoints = [];
         (route.route_segments || []).filter(seg => seg.start && seg.end).forEach(seg => {
-            const points = seg.type === 'tray' ? trayPoints : fieldPoints;
+            const points = isFieldSegment(seg) ? fieldPoints : trayPoints;
             points.x.push(seg.start[0], seg.end[0], null);
             points.y.push(seg.start[1], seg.end[1], null);
             points.z.push(seg.start[2], seg.end[2], null);

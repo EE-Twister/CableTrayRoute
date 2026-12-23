@@ -1,5 +1,6 @@
 /** Plain-language notes on a set of routes, for the message area and screen readers. */
 import { isRoutedResult } from './routeReviewModel.mjs';
+import { isFieldSegment } from './fieldSegment.mjs';
 
 const MAX_LISTED = 3;
 const listed = names => `${names.slice(0, MAX_LISTED).join(', ')}${names.length > MAX_LISTED ? ` and ${names.length - MAX_LISTED} more` : ''}`;
@@ -72,5 +73,5 @@ export function containedText(total, field) {
 /** Times the routes leave the raceways: a run in the field counts once, not once per leg. */
 export function countFieldJumps(routes = []) {
     return routes.reduce((count, route) => count + (route.segments || [])
-        .filter((segment, i, all) => segment.type !== 'tray' && (i === 0 || all[i - 1].type === 'tray')).length, 0);
+        .filter((segment, i, all) => isFieldSegment(segment) && (i === 0 || !isFieldSegment(all[i - 1]))).length, 0);
 }

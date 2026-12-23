@@ -45,7 +45,7 @@ export function describeRoutes(rows, raceways, { formatDistance, inPageUnits = t
         ...empty.map(row => ({ label: row.cable, reason: 'it starts and ends at the same point. Enter where its ends are' })),
       ],
     },
-    meaning: `${lost ? 'A cable without a route has no length for the other studies. ' : ''}The fill limit set above is a share of the cross-section. ${fullest ? 'The NEC table goes by the width of the tray, so a tray has to pass both.' : 'It is not the NEC allowance of Tray Fill. Check the fullest trays there.'}`,
+    meaning: `${lost ? 'A cable without a route has no length for the other studies. ' : ''}The fill limit in the routing setup is a share of the cross-section. ${fullest ? 'The NEC table goes by the width of the tray, so a tray has to pass both.' : 'It is not the NEC allowance of Tray Fill. Check the fullest trays there.'}`,
     next: [
       ...(over.length || near.length ? [{ label: `Show the ${over.length + near.length === 1 ? 'raceway' : `${over.length + near.length} raceways`} above ${REVIEW_FROM}%`, action: 'show-full' }] : []),
       ...(overNec.length ? [{ label: `Check ${overNec[0].tray_id} in Tray Fill`, href: `cabletrayfill.html?tray=${encodeURIComponent(overNec[0].tray_id)}` }] : []),
