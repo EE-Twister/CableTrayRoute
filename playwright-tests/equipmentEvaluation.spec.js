@@ -47,4 +47,29 @@ test.describe('Equipment Evaluation lifecycle', () => {
     await expect(page.locator('#equip-empty-msg')).toContainText('inputs changed');
     await expect(page.locator('#equip-export-csv-btn')).toBeDisabled();
   });
+
+  test('shows peak and momentary results for equipment above 1 kV', async ({ page }) => {
+    await page.goto(pageUrl('equipmentevaluation.html?e2e=1'));
+    await page.evaluate(() => {
+      localStorage.clear();
+      const component = (id, type, props) => ({ id, type, props: { name: id, rated_voltage_kv: 15, ...props } });
+      localStorage.setItem('base:oneLineDiagram', JSON.stringify({
+        activeSheet: 0,
+        sheets: [{
+          components: [
+            component('CB-1', 'breaker', { interrupting_rating_ka: 25 }),
+            component('SW-1', 'switch', { momentary_rating_ka: 40 }),
+            component('FU-1', 'fuse', { interrupting_rating_ka: 14, fuse_type: 'Power fuse above 1 kV' }),
+          ],
+        }],
+      }));
+    });
+    await page.reload();
+    const row = (tag, check) => page.locator('#equip-table-body tr').filter({ hasText: tag }).filter({ hasText: check });
+    await page.click('#equip-run-btn');
+    await expect(row('CB-1', 'Peak (Close and Latch)')).toContainText('65 kA peak');
+    await expect(row('CB-1', 'Peak (Close and Latch)')).toContainText('Run Short Circuit study first.');
+    await expect(row('SW-1', 'Momentary (Asymmetrical)')).toContainText('40 kA asym.');
+    await expect(row('FU-1', 'AIC (Interrupting)')).toContainText('14 kA');
+  });
 });

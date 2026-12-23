@@ -1,4 +1,5 @@
 import { withBusXRField } from '../../utils/busXR.mjs';
+import { DUTY_RATING_FIELDS } from './dutyRatingFields.mjs';
 const RESERVED_TOP_LEVEL_FIELD_NAMES = new Set([
   'id', 'type', 'subtype', 'x', 'y', 'width', 'height', 'rotation', 'rotationManual', 'flipped', 'label',
   'ports', 'connections', 'meta', 'svg', 'icon', 'scheduleLinks', 'props'
@@ -62,8 +63,7 @@ function createGeneralLabelOverrides(getHarmonicProfileOptions) {
     scMVA: 'Short-Circuit Strength at Bus (MVA)',
     electrode_config: { label: 'Electrode Configuration', type: 'select', options: ['VCB', 'VCBB', 'HCB', 'VOA', 'HOA'] },
     arc_flash_side: { label: 'Arc Flash Location', type: 'select', options: ['Load side of main', 'Line side of main'], help: 'Line side: the device nearest this equipment on the drawing is its main and is not counted as clearing the arc.' },
-    breaker_type: { label: 'Breaker Type', type: 'select', options: ['Molded case (UL 489)', 'Insulated case (UL 489)', 'Power (UL 1066)', 'Fused power (UL 1066)'], help: 'Sets the test X/R for the interrupting duty.' },
-    through_fault_duty: { label: 'Through-Fault Duty', type: 'select', options: ['Frequent', 'Infrequent'], help: 'Frequent adds the mechanical limit to the TCC damage curve.' },
+    ...DUTY_RATING_FIELDS,
     primary_connection: 'Primary Connection',
     secondary_connection: 'Secondary Connection',
     tertiary_connection: 'Tertiary Connection',

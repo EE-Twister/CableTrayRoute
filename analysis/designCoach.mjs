@@ -468,7 +468,7 @@ function equipmentEvalRecs(evals) {
 }
 
 function checkLabel(name) {
-  const MAP = { aic: 'AIC', withstand: 'Withstand', sccr: 'SCCR', thermal: 'Cable I²t' };
+  const MAP = { aic: 'AIC', withstand: 'Withstand', peak: 'Peak (close and latch)', momentary: 'Momentary', sccr: 'SCCR', thermal: 'Cable I²t' };
   return MAP[name] ?? name;
 }
 
@@ -477,6 +477,10 @@ function buildFailDetail(checkName, result, entry) {
     return `${entry.label}: fault ${result.faultKA} kA exceeds device interrupting rating ${result.ratingKA} kA. Replace with a higher-rated device.`;
   if (checkName === 'withstand')
     return `${entry.label}: fault ${result.faultKA} kA exceeds adjusted withstand ${result.adjustedRatingKA} kA at clearing time ${result.clearingTimeS} s. Upgrade device or reduce clearing time.`;
+  if (checkName === 'peak')
+    return `${entry.label}: fault peak ${result.faultKA} kA exceeds peak (close and latch) rating ${result.ratingKA} kA. Replace with a higher-rated device or reduce the fault current.`;
+  if (checkName === 'momentary')
+    return `${entry.label}: fault ${result.faultKA} kA rms asymmetrical exceeds momentary rating ${result.ratingKA} kA. Replace with a higher-rated device or reduce the fault current.`;
   if (checkName === 'sccr')
     return `${entry.label}: fault ${result.faultKA} kA exceeds equipment SCCR ${result.sccrKA} kA. Upgrade the assembly rating.`;
   if (checkName === 'thermal')
