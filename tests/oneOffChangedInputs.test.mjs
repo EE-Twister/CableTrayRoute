@@ -15,6 +15,8 @@ import { promisify } from 'node:util';
 import { PAGES, pageEntry } from './helpers/oneOffPageList.mjs';
 
 const NOT_SAVED = 'Not saved. This result is lost when you leave this page.';
+// The assets are the project's own records, so they are kept in the browser, and the result with them.
+const KEPT = 'Not in a project. Kept in this browser with what you typed.';
 const CHANGED = 'Not saved. Inputs changed. Run again before you save.';
 // These keep the old result in view and mark it themselves.
 const MARKS_ITSELF = ['cathodicprotection', 'heattracesizing', 'iec60287'];
@@ -52,7 +54,7 @@ async function useOnce(name, stored) {
   const run = async () => { button.click(); await page.wait(300); };
   const expectCurrent = when => {
     assert.deepEqual(outdated(page), [], `${when}: the result shows`);
-    assert.deepEqual(line(page), { text: NOT_SAVED, canSave: true }, when);
+    assert.deepEqual(line(page), { text: name === 'cybercompliance' ? KEPT : NOT_SAVED, canSave: true }, when);
     assert.doesNotMatch(banner(page), /stale/, when);
   };
   const expectChanged = when => {

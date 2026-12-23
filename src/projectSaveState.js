@@ -6,7 +6,7 @@ export const PROJECT_SAVE_STATE_EVENT = 'ctr:project-save-state';
 
 /**
  * Header badge text for a project save state.
- * @param {{state:'unnamed'|'saved'|'unsaved', projectName?:string, hasSavedVersion?:boolean}} saveState
+ * @param {{state:'unnamed'|'saved'|'unsaved', projectName?:string, hasSavedVersion?:boolean, holdsWork?:boolean}} saveState
  * @returns {{label:string, tone:'local'|'saved'|'dirty', detail:string}}
  */
 export function describeProjectSaveState(saveState = {}) {
@@ -25,6 +25,13 @@ export function describeProjectSaveState(saveState = {}) {
       label: 'Unsaved changes',
       tone: 'dirty',
       detail: 'Some changes are not in the saved project yet. They stay in this browser while you work, but opening another project replaces them. Use Save Project to keep them.'
+    };
+  }
+  if (saveState.holdsWork) {
+    return {
+      label: 'No project',
+      tone: 'local',
+      detail: 'What you typed is kept in this browser. Use Save Project to make it a project.'
     };
   }
   return {
@@ -69,7 +76,7 @@ export function startProjectSaveStateTracking({
       return null;
     }
     const detail = { ...saveState, ...describeProjectSaveState(saveState) };
-    const key = `${detail.state}|${detail.projectName}|${detail.hasSavedVersion}`;
+    const key = `${detail.state}|${detail.projectName}|${detail.hasSavedVersion}|${detail.holdsWork === true}`;
     if (win) win.__ctrProjectSaveState = detail;
     if (key !== lastKey && canDispatch) {
       lastKey = key;

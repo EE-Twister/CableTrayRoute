@@ -1,4 +1,4 @@
-import { getLastProjectImportError, importProject, saveProject } from '../dataStore.mjs';
+import { getLastProjectImportError, importProject, saveProject, scratch } from '../dataStore.mjs';
 import { getProjectState, listSavedProjects, setProjectState } from '../projectStorage.js';
 import { importedProjectName, recoverActiveProjectName } from './projectContext.js';
 
@@ -6,9 +6,8 @@ import { importedProjectName, recoverActiveProjectName } from './projectContext.
  * Import a parsed `.ctr.json` project into the open project, or into a new
  * project named after the file when none is open.
  *
- * Collection writes are rejected outside a named project, so a fresh browser
- * used to "import" nothing while reporting success. The destination is named
- * before importing, and the previous context is restored if the import fails.
+ * The destination is named before importing, and the previous context is
+ * restored if the import fails.
  * A successful import is saved as the project's saved version: the reload
  * that follows re-opens that version, which used to discard the import.
  *
@@ -29,14 +28,21 @@ export function importProjectFileData(projectData, { fileName = '', hashName = '
   const setActiveProject = id => {
     if (typeof window !== 'undefined') window.currentProjectId = id;
   };
+  // What was typed with no project open is not part of the file.
+  const takeScratchBack = scratch.putAside();
+  if (!takeScratchBack) {
+    return { ok: false, projectName, createdProject, error: 'What you typed with no project open could not be kept aside, because this browser has no room for it. Save it as a project first.' };
+  }
   if (createdProject) {
     setProjectState({ ...previousProjectState, name: projectName });
     setActiveProject(projectName);
   }
   let ok = false;
+  let imported = false;
   let error = '';
   try {
-    ok = importProject(projectData) === true;
+    imported = importProject(projectData) === true;
+    ok = imported;
     if (!ok) error = getLastProjectImportError() || 'Import canceled or invalid project data.';
     else if (!saveProject(projectName)) {
       ok = false;
@@ -49,5 +55,7 @@ export function importProjectFileData(projectData, { fileName = '', hashName = '
     setProjectState(previousProjectState);
     setActiveProject(previousProjectId);
   }
+  // A refused import left the working copy as it was. After any other failure the kept copy is the only one.
+  if (!imported) takeScratchBack();
   return { ok, projectName, createdProject, error };
 }
