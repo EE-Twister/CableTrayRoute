@@ -664,7 +664,7 @@ test.describe('Spool Sheets', () => {
       .not.toBe(transformBeforePan);
 
     await page.fill('#gridCell', '10');
-    await expect(page.locator('#gridCellValue')).toHaveText('10 ft');
+    await expect(page.locator('#gridCell')).toHaveValue('10');
     await page.fill('#clampKitsPerSupport', '3');
     await expect(page.locator('#clampKitsPerSupportValue')).toHaveText('3');
     await expect(page.locator('#spoolImpact')).toContainText('Clamp kits');

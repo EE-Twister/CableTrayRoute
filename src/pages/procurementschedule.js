@@ -78,7 +78,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const row = document.createElement('tr');
     const number = cutsBody.children.length + 1;
     row.innerHTML = `<td><input type="text" data-cut="name" aria-label="Name of cut ${number}" placeholder="C-${number}"></td>
-      <td><input type="number" data-cut="length" data-base-unit="ft" min="0" step="any" aria-label="Length of cut ${number} (ft)"></td>
+      <td><input type="number" data-cut="length" min="0" step="any" aria-label="Length of cut ${number} (ft)"></td>
       <td><input type="number" data-cut="quantity" min="1" step="1" value="1" aria-label="Quantity of cut ${number}"></td>
       <td><input type="text" data-cut="size" aria-label="Conductor size of cut ${number}" placeholder="#4 AWG"></td>
       <td><button type="button" class="btn btn-sm" data-cut-remove>Remove</button></td>`;
@@ -133,13 +133,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const rows = [
       ['Product specifications', summary.total_line_items],
       ['Total cable cuts', summary.total_cut_count],
-      ['Total required (ft)', summary.total_required_ft],
-      ['Total ordered (ft)', summary.total_ordered_ft],
-      ['Total waste (ft)', summary.total_waste_ft],
+      ['Total required', `${summary.total_required_ft} ft`],
+      ['Total ordered', `${summary.total_ordered_ft} ft`],
+      ['Total waste', `${summary.total_waste_ft} ft`],
       ['Average waste (%)', `${summary.avg_waste_pct} %`],
     ];
     summaryTbody.innerHTML = rows.map(([label, value]) =>
-      `<tr><th scope="row">${esc(label)}</th><td>${esc(value)}</td></tr>`
+      `<tr><th scope="row">${esc(label)}</th><td data-units-text="ft">${esc(value)}</td></tr>`
     ).join('');
     summarySection.hidden = false;
   }
@@ -257,7 +257,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const cutsHtml = lineItem.cuts.map(cut =>
         `<li>${cut.pull_number ? `Pull #${esc(cut.pull_number)} · ` : ''}${esc(cut.cable_tag)}`
         + `${tagCounts.get(cut.cable_tag) > 1 ? ` · parallel ${esc(cut.parallel_run)}` : ''}`
-        + ` · ${esc(cut.length_ft)} ft</li>`
+        + ` · <span data-units-text="ft">${esc(cut.length_ft)} ft</span></li>`
       ).join('');
       const detailId = `cuts-${index + 1}`;
       const catalog = [lineItem.manufacturer, lineItem.model]

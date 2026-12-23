@@ -55,9 +55,9 @@ export function sectionBarsHtml(lineup) {
       ...(section.spare > 0 ? [{ name: 'Spares and spaces', value: section.spare, text: 'Spare', tone: /** @type {'rest'} */ ('rest') }] : []),
     ],
     limit: section.room, limitText: `Room for buckets ${inches(section.room)}`,
-    valueText: `${Number(section.used.toFixed(1))} of ${inches(section.room)}`,
+    valueText: `${inches(Number(section.used.toFixed(1)))} of ${inches(section.room)}`,
     status: /** @type {any} */ (section.free < -0.001 ? 'fail' : 'pass'),
-    statusText: section.free < -0.001 ? `${inches(-section.free)} too high` : section.free < 0.001 ? 'Full' : `${inches(section.free)} free`,
+    statusText: section.free < -0.001 ? `Over by ${inches(-section.free)}` : section.free < 0.001 ? 'Full' : `Free: ${inches(section.free)}`,
   })), { label: 'Bucket height used in each section', partText: true, legend: false });
 }
 

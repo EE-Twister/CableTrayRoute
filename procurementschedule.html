@@ -139,7 +139,7 @@
           <div id="typedCutsPanel" hidden>
             <table id="typedCuts" class="result-table">
               <caption class="visually-hidden">Cuts to order</caption>
-              <thead><tr><th scope="col">Name</th><th scope="col">Length (ft)</th><th scope="col">Quantity</th><th scope="col">Conductor Size</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
+              <thead><tr><th scope="col">Name</th><th scope="col" data-base-unit="ft">Length (ft)</th><th scope="col">Quantity</th><th scope="col">Conductor Size</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
               <tbody></tbody>
             </table>
             <button type="button" id="addCutBtn" class="btn btn-sm">Add a cut</button>
@@ -228,11 +228,11 @@
               <th scope="col">Insulation</th>
               <th scope="col">Manufacturer / Model</th>
               <th scope="col">Cut Count</th>
-              <th scope="col">Total Req. (ft)</th>
+              <th scope="col" data-base-unit="ft">Total Req. (ft)</th>
               <th scope="col">Reel Size</th>
               <th scope="col"># Reels</th>
-              <th scope="col">Total Ordered (ft)</th>
-              <th scope="col">Waste (ft)</th>
+              <th scope="col" data-base-unit="ft">Total Ordered (ft)</th>
+              <th scope="col" data-base-unit="ft">Waste (ft)</th>
               <th scope="col">Waste (%)</th>
               <th scope="col">Cuts</th>
             </tr>
@@ -254,7 +254,7 @@
             <thead>
               <tr>
                 <th scope="col">Specification</th>
-                <th scope="col">Planned (ft)</th>
+                <th scope="col" data-base-unit="ft">Planned (ft)</th>
                 <th scope="col">Vendor</th>
                 <th scope="col">Quote #</th>
                 <th scope="col">Quote Date</th>
@@ -265,8 +265,8 @@
                 <th scope="col">Status</th>
                 <th scope="col">Promised Delivery</th>
                 <th scope="col">Actual Delivery</th>
-                <th scope="col">Ordered (ft)</th>
-                <th scope="col">Received (ft)</th>
+                <th scope="col" data-base-unit="ft">Ordered (ft)</th>
+                <th scope="col" data-base-unit="ft">Received (ft)</th>
                 <th scope="col">Received Date</th>
                 <th scope="col">Notes</th>
               </tr>

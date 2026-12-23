@@ -87,19 +87,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const zoomLevel       = document.getElementById('spoolZoomLevel');
   const rotationLevel   = document.getElementById('spoolRotationLevel');
 
-  const sectionLenValue = document.getElementById('sectionLengthValue');
-  const gridCellValue   = document.getElementById('gridCellValue');
-  const elevBandValue   = document.getElementById('elevBandValue');
-  const maxSegsValue    = document.getElementById('maxSegsValue');
-  const splicePlatePairsValue = document.getElementById('splicePlatePairsPerJointValue');
-  const clampKitsValue  = document.getElementById('clampKitsPerSupportValue');
-  const groundJumpersValue = document.getElementById('groundJumpersPerJointValue');
-  const expansionFittingValue = document.getElementById('expansionFittingIntervalFtValue');
-  const fieldCutAllowanceValue = document.getElementById('fieldCutAllowancePctValue');
-  const spareHardwareValue = document.getElementById('spareHardwarePctValue');
-  const maxShippingLengthValue = document.getElementById('maxShippingLengthFtValue');
-  const maxHandlingWeightValue = document.getElementById('maxHandlingWeightLbValue');
-  const supportSpacingValue = document.getElementById('supportSpacingFtValue');
 
   let currentPreviewModel = null;
   let lastResult = null;
@@ -384,22 +371,6 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  function updateParameterValues(options) {
-    sectionLenValue.textContent = `${formatNumber(options.sectionLengthFt)} ft`;
-    gridCellValue.textContent = `${formatNumber(options.gridCellFt)} ft`;
-    elevBandValue.textContent = `${formatNumber(options.elevBandFt)} ft`;
-    maxSegsValue.textContent = `${formatNumber(options.maxSpoolSegments)} segments`;
-    splicePlatePairsValue.textContent = formatNumber(options.splicePlatePairsPerJoint);
-    clampKitsValue.textContent = formatNumber(options.clampKitsPerSupport);
-    groundJumpersValue.textContent = formatNumber(options.groundJumpersPerJoint);
-    expansionFittingValue.textContent = `${formatNumber(options.expansionFittingIntervalFt)} ft`;
-    fieldCutAllowanceValue.textContent = `${formatNumber(options.fieldCutAllowancePct)}%`;
-    spareHardwareValue.textContent = `${formatNumber(options.spareHardwarePct)}%`;
-    maxShippingLengthValue.textContent = `${formatNumber(options.maxShippingLengthFt)} ft`;
-    maxHandlingWeightValue.textContent = `${formatNumber(options.maxHandlingWeightLb)} lb`;
-    if (supportSpacingValue) supportSpacingValue.textContent = `${formatNumber(options.supportSpacingFt)} ft`;
-  }
-
   function inputNumber(input, fallback) {
     const number = Number(input?.value);
     return Number.isFinite(number) ? number : fallback;
@@ -412,7 +383,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function buildCurrentPreviewModel() {
     const options = readOptions();
-    updateParameterValues(options);
     return buildSpoolSheetVisualModel(shownTrays(), showsTriedTrays() ? [] : getCables(), options);
   }
 
@@ -1120,7 +1090,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const summaryHtml = `
-      <section class="spool-results-summary">
+      <section class="spool-results-summary" data-units-text="ft lb in">
         <h2>Generated Spool Output</h2>
         <div class="spool-kpi-grid spool-kpi-grid--compact">
           ${resultKpi('Spool Assemblies', summary.spoolCount)}
@@ -1215,7 +1185,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     resultsDiv.innerHTML = `
       ${summaryHtml}
-      <p class="field-hint">Made with ${esc(settingsText(options))}.</p>
+      <p class="field-hint" data-units-text="ft lb">Made with ${esc(settingsText(options))}.</p>
       <section class="spool-summary-table-section" aria-labelledby="spool-summary-heading">
         <h2 id="spool-summary-heading">Spool Summary Table</h2>
         <div class="table-scroll-x">
@@ -1225,14 +1195,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 <th scope="col">Spool</th>
                 <th scope="col">Trays</th>
                 <th scope="col">Tray IDs</th>
-                <th scope="col">Width (in)</th>
-                <th scope="col">Length (ft)</th>
-                <th scope="col">Material (ft)</th>
+                <th scope="col" data-base-unit="in">Width (in)</th>
+                <th scope="col" data-base-unit="ft">Length (ft)</th>
+                <th scope="col" data-base-unit="ft">Material (ft)</th>
                 <th scope="col">Sections</th>
                 <th scope="col">Brackets</th>
                 <th scope="col">Splice Pairs</th>
                 <th scope="col">Clamp Kits</th>
-                <th scope="col">Weight (lb)</th>
+                <th scope="col" data-base-unit="lb">Weight (lb)</th>
                 <th scope="col">Cables</th>
               </tr>
             </thead>
@@ -1240,7 +1210,7 @@ document.addEventListener('DOMContentLoaded', () => {
           </table>
         </div>
       </section>
-      <section class="spool-detail-section" aria-label="Per-spool detail">
+      <section class="spool-detail-section" data-units-text="ft lb in" aria-label="Per-spool detail">
         ${details}
       </section>`;
     updateSpoolRowSelection();

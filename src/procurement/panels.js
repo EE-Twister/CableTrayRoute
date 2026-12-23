@@ -43,7 +43,7 @@ export function reelBarsHtml(report, all = false) {
     const left = Math.max(0, reel.size.feet - reel.used);
     return {
       label: `${lineName(item)}, reel ${index + 1}`,
-      parts: [...shares.map(({ cut, length }) => ({ name: cut.cable_tag, value: length, text: `${cut.cable_tag}, ${feet(length)}` })), ...(left > 0.05 ? [{ name: 'Left over', value: left, text: `${feet(left)} left`, tone: /** @type {'rest'} */ ('rest') }] : [])],
+      parts: [...shares.map(({ cut, length }) => ({ name: cut.cable_tag, value: length, text: `${cut.cable_tag}: ${feet(length)}` })), ...(left > 0.05 ? [{ name: 'Left over', value: left, text: `${feet(left)} left`, tone: /** @type {'rest'} */ ('rest') }] : [])],
       valueText: `${feet(reel.used)} of ${feet(reel.size.feet)}`,
       status: /** @type {any} */ (reel.split ? 'fail' : left / reel.size.feet > HIGH_WASTE_PCT / 100 ? 'warn' : 'pass'),
       statusText: reel.split ? 'Longer than a reel' : `${tidyNumber((left / reel.size.feet) * 100, 0)}% left`,

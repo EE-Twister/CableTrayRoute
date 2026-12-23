@@ -1161,7 +1161,7 @@ function renderEquipment() {
     drawText(`${eq.name} (${eq.voltage || 'voltage not set'})`, textX, textY, 'equipment-block-label', 'block');
     if (eq.depth >= 1.2) {
       drawText(
-        `${eq.width.toFixed(1)}×${eq.depth.toFixed(1)} ft · ${eq.facing}`,
+        `${eq.width.toFixed(1)} x ${eq.depth.toFixed(1)} ft · ${eq.facing}`,
         textX,
         textY + Math.min(0.6, eq.depth * 0.35),
         'equipment-block-meta',
@@ -1202,17 +1202,17 @@ function renderLineups() {
 
 function renderDimensions() {
   if (!state.showDimensions) return;
-  drawHorizontalDimension(0, state.room.width, -1.2, `${state.room.width.toFixed(1)}' room width`);
-  drawVerticalDimension(-1.2, 0, state.room.depth, `${state.room.depth.toFixed(1)}' room depth`);
+  drawHorizontalDimension(0, state.room.width, -1.2, `${state.room.width.toFixed(1)} ft room width`);
+  drawVerticalDimension(-1.2, 0, state.room.depth, `${state.room.depth.toFixed(1)} ft room depth`);
 
   selectedEquipment().forEach(eq => {
-    drawHorizontalDimension(eq.x, eq.x + eq.width, Math.max(-0.55, eq.y - 0.45), `${eq.width.toFixed(1)}'`);
-    drawVerticalDimension(Math.min(state.room.width + 0.8, eq.x + eq.width + 0.45), eq.y, eq.y + eq.depth, `${eq.depth.toFixed(1)}'`);
+    drawHorizontalDimension(eq.x, eq.x + eq.width, Math.max(-0.55, eq.y - 0.45), `${eq.width.toFixed(1)} ft`);
+    drawVerticalDimension(Math.min(state.room.width + 0.8, eq.x + eq.width + 0.45), eq.y, eq.y + eq.depth, `${eq.depth.toFixed(1)} ft`);
     if (eq.x > 0.05) {
-      drawHorizontalDimension(0, eq.x, Math.min(state.room.depth + 0.8, eq.y + eq.depth + 0.45), `${eq.x.toFixed(1)}' from west`);
+      drawHorizontalDimension(0, eq.x, Math.min(state.room.depth + 0.8, eq.y + eq.depth + 0.45), `${eq.x.toFixed(1)} ft from west`);
     }
     if (eq.y > 0.05) {
-      drawVerticalDimension(Math.max(-0.55, eq.x - 0.45), 0, eq.y, `${eq.y.toFixed(1)}' from north`);
+      drawVerticalDimension(Math.max(-0.55, eq.x - 0.45), 0, eq.y, `${eq.y.toFixed(1)} ft from north`);
     }
   });
 }
@@ -1344,7 +1344,7 @@ function renderElevationGrid(baseY, left, top, wallLength, maxHeight, scale) {
       y: y + 4,
       class: 'equipment-elevation-axis-label',
       'text-anchor': 'end'
-    }, `${elev.toFixed(0)}'`);
+    }, `${elev.toFixed(0)} ft`);
   }
 
   for (let offset = 0; offset <= wallLength + 0.001; offset += 5) {
@@ -1361,7 +1361,7 @@ function renderElevationGrid(baseY, left, top, wallLength, maxHeight, scale) {
       y: baseY + 18,
       class: 'equipment-elevation-axis-label',
       'text-anchor': 'middle'
-    }, `${offset.toFixed(0)}'`);
+    }, `${offset.toFixed(0)} ft`);
   }
 }
 
@@ -1624,7 +1624,7 @@ function drawGapIndicator(x1ft, y1ft, x2ft, y2ft, gapFt, orientation) {
 
   const midX = (x1 + x2) / 2;
   const midY = (y1 + y2) / 2;
-  const label = `${gapFt.toFixed(2)}'`;
+  const label = `${gapFt.toFixed(2)} ft`;
   const bgW = Math.max(label.length * 6 + 8, 32);
 
   const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');

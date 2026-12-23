@@ -256,8 +256,8 @@ await runPageCases(import.meta.url, {
     assert.equal(store.getMccLineups().length, 0, 'the example is not stored');
     assert.equal(byId('mcc-example-note').hidden, false);
     assert.match(text(byId('mcc-answer')), /MCC-1 fits in 2 sections/);
-    // Main: 3 + 1 units of 6 in = 24 of 72 in. Section 2: 1 + 1 + 0.5 units = 15 in, 57 in free.
-    assert.match(text(byId('mcc-section-bars')), /Main.*24 of 72 in.*48 in free.*Section 2.*15 of 72 in.*57 in free/);
+    // Main: 3 + 1 units of 6 in = 24 of 72 in. Section 2: 1 + 1 + 0.5 units = 15 in, 57 in left.
+    assert.match(text(byId('mcc-section-bars')), /Main.*24 in of 72 in.*Free: 48 in.*Section 2.*15 in of 72 in.*Free: 57 in/);
     assert.match(text(byId('mcc-validation-list')), /Layout and ratings \(\d+\).*The 65 kA short-circuit rating is the value this page starts with.*Needed before purchase \(\d+\)/);
     byId('mcc-start-empty').click();
     assert.equal(byId('mcc-example-note').hidden, true);
@@ -468,9 +468,9 @@ await runPageCases(import.meta.url, {
     assert.equal(store.getItem('spoolSheetSettings', null), null, 'opening the page stores nothing');
     const brackets = () => /(\d+) ?brackets/i.exec(text(byId('spoolKpis')))?.[1] ?? /Brackets ?(\d+)/.exec(text(byId('spoolKpis')))[1];
     const before = brackets();
-    [...byId('spoolAnswer').querySelectorAll('button')].find(button => /Split at 40 ft/.test(text(button))).click();
+    [...byId('spoolAnswer').querySelectorAll('button')].find(button => /Split long runs to fit/.test(text(button))).click();
     await page.wait(200);
-    assert.doesNotMatch(text(byId('spoolAnswer')), /Split at 40 ft/);
+    assert.doesNotMatch(text(byId('spoolAnswer')), /Split long runs to fit/);
     assert.match(text(byId('spoolAnswer')), /Longest spool ?(3[0-9]|40)/);
     assert.equal(brackets(), before, 'the pieces hold the brackets of their run');
     assert.equal(store.getItem('spoolSheetSettings', {}).splitLongRuns, true);

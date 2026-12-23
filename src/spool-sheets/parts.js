@@ -18,7 +18,7 @@ export function showSavedSettings() {
   for (const field of fields()) {
     const value = saved && typeof saved === 'object' ? saved[field.id] : undefined;
     if (field.type === 'checkbox') field.checked = value === true;
-    else field.value = typeof value === 'number' && Number.isFinite(value) ? String(value) : field.defaultValue;
+    else field.value = typeof value === 'number' && Number.isFinite(value) ? String(value) : field.getAttribute('value') ?? '';
   }
 }
 
@@ -69,10 +69,10 @@ export function describeSpools(model, { tried = false } = {}) {
       { label: 'Longest spool', value: longest.totalLengthFt, unit: 'ft', max: options.maxShippingLengthFt, limitName: 'shipping length', item: longest.spoolId, warnAt: 1 },
       { label: 'Heaviest spool', value: heaviest.estimatedWeight, unit: 'lb', max: options.maxHandlingWeightLb, limitName: 'handling weight', item: heaviest.spoolId, warnAt: 1 },
     ],
-    ...(worst ? { worst: { item: worst.spoolId, text: `${withUnit(worst.totalLengthFt, 'ft')} long, ${withUnit(worst.estimatedWeight, 'lb')}` } } : {}),
+    ...(worst ? { worst: { item: worst.spoolId, text: `a spool of ${withUnit(worst.totalLengthFt, 'ft')} and ${withUnit(worst.estimatedWeight, 'lb')}` } } : {}),
     coverage: { done: model.coordinateCount, total: model.trayCount, unit: 'trays', text: missing ? `${countOf(missing, 'trays')} ${missing === 1 ? 'has' : 'have'} no full coordinates, so ${missing === 1 ? 'its' : 'their'} length counts as 0.` : tried ? 'This tray is not from the project.' : 'Every tray has its coordinates.' },
     meaning: `${tooLong.length ? 'A spool this long has to be cut and joined in the field.' : tooHeavy.length ? 'A spool this heavy needs smaller groups or lifting gear.' : 'The shop can build these as they are.'} The weight is of the tray alone, without cables, and is an estimate from its width.`,
-    next: tooLong.length && !options.splitLongRuns ? [{ label: `Split at ${withUnit(options.maxShippingLengthFt, 'ft')}`, action: 'split' }] : missing && !tried ? [{ label: 'Open Raceway Schedule', href: 'racewayschedule.html' }] : [],
+    next: tooLong.length && !options.splitLongRuns ? [{ label: 'Split long runs to fit', action: 'split' }] : missing && !tried ? [{ label: 'Open Raceway Schedule', href: 'racewayschedule.html' }] : [],
   });
 }
 

@@ -612,10 +612,10 @@ function renderSections(lineup) {
           <input type="text" data-section-field="name" value="${escapeXml(section.name)}">
         </label>
         <label>Width (in)
-          <input type="number" step="0.5" min="6" data-section-field="widthIn" value="${escapeXml(formatNumber(section.widthIn))}">
+          <input type="number" data-base-unit="in" step="0.5" min="6" data-section-field="widthIn" value="${escapeXml(formatNumber(section.widthIn))}">
         </label>
         <label>Vertical Wireway (in)
-          <input type="number" step="0.5" min="0" data-section-field="verticalWirewayWidthIn" value="${escapeXml(formatNumber(section.verticalWirewayWidthIn))}">
+          <input type="number" data-base-unit="in" step="0.5" min="0" data-section-field="verticalWirewayWidthIn" value="${escapeXml(formatNumber(section.verticalWirewayWidthIn))}">
         </label>
         <div class="mcc-section-editor__actions">
           <button class="btn" type="button" data-section-action="add-bucket">Add Bucket</button>
@@ -631,7 +631,7 @@ function renderSections(lineup) {
               <th>Equipment Description</th>
               <th>Type</th>
               <th>Units</th>
-              <th>Height (in)</th>
+              <th data-base-unit="in">Height (in)</th>
               <th>HP</th>
               <th title="Enter trip/frame as 100AT/250AF. Bucket estimation requires an explicit amp-frame rating.">Breaker AT / AF</th>
               <th>Starter Type</th>

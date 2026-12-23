@@ -1258,31 +1258,31 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/pages/spoolsheets.js:1383 getCables()
-  - src/pages/spoolsheets.js:416 getCables()
-  - src/pages/spoolsheets.js:466 getCables()
+  - src/pages/spoolsheets.js:1353 getCables()
+  - src/pages/spoolsheets.js:386 getCables()
+  - src/pages/spoolsheets.js:436 getCables()
 - `conduitSchedule`
-  - src/pages/spoolsheets.js:468 getConduits()
+  - src/pages/spoolsheets.js:438 getConduits()
 - `ductbankSchedule`
-  - src/pages/spoolsheets.js:469 getDuctbanks()
+  - src/pages/spoolsheets.js:439 getDuctbanks()
 - `settings.latestRouteResults`
-  - src/pages/spoolsheets.js:471 getItem(latestRouteResults)
+  - src/pages/spoolsheets.js:441 getItem(latestRouteResults)
   - src/savedRoutes.js:9 getItem(latestRouteResults)
 - `settings.lifecyclePackages`
-  - src/pages/spoolsheets.js:473 getLifecyclePackages()
+  - src/pages/spoolsheets.js:443 getLifecyclePackages()
 - `settings.reportSnapshots`
-  - src/pages/spoolsheets.js:472 getReportSnapshots()
+  - src/pages/spoolsheets.js:442 getReportSnapshots()
 - `settings.spoolSheetSettings`
   - src/spool-sheets/parts.js:17 getItem(spoolSheetSettings)
   - src/spool-sheets/parts.js:28 getItem(spoolSheetSettings)
 - `studyResults`
-  - src/pages/spoolsheets.js:470 getStudies()
+  - src/pages/spoolsheets.js:440 getStudies()
 - `traySchedule`
-  - src/pages/spoolsheets.js:179 getTrays()
-  - src/pages/spoolsheets.js:182 getTrays()
-  - src/pages/spoolsheets.js:446 getTrays()
-  - src/pages/spoolsheets.js:467 getTrays()
-  - src/pages/spoolsheets.js:484 getTrays()
+  - src/pages/spoolsheets.js:166 getTrays()
+  - src/pages/spoolsheets.js:169 getTrays()
+  - src/pages/spoolsheets.js:416 getTrays()
+  - src/pages/spoolsheets.js:437 getTrays()
+  - src/pages/spoolsheets.js:454 getTrays()
 
 **Detected Writes**
 - `settings.spoolSheetSettings`
