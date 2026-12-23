@@ -11,13 +11,13 @@
  *   initStudyApprovalPanel('loadFlow', 'my-id'); // custom container id
  */
 
+import { getStudyProvenance, on, STORAGE_KEYS } from '../../dataStore.mjs';
+import { reviewBeforeRunText } from '../../analysis/reviewAge.mjs';
 import {
   getStudyApprovals,
   setStudyApproval,
   clearStudyApproval,
-  getStudyProvenance, on, STORAGE_KEYS,
 } from '../../dataStore.mjs';
-import { reviewBeforeRunText } from '../../analysis/reviewAge.mjs';
 
 const TODAY = new Date().toISOString().split('T')[0];
 

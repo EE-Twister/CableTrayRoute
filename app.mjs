@@ -604,7 +604,7 @@ async function initializeApp() {
         const messageHost = typeof elements !== 'undefined' ? elements.messages : null;
         messageHost?.querySelectorAll('.conduit-geometry-warning').forEach(message => message.remove());
         if (el) {
-            el.textContent = formatConduitCountText(count, hasSchedule);
+            el.textContent = formatConduitCountText(count, hasSchedule); el.hidden = !el.textContent;
         }
         if (count === 0 && hasSchedule) {
             console.warn('No valid conduits were loaded. Check geometry fields or conduit IDs.');
