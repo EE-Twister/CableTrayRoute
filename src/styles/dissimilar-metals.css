@@ -324,59 +324,9 @@
   white-space: nowrap;
 }
 
-.dissimilar-metals-page .corrosion-result-summary-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2, .5rem);
-  margin-bottom: var(--space-3, .75rem);
-}
-
-.dissimilar-metals-page .corrosion-kpi-card {
-  min-width: 0;
-  min-height: 7.2rem;
-  padding: .8rem;
-  border: 1px solid var(--color-border, #e2e8f0);
-  border-top: 3px solid #64748b;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--color-surface-strong, #ffffff) 94%, var(--color-surface, #f8fafc));
-}
-
-.dissimilar-metals-page .corrosion-kpi-card span {
-  display: block;
-  margin-bottom: .4rem;
-  color: var(--color-text-muted, #64748b);
-  font-size: .72rem;
-  font-weight: 800;
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
-
-.dissimilar-metals-page .corrosion-kpi-card strong {
-  display: block;
-  color: var(--color-text, #0f172a);
-  font-size: 1rem;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-}
-
-.dissimilar-metals-page .corrosion-kpi-card small {
-  display: block;
-  margin-top: .4rem;
-  color: var(--color-text-muted, #64748b);
-  font-size: .78rem;
-  line-height: 1.35;
-}
-
-.dissimilar-metals-page .corrosion-kpi-card--negligible,
-.dissimilar-metals-page .corrosion-kpi-card--low,
 .dissimilar-metals-page .corrosion-severity-badge--negligible,
 .dissimilar-metals-page .corrosion-severity-badge--low {
   border-color: color-mix(in srgb, #16a34a 38%, var(--color-border, #e2e8f0));
-}
-
-.dissimilar-metals-page .corrosion-kpi-card--negligible,
-.dissimilar-metals-page .corrosion-kpi-card--low {
-  border-top-color: #16a34a;
 }
 
 .dissimilar-metals-page .corrosion-severity-badge--negligible,
@@ -385,27 +335,17 @@
   color: var(--success-text);
 }
 
-.dissimilar-metals-page .corrosion-kpi-card--moderate,
 .dissimilar-metals-page .corrosion-severity-badge--moderate {
   border-color: color-mix(in srgb, #f59e0b 42%, var(--color-border, #e2e8f0));
 }
 
-.dissimilar-metals-page .corrosion-kpi-card--moderate {
-  border-top-color: #f59e0b;
-}
-
 .dissimilar-metals-page .corrosion-severity-badge--moderate {
   background: var(--warning-bg);
   color: var(--warning-text);
 }
 
-.dissimilar-metals-page .corrosion-kpi-card--high,
 .dissimilar-metals-page .corrosion-severity-badge--high {
   border-color: color-mix(in srgb, #f97316 42%, var(--color-border, #e2e8f0));
-}
-
-.dissimilar-metals-page .corrosion-kpi-card--high {
-  border-top-color: #f97316;
 }
 
 .dissimilar-metals-page .corrosion-severity-badge--high {
@@ -413,13 +353,8 @@
   color: var(--warning-text);
 }
 
-.dissimilar-metals-page .corrosion-kpi-card--severe,
 .dissimilar-metals-page .corrosion-severity-badge--severe {
   border-color: color-mix(in srgb, #dc2626 42%, var(--color-border, #e2e8f0));
-}
-
-.dissimilar-metals-page .corrosion-kpi-card--severe {
-  border-top-color: #dc2626;
 }
 
 .dissimilar-metals-page .corrosion-severity-badge--severe {
@@ -1087,7 +1022,6 @@ body.dark-mode.dissimilar-metals-page .corrosion-page-header,
 body.dark-mode.dissimilar-metals-page .corrosion-input-card,
 body.dark-mode.dissimilar-metals-page .corrosion-reference-card,
 body.dark-mode.dissimilar-metals-page .corrosion-results-card,
-body.dark-mode.dissimilar-metals-page .corrosion-kpi-card,
 body.dark-mode.dissimilar-metals-page .corrosion-action-card,
 body.dark-mode.dissimilar-metals-page .corrosion-action-disclosure,
 body.dark-mode.dissimilar-metals-page .corrosion-details-card,
@@ -1143,7 +1077,6 @@ body.theme-high-contrast.dissimilar-metals-page .corrosion-page-header,
 body.theme-high-contrast.dissimilar-metals-page .corrosion-input-card,
 body.theme-high-contrast.dissimilar-metals-page .corrosion-reference-card,
 body.theme-high-contrast.dissimilar-metals-page .corrosion-results-card,
-body.theme-high-contrast.dissimilar-metals-page .corrosion-kpi-card,
 body.theme-high-contrast.dissimilar-metals-page .corrosion-action-card,
 body.theme-high-contrast.dissimilar-metals-page .corrosion-action-disclosure,
 body.theme-high-contrast.dissimilar-metals-page .corrosion-details-card,
@@ -1188,10 +1121,6 @@ body.theme-high-contrast.dissimilar-metals-page .corrosion-visual-attack {
     justify-content: center;
   }
 
-  .dissimilar-metals-page .corrosion-result-summary-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .dissimilar-metals-page .corrosion-timeline-grid {
     grid-template-columns: 1fr;
   }
@@ -1231,7 +1160,6 @@ body.theme-high-contrast.dissimilar-metals-page .corrosion-visual-attack {
   }
 
   .dissimilar-metals-page .corrosion-workflow-steps,
-  .dissimilar-metals-page .corrosion-result-summary-grid,
   .dissimilar-metals-page .corrosion-input-section {
     grid-template-columns: 1fr;
   }

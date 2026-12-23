@@ -21,10 +21,6 @@
 }
 
 .groundgrid-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 420px);
-  gap: 1.25rem;
-  align-items: center;
   margin-bottom: 1rem;
 }
 
@@ -47,7 +43,6 @@
   text-transform: uppercase;
 }
 
-.groundgrid-hero-status,
 .groundgrid-kpi-card,
 .groundgrid-input-panel,
 .grid-visual-panel,
@@ -59,36 +54,6 @@
   background: color-mix(in srgb, var(--groundgrid-panel) 94%, transparent);
   box-shadow: 0 18px 45px rgba(32, 55, 91, 0.08);
 }
-
-.groundgrid-hero-status {
-  display: flex;
-  gap: 0.85rem;
-  align-items: center;
-  padding: 1rem 1.1rem;
-}
-
-.groundgrid-hero-status strong,
-.groundgrid-hero-status span {
-  display: block;
-}
-
-.groundgrid-hero-status span {
-  color: var(--groundgrid-muted);
-}
-
-.groundgrid-status-dot {
-  width: 0.9rem;
-  height: 0.9rem;
-  border-radius: 999px;
-  background: #9aa7bb;
-  box-shadow: 0 0 0 0.35rem rgba(154, 167, 187, 0.16);
-  flex: 0 0 auto;
-}
-
-.groundgrid-status-dot--pass { background: var(--groundgrid-pass); box-shadow: 0 0 0 0.35rem rgba(22, 132, 95, 0.16); }
-.groundgrid-status-dot--review { background: var(--groundgrid-warning); box-shadow: 0 0 0 0.35rem rgba(166, 106, 0, 0.16); }
-.groundgrid-status-dot--fail { background: var(--groundgrid-fail); box-shadow: 0 0 0 0.35rem rgba(201, 54, 74, 0.16); }
-.groundgrid-status-dot--pending { background: #8792a6; }
 
 .groundgrid-method-panel {
   margin-bottom: 1rem;
@@ -185,12 +150,6 @@
   min-width: 0;
 }
 
-.groundgrid-kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.75rem;
-}
-
 .groundgrid-kpi-card {
   padding: 1rem;
   min-height: 130px;
@@ -218,12 +177,6 @@
   color: var(--groundgrid-muted);
   line-height: 1.35;
 }
-
-.groundgrid-kpi-card--pass { border-left-color: var(--groundgrid-pass); }
-.groundgrid-kpi-card--warning,
-.groundgrid-kpi-card--review { border-left-color: var(--groundgrid-warning); }
-.groundgrid-kpi-card--fail { border-left-color: var(--groundgrid-fail); }
-.groundgrid-kpi-card--info { border-left-color: var(--groundgrid-blue); }
 
 .grid-visual-panel {
   padding: 1rem;
@@ -334,11 +287,6 @@
   stroke-width: 1.1;
 }
 
-.ground-grid-preview .grid-step-scale-bar {
-  stroke: rgba(23, 35, 58, 0.22);
-  stroke-width: 1;
-}
-
 .ground-grid-preview .grid-step-scale-title {
   fill: var(--groundgrid-ink);
   font-size: 12px;
@@ -346,19 +294,10 @@
   letter-spacing: 0.01em;
 }
 
-.ground-grid-preview .grid-step-scale-label,
 .ground-grid-preview .grid-step-scale-limit {
   fill: var(--groundgrid-muted);
   font-size: 10.5px;
   font-family: sans-serif;
-}
-
-.ground-grid-preview .grid-step-scale-label--middle {
-  text-anchor: middle;
-}
-
-.ground-grid-preview .grid-step-scale-label--end {
-  text-anchor: end;
 }
 
 .ground-grid-preview .grid-step-scale-limit {
@@ -372,13 +311,12 @@
 }
 
 .ground-grid-preview .grid-step-scale-marker {
-  stroke: var(--groundgrid-ink);
-  stroke-width: 2;
-  stroke-linecap: round;
+  fill: var(--groundgrid-ink);
 }
 
-.ground-grid-preview .grid-step-scale-marker--estimated {
-  stroke-dasharray: 3 2;
+.ground-grid-preview .grid-step-scale-limit-line {
+  stroke: var(--groundgrid-ink);
+  stroke-width: 2;
 }
 
 .ground-grid-preview .grid-rod {
@@ -514,39 +452,12 @@
   margin-top: 0;
 }
 
-.groundgrid-results-summary {
-  margin: 0 0 1rem;
-  padding: 0.85rem 1rem;
-  border-radius: 14px;
-  background: var(--groundgrid-soft);
-  color: var(--groundgrid-muted);
-}
-
-.groundgrid-results-summary--pass { border-left: 5px solid var(--groundgrid-pass); }
-.groundgrid-results-summary--review { border-left: 5px solid var(--groundgrid-warning); }
-.groundgrid-results-summary--fail { border-left: 5px solid var(--groundgrid-fail); }
-
-.groundgrid-result-notes {
-  display: grid;
-  gap: 0.45rem;
-  margin-top: 1rem;
-  padding: 0.9rem;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--groundgrid-blue) 6%, transparent);
-  color: var(--groundgrid-muted);
-}
-
-.groundgrid-result-notes p {
-  margin: 0;
-}
-
 .rod-spacing-field-disabled {
   opacity: 0.66;
 }
 
 @media (max-width: 1180px) {
   .groundgrid-shell,
-  .groundgrid-hero,
   .ground-grid-preview-wrap,
   .groundgrid-guidance-grid {
     grid-template-columns: 1fr;
@@ -557,10 +468,6 @@
     max-height: none;
   }
 
-  .groundgrid-kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .ground-grid-preview--map {
     min-height: 390px;
   }
@@ -569,10 +476,6 @@
 @media (max-width: 700px) {
   .groundgrid-main {
     padding-inline: 0.25rem;
-  }
-
-  .groundgrid-kpi-grid {
-    grid-template-columns: 1fr;
   }
 
   .groundgrid-map-header {

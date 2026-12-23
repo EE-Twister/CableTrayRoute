@@ -943,7 +943,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'lightningprotection.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Keraunic level or ground flash density, location factor, structure geometry, tolerable strike frequency, and optional system voltage/grounding.'],
-    projectInputs: [designBasis, approvals],
+    projectInputs: [siteData, oneLine, designBasis, approvals, ...optionalUnless(sharedValueInputs, [oneLine])],
     outputs: [
       output('studyResults.lightningProtection', 'study-result', 'Saved lightning risk, recommended LPL, rolling-sphere sizing, and arrester MCOV.', ['projectreport.html']),
       studyApprovalOutput,
@@ -1116,7 +1116,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'groundgrid.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Grid geometry, soil resistivity, fault current, clearing time, surface layer, and risk points.'],
-    projectInputs: [siteData, equipment, projectInput('studyResults.shortCircuit', 'study-result', false, 'Fault current context for ground grid checks.'), designBasis],
+    projectInputs: [siteData, equipment, projectInput('studyResults.shortCircuit', 'study-result', false, 'Fault current context for ground grid checks.'), designBasis, ...optionalUnless(sharedValueInputs, ['studyResults.shortCircuit'])],
     outputs: [
       exportOnly('Ground grid safety reports and hazard map exports.', ['projectreport.html'])
     ],

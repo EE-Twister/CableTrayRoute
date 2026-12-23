@@ -279,7 +279,7 @@ export function buildCpProfileData({ input, adjustedRequiredCurrentA, distributi
   }));
 
   const buildScenarioRows = (multiplier) => {
-    const potential = segments.map((segment, index) => {
+    const potential = !Number.isFinite(modeledReferencePotentialMv) ? [] : segments.map((segment, index) => {
       const attenuationFactor = segment.attenuationFactor ?? 1;
       const distanceM = roundTo((index + 1) * stepDistanceM, 3);
       const potentialMv = modeledReferencePotentialMv - ((1 - attenuationFactor) * 220 * multiplier) - ((baseCoatingFactor || 0.2) * 40 * (multiplier - 1));
@@ -411,7 +411,7 @@ export function withAnalysisInputDefaults(input) {
     ...candidate,
     modeledReferencePotentialMv: Number.isFinite(candidate.modeledReferencePotentialMv)
       ? candidate.modeledReferencePotentialMv
-      : candidate.measuredInstantOffPotentialMv,
+      : (Number.isFinite(candidate.measuredInstantOffPotentialMv) ? candidate.measuredInstantOffPotentialMv : null),
     iccpRatedCurrentA: Number.isFinite(candidate.iccpRatedCurrentA) ? candidate.iccpRatedCurrentA : 10,
     iccpRatedVoltageV: Number.isFinite(candidate.iccpRatedVoltageV) ? candidate.iccpRatedVoltageV : 50,
     iccpGroundbedResistanceOhm: Number.isFinite(candidate.iccpGroundbedResistanceOhm) ? candidate.iccpGroundbedResistanceOhm : 1.5,
@@ -541,7 +541,7 @@ export function validateCathodicProtectionInputs(input) {
     errors.push('zoneResistivityOhmM input must be a comma-separated list of positive numbers.');
   }
 
-  if (!Number.isFinite(input.modeledReferencePotentialMv)) {
+  if (input.modeledReferencePotentialMv !== null && input.modeledReferencePotentialMv !== undefined && !Number.isFinite(input.modeledReferencePotentialMv)) {
     errors.push('modeledReferencePotentialMv must be a finite number.');
   }
 

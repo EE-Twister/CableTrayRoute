@@ -22,7 +22,7 @@ test('Cyber Compliance saves a project-backed evidence assessment', async ({ pag
   await row.locator('[data-key="passwordPolicy"]').check();
   await row.locator('[data-key="patchCurrent"]').check();
   await page.getByRole('button', { name: 'Run assessment' }).click();
-  await expect(page.locator('#cyber-summary')).toContainText('1 assets reviewed');
+  await expect(page.locator('#cyber-summary')).toContainText('1 asset reviewed');
   await expect(page.locator('#cyber-results')).toContainText('IEC 62443-3-3 SR 3');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('base:studyResults') || '{}'));
   expect(saved.cyberCompliance.summary.gap).toBe(0);

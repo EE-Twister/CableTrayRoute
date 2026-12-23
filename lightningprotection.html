@@ -101,8 +101,8 @@
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>Flash density for the site, the size and use of the structure, and the air terminals or mast. The surge arrester is optional.</dd></div>
-          <div><dt>What you get</dt><dd>Expected strikes per year against what is tolerable, the protection level and what the terminals cover.</dd></div>
-          <div><dt>What it means</dt><dd>More strikes than tolerable means that protection is needed. An area outside the coverage can be hit, so move or add terminals there.</dd></div>
+          <div><dt>What you get</dt><dd>How often lightning strikes against what you accept, the protection level, what the terminals cover and a list of parts.</dd></div>
+          <div><dt>What it means</dt><dd>The layout can pass while the risk target is not met. Then add bonding and surge protection. An area outside the coverage can be hit, so move or add terminals there.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
@@ -126,6 +126,7 @@ E  = 1 − Nc/Nd  →  LPL I / II / III / IV</pre>
 
       <div class="lp-workspace">
         <aside class="lp-input-panel" aria-label="Lightning study inputs">
+          <div id="lp-site-place" hidden></div>
           <form id="lp-form" novalidate>
             <div class="lp-panel-header">
               <div>
@@ -138,8 +139,8 @@ E  = 1 − Nc/Nd  →  LPL I / II / III / IV</pre>
             <div class="lp-unit-bar">
               <span>Units</span>
               <div class="lp-unit-switch" role="group" aria-label="Study unit system">
-                <button type="button" class="is-active" data-lp-unit="metric" data-carried-choice="unit-metric" aria-pressed="true">Metric</button>
-                <button type="button" data-lp-unit="imperial" data-carried-choice="unit-imperial" aria-pressed="false">Imperial</button>
+                <button type="button" class="is-active" data-lp-unit="metric" aria-pressed="true">Metric</button>
+                <button type="button" data-lp-unit="imperial" aria-pressed="false">Imperial</button>
               </div>
               <small id="lp-unit-note" aria-live="polite">Enter dimensions in metres and direct strike-point density per km².</small>
             </div>
@@ -163,10 +164,10 @@ E  = 1 − Nc/Nd  →  LPL I / II / III / IV</pre>
                 <p id="td-hint" class="field-hint">Legacy screening estimate. Prefer mapped ground strike-point density for IEC 62305:2024 work.</p>
               </div>
               <div class="field-row" id="row-ng" hidden>
-                <label for="ng">Ground strike-point density</label>
+                <label for="ng">Ground strike-point density, per year</label>
                 <div class="lp-input-with-unit">
-                  <input type="number" id="ng" min="0" step="any" value="3.0">
-                  <span id="lp-density-input-unit">/km²/yr</span>
+                  <input type="number" id="ng" data-base-unit="/km2" data-unit-label="lp-density-input-unit" min="0" step="any" value="3.0">
+                  <span class="field-unit" id="lp-density-input-unit">/km²</span>
                 </div>
               </div>
               <div class="field-row">
@@ -240,8 +241,8 @@ E  = 1 − Nc/Nd  →  LPL I / II / III / IV</pre>
                   <div class="field-row">
                     <label for="terminal-edge-setback">Edge setback</label>
                     <div class="lp-input-with-unit">
-                      <input type="number" id="terminal-edge-setback" min="0" step="any" value="0.6">
-                      <span data-lp-length-unit>m</span>
+                      <input type="number" id="terminal-edge-setback" data-base-unit="m" min="0" step="any" value="0.6">
+                      <span class="field-unit">m</span>
                     </div>
                   </div>
                 </div>
@@ -259,22 +260,22 @@ E  = 1 − Nc/Nd  →  LPL I / II / III / IV</pre>
                     <div class="field-row">
                       <label for="bom-roof-support-spacing">Roof support spacing</label>
                       <div class="lp-input-with-unit">
-                        <input type="number" id="bom-roof-support-spacing" min="0.1" step="any" value="0.9">
-                        <span data-lp-length-unit>m</span>
+                        <input type="number" id="bom-roof-support-spacing" data-base-unit="m" min="0.1" step="any" value="0.9">
+                        <span class="field-unit">m</span>
                       </div>
                     </div>
                     <div class="field-row">
                       <label for="bom-down-support-spacing">Down-lead clip spacing</label>
                       <div class="lp-input-with-unit">
-                        <input type="number" id="bom-down-support-spacing" min="0.1" step="any" value="0.9">
-                        <span data-lp-length-unit>m</span>
+                        <input type="number" id="bom-down-support-spacing" data-base-unit="m" min="0.1" step="any" value="0.9">
+                        <span class="field-unit">m</span>
                       </div>
                     </div>
                     <div class="field-row">
                       <label for="bom-down-route-allowance">Extra route per down lead</label>
                       <div class="lp-input-with-unit">
-                        <input type="number" id="bom-down-route-allowance" min="0" step="any" value="2">
-                        <span data-lp-length-unit>m</span>
+                        <input type="number" id="bom-down-route-allowance" data-base-unit="m" min="0" step="any" value="2">
+                        <span class="field-unit">m</span>
                       </div>
                     </div>
                   </div>
@@ -289,45 +290,45 @@ E  = 1 − Nc/Nd  →  LPL I / II / III / IV</pre>
                 <div class="field-row">
                   <label for="length">Length</label>
                   <div class="lp-input-with-unit">
-                    <input type="number" id="length" min="0.1" step="any" value="60" required>
-                    <span data-lp-length-unit>m</span>
+                    <input type="number" id="length" data-base-unit="m" min="0.1" step="any" value="60" required>
+                    <span class="field-unit">m</span>
                   </div>
                 </div>
                 <div class="field-row">
                   <label for="width">Width</label>
                   <div class="lp-input-with-unit">
-                    <input type="number" id="width" min="0.1" step="any" value="40" required>
-                    <span data-lp-length-unit>m</span>
+                    <input type="number" id="width" data-base-unit="m" min="0.1" step="any" value="40" required>
+                    <span class="field-unit">m</span>
                   </div>
                 </div>
               </div>
               <div id="row-circle" class="field-row" data-shape-fields="circle" hidden>
                 <label for="diameter">Diameter</label>
                 <div class="lp-input-with-unit">
-                  <input type="number" id="diameter" min="0.1" step="any" value="50">
-                  <span data-lp-length-unit>m</span>
+                  <input type="number" id="diameter" data-base-unit="m" min="0.1" step="any" value="50">
+                  <span class="field-unit">m</span>
                 </div>
               </div>
               <div id="row-custom" class="lp-custom-footprint-grid" data-shape-fields="custom" hidden>
                 <div class="field-row">
                   <label for="footprint-area">Plan area</label>
                   <div class="lp-input-with-unit">
-                    <input type="number" id="footprint-area" min="0.1" step="any" value="2400">
-                    <span data-lp-area-unit>m²</span>
+                    <input type="number" id="footprint-area" data-base-unit="m2" min="0.1" step="any" value="2400">
+                    <span class="field-unit">m²</span>
                   </div>
                 </div>
                 <div class="field-row">
                   <label for="footprint-perimeter">Plan perimeter</label>
                   <div class="lp-input-with-unit">
-                    <input type="number" id="footprint-perimeter" min="0.1" step="any" value="200">
-                    <span data-lp-length-unit>m</span>
+                    <input type="number" id="footprint-perimeter" data-base-unit="m" min="0.1" step="any" value="200">
+                    <span class="field-unit">m</span>
                   </div>
                 </div>
                 <div class="field-row lp-custom-radius-field">
                   <label for="farthest-point-radius">Mast to farthest protected point</label>
                   <div class="lp-input-with-unit">
-                    <input type="number" id="farthest-point-radius" min="0.1" step="any" value="36" aria-describedby="farthest-hint">
-                    <span data-lp-length-unit>m</span>
+                    <input type="number" id="farthest-point-radius" data-base-unit="m" min="0.1" step="any" value="36" aria-describedby="farthest-hint">
+                    <span class="field-unit">m</span>
                   </div>
                   <p id="farthest-hint" class="field-hint">Measured horizontally in plan. This controls the custom-footprint coverage check.</p>
                 </div>
@@ -335,23 +336,23 @@ E  = 1 − Nc/Nd  →  LPL I / II / III / IV</pre>
               <div class="field-row">
                 <label for="height">Structure height</label>
                 <div class="lp-input-with-unit">
-                  <input type="number" id="height" min="0.1" step="any" value="25" required>
-                  <span data-lp-length-unit>m</span>
+                  <input type="number" id="height" data-base-unit="m" min="0.1" step="any" value="25" required>
+                  <span class="field-unit">m</span>
                 </div>
               </div>
               <div class="field-row">
                 <label for="air-terminal-height">Mast / air-terminal tip height</label>
                 <div class="lp-input-with-unit">
-                  <input type="number" id="air-terminal-height" min="0.1" step="any" value="30" required aria-describedby="ath-hint">
-                  <span data-lp-length-unit>m</span>
+                  <input type="number" id="air-terminal-height" data-base-unit="m" min="0.1" step="any" value="30" required aria-describedby="ath-hint">
+                  <span class="field-unit">m</span>
                 </div>
                 <p id="ath-hint" class="field-hint">Actual tip elevation above grade. In array mode, terminal projection is measured above the roof or taller protected surface.</p>
               </div>
               <div class="field-row">
                 <label for="protected-height">Protected equipment height</label>
                 <div class="lp-input-with-unit">
-                  <input type="number" id="protected-height" min="0" step="any" value="3" aria-describedby="ph-hint">
-                  <span data-lp-length-unit>m</span>
+                  <input type="number" id="protected-height" data-base-unit="m" min="0" step="any" value="3" aria-describedby="ph-hint">
+                  <span class="field-unit">m</span>
                 </div>
                 <p id="ph-hint" class="field-hint">Height above grade of protected equipment. Array mode evaluates at the higher of this value or the structure roof.</p>
               </div>
@@ -368,13 +369,17 @@ E  = 1 − Nc/Nd  →  LPL I / II / III / IV</pre>
             <fieldset class="lp-input-section">
               <legend><span class="lp-section-number">3</span><strong>Surge arrester</strong><span class="lp-optional">Optional</span></legend>
               <p class="lp-section-intro">Screen medium- and high-voltage arresters above 1 kV. Lower-voltage entries are routed to an SPD review.</p>
+              <div class="field-row" id="lp-line-place-row" hidden>
+                <label for="lp-line-place">Where does the line come in?</label>
+                <select id="lp-line-place"><option value="">Type the voltage</option></select>
+              </div>
               <div class="field-row">
                 <label for="system-kv">System voltage (line-to-line)</label>
                 <div class="lp-input-with-unit">
-                  <input type="number" id="system-kv" min="0" step="any" value="138" aria-describedby="kv-hint">
+                  <input type="number" id="system-kv" min="0" step="any" value="" placeholder="Not entered" aria-describedby="kv-hint">
                   <span>kV</span>
                 </div>
-                <p id="kv-hint" class="field-hint">Clear to omit. Values at or below 1 kV require a low-voltage SPD workflow.</p>
+                <p id="kv-hint" class="field-hint">Leave blank to leave the arrester out. Values at or below 1 kV require a low-voltage SPD workflow.</p>
               </div>
               <div class="field-row">
                 <label for="grounding">System grounding</label>
@@ -390,12 +395,13 @@ E  = 1 − Nc/Nd  →  LPL I / II / III / IV</pre>
               <button type="button" id="export-csv-btn" class="btn" hidden>Export CSV</button>
               <button type="button" id="export-bom-btn" class="btn" disabled>Export BOM CSV</button>
               <button type="button" id="export-pdf-btn" class="btn lp-export-pdf-btn">Export PDF Report</button>
-              <p id="lp-export-status" role="status" aria-live="polite">Preview updates live. Export PDF uses the current visible inputs and protection graphic.</p>
+              <p id="lp-export-status" role="status" aria-live="polite">The PDF shows the inputs and the drawing on this page. Save the assessment first. It also works with no project open.</p>
             </div>
           </form>
         </aside>
 
         <div class="lp-visual-workspace">
+          <div id="lp-answer" role="region" aria-label="Lightning protection answer"></div>
           <section class="lp-visual-panel" aria-labelledby="lp-visual-heading">
             <div class="lp-visual-header">
               <div>
@@ -510,7 +516,6 @@ E  = 1 − Nc/Nd  →  LPL I / II / III / IV</pre>
             <div id="lp-bom-content" aria-live="polite"></div>
           </section>
 
-          <div id="calc-errors" class="result-fail" hidden aria-live="polite"></div>
           <div id="results" aria-live="polite"></div>
         </div>
       </div>
