@@ -326,8 +326,8 @@ document.addEventListener('DOMContentLoaded', () => {
       showInputError('Phase-to-earth voltage U₀ must be finite and non-negative.');
       return null;
     }
-    if (!Number.isFinite(nCables) || !Number.isInteger(nCables) || nCables < 1) {
-      showInputError('Number of grouped cables must be a positive integer.');
+    if (!Number.isFinite(nCables) || !Number.isInteger(nCables) || nCables < 1 || nCables > 200) {
+      showInputError('Number of grouped cables must be a whole number from 1 to 200.');
       return null;
     }
     if (!Number.isFinite(burialDepthMm) || burialDepthMm <= 0 || !Number.isFinite(soilResistivity) || soilResistivity <= 0) {

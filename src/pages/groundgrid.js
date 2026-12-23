@@ -2,6 +2,7 @@ import { analyzeGroundGrid, analyzeIrregularGrid } from '../workers/groundGridCl
 import { twoLayerEffectiveRho } from '../../analysis/groundGrid.mjs';
 import {
   normalizePreviewGeometry,
+  MOST_CONDUCTORS,
 } from '../groundgridPreviewGeometry.js';
 import {
   buildGroundGridRecommendations,
@@ -602,6 +603,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let r;
     try {
+      Object.entries({ nx, ny }).forEach(([name, count]) => { if (count > MOST_CONDUCTORS) throw new Error(`${name} must be ${MOST_CONDUCTORS} or less`); });
       r = await analyzeGroundGrid({
         rho,
         gridLx,

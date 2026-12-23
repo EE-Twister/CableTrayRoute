@@ -64,14 +64,14 @@ if (!process.send) {
   });
 }
 
-/** Opens a page with its usual values, clears one field and runs it. */
-async function without(name, selector) {
+/** Opens a page with its usual values, clears one field, or types something into it, and runs it. */
+async function without(name, selector, typed = '') {
   const page = await openAlone(pageEntry(name));
-  const tool = PAGES[name];
+  const tool = PAGES[name] || { press: { directburial: '#db-run-btn', groundgrid: '#ground-grid-form' }[name] };
   Object.entries(tool.type || {}).forEach(([id, value]) => page.type(id, value));
   tool.start?.(page);
   const field = page.document.querySelector(selector);
-  field.value = '';
+  field.value = typed;
   ['input', 'change'].forEach(type => field.dispatchEvent(new Event(type, { bubbles: true })));
   const control = page.document.querySelector(tool.press);
   (control.localName === 'form' ? control.querySelector('button[type="submit"]') || page.document.querySelector(`button[form="${control.id}"]`) : control).click();
@@ -96,6 +96,31 @@ await runPageCases(import.meta.url, {
   async 'cathodic protection without the diameter of the pipe'() {
     const { message } = await without('cathodicprotection', '#pipe-od');
     assert.equal(message, 'Enter the outside diameter of the pipe, above 0.');
+  },
+  // 0 circuits was taken as 1, and a cleared soil value came back as the page's own start value.
+  async 'direct burial with 0 circuits'() {
+    const none = await without('directburial', '#db-circuits', '0');
+    assert.match(none.message, /^Circuits needed .*1 or more/);
+    assert.deepEqual(none.badges, []);
+  },
+  async 'direct burial without the soil temperature'() {
+    const soil = await without('directburial', '#db-soil-temp');
+    assert.match(soil.message, /^Soil temperature .*empty/);
+    assert.deepEqual(soil.badges, []);
+  },
+  // A blank soil temperature counted as 0 °C: 357 A instead of 315 A.
+  async 'the cable thermal environment without the soil temperature'() {
+    const { message, badges } = await without('cablethermalenv', '#ct-ambient-soil');
+    assert.match(message, /^Soil ambient temperature .*empty/);
+    assert.deepEqual(badges, []);
+  },
+  // Each of these kept the browser busy until it gave up.
+  async 'a count that nobody can mean'() {
+    for (const [name, field] of [['iec60287', '#n-cables'], ['cablethermalenv', '#ct-ncables'], ['groundgrid', '#nx']]) {
+      const { message, badges } = await without(name, field, '1000000000');
+      assert.match(message, /200|50 or/, name);
+      assert.ok(badges.every(badge => /Not checked/.test(badge)), `${name}: ${badges}`);
+    }
   },
   async 'generator sizing without the kW of a named load'() {
     const page = await openAlone(pageEntry('generatorsizing'));
