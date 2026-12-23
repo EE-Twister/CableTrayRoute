@@ -14,6 +14,8 @@ export function describeVoltageStability(study, context = {}) {
   const nameOf = typeof context.nameOf === 'function' ? context.nameOf : String;
   const slack = new Set((study.inputs?.buses || []).filter(bus => String(bus.type).toLowerCase() === 'slack').map(bus => bus.id));
   const lowestOf = point => point.buses.filter(bus => !slack.has(bus.id)).reduce((low, bus) => (!low || bus.Vm < low.Vm ? bus : low), null) || point.buses[0];
+  // The sweep scales the loads of PQ buses only.
+  const fixed = (study.inputs?.buses || []).filter(bus => String(bus.type).toLowerCase() === 'pv' && Number(bus.Pd) > 0).map(bus => nameOf(bus.id));
   const limit = numberOrNull(study.pvCurve.minVoltagePu) ?? 0.9;
   const now = lowestOf(points[0]);
   const end = points[points.length - 1];
@@ -38,7 +40,8 @@ export function describeVoltageStability(study, context = {}) {
     coverage: { done: points.length, total: points.length, unit: 'load steps', text: `${points.length} load steps solved, from today’s load to ${times}.${summary.solverLimitEncountered ? ` The step after that, ${multiple(summary.solverLimitLambda)} times, has no solution.` : ''}` },
     meaning: tooLow ? 'There is no room for more load until the voltage is raised.' : summary.solverLimitEncountered
       ? 'Where the steps stop, the calculation stops. That is a sign that the network is near its end, not proof of where the voltage collapses.'
-      : 'All loads grow together here, with their power factor kept. The real collapse point needs a continuation power flow with the limits of generators and taps.',
+      : `${fixed.length ? 'The loads' : 'All loads'} grow together here, with their power factor kept. The real collapse point needs a continuation power flow with the limits of generators and taps.`,
+    notes: fixed.length ? [`The load at ${fixed.join(', ')} stays as it is while the others grow, because a generator holds the voltage there. The room for more load is without it.`] : [],
     next: [{ label: 'Look at today’s voltages', href: 'loadFlow.html' }, { label: 'Size a capacitor bank to raise the voltage', href: 'capacitorbank.html' }],
   };
 }
