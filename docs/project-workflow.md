@@ -30,7 +30,7 @@ The statement is written from this project's own checks: tray fill, conduit fill
 - **Complies:** every item of that kind was checked and none failed.
 - **Does not comply:** with the errors named. An error accepted as a risk stays "Does not comply", with the reviewer's reason.
 - **Not confirmed:** a design rule warning is still open.
-- **Not checked:** with what is missing. Support spans always read this way, because the project does not hold a support span check.
+- **Not checked:** with what is missing. Support spans read this way until Support Span has a current result for every tray of the Raceway Schedule.
 
 Open errors of the Design Rule Checker are listed under the table. The preview, the printed page or PDF and the Compliance sheet of the XLSX file use the same statements. When the package names an NEC edition other than 2023, a note says that the checks use 2023.
 
