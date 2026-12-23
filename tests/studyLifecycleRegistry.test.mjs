@@ -20,7 +20,6 @@ test('every study route has an explicit lifecycle registry entry', () => {
   assert.deepEqual(coverage.missing, []);
   assert.deepEqual(coverage.ephemeral.sort(), [
     'autosize.html',
-    'demandschedule.html',
     'directburial.html',
     'emf.html',
     'equipmentevaluation.html',

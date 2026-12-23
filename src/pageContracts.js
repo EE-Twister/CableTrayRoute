@@ -652,6 +652,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     standaloneInputs: ['Manual demand rows, diversity factors, load classes, and imported load schedules.'],
     projectInputs: [loads, equipment, panels, studyProvenance, designBasis],
     outputs: [
+      output('studyResults.demandSchedule', 'study-result', 'Saved demand of the service by category and panel, with the options and service voltage it was run with.', ['projectreport.html']),
       exportOnly('Demand schedule summaries and load aggregation exports.', ['loadFlow.html', 'generatorsizing.html', 'projectreport.html'])
     ],
     readiness: ready('Ready when load rows have demand values and aggregation factors.', ['No load rows, missing demand values, or invalid demand factors.']),

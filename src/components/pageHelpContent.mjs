@@ -77,9 +77,9 @@ export const PAGE_HELP = Object.freeze({
     means: 'The checks look at the order of steps and at devices that are missing. This is a planning record: it does not confirm that anything is de-energized or safe to work on.'
   },
   'demandschedule.html': {
-    enter: 'The loads and their Load Type come from the Load List. Choose NEC 220 or IEC diversity, and the occupancy for lighting.',
-    get: 'Connected and demand load for each category and panel, and the demand for the service entrance.',
-    means: 'The demand load is the current to size the service for. A load whose type is not recognized is taken at 100 percent, so correct its Load Type if the total looks high.'
+    enter: 'The loads come from the Load List, or type a few here. Choose NEC 220 or IEC diversity, the occupancy for lighting and the service voltage.',
+    get: 'The demand in kVA and amps, the next standard main, and what each kind of load adds.',
+    means: 'The demand is what the service has to carry. A load whose type is not recognized is taken at 100 percent, so check its category if the total looks high.'
   },
   'cableschedule.html': {
     enter: 'One row for each cable: tag, from, to, conductors, size, insulation, voltage, load current and length. Raceways can be typed or come from Optimal Route.',

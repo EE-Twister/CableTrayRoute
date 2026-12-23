@@ -1317,6 +1317,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 
 **Outputs**
+- `studyResults.demandSchedule` (study-result): Saved demand of the service by category and panel, with the options and service voltage it was run with. Consumers: `projectreport.html`.
 - `export-only` (export): Demand schedule summaries and load aggregation exports. Consumers: `loadFlow.html`, `generatorsizing.html`, `projectreport.html`.
 
 **Readiness**

@@ -21,3 +21,5 @@
 .method-picker__item { display: grid; justify-items: center; gap: 0.25rem; width: 9.75rem; padding: 0.5rem; font: inherit; font-size: 0.85rem; text-align: center; color: var(--color-text); background: var(--color-surface-strong); border: 1px solid var(--color-border); border-radius: var(--radius-sm); cursor: pointer; }
 .method-picker__item[aria-pressed="true"] { border-color: var(--color-primary); outline: 2px solid var(--color-primary); outline-offset: -1px; }
 .method-picker__item svg { display: block; }
+.demand-table-box { overflow-x: auto; }
+.typed-loads input[type="number"] { width: 7rem; }

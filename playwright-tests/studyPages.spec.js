@@ -552,6 +552,8 @@ test.describe('Demand Schedule', () => {
     await page.locator('#profile-select').selectOption('dwelling');
     await page.click('#run-btn');
 
+    await expect(page.locator('#demand-answer .answer__headline')).toContainText('The demand is');
+    await page.locator('#demand-details > summary').click();
     await expect(page.locator('#summary')).toBeVisible();
     await expect(page.locator('#summary')).toContainText('Dwelling Unit');
     await expect(page.locator('#review-notes')).toBeVisible();
