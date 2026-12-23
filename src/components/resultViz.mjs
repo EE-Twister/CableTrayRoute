@@ -5,6 +5,7 @@
  * Everything here returns plain data or HTML strings so the helpers can be
  * unit tested in Node and reused by any page without DOM dependencies.
  */
+import { digitsApart } from '../../analysis/roundApart.mjs';
 
 const STATUS_META = {
   pass: { icon: '✓', label: 'Pass' },
@@ -165,15 +166,16 @@ export function shortCircuitBarRows(entries, ratings = {}, { readiness = null, d
       const duty = dutyFor?.(id, result, rating) ?? null;
       const dutyKA = duty?.dutyKA ?? ka;
       const over = dutyKA > rating;
-      const base = { label: result.equipmentTag || id, value: ka, limit: rating };
+      const digits = digitsApart(ka, rating, 2);
+      const base = { label: result.equipmentTag || id, value: ka, limit: rating, ...(digits > 2 ? { valueLabel: `${ka.toFixed(digits)} kA` } : {}) };
       if (!over && duty?.needsReview) return { ...base, status: 'na', badgeLabel: 'Not checked', note: duty.note };
-      const dutyText = dutyKA > ka ? ` Duty ${dutyKA.toFixed(1)} kA, with the highest fault type and the X/R the rating was tested at.` : '';
+      const dutyText = dutyKA > ka ? ` Duty ${dutyKA.toFixed(digitsApart(dutyKA, rating, 1))} kA, with the highest fault type and the X/R the rating was tested at.` : '';
       return {
         ...base,
         status: over ? 'fail' : dutyKA > rating * 0.8 ? 'warn' : 'pass',
         note: (over
           ? `Fault exceeds the ${rating} kA interrupting rating entered for this equipment`
-          : `Within the ${rating} kA interrupting rating (${(rating - dutyKA).toFixed(1)} kA margin)`) + (dutyText && `.${dutyText}`),
+          : `Within the ${rating} kA interrupting rating (${(rating - dutyKA).toFixed(digitsApart(rating - dutyKA, 0, 1))} kA margin)`) + (dutyText && `.${dutyText}`),
       };
     }
     return {

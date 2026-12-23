@@ -1,5 +1,6 @@
 import { dcDevices } from '../../analysis/answers/dcShortCircuitAnswer.mjs';
 import { CELL_VOLTAGE, runDcShortCircuitStudy } from '../../analysis/dcShortCircuit.mjs';
+import { digitsApart } from '../../analysis/roundApart.mjs';
 import { captureStudyRunContext, getStudies } from '../../dataStore.mjs';
 import { showInputError } from '../components/fieldMessage.js';
 import { createInputSketch } from '../components/inputSketch.mjs';
@@ -222,7 +223,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const amount = value => (value === null || value === undefined ? '–' : escHtml(typeof value === 'number' ? value.toLocaleString('en-US') : value));
     const badges = { true: ['pass', 'Pass'], false: ['fail', 'Fail'], null: ['na', 'Not checked'] };
     const devices = dcDevices(result);
-    const share = device => (device.interruptRatingA > 0 ? `${((fc.boltedFaultCurrentA / device.interruptRatingA) * 100).toFixed(0)}%` : '–');
+    const share = device => (device.interruptRatingA > 0 ? `${((fc.boltedFaultCurrentA / device.interruptRatingA) * 100).toFixed(digitsApart((fc.boltedFaultCurrentA / device.interruptRatingA) * 100, 100, 0))}%` : '–');
 
     resultsDiv.innerHTML = `
       <div id="dc-answer"></div>

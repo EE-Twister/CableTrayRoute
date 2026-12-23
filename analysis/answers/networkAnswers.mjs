@@ -1,6 +1,6 @@
 // @ts-check
 /** What Load Flow, Short Circuit and Arc Flash say, from their saved results. */
-import { countOf, numberOrNull, tidyNumber, withUnit } from '../answerModel.mjs';
+import { countOf, numberOrNull, pairWithUnit, tidyNumber, withUnit } from '../answerModel.mjs';
 import { ppeCategoryForEnergy, nextStandardAicKa } from '../../src/components/resultViz.mjs';
 import { arcFlashReadinessLabel, arcFlashResultEntries, isArcFlashLabelEligible, isArcFlashResultPlausible } from '../../studies/arcFlashReadiness.mjs';
 import { enteredInterruptingRatingKA } from '../equipmentRatings.mjs';
@@ -120,7 +120,7 @@ export function describeShortCircuit(result, { components = [] } = {}) {
     measures: tightest
       ? [{ label: 'Fault duty closest to its rating', value: tightest.dutyKA, unit: 'kA', digits: 1, max: tightest.ratingKA, item: tightest.name, limitName: 'rating' }]
       : [{ label: 'Highest three-phase fault', value: highest.kA, unit: 'kA', digits: 1, item: highest.name }],
-    worst: tightest ? { item: tightest.name, text: `${withUnit(tightest.dutyKA, 'kA', 1)} against a rating of ${withUnit(tightest.ratingKA, 'kA')}` } : { item: highest.name, text: withUnit(highest.kA, 'kA', 1) },
+    worst: tightest ? { item: tightest.name, text: pairWithUnit(tightest.dutyKA, tightest.ratingKA, 'kA', 1).join(' against a rating of ') } : { item: highest.name, text: withUnit(highest.kA, 'kA', 1) },
     coverage: { done: rated.length, total: rows.length, unit: 'locations', missed, ...(rated.length < rows.length ? { text: `${tidyNumber(rated.length, 0)} of ${countOf(rows.length, 'locations')} compared with a rating.` } : {}) },
     meaning: needs ? `Equipment at ${highest.name} needs an interrupting rating of at least ${needs} kA, the next standard size.` : `The fault at ${highest.name} is above every standard rating.`,
     next: [

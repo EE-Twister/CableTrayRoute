@@ -23,6 +23,8 @@
  * 4. Protection check:       Fuse/CB interrupt rating vs. available fault current
  */
 
+import { digitsApart } from './roundApart.mjs';
+
 /** Battery chemistry open-circuit voltage per cell (V/cell) */
 export const CELL_VOLTAGE = {
   'lead-acid':      2.0,
@@ -399,7 +401,8 @@ function judgeDcDevice({ type, interruptA, voltRatingV, ratedLrMs, availableA, s
   } else if (!known(interruptA)) {
     unchecked.push('Interrupt rating not provided. Enter the DC interrupt rating from the nameplate.');
   } else if (availableA > interruptA) {
-    failures.push(`Interrupt rating ${interruptA.toFixed(0)} A is insufficient for available fault current ${availableA.toFixed(0)} A. Replace with a higher-rated device.`);
+    const digits = digitsApart(availableA, interruptA, 0);
+    failures.push(`Interrupt rating ${interruptA.toFixed(digits)} A is insufficient for available fault current ${availableA.toFixed(digits)} A. Replace with a higher-rated device.`);
   }
 
   if (!known(voltRatingV)) {
@@ -407,14 +410,16 @@ function judgeDcDevice({ type, interruptA, voltRatingV, ratedLrMs, availableA, s
   } else if (!known(systemV)) {
     unchecked.push('DC system voltage not provided, so the voltage rating was not compared.');
   } else if (voltRatingV < systemV) {
-    failures.push(`DC voltage rating ${voltRatingV.toFixed(0)} V is below the ${systemV.toFixed(0)} V system voltage; the interrupt rating is only valid up to the rated DC voltage.`);
+    const digits = digitsApart(systemV, voltRatingV, 0);
+    failures.push(`DC voltage rating ${voltRatingV.toFixed(digits)} V is below the ${systemV.toFixed(digits)} V system voltage; the interrupt rating is only valid up to the rated DC voltage.`);
   }
 
   if (known(circuitLrMs) && known(interruptA)) {
     if (!known(ratedLrMs)) {
       unchecked.push(`The circuit time constant is ${circuitLrMs.toFixed(1)} ms and the device's rated L/R was not provided. Enter the L/R that its DC interrupt rating is based on.`);
     } else if (circuitLrMs > ratedLrMs) {
-      unchecked.push(`The circuit time constant of ${circuitLrMs.toFixed(1)} ms is above the ${ratedLrMs.toFixed(1)} ms that the interrupt rating is based on, so the rating does not cover this circuit. Ask the manufacturer for a rating at this time constant.`);
+      const digits = digitsApart(circuitLrMs, ratedLrMs, 1);
+      unchecked.push(`The circuit time constant of ${circuitLrMs.toFixed(digits)} ms is above the ${ratedLrMs.toFixed(digits)} ms that the interrupt rating is based on, so the rating does not cover this circuit. Ask the manufacturer for a rating at this time constant.`);
     }
   }
 

@@ -13,6 +13,7 @@
 // Below 1 kV a breaker's peak is already covered by the X/R factor of its interrupting check, so a peak
 // check is added there only when a peak rating is known.
 
+import { roundApart } from './roundApart.mjs';
 import { enteredValues, positiveNumber } from './equipmentRatings.mjs';
 import { governingFault } from './governingFault.mjs';
 import { peakTerm, rmsTerm, systemXR } from './interruptingDuty.mjs';
@@ -100,9 +101,10 @@ export function checkFirstCycle(ratingKA, shortCircuit, basis, coveredXR = null)
   }
   const covered = coveredXR !== null && duty.xr !== null && duty.xr <= coveredXR;
   const limitKA = covered ? ratingKA * FACTOR_ROUNDING : ratingKA;
+  const [shownDutyKA, shownRatingKA] = roundApart(duty.dutyKA, ratingKA);
   return {
     status: duty.dutyKA <= limitKA ? 'pass' : 'fail',
-    ratingKA: shown(ratingKA), faultKA: shown(duty.dutyKA), marginKA: shown(ratingKA - duty.dutyKA), basis,
+    ratingKA: shownRatingKA, faultKA: shownDutyKA, marginKA: roundApart(ratingKA - duty.dutyKA, 0)[0], basis,
     ...(duty.known ? {} : { note: 'No X/R is known here, so the highest possible current is used.' }),
   };
 }

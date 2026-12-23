@@ -7,6 +7,7 @@
 import { interruptingDuty } from '../../analysis/interruptingDuty.mjs';
 export { componentInterruptingRatingKA } from '../../analysis/equipmentRatings.mjs';
 import { busStatusLabel } from '../../analysis/loadFlowBusStatus.mjs';
+import { digitsApart } from '../../analysis/roundApart.mjs';
 
 /**
  * @typedef {{ key: string, label: string, color: string }} OverlayState
@@ -268,15 +269,17 @@ export function faultDutyState(shortCircuit, ratingKA, applyProvenance, componen
   const warnings = shortCircuit?.warnings;
   if (Array.isArray(warnings) && warnings.length) return applyProvenance({ key: 'warn', label: `${warnings.length} short-circuit warning${warnings.length === 1 ? '' : 's'}`, color: C.warn });
   const { faultKA, dutyKA } = duty;
-  const kind = (duty.kind === 'three-phase' ? '' : ` ${duty.kind}`) + (duty.factor > 1 && ratingKA !== null ? ` (${dutyKA.toFixed(2)} kA at the rating's test X/R)` : '');
+  // 65.003 kA against 65 kA needs a third decimal to be told apart.
+  const digits = ratingKA === null ? 2 : Math.max(digitsApart(dutyKA, ratingKA, 2), digitsApart(faultKA, ratingKA, 2));
+  const kind = (duty.kind === 'three-phase' ? '' : ` ${duty.kind}`) + (duty.factor > 1 && ratingKA !== null ? ` (${dutyKA.toFixed(digits)} kA at the rating's test X/R)` : '');
   if (ratingKA !== null && dutyKA > ratingKA) {
-    return applyProvenance({ key: 'fail', label: `${faultKA.toFixed(2)} kA${kind} exceeds ${ratingKA.toFixed(2)} kA rating`, color: C.fail });
+    return applyProvenance({ key: 'fail', label: `${faultKA.toFixed(digits)} kA${kind} exceeds ${ratingKA.toFixed(digits)} kA rating`, color: C.fail });
   }
   if (ratingKA === null) {
     return applyProvenance({ key: 'warn', label: `${faultKA.toFixed(2)} kA${kind} available; equipment rating not entered`, color: C.warn });
   }
-  if (duty.needsReview) return applyProvenance({ key: 'warn', label: `${faultKA.toFixed(2)} kA${kind} is within ${ratingKA.toFixed(2)} kA, but ${duty.note.charAt(0).toLowerCase()}${duty.note.slice(1)}`, color: C.warn });
-  return applyProvenance({ key: 'pass', label: `${faultKA.toFixed(2)} kA${kind} within ${ratingKA.toFixed(2)} kA rating`, color: C.pass });
+  if (duty.needsReview) return applyProvenance({ key: 'warn', label: `${faultKA.toFixed(digits)} kA${kind} is within ${ratingKA.toFixed(digits)} kA, but ${duty.note.charAt(0).toLowerCase()}${duty.note.slice(1)}`, color: C.warn });
+  return applyProvenance({ key: 'pass', label: `${faultKA.toFixed(digits)} kA${kind} within ${ratingKA.toFixed(digits)} kA rating`, color: C.pass });
 }
 
 /**
