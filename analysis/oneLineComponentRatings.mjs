@@ -4,6 +4,7 @@
  * A component can hold the same voltage under several names, and Load Flow reads another name than the schedules
  * do. Reading takes the shared value first, and a change goes to every name that holds it.
  */
+import { withoutVoltageMarks } from '../utils/numberText.mjs';
 import { normalizeVoltageToVolts } from '../utils/voltage.js';
 
 /** The rating of these parts is not the voltage of the system they stand in. */
@@ -25,7 +26,7 @@ const round = value => Number(value.toPrecision(10));
 
 /** Schedule text such as '480/277' or '13.8 kV' in kV. A plain number of 100 or more is volts. */
 function voltsToKv(value) {
-  const volts = normalizeVoltageToVolts(String(value ?? '').replace(/,(?=\d{3}(?!\d))/g, ''));
+  const volts = normalizeVoltageToVolts(withoutVoltageMarks(value));
   return volts > 0 ? round(volts / 1000) : null;
 }
 
