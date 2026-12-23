@@ -227,7 +227,7 @@
   width: 100%;
   display: grid;
   gap: 1rem;
-  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 0.85fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
 }
 
 .ground-grid-preview-panel {
@@ -241,16 +241,11 @@
 
 .ground-grid-preview {
   width: 100%;
-  aspect-ratio: 13 / 9;
-  min-height: 280px;
+  height: auto;
   border: 1px solid var(--groundgrid-line);
   border-radius: 16px;
   background: var(--chart-surface);
   display: block;
-}
-
-.ground-grid-preview--map {
-  min-height: 520px;
 }
 
 .ground-grid-preview .grid-outline {
@@ -262,7 +257,6 @@
 .ground-grid-preview .grid-conductor {
   stroke: var(--groundgrid-blue);
   stroke-width: 2.4;
-  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.8));
 }
 
 .ground-grid-preview .grid-step-overlay {
@@ -282,29 +276,6 @@
   stroke-width: 1.1;
 }
 
-.ground-grid-preview .grid-step-scale-title {
-  fill: var(--groundgrid-ink);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.01em;
-}
-
-.ground-grid-preview .grid-step-scale-limit {
-  fill: var(--groundgrid-muted);
-  font-size: 10.5px;
-  font-family: sans-serif;
-}
-
-.ground-grid-preview .grid-step-scale-limit {
-  fill: var(--groundgrid-ink);
-  font-weight: 700;
-}
-
-.ground-grid-preview .grid-step-scale-limit--muted {
-  fill: var(--groundgrid-muted);
-  font-weight: 600;
-}
-
 .ground-grid-preview .grid-step-scale-marker {
   fill: var(--groundgrid-ink);
 }
@@ -320,26 +291,9 @@
   stroke-width: 2;
 }
 
-.ground-grid-preview .grid-legend-box {
-  fill: color-mix(in srgb, var(--groundgrid-panel) 92%, transparent);
-  stroke: var(--groundgrid-line);
-}
-
-.ground-grid-preview .grid-legend-text,
-.ground-grid-preview .grid-dimension-text {
-  fill: var(--groundgrid-ink);
-  font-size: 12px;
-  font-family: sans-serif;
-}
-
-.ground-grid-preview .grid-dimension-line,
-.ground-grid-preview .grid-dimension-arrow {
+.ground-grid-preview .grid-dimension-line {
   stroke: var(--groundgrid-muted);
   stroke-width: 1.4;
-}
-
-.ground-grid-preview .grid-dimension-text {
-  text-anchor: middle;
 }
 
 .ground-grid-preview .grid-grade-line {
@@ -453,13 +407,8 @@
 
 @media (max-width: 1180px) {
   .groundgrid-shell,
-  .ground-grid-preview-wrap,
   .groundgrid-guidance-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ground-grid-preview--map {
-    min-height: 390px;
   }
 }
 
@@ -474,13 +423,5 @@
 
   .grid-overlay-controls {
     min-width: 0;
-  }
-
-  .ground-grid-preview {
-    min-height: 260px;
-  }
-
-  .ground-grid-preview--map {
-    min-height: 320px;
   }
 }
