@@ -4,11 +4,13 @@ import { registerStudyAnswers } from '../studyAnswers.mjs';
 import { describeBatterySizing } from './batteryAnswer.mjs';
 import { describeBusDuctSizing } from './busDuctAnswer.mjs';
 import { describeGeneratorSizing } from './generatorAnswer.mjs';
+import { describeIec60287 } from './cableRatingAnswer.mjs';
 import { describeVoltageDrop } from './voltageDropAnswer.mjs';
 
 registerStudyAnswers({
   batterySizing: { describe: describeBatterySizing, page: 'battery.html' },
   busDuctSizing: { describe: describeBusDuctSizing, page: 'busdust.html' },
   generatorSizing: { describe: describeGeneratorSizing, page: 'generatorsizing.html' },
+  iec60287: { describe: describeIec60287, page: 'iec60287.html' },
   voltageDropStudy: { describe: describeVoltageDrop, page: 'voltagedropstudy.html' },
 });

@@ -823,7 +823,7 @@ function describeCableGroup(cable, group, studyBasisCount) {
 function thermalSiteBasis({ buried, sampleInputs, assignedDuctbank, designBasis, project }) {
   const pick = (...candidates) => {
     const [value, sourcePath, sourceLabel] = candidates.find(([candidate]) => finite(candidate, null) !== null);
-    return { value: finite(value), binding: { sourcePath, sourceLabel } };
+    return { value: finite(value), binding: { ...(sourcePath.startsWith('default.') ? { state: 'default' } : {}), sourcePath, sourceLabel } };
   };
   const site = (key, label) => [siteValue(project.siteData, key), `siteData.${key}`, `${label}, site data`];
   const soilOf = value => normalizedSoilResistivity(value, null);
@@ -877,7 +877,8 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
     ids: [projectDuctbankId(assignedDuctbank), ...(assignedDuctbank.conduits || []).map(projectConduitId)],
   }] : []);
   const tradeSize = finite(assignedConduit?.trade_size || assignedConduit?.size || assignedDuctbank?.trade_size, 0);
-  const installMethod = inTray ? 'tray' : inConduit ? 'conduit' : text(designBasis.sizingDefaults?.installationType, 'air');
+  // Somebody can rate the cable for another installation. Its surroundings are then those of that one.
+  const installMethod = text(project.chosenInstallMethod) || (inTray ? 'tray' : inConduit ? 'conduit' : text(designBasis.sizingDefaults?.installationType, 'air'));
   const buried = installMethod === 'conduit' || installMethod === 'direct-burial';
   const basis = thermalSiteBasis({ buried, sampleInputs, assignedDuctbank, designBasis, project });
   return {
@@ -896,6 +897,7 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
       U0_kV: scope.lineToGroundV > 0 ? Number((scope.lineToGroundV / 1000).toFixed(3)) : 0,
       nCables: Math.max(1, Math.round(finite(sampleInputs.nCables, group.count))),
       groupArrangement: text(sampleInputs.groupArrangement, 'flat'),
+      loadCurrentA: scope.currentA || null,
     },
     bindings: {
       sizeMm2: { sourcePath: `${scope.scopeValue}.conductor_size`, sourceLabel: 'Cable Schedule' },
@@ -907,8 +909,8 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
       },
       nCores: { state: finite(cable.conductors || cable.conductors_count, 0) > 0 ? undefined : 'default', sourcePath: `${scope.scopeValue}.conductors`, sourceLabel: 'Cable Schedule' },
       voltageClass: { sourcePath: `${scope.scopeValue}.voltage_rating`, sourceLabel: 'Cable Schedule' },
-      installMethod: { sourcePath: `${scope.scopeValue}.raceway_ids`, sourceLabel: 'Raceway assignment' },
-      burialDepthMm: { sourcePath: assignedDuctbank ? `ductbankSchedule.${projectDuctbankId(assignedDuctbank)}.coverDepth` : 'sampleStudyInputs.iec60287.installationDepth', sourceLabel: 'Ductbank / study basis' },
+      installMethod: { state: inTray || inConduit ? undefined : 'default', sourcePath: `${scope.scopeValue}.raceway_ids`, sourceLabel: 'Raceway assignment' },
+      burialDepthMm: { state: assignedDuctbank?.coverDepth || sampleInputs.installationDepth || sampleInputs.burialDepthMm ? undefined : 'default', sourcePath: assignedDuctbank ? `ductbankSchedule.${projectDuctbankId(assignedDuctbank)}.coverDepth` : 'sampleStudyInputs.iec60287.installationDepth', sourceLabel: 'Ductbank / study basis' },
       soilResistivity: basis.soilResistivity.binding,
       conduitOD_mm: { state: tradeSize || finite(sampleInputs.conduitOD_mm, 0) ? undefined : 'default', sourcePath: `${scope.scopeValue}.conduit`, sourceLabel: 'Raceway Schedule' },
       ambientTempC: basis.ambientTempC.binding,
@@ -918,6 +920,7 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
         ? { sourcePath: 'sampleStudyInputs.iec60287.nCables', sourceLabel: 'Study basis' }
         : { state: group.raceway ? undefined : 'default', sourcePath: `cableSchedule.raceway_ids.${group.raceway}`, sourceLabel: group.raceway ? `Cables in ${group.raceway}` : 'Rated alone' },
       groupArrangement: { state: text(sampleInputs.groupArrangement) ? undefined : 'default', sourcePath: 'sampleStudyInputs.iec60287.groupArrangement', sourceLabel: 'Study basis' },
+      loadCurrentA: { sourcePath: `${scope.scopeValue}.load`, sourceLabel: scope.sources?.current || 'Cable Schedule', detail: scope.currentA ? '' : 'No current is entered for this cable or its load.' },
     },
     sizeNote: rawSizeMm2 > 0 ? '' : `${text(cable.tag || cable.name || cable.id, 'This cable')} has no conductor size in the Cable Schedule that can be read. Enter it there or choose one here.`,
     groupNote: describeCableGroup(cable, group, finite(sampleInputs.nCables, 0)),

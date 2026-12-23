@@ -212,7 +212,7 @@ export const PAGE_HELP = Object.freeze({
     means: 'The ampacity after the temperature and grouping factors must be at least the design current. Voltage drop, fault rating and the protective device are separate checks.'
   },
   'iec60287.html': {
-    enter: 'Conductor size, insulation, sheath and armor, how it is installed, burial depth, soil resistivity and ambient temperature.',
+    enter: 'Conductor size, insulation, sheath and armor, how it is installed, burial depth, soil resistivity and ambient temperature. Add the load current to compare.',
     get: 'The steady current that brings the conductor to its limit, with the losses and each thermal resistance.',
     means: 'The load current must stay below the rating. In the ground, soil resistivity changes the answer most, so use a measured or a dry-season value.'
   },

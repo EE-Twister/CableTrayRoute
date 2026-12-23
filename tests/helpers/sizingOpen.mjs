@@ -17,7 +17,7 @@ export async function openPage(name, fill = null, more = {}) {
   return Object.assign(page, {
     store, all,
     headline: (host = document) => text(host.querySelector('.answer__headline')),
-    verdict: (host = document) => text(host.querySelector('.answer .viz-badge')).replace(/^\W+/, ''),
+    verdict: (host = document) => text(host.querySelector('.answer .viz-badge')).replace(/^[^A-Z]+/, ''),
     answer: (host = document) => text(host.querySelector('.answer')),
     /** The tag beside a field: "From Load List", "Default" */
     tag(id) {
