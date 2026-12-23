@@ -20,8 +20,10 @@ registerHooks({
 });
 /** Stands in for a chart library: every call answers with itself. */
 const chart = new Proxy(quiet, { get: (_target, name) => (name === Symbol.toPrimitive ? () => 0 : name === 'then' ? undefined : chart), apply: () => chart });
-/** Only drawings are SVG elements. With every element counted as one, the summary above a results table missed the first draw. */
-class MiniSvgElement { static [Symbol.hasInstance](node) { return node instanceof MiniElement && Boolean(node.closest('svg')); } }
+/** The one class for every element can't say which ones are drawings, so this does. */
+class MiniSvgElement extends MiniElement {
+  static [Symbol.hasInstance](node) { return node instanceof MiniElement && Boolean(node.closest?.('svg')); }
+}
 export const wait = ms => new Promise(resolve => { setTimeout(resolve, ms); });
 
 function memoryStorage(saved = []) {
