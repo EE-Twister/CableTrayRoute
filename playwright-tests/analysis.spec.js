@@ -143,8 +143,12 @@ test.describe('Arc Flash', () => {
     await page.setViewportSize({ width: 500, height: 900 });
     await page.locator('#arcflash-form button[type="submit"]').click();
     await expect(page.locator('#arcflash-results-table')).toBeVisible();
-    const width = await page.locator('main .arcflash-study').evaluate(section => ({ right: section.getBoundingClientRect().right, notes: Math.max(...[...section.querySelectorAll('.viz-bar__note')].map(note => note.getBoundingClientRect().right)) }));
-    expect(width.right).toBeLessThanOrEqual(501);
+    const width = await page.locator('main .arcflash-study').evaluate(section => {
+      const notes = [...section.querySelectorAll('.viz-bar__note')].map(note => note.getBoundingClientRect());
+      return { page: document.documentElement.scrollWidth, shown: notes.length > 0 && notes.every(note => note.height > 0), notes: Math.max(...notes.map(note => note.right)) };
+    });
+    expect(width.page).toBeLessThanOrEqual(501);
+    expect(width.shown).toBe(true);
     expect(width.notes).toBeLessThanOrEqual(501);
   });
 
