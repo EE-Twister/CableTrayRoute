@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/reliability.js" defer></script>
 </head>
-<body class="reliability-page" data-report-title="Reliability">
+<body class="reliability-page sleek" data-report-title="Reliability">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -89,42 +89,44 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>Reliability</h1>
-        <p class="page-subtitle">How many hours a year each load is without power, and which equipment causes most of them.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The hours between failures and the hours to repair of each item on the One-Line, one by one or by type. Or type a short supply here. No values are filled in for you.</dd></div>
-          <div><dt>What you get</dt><dd>How many hours a year each load is without power, and which failures cause most of them.</dd></div>
-          <div><dt>What it means</dt><dd>The longest bar is where a second path or a quicker repair helps most. The figures are only as good as the failure data, so record where it is from.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Reliability</h1>
+          <p class="page-subtitle">How many hours a year each load is without power, and which equipment causes most of them.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>The hours between failures and the hours to repair of each item on the One-Line, one by one or by type. Or type a short supply here. No values are filled in for you.</dd></div>
+            <div><dt>What you get</dt><dd>How many hours a year each load is without power, and which failures cause most of them.</dd></div>
+            <div><dt>What it means</dt><dd>The longest bar is where a second path or a quicker repair helps most. The figures are only as good as the failure data, so record where it is from.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>Component availability is computed from Mean Time Between Failures (MTBF) and
+          Mean Time To Repair (MTTR) values per IEEE Std 493 (Gold Book) and IEEE Std 1366:</p>
+          <pre>A = MTBF / (MTBF + MTTR)</pre>
+          <p>Expected outage hours per year per component:</p>
+          <pre>downtime = (8760 / MTBF) × MTTR</pre>
+          <p>System unavailability is computed using minimal cut sets up to N-2 failure
+          combinations. Load List records are matched to One-Line service points to calculate
+          expected energy not served (EENS), load-weighted service interruption hours, and
+          interruption frequency. Components are loaded from the active One-Line.</p>
+          <p>Outages of the utility and any generator drawn on the One-Line are counted with the in-plant
+          equipment, including the bus or panel that serves each load. The result also shows the outage from
+          in-plant equipment alone. If no utility or generator is drawn, the result says that utility outages are left out.</p>
+          <p>Connector elements (cables, feeders, links) define topology but are excluded from
+          the reliability component count and are not assigned standalone failure probabilities. A load at the
+          end of a line needs no failure data, because its own breakdown is not an interruption of its supply.</p>
+          <p>References: IEEE Std 493-2007, IEEE Std 1366-2012, IEC 60300-3-2.</p>
+        </details>
+      </div>
 
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>Component availability is computed from Mean Time Between Failures (MTBF) and
-        Mean Time To Repair (MTTR) values per IEEE Std 493 (Gold Book) and IEEE Std 1366:</p>
-        <pre>A = MTBF / (MTBF + MTTR)</pre>
-        <p>Expected outage hours per year per component:</p>
-        <pre>downtime = (8760 / MTBF) × MTTR</pre>
-        <p>System unavailability is computed using minimal cut sets up to N-2 failure
-        combinations. Load List records are matched to One-Line service points to calculate
-        expected energy not served (EENS), load-weighted service interruption hours, and
-        interruption frequency. Components are loaded from the active One-Line.</p>
-        <p>Outages of the utility and any generator drawn on the One-Line are counted with the in-plant
-        equipment, including the bus or panel that serves each load. The result also shows the outage from
-        in-plant equipment alone. If no utility or generator is drawn, the result says that utility outages are left out.</p>
-        <p>Connector elements (cables, feeders, links) define topology but are excluded from
-        the reliability component count and are not assigned standalone failure probabilities. A load at the
-        end of a line needs no failure data, because its own breakdown is not an interruption of its supply.</p>
-        <p>References: IEEE Std 493-2007, IEEE Std 1366-2012, IEC 60300-3-2.</p>
-      </details>
-
-      <form id="reliability-form" novalidate>
+      <div class="tool-columns tool-columns--table">
+      <form id="reliability-form" novalidate class="tool-columns__inputs">
         <fieldset>
           <legend>Equipment</legend>
           <div class="network-source__choice" data-study-lifecycle-ignore role="radiogroup" aria-label="Where the equipment comes from">
@@ -174,10 +176,12 @@
           <button id="reliability-export-btn" type="button" class="btn" disabled>Export Valid Result</button>
         </div>
       </form>
-
+      <div class="tool-columns__answer">
       <div id="reliability-readiness" class="study-readiness" aria-live="polite"></div>
 
       <div id="results" role="region" data-study-result data-say-result aria-label="Reliability analysis results"></div>
+      </div>
+      </div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="oneline.html" class="step-nav-prev">&#8592; One-Line</a>

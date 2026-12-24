@@ -22,7 +22,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/designrulechecker.js" defer></script>
 </head>
-<body class="drc-page" data-report-title="Design Rule Checker">
+<body class="drc-page sleek" data-report-title="Design Rule Checker">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -91,20 +91,21 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>Design Rule Checker</h1>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Nothing new: it reads the Cable Schedule, the Raceway Schedule and the routes. Set the fill limit and the checks to skip.</dd></div>
-          <div><dt>What you get</dt><dd>A list of findings with the rule, the item and what to change.</dd></div>
-          <div><dt>What it means</dt><dd>Red must be resolved, amber needs a decision and grey was not checked because data is missing. A short list with many grey lines is not a pass.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Design Rule Checker</h1>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Nothing new: it reads the Cable Schedule, the Raceway Schedule and the routes. Set the fill limit and the checks to skip.</dd></div>
+            <div><dt>What you get</dt><dd>A list of findings with the rule, the item and what to change.</dd></div>
+            <div><dt>What it means</dt><dd>Red must be resolved, amber needs a decision and grey was not checked because data is missing. A short list with many grey lines is not a pass.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+      </div>
       <section class="drc-output card" aria-labelledby="drc-results-heading" data-say-result>
         <div class="drc-results-heading">
           <div>

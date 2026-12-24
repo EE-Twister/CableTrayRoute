@@ -38,7 +38,7 @@
     .cost-notes        { color: var(--color-muted, #666); }
   </style>
 </head>
-<body class="autosize-page" data-report-title="Auto-Size Equipment">
+<body class="autosize-page sleek" data-report-title="Auto-Size Equipment">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -100,23 +100,24 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Auto-Size Equipment</h1>
-        <p class="page-subtitle">Automatically select conductor sizes, overcurrent device ratings,
-        and transformer kVA using selected NEC 2023 rule checks. Covers feeders, branch circuits,
-        motor circuits, and transformer protection as an engineering aid.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Load current or kW, voltage, temperatures and conductors in the raceway. Or motor hp, or transformer kVA.</dd></div>
-          <div><dt>What you get</dt><dd>Conductor size, breaker or fuse rating and, for a transformer, its standard size, with the NEC rule for each.</dd></div>
-          <div><dt>What it means</dt><dd>These are the smallest sizes that meet the rules listed. Voltage drop and fault rating are not in them, so check long runs in Voltage Drop.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Auto-Size Equipment</h1>
+          <p class="page-subtitle">Automatically select conductor sizes, overcurrent device ratings,
+          and transformer kVA using selected NEC 2023 rule checks. Covers feeders, branch circuits,
+          motor circuits, and transformer protection as an engineering aid.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Load current or kW, voltage, temperatures and conductors in the raceway. Or motor hp, or transformer kVA.</dd></div>
+            <div><dt>What you get</dt><dd>Conductor size, breaker or fuse rating and, for a transformer, its standard size, with the NEC rule for each.</dd></div>
+            <div><dt>What it means</dt><dd>These are the smallest sizes that meet the rules listed. Voltage drop and fault rating are not in them, so check long runs in Voltage Drop.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+      </div>
       <div id="site-strip-place"></div>
 
       <!-- Tab navigation -->
@@ -158,7 +159,8 @@
           #12 Al = 15A, and #10 Al = 25A.</p>
         </details>
 
-        <form id="feeder-form" novalidate>
+        <div class="tool-columns">
+      <form class="tool-columns__inputs" id="feeder-form" novalidate>
           <div class="field-row" id="feeder-project" hidden>
             <label for="feeder-project-item">Fill from the project</label>
             <select id="feeder-project-item" aria-describedby="feeder-project-hint">
@@ -280,8 +282,11 @@
             <button type="submit" class="primary-btn">Size Feeder</button>
           </div>
         </form>
-        <div id="feeder-results" role="region" data-say-result aria-label="Feeder sizing results"></div>
+      <div class="tool-columns__answer">
+      <div id="feeder-results" role="region" data-say-result aria-label="Feeder sizing results"></div>
         <div id="feeder-cost-comparison" role="region" aria-label="Conductor cost comparison" hidden></div>
+      </div>
+      </div>
       </div>
 
       <!-- Panel 2: Motor Branch Circuit -->
@@ -305,7 +310,8 @@
           service factor ≥ 1.15 or temperature rise ≤ 40°C, otherwise 115% (NEC 430.32(A)(1), 430.6(A)(2)).</p>
         </details>
 
-        <form id="motor-form" novalidate>
+        <div class="tool-columns">
+      <form class="tool-columns__inputs" id="motor-form" novalidate>
           <div class="field-row" id="motor-project" hidden>
             <label for="motor-project-item">Fill from the project</label>
             <select id="motor-project-item" aria-describedby="motor-project-hint">
@@ -418,7 +424,10 @@
             <button type="submit" class="primary-btn">Size Motor Circuit</button>
           </div>
         </form>
-        <div id="motor-results" role="region" data-say-result aria-label="Motor circuit sizing results"></div>
+      <div class="tool-columns__answer">
+      <div id="motor-results" role="region" data-say-result aria-label="Motor circuit sizing results"></div>
+      </div>
+      </div>
       </div>
 
       <!-- Panel 3: Transformer -->
@@ -439,7 +448,8 @@
           <p>NEC 110.14(C) terminal-temperature limits are applied to the selected secondary conductor.</p>
         </details>
 
-        <form id="xfmr-form" novalidate>
+        <div class="tool-columns">
+      <form class="tool-columns__inputs" id="xfmr-form" novalidate>
           <fieldset>
             <legend><strong>Transformer Parameters</strong></legend>
 
@@ -488,7 +498,10 @@
             <button type="submit" class="primary-btn">Size Transformer</button>
           </div>
         </form>
-        <div id="xfmr-results" role="region" data-say-result aria-label="Transformer sizing results"></div>
+      <div class="tool-columns__answer">
+      <div id="xfmr-results" role="region" data-say-result aria-label="Transformer sizing results"></div>
+      </div>
+      </div>
       </div>
 
       <nav class="step-nav" aria-label="Workflow navigation">

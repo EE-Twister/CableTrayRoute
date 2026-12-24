@@ -263,7 +263,7 @@
     }
   </style>
 </head>
-<body class="sample-gallery-page" data-report-title="Sample Gallery">
+<body class="sample-gallery-page sleek" data-report-title="Sample Gallery">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -332,30 +332,31 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>Sample Gallery</h1>
-        <p class="page-subtitle">Complete sample projects to open and explore.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Nothing. Choose a sample project.</dd></div>
-          <div><dt>What you get</dt><dd>A complete project opened in the workspace, with a checklist of pages to visit.</dd></div>
-          <div><dt>What it means</dt><dd>The values show how the tools work together and are not a design to copy. Save your own project first, because the sample takes its place.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <details class="method-panel">
-        <summary>About This Gallery</summary>
-        <p>Each visual card represents a complete, ready-to-explore project. Click <strong>Open Guided Sample</strong>
-        to load it as your current project and follow the guided checklist to tour the relevant pages.
-        Use <strong>Download JSON</strong> to save a copy for offline reference.</p>
-        <p>Samples cover the most common electrical design workflows: commercial tenant power,
-        pump station MCCs, EV charging depots, cable routing, tray fill, arc flash,
-        TCC coordination, ground grid, heat trace, underground ductbank, and load flow.</p>
-      </details>
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Sample Gallery</h1>
+          <p class="page-subtitle">Complete sample projects to open and explore.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Nothing. Choose a sample project.</dd></div>
+            <div><dt>What you get</dt><dd>A complete project opened in the workspace, with a checklist of pages to visit.</dd></div>
+            <div><dt>What it means</dt><dd>The values show how the tools work together and are not a design to copy. Save your own project first, because the sample takes its place.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>About This Gallery</summary>
+          <p>Each visual card represents a complete, ready-to-explore project. Click <strong>Open Guided Sample</strong>
+          to load it as your current project and follow the guided checklist to tour the relevant pages.
+          Use <strong>Download JSON</strong> to save a copy for offline reference.</p>
+          <p>Samples cover the most common electrical design workflows: commercial tenant power,
+          pump station MCCs, EV charging depots, cable routing, tray fill, arc flash,
+          TCC coordination, ground grid, heat trace, underground ductbank, and load flow.</p>
+        </details>
+      </div>
 
       <!-- Guided checklist panel (populated by JS) -->
       <section id="checklist-panel" class="checklist-panel card" aria-label="Guided checklist" hidden>

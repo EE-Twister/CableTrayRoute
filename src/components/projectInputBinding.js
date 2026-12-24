@@ -50,6 +50,7 @@ function ensureStyles() {
   const style = document.createElement('style');
   style.id = STYLE_ID;
   style.textContent = `
+    body.sleek .project-input-panel:not(.project-input-panel--missing){border:0;border-bottom:1px solid var(--row-divider-color);border-radius:0;padding:0 0 1rem;background:none}
     .project-input-panel{border:1px solid color-mix(in srgb,var(--primary-color,#2563eb) 38%,var(--border-color,#d1d5db));border-left:4px solid var(--primary-color,#2563eb);border-radius:8px;padding:.8rem 1rem;margin:0 0 1rem;background:color-mix(in srgb,var(--primary-color,#2563eb) 6%,var(--surface-color,#fff))}
     .project-input-panel__header{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
     .project-input-panel__title{font-weight:700;margin:0}.project-input-panel__summary{margin:.2rem 0 0;font-size:.875rem;color:var(--muted-text,#596579)}

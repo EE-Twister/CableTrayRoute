@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/demandschedule.js" defer></script>
 </head>
-<body class="demandschedule-page" data-report-title="Demand Schedule">
+<body class="demandschedule-page sleek" data-report-title="Demand Schedule">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -89,58 +89,61 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>Demand Schedule</h1>
-        <p>Apply NEC 220 demand factors or a diversity factor by number of loads to produce a coincident demand schedule for service-entrance sizing.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The loads come from the Load List, or type a few here. Choose NEC 220 or IEC diversity, the occupancy for lighting and the service voltage.</dd></div>
-          <div><dt>What you get</dt><dd>The demand in kVA and amps, the next standard main, and what each kind of load adds.</dd></div>
-          <div><dt>What it means</dt><dd>The demand is what the service has to carry. A load whose type is not recognized is taken at 100 percent, so check its category if the total looks high.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Demand Schedule</h1>
+          <p>Apply NEC 220 demand factors or a diversity factor by number of loads to produce a coincident demand schedule for service-entrance sizing.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>The loads come from the Load List, or type a few here. Choose NEC 220 or IEC diversity, the occupancy for lighting and the service voltage.</dd></div>
+            <div><dt>What you get</dt><dd>The demand in kVA and amps, the next standard main, and what each kind of load adds.</dd></div>
+            <div><dt>What it means</dt><dd>The demand is what the service has to carry. A load whose type is not recognized is taken at 100 percent, so check its category if the total looks high.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Standards</summary>
+          <p>This study reads loads from the <a href="loadlist.html">Load List</a>, automatically categorises each load
+          by its <em>Load Type</em> field, then applies the appropriate code demand factor:</p>
+          <table class="results-table" aria-label="Demand factor categories">
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>Detection keywords</th>
+                <th>NEC Reference</th>
+                <th>Factor applied</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Lighting</td><td>light, luminaire, lamp, illum</td><td>NEC Table 220.45 (220.42 before 2023)</td><td>100%; warehouse and hotel tiers selectable</td></tr>
+              <tr><td>Receptacles</td><td>recept, outlet, plug, power strip</td><td>NEC 220.44</td><td>100% first 10 kVA; 50% remainder</td></tr>
+              <tr><td>Motors</td><td>motor, pump, fan, compressor, drive, VFD, elevator, escalator, lift, conveyor, hoist, crane</td><td>NEC 430.24</td><td>100% all motors + 25% largest</td></tr>
+              <tr><td>Kitchen / Cooking</td><td>kitchen, cook, oven, range, fryer</td><td>NEC Table 220.56</td><td>65%–100% by unit count</td></tr>
+              <tr><td>HVAC / Heating</td><td>hvac, heat, heater, heating, cool, AC, chiller, furnace</td><td>NEC 220.60</td><td>100% (non-coincident selection required)</td></tr>
+              <tr><td>EV Charging</td><td>EV as its own word, electric vehicle, charger, EVSE</td><td>NEC 625.42</td><td>100% (continuous load)</td></tr>
+              <tr><td>Fixed Appliances</td><td>appliance, washer, dryer</td><td>NEC 220.53</td><td>100% (the 75% factor is for dwelling units only)</td></tr>
+              <tr><td>Critical / UPS</td><td>ups, critical, server, datacen</td><td>NEC 220</td><td>100%</td></tr>
+              <tr><td>General / Other</td><td>(all others)</td><td>NEC 220</td><td>100%</td></tr>
+            </tbody>
+          </table>
+          <p><strong>IEC mode</strong> applies one diversity factor to all loads, by how many there are:
+          1.0 (≤ 2), 0.9 (3–5), 0.8 (6–10), 0.7 (11–40), 0.6 (> 40). These are screening factors of this page, not the table of a standard.
+          IEC 61439-2, Table 101, gives 0.9 for 2 and 3 circuits, 0.8 for 4 and 5, 0.7 for 6 to 9 and 0.6 for 10 or more. That table is for the circuits
+          of one board whose loads are not known, and counts from the ratings of their breakers. The factors here are never below it. Lighting, and motors that run
+          all the time, need a factor close to 1, so check those yourself. Source:
+          <a href="https://www.beama.org.uk/static/96dda8d4-b006-4878-95a3e1712c8824d9/BEAMA-Guide-Coordination-between-Installation-Design-Current-and-Assembly-Rated-Currents-BS-EN-IEC-61439-2.pdf" rel="noopener">BEAMA guide, section 4.7</a>.</p>
+          <p><strong>Demand Profile:</strong> Select the project type before running NEC mode. Profiles that need a dedicated
+          Article 220 calculation keep unsupported categories at 100% demand and show review notes instead of silently applying
+          commercial/non-dwelling reductions.</p>
+          <p><strong>Wrong category?</strong> Pick another one beside the load in the result table.</p>
+        </details>
+      </div>
 
-      <details class="method-panel">
-        <summary>Method &amp; Standards</summary>
-        <p>This study reads loads from the <a href="loadlist.html">Load List</a>, automatically categorises each load
-        by its <em>Load Type</em> field, then applies the appropriate code demand factor:</p>
-        <table class="results-table" aria-label="Demand factor categories">
-          <thead>
-            <tr>
-              <th>Category</th>
-              <th>Detection keywords</th>
-              <th>NEC Reference</th>
-              <th>Factor applied</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td>Lighting</td><td>light, luminaire, lamp, illum</td><td>NEC Table 220.45 (220.42 before 2023)</td><td>100%; warehouse and hotel tiers selectable</td></tr>
-            <tr><td>Receptacles</td><td>recept, outlet, plug, power strip</td><td>NEC 220.44</td><td>100% first 10 kVA; 50% remainder</td></tr>
-            <tr><td>Motors</td><td>motor, pump, fan, compressor, drive, VFD, elevator, escalator, lift, conveyor, hoist, crane</td><td>NEC 430.24</td><td>100% all motors + 25% largest</td></tr>
-            <tr><td>Kitchen / Cooking</td><td>kitchen, cook, oven, range, fryer</td><td>NEC Table 220.56</td><td>65%–100% by unit count</td></tr>
-            <tr><td>HVAC / Heating</td><td>hvac, heat, heater, heating, cool, AC, chiller, furnace</td><td>NEC 220.60</td><td>100% (non-coincident selection required)</td></tr>
-            <tr><td>EV Charging</td><td>EV as its own word, electric vehicle, charger, EVSE</td><td>NEC 625.42</td><td>100% (continuous load)</td></tr>
-            <tr><td>Fixed Appliances</td><td>appliance, washer, dryer</td><td>NEC 220.53</td><td>100% (the 75% factor is for dwelling units only)</td></tr>
-            <tr><td>Critical / UPS</td><td>ups, critical, server, datacen</td><td>NEC 220</td><td>100%</td></tr>
-            <tr><td>General / Other</td><td>(all others)</td><td>NEC 220</td><td>100%</td></tr>
-          </tbody>
-        </table>
-        <p><strong>IEC mode</strong> applies one diversity factor to all loads, by how many there are:
-        1.0 (≤ 2), 0.9 (3–5), 0.8 (6–10), 0.7 (11–40), 0.6 (> 40). These are screening factors of this page, not the table of a standard.
-        IEC 61439-2, Table 101, gives 0.9 for 2 and 3 circuits, 0.8 for 4 and 5, 0.7 for 6 to 9 and 0.6 for 10 or more. That table is for the circuits
-        of one board whose loads are not known, and counts from the ratings of their breakers. The factors here are never below it. Lighting, and motors that run
-        all the time, need a factor close to 1, so check those yourself. Source:
-        <a href="https://www.beama.org.uk/static/96dda8d4-b006-4878-95a3e1712c8824d9/BEAMA-Guide-Coordination-between-Installation-Design-Current-and-Assembly-Rated-Currents-BS-EN-IEC-61439-2.pdf" rel="noopener">BEAMA guide, section 4.7</a>.</p>
-        <p><strong>Demand Profile:</strong> Select the project type before running NEC mode. Profiles that need a dedicated
-        Article 220 calculation keep unsupported categories at 100% demand and show review notes instead of silently applying
-        commercial/non-dwelling reductions.</p>
-        <p><strong>Wrong category?</strong> Pick another one beside the load in the result table.</p>
-      </details>
-
+      <div class="tool-columns tool-columns--table">
+      <div class="tool-columns__inputs">
       <section class="field-group" aria-label="Loads">
         <p id="load-source"></p>
         <label hidden><input type="checkbox" id="use-typed-loads"> Use loads typed here instead</label>
@@ -184,7 +187,8 @@
         <button class="btn primary-btn" id="run-btn" type="button">Run Demand Schedule</button>
         <button id="export-btn" type="button" disabled>Export CSV</button>
       </div>
-
+      </div>
+      <div class="tool-columns__answer">
       <div id="demand-answer" role="region" data-say-result aria-label="Demand of the service"></div>
       <p id="typed-note" class="field-hint" hidden>These loads were typed here, so the result is not saved to the project.</p>
       <div id="demand-chart"></div>
@@ -204,6 +208,8 @@
       <p class="field-hint">Is a load in the wrong category? Pick the right one here. It is saved with this result. To change it for good, correct its Load Type in the Load List.</p>
       <div id="results" class="demand-table-box" role="region" aria-label="Demand schedule detail table"></div>
       </details>
+      </div>
+      </div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="loadlist.html" class="step-nav-prev">&#8592; Load List</a>

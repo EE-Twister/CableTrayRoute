@@ -4,7 +4,9 @@
 
 `style.css` declares one canonical cascade order:
 
-`tokens -> base -> layout -> components -> pages -> utilities -> overrides`
+`tokens -> base -> layout -> components -> pages -> utilities -> look -> hidden -> overrides`
+
+`look` holds the new look of the pages with `<body class="sleek">` ([ui-look.md](ui-look.md)). `hidden` holds one rule, which keeps the `hidden` attribute working whatever a class says. `overrides` holds the print rules.
 
 Every imported file under `src/styles/` must name its layer. Shared colors, spacing, controls, panel geometry, focus treatment, and motion values belong in `src/styles/tokens.css`. Page-specific selectors remain in the `pages` layer; print rules use `overrides`.
 

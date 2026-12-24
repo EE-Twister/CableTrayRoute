@@ -1,12 +1,12 @@
 :root {
-  --color-primary: #2563eb;
-  --color-surface: #f8fafc;
+  --color-primary: #2748dd;
+  --color-surface: #f1f1ee;
   --color-surface-strong: #ffffff;
-  --color-text: #0f172a;
-  --color-border: #e2e8f0;
+  --color-text: #16181b;
+  --color-border: #e0e0db;
   --color-overlay: rgba(0, 0, 0, 0.55);
 
-  --font-family-base: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-family-base: Geist, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-family-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Code', Consolas, monospace;
   --font-mono: var(--font-family-mono);
   --font-size-xs: 0.75rem;
@@ -26,9 +26,9 @@
   --space-7: 3rem;
   --space-8: 4rem;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
+  --radius-sm: 9px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
   --radius-pill: 999px;
   --radius: var(--radius-sm);
 
@@ -40,10 +40,11 @@
   --motion-fast: 100ms;
   --motion-standard: 150ms;
 
-  --elevation-sm: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --elevation-sm: 0 1px 2px rgba(16, 18, 24, 0.05), 0 14px 30px -22px rgba(16, 18, 24, 0.28);
   --elevation-md: 0 4px 16px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
   --elevation-lg: 0 20px 40px rgba(0, 0, 0, 0.12), 0 8px 16px rgba(0, 0, 0, 0.06);
-  --elevation-nav: 0 1px 0 rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.04);
+  --elevation-nav: none; --rail-width: 232px; --card-shadow: var(--elevation-sm);
+  --color-heading-accent: #16181b;
   --shadow-sm: var(--elevation-sm);
   --shadow-lg: var(--elevation-lg);
 
@@ -60,148 +61,150 @@
   --text-color: var(--color-text);
   --spacing-base: var(--space-2);
   --button-bg: var(--primary-color);
-  --button-hover-bg: #1d4ed8;
+  --button-hover-bg: #1c37bd;
   --button-text: #fff;
   --button-padding: var(--space-2) var(--space-3);
   --button-margin: var(--space-1);
 
-  --table-row-alt-bg: #f4f6fb;
-  --success-bg: #d4edda;
-  --success-text: #155724;
-  --warning-bg: #fff3cd;
-  --warning-text: #664d03;
-  --error-bg: #f8d7da;
-  --error-text: #721c24;
-  --focus-ring-color: #0a58ca;
-  --theme-control-bg: #ffffff; --color-control-border: #76869b;
+  --table-row-alt-bg: #f8f8f6;
+  --success-bg: #dff2e8;
+  --success-text: #0f5f3e;
+  --warning-bg: #fdefda;
+  --warning-text: #7d4100;
+  --error-bg: #fbe4e6;
+  --error-text: #8f1826;
+  --focus-ring-color: #2748dd;
+  --theme-control-bg: #ffffff; --color-control-border: #7d828b;
   --theme-control-text: #111827;
   --panel-phase-a: #f25c54;
   --panel-phase-b: #3a86ff;
   --panel-phase-c: #43aa8b;
   --panel-phase-pos: #f6aa1c;
   --panel-phase-neg: #495057;
-  --row-divider-color: rgba(15, 23, 42, 0.12);
+  --row-divider-color: rgba(18, 20, 26, 0.1);
 
   --ol-font: var(--font-family-base);
   --ol-spacing: var(--spacing-base);
-  --ol-border-color: #dcdcdc;
-  --ol-shadow: var(--elevation-md);
+  --ol-shadow: var(--elevation-sm);
   --ol-radius: var(--radius-md);
   --ol-hover-bg: rgba(0, 0, 0, 0.05);
 
   /* Semantic color tokens */
-  --color-success: #146c2e;
-  --color-warning: #b45309;
-  --color-error: #c82333;
+  --color-success: #0f6b45;
+  --color-warning: #a85400;
+  --color-error: #b3202f;
   --color-tooltip-bg: #333333;
   --color-tooltip-text: #ffffff;
   --color-icon-badge-bg: #64748b;
   --color-debug-bg: #1e1e1e;
   --color-debug-text: #00ff00;
   --color-progress-track: #e9ecef;
-  --color-text-muted: #475569;
+  --color-text-muted: #565b62;
 
   /* Links and info text; the grey "not checked" state; chart series and status marks (docs/ui-look.md) */
-  --card-bg: #ffffff; --link-color: #1d4ed8;
-  --status-na-bg: #e8edf3; --status-na-text: #46556a;
-  --chart-1: #257de0; --chart-2: #d9591a; --chart-3: #00957a; --chart-4: #a87400; --chart-5: #d6498a; --chart-6: #008a17;
-  --chart-pass: #15803d; --chart-warn: #c2690a; --chart-fail: #dc2626; --chart-na: #7b8aa0;
+  --card-bg: #ffffff; --link-color: #2748dd;
+  --status-na-bg: #ececea; --status-na-text: #4a4f57;
+  --chart-1: #3d62ea; --chart-2: #d9591a; --chart-3: #00957a; --chart-4: #a87400; --chart-5: #d6498a; --chart-6: #008a17;
+  --scale-1: #b7c5fb; --scale-2: #839af4; --scale-3: #4a69e8; --scale-4: #1c37bd;
+  --chart-pass: #15803d; --chart-warn: #c26a05; --chart-fail: #dc2626; --chart-na: #858a93;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     /* Semantic tokens */
-    --color-primary: #60a5fa;
-    --color-surface: #0f172a;
-    --color-surface-strong: #1e293b;
-    --color-text: #f1f5f9;
-    --color-border: #334155;
-    --color-text-muted: #aab7c9;
-    --color-success: #4ade80;
-    --color-warning: #fbbf24;
-    --color-error: #fb8b8b;
-    --color-tooltip-bg: #475569;
+    --color-primary: #8ba3ff;
+    --color-surface: #0e0f12;
+    --color-surface-strong: #17191d;
+    --color-text: #f2f3f5;
+    --color-border: #2c2f36;
+    --color-text-muted: #a8adb6;
+    --color-success: #6fdba6;
+    --color-warning: #f0a03c;
+    --color-error: #ff8b95;
+    --color-tooltip-bg: #3a3e46;
     --color-tooltip-text: #f8fafc;
-    --color-progress-track: #334155;
+    --color-progress-track: #2c2f36;
     --color-debug-bg: #000000;
     --color-debug-text: #4ade80;
     /* Backward-compatible aliases */
-    --primary-color: #17a2b8; --color-heading-accent: #3dd5e8;
+    --primary-color: #8ba3ff; --color-heading-accent: #f2f3f5;
     --secondary-color: var(--color-surface);
-    --border-color: #495057;
-    --text-color: #f8f9fa;
-    --table-row-alt-bg: #27344a;
-    --success-bg: #1a3a2a;
-    --success-text: #4ade80;
-    --warning-bg: #3a2e00;
-    --warning-text: #ffc107;
-    --error-bg: #3a1a1a;
-    --error-text: #fb8b8b;
-    --focus-ring-color: #93c5fd;
-    --button-bg: #2563eb;
-    --button-hover-bg: #1558b0;
-    --card-bg: #1e293b;
-    --theme-control-bg: #0f172a; --color-control-border: #8492a6;
-    --theme-control-text: #f1f5f9;
+    --border-color: #33363e;
+    --text-color: #f2f3f5;
+    --table-row-alt-bg: #1c1e23;
+    --success-bg: #11301f;
+    --success-text: #6fdba6;
+    --warning-bg: #35260f;
+    --warning-text: #ffbe6b;
+    --error-bg: #3b1519;
+    --error-text: #ff9aa3;
+    --focus-ring-color: #a3b6ff;
+    --button-bg: #4a63e6;
+    --button-hover-bg: #3a50c8;
+    --card-bg: #17191d;
+    --theme-control-bg: #111317; --color-control-border: #7f858f;
+    --theme-control-text: #f2f3f5;
     --panel-phase-a: #ff8a80;
     --panel-phase-b: #74c0fc;
     --panel-phase-c: #8ce99a;
     --panel-phase-pos: #ffd43b;
     --panel-phase-neg: #ced4da;
-    --row-divider-color: rgba(255, 255, 255, 0.18);
-    --link-color: #93c5fd;
-    --status-na-bg: #334155; --status-na-text: #d3dce8;
-    --chart-1: #4a9bf0; --chart-2: #e76624; --chart-3: #00a888; --chart-4: #d28e05; --chart-5: #e2659a; --chart-6: #0aac23;
-    --chart-pass: #22c55e; --chart-warn: #fbbf24; --chart-fail: #f87171; --chart-na: #94a3b8;
+    --row-divider-color: rgba(255, 255, 255, 0.1);
+    --link-color: #9fb3ff;
+    --status-na-bg: #2a2d33; --status-na-text: #cdd1d8;
+    --chart-1: #7b96ff; --chart-2: #e76624; --chart-3: #00a888; --chart-4: #d28e05; --chart-5: #e2659a; --chart-6: #0aac23;
+    --scale-1: #3f4f92; --scale-2: #5a74d2; --scale-3: #8ba3ff; --scale-4: #d0daff;
+  --chart-pass: #22c55e; --chart-warn: #f0a03c; --chart-fail: #f87171; --chart-na: #8d939d;
     color-scheme: dark;
   }
 }
 
 body.dark-mode {
   /* Semantic tokens */
-  --color-primary: #60a5fa;
-  --color-surface: #0f172a;
-  --color-surface-strong: #1e293b;
-  --color-text: #f1f5f9;
-  --color-border: #334155;
-  --color-text-muted: #aab7c9;
-  --color-success: #4ade80;
-  --color-warning: #fbbf24;
-  --color-error: #fb8b8b;
-  --color-tooltip-bg: #475569;
+  --color-primary: #8ba3ff;
+  --color-surface: #0e0f12;
+  --color-surface-strong: #17191d;
+  --color-text: #f2f3f5;
+  --color-border: #2c2f36;
+  --color-text-muted: #a8adb6;
+  --color-success: #6fdba6;
+  --color-warning: #f0a03c;
+  --color-error: #ff8b95;
+  --color-tooltip-bg: #3a3e46;
   --color-tooltip-text: #f8fafc;
-  --color-progress-track: #334155;
+  --color-progress-track: #2c2f36;
   --color-debug-bg: #000000;
   --color-debug-text: #4ade80;
-  --color-accent-strong: #9bc6fb; --color-info-dark: #9bc6fb; --page-header-glow: 12%;
+  --color-accent-strong: #b3c2ff; --color-info-dark: #b3c2ff; --page-header-glow: 12%;
   /* Backward-compatible aliases */
-  --primary-color: #17a2b8; --color-heading-accent: #3dd5e8;
+  --primary-color: #8ba3ff; --color-heading-accent: #f2f3f5;
   --secondary-color: var(--color-surface);
-  --border-color: #495057;
-  --text-color: #f8f9fa;
-  --table-row-alt-bg: #27344a;
-  --success-bg: #1a3a2a;
-  --success-text: #4ade80;
-  --warning-bg: #3a2e00;
-  --warning-text: #ffc107;
-  --error-bg: #3a1a1a;
-  --error-text: #fb8b8b;
-  --focus-ring-color: #93c5fd;
-  --button-bg: #2563eb;
-  --button-hover-bg: #1558b0;
-  --card-bg: #1e293b;
-  --theme-control-bg: #0f172a; --color-control-border: #8492a6;
-  --theme-control-text: #f1f5f9;
+  --border-color: #33363e;
+  --text-color: #f2f3f5;
+  --table-row-alt-bg: #1c1e23;
+  --success-bg: #11301f;
+  --success-text: #6fdba6;
+  --warning-bg: #35260f;
+  --warning-text: #ffbe6b;
+  --error-bg: #3b1519;
+  --error-text: #ff9aa3;
+  --focus-ring-color: #a3b6ff;
+  --button-bg: #4a63e6;
+  --button-hover-bg: #3a50c8;
+  --card-bg: #17191d;
+  --theme-control-bg: #111317; --color-control-border: #7f858f;
+  --theme-control-text: #f2f3f5;
   --panel-phase-a: #ff8a80;
   --panel-phase-b: #74c0fc;
   --panel-phase-c: #8ce99a;
   --panel-phase-pos: #ffd43b;
   --panel-phase-neg: #ced4da;
-  --row-divider-color: rgba(255, 255, 255, 0.18);
-  --link-color: #93c5fd;
-  --status-na-bg: #334155; --status-na-text: #d3dce8;
-  --chart-1: #4a9bf0; --chart-2: #e76624; --chart-3: #00a888; --chart-4: #d28e05; --chart-5: #e2659a; --chart-6: #0aac23;
-  --chart-pass: #22c55e; --chart-warn: #fbbf24; --chart-fail: #f87171; --chart-na: #94a3b8;
+  --row-divider-color: rgba(255, 255, 255, 0.1);
+  --link-color: #9fb3ff;
+  --status-na-bg: #2a2d33; --status-na-text: #cdd1d8;
+  --chart-1: #7b96ff; --chart-2: #e76624; --chart-3: #00a888; --chart-4: #d28e05; --chart-5: #e2659a; --chart-6: #0aac23;
+  --scale-1: #3f4f92; --scale-2: #5a74d2; --scale-3: #8ba3ff; --scale-4: #d0daff;
+  --chart-pass: #22c55e; --chart-warn: #f0a03c; --chart-fail: #f87171; --chart-na: #8d939d;
 }
 
 /* .paper-sheet: a drawing or report that shows what prints. It keeps the light palette in every theme.
@@ -210,47 +213,48 @@ body.dark-mode {
 body.theme-light,
 body.theme-high-contrast,
 .paper-sheet {
-  --color-primary: #2563eb;
-  --color-surface: #f8fafc;
+  --color-primary: #2748dd;
+  --color-surface: #f1f1ee;
   --color-surface-strong: #ffffff;
-  --color-text: #0f172a;
-  --color-border: #e2e8f0;
-  --color-text-muted: #475569;
-  --color-success: #146c2e;
-  --color-warning: #b45309;
-  --color-error: #c82333;
-  --primary-color: #0b5ed7;
-  --secondary-color: #f8f9fa;
-  --border-color: #dee2e6;
-  --text-color: #212529;
-  --color-control-border: #76869b;
-  --button-bg: #0b5ed7;
-  --button-hover-bg: #0b5ed7;
-  --focus-ring-color: #0a58ca;
-  --table-row-alt-bg: #f4f6fb;
-  --success-bg: #d4edda;
-  --success-text: #155724;
-  --warning-bg: #fff3cd;
-  --warning-text: #664d03;
-  --error-bg: #f8d7da;
-  --error-text: #721c24;
-  --row-divider-color: rgba(15, 23, 42, 0.12);
+  --color-text: #16181b;
+  --color-border: #e0e0db;
+  --color-text-muted: #565b62;
+  --color-success: #0f6b45;
+  --color-warning: #a85400;
+  --color-error: #b3202f;
+  --primary-color: #2748dd;
+  --secondary-color: #f1f1ee;
+  --border-color: #dcdcd6;
+  --text-color: #16181b;
+  --color-control-border: #7d828b;
+  --button-bg: #2748dd;
+  --button-hover-bg: #1c37bd; --color-heading-accent: #16181b;
+  --focus-ring-color: #2748dd;
+  --table-row-alt-bg: #f8f8f6;
+  --success-bg: #dff2e8;
+  --success-text: #0f5f3e;
+  --warning-bg: #fdefda;
+  --warning-text: #7d4100;
+  --error-bg: #fbe4e6;
+  --error-text: #8f1826;
+  --row-divider-color: rgba(18, 20, 26, 0.1);
   color-scheme: light;
-  --card-bg: #ffffff; --link-color: #1d4ed8;
-  --status-na-bg: #e8edf3; --status-na-text: #46556a;
-  --chart-1: #257de0; --chart-2: #d9591a; --chart-3: #00957a; --chart-4: #a87400; --chart-5: #d6498a; --chart-6: #008a17;
-  --chart-pass: #15803d; --chart-warn: #c2690a; --chart-fail: #dc2626; --chart-na: #7b8aa0;
+  --card-bg: #ffffff; --link-color: #2748dd;
+  --status-na-bg: #ececea; --status-na-text: #4a4f57;
+  --chart-1: #3d62ea; --chart-2: #d9591a; --chart-3: #00957a; --chart-4: #a87400; --chart-5: #d6498a; --chart-6: #008a17;
+  --scale-1: #b7c5fb; --scale-2: #839af4; --scale-3: #4a69e8; --scale-4: #1c37bd;
+  --chart-pass: #15803d; --chart-warn: #c26a05; --chart-fail: #dc2626; --chart-na: #858a93;
 }
 
 .paper-sheet {
-  --color-heading-accent: #0e7490;
+  --color-heading-accent: #16181b;
   background: var(--paper-bg);
   color: var(--paper-text);
 }
 
 body.theme-high-contrast {
   --color-surface: #ffffff;
-  --color-text: #000000;
+  --color-text: #000000; --color-heading-accent: #000000;
   --color-text-muted: #1f1f1f;
   --color-border: #000000; --color-control-border: #000000;
   --primary-color: #000000;
@@ -307,7 +311,8 @@ body,
   /* Page background */
   --background: var(--secondary-color);
   --bg-color: var(--secondary-color);
-  --ol-card-bg: var(--secondary-color);
+  --ol-card-bg: var(--color-surface-strong);
+  --ol-border-color: var(--color-border);
   /* Primary-tinted surfaces */
   --color-info-bg: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface-strong));
   --info-bg: var(--color-info-bg); --info-text: var(--color-info-dark);
@@ -353,7 +358,7 @@ body,
   /* Quiet buttons: every button that is not the page's main one */
   --button-quiet-bg: var(--color-surface-strong);
   --button-quiet-text: var(--color-text);
-  --button-quiet-border: var(--color-control-border);
+  --button-quiet-border: var(--color-border);
   /* Charts and drawings: text, lines and the sheet they lie on */
   --chart-text: var(--color-text);
   --chart-text-muted: var(--color-text-muted);
@@ -372,4 +377,4 @@ body,
 :root { --sketch-copper: #c77b30; --sketch-earth: #2f9e44; --sketch-soil: #8d6e4a; }
 
 /* Paper is light, also when the screen is dark. */
-@media print { :root, body, body.dark-mode { --chart-1: #257de0; --chart-2: #d9591a; --chart-3: #00957a; --chart-4: #a87400; } }
+@media print { :root, body, body.dark-mode { --chart-1: #3d62ea; --chart-2: #d9591a; --chart-3: #00957a; --chart-4: #a87400; } }

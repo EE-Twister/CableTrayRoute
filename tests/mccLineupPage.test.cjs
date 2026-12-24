@@ -95,7 +95,7 @@ describe('MCC lineup page', () => {
   });
 
   it('keeps the MCC page aligned with shared header conventions', () => {
-    assert.ok(html.includes('class="mcc-lineup-page"'), 'mcclineup.html missing page body class');
+    assert.ok(/<body class="mcc-lineup-page[ "]/.test(html), 'mcclineup.html missing page body class');
     assert.ok(html.includes('data-page-visual="diagram"'), 'mcclineup.html missing visual identity');
     assert.ok(html.includes('data-report-title="MCC Lineups"'), 'mcclineup.html missing print/report title');
     assert.ok(html.includes('"@type": "BreadcrumbList"'), 'mcclineup.html missing breadcrumb metadata');

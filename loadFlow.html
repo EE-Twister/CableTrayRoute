@@ -32,7 +32,7 @@
   </script>
   <script type="module" src="dist/loadFlow.js" defer></script>
 </head>
-<body data-report-title="Load Flow">
+<body class="sleek" data-report-title="Load Flow">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -93,22 +93,24 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Load Flow</h1>
-        <p>Works out the voltage at every bus and the current in every cable and transformer. It uses the network on your One-Line, or a small one you type here.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The network from the One-Line, or a small one typed here. The base MVA and the kind of system have starting values.</dd></div>
-          <div><dt>What you get</dt><dd>Voltage at each bus, and power, current and voltage drop in each branch, worst first, with a picture of the network.</dd></div>
-          <div><dt>What it means</dt><dd>Look for buses below 0.95 or above 1.05 per unit and for branches above their rating. A bus shown as de-energized has no closed path to a source.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-      <section class="card">
-        <form id="loadflow-form" novalidate>
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Load Flow</h1>
+          <p>Works out the voltage at every bus and the current in every cable and transformer. It uses the network on your One-Line, or a small one you type here.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>The network from the One-Line, or a small one typed here. The base MVA and the kind of system have starting values.</dd></div>
+            <div><dt>What you get</dt><dd>Voltage at each bus, and power, current and voltage drop in each branch, worst first, with a picture of the network.</dd></div>
+            <div><dt>What it means</dt><dd>Look for buses below 0.95 or above 1.05 per unit and for branches above their rating. A bus shown as de-energized has no closed path to a source.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+      </div>
+      <div class="tool-columns tool-columns--table">
+        <form class="tool-columns__inputs" id="loadflow-form" novalidate>
           <div id="network-source"></div>
           <div class="controls-row">
             <label for="baseMVA">Base MVA <input type="number" id="baseMVA" name="baseMVA" value="100" min="0.1" step="any" aria-describedby="basemva-hint"></label>
@@ -116,12 +118,16 @@
           </div>
           <p id="basemva-hint" class="field-hint">Base MVA is only the base of the calculation. It doesn’t change the answer, so 100 fits most networks.</p>
           <p id="balanced-hint" class="field-hint">Clear this for a study of phases A, B and C. Loads with no phase are divided evenly. Set Phase Assignment in One-Line Properties for single-phase and two-phase loads. The phases are solved one by one, so the lowest one can read about 4% high on a badly unbalanced feeder.</p>
-          <button class="btn primary-btn" id="run-loadflow-btn" type="submit">Run Study</button>
-          <button id="export-loadflow-btn" type="button" disabled>Export Valid Result</button>
+          <div class="main-actions">
+            <button class="btn primary-btn" id="run-loadflow-btn" type="submit">Run Study</button>
+            <button id="export-loadflow-btn" type="button" disabled>Export Valid Result</button>
+          </div>
         </form>
+        <div class="tool-columns__answer">
         <div id="loadflow-readiness" class="study-readiness" aria-live="polite"></div>
         <div id="loadflow-output" class="study-results" data-say-result></div>
-      </section>
+        </div>
+      </div>
       <section class="card" aria-labelledby="study-review-panel-heading">
         <div id="study-review-panel"></div>
       </section>

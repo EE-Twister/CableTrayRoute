@@ -70,6 +70,8 @@ describe('CSS architecture', () => {
       'components',
       'pages',
       'utilities',
+      'look',
+      'hidden',
       'overrides'
     ]);
     assert.equal(countCssLines('one\ntwo\n'), 2);

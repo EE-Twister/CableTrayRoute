@@ -1,0 +1,201 @@
+/* The new look, for a page with <body class="sleek"> (docs/ui-look.md). Colors, type, corners and page headings come
+   from the tokens and are the same on every page; this file holds what a page takes on with that class: the left rail,
+   the phone's bar, two-column pages with a result panel, and quieter cards, tables, notices and help. */
+
+/* ---- high contrast: what is a card or a button by its shade alone gets an edge ---- */
+body.theme-high-contrast.sleek { --card-shadow: inset 0 0 0 1px var(--color-text); }
+body.theme-high-contrast.sleek :is(main section.card, .palette, .oneline-editor, .history-sidebar, .right-rail-tabs, .right-rail-card, .history-sidebar .btn, .color-strip, .palette-filter, .schedule-overview, .view-switch) { outline: 1px solid var(--color-text); outline-offset: -1px; }
+
+/* ---- the left rail: the header stood on its side ---- */
+.rail-steps, .phone-bar { display: none; }
+.step-mark { width: 1.25rem; height: 1.25rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--color-text-muted); }
+.step-mark--done { color: var(--color-primary); }
+.step-mark--done circle { fill: color-mix(in srgb, var(--color-primary) 10%, transparent); }
+.step-mark--partly { color: var(--color-warning); }
+.step-mark--partly circle { stroke-dasharray: 3.4 3.2; fill: var(--warning-bg); }
+.step-mark--empty circle, .step-mark--unknown circle { opacity: 0.55; }
+
+body.sleek { font-size: 0.9375rem; }
+
+@media (max-width: 1099px) {
+  /* The search button comes before the menus in the page, and stands after them in the header. */
+  body.sleek .top-nav > .nav-search-btn { order: 5; }
+}
+
+@media (min-width: 1100px) {
+  body.sleek { padding-left: var(--rail-width); }
+  body.sleek .top-nav { position: fixed; inset: 0 auto 0 0; box-sizing: border-box; width: var(--rail-width); flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0.5rem; padding: 1rem 0.75rem; border: 0; background: none; box-shadow: none; }
+  body.sleek .nav-brand { margin: 0 0 0.35rem; padding: 0.25rem 0.5rem; font-size: 1rem; font-weight: 600; letter-spacing: -0.015em; }
+  body.sleek .nav-brand-name { display: inline; }
+
+  body.sleek .rail-steps { display: grid; align-content: start; gap: 1px; flex: 1 1 auto; min-height: 5rem; margin: 0; padding: 2px; list-style: none; overflow-y: auto; scrollbar-width: thin; }
+  body.sleek .top-nav .rail-step { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); align-items: center; gap: 0 0.65rem; margin: 0; padding: 0.4rem 0.55rem; border-radius: 12px; line-height: 1.2; }
+  body.sleek .rail-step .step-mark { grid-row: 1 / span 2; }
+  body.sleek .rail-step__name { font-size: 0.9375rem; font-weight: 550; }
+  body.sleek .rail-step__count { grid-column: 2; color: var(--color-text-muted); font-size: 0.8125rem; font-weight: 400; }
+  body.sleek .rail-step__count:empty { display: none; }
+  body.sleek .rail-step:has(> .rail-step__count:empty) .step-mark { grid-row: 1; }
+  body.sleek .top-nav .rail-step:hover { background: color-mix(in srgb, var(--color-surface-strong) 65%, transparent); }
+  body.sleek .top-nav .rail-step[aria-current] { color: var(--color-text); font-weight: inherit; background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+
+  body.sleek .top-nav .nav-search-btn { flex: none; width: 100%; min-height: 2.5rem; margin: 0; padding: 0.4rem 0.75rem; justify-content: flex-start; border: 0; border-radius: 12px; background: var(--color-surface-strong); box-shadow: var(--card-shadow); font-size: 0.9rem; }
+  body.sleek .nav-search-btn :is(span:nth-child(2), kbd) { display: inline; }
+  body.sleek .nav-search-btn kbd { margin-left: auto; border: 0; font-family: inherit; font-size: 0.8rem; }
+
+  body.sleek .top-nav .nav-links { display: grid; grid-template-columns: 1fr 1fr; flex: none; gap: 0; }
+  body.sleek .nav-links > a { display: none; }
+  body.sleek .nav-dropdown { display: block; position: static; }
+  body.sleek .top-nav .nav-dropdown-trigger { width: 100%; min-height: 2.1rem; margin: 0; padding: 0.3rem 0.55rem; border: 0; font-size: 0.875rem; }
+  body.sleek .top-nav .nav-dropdown-trigger::after { content: '\203A'; margin-left: auto; font-size: 1rem; }
+  body.sleek .nav-dropdown.open .nav-dropdown-trigger::after { transform: none; }
+  body.sleek .nav-dropdown .nav-dropdown-menu { position: fixed; top: auto; right: auto; bottom: 0.75rem; left: calc(var(--rail-width) + 0.25rem); max-height: calc(100dvh - 1.5rem); box-sizing: border-box; border: 0; border-radius: var(--radius-md); box-shadow: var(--elevation-lg), 0 0 0 1px var(--color-border); }
+  body.sleek .nav-dropdown--wide .nav-dropdown-menu { right: 0.75rem; }
+
+  body.sleek .top-nav .nav-actions { display: flex; flex-wrap: wrap; flex: none; gap: 0.35rem; margin: 0; padding-top: 0.5rem; border-top: 1px solid var(--row-divider-color); }
+  body.sleek .project-actions-control { flex: 1 0 100%; }
+  body.sleek .project-actions-trigger { width: 100%; max-width: none; min-height: 2.4rem; margin: 0; padding: 0.25rem 0.55rem; border: 0; border-radius: 12px; background: none; justify-content: flex-start; }
+  body.sleek .project-actions-trigger:hover { background: color-mix(in srgb, var(--color-surface-strong) 65%, transparent); box-shadow: none; }
+  body.sleek .project-actions-trigger::after { display: none; }
+  body.sleek .project-actions-icon { display: block; }
+  body.sleek .project-display-chip { flex: 1 1 auto; text-align: left; font-size: 0.875rem; font-weight: 550; }
+  body.sleek .project-sync-status { font-weight: 600; font-size: 0.72rem; }
+  body.sleek .project-actions-panel { top: auto; right: auto; bottom: calc(100% + 0.35rem); left: 0; }
+  body.sleek .auth-profile-panel { top: auto; right: auto; bottom: 0; left: calc(100% + 0.75rem); }
+  body.sleek .nav-actions .settings-btn { margin: 0; }
+  body.sleek .settings-menu { inset: auto auto 0.75rem calc(var(--rail-width) + 0.25rem); max-height: calc(100dvh - 1.5rem); }
+
+  /* The rail holds the steps. The band stays for a sample, whose guide it carries. */
+  body.sleek .workflow-step-nav:not(:has(> .sample-workflow-guide)) { display: none; }
+}
+
+@media (min-width: 1100px) and (max-height: 800px) {
+  body.sleek .top-nav { gap: 0.3rem; padding-block: 0.6rem; }
+  body.sleek .rail-step__count { grid-column: 3; grid-row: 1; font-size: 0.78rem; }
+  body.sleek .top-nav .rail-step { grid-template-columns: 1.25rem auto minmax(0, 1fr); padding-block: 0.3rem; }
+  body.sleek .rail-step .step-mark { grid-row: 1; }
+  body.sleek .rail-step__count { text-align: right; white-space: nowrap; }
+  body.sleek .rail-step__unit { display: none; }
+}
+
+/* A page that needs its width folds the rail to its marks; Menu then opens every page. */
+@media (min-width: 1100px) {
+  body.sleek.rail-folded { --rail-width: 64px; }
+  body.sleek.rail-folded .top-nav { padding-inline: 0.5rem; align-items: center; }
+  body.sleek.rail-folded .nav-brand { padding-inline: 0; }
+  body.sleek.rail-folded :is(.nav-brand-name, .rail-step__name, .rail-step__count, .nav-links, .project-display-chip, .project-sync-status, .project-cloud-status) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  body.sleek.rail-folded .nav-links { visibility: hidden; }
+  body.sleek.rail-folded .top-nav .rail-step { display: flex; justify-content: center; width: 2.75rem; height: 2.5rem; box-sizing: border-box; padding: 0; }
+  body.sleek.rail-folded .rail-step .step-mark { width: 1.4rem; height: 1.4rem; }
+  body.sleek.rail-folded .top-nav .nav-search-btn { width: 2.75rem; padding: 0; justify-content: center; font-size: 1.2rem; }
+  body.sleek.rail-folded .nav-search-btn :is(span:nth-child(2), kbd) { display: none; }
+  body.sleek.rail-folded .top-nav .nav-actions { flex-direction: column; align-items: center; }
+  body.sleek.rail-folded .project-actions-control { flex: none; }
+  body.sleek.rail-folded .project-actions-trigger { width: 2.75rem; justify-content: center; padding: 0; }
+  body.sleek.rail-folded .project-actions-icon { margin: 0; }
+  body.sleek.rail-folded .project-actions-panel { bottom: 0; left: calc(100% + 0.6rem); width: 16rem; }
+  body.sleek.rail-folded .sidebar-toggle-btn { display: grid; justify-items: center; gap: 0; order: 0; width: 2.75rem; min-width: 0; min-height: 2.75rem; margin: 0; padding: 0; border: 0; background: none; color: var(--color-text); font-size: 0.72rem; font-weight: 550; box-shadow: none; }
+  body.sleek.rail-folded .sidebar-toggle-label { display: inline; }
+  body.sleek.rail-folded .app-sidebar-nav { display: flex; flex-direction: column; top: 0; left: var(--rail-width); box-sizing: border-box; width: 20rem; height: 100%; border: 0; background: var(--color-surface-strong); box-shadow: var(--elevation-lg); transform: translateX(-120%); visibility: hidden; z-index: 85; transition: transform 0.2s ease, visibility 0s linear 0.2s; }
+  body.sleek.rail-folded .app-sidebar-nav.sidebar-open { transform: none; visibility: visible; transition: transform 0.2s ease; }
+  body.sleek.rail-folded .sidebar-backdrop.sidebar-open { display: block; z-index: 84; background: none; }
+}
+
+/* ---- the phone's bar ---- */
+@media (max-width: 700px) {
+  body.sleek { padding-bottom: 5.5rem; }
+  body.sleek .phone-bar { position: fixed; inset: auto 0.75rem calc(0.6rem + env(safe-area-inset-bottom, 0px)); z-index: 88; display: grid; grid-template-columns: repeat(4, 1fr); padding: 0.25rem; border-radius: 20px; background: color-mix(in srgb, var(--color-surface-strong) 92%, transparent); backdrop-filter: blur(16px); box-shadow: 0 0 0 1px var(--color-border), var(--elevation-lg); }
+  body.sleek .phone-bar a { display: grid; justify-items: center; gap: 0.1rem; min-height: 3.1rem; box-sizing: border-box; padding: 0.4rem 0.1rem 0.3rem; border-radius: 16px; color: var(--color-text-muted); font-size: 0.8rem; font-weight: 550; text-decoration: none; }
+  body.sleek .phone-bar a[aria-current] { background: var(--color-info-bg); color: var(--link-color); }
+  body.sleek .phone-bar svg { width: 1.45rem; height: 1.45rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  body.sleek :is(.sidebar-toggle-btn, .sidebar-toggle-btn:hover) { min-width: 0; min-height: 44px; background: none; border: 0; box-shadow: none; color: var(--color-text); }
+  body.sleek .copilot-panel { bottom: 6rem; }
+}
+body.sleek .sidebar-toggle-btn .control-icon { filter: none; }
+body.dark-mode.sleek .sidebar-toggle-btn .control-icon { filter: invert(1); }
+
+/* ---- cards, notices, help and small marks ---- */
+body.sleek main { max-width: none; }
+body.sleek :is(main .card, .sleek-card) { border: 0; border-radius: var(--radius-lg); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+body.theme-high-contrast.sleek :is(main .card, .sleek-card, .rail-step[aria-current], .nav-search-btn, .home-headline) { box-shadow: none; outline: 1px solid var(--color-text); outline-offset: -1px; }
+body.sleek .chip { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.15rem 0.65rem; border-radius: var(--radius-pill); font-size: 0.84rem; font-weight: 550; line-height: 1.4; white-space: nowrap; background: var(--warning-bg); color: var(--warning-text); }
+body.sleek .chip--pass { background: var(--success-bg); color: var(--success-text); }
+body.sleek .chip--fail { background: var(--error-bg); color: var(--error-text); }
+/* A dashed edge always means old, not confirmed or not checked. */
+body.sleek .chip--old { background: none; outline: 1.5px dashed currentColor; outline-offset: -1.5px; }
+body.sleek .chip--na { background: none; color: var(--status-na-text); outline: 1.5px dashed currentColor; outline-offset: -1.5px; }
+body.sleek .viz-badge { border: 0; padding: 0.15rem 0.65rem 0.15rem 0.3rem; font-size: 0.84rem; font-weight: 550; }
+body.sleek .viz-badge--na { background: none; outline: 1.5px dashed currentColor; outline-offset: -1.5px; }
+body.theme-high-contrast.sleek .viz-badge { outline: 1px solid currentColor; }
+
+body.sleek .page-help { margin: 0; border: 0; border-radius: var(--radius-md); background: none; }
+body.sleek .page-help > summary { width: fit-content; padding: 0.35rem 0; color: var(--link-color); font-weight: 550; list-style: none; cursor: pointer; }
+body.sleek .page-help > summary::-webkit-details-marker { display: none; }
+body.sleek .page-help > summary:hover { text-decoration: underline; }
+body.sleek .page-help__lines { padding: 0.85rem 1rem; border-radius: var(--radius-md); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+body.sleek .page-help__lines > div { padding: 0; border: 0; }
+
+body.sleek .workflow-step-nav { min-height: 0; padding: 0.1rem 0; border: 0; background: none; }
+body.sleek .workflow-step-nav-label { color: var(--color-text-muted); font-weight: 500; }
+body.sleek .sample-workflow-guide { padding: 0; border: 0; background: none; }
+body.sleek .sample-workflow-guide__eyebrow { color: var(--color-text-muted); font-weight: 500; letter-spacing: 0; text-transform: none; font-size: 0.8125rem; }
+body.sleek .sample-workflow-guide :is(.sample-workflow-guide__link, .sample-workflow-guide__close) { min-height: 2rem; border: 0; background: none; box-shadow: none; }
+body.sleek .site-footer { padding: 1rem 1.5rem; border: 0; background: none; color: var(--color-text-muted); }
+body.sleek .site-footer :is(a, .footer-left, .footer-copyright) { color: var(--color-text-muted); font-weight: 400; }
+
+/* copilot.css also comes in by itself, outside the layers, and would win. */
+body.sleek .copilot-trigger { background: var(--color-surface-strong) !important; color: var(--color-primary) !important; box-shadow: var(--card-shadow); }
+
+/* ---- two columns: the work in the middle, the result and what to do next on the right ---- */
+.sleek-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; min-height: 2.5rem; }
+.sleek-top h1, .sleek-top h2 { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.025em; line-height: 1.15; }
+.sleek-top__space { flex: 1; }
+.sleek-panel { display: flex; flex-direction: column; gap: 1.15rem; padding: 1.25rem 1.4rem; }
+.sleek-panel > section + section, .sleek-panel > .sleek-part + .sleek-part { padding-top: 1.1rem; border-top: 1px solid var(--row-divider-color); }
+.sleek-panel h2, .sleek-panel h3 { margin: 0; font-size: 0.875rem; font-weight: 500; letter-spacing: 0; color: var(--color-text-muted); }
+.sleek-rows { margin: 0.25rem 0 0; }
+.sleek-rows > div { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.45rem 0; }
+.sleek-rows dt { color: var(--color-text-muted); }
+.sleek-rows dd { margin: 0; font-weight: 550; text-align: right; overflow-wrap: anywhere; }
+.sleek-columns { display: grid; gap: 0.875rem; align-items: start; }
+.sleek-columns__work { display: grid; gap: 0.875rem; min-width: 0; }
+@media (min-width: 1100px) {
+  .sleek-columns { grid-template-columns: minmax(0, 1fr) 21.5rem; }
+}
+@media (min-width: 1100px) and (max-width: 1399px) {
+  .sleek-columns { grid-template-columns: minmax(0, 1fr) 19.5rem; }
+}
+/* The heading, the choice of view and the lines about the project, in one row that wraps. */
+.sleek-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1rem; }
+.sleek-head > .page-header { margin: 0; padding: 0; }
+.sleek-head > * { flex: 0 1 auto; }
+.sleek-head > .page-header { order: -2; margin-right: 0.5rem; }
+.sleek-head > .view-switch { order: -1; }
+body.sleek .sleek-head > .page-help { width: auto; margin-left: auto; }
+body.sleek .sleek-head > .page-help[open] { flex: 1 0 100%; }
+
+/* A choice between a few views: one strip, the chosen one raised. */
+body.sleek .view-switch { display: flex; flex-wrap: nowrap; gap: 0; margin: 0; padding: 3px; border-radius: 12px; background: color-mix(in srgb, var(--color-text) 7%, transparent); }
+body.sleek .view-switch[hidden] { display: none; }
+body.sleek .view-switch button { min-height: 2.1rem; margin: 0; padding: 0.35rem 0.8rem; border: 0; border-radius: 9px; background: none; box-shadow: none; color: var(--color-text-muted); font-size: 0.9rem; font-weight: 550; white-space: nowrap; }
+body.sleek .view-switch button[aria-pressed="true"] { background: var(--color-surface-strong); color: var(--color-text); box-shadow: 0 1px 3px color-mix(in srgb, var(--color-text) 22%, transparent); }
+body.theme-high-contrast.sleek .view-switch button[aria-pressed="true"] { outline: 2px solid var(--color-text); text-decoration: underline; }
+body.sleek main select { border-radius: 11px; }
+body.sleek .study-cases { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+body.sleek #workspace-lines > div { margin-block: 0; }
+body.sleek #workspace-lines, body.sleek .study-cases { color: var(--color-text-muted); font-size: 0.875rem; }
+body.sleek .study-cases__title { flex: 0 1 auto; font-size: 0.875rem; font-weight: 500; }
+body.sleek :is(#workspace-lines, .study-cases) .btn { min-height: 2.1rem; margin: 0; padding: 0.3rem 0.75rem; font-size: 0.875rem; }
+
+/* The answer strip inside a panel: its words and bar, without a box of its own. */
+body.sleek .sleek-panel .study-result-summary { padding-inline: 0; border-left: 0; background: none; margin: 0; }
+body.sleek .sleek-panel .answer { margin: 0; padding: 0; border: 0; background: none; font-weight: 400; }
+body.sleek .sleek-panel .answer__headline { font-size: 1.05rem; font-weight: 550; line-height: 1.35; color: var(--color-text); }
+body.sleek .answer-bar { height: 0.5rem; border-radius: 4px; }
+body.sleek .answer-bar__fill { border-radius: 4px; }
+body.sleek .answer__fact dt { font-weight: 500; font-size: 0.875rem; }
+body.sleek .sleek-panel .study-global-freshness { margin: 0; padding: 0; border: 0; background: none; color: var(--color-text); }
+body.sleek .sleek-panel .study-global-freshness--stale .study-change-headline { color: var(--warning-text); }
+body.sleek [data-study-notice-slot]:empty { display: none; }
+body.sleek .study-change-list { padding-left: 1.1rem; color: var(--color-text-muted); }
+body.sleek .btn { font-weight: 550; letter-spacing: 0; }
+body.sleek main :is(input[type="date"], input[type="time"], textarea) { box-sizing: border-box; padding: 0.5rem 0.65rem; border: 1px solid var(--color-control-border); border-radius: var(--radius-sm); background: var(--theme-control-bg); color: var(--color-text); }

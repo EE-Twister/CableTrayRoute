@@ -10,7 +10,7 @@ import { busStatusLabel } from '../../analysis/loadFlowBusStatus.mjs';
 import { digitsApart } from '../../analysis/roundApart.mjs';
 
 /**
- * @typedef {{ key: string, label: string, color: string }} OverlayState
+ * @typedef {{ key: string, label: string, color: string, value?: string }} OverlayState `value` is the number to print beside the device
  * @typedef {OverlayState & { provenance?: StudyProvenance }} OverlayStateWithProvenance
  * @typedef {{
  *   status: string,
@@ -161,13 +161,13 @@ export function studyProvenance({ hasResult, scenario, approval, assessment }) {
  */
 export function withStudyProvenance(state, provenance) {
   if (provenance.status === 'stale') {
-    return { key: 'stale', label: `${state.label} · out of date`, color: C.stale, provenance };
+    return { ...state, key: 'stale', label: `${state.label} · out of date`, color: C.stale, provenance };
   }
   if (provenance.status === 'unknown') {
-    return { key: 'unknown', label: `${state.label} · not confirmed`, color: C.muted, provenance };
+    return { ...state, key: 'unknown', label: `${state.label} · not confirmed`, color: C.muted, provenance };
   }
   if (provenance.validity?.state !== 'evaluated') {
-    return { key: 'unknown', label: `${state.label} · result incomplete`, color: C.muted, provenance };
+    return { ...state, key: 'unknown', label: `${state.label} · result incomplete`, color: C.muted, provenance };
   }
   return { ...state, provenance };
 }
@@ -269,17 +269,18 @@ export function faultDutyState(shortCircuit, ratingKA, applyProvenance, componen
   const warnings = shortCircuit?.warnings;
   if (Array.isArray(warnings) && warnings.length) return applyProvenance({ key: 'warn', label: `${warnings.length} short-circuit warning${warnings.length === 1 ? '' : 's'}`, color: C.warn });
   const { faultKA, dutyKA } = duty;
+  const value = `${faultKA.toFixed(1)} kA`;
   // 65.003 kA against 65 kA needs a third decimal to be told apart.
   const digits = ratingKA === null ? 2 : Math.max(digitsApart(dutyKA, ratingKA, 2), digitsApart(faultKA, ratingKA, 2));
   const kind = (duty.kind === 'three-phase' ? '' : ` ${duty.kind}`) + (duty.factor > 1 && ratingKA !== null ? ` (${dutyKA.toFixed(digits)} kA at the rating's test X/R)` : '');
   if (ratingKA !== null && dutyKA > ratingKA) {
-    return applyProvenance({ key: 'fail', label: `${faultKA.toFixed(digits)} kA${kind} exceeds ${ratingKA.toFixed(digits)} kA rating`, color: C.fail });
+    return applyProvenance({ key: 'fail', value, label: `${faultKA.toFixed(digits)} kA${kind} exceeds ${ratingKA.toFixed(digits)} kA rating`, color: C.fail });
   }
   if (ratingKA === null) {
-    return applyProvenance({ key: 'warn', label: `${faultKA.toFixed(2)} kA${kind} available; equipment rating not entered`, color: C.warn });
+    return applyProvenance({ key: 'warn', value, label: `${faultKA.toFixed(2)} kA${kind} available; equipment rating not entered`, color: C.warn });
   }
-  if (duty.needsReview) return applyProvenance({ key: 'warn', label: `${faultKA.toFixed(digits)} kA${kind} is within ${ratingKA.toFixed(digits)} kA, but ${duty.note.charAt(0).toLowerCase()}${duty.note.slice(1)}`, color: C.warn });
-  return applyProvenance({ key: 'pass', label: `${faultKA.toFixed(digits)} kA${kind} within ${ratingKA.toFixed(digits)} kA rating`, color: C.pass });
+  if (duty.needsReview) return applyProvenance({ key: 'warn', value, label: `${faultKA.toFixed(digits)} kA${kind} is within ${ratingKA.toFixed(digits)} kA, but ${duty.note.charAt(0).toLowerCase()}${duty.note.slice(1)}`, color: C.warn });
+  return applyProvenance({ key: 'pass', value, label: `${faultKA.toFixed(digits)} kA${kind} within ${ratingKA.toFixed(digits)} kA rating`, color: C.pass });
 }
 
 /**
@@ -295,10 +296,11 @@ export function arcFlashState(arcFlash, applyProvenance) {
     return { key: 'none', label: 'No arc flash result', color: C.none };
   }
   const energy = `${incidentEnergy.toFixed(2)} cal/cm²`;
-  if (incidentEnergy >= 40) return applyProvenance({ key: 'very-high', label: `Very high incident energy (${energy})`, color: C.fail });
-  if (incidentEnergy >= 8) return applyProvenance({ key: 'high', label: `High incident energy (${energy})`, color: C.high });
-  if (incidentEnergy >= 1.2) return applyProvenance({ key: 'warning', label: `Arc flash warning (${energy})`, color: C.warn });
-  return applyProvenance({ key: 'low', label: `Below 1.2 cal/cm² (${energy})`, color: C.pass });
+  const value = energy;
+  if (incidentEnergy >= 40) return applyProvenance({ value, key: 'very-high', label: `Very high incident energy (${energy})`, color: C.fail });
+  if (incidentEnergy >= 8) return applyProvenance({ value, key: 'high', label: `High incident energy (${energy})`, color: C.high });
+  if (incidentEnergy >= 1.2) return applyProvenance({ value, key: 'warning', label: `Arc flash warning (${energy})`, color: C.warn });
+  return applyProvenance({ value, key: 'low', label: `Below 1.2 cal/cm² (${energy})`, color: C.pass });
 }
 
 /**

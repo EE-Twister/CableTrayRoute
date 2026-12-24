@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { contrast, parseColor, splitTop } from './cssContrast.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const LAYERS = ['tokens', 'base', 'layout', 'components', 'pages', 'utilities', 'overrides'];
+const LAYERS = ['tokens', 'base', 'layout', 'components', 'pages', 'utilities', 'look', 'hidden', 'overrides'];
 const WIDTH = 1200;
 export const THEMES = { light: 'theme-light', dark: 'dark-mode', 'high contrast': 'theme-high-contrast' };
 

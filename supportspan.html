@@ -22,7 +22,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/supportspan.js" defer></script>
 </head>
-<body class="supportspan-page" data-report-title="Support Span">
+<body class="supportspan-page sleek" data-report-title="Support Span">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -84,46 +84,47 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Support Span</h1>
-        <p class="page-subtitle">Find the longest support spacing a cable tray can take at its load.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The NEMA load class of the tray and the weight of the cables, or the list of cables.</dd></div>
-          <div><dt>What you get</dt><dd>The longest support spacing that the tray can take at this load.</dd></div>
-          <div><dt>What it means</dt><dd>The span is never more than the rated span of the class, even when the tray is lightly loaded. Snow, ice and other loads count when you enter them. Wind, a person’s weight and the tray’s own weight are not in it.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>A NEMA VE 1-2017 class is a <strong>working load on one support span</strong>: the load
-        that breaks the tray on that span, divided by 1.5. It doesn't cover a longer span, so
-        the result is never more than the rated span. A longer span needs the manufacturer's
-        own load table.</p>
-        <p>Above the rated load, the span is reduced to keep the same bending moment (wL²/8):</p>
-        <pre>max_span = L_rated × min(1, √(w_rated / w_actual))</pre>
-        <p>Variables:</p>
-        <ul>
-          <li><strong>w_actual</strong> — total cable weight per linear foot of tray (lb/ft)</li>
-          <li><strong>w_rated</strong> — NEMA load-class working load (lb/ft)</li>
-          <li><strong>L_rated</strong> — class test span identified by the numeric class prefix</li>
-        </ul>
-        <p>The rated load is cable load only, so the tray's own weight is not part of
-        w_actual. Add it when you size the supports.</p>
-        <p>Citations: <a href="docs/standards.html">NEMA VE 1-2017</a></p>
-        <p>Applicability: aluminum and steel ladder trays, solid-bottom trays, and wire-mesh
-        trays with standard NEMA load classes. Fiberglass trays (NEMA FG 1) use identical
-        load-class designations and the same formula.</p>
-        <p>See also:
-          <a href="cabletrayfill.html">Tray Fill</a>,
-          <a href="racewayschedule.html">Raceway Schedule</a>.
-        </p>
-      </details>
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Support Span</h1>
+          <p class="page-subtitle">Find the longest support spacing a cable tray can take at its load.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>The NEMA load class of the tray and the weight of the cables, or the list of cables.</dd></div>
+            <div><dt>What you get</dt><dd>The longest support spacing that the tray can take at this load.</dd></div>
+            <div><dt>What it means</dt><dd>The span is never more than the rated span of the class, even when the tray is lightly loaded. Snow, ice and other loads count when you enter them. Wind, a person’s weight and the tray’s own weight are not in it.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>A NEMA VE 1-2017 class is a <strong>working load on one support span</strong>: the load
+          that breaks the tray on that span, divided by 1.5. It doesn't cover a longer span, so
+          the result is never more than the rated span. A longer span needs the manufacturer's
+          own load table.</p>
+          <p>Above the rated load, the span is reduced to keep the same bending moment (wL²/8):</p>
+          <pre>max_span = L_rated × min(1, √(w_rated / w_actual))</pre>
+          <p>Variables:</p>
+          <ul>
+            <li><strong>w_actual</strong> — total cable weight per linear foot of tray (lb/ft)</li>
+            <li><strong>w_rated</strong> — NEMA load-class working load (lb/ft)</li>
+            <li><strong>L_rated</strong> — class test span identified by the numeric class prefix</li>
+          </ul>
+          <p>The rated load is cable load only, so the tray's own weight is not part of
+          w_actual. Add it when you size the supports.</p>
+          <p>Citations: <a href="docs/standards.html">NEMA VE 1-2017</a></p>
+          <p>Applicability: aluminum and steel ladder trays, solid-bottom trays, and wire-mesh
+          trays with standard NEMA load classes. Fiberglass trays (NEMA FG 1) use identical
+          load-class designations and the same formula.</p>
+          <p>See also:
+            <a href="cabletrayfill.html">Tray Fill</a>,
+            <a href="racewayschedule.html">Raceway Schedule</a>.
+          </p>
+        </details>
+      </div>
 
       <div id="site-strip-place"></div>
 

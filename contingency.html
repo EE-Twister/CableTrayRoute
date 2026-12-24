@@ -45,7 +45,7 @@
   </style>
   <script type="module" src="dist/contingency.js" defer></script>
 </head>
-<body data-report-title="N-1 Contingency">
+<body class="sleek" data-report-title="N-1 Contingency">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -106,37 +106,38 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>N-1 Contingency</h1>
-        <p>Automatically remove each branch in the one-line model and check for voltage violations and branch overloads.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The network from the One-Line, or a small one typed here, the voltage range you accept and the loading that counts as an overload.</dd></div>
-          <div><dt>What you get</dt><dd>One load flow for each branch taken out, as a grid of what happens to each load, worst outage first.</dd></div>
-          <div><dt>What it means</dt><dd>A cell marked as lost, low or overloaded shows what the system can’t do without. An outage that has no solution needs a closer look. It is not a pass.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>N-1 Contingency</h1>
+          <p>Automatically remove each branch in the one-line model and check for voltage violations and branch overloads.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>The network from the One-Line, or a small one typed here, the voltage range you accept and the loading that counts as an overload.</dd></div>
+            <div><dt>What you get</dt><dd>One load flow for each branch taken out, as a grid of what happens to each load, worst outage first.</dd></div>
+            <div><dt>What it means</dt><dd>A cell marked as lost, low or overloaded shows what the system can’t do without. An outage that has no solution needs a closer look. It is not a pass.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>For each branch (cable, transformer, or tie) in the one-line diagram, the branch is removed and a Newton–Raphson load flow is re-solved. The cable that ends at a single load is not removed, because that only takes the load off. Violations are flagged when:</p>
+          <ul>
+            <li>A bus with load is left with no path to a source; its load is counted as interrupted</li>
+            <li>A bus voltage is outside the limits set below</li>
+            <li>A branch loading exceeds the configurable threshold (default 100% of rating)</li>
+            <li>The modified network fails to converge (indicates severe overload)</li>
+          </ul>
+          <p>When "Check rotor angle stability" is enabled, a classical one-machine infinite-bus (OMIB) swing equation is solved for each generator-connected bus. Pre-fault and post-fault maximum power transfer are estimated from the 30° operating-angle assumption and the post-contingency voltage ratio. If the rotor angle exceeds 180° before re-synchronisation, the contingency is flagged as transient instability.</p>
+          <p>With a project open, the result is saved in it. The answer for a network typed on this page isn't saved.</p>
+          <p>Before you start: draw the network on the <a href="oneline.html">One-Line</a>, or type a small one below. The study first solves the network with nothing taken out, so no <a href="loadFlow.html">Load Flow</a> run is needed.</p>
+        </details>
+      </div>
 
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>For each branch (cable, transformer, or tie) in the one-line diagram, the branch is removed and a Newton–Raphson load flow is re-solved. The cable that ends at a single load is not removed, because that only takes the load off. Violations are flagged when:</p>
-        <ul>
-          <li>A bus with load is left with no path to a source; its load is counted as interrupted</li>
-          <li>A bus voltage is outside the limits set below</li>
-          <li>A branch loading exceeds the configurable threshold (default 100% of rating)</li>
-          <li>The modified network fails to converge (indicates severe overload)</li>
-        </ul>
-        <p>When "Check rotor angle stability" is enabled, a classical one-machine infinite-bus (OMIB) swing equation is solved for each generator-connected bus. Pre-fault and post-fault maximum power transfer are estimated from the 30° operating-angle assumption and the post-contingency voltage ratio. If the rotor angle exceeds 180° before re-synchronisation, the contingency is flagged as transient instability.</p>
-        <p>With a project open, the result is saved in it. The answer for a network typed on this page isn't saved.</p>
-        <p>Before you start: draw the network on the <a href="oneline.html">One-Line</a>, or type a small one below. The study first solves the network with nothing taken out, so no <a href="loadFlow.html">Load Flow</a> run is needed.</p>
-      </details>
-
-      <section class="card">
-        <form id="contingency-form" novalidate>
+      <div class="tool-columns tool-columns--table">
+        <form class="tool-columns__inputs" id="contingency-form" novalidate>
           <div id="network-source"></div>
           <fieldset>
             <legend>Limits</legend>
@@ -167,15 +168,16 @@
                 <p id="fct-hint" class="field-hint">0.1 s is 6 cycles at 60 Hz.</p></div>
             </div>
           </fieldset>
-          <button type="submit" class="btn primary-btn">Run N-1 Contingency</button>
-          <button id="export-contingency-btn" type="button" disabled>Export Valid Result</button>
+          <div class="main-actions">
+            <button type="submit" class="btn primary-btn">Run N-1 Contingency</button>
+            <button id="export-contingency-btn" type="button" disabled>Export Valid Result</button>
+          </div>
         </form>
-      </section>
-
-      <section class="card" id="contingency-results-section" aria-labelledby="contingency-results-heading">
-        <h2 id="contingency-results-heading">Results</h2>
+        <section class="tool-columns__answer" id="contingency-results-section" aria-labelledby="contingency-results-heading">
+        <h2 id="contingency-results-heading" class="sr-only">Results</h2>
         <div id="contingency-output" data-study-result data-say-result></div>
       </section>
+      </div>
       <section class="card" aria-labelledby="study-review-panel-heading">
         <div id="study-review-panel"></div>
       </section>

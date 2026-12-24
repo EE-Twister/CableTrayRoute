@@ -36,6 +36,10 @@
       background: var(--color-surface, #fff);
       border-bottom: 1px solid var(--color-border, #ddd);
     }
+    /* The left rail, and the bar of a narrow window, have the name and the menus. */
+    .sleek > .fv-topbar { display: contents; }
+    .sleek .fv-topbar-brand { display: none; }
+    @media (min-width: 1100px) { .sleek .top-nav > #help-btn { order: 9; align-self: flex-start; } }
     .fv-topbar-brand {
       font-size: 1rem;
       font-weight: 700;
@@ -381,12 +385,6 @@
     }
 
     @media (min-width: 900px) {
-      .fieldview-page {
-        background:
-          radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--color-primary, #1a56db) 12%, transparent), transparent 22rem),
-          linear-gradient(135deg, var(--secondary-color, #f6f8fb), var(--color-surface, #fff));
-      }
-
       .fv-shell {
         display: grid;
         grid-template-columns: minmax(18rem, 1fr) minmax(22rem, 27rem);
@@ -517,7 +515,7 @@
     }
   </style>
 </head>
-<body class="fieldview-page" data-report-title="Field View">
+<body class="fieldview-page sleek" data-report-title="Field View">
   <a href="#main-content" class="skip-link">Skip to main content</a>
 
   <!-- Minimal top bar — replaces the full desktop nav for this mobile page -->

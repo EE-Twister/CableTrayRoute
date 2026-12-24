@@ -2,7 +2,8 @@
 /**
  * What the Dashboard says about each study and its cases (src/studyCases.mjs).
  */
-import { CASE_STATES, describeCaseState, worstCaseState } from '../analysis/studyCaseView.mjs';
+import { CASE_STATES, describeCaseState } from '../analysis/studyCaseView.mjs';
+import { OTHER_STUDIES, countDashboardStudies, pageCases } from './dashboardStudyStates.mjs';
 import { getAssessedStudyCases } from './studyCaseStore.mjs';
 import { CASE_SETS } from './studyCases.mjs';
 import { answeredStudyKeys, describeStudyAnswer } from '../analysis/answers/all.mjs';
@@ -10,7 +11,8 @@ import { answerInWords, symbolsOf } from '../analysis/answeredCases.mjs';
 import { hasStudyResult } from '../analysis/studyCaseView.mjs';
 import { answerWithLoad } from '../analysis/studyCoverage.mjs';
 import { getLoads, getOneLine, getStudies, getStudyAssessments } from '../dataStore.mjs';
-import { pageLabel } from './components/navRoutes.js';
+
+export { countDashboardStudies };
 
 /** @typedef {import('../analysis/studyCaseView.mjs').CaseState} CaseState */
 /** @typedef {{href: string, label: string, state: CaseState, cases: {name: string, active: boolean, state: CaseState}[], summary: string, answers: StudyAnswerLine[]}} DashboardStudy */
@@ -46,19 +48,6 @@ function activeAnswers(studyKeys) {
   });
 }
 
-/** The cases of one page, each with the state of all the studies it saves. */
-function pageCases(set) {
-  const byStudy = set.studyKeys.map(studyKey => getAssessedStudyCases(studyKey));
-  return byStudy[0].map((entry, index) => ({
-    name: entry.name,
-    active: entry.active,
-    state: worstCaseState(byStudy.map(cases => {
-      const same = cases[index];
-      return describeCaseState(same?.result, same?.assessment, same?.inputsChanged && !same.active);
-    }))
-  }));
-}
-
 /**
  * Every study page in the order of the menu, as the Dashboard lists it.
  * @param {{key: string, href: string, label: string, result: any, assessment: any}[]} [others] Studies without cases of their own.
@@ -76,24 +65,9 @@ export function listDashboardStudies(others = []) {
   ];
 }
 
-// Studies without cases of their own.
-const OTHER_STUDIES = [
-  { key: 'demandSchedule', href: 'demandschedule.html' },
-  { key: 'trustCenter', href: 'trustcenter.html' },
-].map(study => ({ ...study, label: pageLabel(study.href) }));
-
 /** The studies of the open project, for the Dashboard and Home alike. */
 export function readDashboardStudies() {
   const studies = getStudies();
   const assessments = getStudyAssessments();
   return listDashboardStudies(OTHER_STUDIES.map(study => ({ ...study, result: studies[study.key], assessment: assessments[study.key] })));
 }
-
-/** @param {DashboardStudy[]} studies */
-export function countDashboardStudies(studies) {
-  const run = studies.filter(study => study.state.key !== 'none' || study.cases.some(entry => entry.state.key !== 'none'));
-  const needsRun = study => [study.state, ...study.cases.map(entry => entry.state)].some(state => !['none', 'current'].includes(state.key));
-  const names = run.filter(needsRun).map(study => study.label);
-  return { total: studies.length, run: run.length, needAttention: names.length, names };
-}
-

@@ -22,7 +22,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/battery.js" defer></script>
 </head>
-<body class="battery-page" data-report-title="Battery / UPS Sizing">
+<body class="battery-page sleek" data-report-title="Battery / UPS Sizing">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -84,64 +84,65 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Battery / UPS Sizing</h1>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Average and peak load, runtime, chemistry, temperature and margins. For a real cell selection, add the duty cycle and the maker’s discharge table.</dd></div>
-          <div><dt>What you get</dt><dd>Bank size in kWh, UPS size in kVA, runtime at other loads and a rack layout.</dd></div>
-          <div><dt>What it means</dt><dd>The quick method is for budget and floor space, and for a runtime of an hour or more. Order from the duty cycle method with the maker’s data, and remember that the bank must still do its job at the end of its life.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Battery / UPS Sizing</h1>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Average and peak load, runtime, chemistry, temperature and margins. For a real cell selection, add the duty cycle and the maker’s discharge table.</dd></div>
+            <div><dt>What you get</dt><dd>Bank size in kWh, UPS size in kVA, runtime at other loads and a rack layout.</dd></div>
+            <div><dt>What it means</dt><dd>The quick method is for budget and floor space, and for a runtime of an hour or more. Order from the duty cycle method with the maker’s data, and remember that the bank must still do its job at the end of its life.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>This page provides two calculation paths. <strong>Generic energy screen</strong> applies
+          planning-level chemistry factors. <strong>Manufacturer-data duty cycle</strong> evaluates
+          every sequential duty-cycle section against an entered product discharge table, rejects
+          extrapolation, and retains the controlling-section contribution math.</p>
+          <p class="alert warning"><strong>Selection boundary:</strong> neither path certifies IEEE
+          compliance or replaces manufacturer sizing software, product qualification, and project
+          acceptance checks. IEEE 485-2020 applies only to lead-acid batteries; IEEE 1115 applies to
+          nickel-cadmium batteries.</p>
 
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>This page provides two calculation paths. <strong>Generic energy screen</strong> applies
-        planning-level chemistry factors. <strong>Manufacturer-data duty cycle</strong> evaluates
-        every sequential duty-cycle section against an entered product discharge table, rejects
-        extrapolation, and retains the controlling-section contribution math.</p>
-        <p class="alert warning"><strong>Selection boundary:</strong> neither path certifies IEEE
-        compliance or replaces manufacturer sizing software, product qualification, and project
-        acceptance checks. IEEE 485-2020 applies only to lead-acid batteries; IEEE 1115 applies to
-        nickel-cadmium batteries.</p>
-
-        <p><strong>Step 1 — Net energy:</strong></p>
-        <pre>kWh_net = P_avg_kW &times; t_hours  &nbsp;[uniform load]
+          <p><strong>Step 1 — Net energy:</strong></p>
+          <pre>kWh_net = P_avg_kW &times; t_hours  &nbsp;[uniform load]
 kWh_net = &Sigma;(P_i &times; &Delta;t_i)      &nbsp;[multi-period duty cycle]</pre>
 
-        <p><strong>Step 2 — Efficiency &amp; depth of discharge:</strong></p>
-        <pre>kWh_design = kWh_net / (&eta; &times; DoD)</pre>
+          <p><strong>Step 2 — Efficiency &amp; depth of discharge:</strong></p>
+          <pre>kWh_design = kWh_net / (&eta; &times; DoD)</pre>
 
-        <p><strong>Step 3 — Assumed temperature correction:</strong></p>
-        <pre>K_temp = min(1.0,  1 + coeff &times; (T_amb &minus; 25&deg;C))
+          <p><strong>Step 3 — Assumed temperature correction:</strong></p>
+          <pre>K_temp = min(1.0,  1 + coeff &times; (T_amb &minus; 25&deg;C))
 kWh_temp = kWh_design / K_temp</pre>
-        <p>K_temp is capped at 1.0 above 25 &deg;C for conservative screening. Replace the
-        assumed coefficient with manufacturer data for final selection.</p>
+          <p>K_temp is capped at 1.0 above 25 &deg;C for conservative screening. Replace the
+          assumed coefficient with manufacturer data for final selection.</p>
 
-        <p><strong>Step 4 — Assumed aging factor:</strong></p>
-        <pre>kWh_aged = kWh_temp &times; aging_factor  &nbsp;[1.25 lead-acid, 1.20 Li-ion/NiCd]</pre>
+          <p><strong>Step 4 — Assumed aging factor:</strong></p>
+          <pre>kWh_aged = kWh_temp &times; aging_factor  &nbsp;[1.25 lead-acid, 1.20 Li-ion/NiCd]</pre>
 
-        <p><strong>Step 5 — User-entered design margin:</strong></p>
-        <pre>kWh_final = kWh_aged &times; (1 + margin%)</pre>
+          <p><strong>Step 5 — User-entered design margin:</strong></p>
+          <pre>kWh_final = kWh_aged &times; (1 + margin%)</pre>
 
-        <p><strong>Manufacturer-data duty cycle:</strong></p>
-        <pre>reference_units(section) = &Sigma;(&Delta;I_i / I_manufacturer(remaining_duration_i))
+          <p><strong>Manufacturer-data duty cycle:</strong></p>
+          <pre>reference_units(section) = &Sigma;(&Delta;I_i / I_manufacturer(remaining_duration_i))
 Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_aging &times; K_margin</pre>
-        <p>Manufacturer current is interpolated on log-log axes only between entered points.
-        Durations outside the supplied table are rejected.</p>
+          <p>Manufacturer current is interpolated on log-log axes only between entered points.
+          Durations outside the supplied table are rejected.</p>
 
-        <p><strong>UPS kVA:</strong></p>
-        <pre>kVA_required = the larger of P_peak_kW / PF_UPS and the motor's starting kVA</pre>
+          <p><strong>UPS kVA:</strong></p>
+          <pre>kVA_required = the larger of P_peak_kW / PF_UPS and the motor's starting kVA</pre>
 
-        <p>Citations: <a href="docs/guide.html?doc=battery-sizing">Battery / UPS Sizing Guide</a>.
-        See also: <a href="loadlist.html">Load List</a>,
-        <a href="loadFlow.html">Load Flow</a>,
-        <a href="capacitorbank.html">Capacitor Bank Sizing</a>.</p>
-      </details>
+          <p>Citations: <a href="docs/guide.html?doc=battery-sizing">Battery / UPS Sizing Guide</a>.
+          See also: <a href="loadlist.html">Load List</a>,
+          <a href="loadFlow.html">Load Flow</a>,
+          <a href="capacitorbank.html">Capacitor Bank Sizing</a>.</p>
+        </details>
+      </div>
 
       <div class="tool-columns">
         <div class="tool-columns__inputs">
@@ -376,9 +377,6 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
           </div>
         </fieldset>
 
-        <div class="main-actions"><button type="submit" class="primary-btn">Run Analysis</button></div>
-
-        <!-- Rack Layout & Connections -->
         <details id="rack-layout-inputs" class="optional-inputs">
           <summary><strong>Rack drawing (optional)</strong></summary>
           <p class="field-hint">
@@ -495,6 +493,9 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
             </div>
           </div>
         </details>
+
+        <div class="main-actions"><button type="submit" class="primary-btn">Run Analysis</button></div>
+
 
 
       </form>

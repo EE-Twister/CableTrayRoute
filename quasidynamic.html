@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/quasidynamic.js" defer></script>
 </head>
-<body class="quasidynamic-page" data-report-title="Quasi-Dynamic Load Flow">
+<body class="quasidynamic-page sleek" data-report-title="Quasi-Dynamic Load Flow">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -81,44 +81,46 @@
 
   <div class="container">
     <main id="main-content" class="main-content">
-      <header class="page-header">
-        <h1>Quasi-Dynamic Load Flow</h1>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The network from the One-Line, or a small one typed here, and a load profile. Pick a built-in one or paste your own as CSV.</dd></div>
-          <div><dt>What you get</dt><dd>The lowest and highest voltage through the period against the limits, a map of the year by hour, and the energy lost.</dd></div>
-          <div><dt>What it means</dt><dd>Low voltage shows at the peak and high voltage at the lightest load, often with solar. All loads move together, so one unusual feeder is not seen.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>The quasi-dynamic study runs the full Newton-Raphson AC load-flow solver at each timestep in a demand profile. Each step is solved independently (no inter-step dynamics or ramp limits). The result is a time-series of operating points from which voltage envelopes, peak/valley snapshots, and energy losses are derived.</p>
-        <p><strong>Timestep model:</strong></p>
-        <pre>Pd_t = Pd_base × loadScale_t
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Quasi-Dynamic Load Flow</h1>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>The network from the One-Line, or a small one typed here, and a load profile. Pick a built-in one or paste your own as CSV.</dd></div>
+            <div><dt>What you get</dt><dd>The lowest and highest voltage through the period against the limits, a map of the year by hour, and the energy lost.</dd></div>
+            <div><dt>What it means</dt><dd>Low voltage shows at the peak and high voltage at the lightest load, often with solar. All loads move together, so one unusual feeder is not seen.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>The quasi-dynamic study runs the full Newton-Raphson AC load-flow solver at each timestep in a demand profile. Each step is solved independently (no inter-step dynamics or ramp limits). The result is a time-series of operating points from which voltage envelopes, peak/valley snapshots, and energy losses are derived.</p>
+          <p><strong>Timestep model:</strong></p>
+          <pre>Pd_t = Pd_base × loadScale_t
 Pg_t = Pg_base × genScale_t</pre>
-        <p>All bus loads and shunt elements are scaled uniformly. Generation dispatch is also scaled uniformly — for economic dispatch with generator cost curves use the OPF study.</p>
-        <p><strong>Voltage limits (ANSI C84.1 Range A):</strong></p>
-        <ul>
-          <li>Upper limit: 1.05 pu — <em>fail</em> above this; <em>warn</em> above 1.03 pu</li>
-          <li>Lower limit: 0.95 pu — <em>fail</em> below this; <em>warn</em> below 0.97 pu</li>
-        </ul>
-        <p><strong>Profile format (CSV or text):</strong> One row per timestep. Accepted layouts:</p>
-        <ul>
-          <li>1 column: <code>loadScale</code> — hours are assigned automatically (0, 1, 2 …)</li>
-          <li>2 columns: <code>hour, loadScale</code></li>
-          <li>3 columns: <code>hour, loadScale, genScale</code></li>
-        </ul>
-        <p>Lines beginning with <code>#</code> and header rows starting with "hour" are skipped. Values are per-unit multipliers on the base-case load/generation in the one-line diagram.</p>
-        <p><strong>Energy loss:</strong> A step lasts until the hour of the next one, so a row every four hours counts four hours. For 15 min data, enter the hours as 0, 0.25, 0.5 and so on. The energy lost (kWh) is the branch loss of each solved step times its hours.</p>
-        <p><strong>References:</strong> IEEE Std 399-1997 §14; IEC 60364-8-1:2019 §8 (energy efficiency); CIGRÉ TB 577 (quasi-dynamic simulation of active distribution networks).</p>
-      </details>
+          <p>All bus loads and shunt elements are scaled uniformly. Generation dispatch is also scaled uniformly — for economic dispatch with generator cost curves use the OPF study.</p>
+          <p><strong>Voltage limits (ANSI C84.1 Range A):</strong></p>
+          <ul>
+            <li>Upper limit: 1.05 pu — <em>fail</em> above this; <em>warn</em> above 1.03 pu</li>
+            <li>Lower limit: 0.95 pu — <em>fail</em> below this; <em>warn</em> below 0.97 pu</li>
+          </ul>
+          <p><strong>Profile format (CSV or text):</strong> One row per timestep. Accepted layouts:</p>
+          <ul>
+            <li>1 column: <code>loadScale</code> — hours are assigned automatically (0, 1, 2 …)</li>
+            <li>2 columns: <code>hour, loadScale</code></li>
+            <li>3 columns: <code>hour, loadScale, genScale</code></li>
+          </ul>
+          <p>Lines beginning with <code>#</code> and header rows starting with "hour" are skipped. Values are per-unit multipliers on the base-case load/generation in the one-line diagram.</p>
+          <p><strong>Energy loss:</strong> A step lasts until the hour of the next one, so a row every four hours counts four hours. For 15 min data, enter the hours as 0, 0.25, 0.5 and so on. The energy lost (kWh) is the branch loss of each solved step times its hours.</p>
+          <p><strong>References:</strong> IEEE Std 399-1997 §14; IEC 60364-8-1:2019 §8 (energy efficiency); CIGRÉ TB 577 (quasi-dynamic simulation of active distribution networks).</p>
+        </details>
+      </div>
 
-      <form id="qd-form" novalidate>
+      <div class="tool-columns tool-columns--table">
+      <form id="qd-form" novalidate class="tool-columns__inputs">
 
         <div id="network-source"></div>
 
@@ -175,8 +177,10 @@ Pg_t = Pg_base × genScale_t</pre>
           <button type="button" id="export-csv-btn" class="btn" hidden>Export Results (CSV)</button>
         </div>
       </form>
-
+      <div class="tool-columns__answer">
       <div id="results" data-study-result data-say-result></div>
+      </div>
+      </div>
 
       <section class="card">
         <div id="study-basis-panel"></div>

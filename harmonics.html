@@ -31,7 +31,7 @@
   }
   </script>
 </head>
-<body data-report-title="Harmonics">
+<body class="sleek" data-report-title="Harmonics">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -92,43 +92,25 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Harmonics</h1>
-        <p>Investigate source, bus, branch, and point-of-common-coupling harmonic distortion.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>For one load: voltage, fault level, current and the kind of drive. For a project: give loads a harmonic spectrum on the One-Line, and enter the maximum demand current here.</dd></div>
-          <div><dt>What you get</dt><dd>Voltage distortion against the IEEE 519 limit, in total and for each order, at one bus or at every bus of the drawing.</dd></div>
-          <div><dt>What it means</dt><dd>IEEE 519 limits apply at the supply point, not at each machine. If a bus is over its limit, start with its strongest order.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Harmonics</h1>
+          <p>Investigate source, bus, branch, and point-of-common-coupling harmonic distortion.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>For one load: voltage, fault level, current and the kind of drive. For a project: give loads a harmonic spectrum on the One-Line, and enter the maximum demand current here.</dd></div>
+            <div><dt>What you get</dt><dd>Voltage distortion against the IEEE 519 limit, in total and for each order, at one bus or at every bus of the drawing.</dd></div>
+            <div><dt>What it means</dt><dd>IEEE 519 limits apply at the supply point, not at each machine. If a bus is over its limit, start with its strongest order.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+      </div>
       <div class="alert warning"><strong>Network screening only—not final IEEE 519 compliance.</strong> Bus and PCC results use the modeled radial impedances and source spectra. Current TDD is shown only when maximum demand load current is provided; field measurements and frequency-dependent equipment data remain required for final evaluation.</div>
 
-      <section class="card" id="quick-harmonics" aria-labelledby="quick-harmonics-heading" data-study-lifecycle-ignore>
-        <h2 id="quick-harmonics-heading">One drive at one bus</h2>
-        <p>For a quick answer without a drawing. Type the bus and the load. Nothing here is saved or changes the project.</p>
-        <div class="tool-columns">
-          <div class="tool-columns__inputs">
-            <div class="form-row"><label for="qh-kv">Bus voltage (kV)</label><input type="number" id="qh-kv" min="0.001" step="any" value="0.48"></div>
-            <div class="form-row"><label for="qh-sc">Short-circuit strength at the bus (MVA)</label><input type="number" id="qh-sc" min="0.001" step="any" value="20" aria-describedby="qh-sc-hint">
-              <p id="qh-sc-hint" class="field-hint">√3 × kV × the fault current in kA. At 0.48 kV, 20 MVA is 24 kA.</p></div>
-            <div class="form-row"><label for="qh-xr">Supply X/R ratio</label><input type="number" id="qh-xr" min="0.1" step="any" value="10"></div>
-            <div class="form-row"><label for="qh-amps">Load current (A)</label><input type="number" id="qh-amps" min="0.001" step="any" value="300"></div>
-            <div class="form-row"><label for="qh-preset">Kind of load</label><select id="qh-preset"></select></div>
-            <div class="form-row"><label for="qh-spectrum">Harmonic currents (order:percent)</label><input type="text" id="qh-spectrum" aria-describedby="qh-spectrum-hint">
-              <p id="qh-spectrum-hint" class="field-hint">Each order with its share of the load current. The list above fills in typical values. Use the maker's when you have them.</p></div>
-            <div class="form-row"><label for="qh-cap">Capacitor bank at the bus (kVAR, optional)</label><input type="number" id="qh-cap" min="0" step="any" value=""></div>
-            <button id="qh-run" class="btn primary-btn" type="button">Check this load</button>
-          </div>
-          <div class="tool-columns__answer"><div id="qh-results" role="region" data-say-result aria-label="Result for one load"></div></div>
-        </div>
-      </section>
-
-      <section class="card" id="harmonic-network-section" aria-labelledby="harmonic-network-heading">
+      <section class="tool-columns__answer" id="harmonic-network-section" aria-labelledby="harmonic-network-heading">
         <h2 id="harmonic-network-heading">Network and PCC Results</h2>
         <p>From the loads on the One-Line that have a harmonic spectrum. It runs when the page opens.</p>
         <div id="harmonic-network-summary" role="status"><span data-no-result>Working out the network.</span></div>
@@ -167,6 +149,25 @@
             <tbody id="harmonic-bus-results"></tbody>
           </table>
         </details>
+      </section>
+      <section class="study-quick" id="quick-harmonics" aria-labelledby="quick-harmonics-heading" data-study-lifecycle-ignore>
+        <h2 id="quick-harmonics-heading">One drive at one bus</h2>
+        <p>For a quick answer without a drawing. Type the bus and the load. Nothing here is saved or changes the project.</p>
+        <div class="tool-columns">
+          <div class="tool-columns__inputs">
+            <div class="form-row"><label for="qh-kv">Bus voltage (kV)</label><input type="number" id="qh-kv" min="0.001" step="any" value="0.48"></div>
+            <div class="form-row"><label for="qh-sc">Short-circuit strength at the bus (MVA)</label><input type="number" id="qh-sc" min="0.001" step="any" value="20" aria-describedby="qh-sc-hint">
+              <p id="qh-sc-hint" class="field-hint">√3 × kV × the fault current in kA. At 0.48 kV, 20 MVA is 24 kA.</p></div>
+            <div class="form-row"><label for="qh-xr">Supply X/R ratio</label><input type="number" id="qh-xr" min="0.1" step="any" value="10"></div>
+            <div class="form-row"><label for="qh-amps">Load current (A)</label><input type="number" id="qh-amps" min="0.001" step="any" value="300"></div>
+            <div class="form-row"><label for="qh-preset">Kind of load</label><select id="qh-preset"></select></div>
+            <div class="form-row"><label for="qh-spectrum">Harmonic currents (order:percent)</label><input type="text" id="qh-spectrum" aria-describedby="qh-spectrum-hint">
+              <p id="qh-spectrum-hint" class="field-hint">Each order with its share of the load current. The list above fills in typical values. Use the maker's when you have them.</p></div>
+            <div class="form-row"><label for="qh-cap">Capacitor bank at the bus (kVAR, optional)</label><input type="number" id="qh-cap" min="0" step="any" value=""></div>
+            <button id="qh-run" class="btn primary-btn" type="button">Check this load</button>
+          </div>
+          <div class="tool-columns__answer"><div id="qh-results" role="region" data-say-result aria-label="Result for one load"></div></div>
+        </div>
       </section>
 
       <section class="card" id="unbalanced-section">

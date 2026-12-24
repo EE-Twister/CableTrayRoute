@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/busdust.js" defer></script>
 </head>
-<body class="busdust-page" data-report-title="Bus Duct Sizing">
+<body class="busdust-page sleek" data-report-title="Bus Duct Sizing">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -90,44 +90,45 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>Bus Duct Sizing</h1>
-        <p>Calculate NEC 368 derated busway ampacity, feeder voltage drop (NEC 215.2), and IEEE 605 fault-stress support span for bus duct and cable bus runs.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Load current and power factor, run length, conductor, voltage, orientation, ambient temperature, stacked runs, and the fault current with the support span if you know them.</dd></div>
-          <div><dt>What you get</dt><dd>The standard busway rating to order, the voltage drop and the longest support span at the fault current.</dd></div>
-          <div><dt>What it means</dt><dd>The rating after all reductions must be at least the load current. The span check protects the bars from the fault forces: put supports closer if it fails.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <details class="method-panel">
-        <summary>Method &amp; Standards</summary>
-        <p><strong>Ampacity (NEC 368):</strong> The manufacturer's rated ampacity (at 40°C ambient, horizontal installation) is derated by three independent factors applied in sequence:</p>
-        <table class="results-table" aria-label="Derating factors">
-          <thead><tr><th>Factor</th><th>Standard</th><th>Conditions</th></tr></thead>
-          <tbody>
-            <tr><td>Orientation</td><td>NEC 368.12</td><td>Horizontal/vertical = 1.0; edge-on = 0.80</td></tr>
-            <tr><td>Ambient temperature</td><td>NEC 310.15(B)(1)(a) analogy</td><td>75°C-rated insulation; reference 40°C = 1.0</td></tr>
-            <tr><td>Stacking / proximity</td><td>Manufacturer guidance</td><td>1 run = 1.0; 2 = 0.80; 3 = 0.70; 4+ = 0.65</td></tr>
-          </tbody>
-        </table>
-        <p><strong>Voltage drop (NEC 215.2):</strong> VD [%] = (√3 × I × L × (R·cosφ + X·sinφ) / V<sub>LL</sub>) × 100.
-           NEC 215.2(A)(4) recommends ≤ 3% on feeder circuits.</p>
-        <p><strong>Fault stress (IEEE 605):</strong> F/L [lbf/ft] = 0.866 × 5.4×10⁻⁷ × I<sub>peak</sub>² / d<sub>in</sub> for three phases. For one phase the factor is 1, not 0.866. I<sub>peak</sub> is 1.7 to 2.2 times the fault current. Maximum span derived from
-           S<sub>y</sub> × Z = F × L² / 8 (simply supported beam). Allowable stress: Cu 10 000 psi, Al 6 000 psi (IEEE 605 Table 1).</p>
-        <p class="hint"><strong>Note:</strong> Ampacity and impedance data are indicative mid-range values. Verify against the selected manufacturer's published ratings before procurement.</p>
-      </details>
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Bus Duct Sizing</h1>
+          <p>Calculate NEC 368 derated busway ampacity, feeder voltage drop (NEC 215.2), and IEEE 605 fault-stress support span for bus duct and cable bus runs.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Load current and power factor, run length, conductor, voltage, orientation, ambient temperature, stacked runs, and the fault current with the support span if you know them.</dd></div>
+            <div><dt>What you get</dt><dd>The standard busway rating to order, the voltage drop and the longest support span at the fault current.</dd></div>
+            <div><dt>What it means</dt><dd>The rating after all reductions must be at least the load current. The span check protects the bars from the fault forces: put supports closer if it fails.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Standards</summary>
+          <p><strong>Ampacity (NEC 368):</strong> The manufacturer's rated ampacity (at 40°C ambient, horizontal installation) is derated by three independent factors applied in sequence:</p>
+          <table class="results-table" aria-label="Derating factors">
+            <thead><tr><th>Factor</th><th>Standard</th><th>Conditions</th></tr></thead>
+            <tbody>
+              <tr><td>Orientation</td><td>NEC 368.12</td><td>Horizontal/vertical = 1.0; edge-on = 0.80</td></tr>
+              <tr><td>Ambient temperature</td><td>NEC 310.15(B)(1)(a) analogy</td><td>75°C-rated insulation; reference 40°C = 1.0</td></tr>
+              <tr><td>Stacking / proximity</td><td>Manufacturer guidance</td><td>1 run = 1.0; 2 = 0.80; 3 = 0.70; 4+ = 0.65</td></tr>
+            </tbody>
+          </table>
+          <p><strong>Voltage drop (NEC 215.2):</strong> VD [%] = (√3 × I × L × (R·cosφ + X·sinφ) / V<sub>LL</sub>) × 100.
+             NEC 215.2(A)(4) recommends ≤ 3% on feeder circuits.</p>
+          <p><strong>Fault stress (IEEE 605):</strong> F/L [lbf/ft] = 0.866 × 5.4×10⁻⁷ × I<sub>peak</sub>² / d<sub>in</sub> for three phases. For one phase the factor is 1, not 0.866. I<sub>peak</sub> is 1.7 to 2.2 times the fault current. Maximum span derived from
+             S<sub>y</sub> × Z = F × L² / 8 (simply supported beam). Allowable stress: Cu 10 000 psi, Al 6 000 psi (IEEE 605 Table 1).</p>
+          <p class="hint"><strong>Note:</strong> Ampacity and impedance data are indicative mid-range values. Verify against the selected manufacturer's published ratings before procurement.</p>
+        </details>
+      </div>
 
       <!-- ------------------------------------------------------------------ -->
       <!-- Input form                                                          -->
       <!-- ------------------------------------------------------------------ -->
-      <div class="sizing-columns">
-      <section aria-label="Bus duct run inputs" class="field-group">
+      <div class="tool-columns">
+      <section aria-label="Bus duct run inputs" class="tool-columns__inputs field-group">
         <h2>Run Parameters</h2>
 
         <div class="field-row-inline">
@@ -203,7 +204,7 @@
         </div>
       </section>
 
-      <div>
+      <div class="tool-columns__answer">
       <div id="busduct-sketch"></div>
       <div id="results" hidden role="region" data-say-result aria-label="Bus duct sizing results"></div>
       <div id="warnings-panel" hidden role="region" aria-label="Sizing warnings"></div>

@@ -14,12 +14,14 @@ import { renderAnswer } from '../src/components/answerStrip.mjs';
 import { energyTimeChart } from '../src/quick-network/arcCharts.mjs';
 import { mountPlaceDetail } from '../src/quick-network/placeDetail.js';
 import { drawArcSide } from '../src/quick-network/quickSketches.mjs';
+import { h } from '../src/components/svgKit.mjs';
 import { formatMeasure } from '../src/units/unitLayer.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
 import { projectLine } from './projectLine.mjs';
 import { assessArcFlashResultPlausibility } from '../analysis/arcFlashResultUnits.mjs';
 import { withOpenPlaceNotes } from '../analysis/openDevicePlaces.mjs';
 import {
+  arcFlashPlaceInputs,
   arcFlashReadinessLabel,
   arcFlashResultEntries,
   formatArcFlashClearingBasis,
@@ -96,6 +98,10 @@ function renderArcFlashChart(entries, { stale = false } = {}) {
     return state?.invalid
       ? { ...row, valueLabel: `${row.value.toFixed(2)} cal/cm² · Invalid result`, note: state.reason, invalid: true }
       : row;
+  }).map(row => {
+    // The bar says the energy. What it asks of the clothing stands with the boundary, once the place is chosen.
+    const [energy, ...need] = row.valueLabel.split(' · ');
+    return row.invalid || !need.length ? row : { ...row, valueLabel: energy, note: [need.join(' · '), row.note].filter(Boolean).join(' · '), ...(row.rest !== undefined ? { rest: [need.join(' · '), row.rest].filter(Boolean).join(' · ') } : {}) };
   });
   if (!rows.length) {
     chart.innerHTML = '';
@@ -108,7 +114,7 @@ function renderArcFlashChart(entries, { stale = false } = {}) {
   ${barChartHtml(shown.rows, { unit: 'cal/cm²', ariaLabel: 'Incident energy by equipment' })}
   ${shown.why ? '' : statusLegendHtml()}
   ${invalidCount ? `<p class="field-hint">${invalidCount} ${invalidCount === 1 ? "result contradicts itself" : "results contradict themselves"} and can’t be used. Check the units of the boundary.</p>` : ""}
-  <p class="field-hint">The upright line is 40 cal/cm², above which energized work is generally not permitted. Below that, clothing and PPE need an arc rating of at least the energy. These are ratings for the energy method of NFPA 70E, not PPE categories.</p>`;
+  <p class="field-hint">Press a place to see it closer. The upright line is 40 cal/cm², above which energized work is generally not permitted. Below that, clothing and PPE need an arc rating of at least the energy. These are ratings for the energy method of NFPA 70E, not PPE categories.</p>`;
 }
 
 /** @param {string[]} places @param {number} total */
@@ -126,20 +132,72 @@ function renderMissing(results, scope) {
 
 let placeDetail = null;
 let sideSketch = null;
+
+/** The side view at the width of the page. Wider than the drawing needs, it grows with its words instead of leaving a gap. */
+function drawLargeArcSide(values, { width }) {
+  const scale = Math.min(1.4, Math.max(1, width / 560));
+  const drawn = drawArcSide(values, { width: width / scale });
+  return { ...drawn, height: drawn.height * scale, parts: [h('g', { transform: `scale(${scale})` }, drawn.parts)] };
+}
+
+/** The chosen place in large: its energy with how far to trust it, the clothing, the boundary and what they rest on. */
+function renderHeadline([id, result], stale) {
+  const host = document.getElementById('arcflash-headline');
+  if (!host) return;
+  const tag = result.equipmentTag || id;
+  const energy = result.incidentEnergy;
+  const inputs = arcFlashPlaceInputs(result);
+  const assessment = getStudyAssessments().arcFlash;
+  const chips = [
+    stale ? `<span class="chip chip--${assessment?.freshness === 'stale' ? 'old' : 'na'}">${escapeHtml(assessment?.freshness === 'stale' ? 'Old result' : staleResultWords(assessment).headline)}</span>` : '',
+    inputs.some(input => input.assumed) ? '<span class="chip">Rests on assumed inputs</span>' : '',
+    energy > 40 ? '<span class="chip chip--fail">Above 40 cal/cm²</span>' : '',
+  ].join('');
+  const shown = input => (input.unit === 'mm' && input.key === 'distance' ? formatMeasure(input.value / 25.4, 'in', { digits: 0 }) : `${tidyNumber(input.value, input.unit === 's' ? 3 : 0)} ${input.unit}`);
+  host.hidden = false;
+  host.innerHTML = `<h2>Incident energy at ${escapeHtml(tag)}</h2>
+    <p class="arcflash-headline__number${stale ? ' arcflash-headline__number--old' : ''}">${energy.toFixed(energy < 10 ? 2 : 1)}<small> cal/cm²</small></p>
+    <div class="arcflash-headline__track${stale || inputs.some(input => input.assumed) ? ' arcflash-headline__track--open' : ''}" aria-hidden="true"><i><b style="width:${Math.min(100, energy / 0.4).toFixed(1)}%"></b></i><div><span>0</span><span>40, generally no energized work above</span></div></div>
+    <p class="arcflash-headline__chips">${chips}</p>
+    <dl class="arcflash-headline__pair">
+      <div><dt>Clothing and PPE</dt><dd>${energy <= 1.2 ? 'Under 1.2' : `≥ ${(Math.ceil(energy * 10 - 1e-6) / 10).toFixed(1)}`}<small>${energy <= 1.2 ? 'cal/cm², the burn threshold' : 'cal/cm² arc rating'}</small></dd></div>
+      <div><dt>Boundary</dt><dd>${escapeHtml(formatMeasure(result.boundary / 304.8, 'ft', { digits: 1 }))}<small>from the arc, for everyone</small></dd></div>
+    </dl>
+    ${inputs.length ? '<h3>It rests on these inputs</h3>' : ''}
+    <dl class="sleek-rows">${inputs.map(input => `<div><dt>${escapeHtml(input.label)}</dt><dd>${escapeHtml(shown(input))}${input.assumed ? ' <em class="assumed">assumed</em>' : ''}</dd></div>`).join('')}</dl>`;
+}
+
+/** Each bar is also the way to its place. */
+function linkBars(chosen) {
+  document.querySelectorAll('#arcflash-chart .viz-bar[data-row]').forEach(bar => {
+    const label = bar.querySelector('.viz-bar__label');
+    if (label && !label.querySelector('button')) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'arcflash-pick';
+      button.textContent = label.textContent;
+      label.replaceChildren(button);
+    }
+    bar.classList.toggle('is-chosen', bar.dataset.row === chosen);
+    label?.querySelector('button')?.setAttribute('aria-pressed', String(bar.dataset.row === chosen));
+  });
+}
 /** One place looked at closer: where people can stand, and what a faster trip would do. */
-function renderPlace(entries, stale) {
+function renderPlace(entries, stale, worst = '') {
   const host = document.getElementById('arcflash-place');
   if (!host) return;
   host.classList.toggle('is-outdated', stale);
   placeDetail ??= mountPlaceDetail({
     host, title: 'One place looked at closer', label: 'Place',
-    draw: ([, result], body) => {
+    draw: ([id, result], body) => {
+      renderHeadline([id, result], host.classList.contains('is-outdated'));
+      linkBars(id);
       body.innerHTML = '<div class="quick-place__two"><div data-side></div><div data-curve></div></div>';
       const used = result.calculationInputs || {};
       const given = (label, value, unit = '') => ({ label, unit, value: value ?? '', href: 'oneline.html', choice: typeof value === 'string' });
       sideSketch?.destroy();
       sideSketch = createInputSketch({
-        host: body.querySelector('[data-side]'), title: `The arc at ${result.equipmentTag || 'this place'} from the side`, draw: drawArcSide, maxWidth: 560,
+        host: body.querySelector('[data-side]'), title: `The arc at ${result.equipmentTag || 'this place'} from the side`, draw: drawLargeArcSide, maxWidth: 1100,
         fields: {
           workingDistanceMm: { ...given('Working distance', used.workingDistanceMM / 25.4), text: value => formatMeasure(Number(value), 'in', { digits: 0 }) },
           gapMm: given('Gap between conductors', used.gapMM, 'mm'), electrodes: given('How the conductors lie', String(used.electrodeConfiguration || '')), heightMm: given('Enclosure height', used.boxHeightMM, 'mm'),
@@ -153,8 +211,22 @@ function renderPlace(entries, stale) {
       else body.querySelector('[data-curve]').innerHTML = '<p class="field-hint">Several devices clear this arc one after another, so its energy doesn’t follow a single clearing time.</p>';
     },
   });
-  const usable = entries.filter(([, result]) => result.incidentEnergy > 0 && result.calculationInputs?.workingDistanceMM > 0 && assessArcFlashResultPlausibility(result).plausible).sort((a, b) => b[1].incidentEnergy - a[1].incidentEnergy);
+  const usable = entries.filter(([, result]) => result.incidentEnergy > 0 && result.calculationInputs?.workingDistanceMM > 0 && assessArcFlashResultPlausibility(result).plausible).sort((a, b) => b[1].incidentEnergy - a[1].incidentEnergy || Number(b[1].equipmentTag === worst) - Number(a[1].equipmentTag === worst));
+  const headline = document.getElementById('arcflash-headline');
+  // An older result without its inputs can't be drawn, but its number still leads the page.
+  const [highest] = entries.filter(([, result]) => result.incidentEnergy > 0 && assessArcFlashResultPlausibility(result).plausible).sort((a, b) => b[1].incidentEnergy - a[1].incidentEnergy);
+  if (!usable.length && highest) renderHeadline(highest, stale);
+  else if (headline && !usable.length) headline.hidden = true;
   placeDetail.show(usable.map(entry => ({ value: entry[0], label: entry[1].equipmentTag || entry[0], entry })));
+}
+
+/** A press on a bar chooses its place, as the list over the drawing does. */
+function chooseFromBars(event) {
+  const bar = event.target.closest?.('.viz-bar[data-row]');
+  const select = document.getElementById('arcflash-place-choice');
+  if (!bar || !select || ![...select.options].some(option => option.value === bar.dataset.row)) return;
+  select.value = bar.dataset.row;
+  select.dispatchEvent(new Event('change'));
 }
 
 function renderResults(results, scope = 'project', { stale = false } = {}) {
@@ -224,11 +296,12 @@ function renderResults(results, scope = 'project', { stale = false } = {}) {
   });
   const readiness = summarizeArcFlashResults(results, scope);
   summary.innerHTML = '<div id="arcflash-answer" data-units-text="ft"></div><p class="field-hint"></p>';
-  renderAnswer(summary.firstElementChild, describeStudyAnswer('arcFlash', Object.fromEntries(entries), { components: projectComponents(), ...(stale ? { assessment: getStudyAssessments().arcFlash } : {}) }), { heading: 'h3' });
+  const answer = describeStudyAnswer('arcFlash', Object.fromEntries(entries), { components: projectComponents(), ...(stale ? { assessment: getStudyAssessments().arcFlash } : {}) });
+  renderAnswer(summary.firstElementChild, answer, { heading: 'h3' });
   summary.lastElementChild.textContent = readiness.summary;
   summary.hidden = false;
   renderArcFlashChart(entries, { stale });
-  renderPlace(entries, stale);
+  renderPlace(entries, stale, answer?.worst?.item);
   renderMissing(results, scope);
   table.hidden = entries.length === 0;
   details.hidden = false;
@@ -285,6 +358,7 @@ function initializeArcFlashPage() {
 
     populateScope();
     bindMaximumArcDuration();
+    document.getElementById('arcflash-chart')?.addEventListener('click', chooseFromBars);
     const componentCount = projectComponents().length;
     if (projectContext) projectContext.textContent = projectLine(getProjectState()?.name, componentCount);
     if (runButton) runButton.disabled = componentCount === 0;

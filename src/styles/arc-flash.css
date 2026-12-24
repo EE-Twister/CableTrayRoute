@@ -70,9 +70,9 @@
   font-weight: 800;
 }
 
-.arcflash-clearing-basis {
-  display: grid;
-  gap: 0.12rem;
+.arcflash-clearing-basis small {
+  display: block;
+  margin-top: 0.12rem;
 }
 
 .arcflash-clearing-basis small,

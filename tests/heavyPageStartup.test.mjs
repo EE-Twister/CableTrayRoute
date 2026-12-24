@@ -51,7 +51,8 @@ describe('One-Line page bundle', () => {
     assert.ok(entry, 'dist/oneline.js is built');
     assert.equal(entry.input, 'src/onelinePage.js');
     assert.ok(BUNDLE_BUDGETS['oneline.js'] > 0);
-    assert.equal(ROUTE_STARTUP_CONTRACTS['oneline.html'].maxScriptRequests, 3);
-    assert.equal(ROUTE_STARTUP_CONTRACTS['designsynthesis.html'].maxScriptRequests, 3);
+    // The bundle, Handlebars, the undo library and, once the page is idle, the project steps of the left rail. Design Synthesis has the steps too.
+    assert.equal(ROUTE_STARTUP_CONTRACTS['oneline.html'].maxScriptRequests, 4);
+    assert.equal(ROUTE_STARTUP_CONTRACTS['designsynthesis.html'].maxScriptRequests, 4);
   });
 });

@@ -19,7 +19,6 @@
   <link rel="dns-prefetch" href="https://fonts.gstatic.com">
   <meta name="color-scheme" content="light dark">
   <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="src/styles/routing.css?v=optimal-route-workspace-20">
     <script src="dist/vendor/plotly.min.js" defer></script>
     <script src="dist/vendor/xlsx.full.min.js" defer></script>
     <script src="dist/vendor/papaparse.min.js" defer></script>
@@ -30,7 +29,7 @@
     <script type="module" src="app.mjs?v=optimal-route-one-engine-47"></script>
     <script type="module" src="./dist/optimalRoute.js"></script>
 </head>
-<body class="optimal-route-page" data-page-visual="routing" data-report-title="Optimal Route">
+<body class="optimal-route-page sleek rail-folded" data-page-visual="routing" data-report-title="Optimal Route">
     <a href="#main-content" class="skip-link">Skip to main content</a>
     <!-- page-shell -->
     <nav class="top-nav" aria-label="Primary">
@@ -283,33 +282,35 @@
 
         <main id="main-content" class="main-content">
 
-            <header class="page-header">
-                <h1>Optimal Route</h1>
-                <p>Validate routing inputs, calculate cable paths, and review why each route was selected.</p>
-                <button id="route-mode-toggle" class="btn route-mode-toggle" type="button" hidden>Edit setup</button>
-            </header>
-            <!-- page-help -->
-            <details id="page-help" class="page-help">
-              <summary>How to use this page</summary>
-              <dl class="page-help__lines">
-                <div><dt>What to enter</dt><dd>Trays, conduits and ductbanks with coordinates, and cables with a start and an end point. All of them can come from the project.</dd></div>
-                <div><dt>What you get</dt><dd>The path of each cable, its length, the raceways it uses and how full they become, in a table and in 3D.</dd></div>
-                <div><dt>What it means</dt><dd>Failed means that no raceway with room and the right cable group reaches the end. A field length is the part outside any raceway: add a raceway if it is long.</dd></div>
-              </dl>
-            </details>
-            <!-- /page-help -->
-            <details class="method-panel">
-                <summary>Method &amp; Assumptions</summary>
-                <p>Each cable, largest first, takes the path with the lowest cost C = &Sigma; w_i (Dijkstra), given the room left by the cables before it.</p>
-                <p>Variables:</p>
-                <ul>
-                    <li>w_i - weight of segment i: its length, times the field multiplier outside raceways</li>
-                    <li>C - total path cost</li>
-                </ul>
-                <p>Citations: <a href="docs/math.html">Shortest path algorithms</a></p>
-                <p>Applicability: non-negative weights and connected graphs.</p>
-                <p>See also: <a href="docs/load_calculation_formulas.html">Load Calculation Formulas</a>, <a href="docs/cable_fill_rules.html">Cable Fill Rules</a>, <a href="docs/routing_assumptions.html">Routing Assumptions</a>.</p>
-            </details>
+            <div class="sleek-head">
+              <header class="page-header">
+                  <h1>Optimal Route</h1>
+                  <p>Validate routing inputs, calculate cable paths, and review why each route was selected.</p>
+                  <button id="route-mode-toggle" class="btn route-mode-toggle" type="button" hidden>Edit setup</button>
+              </header>
+              <!-- page-help -->
+              <details id="page-help" class="page-help">
+                <summary>How to use this page</summary>
+                <dl class="page-help__lines">
+                  <div><dt>What to enter</dt><dd>Trays, conduits and ductbanks with coordinates, and cables with a start and an end point. All of them can come from the project.</dd></div>
+                  <div><dt>What you get</dt><dd>The path of each cable, its length, the raceways it uses and how full they become, in a table and in 3D.</dd></div>
+                  <div><dt>What it means</dt><dd>Failed means that no raceway with room and the right cable group reaches the end. A field length is the part outside any raceway: add a raceway if it is long.</dd></div>
+                </dl>
+              </details>
+              <!-- /page-help -->
+              <details class="method-panel">
+                  <summary>Method &amp; Assumptions</summary>
+                  <p>Each cable, largest first, takes the path with the lowest cost C = &Sigma; w_i (Dijkstra), given the room left by the cables before it.</p>
+                  <p>Variables:</p>
+                  <ul>
+                      <li>w_i - weight of segment i: its length, times the field multiplier outside raceways</li>
+                      <li>C - total path cost</li>
+                  </ul>
+                  <p>Citations: <a href="docs/math.html">Shortest path algorithms</a></p>
+                  <p>Applicability: non-negative weights and connected graphs.</p>
+                  <p>See also: <a href="docs/load_calculation_formulas.html">Load Calculation Formulas</a>, <a href="docs/cable_fill_rules.html">Cable Fill Rules</a>, <a href="docs/routing_assumptions.html">Routing Assumptions</a>.</p>
+              </details>
+            </div>
 
             <div id="conduit-count" class="message info"></div>
 
@@ -477,7 +478,6 @@
                 <div class="route-card-heading">
                     <div>
                         <h2>Routing Results</h2>
-                        <p class="field-hint">Start with the decision summary, then drill into route details, pull checks, and raceway utilization.</p>
                     </div>
                 </div>
 
@@ -501,7 +501,6 @@
                     <div class="route-visual-shell">
                         <div class="route-visual-header">
                             <div class="route-visual-heading">
-                                <span class="route-visual-kicker">Interactive route model</span>
                                 <h3>3D Route Review</h3>
                                 <p id="route-selection-status" class="field-hint">Review the recommended path inside its plant and raceway context.</p>
                                 <div class="route-plot-summary" aria-label="Route model summary">

@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/lighting.js" defer></script>
 </head>
-<body class="lighting-page" data-report-title="Egress Lighting">
+<body class="lighting-page sleek" data-report-title="Egress Lighting">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -90,46 +90,48 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>Egress Lighting</h1>
-        <p>Calculate average maintained illuminance using the lumen method and verify NFPA 101 §7.9.2 egress compliance (average ≥ 1 fc, minimum ≥ 0.1 fc).</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Room size, mounting height, reflectances, number of luminaires, lumens and the light loss factor. Add the IES file of the luminaire if you have it, and which way its 0° plane points.</dd></div>
-          <div><dt>What you get</dt><dd>Average light on the floor, a map of the light, and the darkest point. Without an IES file the darkest point is an estimate.</dd></div>
-          <div><dt>What it means</dt><dd>NFPA 101 asks for an average of 1 fc and at least 0.1 fc at any point when the lights start on emergency power. An estimate is never a pass.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <details class="method-panel">
-        <summary>Method &amp; Standards</summary>
-        <p><strong>Lumen Method (IES HB-10):</strong> The average maintained illuminance on the workplane is calculated as:</p>
-        <p style="margin-left:1.5rem"><em>E<sub>avg</sub> = (N × F × CU × LLF) / A</em></p>
-        <table class="results-table" aria-label="Lumen method parameters">
-          <thead><tr><th>Symbol</th><th>Parameter</th><th>Typical value</th></tr></thead>
-          <tbody>
-            <tr><td>N</td><td>Number of luminaires</td><td>—</td></tr>
-            <tr><td>F</td><td>Initial rated lumens per luminaire</td><td>From IES file or manufacturer. The light that leaves the luminaire, not the rating of its lamps</td></tr>
-            <tr><td>CU</td><td>Coefficient of Utilization</td><td>From CU table (RCR + reflectances)</td></tr>
-            <tr><td>LLF</td><td>Light Loss Factor (maintained)</td><td>0.80 typical for LED</td></tr>
-            <tr><td>A</td><td>Room area (ft²)</td><td>L × W</td></tr>
-          </tbody>
-        </table>
-        <p><strong>Room Cavity Ratio (RCR):</strong> RCR = 5 × H<sub>c</sub> × (L + W) / (L × W), where H<sub>c</sub> = fixture mounting height − workplane height.</p>
-        <p><strong>CU table:</strong> Based on a representative generic direct-component LED troffer/panel. For final designs, use the CU table from the manufacturer's IES photometric file.</p>
-        <p><strong>Point-by-point grid:</strong> With an IES file the page works out the light at points up to 2 ft apart with the cosine-cube method, E = I(θ, φ) × cos(θ) / D². I is taken between the measured directions of the file, down (θ) and around (φ), times its ballast factor. Without one it does the same for an evenly diffuse luminaire, I(θ) = lumens / π × cos(θ), and calls the result an estimate. The estimate never makes a pass.</p>
-        <p><strong>Egress compliance (NFPA 101-2021 §7.9.2.1):</strong> Average illuminance ≥ 1.0 fc and minimum illuminance ≥ 0.1 fc along the path of egress. The minimum needs an IES file and fixture positions; without them the result is Incomplete. A luminaire that isn’t the same all round also needs the direction of its 0° plane.</p>
-        <p class="hint"><strong>Note:</strong> The CU table values are indicative. Results should be verified against the selected luminaire's manufacturer-supplied photometric data for final design documentation.</p>
-      </details>
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Egress Lighting</h1>
+          <p>Calculate average maintained illuminance using the lumen method and verify NFPA 101 §7.9.2 egress compliance (average ≥ 1 fc, minimum ≥ 0.1 fc).</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Room size, mounting height, reflectances, number of luminaires, lumens and the light loss factor. Add the IES file of the luminaire if you have it, and which way its 0° plane points.</dd></div>
+            <div><dt>What you get</dt><dd>Average light on the floor, a map of the light, and the darkest point. Without an IES file the darkest point is an estimate.</dd></div>
+            <div><dt>What it means</dt><dd>NFPA 101 asks for an average of 1 fc and at least 0.1 fc at any point when the lights start on emergency power. An estimate is never a pass.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Standards</summary>
+          <p><strong>Lumen Method (IES HB-10):</strong> The average maintained illuminance on the workplane is calculated as:</p>
+          <p style="margin-left:1.5rem"><em>E<sub>avg</sub> = (N × F × CU × LLF) / A</em></p>
+          <table class="results-table" aria-label="Lumen method parameters">
+            <thead><tr><th>Symbol</th><th>Parameter</th><th>Typical value</th></tr></thead>
+            <tbody>
+              <tr><td>N</td><td>Number of luminaires</td><td>—</td></tr>
+              <tr><td>F</td><td>Initial rated lumens per luminaire</td><td>From IES file or manufacturer. The light that leaves the luminaire, not the rating of its lamps</td></tr>
+              <tr><td>CU</td><td>Coefficient of Utilization</td><td>From CU table (RCR + reflectances)</td></tr>
+              <tr><td>LLF</td><td>Light Loss Factor (maintained)</td><td>0.80 typical for LED</td></tr>
+              <tr><td>A</td><td>Room area (ft²)</td><td>L × W</td></tr>
+            </tbody>
+          </table>
+          <p><strong>Room Cavity Ratio (RCR):</strong> RCR = 5 × H<sub>c</sub> × (L + W) / (L × W), where H<sub>c</sub> = fixture mounting height − workplane height.</p>
+          <p><strong>CU table:</strong> Based on a representative generic direct-component LED troffer/panel. For final designs, use the CU table from the manufacturer's IES photometric file.</p>
+          <p><strong>Point-by-point grid:</strong> With an IES file the page works out the light at points up to 2 ft apart with the cosine-cube method, E = I(θ, φ) × cos(θ) / D². I is taken between the measured directions of the file, down (θ) and around (φ), times its ballast factor. Without one it does the same for an evenly diffuse luminaire, I(θ) = lumens / π × cos(θ), and calls the result an estimate. The estimate never makes a pass.</p>
+          <p><strong>Egress compliance (NFPA 101-2021 §7.9.2.1):</strong> Average illuminance ≥ 1.0 fc and minimum illuminance ≥ 0.1 fc along the path of egress. The minimum needs an IES file and fixture positions; without them the result is Incomplete. A luminaire that isn’t the same all round also needs the direction of its 0° plane.</p>
+          <p class="hint"><strong>Note:</strong> The CU table values are indicative. Results should be verified against the selected luminaire's manufacturer-supplied photometric data for final design documentation.</p>
+        </details>
+      </div>
 
       <!-- ------------------------------------------------------------------ -->
       <!-- Room & Fixture Inputs                                               -->
       <!-- ------------------------------------------------------------------ -->
-      <section aria-label="Room and fixture inputs" class="field-group">
+      <div class="tool-columns tool-columns--table">
+      <section aria-label="Room and fixture inputs" class="tool-columns__inputs field-group">
         <div class="safety-beside">
         <div>
         <h2>Room Dimensions</h2>
@@ -226,11 +228,10 @@
           <button id="export-btn" type="button" class="btn" disabled>Export CSV</button>
         </div>
       </section>
-
-      <!-- ------------------------------------------------------------------ -->
-      <!-- Results                                                             -->
-      <!-- ------------------------------------------------------------------ -->
+      <div class="tool-columns__answer">
       <div id="results" hidden data-units-text="ft ft2 fc" role="region" data-say-result aria-label="Lighting study results"></div>
+      </div>
+      </div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="hazareaclassification.html" class="step-nav-prev">&#8592; Hazardous Area Classification</a>

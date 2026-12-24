@@ -1,0 +1,180 @@
+/* A study or calculator page in the new look (docs/ui-look.md): what goes in at the left, the drawing in the middle, the
+   answer on the right, and the charts and tables under those two. The page keeps the markup of tool-columns.css. */
+
+/* ---- the row at the top: heading, help, method, the project it saves to, and whether the result still holds ---- */
+body.sleek .sleek-head { margin-bottom: 0.875rem; }
+body.sleek .sleek-head .page-subtitle { margin: 0.2rem 0 0; color: var(--color-text-muted); }
+body.sleek .sleek-head > .method-panel { order: 1; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+body.sleek .sleek-head > .page-help { order: 1; }
+body.sleek .sleek-head > .page-header { flex: 1 1 24rem; }
+/* The project's lines start a row of their own. */
+body.sleek .sleek-head::before { content: ''; flex: 1 0 100%; order: 2; height: 0; }
+body.sleek .sleek-head > .page-header > #project-share-btn { min-height: 2.1rem; margin: 0; padding: 0.3rem 0.75rem; font-size: 0.875rem; }
+body.sleek main .sleek-head > details.method-panel > summary { width: fit-content; margin: 0; padding: 0.35rem 0; border: 0; background: none; color: var(--link-color); font-size: 0.875rem; font-weight: 550; list-style: none; cursor: pointer; }
+body.sleek .sleek-head > .method-panel > summary::-webkit-details-marker { display: none; }
+body.sleek .sleek-head > .method-panel > summary:hover { text-decoration: underline; }
+body.sleek .sleek-head > .method-panel[open] { flex: 1 0 100%; order: 7; box-sizing: border-box; margin: 0; padding: 0.5rem 1.4rem 1rem; border-radius: var(--radius-lg); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+body.sleek .sleek-head > .page-help[open] { order: 7; margin: 0; }
+body.sleek .sleek-head > :is(#workspace-lines, .study-cases, .unsaved-result-line) { order: 3; margin: 0; }
+body.sleek .sleek-head > #workspace-lines { flex: 0 1 auto; }
+body.sleek .sleek-head > :is(#workspace-lines, .study-cases, .study-global-freshness, .unsaved-result-line) { font-size: 0.84rem; }
+body.sleek .sleek-head > :is(#workspace-lines, .study-cases, .unsaved-result-line) .btn { min-height: 1.9rem; padding: 0.2rem 0.65rem; font-size: 0.84rem; }
+body.sleek .sleek-head > .study-cases:has(.study-cases__list) { flex: 1 0 100%; }
+body.sleek .sleek-head > .study-cases:not(:has(.study-cases__list)) :is(.study-case__result, .study-cases__title) { display: none; }
+body.sleek .sleek-head > .study-global-freshness { order: 4; margin: 0; padding: 0.3rem 0.9rem; border: 0; border-radius: var(--radius-pill); background: none; color: var(--color-text-muted); font-size: 0.875rem; }
+body.sleek .sleek-head > .study-global-freshness--current { order: 3; padding-inline: 0; }
+body.sleek .sleek-head > .study-global-freshness--current::before { content: '\2713'; margin-right: 0.35rem; color: var(--success-text); font-weight: 700; }
+body.sleek .sleek-head > .study-global-freshness--current > * { display: inline; margin: 0; }
+body.sleek .sleek-head > .study-global-freshness .btn { min-height: 2rem; margin: 0; padding: 0.25rem 0.75rem; font-size: 0.875rem; }
+/* Nothing saved yet is no warning. What is out of date, incomplete or not confirmed is one, over the whole width. */
+body.sleek .sleek-head > .study-global-freshness:not(:has(.study-change-headline)) { display: flex; align-items: center; gap: 0.6rem; order: 3; padding-inline: 0; }
+body.sleek .sleek-head > .study-global-freshness:not(:has(.study-change-headline)) > p { margin: 0; }
+body.sleek .sleek-head > .study-global-freshness:has(.study-change-headline) { flex: 1 0 100%; box-sizing: border-box; padding: 0.7rem 1.1rem; border-radius: var(--radius-md); background: var(--warning-bg); color: var(--warning-text); }
+body.sleek main > nav[aria-label="Breadcrumb"] { display: none; }
+
+body.sleek main > .alert { margin: 0 0 0.875rem; }
+
+/* ---- fields: the name at the left and a number at the right; the long hint is behind the "?" ---- */
+.hint-tucked { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+body.sleek .helpBtn { min-width: 0; min-height: 0; width: 1.15rem; height: 1.15rem; margin: 0 0 0 0.3rem; padding: 0; border: 1px solid var(--color-control-border); border-radius: 50%; background: none; box-shadow: none; color: var(--color-text-muted); font-size: 0.72rem; font-weight: 600; line-height: 1; vertical-align: 0.1rem; }
+body.sleek .helpBtn:is(:hover, [aria-expanded="true"]) { border-color: var(--button-bg); background: var(--button-bg); color: var(--button-text); }
+body.sleek main :is(fieldset, .field-group):not(.card, .tool-columns__inputs) { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+body.sleek main fieldset > legend { padding: 0; margin: 0 0 0.5rem; font-size: 1rem; font-weight: 600; letter-spacing: -0.015em; }
+body.sleek main fieldset > legend strong { font-weight: inherit; }
+body.sleek main :is(.field-row, .form-row, .field-row-inline, fieldset, .field-group) > label { font-weight: 500; }
+
+/* The values of the site, in one quiet line. */
+body.sleek .site-strip:not(.tool-columns__inputs *) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.25rem; margin: 0 0 0.875rem; padding: 0; border: 0; background: none; }
+body.sleek .site-strip__scope { display: none; }
+body.sleek .site-strip:not(.tool-columns__inputs *) > .site-strip__head { display: contents; }
+body.sleek .site-strip:not(.tool-columns__inputs *) .site-strip__head > :first-child { font-size: 0.9375rem; font-weight: 550; margin: 0; }
+body.sleek .site-strip:not(.tool-columns__inputs *) .site-strip__head > .btn { order: 2; min-height: 2rem; margin: 0; padding: 0.25rem 0.75rem; font-size: 0.875rem; }
+body.sleek .site-strip:not(.tool-columns__inputs *) > .site-strip__values { margin: 0; }
+body.sleek .site-strip:not(.tool-columns__inputs *) > :is(.site-strip__notices, .site-strip__form):not(:empty, [hidden]) { flex: 1 0 100%; order: 3; }
+body.sleek .site-strip__form { box-sizing: border-box; margin: 0; padding: 1rem 1.25rem; border: 0; border-radius: var(--radius-lg); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+
+body.sleek .tool-columns { gap: 0.875rem; }
+body.sleek .tool-columns__inputs { box-sizing: border-box; padding: 1.1rem 1.25rem; border-radius: var(--radius-lg); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+body.sleek .tool-columns__inputs :is(.card, section, form) { padding: 0; margin: 0; background: none; box-shadow: none; border: 0; outline: 0; }
+body.sleek .tool-columns__inputs :is(fieldset, .field-group, .site-strip, .project-input-panel, .project-picker, .load-picker, .optional-inputs, h2:not(:first-child)):not([hidden]) { margin: 0 0 1rem; padding: 0 0 1rem; border: 0; border-bottom: 1px solid var(--row-divider-color); border-radius: 0; background: none; box-shadow: none; }
+body.sleek .tool-columns__inputs h2:not(.answer__headline) { margin: 0 0 0.5rem; padding: 0; border: 0; font-size: 1rem; font-weight: 600; letter-spacing: -0.015em; }
+body.sleek .tool-columns__inputs .field-row-inline + h2 { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--row-divider-color); }
+body.sleek .tool-columns__inputs :is(.field-hint, .hint) { font-size: 0.8125rem; line-height: 1.4; }
+body.sleek .tool-columns__inputs .project-input-panel__title, body.sleek .tool-columns__inputs .project-input-panel__title strong { font-size: 0.9375rem; font-weight: 600; }
+body.sleek .tool-columns__inputs .btn:not(.primary-btn, .btn-primary) { min-height: 2.1rem; margin: 0; padding: 0.3rem 0.75rem; font-size: 0.875rem; }
+body.sleek .tool-columns__inputs :is(.btn-row, .form-actions, .corrosion-form-actions, .cp-form-submit), body.sleek .tool-columns__inputs .main-actions, body.sleek .tool-columns__inputs .controls-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; }
+
+/* ---- the answer ---- */
+body.sleek .answer { box-sizing: border-box; margin: 0 0 0.875rem; padding: 1.25rem 1.4rem; border: 0; border-radius: var(--radius-lg); box-shadow: var(--card-shadow); font-weight: 400; }
+body.sleek .answer__verdict { gap: 0.7rem; }
+body.sleek .answer__headline { font-size: 1.3rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.28; }
+body.sleek .answer__measures { gap: 0.75rem; margin-top: 1.1rem; }
+body.sleek .answer-measure__head { justify-content: space-between; }
+body.sleek .answer-measure__label { color: var(--color-text-muted); font-size: 0.9rem; font-weight: 400; }
+body.sleek .answer-measure__value { font-weight: 600; }
+body.sleek .answer-measure:first-child .answer-measure__head { display: block; }
+body.sleek .answer-measure:first-child .answer-measure__value { display: block; margin: 0.1rem 0 0.4rem; font-size: 2.1rem; font-weight: 550; letter-spacing: -0.045em; line-height: 1.1; }
+body.sleek .answer--outdated .answer-measure__value { color: var(--color-text-muted); }
+body.sleek .answer__facts { margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid var(--row-divider-color); }
+body.sleek .answer__fact dt { font-size: 0.8375rem; }
+body.sleek .answer__next { border-color: var(--row-divider-color); }
+body.theme-high-contrast.sleek :is(.answer, .tool-columns__inputs, .sketch) { outline: 1px solid var(--color-text); outline-offset: -1px; box-shadow: none; }
+
+body.sleek .sketch { box-sizing: border-box; margin: 0 0 0.875rem; padding: 1rem 1.25rem; border: 0; border-radius: var(--radius-lg); box-shadow: var(--card-shadow); }
+body.sleek :is(.viz-figure:not(.answer *, .card *), #svgContainer:not(.sketch, .card *):has(svg), .clash-picture, .conduit-iso-panel) { box-sizing: border-box; margin: 0 0 0.875rem; padding: 1rem 1.25rem; border-radius: var(--radius-lg); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+
+/* What stands under the answer: tables and charts on white, notes without boxes. */
+body.sleek main .table-box:not(.card *, .answer *, .sleek-card *, .tool-columns__inputs *, .viz-figure *, dialog *) { box-sizing: border-box; margin: 0 0 0.875rem; padding: 0.35rem 0.75rem; border-radius: var(--radius-lg); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+body.sleek .tool-columns__answer h2:not(.answer *, .sr-only) { margin: 0.6rem 0 0.6rem; font-size: 1.15rem; font-weight: 600; letter-spacing: -0.02em; }
+body.sleek .tool-columns__answer h3:not(.answer *, .sr-only) { margin: 0.4rem 0 0.5rem; font-size: 1rem; font-weight: 600; letter-spacing: -0.015em; }
+body.sleek .tool-columns__answer details:not(.answer *, .viz-numbers) { margin: 0 0 0.875rem; }
+body.sleek main details:not(.card, .page-help, .answer *, .viz-numbers, .command-menu) > summary { font-weight: 550; }
+body.sleek main > .card:has(> #study-review-panel, > #study-basis-panel) { padding: 0.75rem 1.25rem; }
+body.sleek main [data-no-result] { margin: 0 0 0.875rem; padding: 1.5rem 1rem; border: 1px dashed var(--color-control-border); border-radius: var(--radius-lg); color: var(--color-text-muted); text-align: center; }
+/* Before a run nothing stands in the place of the answer, so it says what comes there. */
+body.sleek .tool-columns > .tool-columns__answer:not(:has(> :not([hidden], .hidden, :empty)))::before { content: "The answer appears here after a run."; box-sizing: border-box; display: grid; place-content: center; min-height: 8rem; margin: 0 0 0.875rem; padding: 1.5rem 1rem; border: 1px dashed var(--color-control-border); border-radius: var(--radius-lg); color: var(--color-text-muted); text-align: center; grid-column: 2 / -1; }
+body.sleek .tool-columns__answer:not(:has(> :not([hidden], .hidden, :empty))) > #results:empty { display: none; }
+body.sleek .tool-columns__sketch > .sketch, body.sleek .tool-columns__answer > .sketch { display: flex; flex-direction: column; justify-content: center; }
+body.sleek .sketch[hidden] { display: none; }
+
+body.sleek ul.drc-findings > .drc-finding { padding: 0.35rem 0; border: 0; background: none; box-shadow: none; }
+body.sleek :not(ul) > .drc-finding { border-block: 0; border-right: 0; border-radius: var(--radius-md); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+body.sleek ul.drc-findings { margin: 0 0 0.875rem; padding-left: 1.2rem; }
+/* An answer inside a card is part of it. */
+body.sleek .card .answer { padding: 0; margin: 0 0 1rem; background: none; box-shadow: none; }
+/* A project's place in the flow, and the pages before and after it. */
+body.sleek main > .workflow-next-action:not(.home-next-action) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0 0 0.875rem; padding: 0.9rem 1.25rem; border: 0; border-radius: var(--radius-lg); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+body.sleek .workflow-next-action .btn { min-height: 2.1rem; margin: 0; padding: 0.3rem 0.75rem; font-size: 0.875rem; }
+body.sleek .tray-step::before, body.sleek :is(#trayParameters, #compartmentConfig, .tray-cable-entry-card)::before { content: none; }
+
+/* ---- a study of the whole project: the charts and tables at the left, and on the right the answer and what it was run with ---- */
+body.sleek :is(.study-chart, .quick-place):not(:empty, [hidden], .card *, .answer *, .arcflash-study *) { box-sizing: border-box; margin: 0; padding: 1rem 1.25rem; border: 0; border-radius: var(--radius-lg); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+.project-study .sleek-columns__work > * { min-width: 0; margin: 0; }
+.project-study .sleek-columns__work > :is(.study-chart:empty, .table-scroll-container:has(> table[hidden]), .table-scroll-container:has(> .table-box > table[hidden])) { display: none; }
+.project-study .sleek-columns__work .viz-bar { grid-template-columns: minmax(6rem, 10rem) minmax(4rem, 1fr) minmax(8rem, 15rem); }
+.project-study .sleek-panel { align-self: start; }
+.project-study .sleek-panel form { display: grid; gap: 0.75rem; margin: 0.6rem 0; }
+.project-study .sleek-panel form label { display: grid; gap: 0.3rem; min-width: 0; margin: 0; }
+.project-study .sleek-panel :is(select, input:not([type="checkbox"])) { width: 100%; box-sizing: border-box; }
+.project-study .sleek-panel :is(.study-actions, .controls-row) { display: grid; gap: 0.5rem; margin: 0; }
+.project-study .sleek-panel :is(.study-actions, .controls-row) > * { width: 100%; margin: 0; }
+.project-study .sleek-panel p { margin: 0.35rem 0; }
+.project-study .sleek-panel :is(.answer, .study-result-summary) { padding: 0; margin: 0; border: 0; background: none; box-shadow: none; }
+.project-study .sleek-panel .answer__headline { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
+.project-study .sleek-panel .answer__facts { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 1099px) {
+  .project-study, .project-study .sleek-panel { display: contents; }
+  .project-study .sleek-panel > *, .project-study .sleek-columns__work { margin: 0 0 0.875rem; }
+  .project-study .sleek-panel > :not(:empty, [hidden]) { padding: 1.1rem 1.15rem; border: 0; border-radius: var(--radius-lg); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+  body.sleek .main-content:has(> .project-study) { display: flex; flex-direction: column; }
+  body.sleek .main-content:has(> .project-study) > * { order: 4; }
+  body.sleek .main-content:has(> .project-study) > :is(.sleek-head, .workflow-step-nav, .quick-network, nav[aria-label="Breadcrumb"], .alert) { order: 0; }
+  .project-study .sleek-panel > * { order: 1; }
+  .project-study .sleek-columns__work { order: 2; }
+}
+
+body.sleek .tool-columns__answer :is(.study-chart, .quick-place):not(:empty, [hidden]) { margin-bottom: 0.875rem; }
+body.sleek :is(.tool-columns__answer, .sleek-columns__work) .viz-bars:not(.card *, .answer *, .study-chart *, .quick-place *, .viz-figure *, .arcflash-study *) { box-sizing: border-box; margin: 0 0 0.875rem; padding: 1rem 1.25rem; border-radius: var(--radius-lg); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+/* A card in a card is a part of it. */
+body.sleek :is(.study-chart, .quick-place, .card, .tool-columns__inputs) :is(.viz-figure, .sketch) { margin: 0.75rem 0 0; padding: 0; background: none; box-shadow: none; outline: 0; }
+body.sleek .sleek-panel .study-result-summary { font-weight: 400; }
+body.sleek main > .callout.warning { margin: 0 0 0.875rem; }
+
+/* ---- the place of each part in a wide window ---- */
+@media (min-width: 1100px) {
+  body.sleek .tool-columns { grid-template-areas: none; grid-template-columns: 19rem minmax(0, 1fr); grid-template-rows: repeat(40, auto) 1fr; gap: 0 0.875rem; align-items: start; }
+  body.sleek .tool-columns > .tool-columns__inputs { grid-area: 1 / 1 / -1 / 2; position: sticky; top: 0.875rem; max-height: max(24rem, calc(100dvh - 9.75rem)); overflow-y: auto; scrollbar-width: thin; margin-bottom: 0.875rem; }
+  /* What wraps the answer steps aside, so that the answer, the drawing and what follows find their places in the grid. */
+  body.sleek .tool-columns > .tool-columns__answer, body.sleek .tool-columns__answer :has(.answer):not(:has(> .answer), .answer, .answer *) { display: contents; }
+  body.sleek .tool-columns > .tool-columns__sketch, body.sleek .tool-columns__answer > *, body.sleek .tool-columns__answer :has(.answer):not(:has(> .answer)) > * { grid-area: auto / 2 / auto / -1; min-width: 0; }
+  body.sleek .tool-columns__inputs :is(.field-row, .study-fields > .field-group):has(> input[type="number"]):not([hidden], .hidden) { display: grid; grid-template-columns: minmax(0, 1fr) 7.25rem; align-items: center; gap: 0.15rem 0.75rem; margin: 0 0 0.55rem; }
+  body.sleek .tool-columns__inputs :is(.field-row, .study-fields > .field-group):has(> input[type="number"]) > * { grid-column: 1 / -1; }
+  body.sleek .tool-columns__inputs :is(.field-row, .study-fields > .field-group):has(> input[type="number"]) > label { grid-column: 1; margin: 0; line-height: 1.3; }
+  body.sleek .tool-columns__inputs :is(.field-row, .study-fields > .field-group) > input[type="number"] { grid-column: 2; width: 100%; margin: 0; }
+  body.sleek .tool-columns__inputs .field-row:has(> .field-unit):not([hidden], .hidden) { grid-template-columns: minmax(0, 1fr) 5.75rem auto; }
+  body.sleek .tool-columns__inputs .field-row > .field-unit { grid-column: 3; }
+  body.sleek .tool-columns__inputs .field-row-inline { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+  body.sleek .tool-columns__inputs :is(.study-fields, .study-split) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+  body.sleek .tool-columns--table .tool-columns__inputs .study-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 0 1.25rem; }
+  body.sleek .tool-columns__inputs fieldset { grid-template-columns: minmax(0, 1fr); }
+  body.sleek .tool-columns__inputs :is(.main-actions, .controls-row, .btn-row, .form-actions, .corrosion-form-actions, .cp-form-submit, #controls):has(:is(.primary-btn, .btn-primary)) { position: sticky; bottom: -1.1rem; z-index: 2; margin: 0 -1.25rem -1.1rem; padding: 0.75rem 1.25rem 1.1rem; background: var(--color-surface-strong); box-shadow: 0 -1px 0 var(--row-divider-color); }
+  body.sleek .tool-columns__inputs form > .primary-btn, body.sleek form.tool-columns__inputs > .primary-btn { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 0 0 1.1rem var(--color-surface-strong); }
+  body.sleek .tool-columns__inputs :is(.primary-btn, .btn-primary) { flex: 1 1 100%; width: 100%; margin: 0; }
+}
+/* Where a table is what goes in, it gets more of the width. */
+@media (min-width: 1240px) { body.sleek .tool-columns--table { grid-template-columns: minmax(26rem, 30rem) minmax(0, 1fr); } }
+/* With the room for it the answer stands beside the drawing, as high as it, and the rest runs under both. */
+@media (min-width: 1360px) {
+  body.sleek .tool-columns:not(.tool-columns--table) { grid-template-columns: 19rem minmax(0, 1fr) 21rem; }
+  body.sleek .tool-columns:not(.tool-columns--table):has(.sketch:not([hidden])) .tool-columns__answer :has(> .answer) { grid-area: 1 / 3; align-self: stretch; display: grid; }
+  body.sleek .tool-columns:not(.tool-columns--table):has(.sketch:not([hidden])) .tool-columns__sketch, body.sleek .tool-columns:not(.tool-columns--table) .tool-columns__answer > .sketch { grid-area: 1 / 2; align-self: stretch; display: grid; }
+  body.sleek .tool-columns:not(.tool-columns--table):has(.sketch:not([hidden])) .tool-columns__answer > :is(#results:empty, :has(> [data-no-result])) { grid-area: 1 / 3; align-self: stretch; margin-bottom: 0.875rem; }
+  body.sleek .tool-columns:not(.tool-columns--table):has(.sketch:not([hidden])) .tool-columns__answer > #results:empty::before { display: grid; align-content: center; height: 100%; box-sizing: border-box; border-color: var(--color-control-border); border-radius: var(--radius-lg); }
+  body.sleek .tool-columns:not(.tool-columns--table):has(.sketch:not([hidden])) > .tool-columns__answer:not(:has(> :not([hidden], .hidden, :empty)))::before { grid-area: 1 / 3; }
+  /* Without a drawing the answer has the width: its words at the left, its numbers at the right. */
+  body.sleek :is(.tool-columns:not(:has(.sketch:not([hidden]))), .tool-columns__answer:not(.tool-columns *), .card:not(.heattrace-results-card)) .answer:has(.answer__measures) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 2.5rem; align-content: start; }
+  body.sleek :is(.tool-columns:not(:has(.sketch:not([hidden]))), .tool-columns__answer:not(.tool-columns *), .card:not(.heattrace-results-card)) .answer > * { grid-column: 1; }
+  body.sleek :is(.tool-columns:not(:has(.sketch:not([hidden]))), .tool-columns__answer:not(.tool-columns *), .card:not(.heattrace-results-card)) .answer > .answer__measures { grid-area: 1 / 2 / span 8 / 3; margin-top: 0; align-content: start; }
+}
+/* A formula stands on the paper color, in the text color. */
+body.sleek main pre { background: var(--color-surface); color: var(--color-text); }

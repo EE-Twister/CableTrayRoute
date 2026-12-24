@@ -24,7 +24,7 @@
   <script src="dist/vendor/xlsx.full.min.js" defer></script>
   <script type="module" src="dist/equipmentlist.js" defer></script>
 </head>
-<body data-report-title="Equipment List">
+<body class="sleek" data-report-title="Equipment List">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -85,22 +85,24 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header equipment-page-header">
-        <div class="equipment-page-heading">
-          <h1>Equipment List</h1>
-          <p>Manage the equipment records referenced by loads, one-lines, schedules, and reports.</p>
-        </div>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help">
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>One row for each item: tag, description, voltage and location at least. You can also import a list from Excel or CSV.</dd></div>
-          <div><dt>What you get</dt><dd>The equipment register that the Load List, One-Line, arrangements and reports read, with a bar for each kind of value that is still missing.</dd></div>
-          <div><dt>What it means</dt><dd>The tag ties the pages together, so keep it the same everywhere. Tag and voltage come first. A full bar means that the value is entered, not that a rating has been checked.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header equipment-page-header">
+          <div class="equipment-page-heading">
+            <h1>Equipment List</h1>
+            <p>Manage the equipment records referenced by loads, one-lines, schedules, and reports.</p>
+          </div>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>One row for each item: tag, description, voltage and location at least. You can also import a list from Excel or CSV.</dd></div>
+            <div><dt>What you get</dt><dd>The equipment register that the Load List, One-Line, arrangements and reports read, with a bar for each kind of value that is still missing.</dd></div>
+            <div><dt>What it means</dt><dd>The tag ties the pages together, so keep it the same everywhere. Tag and voltage come first. A full bar means that the value is entered, not that a rating has been checked.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+      </div>
       <section class="card equipment-list-page">
         <div id="equipment-answer" data-say-result></div>
         <ul id="equipment-completeness" class="gap-bars" aria-label="How complete the list is" hidden></ul>

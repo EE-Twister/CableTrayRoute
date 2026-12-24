@@ -33,7 +33,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/cableFaultBracing.js" defer></script>
 </head>
-<body class="cablefaultbracing-page" data-report-title="Cable Fault Bracing" data-onboarding="manual">
+<body class="cablefaultbracing-page sleek" data-report-title="Cable Fault Bracing" data-onboarding="manual">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -95,66 +95,67 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Cable Fault Bracing</h1>
-        <p>Check the cleat strength needed to restrain cables during a short-circuit event, then compare the result against a selected cleat rating or the project Cable Schedule.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Fault current and X/R from Short Circuit, how the cables lie, the distance between cleats and, if you have one, the cleat’s rating. A cable of the project fills them in.</dd></div>
-          <div><dt>What you get</dt><dd>The strength a cleat needs with its safety factor, a pass or a fail against its rating, and how far apart it may stand. Or the same for every cable of the project.</dd></div>
-          <div><dt>What it means</dt><dd>The cleat’s rated strength must be at least the strength shown. If it is not, put the cleats closer together or choose a stronger one: the force grows with the square of the current.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Cable Fault Bracing</h1>
+          <p>Check the cleat strength needed to restrain cables during a short-circuit event, then compare the result against a selected cleat rating or the project Cable Schedule.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Fault current and X/R from Short Circuit, how the cables lie, the distance between cleats and, if you have one, the cleat’s rating. A cable of the project fills them in.</dd></div>
+            <div><dt>What you get</dt><dd>The strength a cleat needs with its safety factor, a pass or a fail against its rating, and how far apart it may stand. Or the same for every cable of the project.</dd></div>
+            <div><dt>What it means</dt><dd>The cleat’s rated strength must be at least the strength shown. If it is not, put the cleats closer together or choose a stronger one: the force grows with the square of the current.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>During a short-circuit fault, the peak current flowing through adjacent
+          conductors generates repulsive electromagnetic forces.  Cable cleats or
+          securing ties must resist these forces across their tributary span.
+          This calculator quantifies the required rated tensile strength of the
+          securing component per <strong>IEC 61914:2015</strong>.</p>
 
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>During a short-circuit fault, the peak current flowing through adjacent
-        conductors generates repulsive electromagnetic forces.  Cable cleats or
-        securing ties must resist these forces across their tributary span.
-        This calculator quantifies the required rated tensile strength of the
-        securing component per <strong>IEC 61914:2015</strong>.</p>
+          <p><strong>1. Peak factor κ</strong> (IEC 60909-0:2016 §4.3.1.1):</p>
+          <pre>κ = 1.02 + 0.98 × e^(−3R/X)</pre>
+          <p>Range: 1.02 (purely resistive) to ≈ 2.0 (purely inductive).
+          Typical values: LV switchboard X/R ≈ 5 → κ ≈ 1.36;
+          MV cable fault X/R ≈ 15 → κ ≈ 1.73.</p>
 
-        <p><strong>1. Peak factor κ</strong> (IEC 60909-0:2016 §4.3.1.1):</p>
-        <pre>κ = 1.02 + 0.98 × e^(−3R/X)</pre>
-        <p>Range: 1.02 (purely resistive) to ≈ 2.0 (purely inductive).
-        Typical values: LV switchboard X/R ≈ 5 → κ ≈ 1.36;
-        MV cable fault X/R ≈ 15 → κ ≈ 1.73.</p>
+          <p><strong>2. Peak fault current:</strong></p>
+          <pre>i_peak = κ × √2 × I_sc</pre>
 
-        <p><strong>2. Peak fault current:</strong></p>
-        <pre>i_peak = κ × √2 × I_sc</pre>
-
-        <p><strong>3. Electromagnetic force per unit length</strong>
-        (Biot–Savart / Ampère's force law):</p>
-        <pre>Single-phase:   F = 2×10⁻⁷ × i_peak² / d   [N/m]
+          <p><strong>3. Electromagnetic force per unit length</strong>
+          (Biot–Savart / Ampère's force law):</p>
+          <pre>Single-phase:   F = 2×10⁻⁷ × i_peak² / d   [N/m]
 Three-phase:    F = √3×10⁻⁷ × i_peak² / d  [N/m]</pre>
-        <p>where <em>d</em> is the centre-to-centre cable spacing in metres.
-        The three-phase formula applies to both trefoil and flat (single-layer)
-        arrangements and represents the analytically derived maximum force on
-        the worst-case conductor over one fault cycle.</p>
+          <p>where <em>d</em> is the centre-to-centre cable spacing in metres.
+          The three-phase formula applies to both trefoil and flat (single-layer)
+          arrangements and represents the analytically derived maximum force on
+          the worst-case conductor over one fault cycle.</p>
 
-        <p><strong>4. Cleat tensile load:</strong></p>
-        <pre>T = F × L_cleat_spacing   [N]</pre>
+          <p><strong>4. Cleat tensile load:</strong></p>
+          <pre>T = F × L_cleat_spacing   [N]</pre>
 
-        <p><strong>5. Required rated cleat strength</strong>
-        (IEC 61914 default safety factor = 2.5):</p>
-        <pre>T_req = T × SF   [kN]</pre>
-        <p>Select a cleat whose IEC 61914 rated strength ≥ T_req.
-        Verify the cleat OD range covers the cable outer diameter.</p>
+          <p><strong>5. Required rated cleat strength</strong>
+          (IEC 61914 default safety factor = 2.5):</p>
+          <pre>T_req = T × SF   [kN]</pre>
+          <p>Select a cleat whose IEC 61914 rated strength ≥ T_req.
+          Verify the cleat OD range covers the cable outer diameter.</p>
 
-        <p>Citations:
-          <a href="docs/standards.html">IEC 60909-0:2016</a>,
-          IEC 61914:2015 — Cable cleats for electrical installations.
-        </p>
-        <p>See also:
-          <a href="seismicBracing.html">Seismic Bracing</a>,
-          <a href="supportspan.html">Support Span</a>,
-          <a href="shortCircuit.html">Short Circuit</a>.
-        </p>
-      </details>
+          <p>Citations:
+            <a href="docs/standards.html">IEC 60909-0:2016</a>,
+            IEC 61914:2015 — Cable cleats for electrical installations.
+          </p>
+          <p>See also:
+            <a href="seismicBracing.html">Seismic Bracing</a>,
+            <a href="supportspan.html">Support Span</a>,
+            <a href="shortCircuit.html">Short Circuit</a>.
+          </p>
+        </details>
+      </div>
 
       <div class="tool-columns">
       <div class="tool-columns__sketch"><div id="bracing-sketch"></div></div>
@@ -284,10 +285,11 @@ Three-phase:    F = √3×10⁻⁷ × i_peak² / d  [N/m]</pre>
         </div>
       </fieldset>
 
-      <div id="controls" class="main-actions">
+      <p class="fault-bracing-action-status" id="faultBracingActionStatus" role="status"></p>
+
+        <div id="controls" class="main-actions">
         <button class="btn primary-btn" id="calcBtn" type="button">Calculate Required Cleat Strength</button>
       </div>
-      <p class="fault-bracing-action-status" id="faultBracingActionStatus" role="status"></p>
       </div>
       <div class="tool-columns__answer">
       <div id="results" data-units-text="mm N/m kN&gt;lbf" role="region" data-say-result aria-label="Fault bracing results"></div>

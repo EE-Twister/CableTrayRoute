@@ -278,7 +278,7 @@
     }
   </style>
 </head>
-<body class="projectreport-page" data-report-title="Project Report">
+<body class="projectreport-page sleek" data-report-title="Project Report">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -347,21 +347,22 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>Project Report</h1>
-        <p class="page-subtitle">Collect schedules and study results into one report with a cover, sections and snapshots.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Cover data, the revision table and the sections you want. A preset ticks the usual ones.</dd></div>
-          <div><dt>What you get</dt><dd>One calculation book with schedules and study results, as PDF, Excel, HTML or JSON.</dd></div>
-          <div><dt>What it means</dt><dd>A section marked out of date holds a result from before the last change: rerun that study and generate the preview again.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Project Report</h1>
+          <p class="page-subtitle">Collect schedules and study results into one report with a cover, sections and snapshots.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Cover data, the revision table and the sections you want. A preset ticks the usual ones.</dd></div>
+            <div><dt>What you get</dt><dd>One calculation book with schedules and study results, as PDF, Excel, HTML or JSON.</dd></div>
+            <div><dt>What it means</dt><dd>A section marked out of date holds a result from before the last change: rerun that study and generate the preview again.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+      </div>
       <div class="rpt-mobile-primary-actions" role="toolbar" aria-label="Primary report actions">
         <button id="rpt-mobile-generate-btn" type="button" class="btn primary-btn">Generate Preview</button>
         <button id="rpt-mobile-print-btn" type="button" class="btn">Print / PDF</button>

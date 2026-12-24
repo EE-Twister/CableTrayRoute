@@ -1,0 +1,201 @@
+/* The pages that draw their own cards, in the new look (docs/ui-look.md): one white card for a part, no boxes in boxes,
+   and small headings in ordinary letters. What a page needs beyond that is at its name below. */
+
+/* ---- small lines over a heading ---- */
+body.sleek main :is([class*="eyebrow"], [class*="kicker"]) { margin: 0 0 0.15rem; color: var(--color-text-muted); font-size: 0.8125rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
+
+/* ---- tabs: one strip, the chosen one raised ---- */
+body.sleek main :is(.tab-bar, .tool-tabs, .gg-tab-bar, .rpt-view-tabs):not([hidden]) { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; box-sizing: border-box; gap: 0; margin: 0 0 0.875rem; padding: 3px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--color-text) 7%, transparent); }
+body.sleek main :is(.tab-bar, .tool-tabs, .gg-tab-bar, .rpt-view-tabs) > button { flex: none; min-height: 2.1rem; margin: 0; padding: 0.35rem 0.8rem; border: 0; border-radius: 9px; background: none; box-shadow: none; color: var(--color-text-muted); font-size: 0.9rem; font-weight: 550; }
+body.sleek main :is(.tab-bar, .tool-tabs, .gg-tab-bar, .rpt-view-tabs) > button:is([aria-selected="true"], [aria-pressed="true"]) { background: var(--color-surface-strong); color: var(--color-text); box-shadow: 0 1px 3px color-mix(in srgb, var(--color-text) 22%, transparent); }
+body.theme-high-contrast.sleek main :is(.tab-bar, .tool-tabs, .gg-tab-bar, .rpt-view-tabs) > button:is([aria-selected="true"], [aria-pressed="true"]) { outline: 2px solid var(--color-text); outline-offset: -2px; text-decoration: underline; }
+
+/* ---- a part of a page that has a card of its own ---- */
+body.sleek main :is(.grid-visual-panel, .groundgrid-coach-card, .groundgrid-explainer-card, .groundgrid-results-detail, .gg-panel-content,
+  .lp-visual-panel, .lp-risk-panel, .lp-guidance-panel, .lp-compliance-panel, .lp-bom-panel, .lightningprotection-page .results-panel,
+  .corrosion-reference-card, .corrosion-results-card, .cp-result-section, .cp-layout-panel, .haz-map-panel) { box-sizing: border-box; margin: 0 0 0.875rem; padding: 1.1rem 1.35rem; border: 0; border-radius: var(--radius-lg); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+body.theme-high-contrast.sleek main :is(.grid-visual-panel, .groundgrid-coach-card, .groundgrid-explainer-card, .groundgrid-results-detail, .gg-panel-content, .lp-visual-panel, .lp-risk-panel, .lp-guidance-panel, .lp-compliance-panel, .lp-bom-panel, .corrosion-reference-card, .haz-map-panel, .heattrace-sidebar, .heattrace-dashboard-card) { outline: 1px solid var(--color-text); outline-offset: -1px; }
+
+/* ---- Ground Grid and Lightning Protection ---- */
+body.groundgrid-page.sleek, body.lightningprotection-page.sleek { background: var(--color-surface); }
+body.sleek .sleek-head > :is(.lp-hero, .groundgrid-hero) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0; }
+body.sleek :is(.lp-hero, .groundgrid-hero) > div:first-child { flex: 1 1 20rem; }
+body.sleek .lp-hero-status { padding: 0; border: 0; background: none; box-shadow: none; font-size: 0.875rem; }
+body.sleek .lp-status-icon { width: 1.75rem; height: 1.75rem; font-size: 1rem; border-radius: 9px; }
+body.sleek .tool-columns__inputs :is(.groundgrid-panel-header, .lp-panel-header) { padding: 0 0 0.75rem; }
+body.sleek .tool-columns__inputs :is(.groundgrid-unit-row, .groundgrid-input-section, .lp-input-section) { padding: 0 0 1rem; }
+body.sleek .tool-columns__inputs .lp-unit-bar { margin: 0 0 1rem; padding: 0.6rem 0.75rem; border: 0; border-radius: var(--radius-md); }
+body.sleek .lp-unit-bar > span { font-weight: 550; letter-spacing: 0; text-transform: none; font-size: 0.875rem; }
+body.sleek .tool-columns__inputs .lp-input-section > legend { padding: 0; }
+body.sleek .lp-section-intro { margin: 0 0 0.6rem; padding: 0; color: var(--color-text-muted); font-size: 0.8125rem; }
+body.sleek :is(.lp-kpi-card, .groundgrid-kpi-card) { padding: 0.75rem 0.9rem; border: 0; border-radius: var(--radius-md); background: var(--color-surface); box-shadow: none; }
+body.sleek .groundgrid-guidance-grid { margin: 0; gap: 0.875rem; }
+
+/* ---- Time-Current Curves: the controls in one row, the chart with nearly the whole width ---- */
+body.sleek .tcc-study-card { padding: 1.1rem 1.35rem; }
+body.sleek .tcc-readiness-summary { margin-top: 0.75rem; padding: 0.6rem 0; border: 0; border-block: 1px solid var(--row-divider-color); border-radius: 0; background: none; }
+body.sleek .tcc-readiness-metrics > div { border: 0; background: none; }
+body.sleek :is(.tcc-chart-container, .tcc-oneline-preview) { border: 0; border-radius: var(--radius-md); background: var(--color-surface); }
+body.sleek .tcc-controls :is(button, select, input, summary) { border-radius: 11px; }
+
+/* ---- Cathodic Protection ---- */
+body.sleek .cp-quick-start { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.25rem; margin: 0 0 0.875rem; padding: 0; border: 0; background: none; }
+body.sleek .cp-quick-start > div { display: none; }
+body.sleek .cp-quick-start__steps { display: flex; flex-wrap: wrap; gap: 0.35rem 1.25rem; }
+body.sleek .cp-quick-start__steps li { padding: 0; border: 0; background: none; }
+body.sleek .cp-quick-start__steps li > span { width: 1.35rem; height: 1.35rem; background: color-mix(in srgb, var(--color-primary) 14%, transparent); color: var(--link-color); }
+body.sleek .cp-quick-start__steps small { display: none; }
+body.sleek .cp-quick-start__note { flex: 1 0 100%; }
+body.sleek :is(.cp-supporting-workspace, .cp-form-advanced, .cp-result-disclosure, .cp-result-kpi, .cp-results-nav, .cp-compare-panel, .cp-interference-summary, .cp-delta-card) { box-sizing: border-box; margin: 0 0 0.875rem; border: 0; border-radius: var(--radius-lg); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+body.sleek .cp-modeled-coverage { margin: 0 0 0.875rem; border: 0; border-radius: var(--radius-lg); }
+body.sleek .cp-result-kpi-grid { margin: 0; gap: 0.875rem; }
+body.sleek .cp-results-header { margin: 0 0 0.75rem; }
+body.sleek .tool-columns__inputs .cp-form-advanced { background: var(--color-surface); box-shadow: none; border-radius: var(--radius-md); }
+body.sleek .cp-form-submit { display: grid; border-radius: 0; }
+
+/* ---- Dissimilar Metals ---- */
+body.sleek .corrosion-page-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0; }
+body.sleek .corrosion-header-copy { flex: 1 1 18rem; }
+body.sleek .corrosion-workflow-steps { display: none; }
+body.sleek .corrosion-results-card { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+body.sleek :is(.corrosion-action-card, .corrosion-timeline-card, .corrosion-comparison-card, .corrosion-details-card) { box-sizing: border-box; min-width: 0; margin: 0 0 0.875rem; padding: 1.1rem 1.35rem; border: 0; border-radius: var(--radius-lg); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+body.sleek .corrosion-compatibility-warning { margin: 0 0 0.875rem; border-radius: var(--radius-lg); }
+body.sleek :is(.corrosion-result-body-grid, .corrosion-timeline-grid) { grid-template-columns: minmax(0, 1fr); gap: 0.875rem; margin: 0; }
+body.sleek .corrosion-result-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+body.sleek :is(.corrosion-comparison-card, .corrosion-timeline-card) .viz-bars { margin: 0.75rem 0; padding: 0; background: none; box-shadow: none; }
+body.sleek :is(.corrosion-action-disclosure, .corrosion-assumptions) { padding: 0.5rem 0; border: 0; border-top: 1px solid var(--row-divider-color); border-radius: 0; background: none; }
+body.sleek .corrosion-reference-rail { position: static; }
+body.sleek .corrosion-severity-scale { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.5rem; }
+
+/* ---- Hazardous Area Classification ---- */
+body.sleek .haz-map-workspace > * { border-color: var(--row-divider-color); border-radius: var(--radius-md); box-shadow: none; }
+
+/* ---- Heat Trace: the inputs, the tabs and the cards stand on the page, not in a frame of their own ---- */
+body.sleek .heattrace-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1rem; margin: 0 0 0.875rem; padding: 0; border: 0; background: none; box-shadow: none; }
+body.sleek .heattrace-title-icon { display: none; }
+body.sleek .heattrace-shell { gap: 0.875rem; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+body.sleek .heattrace-sidebar { align-self: start; border: 0; border-radius: var(--radius-lg); background: var(--color-surface-strong); box-shadow: var(--card-shadow); overflow: hidden; }
+body.sleek .heattrace-section { background: none; border-color: var(--row-divider-color); }
+body.sleek .heattrace-content { background: none; border: 0; min-width: 0; }
+body.sleek .heattrace-workspace-toolbar { padding: 0 0 0.75rem; border: 0; background: none; }
+body.sleek .heattrace-panel { padding: 0; background: none; }
+body.sleek .heattrace-overview-grid { gap: 0.875rem; }
+/* Without room for both, the answer takes the row and the pipe's drawing stands under it. */
+@media (min-width: 800px) and (max-width: 1500px) {
+  body.heattracesizing-page.sleek .heattrace-overview-grid:not(.heattrace-warnings-only *) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "results results" "overview overview" "routing sensitivity" "temperature sensitivity" "breakdown sensitivity"; }
+}
+body.sleek .heattrace-dashboard-card { margin: 0 0 0.875rem; padding: 1.1rem 1.35rem; }
+body.sleek .heattrace-overview-grid > .heattrace-dashboard-card { margin: 0; }
+body.sleek .heattrace-results-card .answer { margin: 0; }
+body.sleek .tool-columns__inputs.cp-sizing-form { display: block; }
+
+/* ---- pages of words and lists: Library, Help, Field View ---- */
+body.sleek > main:not(.main-content), body.sleek .container > main:not(.main-content) { box-sizing: border-box; padding: 0.875rem 1.25rem; }
+body.sleek main input:not([type]) { box-sizing: border-box; padding: 0.4rem 0.6rem; border: 1px solid var(--color-control-border); border-radius: var(--radius-sm); background: var(--theme-control-bg); color: var(--color-text); }
+body.sleek .library-editor { padding: 1.1rem 1.35rem; border: 0; border-radius: var(--radius-lg); box-shadow: var(--card-shadow); }
+body.sleek .help-content { max-width: 68rem; }
+body.sleek .help-content > section { margin: 0 0 0.875rem; padding: 1.1rem 1.35rem; border-radius: var(--radius-lg); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+@media (min-width: 900px) {
+  body.sleek .help-content > section:has(> #all-tools) { columns: 3 14rem; }
+  body.sleek .help-content > section:has(> #all-tools) > :is(h2, h2 + p) { column-span: all; }
+  body.sleek .help-content > section:has(> #all-tools) > h3 { break-after: avoid; }
+}
+body.fieldview-page.sleek { background: var(--color-surface); }
+
+/* ---- the Project Dashboard and the reports ---- */
+body.sleek :is(.dash-kpi-card, .coach-kpi) { gap: 0.2rem; padding: 0.9rem 1rem; border: 0; border-radius: var(--radius-lg); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+body.sleek .dash-kpi-label { color: var(--color-text-muted); font-size: 0.8375rem; font-weight: 450; letter-spacing: 0; text-transform: none; }
+body.sleek .dash-kpi-value { color: var(--color-text); font-size: 1.75rem; font-weight: 550; letter-spacing: -0.04em; }
+body.sleek .dash-kpi-card--warn .dash-kpi-value { color: var(--warning-text); }
+body.sleek .dash-kpi-card--na { outline: 1.5px dashed var(--color-control-border); outline-offset: -1.5px; }
+body.theme-high-contrast.sleek .dash-kpi-card { outline: 1px solid var(--color-text); }
+body.sleek .dash-flow { margin: 0 0 0.875rem; }
+body.sleek .flow-step { border-color: transparent; box-shadow: none; }
+body.sleek .dash-flow .flow-step { border-radius: var(--radius-md); box-shadow: var(--card-shadow); }
+body.sleek .rpt-builder-layout > * { border-color: var(--row-divider-color); border-radius: var(--radius-lg); }
+body.sleek .rpt-actions { padding: 0; border: 0; background: none; }
+
+/* ---- signing in: white cards on the page's own color. These pages take light or dark from the
+        computer and have no dark-mode class, so every color comes from the theme. ---- */
+body.auth-page { background: var(--color-surface); }
+body.auth-page .auth-top-bar { border: 0; background: var(--color-surface-strong); color: var(--color-text); }
+body.auth-page .auth-card { padding: 1.5rem; border: 0; background: none; box-shadow: none; backdrop-filter: none; }
+body.auth-page .auth-pane { border: 0; border-radius: var(--radius-lg); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+body.auth-page.theme-high-contrast .auth-pane { outline: 1px solid var(--color-text); }
+body.auth-page :is(.auth-subtitle, .auth-description, .auth-note) { color: var(--color-text-muted); }
+body.auth-page .auth-form input { border-radius: var(--radius-sm); background: var(--theme-control-bg); color: var(--color-text); }
+body.auth-page .auth-form input::placeholder { color: var(--color-text-muted); }
+body.auth-page .auth-form .primary-btn { margin-inline: 0; }
+body.sleek .fv-pick input { border: 1px solid var(--color-control-border); border-radius: var(--radius-sm); background: var(--theme-control-bg); }
+
+/* ---- small leftovers, seen on the pages ---- */
+body.sleek .arcflash-numbers:not(:has(table:not([hidden]))) { display: none; }
+body.sleek #library-version { width: 9rem; }
+body.sleek .kpi-row .kpi-card { padding: 0.9rem 1rem; border: 0; border-radius: var(--radius-lg); background: var(--color-surface-strong); box-shadow: var(--card-shadow); color: var(--color-text); text-align: left; }
+body.sleek .kpi-row .kpi-card .kpi-value { color: var(--color-text); font-weight: 550; letter-spacing: -0.04em; }
+body.theme-high-contrast.sleek .kpi-row .kpi-card { outline: 1px solid var(--color-text); }
+body.sleek .lp-kpi-card { min-height: 0; }
+body.sleek .lp-kpi-card .lp-kpi-icon { display: none; }
+body.sleek .lp-kpi-card strong { overflow: visible; font-size: 1.25rem; font-weight: 550; letter-spacing: -0.03em; white-space: normal; }
+body.sleek .lp-kpi-card span { font-size: 0.8rem; font-weight: 450; letter-spacing: 0; text-transform: none; }
+body.sleek .haz-map-summary { grid-template-columns: repeat(5, minmax(4.5rem, 1fr)); }
+body.sleek td .field-error { min-width: 11rem; }
+body.dissimilar-metals-page.sleek .corrosion-page-header { background: none; }
+body.dissimilar-metals-page.sleek .corrosion-input-section :is(input, select) { background: var(--theme-control-bg); color: var(--color-text); }
+body.heattracesizing-page.sleek .heattrace-action-bar { flex-wrap: wrap; background: var(--color-surface-strong); }
+body.heattracesizing-page.sleek .heattrace-action-bar > * { flex: 1 1 9rem; min-width: 0; }
+body.sleek .workflow-next-action { border: 0; border-radius: var(--radius-lg); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+body.sleek #pull-bars:not(:empty) { margin: 0.875rem 0; padding: 1.1rem 1.35rem; border-radius: var(--radius-lg); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+body.sleek :is(.sleek-columns, .tool-columns, .tool-columns__inputs, .tool-columns__answer):is([hidden], .quick-view-hidden), body.sleek [data-page-view].quick-view-hidden { display: none; }
+body.sleek .tool-columns--table .tool-columns__inputs .study-split--table { grid-template-columns: minmax(0, 1fr); }
+body.sleek .tool-columns__answer > .quick-network { padding: 1.1rem 1.35rem; border-radius: var(--radius-lg); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
+body.sleek .tool-columns__inputs .network-typed__columns { grid-template-columns: minmax(0, 1fr); }
+body.sleek .tool-columns__inputs .network-typed__columns > .sketch { order: -1; margin: 0; }
+@media (min-width: 1100px) { body.sleek .tool-columns__inputs .network-typed__columns > .sketch { position: sticky; top: -1px; z-index: 1; padding-block: 0.4rem; border-bottom: 1px solid var(--row-divider-color); background: var(--color-surface-strong); } }
+body.sleek .tool-columns__inputs .net-circuit { padding: 0.5rem 0; }
+body.sleek .library-editor { overflow-x: auto; }
+body.drc-page.sleek .main-content { box-sizing: border-box; width: 100%; max-width: none; margin-inline: 0; }
+body.sleek main textarea { box-sizing: border-box; max-width: 100%; }
+body.sleek .tool-columns__answer > .study-results:empty { display: none; }
+/* High contrast: one line around a card, and none around the parts inside it. */
+body.theme-high-contrast.sleek :is(.card .answer, .sleek-panel .answer, .answer .sketch, .viz-figure .answer, .tool-columns__inputs :is(.card, .sketch, .answer), .heattrace-dashboard-card .answer) { outline: 0; }
+@media (prefers-contrast: more) { body.auth-page .auth-pane { outline: 1px solid var(--color-text); } }
+
+/* ---- time-current curves: the chart at the left, and beside it the fault current and what it means ---- */
+body.sleek .tcc-controls { align-items: center; }
+body.sleek .tcc-controls > :is(details, .tcc-action-menu, button, label, span) { align-self: center; margin-block: 0; }
+@media (min-width: 1200px) {
+  body.sleek .tcc-study-card { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; grid-template-rows: repeat(7, auto) 1fr auto auto; gap: 0 1.25rem; align-items: start; }
+  body.sleek .tcc-study-card > * { grid-column: 1 / -1; }
+  body.sleek .tcc-study-card > .tcc-controls { grid-row: 1; }
+  body.sleek .tcc-study-card > .tcc-readiness-summary { grid-row: 2; margin-block: 0.75rem; }
+  body.sleek .tcc-study-card > #tcc-fault-source { grid-row: 3; margin-top: 0; }
+  body.sleek .tcc-study-card > .tcc-fault-fields { grid-area: 4 / 2; display: grid; gap: 0.4rem; margin: 0 0 0.75rem; }
+  body.sleek .tcc-study-card > #tcc-fault-answer { grid-area: 5 / 2; }
+  body.sleek .tcc-study-card > #coord-status-summary { grid-area: 6 / 2; }
+  body.sleek .tcc-study-card > .tcc-visualization { display: contents; }
+  body.sleek .tcc-visualization > .tcc-chart-container { grid-area: 4 / 1 / span 5; margin: 0; }
+  body.sleek .tcc-visualization > .tcc-oneline-preview { grid-area: 7 / 2; margin: 0.75rem 0 0; }
+  body.sleek .tcc-study-card > .tcc-reading { grid-row: 9; margin-top: 1rem; }
+  body.sleek .tcc-study-card > .tcc-supporting-panels { grid-row: 10; }
+}
+body.sleek .tcc-settings-grid .device-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.6rem 1rem; padding: 0.9rem 1rem; border: 0; background: var(--color-surface); text-align: left; }
+body.sleek .tcc-settings-grid .device-settings > :is(h3, h4, p) { grid-column: 1 / -1; margin: 0; }
+body.sleek .tcc-settings-grid .device-settings :is(label, div) { align-items: start; justify-items: start; margin: 0; text-align: left; }
+body.sleek .tcc-settings-grid .device-settings :is(select, input) { width: 100%; }
+
+/* Optimal Route: the figures of the selected route stand beside the answer, so that the model starts higher up. */
+@media (min-width: 1100px) {
+  body.sleek .route-summary-panel:has(> [data-route-answer] .answer) { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 0 2rem; align-items: start; }
+  body.sleek #route-summary-panel .answer { grid-template-rows: repeat(5, auto) 1fr auto; grid-auto-flow: dense; }
+  body.sleek #route-summary-panel .answer > * { grid-area: auto / 1; }
+  body.sleek #route-summary-panel .answer > .answer__measures { margin-top: 0.75rem; }
+  body.sleek #route-summary-panel .answer > .answer__facts { grid-area: 1 / 2 / span 6; margin-top: 0; padding-top: 0; border-top: 0; }
+  body.sleek #route-summary-panel .answer > .answer__next { grid-area: 7 / 2; }
+  body.sleek .route-summary-panel .route-review-kpis { grid-template-columns: minmax(0, 1fr); margin: 0; border: 0; border-radius: var(--radius-md); background: var(--color-surface); box-shadow: none; }
+  body.sleek .route-summary-panel .route-review-kpi { justify-content: flex-start; padding: 0.7rem 1rem; border: 0; }
+  body.sleek .route-summary-panel .route-review-kpi small { overflow: visible; white-space: normal; }
+}
+body.sleek :is(.route-context-density, .route-raceway-filter) select { margin: 0; }
+/* Load Flow's results keep a box of their own: the page has no drawing beside the answer, and the box is what is printed. */
+@media (min-width: 1100px) { body.sleek .tool-columns__answer > #loadflow-output { display: block; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; } }

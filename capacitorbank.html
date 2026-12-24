@@ -22,7 +22,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/capacitorbank.js" defer></script>
 </head>
-<body class="capacitorbank-page" data-report-title="Capacitor Bank Sizing">
+<body class="capacitorbank-page sleek" data-report-title="Capacitor Bank Sizing">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -84,50 +84,51 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Capacitor Bank Sizing</h1>
-        <p class="page-subtitle">Size a capacitor bank for power factor correction and check it for harmonic resonance.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Real power, present and target power factor, voltage, and the short-circuit MVA at the bus. Tick the harmonic orders that are present.</dd></div>
-          <div><dt>What you get</dt><dd>The kvar needed, a standard bank size and the order at which the bank resonates with the source.</dd></div>
-          <div><dt>What it means</dt><dd>Danger means that resonance is within 0.5 of an order that is present: use a detuned reactor. Too large a bank gives a leading power factor at light load.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Capacitor Bank Sizing</h1>
+          <p class="page-subtitle">Size a capacitor bank for power factor correction and check it for harmonic resonance.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Real power, present and target power factor, voltage, and the short-circuit MVA at the bus. Tick the harmonic orders that are present.</dd></div>
+            <div><dt>What you get</dt><dd>The kvar needed, a standard bank size and the order at which the bank resonates with the source.</dd></div>
+            <div><dt>What it means</dt><dd>Danger means that resonance is within 0.5 of an order that is present: use a detuned reactor. Too large a bank gives a leading power factor at light load.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>Power factor correction sizing follows <strong>IEEE 18-2012</strong> (Shunt Power Capacitors)
+          and <strong>IEEE 519-2022</strong> (Harmonic Limits). The resonance check uses the standard
+          parallel resonance formula.</p>
 
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>Power factor correction sizing follows <strong>IEEE 18-2012</strong> (Shunt Power Capacitors)
-        and <strong>IEEE 519-2022</strong> (Harmonic Limits). The resonance check uses the standard
-        parallel resonance formula.</p>
+          <p><strong>Required capacitor kVAR</strong> (IEEE 18-2012 §7):</p>
+          <pre>Q_cap = P × (tan(cos⁻¹(pf_existing)) − tan(cos⁻¹(pf_target)))</pre>
 
-        <p><strong>Required capacitor kVAR</strong> (IEEE 18-2012 §7):</p>
-        <pre>Q_cap = P × (tan(cos⁻¹(pf_existing)) − tan(cos⁻¹(pf_target)))</pre>
+          <p><strong>Parallel resonance harmonic order:</strong></p>
+          <pre>h_r = √(kVA_sc / kVAR_cap)</pre>
+          <p>A system impedance peak (parallel resonance) occurs near harmonic h_r. If h_r coincides
+          with a dominant harmonic produced by non-linear loads (5th, 7th, 11th, 13th), harmonic
+          voltage amplification can damage equipment and violate IEEE 519 limits.</p>
 
-        <p><strong>Parallel resonance harmonic order:</strong></p>
-        <pre>h_r = √(kVA_sc / kVAR_cap)</pre>
-        <p>A system impedance peak (parallel resonance) occurs near harmonic h_r. If h_r coincides
-        with a dominant harmonic produced by non-linear loads (5th, 7th, 11th, 13th), harmonic
-        voltage amplification can damage equipment and violate IEEE 519 limits.</p>
+          <p><strong>Detuned reactor</strong> — a series reactor placed in the capacitor branch shifts
+          the LC resonance below the nearest harmonic. Standard detuning factors:</p>
+          <ul>
+            <li><strong>5.67%</strong> — series resonance at h = 4.20 (protects against 5th harmonic)</li>
+            <li><strong>7%</strong> — series resonance at h = 3.78 (wider margin, protects against 5th)</li>
+            <li><strong>14%</strong> — series resonance at h = 2.68 (protects against 3rd harmonic)</li>
+          </ul>
+          <p>The tuning has to be below the lowest harmonic that is present, so a 3rd harmonic always asks for 14%.</p>
 
-        <p><strong>Detuned reactor</strong> — a series reactor placed in the capacitor branch shifts
-        the LC resonance below the nearest harmonic. Standard detuning factors:</p>
-        <ul>
-          <li><strong>5.67%</strong> — series resonance at h = 4.20 (protects against 5th harmonic)</li>
-          <li><strong>7%</strong> — series resonance at h = 3.78 (wider margin, protects against 5th)</li>
-          <li><strong>14%</strong> — series resonance at h = 2.68 (protects against 3rd harmonic)</li>
-        </ul>
-        <p>The tuning has to be below the lowest harmonic that is present, so a 3rd harmonic always asks for 14%.</p>
-
-        <p>Citations: <a href="docs/guide.html?doc=capacitor-bank">Capacitor Bank Sizing Guide</a>.
-        See also: <a href="harmonics.html">Harmonics</a>,
-        <a href="loadFlow.html">Load Flow</a>,
-        <a href="shortCircuit.html">Short Circuit</a>.</p>
-      </details>
+          <p>Citations: <a href="docs/guide.html?doc=capacitor-bank">Capacitor Bank Sizing Guide</a>.
+          See also: <a href="harmonics.html">Harmonics</a>,
+          <a href="loadFlow.html">Load Flow</a>,
+          <a href="shortCircuit.html">Short Circuit</a>.</p>
+        </details>
+      </div>
 
       <div class="tool-columns">
       <div class="tool-columns__sketch">

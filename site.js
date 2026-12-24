@@ -1937,11 +1937,14 @@ function initWorkflowStepNav(){
   syncStatus();
   onProjectChange(syncStatus);
 
-  // Insert before the first <section> inside main, or at the top of main
+  // Under the row with the heading, else before the first <section> inside main, or at the top of main
   const main=document.getElementById('main-content');
   if(!main) return;
+  const head=main.querySelector(':scope > .sleek-head');
   const firstSection=main.querySelector(':scope > section, :scope > header');
-  if(firstSection){
+  if(head){
+    head.insertAdjacentElement('afterend',nav);
+  }else if(firstSection){
     main.insertBefore(nav,firstSection);
   }else{
     main.prepend(nav);
@@ -2023,6 +2026,8 @@ function initActiveSampleWorkflowGuide(){
     guide.classList.add('sample-workflow-guide--integrated');
     workflowNav.querySelector('.workflow-step-nav-links')?.setAttribute('hidden','');
     workflowNav.appendChild(guide);
+  }else if(main.querySelector(':scope > .sleek-head')){
+    main.querySelector(':scope > .sleek-head').insertAdjacentElement('afterend',guide);
   }else{
     main.prepend(guide);
   }

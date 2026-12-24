@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/emf.js" defer></script>
 </head>
-<body class="emf-page" data-report-title="Magnetic Field (EMF) Analysis">
+<body class="emf-page sleek" data-report-title="Magnetic Field (EMF) Analysis">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -89,37 +89,38 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>Magnetic Field (EMF) Analysis</h1>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Phase current, number of cable sets, tray width, cable diameter, and where the field is measured. In a project, pick a tray or a cable to fill them.</dd></div>
-          <div><dt>What you get</dt><dd>The magnetic field at that point against both limits, and a curve of the field against distance.</dd></div>
-          <div><dt>What it means</dt><dd>The ICNIRP 2010 reference levels are 200 µT for the public and 1000 µT at work. A trefoil arrangement or more distance lowers the field.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <details class="method-panel">
-        <summary>Method &amp; Standards</summary>
-        <p>Magnetic flux density is calculated using the Biot–Savart law for infinite
-        straight conductors. Vector superposition is used to combine contributions from
-        all conductors in the cable tray cross-section:</p>
-        <pre>B = (µ₀ / 2π) × (I / d)   [per conductor]</pre>
-        <p>where µ₀ = 4π × 10⁻⁷ H/m, I is the RMS current (A), and d is the
-        perpendicular distance from the conductor axis (m). The resultant peak field
-        is found by scanning the 360° phase cycle.</p>
-        <p><strong>Compliance limits (ICNIRP 2010):</strong></p>
-        <ul>
-          <li>Occupational (50/60 Hz): 1000 µT</li>
-          <li>General public (50/60 Hz): 200 µT</li>
-        </ul>
-        <p>References: IEC 62110:2009, ICNIRP 2010 Guidelines, IEEE C95.6-2002,
-        WHO EHC 238 (2007).</p>
-      </details>
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Magnetic Field (EMF) Analysis</h1>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Phase current, number of cable sets, tray width, cable diameter, and where the field is measured. In a project, pick a tray or a cable to fill them.</dd></div>
+            <div><dt>What you get</dt><dd>The magnetic field at that point against both limits, and a curve of the field against distance.</dd></div>
+            <div><dt>What it means</dt><dd>The ICNIRP 2010 reference levels are 200 µT for the public and 1000 µT at work. A trefoil arrangement or more distance lowers the field.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Standards</summary>
+          <p>Magnetic flux density is calculated using the Biot–Savart law for infinite
+          straight conductors. Vector superposition is used to combine contributions from
+          all conductors in the cable tray cross-section:</p>
+          <pre>B = (µ₀ / 2π) × (I / d)   [per conductor]</pre>
+          <p>where µ₀ = 4π × 10⁻⁷ H/m, I is the RMS current (A), and d is the
+          perpendicular distance from the conductor axis (m). The resultant peak field
+          is found by scanning the 360° phase cycle.</p>
+          <p><strong>Compliance limits (ICNIRP 2010):</strong></p>
+          <ul>
+            <li>Occupational (50/60 Hz): 1000 µT</li>
+            <li>General public (50/60 Hz): 200 µT</li>
+          </ul>
+          <p>References: IEC 62110:2009, ICNIRP 2010 Guidelines, IEEE C95.6-2002,
+          WHO EHC 238 (2007).</p>
+        </details>
+      </div>
 
       <div id="site-strip-place"></div>
 

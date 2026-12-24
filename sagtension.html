@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/sagtension.js" defer></script>
 </head>
-<body class="sagtension-page" data-report-title="Conductor Sag-Tension">
+<body class="sagtension-page sleek" data-report-title="Conductor Sag-Tension">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -81,39 +81,40 @@
 
   <div class="container">
     <main id="main-content" class="main-content">
-      <header class="page-header">
-        <h1>Conductor Sag-Tension</h1>
-        <p class="page-subtitle">Sag and tension of overhead conductors by the ruling-span method.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The conductor, the spans in the section, the NESC loading district and the design tension as a percentage of strength. The height of the attachments and the clearance needed are optional.</dd></div>
-          <div><dt>What you get</dt><dd>The largest sag, the clearance to ground, the tension under ice, wind and heat, and how the bare conductor hangs at each temperature after that load.</dd></div>
-          <div><dt>What it means</dt><dd>Hold the sag after creep against the ground, and the largest tension against the structures. Incomplete: creep could bring the line too low. Don’t string new conductor to these sags: take initial sag from the maker’s table or a SAG10 run.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>This study computes the sag and tension of an overhead conductor across a line section using the ruling-span method, NESC loading districts, and the elastic/thermal change-of-state equation. It also gives the bare conductor over a temperature range, after it has carried the design load.</p>
-        <p><strong>Not a stringing table:</strong> these sags are final sags. New conductor is strung to initial sag, which is smaller. For Drake on a 600 ft span with heavy loading, a published table gives 9.1 ft to string to at 60 °F, and this method gives 10.8 ft. Take the stringing sags from the maker’s table or a SAG10 run for your conductor, ruling span and design tension.</p>
-        <p><strong>Geometry:</strong></p>
-        <pre>Ruling span  RS = √(Σ Sᵢ³ / Σ Sᵢ)
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Conductor Sag-Tension</h1>
+          <p class="page-subtitle">Sag and tension of overhead conductors by the ruling-span method.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>The conductor, the spans in the section, the NESC loading district and the design tension as a percentage of strength. The height of the attachments and the clearance needed are optional.</dd></div>
+            <div><dt>What you get</dt><dd>The largest sag, the clearance to ground, the tension under ice, wind and heat, and how the bare conductor hangs at each temperature after that load.</dd></div>
+            <div><dt>What it means</dt><dd>Hold the sag after creep against the ground, and the largest tension against the structures. Incomplete: creep could bring the line too low. Don’t string new conductor to these sags: take initial sag from the maker’s table or a SAG10 run.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>This study computes the sag and tension of an overhead conductor across a line section using the ruling-span method, NESC loading districts, and the elastic/thermal change-of-state equation. It also gives the bare conductor over a temperature range, after it has carried the design load.</p>
+          <p><strong>Not a stringing table:</strong> these sags are final sags. New conductor is strung to initial sag, which is smaller. For Drake on a 600 ft span with heavy loading, a published table gives 9.1 ft to string to at 60 °F, and this method gives 10.8 ft. Take the stringing sags from the maker’s table or a SAG10 run for your conductor, ruling span and design tension.</p>
+          <p><strong>Geometry:</strong></p>
+          <pre>Ruling span  RS = √(Σ Sᵢ³ / Σ Sᵢ)
 Parabolic sag D = w·S² / (8·H)
 Catenary sag  D = (H/w)·(cosh(w·S / 2H) − 1)</pre>
-        <p><strong>NESC loading (IEEE C2 §250):</strong> radial ice (57 lb/ft³) plus transverse wind pressure combine into a resultant unit load, with a district constant added: Heavy (0.50 in ice, 4 psf, K=0.30, 0 °F), Medium (0.25 in, 4 psf, K=0.20, 15 °F), Light (0 in, 9 psf, K=0.05, 30 °F).</p>
-        <p><strong>Change of state</strong> relates the horizontal tension at two conditions:</p>
-        <pre>H₂²·[H₂ − H₁ + αEA(t₂−t₁) + EA·w₁²S²/24H₁²] = EA·w₂²S²/24</pre>
-        <p>The design (limiting) maximum tension, which occurs at the support, is set as a percentage of the conductor's rated strength (UTS) at the selected loading district, and the bare conductor is worked back from it at each temperature.</p>
-        <p><strong>Creep:</strong> a conductor stretches for years after its first heavy load. For the clearance the page adds the length gained in 10 years at the bare tension at 60 °F, as if the conductor were hotter by ε / α:</p>
-        <pre>Steel core (ACSR)       ε = 2.4 × (% of rated strength)^1.3 × 87,600^0.16, in millionths
+          <p><strong>NESC loading (IEEE C2 §250):</strong> radial ice (57 lb/ft³) plus transverse wind pressure combine into a resultant unit load, with a district constant added: Heavy (0.50 in ice, 4 psf, K=0.30, 0 °F), Medium (0.25 in, 4 psf, K=0.20, 15 °F), Light (0 in, 9 psf, K=0.05, 30 °F).</p>
+          <p><strong>Change of state</strong> relates the horizontal tension at two conditions:</p>
+          <pre>H₂²·[H₂ − H₁ + αEA(t₂−t₁) + EA·w₁²S²/24H₁²] = EA·w₂²S²/24</pre>
+          <p>The design (limiting) maximum tension, which occurs at the support, is set as a percentage of the conductor's rated strength (UTS) at the selected loading district, and the bare conductor is worked back from it at each temperature.</p>
+          <p><strong>Creep:</strong> a conductor stretches for years after its first heavy load. For the clearance the page adds the length gained in 10 years at the bare tension at 60 °F, as if the conductor were hotter by ε / α:</p>
+          <pre>Steel core (ACSR)       ε = 2.4 × (% of rated strength)^1.3 × 87,600^0.16, in millionths
 All aluminum or alloy   ε = 880 × (stress / 4,450 psi)^1.3, in millionths</pre>
-        <p>These are for a constant tension. The page takes the 10 years in steps, because the tension drops as the conductor gets longer, and adds 5%. With that, none of the published final sags it was compared with is larger. A clearance passes only with creep in it. One that passes only without it reads Incomplete, until you enter the final sag from the maker's table or a SAG10 run.</p>
-        <p><strong>References:</strong> IEEE Std 1283 (creep); IEEE Std 524; NESC (IEEE C2) §250; ASCE Manual 74.</p>
-      </details>
+          <p>These are for a constant tension. The page takes the 10 years in steps, because the tension drops as the conductor gets longer, and adds 5%. With that, none of the published final sags it was compared with is larger. A clearance passes only with creep in it. One that passes only without it reads Incomplete, until you enter the final sag from the maker's table or a SAG10 run.</p>
+          <p><strong>References:</strong> IEEE Std 1283 (creep); IEEE Std 524; NESC (IEEE C2) §250; ASCE Manual 74.</p>
+        </details>
+      </div>
 
       <div class="tool-columns">
       <div class="tool-columns__sketch"><div id="line-sketch"></div></div>
@@ -227,11 +228,12 @@ All aluminum or alloy   ε = 880 × (stress / 4,450 psi)^1.3, in millionths</pre
           </div>
         </fieldset>
 
+        <div id="calc-errors" class="result-fail" hidden aria-live="polite"></div>
+
         <div class="form-actions main-actions">
           <button type="submit" id="run-btn" class="btn primary-btn">Run Sag-Tension</button>
           <button type="button" id="export-csv-btn" class="btn" hidden>Export Results (CSV)</button>
         </div>
-        <div id="calc-errors" class="result-fail" hidden aria-live="polite"></div>
       </form>
       <div class="tool-columns__answer">
       <div id="results" data-units-text="ft degF" data-say-result></div>

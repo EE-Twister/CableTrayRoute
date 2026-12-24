@@ -40,13 +40,21 @@
 @import "./src/styles/dataManager.css" layer(pages);
 @import "./src/styles/designSynthesis.css" layer(pages);
 @import "./src/styles/groundgrid.css" layer(pages);
+@import "./src/styles/lightningprotection.css" layer(pages);
 @import "./src/styles/safety-studies.css" layer(pages);
 @import "./src/styles/schedule-visuals.css" layer(pages);
 @import "./src/styles/fit.css" layer(utilities);
 @import "./src/styles/state.css" layer(utilities);
 @import "./src/styles/help.css" layer(utilities);
+@import "./src/styles/sleek.css" layer(look);
+@import "./src/styles/sleek-study.css" layer(look);
+@import "./src/styles/sleek-pages.css" layer(look);
+@import "./src/styles/sleek-home.css" layer(look);
+@import "./src/styles/sleek-arc.css" layer(look);
+@import "./src/styles/sleek-oneline.css" layer(look);
+@import "./src/styles/sleek-schedule.css" layer(look);
 @import "./src/styles/print.css" layer(overrides);
-@layer tokens, base, layout, components, pages, utilities, overrides;
+@layer tokens, base, layout, components, pages, utilities, look, hidden, overrides;
 
 @layer pages {
 .lighting-layout-stats {
@@ -4988,6 +4996,6 @@ body.theme-high-contrast .battery-string-jumper line {
 }
 
 /* A class that sets `display` would show elements with the hidden attribute. */
-@layer utilities {
+@layer hidden {
   [hidden] { display: none; }
 }

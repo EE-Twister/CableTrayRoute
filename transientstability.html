@@ -20,7 +20,7 @@
   <script type="module" src="dist/transientstability.js" defer></script>
   <!-- Plotly for rotor angle plot -->
 </head>
-<body class="transientstability-page" data-report-title="Transient Stability">
+<body class="transientstability-page sleek" data-report-title="Transient Stability">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -89,53 +89,55 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>Transient Stability</h1>
-        <p class="page-subtitle">Simulate the rotor angle after a fault and find the critical clearing time.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Inertia, turbine power, the clearing time, and the most power that reaches the grid before, during and after the fault. If you know the reactances instead, enter those and the three limits follow.</dd></div>
-          <div><dt>What you get</dt><dd>Power against rotor angle as you type, then the swing in time, the largest angle and the longest clearing time that stays stable.</dd></div>
-          <div><dt>What it means</dt><dd>The generator stays in step when the area where it slows down can cover the area where it speeds up. Keep the real clearing time, with breaker time, well below the critical one. The model is one machine on a strong grid.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Transient Stability</h1>
+          <p class="page-subtitle">Simulate the rotor angle after a fault and find the critical clearing time.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Inertia, turbine power, the clearing time, and the most power that reaches the grid before, during and after the fault. If you know the reactances instead, enter those and the three limits follow.</dd></div>
+            <div><dt>What you get</dt><dd>Power against rotor angle as you type, then the swing in time, the largest angle and the longest clearing time that stays stable.</dd></div>
+            <div><dt>What it means</dt><dd>The generator stays in step when the area where it slows down can cover the area where it speeds up. Keep the real clearing time, with breaker time, well below the critical one. The model is one machine on a strong grid.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>This tool uses the <strong>classical one-machine infinite-bus (OMIB)</strong>
+          swing equation model for single-generator transient stability analysis.</p>
 
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>This tool uses the <strong>classical one-machine infinite-bus (OMIB)</strong>
-        swing equation model for single-generator transient stability analysis.</p>
-
-        <p>The swing equation:</p>
-        <pre>M × d²δ/dt² = Pm − Pe
+          <p>The swing equation:</p>
+          <pre>M × d²δ/dt² = Pm − Pe
 where M = 2H / ωs,  Pe = Pmax × sin(δ)</pre>
 
-        <p>Three operating periods are modeled:</p>
-        <ol>
-          <li><strong>Pre-fault</strong>: normal operating power flow establishes δ₀</li>
-          <li><strong>During fault</strong>: reduced electrical power transfer (Pmax_fault),
-              rotor accelerates</li>
-          <li><strong>Post-fault</strong>: fault cleared, power transfer restored (Pmax_post)</li>
-        </ol>
+          <p>Three operating periods are modeled:</p>
+          <ol>
+            <li><strong>Pre-fault</strong>: normal operating power flow establishes δ₀</li>
+            <li><strong>During fault</strong>: reduced electrical power transfer (Pmax_fault),
+                rotor accelerates</li>
+            <li><strong>Post-fault</strong>: fault cleared, power transfer restored (Pmax_post)</li>
+          </ol>
 
-        <p>Integration method: <strong>4th-order Runge-Kutta</strong> at 1 ms time steps.</p>
+          <p>Integration method: <strong>4th-order Runge-Kutta</strong> at 1 ms time steps.</p>
 
-        <p>The <strong>Critical Clearing Time (CCT)</strong> is found by bisection: the
-        latest clearing time at which the first swing stays below the post-fault unstable equilibrium angle (an energy test at clearing, so the result does not depend on the simulation length).</p>
+          <p>The <strong>Critical Clearing Time (CCT)</strong> is found by bisection: the
+          latest clearing time at which the first swing stays below the post-fault unstable equilibrium angle (an energy test at clearing, so the result does not depend on the simulation length).</p>
 
-        <p>The <strong>Equal-Area Criterion (EAC)</strong> provides a fast analytical
-        estimate of CCT, valid for OMIB systems.</p>
+          <p>The <strong>Equal-Area Criterion (EAC)</strong> provides a fast analytical
+          estimate of CCT, valid for OMIB systems.</p>
 
-        <p>Inputs are in per unit (pu) on the machine's rated MVA base. The largest power that can reach the grid is <em>Pmax = E′V / X</em>, with E′ the voltage behind the transient reactance, V the voltage of the grid and X the reactance between them in that period.</p>
+          <p>Inputs are in per unit (pu) on the machine's rated MVA base. The largest power that can reach the grid is <em>Pmax = E′V / X</em>, with E′ the voltage behind the transient reactance, V the voltage of the grid and X the reactance between them in that period.</p>
 
-        <p>References: Kundur (1994), Anderson &amp; Fouad (2003),
-        IEEE Std 1110-2002.</p>
-      </details>
+          <p>References: Kundur (1994), Anderson &amp; Fouad (2003),
+          IEEE Std 1110-2002.</p>
+        </details>
+      </div>
 
-      <form id="ts-form" novalidate>
+      <div class="tool-columns tool-columns--table">
+      <form id="ts-form" novalidate class="tool-columns__inputs">
       <div class="study-split">
         <div>
         <fieldset>
@@ -243,8 +245,10 @@ where M = 2H / ωs,  Pe = Pmax × sin(δ)</pre>
       </div>
       <button class="btn primary-btn" id="calc-btn" type="submit">Simulate</button>
       </form>
-
+      <div class="tool-columns__answer">
       <div id="results" data-study-result role="region" data-say-result aria-label="Transient stability results"></div>
+      </div>
+      </div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="motorStart.html" class="step-nav-prev">&#8592; Motor Starting</a>

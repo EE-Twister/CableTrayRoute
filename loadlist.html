@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="style.css">
   <script type="module" src="dist/loadlist.js" defer></script>
 </head>
-<body data-report-title="Load List">
+<body class="sleek" data-report-title="Load List">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -84,20 +84,22 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Load List</h1>
-        <p>Manage connected loads for panels or equipment.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help">
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>One row for each load: tag, source, voltage, power in kW or hp, power factor, and the demand and load factors.</dd></div>
-          <div><dt>What you get</dt><dd>The demand on each source, split by load type, and the full-load current of each load.</dd></div>
-          <div><dt>What it means</dt><dd>The longest bar is the heavy source, and its colors say what drives it. The One-Line, the Demand Schedule, Voltage Drop and the MCC and panel pages read these loads.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Load List</h1>
+          <p>Manage connected loads for panels or equipment.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>One row for each load: tag, source, voltage, power in kW or hp, power factor, and the demand and load factors.</dd></div>
+            <div><dt>What you get</dt><dd>The demand on each source, split by load type, and the full-load current of each load.</dd></div>
+            <div><dt>What it means</dt><dd>The longest bar is the heavy source, and its colors say what drives it. The One-Line, the Demand Schedule, Voltage Drop and the MCC and panel pages read these loads.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+      </div>
       <section class="card load-list-card">
         <div class="load-list-header">
           <div>
@@ -234,10 +236,6 @@
           </div>
         </div>
         <div id="load-answer" role="region" data-say-result aria-label="What the loads add up to"></div>
-        <figure id="load-demand-by-source" class="viz-figure" hidden>
-          <figcaption><strong>Demand kVA by source</strong>. Each bar is split by load type. A thick mark is what the source can carry, where its rating is known.</figcaption>
-          <div id="load-demand-bars"></div>
-        </figure>
         <p id="load-validation-summary" class="load-validation-summary" aria-live="polite"></p>
         <div id="load-source-check" aria-live="polite"></div>
         <p class="field-hint">Enter in kW what each load delivers at full load. The current and every study use what it draws: kW divided by the efficiency.</p>
@@ -323,6 +321,10 @@
           <div id="source-summary" class="load-source-summary"></div>
         </section>
         <div id="load-next-action" class="workflow-next-action load-next-action"></div>
+        <figure id="load-demand-by-source" class="viz-figure" hidden>
+          <figcaption><strong>Demand kVA by source</strong>. Each bar is split by load type. A thick mark is what the source can carry, where its rating is known.</figcaption>
+          <div id="load-demand-bars"></div>
+        </figure>
       </section>
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="equipmentlist.html" class="step-nav-prev">&#8592; Equipment List</a>

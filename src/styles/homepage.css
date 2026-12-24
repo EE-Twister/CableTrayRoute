@@ -1,129 +1,12 @@
-/* Homepage command center */
-.home-page {
-    background:
-        linear-gradient(180deg, color-mix(in srgb, var(--color-primary) 4%, var(--color-surface)) 0, var(--color-surface) 26rem) no-repeat,
-        var(--color-surface);
-}
-
+/* Home: the parts below the main results. Those are in sleek-home.css. */
 .home-page .container {
     display: block;
     min-height: 0;
 }
 
 .home-page .main-content {
-    max-width: 1180px;
-    margin: 0 auto;
-    padding: var(--space-4) var(--space-5) var(--space-7);
+    padding: 0.875rem;
     overflow: visible;
-}
-
-.hero {
-    color: var(--color-text);
-    position: relative;
-    overflow: hidden;
-    margin: 0;
-    padding: clamp(1.15rem, 2.1vw, 1.85rem) var(--space-5);
-    background:
-        linear-gradient(135deg, rgba(37, 99, 235, 0.08), rgba(20, 184, 166, 0.1) 52%, rgba(248, 250, 252, 0.92)),
-        var(--color-surface-strong);
-    border-bottom: 1px solid var(--color-border);
-}
-
-.home-command__inner {
-    max-width: 1180px;
-    margin: 0 auto;
-    display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(360px, 0.95fr);
-    gap: clamp(1.25rem, 3vw, 2.4rem);
-    align-items: center;
-}
-
-.home-command__copy {
-    display: grid;
-    gap: var(--space-3);
-}
-
-.hero-title {
-    max-width: 18ch;
-    margin: 0;
-    color: var(--color-text);
-    font-size: clamp(2rem, 3.6vw, 2.8rem);
-    font-weight: 750;
-    line-height: 1.03;
-    letter-spacing: 0;
-}
-
-.home-command__side {
-    display: grid;
-    gap: var(--space-3);
-    align-items: stretch;
-}
-
-.home-command__project {
-    min-height: 8.6rem;
-}
-
-.home-command__project {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-4);
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
-    background: var(--color-surface-strong);
-    box-shadow: 0 20px 45px -35px rgba(15, 23, 42, 0.45);
-}
-
-.home-page .home-command__project h2 {
-    margin: 0;
-    color: var(--color-text);
-    font-size: 1rem;
-    font-weight: 750;
-    letter-spacing: 0;
-}
-
-.home-command__project p {
-    margin: 0.25rem 0 0;
-    color: var(--color-text-muted);
-    font-size: 0.86rem;
-}
-
-.home-command__project dl {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-2);
-    margin: 0;
-}
-
-.home-command__project dl div {
-    padding: 0.55rem;
-    border: 1px solid color-mix(in srgb, var(--color-border) 78%, transparent);
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--color-surface) 74%, transparent);
-}
-
-.home-command__project dt {
-    color: var(--color-text-muted);
-    font-size: 0.7rem;
-    font-weight: 750;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
-
-.home-command__project dd {
-    margin: 0.2rem 0 0;
-    color: var(--color-text);
-    font-size: 0.9rem;
-    font-weight: 750;
-}
-
-.hero-tagline {
-    max-width: 62ch;
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: clamp(0.96rem, 1.5vw, 1.08rem);
-    line-height: 1.48;
 }
 
 .hero-action-btn {
@@ -176,98 +59,10 @@
     filter: none;
 }
 
-.home-next-action {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    max-width: 44rem;
-    padding: 0.65rem 0.8rem;
-    border: 1px solid color-mix(in srgb, var(--color-primary) 18%, var(--color-border));
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--color-surface-strong) 88%, var(--color-primary));
-    box-shadow: 0 16px 35px -34px rgba(15, 23, 42, 0.5);
-}
-
-.home-next-action > div {
-    min-width: 0;
-}
-
-.home-next-action__label {
-    display: block;
-    color: color-mix(in srgb, var(--color-primary) 80%, var(--color-text));
-    font-size: 0.68rem;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-    line-height: 1.2;
-    text-transform: uppercase;
-}
-
-.home-next-action strong,
-.home-next-action span:not(.home-next-action__label),
-.home-next-action a {
-    display: block;
-}
-
-.home-next-action strong {
-    margin-top: 0.15rem;
-    color: var(--color-text);
-    font-size: 0.95rem;
-    line-height: 1.25;
-}
-
 #home-next-action-detail {
     color: var(--color-text-muted);
     font-size: 0.78rem;
     line-height: 1.35;
-}
-
-.home-next-action__meta {
-    flex: 0 0 auto;
-    text-align: right;
-}
-
-/* The page's one primary action while a project is in progress. */
-.home-next-action a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 2.25rem;
-    padding: 0.4rem 0.85rem;
-    border: 1px solid var(--button-bg);
-    border-radius: 8px;
-    background: var(--button-bg);
-    color: var(--button-text);
-    font-size: 0.86rem;
-    font-weight: 800;
-    text-decoration: none;
-    white-space: nowrap;
-}
-
-#workflow-progress-text,
-#workflow-next-step {
-    color: var(--color-text-muted);
-}
-
-.home-next-action a:hover {
-    background: var(--button-hover-bg, var(--button-bg));
-    color: var(--button-text);
-    text-decoration: none;
-}
-
-body.dark-mode .home-next-action__label {
-    color: #bfdbfe;
-}
-
-/* An empty workspace (no open project, no records) starts from My Projects:
-   the project card, readiness, and next action describe a project in
-   progress, so they wait until there is one. */
-body[data-home-state="empty"] .home-command__inner {
-    grid-template-columns: minmax(0, 1fr);
-}
-
-body[data-home-state="empty"] .home-command__side,
-body[data-home-state="empty"] .home-next-action {
-    display: none;
 }
 
 /* The workspace panel's empty state repeats the workspace identity and
@@ -275,21 +70,6 @@ body[data-home-state="empty"] .home-next-action {
    cascade layer, so only an important declaration can hide it here. */
 .home-page .project-workspace-current {
     display: none !important;
-}
-
-.workflow-progress-track {
-    height: 0.7rem;
-    margin: var(--space-2) 0;
-    overflow: hidden;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--color-border) 80%, var(--color-surface));
-}
-
-.workflow-progress-fill {
-    height: 100%;
-    border-radius: inherit;
-    background: linear-gradient(90deg, var(--color-primary), #14b8a6);
-    transition: width 0.3s ease;
 }
 
 .home-section {
@@ -379,24 +159,8 @@ body[data-home-state="empty"] .home-next-action {
     line-height: 1.5;
 }
 
-.home-section__link {
-    flex-shrink: 0;
-    color: var(--color-primary);
-    font-size: 0.9rem;
-    font-weight: 700;
-    text-decoration: none;
-}
-
-.home-section__link:hover {
-    text-decoration: underline;
-}
-
-button.home-section__link[hidden] {
-    display: none;
-}
-
 /* The unsaved-workspace prompt carries its own Save button. */
-.home-section--projects:has([data-empty-kind="unsaved-workspace"]) #home-save-project-btn {
+.home-page:has([data-empty-kind="unsaved-workspace"]) #home-save-project-btn {
     display: none;
 }
 
@@ -877,17 +641,6 @@ button.home-section__link[hidden] {
     opacity: 1;
 }
 
-body.dark-mode.home-page {
-    background: var(--color-surface);
-}
-
-body.dark-mode .hero {
-    background:
-        linear-gradient(135deg, rgba(96, 165, 250, 0.13), rgba(45, 212, 191, 0.08) 52%, rgba(15, 23, 42, 0.92)),
-        var(--color-surface);
-}
-
-body.dark-mode .home-command__project,
 body.dark-mode .workflow-card,
 body.dark-mode .preview-panel,
 body.dark-mode .principle-card,
@@ -905,8 +658,6 @@ body.dark-mode .tool-group-card a img {
     filter: invert(1);
 }
 
-body.dark-mode .home-command__project dl div,
-body.dark-mode .home-next-action,
 body.dark-mode .route-kpi-grid div,
 body.dark-mode .mini-table__head {
     background: color-mix(in srgb, var(--color-surface) 72%, transparent);
@@ -941,14 +692,6 @@ body.dark-mode .workflow-card .status {
         margin-inline: 0;
     }
 
-    .home-command__inner {
-        grid-template-columns: 1fr;
-    }
-
-    .hero-title {
-        max-width: 18ch;
-    }
-
     .workflow-grid,
     .tool-group-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -972,20 +715,6 @@ body.dark-mode .workflow-card .status {
         padding: var(--space-4) var(--space-3) var(--space-6);
     }
 
-    .hero {
-        padding: var(--space-3) var(--space-3);
-    }
-
-    .hero-title {
-        max-width: none;
-        font-size: 1.8rem;
-    }
-
-    .hero-tagline {
-        font-size: 0.92rem;
-        line-height: 1.42;
-    }
-
     .hero-action-btn {
         width: auto;
         min-height: 2.35rem;
@@ -993,31 +722,6 @@ body.dark-mode .workflow-card .status {
         font-size: 0.88rem;
     }
 
-    .home-next-action {
-        align-items: stretch;
-        flex-direction: column;
-        gap: var(--space-2);
-        padding: 0.6rem 0.7rem;
-    }
-
-    .home-next-action__meta {
-        text-align: left;
-    }
-
-    .home-command__project {
-        min-height: 0;
-        padding: var(--space-3);
-    }
-
-    .home-command__project {
-        gap: var(--space-2);
-    }
-
-    .home-command__project dl div {
-        padding: 0.45rem;
-    }
-
-    .home-command__side,
     .workspace-preview-grid {
         grid-template-columns: 1fr;
     }

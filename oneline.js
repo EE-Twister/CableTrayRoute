@@ -25,6 +25,8 @@ import { applyRatingFix } from './analysis/alertFixProposals.mjs';
 import { renderStudyAlerts as drawStudyAlerts } from './src/one-line/studyAlertsView.mjs';
 import { createVoltagePropagation } from './src/one-line/voltagePropagation.mjs';
 import { renderArcFlashBadges } from './src/one-line/arcFlashBadgeView.mjs';
+import { syncColorStrip } from './src/one-line/colorStrip.mjs';
+import { arrangeCommandRows, createWorkspacePanels } from './src/one-line/workspacePanels.mjs';
 import { ATTRIBUTE_DISPLAY_OVERRIDES, ATTRIBUTE_IGNORE_KEYS, buildAttributeCatalog, buildAttributeLines, componentDisplayLabel, formatAttributeLabel, resolveAttributeOption } from './src/one-line/attributeCatalogModel.mjs';
 import { buildVirtualNodeEntries } from './src/one-line/virtualNodeModel.mjs';
 import { createOneLineTour } from './src/one-line/onboardingTourView.mjs';
@@ -302,7 +304,7 @@ import {
 import { renderConnections } from './src/one-line/connectionRenderController.mjs';
 import { layoutRenderedConnectionLabels } from './src/one-line/connectionLabelLayout.mjs';
 import { moveTagsOffLines } from './src/one-line/tagLayout.mjs';
-import { onCanvasResize } from './src/one-line/openingView.mjs';
+import { onCanvasResize, openingZoomFor } from './src/one-line/openingView.mjs';
 import { createLiveTelemetryViewController } from './src/one-line/liveTelemetryViewController.mjs';
 import { LIVE_TELEMETRY_DIALOG, openLiveTelemetryDialog } from './src/one-line/liveTelemetrySettingsView.mjs';
 import { nextFreshnessRedrawDelay } from './src/one-line/liveTelemetrySettingsModel.mjs';
@@ -2234,15 +2236,11 @@ function applyDiagramZoom({ adjustScroll = false, previousZoom, focusPoint } = {
     editor.scrollLeft = Math.max(0, nextLeft);
     editor.scrollTop = Math.max(0, nextTop);
     needsInitialViewportCenter = false;
-    // A drawing larger than the window opens whole, not on one corner.
     pendingInitialCenter = null;
     const all = getComponentCollectionBounds(components);
-    if (all && Math.max((all.maxX - all.minX) * zoom / editor.clientWidth, (all.maxY - all.minY) * zoom / editor.clientHeight) > 1) {
-      zoomToBounds(all, { pad: 60, maxZoom: zoom });
-      openingZoom = zoom;
-      return;
-    }
+    if (all) zoomToBounds(all, { opening: openingZoomFor({ width: all.maxX - all.minX, height: all.maxY - all.minY, viewWidth: editor.clientWidth, viewHeight: editor.clientHeight, maxZoom: Math.max(zoom, DEFAULT_DIAGRAM_ZOOM) }) });
     openingZoom = zoom;
+    if (all) return;
   }
   if (!adjustScroll) return;
   if (!(editor instanceof HTMLElement)) return;
@@ -2346,7 +2344,7 @@ function getComponentCollectionBounds(items = []) {
   return { minX, minY, maxX, maxY };
 }
 
-function zoomToBounds(bounds, { pad = 80, maxZoom = 1.25 } = {}) {
+function zoomToBounds(bounds, { pad = 80, maxZoom = 1.25, opening = null } = {}) {
   if (!bounds) return false;
   openingZoom = null;
   const svg = document.getElementById('diagram');
@@ -2358,7 +2356,7 @@ function zoomToBounds(bounds, { pad = 80, maxZoom = 1.25 } = {}) {
   const containerH = editor.clientHeight;
   if (!containerW || !containerH || contentW <= 0 || contentH <= 0) return false;
   const cappedMax = Number.isFinite(maxZoom) ? Math.max(MIN_DIAGRAM_ZOOM, Math.min(MAX_DIAGRAM_ZOOM, maxZoom)) : MAX_DIAGRAM_ZOOM;
-  const fitZoom = clampZoom(Math.min(containerW / contentW, containerH / contentH, cappedMax));
+  const fitZoom = clampZoom(opening ? opening.zoom : Math.min(containerW / contentW, containerH / contentH, cappedMax));
   const prevZoom = diagramZoom || DEFAULT_DIAGRAM_ZOOM;
   diagramZoom = fitZoom;
   setOneLineViewSetting('diagramZoom', Number(diagramZoom.toFixed(2)));
@@ -2366,7 +2364,8 @@ function zoomToBounds(bounds, { pad = 80, maxZoom = 1.25 } = {}) {
   const centerX = (bounds.minX + bounds.maxX) / 2;
   const centerY = (bounds.minY + bounds.maxY) / 2;
   const nextLeft = (centerX - diagramViewport.minX) * diagramZoom - editor.clientWidth / 2;
-  const nextTop = (centerY - diagramViewport.minY) * diagramZoom - editor.clientHeight / 2;
+  // A drawing that opens cut off shows its top, where the supply is.
+  const nextTop = opening && !opening.whole && contentH * diagramZoom > editor.clientHeight ? (bounds.minY - 60 - diagramViewport.minY) * diagramZoom : (centerY - diagramViewport.minY) * diagramZoom - editor.clientHeight / 2;
   editor.scrollLeft = Math.max(0, nextLeft);
   editor.scrollTop = Math.max(0, nextTop);
   updateZoomDisplay();
@@ -2966,8 +2965,7 @@ function setDatablockDensityMode(mode) {
 }
 
 function syncDataStateOverlayControl() {
-  const select = document.getElementById('data-state-overlay-select');
-  if (select) select.value = dataStateOverlayMode;
+  syncColorStrip(document, dataStateOverlayMode);
 }
 
 function setDataStateOverlayMode(mode) {
@@ -3119,6 +3117,7 @@ function getComponentColorInfo(comp) {
 
 function refineOneLineCommandSurface() {
   refineCommandSurface(document, { autoBuildHasChanges: () => autoBuildHasChanges(buildAutoBuildPlan()) });
+  arrangeCommandRows(document);
 }
 
 function setupToolbarMenus() {
@@ -3776,6 +3775,7 @@ function renderRightRailAlerts() {
   drawStudyAlerts(document.getElementById('right-rail-alerts'), alerts, { hasResults, onShow: focusComponent, onApplyFix: applyAlertFix, changes: lastAlertChanges });
   const tab = document.getElementById('right-rail-alerts-tab');
   if (tab) tab.textContent = alerts.length ? `Alerts (${alerts.length})` : 'Alerts';
+  workspacePanels.tell({ checks: computeOneLineReadiness().checks, alerts: alerts.length });
 }
 
 function renderRightRail() {
@@ -3869,28 +3869,17 @@ async function jumpToCheckpoint(checkpointId) {
   });
 }
 
+const workspacePanels = createWorkspacePanels(document, {
+  read: getOneLineViewSetting, write: setOneLineViewSetting, showTab: setRightRailTab,
+  hasDrawing: () => components.length > 0 || sheets.some(sheet => sheet.components?.length)
+});
+
 function bindHistorySidebarControls() {
-  const toggleBtn = document.getElementById('history-sidebar-toggle');
-  const sidebar = document.getElementById('history-sidebar');
-  const workspace = document.querySelector('.workspace');
   const addCheckpointBtn = document.getElementById('add-checkpoint-btn');
   document.querySelectorAll('[data-right-rail-tab]').forEach(button => {
     button.addEventListener('click', () => setRightRailTab(button.dataset.rightRailTab));
   });
-  if (toggleBtn && sidebar && workspace) {
-    if (window.matchMedia?.('(max-width: 600px)').matches) {
-      toggleBtn.setAttribute('aria-expanded', 'false');
-      sidebar.classList.add('hidden');
-      workspace.classList.add('history-collapsed');
-    }
-    toggleBtn.addEventListener('click', () => {
-      const expanded = toggleBtn.getAttribute('aria-expanded') === 'true';
-      const nextExpanded = !expanded;
-      toggleBtn.setAttribute('aria-expanded', String(nextExpanded));
-      sidebar.classList.toggle('hidden', !nextExpanded);
-      workspace.classList.toggle('history-collapsed', !nextExpanded);
-    });
-  }
+  workspacePanels.bind();
   if (addCheckpointBtn) {
     addCheckpointBtn.addEventListener('click', () => {
       addCheckpoint();
@@ -5847,7 +5836,7 @@ function render() {
       selected = null;
       selection = [];
       selectedConnection = { component, index };
-      setRightRailTab('properties');
+      workspacePanels.openInspector('properties');
       render();
     },
     onEditCableComponent: async cableComponent => {
@@ -7371,7 +7360,7 @@ function focusConnection(sourceId, index) {
   selection = [];
   selected = null;
   selectedConnection = { component: source, index: normalizedIndex };
-  setRightRailTab('properties');
+  workspacePanels.openInspector('properties');
   render();
   const target = components.find(c => c.id === source.connections[normalizedIndex]?.target);
   zoomToComponents([source, target].filter(Boolean), { pad: 120, maxZoom: 1.25 });

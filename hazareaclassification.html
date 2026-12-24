@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/hazareaclassification.js" defer></script>
 </head>
-<body class="hazarea-page" data-report-title="Hazardous Area Classification">
+<body class="hazarea-page sleek" data-report-title="Hazardous Area Classification">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -90,46 +90,47 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>Hazardous Area Classification</h1>
-        <p>Define classified areas (NEC 500–505 Class/Division or IEC 60079 Zone), assign Ex-rated equipment, and verify protection-type and T-class compatibility per NEC Article 500 and IEC 60079-0.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The classified areas with class, zone or division, group and T-class, and the equipment with its protection type and T-rating.</dd></div>
-          <div><dt>What you get</dt><dd>A plan of the areas and a check of each item against the area it stands in.</dd></div>
-          <div><dt>What it means</dt><dd>Fail means that the item may not be installed there. Incomplete or a warning means that data is missing, so ask for the certificate.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <details class="method-panel">
-        <summary>Method &amp; Standards</summary>
-        <p><strong>Classification standards:</strong> Two parallel systems are supported:</p>
-        <ul>
-          <li><strong>NEC (Articles 500–506):</strong> Class I/II/III, Division 1/2, with gas groups A–D (Class I) and dust groups E–G (Class II). Class I, Division 1 corresponds approximately to IEC Zones 0 + 1; Division 2 corresponds to Zone 2.</li>
-          <li><strong>IEC 60079-10-1 / NEC Article 505:</strong> Zone 0/1/2 for flammable gases/vapours; Zone 20/21/22 (IEC 60079-10-2 / NEC Article 506) for combustible dust. Equipment groups IIA/IIB/IIC cover gas severity; IIIA/IIIB/IIIC cover dust severity.</li>
-        </ul>
-        <p><strong>Equipment compatibility checks (IEC 60079-0):</strong> Three rules are verified for each device in a classified area:</p>
-        <ol>
-          <li><strong>Protection type vs. zone:</strong>
-            Only Ex ia (intrinsic safety), Ex ma (encapsulation) and Ex da (flameproof) suit Zone 0. Ex db (flameproof), Ex eb (increased safety) and Ex ob (oil immersion) suit Zones 1 and 2. Ex dc, ec, oc, n, nA, nC, ic, mc and pz suit Zone 2 only.
-            For dust, Zone 20 needs Ex ia, ma or ta. Zone 21 also takes ib, mb, tb, px and py. Zone 22 also takes ic, mc, tc and pz. Ex d, e, n, o and q have no dust protection.
-            Ex d, e, o, p and t with no level letter count for Zones 2 and 22 only, until you select the level on the nameplate. On an older nameplate, EPL Gb or category 2G means db, eb or ob.
-            <div class="table-scroll-x">
-            <table class="data-table" data-no-auto-summary aria-label="Protection types and zones">
-              <thead><tr><th scope="col">Protection type</th><th scope="col">Gas zones</th><th scope="col">Dust zones</th></tr></thead>
-              <tbody id="protection-zone-rows"></tbody>
-            </table>
-            </div>
-            Source: <a href="https://hsa.ie/eng/topics/atex/atex_delivery_guide/organisational_measures" rel="noopener">Health and Safety Authority (Ireland), protection concepts and zones</a>, and <a href="https://backend.r-stahl.com/fileadmin/user_upload/mitarbeiter/02_EN/01_Home/04_Services_and_Seminars/02_Explosion_Protection_Knowledge/02_Technical_Principles/ex-marking-electrical-equipment-rstahl.pdf" rel="noopener">R. Stahl, Ex marking</a>, for the levels of d, e and o.</li>
-          <li><strong>Equipment group vs. gas/dust group:</strong> An equipment group must cover the area's hazard severity. Group IIC covers IIB and IIA; Group IIIC covers IIIB and IIIA. An area with a gas zone and a dust zone has two groups, and a device in it needs both on its nameplate.</li>
-          <li><strong>T-rating (maximum surface temperature):</strong> Equipment T-rating must be ≤ the area's required T-class (T6 = 85 °C is the most restrictive; T1 = 450 °C is least restrictive).</li>
-        </ol>
-        <p class="hint"><strong>Note:</strong> This tool provides a compatibility screening check. A formal area classification study per API RP 505 or IEC 60079-10-1 and the Authority Having Jurisdiction (AHJ) approval are required before installation.</p>
-      </details>
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Hazardous Area Classification</h1>
+          <p>Define classified areas (NEC 500–505 Class/Division or IEC 60079 Zone), assign Ex-rated equipment, and verify protection-type and T-class compatibility per NEC Article 500 and IEC 60079-0.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>The classified areas with class, zone or division, group and T-class, and the equipment with its protection type and T-rating.</dd></div>
+            <div><dt>What you get</dt><dd>A plan of the areas and a check of each item against the area it stands in.</dd></div>
+            <div><dt>What it means</dt><dd>Fail means that the item may not be installed there. Incomplete or a warning means that data is missing, so ask for the certificate.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Standards</summary>
+          <p><strong>Classification standards:</strong> Two parallel systems are supported:</p>
+          <ul>
+            <li><strong>NEC (Articles 500–506):</strong> Class I/II/III, Division 1/2, with gas groups A–D (Class I) and dust groups E–G (Class II). Class I, Division 1 corresponds approximately to IEC Zones 0 + 1; Division 2 corresponds to Zone 2.</li>
+            <li><strong>IEC 60079-10-1 / NEC Article 505:</strong> Zone 0/1/2 for flammable gases/vapours; Zone 20/21/22 (IEC 60079-10-2 / NEC Article 506) for combustible dust. Equipment groups IIA/IIB/IIC cover gas severity; IIIA/IIIB/IIIC cover dust severity.</li>
+          </ul>
+          <p><strong>Equipment compatibility checks (IEC 60079-0):</strong> Three rules are verified for each device in a classified area:</p>
+          <ol>
+            <li><strong>Protection type vs. zone:</strong>
+              Only Ex ia (intrinsic safety), Ex ma (encapsulation) and Ex da (flameproof) suit Zone 0. Ex db (flameproof), Ex eb (increased safety) and Ex ob (oil immersion) suit Zones 1 and 2. Ex dc, ec, oc, n, nA, nC, ic, mc and pz suit Zone 2 only.
+              For dust, Zone 20 needs Ex ia, ma or ta. Zone 21 also takes ib, mb, tb, px and py. Zone 22 also takes ic, mc, tc and pz. Ex d, e, n, o and q have no dust protection.
+              Ex d, e, o, p and t with no level letter count for Zones 2 and 22 only, until you select the level on the nameplate. On an older nameplate, EPL Gb or category 2G means db, eb or ob.
+              <div class="table-scroll-x">
+              <table class="data-table" data-no-auto-summary aria-label="Protection types and zones">
+                <thead><tr><th scope="col">Protection type</th><th scope="col">Gas zones</th><th scope="col">Dust zones</th></tr></thead>
+                <tbody id="protection-zone-rows"></tbody>
+              </table>
+              </div>
+              Source: <a href="https://hsa.ie/eng/topics/atex/atex_delivery_guide/organisational_measures" rel="noopener">Health and Safety Authority (Ireland), protection concepts and zones</a>, and <a href="https://backend.r-stahl.com/fileadmin/user_upload/mitarbeiter/02_EN/01_Home/04_Services_and_Seminars/02_Explosion_Protection_Knowledge/02_Technical_Principles/ex-marking-electrical-equipment-rstahl.pdf" rel="noopener">R. Stahl, Ex marking</a>, for the levels of d, e and o.</li>
+            <li><strong>Equipment group vs. gas/dust group:</strong> An equipment group must cover the area's hazard severity. Group IIC covers IIB and IIA; Group IIIC covers IIIB and IIIA. An area with a gas zone and a dust zone has two groups, and a device in it needs both on its nameplate.</li>
+            <li><strong>T-rating (maximum surface temperature):</strong> Equipment T-rating must be ≤ the area's required T-class (T6 = 85 °C is the most restrictive; T1 = 450 °C is least restrictive).</li>
+          </ol>
+          <p class="hint"><strong>Note:</strong> This tool provides a compatibility screening check. A formal area classification study per API RP 505 or IEC 60079-10-1 and the Authority Having Jurisdiction (AHJ) approval are required before installation.</p>
+        </details>
+      </div>
 
       <section class="field-group haz-map-panel" aria-labelledby="haz-map-title">
         <div class="haz-map-panel__header">

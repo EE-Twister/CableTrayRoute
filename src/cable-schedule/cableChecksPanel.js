@@ -7,6 +7,7 @@ import { savedLoadFlow } from '../../analysis/savedStudyValues.mjs';
 import { renderAnswer } from '../components/answerStrip.mjs';
 import { escapeText, statusBadgeHtml } from '../components/resultViz.mjs';
 import { collectRacewayOptions } from './optionModel.js';
+import { mountSelectedCable } from './selectedCablePanel.js';
 
 const FIRST_SHOWN = 8;
 /** Above this many cables a check of all of them waits for a click, so that typing stays quick. */
@@ -80,6 +81,7 @@ export function mountCableChecks() {
   const more = document.getElementById('cable-checks-more');
   const body = document.querySelector('#cableScheduleTable tbody');
   if (!answerHost || !figure || !list || !more || !body) return;
+  const showSelected = mountSelectedCable(body);
   const line = document.getElementById('cable-overview-line');
   // The line repeats the answer inside, so the page is told once: by the answer when it is open, by the line when it is closed.
   const fold = line?.closest('details');
@@ -110,6 +112,7 @@ export function mountCableChecks() {
     if (count > MOST_LIVE && !asked) {
       tell(buildAnswer({ status: 'na', headline: `The ${count.toLocaleString('en-US')} cables haven’t been checked yet.`, meaning: 'A list this long is checked when you ask, so that typing stays quick.', next: [{ label: 'Check every cable', action: 'check' }] }));
       figure.hidden = true;
+      showSelected([]);
       return;
     }
     asked = false;
@@ -119,6 +122,7 @@ export function mountCableChecks() {
     tell(says ? buildAnswer(says) : null);
     draw();
     drawChips(body, checked);
+    showSelected(checked);
   };
   const later = () => { clearTimeout(timer); timer = setTimeout(refresh, 500); };
 
@@ -134,5 +138,5 @@ export function mountCableChecks() {
   document.addEventListener('change', later);
   [dataStore.STORAGE_KEYS?.cables, dataStore.STORAGE_KEYS?.loads, dataStore.STORAGE_KEYS?.conduits, dataStore.STORAGE_KEYS?.designBasis].filter(Boolean).forEach(name => dataStore.on(name, later));
   // Rows are drawn again after a filter, an import or an undo.
-  if (typeof MutationObserver !== 'undefined') new MutationObserver(() => { if (checked.length) drawChips(body, checked); }).observe(body, { childList: true });
+  if (typeof MutationObserver !== 'undefined') new MutationObserver(() => { if (checked.length) drawChips(body, checked); showSelected(checked); }).observe(body, { childList: true });
 }

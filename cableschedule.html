@@ -37,7 +37,7 @@
   <!-- Bundled cable schedule logic -->
   <script type="module" src="dist/cableschedule.js" defer></script>
 </head>
-<body data-page-visual="schedule" data-report-title="Cable Schedule">
+<body class="sleek" data-page-visual="schedule" data-report-title="Cable Schedule">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -98,20 +98,22 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Cable Schedule</h1>
-        <p>Centralized table for managing cable data.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help">
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>One row for each cable: tag, from, to, conductors, size, insulation, voltage, load current and length. Raceways can be typed or come from Optimal Route.</dd></div>
-          <div><dt>What you get</dt><dd>The cable list that fill, voltage drop, short circuit damage checks, pull cards and cost all read, with a flag on rows that need attention.</dd></div>
-          <div><dt>What it means</dt><dd>The chip under each tag gives the check that is nearest its limit: the load against the ampacity, or the voltage drop. Above 100% the cable is too small. “No length” or “No load current” means that it isn’t checked.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Cable Schedule</h1>
+          <p>Centralized table for managing cable data.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>One row for each cable: tag, from, to, conductors, size, insulation, voltage, load current and length. Raceways can be typed or come from Optimal Route.</dd></div>
+            <div><dt>What you get</dt><dd>The cable list that fill, voltage drop, short circuit damage checks, pull cards and cost all read, with a flag on rows that need attention.</dd></div>
+            <div><dt>What it means</dt><dd>The chip under each tag gives the check that is nearest its limit: the load against the ampacity, or the voltage drop. Above 100% the cable is too small. “No length” or “No load current” means that it isn’t checked.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+      </div>
       <!-- Closed, it is one line with the verdict, so that the table stays in the first screen. -->
       <details id="cable-overview" class="schedule-overview">
         <summary><span id="cable-overview-line" class="schedule-overview__line" data-units-text="ft">Load, voltage drop and totals</span><span class="schedule-overview__more">Bars and totals</span></summary>
@@ -125,6 +127,7 @@
         <div id="schedule-summary" data-units-text="ft" class="study-chart" aria-live="polite"></div>
       </details>
       <p id="cross-link-bar" class="cross-link-bar" role="status" aria-live="polite" hidden></p>
+      <div class="cable-columns">
       <section class="card cable-schedule-card">
         <div class="schedule-card-header cable-schedule-header">
           <h2>Cable List</h2>
@@ -389,6 +392,19 @@
         <p id="cable-validation-summary" class="cable-validation-summary" aria-live="polite"></p>
         <p id="cable-dimension-note" class="cable-validation-summary" role="status" hidden></p>
       </section>
+      <aside id="selected-cable" class="card selected-cable" aria-label="Selected cable" data-no-print hidden>
+        <button type="button" id="selected-cable-fold" class="selected-cable__fold" aria-label="Hide the selected cable" aria-expanded="true" aria-controls="selected-cable-body"></button>
+        <div id="selected-cable-body" class="selected-cable__body">
+          <p class="field-hint">Selected cable</p>
+          <h2 id="selected-cable-name"></h2>
+          <div id="selected-cable-view" data-units-text="ft"></div>
+          <div class="selected-cable__actions">
+            <button type="button" id="selected-cable-edit" class="btn primary-btn">Edit Cable</button>
+            <button type="button" id="selected-cable-show" class="btn">Show on the One-Line</button>
+          </div>
+        </div>
+      </aside>
+      </div>
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="oneline.html" class="step-nav-prev">&#8592; One-Line</a>
         <a href="workflowdashboard.html" class="step-nav-link">Dashboard</a>

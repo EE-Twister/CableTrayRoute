@@ -1,22 +1,23 @@
+// Each page loads dist/projectSteps.js for its left rail, once it is idle (docs/ui-look.md). It counts as one script here.
 export const ROUTE_STARTUP_CONTRACTS = Object.freeze({
-  'shortCircuit.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 2, maxCatalogRequests: 0, maxShardRequests: 0 }),
-  'iec60909.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 2, maxCatalogRequests: 0, maxShardRequests: 0 }),
-  'arcFlash.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 2, maxCatalogRequests: 0, maxShardRequests: 0 }),
+  'shortCircuit.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 3, maxCatalogRequests: 0, maxShardRequests: 0 }),
+  'iec60909.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 3, maxCatalogRequests: 0, maxShardRequests: 0 }),
+  'arcFlash.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 3, maxCatalogRequests: 0, maxShardRequests: 0 }),
   // PDF.js loads only when a curve PDF is imported, so it is not a startup request.
-  'tcc.html': Object.freeze({ maxReadyMs: 2000, maxScriptRequests: 3, maxCatalogRequests: 1, maxShardRequests: 0 }),
+  'tcc.html': Object.freeze({ maxReadyMs: 2000, maxScriptRequests: 4, maxCatalogRequests: 1, maxShardRequests: 0 }),
   // The page bundle, the spreadsheet library and the undo patch library of the shared header.
-  'library.html': Object.freeze({ maxReadyMs: 2500, maxScriptRequests: 3, maxCatalogRequests: 1, maxShardRequests: 0 }),
+  'library.html': Object.freeze({ maxReadyMs: 2500, maxScriptRequests: 4, maxCatalogRequests: 1, maxShardRequests: 0 }),
   // The next four load dist/vendor/fast-json-patch.mjs with the shared header, as the pages above do.
   'harmonics.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 4, maxCatalogRequests: 0, maxShardRequests: 0 }),
-  'loadFlow.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 2, maxCatalogRequests: 0, maxShardRequests: 0 }),
-  'motorStart.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 3, maxCatalogRequests: 0, maxShardRequests: 0 }),
-  'contingency.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 2, maxCatalogRequests: 0, maxShardRequests: 0 }),
+  'loadFlow.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 3, maxCatalogRequests: 0, maxShardRequests: 0 }),
+  'motorStart.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 4, maxCatalogRequests: 0, maxShardRequests: 0 }),
+  'contingency.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 3, maxCatalogRequests: 0, maxShardRequests: 0 }),
   'transientstability.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 3, maxCatalogRequests: 0, maxShardRequests: 0 }),
   // One-Line is one bundle (dist/oneline.js), the Handlebars vendor script,
-  // and the lazily loaded undo patch library; it used to load about 167
+  // the lazily loaded undo patch library and the project steps of the left rail; it used to load about 167
   // modules unbundled.
-  'oneline.html': Object.freeze({ maxReadyMs: 2000, maxScriptRequests: 3, maxCatalogRequests: 0, maxShardRequests: 0 }),
-  'designsynthesis.html': Object.freeze({ maxReadyMs: 2000, maxScriptRequests: 3, maxCatalogRequests: 0, maxShardRequests: 0 }),
+  'oneline.html': Object.freeze({ maxReadyMs: 2000, maxScriptRequests: 4, maxCatalogRequests: 0, maxShardRequests: 0 }),
+  'designsynthesis.html': Object.freeze({ maxReadyMs: 2000, maxScriptRequests: 4, maxCatalogRequests: 0, maxShardRequests: 0 }),
 });
 
 const MONOLITH_PATTERNS = Object.freeze([

@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/sustainability.js" defer></script>
 </head>
-<body class="sustainability-page" data-report-title="Sustainability Footprint">
+<body class="sustainability-page sleek" data-report-title="Sustainability Footprint">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -90,34 +90,35 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>Sustainability Footprint</h1>
-        <p>Calculate screening-level embodied CO₂e (Scope 3, A1–A3 cradle-to-gate) from project BOM and operating CO₂e (Scope 2) from lifetime conductor losses, with explicit source and coverage records.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The grid region or your own factor, the project life and the losses. Cables, trays and conduits come from the schedules, or type a few items here.</dd></div>
-          <div><dt>What you get</dt><dd>The carbon in the materials and in the losses over the project life, split by kind, beside another design if you want one.</dd></div>
-          <div><dt>What it means</dt><dd>The largest part of the bar is the part worth working on. Rows without a length or size are listed and not counted, and neither is equipment, so the total is a lower bound.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <details class="method-panel">
-        <summary>Method &amp; Standards</summary>
-        <p><strong>Embodied CO₂e (Scope 3):</strong> Each BOM line item's quantity is multiplied by a unit embodied factor (kg CO₂e per metre or per unit). A cable counts the mass of its conductors times a published factor for the metal: 3.965 kg CO₂e per kg for copper (<a href="https://internationalcopper.org/wp-content/uploads/2023/05/ICA-LCI-GlobalSummary-202305-F.pdf" rel="noopener">world average, International Copper Association</a>) and 8.51 for aluminum (<a href="https://www.aluminum.org/sites/default/files/2022-10/102.1_EPD_AA_Primary_Ingot.pdf" rel="noopener">North America, Aluminum Association</a>). Insulation, sheath and armor are not counted, so a cable is a lower bound. The other factors are screening averages (A1–A3, cradle-to-gate). Item-level <code>co2eKgPerUnit</code> overrides take precedence when EPD data is available for a specific product.</p>
-        <p><strong>Operating CO₂e (Scope 2):</strong> Annual conductor losses (kW) × 8 760 h/yr × grid emission factor (kg CO₂e/kWh) × project life (years). U.S. factors use EPA eGRID2023 Revision 2 total-output CO₂e rates; source metadata is saved with each result.</p>
-        <p><strong>Scope boundaries:</strong> This tool covers Scope 2 (purchased electricity losses) and Scope 3 Category 1 (purchased goods and materials — embodied carbon). Scope 1 (on-site diesel for generators) and transport emissions are excluded from the default calculation.</p>
-        <p class="hint"><strong>Disclaimer:</strong> Factors are representative industry averages for screening-level design. Final sustainability reports and LEED/BREEAM submittals must be verified against manufacturer-specific EPDs and the project-specific grid emission factor.</p>
-      </details>
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Sustainability Footprint</h1>
+          <p>Calculate screening-level embodied CO₂e (Scope 3, A1–A3 cradle-to-gate) from project BOM and operating CO₂e (Scope 2) from lifetime conductor losses, with explicit source and coverage records.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>The grid region or your own factor, the project life and the losses. Cables, trays and conduits come from the schedules, or type a few items here.</dd></div>
+            <div><dt>What you get</dt><dd>The carbon in the materials and in the losses over the project life, split by kind, beside another design if you want one.</dd></div>
+            <div><dt>What it means</dt><dd>The largest part of the bar is the part worth working on. Rows without a length or size are listed and not counted, and neither is equipment, so the total is a lower bound.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Standards</summary>
+          <p><strong>Embodied CO₂e (Scope 3):</strong> Each BOM line item's quantity is multiplied by a unit embodied factor (kg CO₂e per metre or per unit). A cable counts the mass of its conductors times a published factor for the metal: 3.965 kg CO₂e per kg for copper (<a href="https://internationalcopper.org/wp-content/uploads/2023/05/ICA-LCI-GlobalSummary-202305-F.pdf" rel="noopener">world average, International Copper Association</a>) and 8.51 for aluminum (<a href="https://www.aluminum.org/sites/default/files/2022-10/102.1_EPD_AA_Primary_Ingot.pdf" rel="noopener">North America, Aluminum Association</a>). Insulation, sheath and armor are not counted, so a cable is a lower bound. The other factors are screening averages (A1–A3, cradle-to-gate). Item-level <code>co2eKgPerUnit</code> overrides take precedence when EPD data is available for a specific product.</p>
+          <p><strong>Operating CO₂e (Scope 2):</strong> Annual conductor losses (kW) × 8 760 h/yr × grid emission factor (kg CO₂e/kWh) × project life (years). U.S. factors use EPA eGRID2023 Revision 2 total-output CO₂e rates; source metadata is saved with each result.</p>
+          <p><strong>Scope boundaries:</strong> This tool covers Scope 2 (purchased electricity losses) and Scope 3 Category 1 (purchased goods and materials — embodied carbon). Scope 1 (on-site diesel for generators) and transport emissions are excluded from the default calculation.</p>
+          <p class="hint"><strong>Disclaimer:</strong> Factors are representative industry averages for screening-level design. Final sustainability reports and LEED/BREEAM submittals must be verified against manufacturer-specific EPDs and the project-specific grid emission factor.</p>
+        </details>
+      </div>
 
       <!-- ------------------------------------------------------------------ -->
       <!-- Input form                                                          -->
       <!-- ------------------------------------------------------------------ -->
-      <div class="sizing-columns">
-      <section aria-label="Sustainability study parameters" class="field-group" id="sustainability-inputs">
+      <div class="tool-columns">
+      <section aria-label="Sustainability study parameters" class="tool-columns__inputs field-group" id="sustainability-inputs">
         <h2>Study Parameters</h2>
 
         <div class="field-row-inline">
@@ -211,7 +212,7 @@
       <!-- ------------------------------------------------------------------ -->
       <!-- Results                                                             -->
       <!-- ------------------------------------------------------------------ -->
-      <div>
+      <div class="tool-columns__answer">
       <div id="results" hidden role="region" data-say-result aria-label="Sustainability footprint results"></div>
       <div id="skipped-panel" hidden role="alert" aria-live="polite" aria-label="Items that were not counted"></div>
       </div>

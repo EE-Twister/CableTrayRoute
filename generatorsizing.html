@@ -22,7 +22,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/generatorsizing.js" defer></script>
 </head>
-<body class="generatorsizing-page" data-report-title="Generator Sizing">
+<body class="generatorsizing-page sleek" data-report-title="Generator Sizing">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -84,59 +84,60 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Generator Sizing</h1>
-        <p class="page-subtitle">Size a standby or emergency generator to NFPA 110 and NEC 700 to 702.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Loads with demand factors, altitude, ambient temperature, the largest motor and how it starts, and the fuel tank.</dd></div>
-          <div><dt>What you get</dt><dd>The smallest standard set after site derating, the voltage dip and engine power when the motor starts, and the runtime.</dd></div>
-          <div><dt>What it means</dt><dd>The running load, the voltage dip or the engine power during the motor start can set the size. If the dip is over your limit, use a softer start or a larger alternator.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Generator Sizing</h1>
+          <p class="page-subtitle">Size a standby or emergency generator to NFPA 110 and NEC 700 to 702.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Loads with demand factors, altitude, ambient temperature, the largest motor and how it starts, and the fuel tank.</dd></div>
+            <div><dt>What you get</dt><dd>The smallest standard set after site derating, the voltage dip and engine power when the motor starts, and the runtime.</dd></div>
+            <div><dt>What it means</dt><dd>The running load, the voltage dip or the engine power during the motor start can set the size. If the dip is over your limit, use a softer start or a larger alternator.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>This preliminary workflow is informed by <strong>NFPA 110-2022</strong> (Emergency and Standby Power Systems),
+          <strong>NEC Articles 700–702</strong>, and <strong>IEEE 446-1995</strong> (Recommended Practice
+          for Emergency Power Systems). Altitude derating uses the
+          maker's figures where you enter them. The typical factors below are screening assumptions, not manufacturer curves.</p>
 
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>This preliminary workflow is informed by <strong>NFPA 110-2022</strong> (Emergency and Standby Power Systems),
-        <strong>NEC Articles 700–702</strong>, and <strong>IEEE 446-1995</strong> (Recommended Practice
-        for Emergency Power Systems). Altitude derating uses the
-        maker's figures where you enter them. The typical factors below are screening assumptions, not manufacturer curves.</p>
-
-        <p><strong>Altitude derating</strong> (the maker's figures where entered, otherwise typical ones):</p>
-        <pre>altitudeFactor = 1 − loss × max(0, (altitude_ft − full-rating altitude) / 1000)
+          <p><strong>Altitude derating</strong> (the maker's figures where entered, otherwise typical ones):</p>
+          <pre>altitudeFactor = 1 − loss × max(0, (altitude_ft − full-rating altitude) / 1000)
 3% above 500 ft     [naturally-aspirated]
 3.5% above 2,300 ft [turbocharged]</pre>
 
-        <p><strong>Temperature derating</strong> (ISO 8528-1, standard rating point 40 °C):</p>
-        <pre>tempFactor = 1 − 0.01 × max(0, ambientC − 40)</pre>
-        <pre>requiredNameplateKW = requiredSiteKW / (altitudeFactor × tempFactor)</pre>
+          <p><strong>Temperature derating</strong> (ISO 8528-1, standard rating point 40 °C):</p>
+          <pre>tempFactor = 1 − 0.01 × max(0, ambientC − 40)</pre>
+          <pre>requiredNameplateKW = requiredSiteKW / (altitudeFactor × tempFactor)</pre>
 
-        <p><strong>Motor start step load</strong> (IEEE 446 §5.3):</p>
-        <pre>startingKVA = (HP × 0.746) / (PF × efficiency) × LRC_multiplier
+          <p><strong>Motor start step load</strong> (IEEE 446 §5.3):</p>
+          <pre>startingKVA = (HP × 0.746) / (PF × efficiency) × LRC_multiplier
 startingKW = startingKVA × starting power factor</pre>
 
-        <p><strong>Engine power during the start</strong>, with the largest motor started last:</p>
-        <pre>peakKW = continuousKW − motor kW in the load table + startingKW
+          <p><strong>Engine power during the start</strong>, with the largest motor started last:</p>
+          <pre>peakKW = continuousKW − motor kW in the load table + startingKW
 engine requiredNameplateKW = peakKW / (altitudeFactor × tempFactor)</pre>
 
-        <p><strong>Transient voltage dip</strong> (IEEE 446 §5.4):</p>
-        <pre>dip% = (stepLoadKVA / genKVA) × X'd%</pre>
-        <p>The default 35% voltage-dip threshold is a user-adjustable screening criterion. NFPA 110 requires performance suitable for the connected load; verify contactor, relay, drive, and control ride-through limits.</p>
+          <p><strong>Transient voltage dip</strong> (IEEE 446 §5.4):</p>
+          <pre>dip% = (stepLoadKVA / genKVA) × X'd%</pre>
+          <p>The default 35% voltage-dip threshold is a user-adjustable screening criterion. NFPA 110 requires performance suitable for the connected load; verify contactor, relay, drive, and control ride-through limits.</p>
 
-        <p><strong>Fuel runtime:</strong></p>
-        <pre>fuelRate (gal/hr) = loadKW × 1.341 × SFC_lb_per_hp_hr / 6.791
+          <p><strong>Fuel runtime:</strong></p>
+          <pre>fuelRate (gal/hr) = loadKW × 1.341 × SFC_lb_per_hp_hr / 6.791
 runtime (hr) = tankCapacity_gal / fuelRate</pre>
-        <p>Default SFC = 0.38 lb/hp-hr (diesel, ~75% load). Diesel density = 6.791 lb/US gal at 60 °F.</p>
+          <p>Default SFC = 0.38 lb/hp-hr (diesel, ~75% load). Diesel density = 6.791 lb/US gal at 60 °F.</p>
 
-        <p>Citations: <a href="docs/guide.html?doc=generator-sizing">Generator Sizing Guide</a>.
-        See also: <a href="motorStart.html">Motor Starting</a>,
-        <a href="loadFlow.html">Load Flow</a>,
-        <a href="battery.html">Battery / UPS Sizing</a>.</p>
-      </details>
+          <p>Citations: <a href="docs/guide.html?doc=generator-sizing">Generator Sizing Guide</a>.
+          See also: <a href="motorStart.html">Motor Starting</a>,
+          <a href="loadFlow.html">Load Flow</a>,
+          <a href="battery.html">Battery / UPS Sizing</a>.</p>
+        </details>
+      </div>
 
       <div id="site-strip-place"></div>
       <div class="tool-columns">

@@ -87,7 +87,7 @@ export function barChartHtml(rows, { unit = '', max = null, min = 0, ariaLabel =
       ? ''
       : `<span class="viz-bar__limit" style="left:${limitPct.toFixed(2)}%" title="Limit ${escapeText(row.limit)}${unit ? ` ${escapeText(unit)}` : ''}"></span>`;
     const note = row.note ? `<span class="viz-bar__note">${escapeText(row.note)}</span>` : '';
-    return `<li class="viz-bar viz-bar--${status}">
+    return `<li class="viz-bar viz-bar--${status}"${row.id ? ` data-row="${escapeText(row.id)}"` : ''}>
       <span class="viz-bar__label">${escapeText(row.label)}</span>
       <span class="viz-bar__track"><span class="viz-bar__fill" style="width:${pct.toFixed(2)}%"></span>${marker}</span>
       <span class="viz-bar__value">${escapeText(valueLabel)}${row.status && !row.noBadge ? ` ${statusBadgeHtml(status, row.badgeLabel)}` : ''}</span>

@@ -19,7 +19,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/dissimilarmetals.js" defer></script>
 </head>
-<body class="dissimilar-metals-page" data-report-title="Dissimilar Metals">
+<body class="dissimilar-metals-page sleek" data-report-title="Dissimilar Metals">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -80,30 +80,40 @@
 
   <div class="container">
     <main id="main-content" class="main-content">
-      <header class="page-header corrosion-page-header">
-        <div class="corrosion-header-copy">
-          <h1>Dissimilar Metals</h1>
-          <p>Galvanic compatibility and relative-risk screen for mixed-metal interfaces.</p>
-        </div>
-        <ol class="corrosion-workflow-steps" aria-label="Assessment workflow">
-          <li><span>1</span>Define pair</li>
-          <li><span>2</span>Set exposure</li>
-          <li><span>3</span>Review mitigation</li>
-        </ol>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The two metals, the environment, how often the joint is wet, both exposed areas and how well they are isolated.</dd></div>
-          <div><dt>What you get</dt><dd>Which metal corrodes first, how long the allowance lasts by estimate, and how much each kind of isolation adds.</dd></div>
-          <div><dt>What it means</dt><dd>A small anode beside a large cathode is the worst case. The risk ranks one joint against another and does not predict a corrosion rate.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <section class="corrosion-workspace" aria-labelledby="corrosion-study-heading">
-        <div class="corrosion-input-card">
+      <div class="sleek-head">
+        <header class="page-header corrosion-page-header">
+          <div class="corrosion-header-copy">
+            <h1>Dissimilar Metals</h1>
+            <p>Galvanic compatibility and relative-risk screen for mixed-metal interfaces.</p>
+          </div>
+          <ol class="corrosion-workflow-steps" aria-label="Assessment workflow">
+            <li><span>1</span>Define pair</li>
+            <li><span>2</span>Set exposure</li>
+            <li><span>3</span>Review mitigation</li>
+          </ol>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>The two metals, the environment, how often the joint is wet, both exposed areas and how well they are isolated.</dd></div>
+            <div><dt>What you get</dt><dd>Which metal corrodes first, how long the allowance lasts by estimate, and how much each kind of isolation adds.</dd></div>
+            <div><dt>What it means</dt><dd>A small anode beside a large cathode is the worst case. The risk ranks one joint against another and does not predict a corrosion rate.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+            <summary>Method and Engineering Context</summary>
+            <p>Planning-level compatibility screen for electrically connected metals exposed to an electrolyte.</p>
+            <pre>Driving potential = E(cathodic metal) - E(anodic metal)
+Compatibility screen = compare driving potential with 0.25 V
+Heuristic rate = relative planning model for comparing exposure and mitigation choices</pre>
+            <p class="field-hint">Potential groups follow NASA-STD-6012A Table 1. The heuristic rate is not a measured corrosion rate or a qualified replacement interval.</p>
+            <p class="field-hint"><a href="docs/guide.html?doc=dissimilar-metals">Engineering basis</a> · <a href="https://standards.nasa.gov/sites/default/files/standards/NASA/A/2022-01-11-NASA-STD-6012A-Approved.pdf" target="_blank" rel="noopener noreferrer">NASA-STD-6012A</a> · <a href="https://quicksearch.dla.mil/qsDocDetails.aspx?ident_number=36032" target="_blank" rel="noopener noreferrer">MIL-STD-889D record</a></p>
+          </details>
+      </div>
+      <div class="tool-columns tool-columns--table">
+      <div class="tool-columns__inputs corrosion-input-card">
           <div class="corrosion-section-heading">
             <div>
               <p class="corrosion-timeline-kicker">Study setup</p>
@@ -211,18 +221,11 @@
         </div>
       </form>
         </div>
-
-        <aside class="corrosion-reference-rail" aria-label="Reference information">
-          <details class="method-panel corrosion-reference-card">
-            <summary>Method and Engineering Context</summary>
-            <p>Planning-level compatibility screen for electrically connected metals exposed to an electrolyte.</p>
-            <pre>Driving potential = E(cathodic metal) - E(anodic metal)
-Compatibility screen = compare driving potential with 0.25 V
-Heuristic rate = relative planning model for comparing exposure and mitigation choices</pre>
-            <p class="field-hint">Potential groups follow NASA-STD-6012A Table 1. The heuristic rate is not a measured corrosion rate or a qualified replacement interval.</p>
-            <p class="field-hint"><a href="docs/guide.html?doc=dissimilar-metals">Engineering basis</a> · <a href="https://standards.nasa.gov/sites/default/files/standards/NASA/A/2022-01-11-NASA-STD-6012A-Approved.pdf" target="_blank" rel="noopener noreferrer">NASA-STD-6012A</a> · <a href="https://quicksearch.dla.mil/qsDocDetails.aspx?ident_number=36032" target="_blank" rel="noopener noreferrer">MIL-STD-889D record</a></p>
-          </details>
-
+      <div class="tool-columns__answer">
+        <div id="results" data-units-text="mm" role="region" data-say-result aria-label="Dissimilar metals assessment results"></div>
+      </div>
+      </div>
+      <aside class="corrosion-reference-rail" aria-label="Reference information">
           <section class="corrosion-reference-card" aria-labelledby="reference-heading">
             <div class="corrosion-card-heading corrosion-card-heading--stacked">
               <p class="corrosion-timeline-kicker">Reference</p>
@@ -238,9 +241,6 @@ Heuristic rate = relative planning model for comparing exposure and mitigation c
             </ol>
           </section>
         </aside>
-      </section>
-
-      <div id="results" data-units-text="mm" role="region" data-say-result aria-label="Dissimilar metals assessment results"></div>
     </main>
   </div>
 

@@ -22,7 +22,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/workflowdashboard.js" defer></script>
 </head>
-<body class="dashboard-page" data-report-title="Project Dashboard">
+<body class="dashboard-page sleek" data-report-title="Project Dashboard">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -91,29 +91,30 @@
         </ol>
       </nav>
 
-      <header class="page-header dashboard-page-header">
-        <div>
-          <h1>Project Dashboard</h1>
-          <p id="dashboard-focus-description">Routing blockers and handoffs are shown first.</p>
-        </div>
-        <label class="dashboard-focus-control" for="dashboard-focus-select">Dashboard focus
-          <select id="dashboard-focus-select">
-            <option value="routing">Cable routing</option>
-            <option value="full">Full engineering workflow</option>
-          </select>
-        </label>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help">
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Nothing is needed for the figures: they come from the open project. To release a package, enter the revision, the author and the status.</dd></div>
-          <div><dt>What you get</dt><dd>How much of each step is done, the next step, what every study answered, a code compliance matrix and the history of released packages.</dd></div>
-          <div><dt>What it means</dt><dd>Work on the first blocker first, because later steps use its result. A gate that is closed says that data is missing or out of date, not that the design is wrong.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
+      <div class="sleek-head">
+        <header class="page-header dashboard-page-header">
+          <div>
+            <h1>Project Dashboard</h1>
+            <p id="dashboard-focus-description">Routing blockers and handoffs are shown first.</p>
+          </div>
+          <label class="dashboard-focus-control" for="dashboard-focus-select">Dashboard focus
+            <select id="dashboard-focus-select">
+              <option value="routing">Cable routing</option>
+              <option value="full">Full engineering workflow</option>
+            </select>
+          </label>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Nothing is needed for the figures: they come from the open project. To release a package, enter the revision, the author and the status.</dd></div>
+            <div><dt>What you get</dt><dd>How much of each step is done, the next step, what every study answered, a code compliance matrix and the history of released packages.</dd></div>
+            <div><dt>What it means</dt><dd>Work on the first blocker first, because later steps use its result. A gate that is closed says that data is missing or out of date, not that the design is wrong.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+      </div>
       <section id="dashboard-next-action-strip" class="workflow-next-action dash-full-width" aria-label="Recommended next action"></section>
 
       <section class="dash-flow" aria-labelledby="dashboard-flow-heading">
