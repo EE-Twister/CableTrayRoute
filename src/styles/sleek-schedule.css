@@ -2,9 +2,9 @@
 body.sleek .schedule-overview { margin: 0 0 0.9rem; border: 0; border-radius: var(--radius-md); background: var(--color-surface-strong); box-shadow: var(--card-shadow); }
 body.sleek .schedule-overview > summary { padding: 0.6rem 1rem; }
 body.sleek .schedule-overview__more { color: var(--link-color); font-weight: 550; text-decoration: none; }
-body.sleek .cable-schedule-toolbar.cable-toolbar { gap: 0.3rem; padding: 0; border: 0; background: none; box-shadow: none; }
-body.sleek .cable-schedule-toolbar :is(.toolbar-btn, .toolbar-menu > summary.toolbar-btn):not(.toolbar-menu-panel *) { border: 0; border-radius: 11px; background: var(--color-surface); color: var(--color-text); box-shadow: none; font-weight: 550; }
-body.sleek .cable-schedule-toolbar :is(.toolbar-btn, .toolbar-menu > summary.toolbar-btn):not(.toolbar-menu-panel *):hover { background: color-mix(in srgb, var(--color-primary) 10%, var(--color-surface-strong)); }
+body.sleek :is(.cable-schedule-toolbar.cable-toolbar, .loadlist-action-bar.mb-1, .equipment-action-bar) { gap: 0.3rem; padding: 0; border: 0; background: none; box-shadow: none; }
+body.sleek :is(.cable-schedule-toolbar, .loadlist-action-bar) :is(.toolbar-btn, .toolbar-menu > summary.toolbar-btn):not(.toolbar-menu-panel *) { border: 0; border-radius: 11px; background: var(--color-surface); color: var(--color-text); box-shadow: none; font-weight: 550; }
+body.sleek :is(.cable-schedule-toolbar, .loadlist-action-bar) :is(.toolbar-btn, .toolbar-menu > summary.toolbar-btn):not(.toolbar-menu-panel *):hover { background: color-mix(in srgb, var(--color-primary) 10%, var(--color-surface-strong)); }
 body.sleek .cable-schedule-toolbar .btn-accent.toolbar-btn .control-icon { filter: none; }
 body.dark-mode.sleek .cable-schedule-toolbar .btn-accent.toolbar-btn .control-icon { filter: invert(1); }
 body.sleek[data-report-title="Cable Schedule"] .cable-add-group { border: 0; }
@@ -14,25 +14,56 @@ body.sleek .cable-guidance-disclosure > summary { padding-inline: 0; border: 0; 
 body.sleek .table-search-field > .table-search { border-radius: 11px; }
 body.theme-high-contrast.sleek :is(.table-search, .cable-schedule-toolbar .toolbar-btn, .selected-cable) { border: 1px solid var(--color-text) !important; }
 
+/* ---- the state of a schedule in two lines over its table ---- */
+body.sleek main :is(#equipment-answer, #load-answer, #raceway-answer, #panel-answer, #mcc-answer, #ductbank-answer) .answer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.35rem 1.5rem; margin: 0 0 0.875rem; padding: 0.8rem 1.1rem; }
+body.sleek .card :is(#equipment-answer, #load-answer, #panel-answer) .answer { padding: 0; }
+body.sleek main :is(#equipment-answer, #load-answer, #raceway-answer, #panel-answer, #mcc-answer, #ductbank-answer) .answer > * { grid-area: auto / 1 / auto / -1; margin: 0; padding: 0; border: 0; }
+body.sleek main :is(#equipment-answer, #load-answer, #raceway-answer, #panel-answer, #mcc-answer, #ductbank-answer) .answer > .answer__verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; grid-area: 1 / 1; }
+body.sleek main :is(#equipment-answer, #load-answer, #raceway-answer, #panel-answer, #mcc-answer, #ductbank-answer) .answer__headline { font-size: 1.05rem; }
+body.sleek main :is(#equipment-answer, #load-answer, #raceway-answer, #panel-answer, #mcc-answer, #ductbank-answer) .answer > .answer__next { grid-area: 1 / 2; align-self: center; }
+body.sleek main :is(#equipment-answer, #load-answer, #raceway-answer, #panel-answer, #mcc-answer, #ductbank-answer) .answer__measures { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0.35rem 1.75rem; }
+body.sleek main :is(#equipment-answer, #load-answer, #raceway-answer, #panel-answer, #mcc-answer, #ductbank-answer) .answer-measure:first-child .answer-measure__head { display: flex; }
+body.sleek main :is(#equipment-answer, #load-answer, #raceway-answer, #panel-answer, #mcc-answer, #ductbank-answer) .answer-measure:first-child .answer-measure__value { margin: 0; font-size: 1rem; font-weight: 600; letter-spacing: 0; line-height: inherit; }
+body.sleek main :is(#equipment-answer, #load-answer, #raceway-answer, #panel-answer, #mcc-answer, #ductbank-answer) .answer__facts { display: flex; flex-wrap: wrap; gap: 0.15rem 1.5rem; font-size: 0.875rem; color: var(--color-text-muted); }
+body.sleek main :is(#equipment-answer, #load-answer, #raceway-answer, #panel-answer, #mcc-answer, #ductbank-answer) .answer__fact { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; }
+body.sleek main :is(#equipment-answer, #load-answer, #raceway-answer, #panel-answer, #mcc-answer, #ductbank-answer) .answer__fact--wide dt { display: none; }
+body.sleek main :is(#equipment-answer, #load-answer, #raceway-answer, #panel-answer, #mcc-answer, #ductbank-answer) .answer__note { font-size: 0.84rem; }
+@media (max-width: 760px) { body.sleek main :is(#equipment-answer, #load-answer, #raceway-answer, #panel-answer, #mcc-answer, #ductbank-answer) .answer > .answer__next { grid-area: auto / 1 / auto / -1; } }
+body.sleek .gap-bars { gap: 0.5rem 1.25rem; margin: 0 0 0.75rem; }
+body.sleek .gap-bar { padding: 0; border: 0; background: none; font-size: 0.875rem; }
+body.sleek .gap-bar strong { font-weight: 550; }
+body.sleek .gap-bar__track { height: 0.35rem; }
+body.sleek .gap-bar .btn { min-height: 0; margin: 0; padding: 0.1rem 0; border: 0; background: none; color: var(--link-color); font-size: 0.8125rem; box-shadow: none; }
+@media (min-width: 1300px) { body.sleek .gap-bars { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+body.sleek .gap-bar--done .gap-bar__use { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+body.sleek .gap-bar__use { font-size: 0.78rem; }
+body.sleek .loadlist-action-bar .btn-accent.toolbar-btn:not(.toolbar-menu-panel *) { background: var(--button-bg); color: var(--button-text); }
+body.sleek .equipment-action-bar { display: flex; flex-wrap: wrap; align-items: center; }
+body.sleek :is(.equipment-action-bar, .equipment-toolbar) :is(.btn, summary.btn) { min-height: 2.2rem; margin: 0; padding: 0.3rem 0.8rem; font-size: 0.875rem; }
+body.sleek .equipment-view-switcher { border: 0; }
+body.sleek #panel-sticky-summary { margin: 0 0 0.875rem; border: 0; border-radius: var(--radius-md); background: var(--color-surface); }
+body.sleek main .card :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select):not(:disabled, [readonly], table *) { background-color: var(--color-surface-strong); }
+body.sleek .ductbank-workflow-strip { margin: 0 0 0.875rem; padding: 0; border: 0; background: none; }
+
 /* ---- the table ---- */
 body.sleek .cable-schedule-card .table-box { border: 0; }
-body.sleek #cableScheduleTable { border: 0; }
-body.sleek #cableScheduleTable :is(th, td) { border-right: 0; border-left: 0; }
-body.sleek #cableScheduleTable thead th { border-bottom: 1px solid var(--color-border); background: var(--color-surface-strong); color: var(--color-text-muted); font-size: 0.84rem; font-weight: 550; box-shadow: none; }
-body.sleek #cableScheduleTable thead .group-header { border-bottom: 0; color: var(--color-text); text-align: left; }
-body.sleek #cableScheduleTable tbody tr, body.sleek #cableScheduleTable tbody :is(td, .sticky-col, .sticky-select-col, .sticky-action-col) { background: var(--color-surface-strong); }
-body.sleek #cableScheduleTable tbody td { border-top: 0; border-bottom: 1px solid var(--row-divider-color); }
-body.sleek #cableScheduleTable tbody tr:hover > td { background: color-mix(in srgb, var(--color-primary) 4%, var(--color-surface-strong)); }
-body.sleek #cableScheduleTable tbody tr.is-selected-cable > td { background: color-mix(in srgb, var(--color-primary) 9%, var(--color-surface-strong)); }
-body.sleek:not(.theme-high-contrast) #cableScheduleTable tbody :is(input:not([type="checkbox"]), select):not(:focus, .invalid, .error, .missing-value, .sizing-violation, [aria-invalid="true"], .missing-value-cell *) { border-color: transparent; background-color: transparent; }
-body.sleek #cableScheduleTable tbody :is(input:not([type="checkbox"]), select):hover:not(:focus) { border-color: var(--color-control-border); background-color: var(--color-surface-strong); }
-body.sleek #cableScheduleTable tbody [name="tag"] { font-weight: 550; }
-body.sleek #cableScheduleTable .group-toggle { min-width: 1.5rem; min-height: 1.5rem; padding: 0 0.35rem; border: 0; border-radius: 7px; background: var(--color-surface); color: var(--color-text); box-shadow: none; }
-body.sleek #cableScheduleTable :is(.row-icon-btn, .row-action-menu-toggle, .cross-probe-link--icon) { border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--color-text); }
-body.sleek #cableScheduleTable :is(.row-icon-btn, .row-action-menu-toggle, .cross-probe-link--icon):is(:hover, :focus-visible) { background: var(--color-surface); }
-body.sleek #cableScheduleTable .row-icon-btn.danger:is(:hover, :focus-visible) { background: var(--error-bg); }
-body.sleek #cableScheduleTable :is(.row-icon-btn, .cross-probe-link--icon) .control-icon { filter: none; opacity: 0.75; }
-body.dark-mode.sleek #cableScheduleTable :is(.row-icon-btn, .cross-probe-link--icon) .control-icon { filter: invert(1); }
+body.sleek :is(#cableScheduleTable, #load-table, #equipment-table, #trayTable, #conduitTable, #ductbankTable, #cableTable) { border: 0; }
+body.sleek :is(#cableScheduleTable, #load-table, #equipment-table, #trayTable, #conduitTable, #ductbankTable, #cableTable) :is(th, td) { border-right: 0; border-left: 0; }
+body.sleek :is(#cableScheduleTable, #load-table, #equipment-table, #trayTable, #conduitTable, #ductbankTable, #cableTable) thead th { border-bottom: 1px solid var(--color-border); background: var(--color-surface-strong); color: var(--color-text-muted); font-size: 0.84rem; font-weight: 550; box-shadow: none; }
+body.sleek :is(#cableScheduleTable, #load-table, #equipment-table, #trayTable, #conduitTable, #ductbankTable, #cableTable) thead .group-header { border-bottom: 0; color: var(--color-text); text-align: left; }
+body.sleek :is(#cableScheduleTable, #load-table, #equipment-table, #trayTable, #conduitTable, #ductbankTable, #cableTable) tbody tr, body.sleek :is(#cableScheduleTable, #load-table, #equipment-table, #trayTable, #conduitTable, #ductbankTable, #cableTable) tbody :is(td, .sticky-col, .sticky-select-col, .sticky-action-col) { background: var(--color-surface-strong); }
+body.sleek :is(#cableScheduleTable, #load-table, #equipment-table, #trayTable, #conduitTable, #ductbankTable, #cableTable) tbody td { border-top: 0; border-bottom: 1px solid var(--row-divider-color); }
+body.sleek :is(#cableScheduleTable, #load-table, #equipment-table, #trayTable, #conduitTable, #ductbankTable, #cableTable) tbody tr:hover > td { background: color-mix(in srgb, var(--color-primary) 4%, var(--color-surface-strong)); }
+body.sleek :is(#cableScheduleTable, #load-table, #equipment-table, #trayTable, #conduitTable, #ductbankTable, #cableTable) tbody tr.is-selected-cable > td { background: color-mix(in srgb, var(--color-primary) 9%, var(--color-surface-strong)); }
+body.sleek:not(.theme-high-contrast) :is(#cableScheduleTable, #load-table, #equipment-table, #trayTable, #conduitTable, #ductbankTable, #cableTable) tbody :is(input:not([type="checkbox"]), select):not(:focus, .invalid, .error, .missing-value, .sizing-violation, [aria-invalid="true"], .missing-value-cell *) { border-color: transparent; background-color: transparent; }
+body.sleek :is(#cableScheduleTable, #load-table, #equipment-table, #trayTable, #conduitTable, #ductbankTable, #cableTable) tbody :is(input:not([type="checkbox"]), select):hover:not(:focus) { border-color: var(--color-control-border); background-color: var(--color-surface-strong); }
+body.sleek :is(#cableScheduleTable, #load-table, #equipment-table, #trayTable, #conduitTable, #ductbankTable, #cableTable) tbody [name="tag"] { font-weight: 550; }
+body.sleek :is(#cableScheduleTable, #load-table, #equipment-table, #trayTable, #conduitTable, #ductbankTable, #cableTable) .group-toggle { min-width: 1.5rem; min-height: 1.5rem; padding: 0 0.35rem; border: 0; border-radius: 7px; background: var(--color-surface); color: var(--color-text); box-shadow: none; }
+body.sleek :is(#cableScheduleTable, #load-table, #equipment-table, #trayTable, #conduitTable, #ductbankTable, #cableTable) :is(.row-icon-btn, .row-action-menu-toggle, .cross-probe-link--icon) { border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--color-text); }
+body.sleek :is(#cableScheduleTable, #load-table, #equipment-table, #trayTable, #conduitTable, #ductbankTable, #cableTable) :is(.row-icon-btn, .row-action-menu-toggle, .cross-probe-link--icon):is(:hover, :focus-visible) { background: var(--color-surface); }
+body.sleek :is(#cableScheduleTable, #load-table, #equipment-table, #trayTable, #conduitTable, #ductbankTable, #cableTable) .row-icon-btn.danger:is(:hover, :focus-visible) { background: var(--error-bg); }
+body.sleek :is(#cableScheduleTable, #load-table, #equipment-table, #trayTable, #conduitTable, #ductbankTable, #cableTable) :is(.row-icon-btn, .cross-probe-link--icon) .control-icon { filter: none; opacity: 0.75; }
+body.dark-mode.sleek :is(#cableScheduleTable, #load-table, #equipment-table, #trayTable, #conduitTable, #ductbankTable, #cableTable) :is(.row-icon-btn, .cross-probe-link--icon) .control-icon { filter: invert(1); }
 /* Its name comes first, then the colored dot; the words keep the state readable without color. */
 body.sleek #cableScheduleTable .cable-chip { padding: 0 0.5rem; border: 0; background: none; color: var(--color-text-muted); }
 body.sleek #cableScheduleTable .cable-chip::before { content: ""; display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.4rem; border-radius: 50%; background: var(--chip-edge, transparent); box-shadow: inset 0 0 0 1.5px var(--chip-edge, var(--color-text-muted)); }

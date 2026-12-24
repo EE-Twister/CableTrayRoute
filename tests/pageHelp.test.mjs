@@ -13,7 +13,7 @@ import { PAGE_HELP, PAGE_HELP_LINES } from '../src/components/pageHelpContent.mj
 const root = new URL('../', import.meta.url);
 const read = file => fs.readFileSync(new URL(file, root), 'utf8');
 globalThis.MutationObserver = MiniMutationObserver;
-const { fieldHelpOf } = await import('../src/components/siteHelp.js');
+const { fieldHelpOf, saysTheSame } = await import('../src/components/siteHelp.js');
 
 /** A fresh copy of the module on a page, as navigation.js mounts it. */
 let copies = 0;
@@ -138,18 +138,50 @@ describe('"?" beside a label', () => {
 });
 
 describe('the three lines under a heading', () => {
-  it('start open on a calculator and closed on a page that is mostly a table', () => {
-    assert.match(read('supportspan.html'), /<details id="page-help" class="page-help" open>/);
-    assert.match(read('cableschedule.html'), /<details id="page-help" class="page-help">/);
+  it('are one press away on every page, and closed until then', () => {
+    const open = fs.readdirSync(root).filter(file => file.endsWith('.html') && /<details id="page-help"[^>]*\sopen/.test(read(file)));
+    assert.deepEqual(open, []);
+    assert.match(read('supportspan.html'), /<details id="page-help" class="page-help">/);
   });
 
   it('stay the way the user left them on the next page', async () => {
     let document = await openHelp(read('supportspan.html'));
     document.querySelector('#page-help summary').click();
     document = await openHelp(read('battery.html'));
-    assert.equal(document.getElementById('page-help').open, false);
+    assert.equal(document.getElementById('page-help').open, true);
     document.querySelector('#page-help summary').click();
     document = await openHelp(read('cableschedule.html'));
-    assert.equal(document.getElementById('page-help').open, true);
+    assert.equal(document.getElementById('page-help').open, false);
+  });
+});
+
+describe('a long hint beside a field', () => {
+  const page = hint => `<body class="x sleek"><main><div class="field-row"><label for="a">Length (ft)</label>
+    <input id="a" aria-describedby="a-hint"><span id="a-hint" class="field-hint">${hint}</span></div></main></body>`;
+  const long = 'Measure along the tray, from the center of one support to the center of the next, not the clear gap.';
+
+  it('waits behind the "?" of its label, and a short one stays', async () => {
+    let document = await openHelp(page(long));
+    assert.ok(document.getElementById('a-hint').classList.contains('hint-tucked'));
+    assert.match(document.querySelector('label .helpBtn').getAttribute('aria-label'), /Length/);
+    document = await openHelp(page('In feet.'));
+    assert.ok(!document.getElementById('a-hint').classList.contains('hint-tucked'));
+    assert.equal(document.querySelector('label .helpBtn'), null);
+  });
+
+  it('stays in view when it is a caution or a message', async () => {
+    let document = await openHelp(page('Maximum continuous operating voltage, from the data sheet of the maker. When blank it is not checked.'));
+    assert.ok(!document.getElementById('a-hint').classList.contains('hint-tucked'));
+    document = await openHelp(page(long).replace('class="field-hint"', 'class="field-hint" role="alert"'));
+    assert.ok(!document.getElementById('a-hint').classList.contains('hint-tucked'));
+  });
+
+  it('comes back as soon as the page writes something new into it', async () => {
+    const document = await openHelp(page(long));
+    document.getElementById('a-hint').textContent = 'Not checked: the support span is longer than the maker tested.';
+    await new Promise(resolve => setTimeout(resolve));
+    assert.ok(!document.getElementById('a-hint').classList.contains('hint-tucked'));
+    assert.equal(saysTheSame(long, `${long} `), true);
+    assert.equal(saysTheSame(long, 'Out of date. Run the study again.'), false);
   });
 });

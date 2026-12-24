@@ -110,8 +110,9 @@
         </details>
         <!-- /page-help -->
       </div>
-      <section class="card">
-        <h2>1. What you accept</h2>
+      <div class="tool-columns">
+      <div class="tool-columns__inputs">
+        <h2>What you accept</h2>
         <div class="controls-row">
           <label for="max-sag-pct">Largest voltage dip (%)
             <input id="max-sag-pct" type="number" min="0.1" step="any" value="15" aria-describedby="max-sag-hint">
@@ -121,9 +122,20 @@
           </label>
         </div>
         <p id="max-sag-hint" class="field-hint">15% and 10 s are where this page starts, not a rule. Use what your utility and your equipment allow.</p>
-      </section>
+        <div class="controls-row">
+          <button class="btn primary-btn" id="run-motors-btn" type="button" disabled>Run Selected Motors</button>
+          <button id="export-motors-btn" type="button" disabled>Export Results</button>
+        </div>
+      </div>
+      <div class="tool-columns__answer">
+        <h2 id="motor-results-heading" class="sr-only">Results</h2>
+        <div id="motorstart-readiness" class="study-readiness" aria-live="polite"></div>
+        <div id="motorstart-results" data-study-result="motorStart" data-say-result><p class="field-hint" data-no-result>Not run yet.</p></div>
+        <div id="motorstart-chart"></div>
+      </div>
+      </div>
       <section class="card" aria-labelledby="motor-inputs-heading">
-        <h2 id="motor-inputs-heading">2. The motors</h2>
+        <h2 id="motor-inputs-heading">The motors</h2>
         <div id="motor-inputs"><p class="field-hint">Project motors load automatically.</p></div>
         <div class="controls-row">
           <button id="add-motor-btn" type="button">Add a motor</button>
@@ -131,16 +143,6 @@
         </div>
         <p class="field-hint">A value with no tag comes from the schedules named beside the motor. A tag marks a default, a missing value and what comes from another study. R and X are the supply at the motor’s terminals, so with its own cable. Run <a href="shortCircuit.html">Short Circuit</a> to fill them, or work them out from a fault current here. Inertia is for the motor and the driven machine together, from their data sheets. Load torque is what the driven machine takes at each speed, in percent of the motor’s rated torque. Pick a shape or type your own. Without it the voltage dip is checked and the time to reach speed is not.</p>
         <div id="motor-detail"></div>
-        <div class="controls-row">
-          <button class="btn primary-btn" id="run-motors-btn" type="button" disabled>Run Selected Motors</button>
-          <button id="export-motors-btn" type="button" disabled>Export Results</button>
-        </div>
-        <div id="motorstart-readiness" class="study-readiness" aria-live="polite"></div>
-      </section>
-      <section class="card" aria-labelledby="motor-results-heading">
-        <h2 id="motor-results-heading">3. Results</h2>
-        <div id="motorstart-results" data-study-result="motorStart" data-say-result><p class="field-hint" data-no-result>Not run yet.</p></div>
-        <div id="motorstart-chart"></div>
       </section>
       <section class="card" aria-labelledby="starter-types-heading">
         <h2 id="starter-types-heading">Starting methods</h2>

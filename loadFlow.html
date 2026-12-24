@@ -109,8 +109,8 @@
         </details>
         <!-- /page-help -->
       </div>
-      <section class="card">
-        <form id="loadflow-form" novalidate>
+      <div class="tool-columns tool-columns--table">
+        <form class="tool-columns__inputs" id="loadflow-form" novalidate>
           <div id="network-source"></div>
           <div class="controls-row">
             <label for="baseMVA">Base MVA <input type="number" id="baseMVA" name="baseMVA" value="100" min="0.1" step="any" aria-describedby="basemva-hint"></label>
@@ -118,12 +118,16 @@
           </div>
           <p id="basemva-hint" class="field-hint">Base MVA is only the base of the calculation. It doesn’t change the answer, so 100 fits most networks.</p>
           <p id="balanced-hint" class="field-hint">Clear this for a study of phases A, B and C. Loads with no phase are divided evenly. Set Phase Assignment in One-Line Properties for single-phase and two-phase loads. The phases are solved one by one, so the lowest one can read about 4% high on a badly unbalanced feeder.</p>
-          <button class="btn primary-btn" id="run-loadflow-btn" type="submit">Run Study</button>
-          <button id="export-loadflow-btn" type="button" disabled>Export Valid Result</button>
+          <div class="main-actions">
+            <button class="btn primary-btn" id="run-loadflow-btn" type="submit">Run Study</button>
+            <button id="export-loadflow-btn" type="button" disabled>Export Valid Result</button>
+          </div>
         </form>
+        <div class="tool-columns__answer">
         <div id="loadflow-readiness" class="study-readiness" aria-live="polite"></div>
         <div id="loadflow-output" class="study-results" data-say-result></div>
-      </section>
+        </div>
+      </div>
       <section class="card" aria-labelledby="study-review-panel-heading">
         <div id="study-review-panel"></div>
       </section>

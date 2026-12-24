@@ -136,8 +136,8 @@
         </details>
       </div>
 
-      <section class="card">
-        <form id="contingency-form" novalidate>
+      <div class="tool-columns tool-columns--table">
+        <form class="tool-columns__inputs" id="contingency-form" novalidate>
           <div id="network-source"></div>
           <fieldset>
             <legend>Limits</legend>
@@ -168,15 +168,16 @@
                 <p id="fct-hint" class="field-hint">0.1 s is 6 cycles at 60 Hz.</p></div>
             </div>
           </fieldset>
-          <button type="submit" class="btn primary-btn">Run N-1 Contingency</button>
-          <button id="export-contingency-btn" type="button" disabled>Export Valid Result</button>
+          <div class="main-actions">
+            <button type="submit" class="btn primary-btn">Run N-1 Contingency</button>
+            <button id="export-contingency-btn" type="button" disabled>Export Valid Result</button>
+          </div>
         </form>
-      </section>
-
-      <section class="card" id="contingency-results-section" aria-labelledby="contingency-results-heading">
-        <h2 id="contingency-results-heading">Results</h2>
+        <section class="tool-columns__answer" id="contingency-results-section" aria-labelledby="contingency-results-heading">
+        <h2 id="contingency-results-heading" class="sr-only">Results</h2>
         <div id="contingency-output" data-study-result data-say-result></div>
       </section>
+      </div>
       <section class="card" aria-labelledby="study-review-panel-heading">
         <div id="study-review-panel"></div>
       </section>

@@ -211,6 +211,8 @@ function mountFieldHelp() {
 /* ---------------------------------------------------- the long hints of the new look */
 
 const LONG_HINT = 45; // characters; a shorter hint, such as "At grade", stays under its field
+/** A hint that says a value is unchecked or only a first estimate is a caution, and stays in view. */
+const CAUTION = /not (?:checked|calculated|evaluated|judged|compared)|preliminary|screening|needs? verification/i;
 
 const wordsOf = text => new Set(String(text).toLowerCase().match(/[a-z]{4,}/g) || []);
 
@@ -228,12 +230,14 @@ export function saysTheSame(before, now) {
  */
 export function tuckHints(root = document.querySelector('body.sleek main')) {
   if (!root) return;
-  root.querySelectorAll(':is(.field-row, .form-row, .field-group, fieldset) :is(input, select, textarea)[aria-describedby]').forEach(control => {
-    if (control.matches('[type="checkbox"], [type="radio"]')) return;
-    const label = control.id && root.querySelector(`label[for="${CSS.escape(control.id)}"]`) || control.closest('label');
+  const labels = new Map([...root.querySelectorAll('label[for]')].reverse().map(label => [label.getAttribute('for'), label]));
+  root.querySelectorAll('[aria-describedby]').forEach(control => {
+    if (!control.matches('input, select, textarea') || control.matches('[type="checkbox"], [type="radio"]')) return;
+    if (!control.closest('.field-row, .form-row, .field-group, fieldset')) return;
+    const label = labels.get(control.id) || control.closest('label');
     if (!label) return;
     const hints = control.getAttribute('aria-describedby').split(/\s+/).map(id => document.getElementById(id))
-      .filter(hint => hint?.matches('.field-hint, .hint') && !hint.hidden && !hint.matches('[role], [aria-live], .alert') && plainText(hint).length > LONG_HINT);
+      .filter(hint => hint?.matches('.field-hint, .hint') && !hint.hidden && !hint.matches('[role], [aria-live], .alert') && plainText(hint).length > LONG_HINT && !CAUTION.test(plainText(hint)));
     if (!hints.length) return;
     const beside = [...(label.parentElement?.children || [])].some(node => node.matches('.helpBtn')) && label.parentElement.querySelectorAll('input, select, textarea').length === 1;
     if (!beside && !label.querySelector('.helpBtn')) {

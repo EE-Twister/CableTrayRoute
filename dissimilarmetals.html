@@ -102,9 +102,18 @@
           </dl>
         </details>
         <!-- /page-help -->
+        <details class="method-panel">
+            <summary>Method and Engineering Context</summary>
+            <p>Planning-level compatibility screen for electrically connected metals exposed to an electrolyte.</p>
+            <pre>Driving potential = E(cathodic metal) - E(anodic metal)
+Compatibility screen = compare driving potential with 0.25 V
+Heuristic rate = relative planning model for comparing exposure and mitigation choices</pre>
+            <p class="field-hint">Potential groups follow NASA-STD-6012A Table 1. The heuristic rate is not a measured corrosion rate or a qualified replacement interval.</p>
+            <p class="field-hint"><a href="docs/guide.html?doc=dissimilar-metals">Engineering basis</a> · <a href="https://standards.nasa.gov/sites/default/files/standards/NASA/A/2022-01-11-NASA-STD-6012A-Approved.pdf" target="_blank" rel="noopener noreferrer">NASA-STD-6012A</a> · <a href="https://quicksearch.dla.mil/qsDocDetails.aspx?ident_number=36032" target="_blank" rel="noopener noreferrer">MIL-STD-889D record</a></p>
+          </details>
       </div>
-      <section class="corrosion-workspace" aria-labelledby="corrosion-study-heading">
-        <div class="corrosion-input-card">
+      <div class="tool-columns tool-columns--table">
+      <div class="tool-columns__inputs corrosion-input-card">
           <div class="corrosion-section-heading">
             <div>
               <p class="corrosion-timeline-kicker">Study setup</p>
@@ -212,18 +221,11 @@
         </div>
       </form>
         </div>
-
-        <aside class="corrosion-reference-rail" aria-label="Reference information">
-          <details class="method-panel corrosion-reference-card">
-            <summary>Method and Engineering Context</summary>
-            <p>Planning-level compatibility screen for electrically connected metals exposed to an electrolyte.</p>
-            <pre>Driving potential = E(cathodic metal) - E(anodic metal)
-Compatibility screen = compare driving potential with 0.25 V
-Heuristic rate = relative planning model for comparing exposure and mitigation choices</pre>
-            <p class="field-hint">Potential groups follow NASA-STD-6012A Table 1. The heuristic rate is not a measured corrosion rate or a qualified replacement interval.</p>
-            <p class="field-hint"><a href="docs/guide.html?doc=dissimilar-metals">Engineering basis</a> · <a href="https://standards.nasa.gov/sites/default/files/standards/NASA/A/2022-01-11-NASA-STD-6012A-Approved.pdf" target="_blank" rel="noopener noreferrer">NASA-STD-6012A</a> · <a href="https://quicksearch.dla.mil/qsDocDetails.aspx?ident_number=36032" target="_blank" rel="noopener noreferrer">MIL-STD-889D record</a></p>
-          </details>
-
+      <div class="tool-columns__answer">
+        <div id="results" data-units-text="mm" role="region" data-say-result aria-label="Dissimilar metals assessment results"></div>
+      </div>
+      </div>
+      <aside class="corrosion-reference-rail" aria-label="Reference information">
           <section class="corrosion-reference-card" aria-labelledby="reference-heading">
             <div class="corrosion-card-heading corrosion-card-heading--stacked">
               <p class="corrosion-timeline-kicker">Reference</p>
@@ -239,9 +241,6 @@ Heuristic rate = relative planning model for comparing exposure and mitigation c
             </ol>
           </section>
         </aside>
-      </section>
-
-      <div id="results" data-units-text="mm" role="region" data-say-result aria-label="Dissimilar metals assessment results"></div>
     </main>
   </div>
 

@@ -422,7 +422,7 @@ async function initializeApp() {
         }
         if (elements.resultsSection) {
             if (reviewMode) {
-                document.querySelector('.optimal-route-page .page-header')?.insertAdjacentElement('afterend', elements.resultsSection);
+                document.querySelector('.optimal-route-page .sleek-head')?.insertAdjacentElement('afterend', elements.resultsSection);
             } else if (routeResultsAnchor.parentNode) {
                 routeResultsAnchor.parentNode.insertBefore(elements.resultsSection, routeResultsAnchor.nextSibling);
             }

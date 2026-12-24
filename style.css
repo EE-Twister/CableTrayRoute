@@ -40,6 +40,7 @@
 @import "./src/styles/dataManager.css" layer(pages);
 @import "./src/styles/designSynthesis.css" layer(pages);
 @import "./src/styles/groundgrid.css" layer(pages);
+@import "./src/styles/lightningprotection.css" layer(pages);
 @import "./src/styles/safety-studies.css" layer(pages);
 @import "./src/styles/schedule-visuals.css" layer(pages);
 @import "./src/styles/fit.css" layer(utilities);
@@ -47,6 +48,7 @@
 @import "./src/styles/help.css" layer(utilities);
 @import "./src/styles/sleek.css" layer(look);
 @import "./src/styles/sleek-study.css" layer(look);
+@import "./src/styles/sleek-pages.css" layer(look);
 @import "./src/styles/sleek-home.css" layer(look);
 @import "./src/styles/sleek-arc.css" layer(look);
 @import "./src/styles/sleek-oneline.css" layer(look);

@@ -17,7 +17,6 @@
   <link rel="dns-prefetch" href="https://fonts.gstatic.com">
   <meta name="color-scheme" content="light dark">
   <link rel="stylesheet" href="style.css" />
-  <link rel="stylesheet" href="src/styles/lightningprotection.css?v=nfpa-ul-v1" />
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/lightningprotection.js" defer></script>
 </head>
@@ -125,8 +124,8 @@ E  = 1 − Nc/Nd  →  LPL I / II / III / IV</pre>
         </details>
       </div>
 
-      <div class="lp-workspace">
-        <aside class="lp-input-panel" aria-label="Lightning study inputs">
+      <div class="tool-columns lp-workspace">
+        <aside class="tool-columns__inputs lp-input-panel" aria-label="Lightning study inputs">
           <div id="lp-site-place" hidden></div>
           <form id="lp-form" novalidate>
             <div class="lp-panel-header">
@@ -401,7 +400,7 @@ E  = 1 − Nc/Nd  →  LPL I / II / III / IV</pre>
           </form>
         </aside>
 
-        <div class="lp-visual-workspace">
+        <div class="tool-columns__answer lp-visual-workspace">
           <div id="lp-answer" data-units-text="m" role="region" aria-label="Lightning protection answer"></div>
           <section class="lp-visual-panel" aria-labelledby="lp-visual-heading">
             <div class="lp-visual-header">

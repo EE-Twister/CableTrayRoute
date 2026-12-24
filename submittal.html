@@ -125,6 +125,8 @@
       </div>
 
       <!-- Project metadata inputs -->
+      <div class="tool-columns tool-columns--table">
+      <div class="tool-columns__inputs">
       <fieldset id="project-info-fieldset">
         <legend><strong>Project Information</strong></legend>
         <div class="form-row">
@@ -214,13 +216,15 @@
         <button class="btn" id="export-xlsx-btn" type="button">Export XLSX</button>
         <span id="sub-package-save-status" role="status" aria-live="polite"></span>
       </div>
-
-      <!-- Is it ready to send? On the page only, never printed. -->
+      </div>
+      <div class="tool-columns__answer">
       <div id="submittal-readiness" class="no-print" role="region" data-say-result aria-label="Is the package ready to send"></div>
 
       <!-- Preview area -->
       <div id="submittal-preview" role="region" aria-label="Submittal preview">
         <p class="field-hint">Click <strong>Preview Submittal</strong> to generate the document from your project data.</p>
+      </div>
+      </div>
       </div>
 
       <nav class="step-nav" aria-label="Workflow navigation">

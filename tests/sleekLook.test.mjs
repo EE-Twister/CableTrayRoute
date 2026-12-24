@@ -147,8 +147,22 @@ describe('the selected cable', () => {
 describe('the pages with the new look', () => {
   const pages = fs.readdirSync(root).filter(file => file.endsWith('.html') && /<body[^>]*class="[^"]*\bsleek\b/.test(read(file)));
 
-  it('are Home, One-Line, Arc Flash and Cable Schedule so far', () => {
-    assert.deepEqual(pages.sort(), ['arcFlash.html', 'cableschedule.html', 'index.html', 'oneline.html']);
+  it('are all the pages of the menu, but for signing in', () => {
+    const menu = NAV_ROUTES.map(route => route.href.split(/[?#]/)[0]).filter(file => fs.existsSync(path.join(root, file)));
+    const signIn = menu.filter(file => /<body[^>]*class="[^"]*\bauth-page\b/.test(read(file)));
+    assert.deepEqual([...new Set(menu)].filter(file => !pages.includes(file) && !signIn.includes(file)), []);
+    assert.deepEqual(signIn, ['account.html']);
+  });
+
+  it('have the name, the help and the method in one row at the top', () => {
+    const bare = pages.filter(file => /<!-- page-help -->/.test(read(file)) && !/class="sleek-head"/.test(read(file)));
+    assert.deepEqual(bare, []);
+  });
+
+  it('say where the answer will be before the first run', () => {
+    pages.filter(file => /tool-columns__answer/.test(read(file))).forEach(file => {
+      assert.match(read(file), /tool-columns__inputs/, `${file} has an answer and no inputs beside it`);
+    });
   });
 
   it('take a font that is published with them', () => {

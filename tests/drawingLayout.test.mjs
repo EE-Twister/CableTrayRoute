@@ -35,7 +35,11 @@ if (!process.send) {
     it('stick to the window on Transient Stability', () => {
       const view = new PageColors(document, pageCss(html), 'light');
       assert.equal(view.own(sketch).get('position').value, 'sticky');
-      assert.deepEqual(scrollBoxesAround(sketch, view), []);
+      // The inputs stay in view as a panel with its own scroll, and the sketch stays at the top of that panel.
+      assert.deepEqual(scrollBoxesAround(sketch, view), ['ts-form']);
+      const panel = document.getElementById('ts-form');
+      assert.equal(view.own(panel).get('position').value, 'sticky');
+      assert.deepEqual(scrollBoxesAround(panel, view), []);
     });
 
     it('do not in a narrow window, where they stand between the inputs', () => {
@@ -81,6 +85,6 @@ await runPageCases(import.meta.url, {
     const sketch = page.document.querySelector('.network-typed__columns > .sketch');
     const view = new PageColors(page.document, pageCss(read('loadFlow.html')), 'light');
     assert.equal(view.own(sketch).get('position').value, 'sticky');
-    assert.deepEqual(scrollBoxesAround(sketch, view), []);
+    assert.deepEqual(scrollBoxesAround(sketch, view), ['loadflow-form'], 'it stays at the top of the inputs, which stay in the window');
   }
 });

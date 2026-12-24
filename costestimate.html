@@ -135,6 +135,8 @@
       </div>
 
       <!-- Prices, for both the typed quantities and the project -->
+      <div class="tool-columns">
+      <div class="tool-columns__inputs">
       <div id="cost-settings" class="cost-settings">
         <div class="form-row">
           <label for="contingency-pct">Contingency (%)</label>
@@ -234,18 +236,17 @@
       </details>
 
       </div>
-
-      <section id="typed-quantities" class="card quick-network" aria-label="Typed quantities" data-study-lifecycle-ignore hidden></section>
-
-      <!-- Actions -->
       <div id="controls" class="controls-row" data-page-view="project">
         <button class="btn primary-btn" id="estimate-btn" type="button">Generate Estimate</button>
         <button id="export-xlsx-btn" type="button">Export XLSX</button>
       </div>
-
-      <!-- Results -->
+      </div>
+      <div class="tool-columns__answer">
+      <section id="typed-quantities" class="card quick-network" aria-label="Typed quantities" data-study-lifecycle-ignore hidden></section>
       <div id="results" role="region" data-say-result aria-label="Cost estimate results" data-page-view="project">
         <p class="field-hint" data-no-result>Press <strong>Generate Estimate</strong> to price the cables and raceways of your schedules.</p>
+      </div>
+      </div>
       </div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
