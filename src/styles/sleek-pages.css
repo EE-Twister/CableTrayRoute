@@ -80,6 +80,10 @@ body.sleek .heattrace-content { background: none; border: 0; min-width: 0; }
 body.sleek .heattrace-workspace-toolbar { padding: 0 0 0.75rem; border: 0; background: none; }
 body.sleek .heattrace-panel { padding: 0; background: none; }
 body.sleek .heattrace-overview-grid { gap: 0.875rem; }
+/* Without room for both, the answer takes the row and the pipe's drawing stands under it. */
+@media (min-width: 800px) and (max-width: 1500px) {
+  body.heattracesizing-page.sleek .heattrace-overview-grid:not(.heattrace-warnings-only *) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "results results" "overview overview" "routing sensitivity" "temperature sensitivity" "breakdown sensitivity"; }
+}
 body.sleek .heattrace-dashboard-card { margin: 0 0 0.875rem; padding: 1.1rem 1.35rem; }
 body.sleek .heattrace-overview-grid > .heattrace-dashboard-card { margin: 0; }
 body.sleek .heattrace-results-card .answer { margin: 0; }
@@ -154,7 +158,7 @@ body.drc-page.sleek .main-content { box-sizing: border-box; width: 100%; max-wid
 body.sleek main textarea { box-sizing: border-box; max-width: 100%; }
 body.sleek .tool-columns__answer > .study-results:empty { display: none; }
 /* High contrast: one line around a card, and none around the parts inside it. */
-body.theme-high-contrast.sleek :is(.card .answer, .answer .sketch, .viz-figure .answer, .tool-columns__inputs :is(.card, .sketch, .answer), .heattrace-dashboard-card .answer) { outline: 0; }
+body.theme-high-contrast.sleek :is(.card .answer, .sleek-panel .answer, .answer .sketch, .viz-figure .answer, .tool-columns__inputs :is(.card, .sketch, .answer), .heattrace-dashboard-card .answer) { outline: 0; }
 @media (prefers-contrast: more) { body.auth-page .auth-pane { outline: 1px solid var(--color-text); } }
 
 /* ---- time-current curves: the chart at the left, and beside it the fault current and what it means ---- */
