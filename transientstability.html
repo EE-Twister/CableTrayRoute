@@ -136,7 +136,8 @@ where M = 2H / ωs,  Pe = Pmax × sin(δ)</pre>
         </details>
       </div>
 
-      <form id="ts-form" novalidate>
+      <div class="tool-columns tool-columns--table">
+      <form id="ts-form" novalidate class="tool-columns__inputs">
       <div class="study-split">
         <div>
         <fieldset>
@@ -244,8 +245,10 @@ where M = 2H / ωs,  Pe = Pmax × sin(δ)</pre>
       </div>
       <button class="btn primary-btn" id="calc-btn" type="submit">Simulate</button>
       </form>
-
+      <div class="tool-columns__answer">
       <div id="results" data-study-result role="region" data-say-result aria-label="Transient stability results"></div>
+      </div>
+      </div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="motorStart.html" class="step-nav-prev">&#8592; Motor Starting</a>

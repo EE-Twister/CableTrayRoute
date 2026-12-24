@@ -230,7 +230,8 @@
 
       <div id="cp-site-place"></div>
 
-      <form id="cp-form" class="cp-sizing-form" aria-labelledby="cp-tool-heading" novalidate>
+      <div class="tool-columns tool-columns--table">
+      <form id="cp-form" class="tool-columns__inputs cp-sizing-form" aria-labelledby="cp-tool-heading" novalidate>
         <fieldset class="cp-form-section cp-form-section--asset">
           <legend><span class="cp-step-number">1</span><strong>Asset &amp; Environment</strong></legend>
           <div class="field-row">
@@ -615,9 +616,11 @@
           <button type="submit" class="primary-btn">Calculate CP Requirements</button>
         </div>
       </form>
-
+      <div class="tool-columns__answer">
       <div id="cp-errors" class="alert-error" hidden role="alert" tabindex="-1"></div>
       <div id="results" role="region" data-say-result aria-label="Cathodic protection sizing results"></div>
+      </div>
+      </div>
 
       <section class="card" aria-labelledby="study-review-panel-heading"><div id="study-review-panel"></div></section>
 

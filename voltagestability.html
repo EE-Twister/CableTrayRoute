@@ -107,7 +107,8 @@
       </div>
       <div class="alert warning"><strong>Screening only.</strong> This sequential Newton-Raphson sweep does not implement continuation power flow and cannot establish a physical P-V/Q-V nose, voltage-collapse point, or compliance margin.</div>
 
-      <form id="vs-form" novalidate>
+      <div class="tool-columns tool-columns--table">
+      <form id="vs-form" novalidate class="tool-columns__inputs">
 
         <fieldset>
           <legend>Network</legend>
@@ -200,8 +201,10 @@
           <button type="button" id="export-csv-btn" class="btn" hidden>Export CSV</button>
         </div>
       </form>
-
+      <div class="tool-columns__answer">
       <div id="results" data-study-result data-say-result></div>
+      </div>
+      </div>
 
     </main>
   </div>

@@ -125,7 +125,8 @@
         </details>
       </div>
 
-      <form id="reliability-form" novalidate>
+      <div class="tool-columns tool-columns--table">
+      <form id="reliability-form" novalidate class="tool-columns__inputs">
         <fieldset>
           <legend>Equipment</legend>
           <div class="network-source__choice" data-study-lifecycle-ignore role="radiogroup" aria-label="Where the equipment comes from">
@@ -175,10 +176,12 @@
           <button id="reliability-export-btn" type="button" class="btn" disabled>Export Valid Result</button>
         </div>
       </form>
-
+      <div class="tool-columns__answer">
       <div id="reliability-readiness" class="study-readiness" aria-live="polite"></div>
 
       <div id="results" role="region" data-study-result data-say-result aria-label="Reliability analysis results"></div>
+      </div>
+      </div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="oneline.html" class="step-nav-prev">&#8592; One-Line</a>

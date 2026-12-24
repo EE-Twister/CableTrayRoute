@@ -142,6 +142,8 @@
         </details>
       </div>
 
+      <div class="tool-columns tool-columns--table">
+      <div class="tool-columns__inputs">
       <section class="field-group" aria-label="Loads">
         <p id="load-source"></p>
         <label hidden><input type="checkbox" id="use-typed-loads"> Use loads typed here instead</label>
@@ -185,7 +187,8 @@
         <button class="btn primary-btn" id="run-btn" type="button">Run Demand Schedule</button>
         <button id="export-btn" type="button" disabled>Export CSV</button>
       </div>
-
+      </div>
+      <div class="tool-columns__answer">
       <div id="demand-answer" role="region" data-say-result aria-label="Demand of the service"></div>
       <p id="typed-note" class="field-hint" hidden>These loads were typed here, so the result is not saved to the project.</p>
       <div id="demand-chart"></div>
@@ -205,6 +208,8 @@
       <p class="field-hint">Is a load in the wrong category? Pick the right one here. It is saved with this result. To change it for good, correct its Load Type in the Load List.</p>
       <div id="results" class="demand-table-box" role="region" aria-label="Demand schedule detail table"></div>
       </details>
+      </div>
+      </div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="loadlist.html" class="step-nav-prev">&#8592; Load List</a>

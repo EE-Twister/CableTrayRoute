@@ -109,7 +109,8 @@ IC_i(P) = b_i + 2·c_i·P            [$/MWh]</pre>
         </details>
       </div>
 
-      <form id="opf-form" novalidate>
+      <div class="tool-columns tool-columns--table">
+      <form id="opf-form" novalidate class="tool-columns__inputs">
 
         <fieldset>
           <legend>Generators</legend>
@@ -163,8 +164,10 @@ IC_i(P) = b_i + 2·c_i·P            [$/MWh]</pre>
           <button type="button" id="export-csv-btn" class="btn" hidden>Export Results (CSV)</button>
         </div>
       </form>
-
+      <div class="tool-columns__answer">
       <div id="results" data-study-result data-say-result></div>
+      </div>
+      </div>
 
       <section class="card">
         <div id="study-basis-panel"></div>

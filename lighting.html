@@ -130,7 +130,8 @@
       <!-- ------------------------------------------------------------------ -->
       <!-- Room & Fixture Inputs                                               -->
       <!-- ------------------------------------------------------------------ -->
-      <section aria-label="Room and fixture inputs" class="field-group">
+      <div class="tool-columns tool-columns--table">
+      <section aria-label="Room and fixture inputs" class="tool-columns__inputs field-group">
         <div class="safety-beside">
         <div>
         <h2>Room Dimensions</h2>
@@ -227,11 +228,10 @@
           <button id="export-btn" type="button" class="btn" disabled>Export CSV</button>
         </div>
       </section>
-
-      <!-- ------------------------------------------------------------------ -->
-      <!-- Results                                                             -->
-      <!-- ------------------------------------------------------------------ -->
+      <div class="tool-columns__answer">
       <div id="results" hidden data-units-text="ft ft2 fc" role="region" data-say-result aria-label="Lighting study results"></div>
+      </div>
+      </div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="hazareaclassification.html" class="step-nav-prev">&#8592; Hazardous Area Classification</a>
