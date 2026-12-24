@@ -109,6 +109,7 @@ describe('route startup contracts', () => {
       requests: [
         'https://example.test/dist/arcFlash.js',
         'https://example.test/dist/vendor/fast-json-patch.mjs',
+        'https://example.test/dist/projectSteps.js',
         'https://example.test/src/components/modal.js',
       ],
     });

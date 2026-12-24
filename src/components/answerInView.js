@@ -40,7 +40,10 @@ export function initAnswerInView(main = document.querySelector('main')) {
       stop();
       requestAnimationFrame(() => {
         if (!answer.isConnected || document.activeElement?.getAttribute?.('aria-invalid') === 'true') return;
-        if (answer.getClientRects().length && !isInView(answer)) answer.scrollIntoView({ block: 'start' });
+        // A page whose panel opens with the number (docs/ui-look.md) shows that, and the answer in words below it.
+        const lead = answer.closest?.('.sleek-panel')?.querySelector('[data-leads-answer]');
+        const first = lead?.getClientRects().length ? lead : answer;
+        if (first.getClientRects().length && !isInView(first)) first.scrollIntoView({ block: first === lead ? 'center' : 'start' });
       });
     });
     const timer = setTimeout(() => stop(), WAIT_MS);

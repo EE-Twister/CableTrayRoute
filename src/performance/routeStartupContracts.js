@@ -1,7 +1,8 @@
 export const ROUTE_STARTUP_CONTRACTS = Object.freeze({
   'shortCircuit.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 2, maxCatalogRequests: 0, maxShardRequests: 0 }),
   'iec60909.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 2, maxCatalogRequests: 0, maxShardRequests: 0 }),
-  'arcFlash.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 2, maxCatalogRequests: 0, maxShardRequests: 0 }),
+  // One more on the pages with the left rail: dist/projectSteps.js, once the page is idle (docs/ui-look.md).
+  'arcFlash.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 3, maxCatalogRequests: 0, maxShardRequests: 0 }),
   // PDF.js loads only when a curve PDF is imported, so it is not a startup request.
   'tcc.html': Object.freeze({ maxReadyMs: 2000, maxScriptRequests: 3, maxCatalogRequests: 1, maxShardRequests: 0 }),
   // The page bundle, the spreadsheet library and the undo patch library of the shared header.
@@ -13,9 +14,9 @@ export const ROUTE_STARTUP_CONTRACTS = Object.freeze({
   'contingency.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 2, maxCatalogRequests: 0, maxShardRequests: 0 }),
   'transientstability.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 3, maxCatalogRequests: 0, maxShardRequests: 0 }),
   // One-Line is one bundle (dist/oneline.js), the Handlebars vendor script,
-  // and the lazily loaded undo patch library; it used to load about 167
+  // the lazily loaded undo patch library and the project steps of the left rail; it used to load about 167
   // modules unbundled.
-  'oneline.html': Object.freeze({ maxReadyMs: 2000, maxScriptRequests: 3, maxCatalogRequests: 0, maxShardRequests: 0 }),
+  'oneline.html': Object.freeze({ maxReadyMs: 2000, maxScriptRequests: 4, maxCatalogRequests: 0, maxShardRequests: 0 }),
   'designsynthesis.html': Object.freeze({ maxReadyMs: 2000, maxScriptRequests: 3, maxCatalogRequests: 0, maxShardRequests: 0 }),
 });
 

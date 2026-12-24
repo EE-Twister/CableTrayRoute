@@ -134,9 +134,18 @@
               <div><dt>Outside model range</dt><dd id="arcflash-metric-range">0</dd></div>
             </dl>
           </section>
+          <section class="card arcflash-numbers" aria-label="Every place in numbers">
+            <div class="table-scroll-container">
+              <table id="arcflash-results-table" class="study-results-table" hidden>
+                <thead><tr><th>Equipment</th><th>Incident energy</th><th>Minimum arc rating</th><th>Boundary</th><th>Clearing time basis</th><th>Readiness</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <details id="arcflash-details" hidden><summary>Calculation details and provenance</summary><pre id="arcflash-output"></pre></details>
+          </section>
         </div>
         <aside class="sleek-card sleek-panel" aria-label="Result and what it rests on">
-          <div id="arcflash-headline" class="arcflash-headline" data-study-lifecycle-ignore data-units-text="ft in" hidden></div>
+          <div id="arcflash-headline" data-leads-answer class="arcflash-headline" data-study-lifecycle-ignore data-units-text="ft in" hidden></div>
           <!-- Whether the saved result matches the project, and what changed since (studyLifecycle.js). -->
           <div class="sleek-part" data-study-notice-slot></div>
           <section class="sleek-part" aria-labelledby="arcflash-setup-heading">
@@ -161,15 +170,6 @@
           <div id="arcflash-summary" class="study-result-summary sleek-part" hidden></div>
         </aside>
       </div>
-      <section data-page-view="project" class="card" aria-label="Every place in numbers">
-        <div class="table-scroll-container">
-          <table id="arcflash-results-table" class="study-results-table" hidden>
-            <thead><tr><th>Equipment</th><th>Incident energy</th><th>Minimum arc rating</th><th>Boundary</th><th>Clearing time basis</th><th>Readiness</th></tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
-        <details id="arcflash-details" hidden><summary>Calculation details and provenance</summary><pre id="arcflash-output"></pre></details>
-      </section>
       <section class="card">
         <div id="study-basis-panel"></div>
       </section>
