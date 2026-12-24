@@ -72,6 +72,7 @@ body.sleek .selected-cable__checks { display: grid; gap: 0.8rem; margin: 0 0 0.6
 body.sleek .selected-cable__actions .btn { box-sizing: border-box; width: 100%; margin: 0; justify-content: center; }
 
 /* ---- phone ---- */
+@media (pointer: coarse) { body.sleek #cableScheduleTable :is(td, th) > input[type="checkbox"] { width: 1.6rem; min-width: 0; height: 1.6rem; min-height: 0; margin: 0.4rem; } }
 @media (max-width: 560px) {
   body.sleek[data-report-title="Cable Schedule"] .cable-schedule-toolbar { display: flex; flex-flow: row wrap; align-items: stretch; }
   body.sleek .cable-schedule-toolbar > .toolbar-menu { width: auto; flex: 1 1 auto; }

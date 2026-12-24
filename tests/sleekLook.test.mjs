@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import './helpers/builtVendorModule.mjs';
 import { checkCables } from '../analysis/cableChecks.mjs';
 import { projectHeadlines } from '../analysis/projectHeadlines.mjs';
 import { buildWorkflowFlow } from '../analysis/workflowFlow.mjs';

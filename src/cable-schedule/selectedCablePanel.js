@@ -1,4 +1,5 @@
 /** The cable of the row in use, beside the table on a wide window. It only reads: its buttons press the row's own. */
+import { readAppSetting, writeAppSetting } from '../../projectStorage.js';
 import { withUnit } from '../../analysis/answerModel.mjs';
 import { chipText } from '../../analysis/cableChecks.mjs';
 import { escapeText, statusBadgeHtml } from '../components/resultViz.mjs';
@@ -65,12 +66,13 @@ export function mountSelectedCable(body) {
     panel.classList.toggle('is-folded', folded);
     fold.setAttribute('aria-expanded', String(!folded));
     fold.setAttribute('aria-label', folded ? 'Show the selected cable' : 'Hide the selected cable');
-    try { localStorage.setItem(FOLDED, String(folded)); } catch { /* it opens next time */ }
   };
-  let folded = false;
-  try { folded = localStorage.getItem(FOLDED) === 'true'; } catch { /* no storage: open */ }
-  setFolded(folded);
-  fold.addEventListener('click', () => setFolded(!panel.classList.contains('is-folded')));
+  setFolded(readAppSetting(FOLDED) === 'true');
+  fold.addEventListener('click', () => {
+    const folded = !panel.classList.contains('is-folded');
+    setFolded(folded);
+    writeAppSetting(FOLDED, String(folded));
+  });
   const choose = (/** @type {Event} */ event) => {
     const next = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (event.target).closest?.('tr'));
     if (next && next !== row && body.contains(next)) { row = next; draw(); }
