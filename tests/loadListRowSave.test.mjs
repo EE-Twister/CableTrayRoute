@@ -10,9 +10,9 @@ import { calculateDerived } from '../src/pages/loadlist.mjs';
 const pageSource = fs.readFileSync(new URL('../src/pages/loadlist.mjs', import.meta.url), 'utf8');
 const motor = { tag: 'MTR-101', loadType: 'Motor', voltage: '480', kw: '99', powerFactor: '0.85', loadFactor: '100', efficiency: '92', demandFactor: '125', phases: '3' };
 
-test('a motor at the page\'s own 125% demand factor can be saved', () => {
+test('a motor starts at 100% demand, and one saved at 125% can still be saved', () => {
   const defaults = [...pageSource.matchAll(/demandFactor: '(\d+)'/g)].map(match => Number(match[1]));
-  assert.ok(defaults.includes(125));
+  assert.match(pageSource, /Motor: \{[^}]*demandFactor: '100'/, 'the Demand Schedule adds the 25% of the largest motor');
   assert.ok(defaults.every(value => value <= MAX_DEMAND_FACTOR_PCT), 'every load type default is accepted');
   assert.deepEqual(rejectedLoadEntries(motor), {});
   // 99 kW / 0.92 efficiency x 1.25 = 134.51 kW demand

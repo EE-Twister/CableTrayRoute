@@ -14,7 +14,9 @@ import {
 import { costSplit, partName, runCostEstimate } from '../../analysis/costEstimateRun.mjs';
 import { costCheckSentences, describeCost } from '../../analysis/answers/costAnswers.mjs';
 import { outdatedAnswer } from '../../analysis/answerModel.mjs';
+import { designLimits } from '../../analysis/designLimits.mjs';
 import {
+  getDesignBasis,
   getCables,
   getConduits,
   getDuctbanks,
@@ -344,7 +346,9 @@ document.addEventListener('DOMContentLoaded', () => {
       usesSchedule: fromSchedules,
     };
 
-    const run = runCostEstimate({ cables, trays, conduits, ductbanks, routeResults, prices: buildMergedPrices() });
+    const spacing = designLimits(getDesignBasis()).supportSpacingFt;
+    const supportSpacingFt = spacing.state === 'project' ? Number(spacing.value) : undefined;
+    const run = runCostEstimate({ cables, trays, conduits, ductbanks, routeResults, prices: buildMergedPrices(), supportSpacingFt });
     lastDuctbankAssemblies = run.ductbankAssemblies;
     lastLineItems = run.lineItems;
     Object.assign(context, { routeScoped: run.routeScoped, leftOut: run.leftOut });
@@ -376,6 +380,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ductbankAssemblies: lastDuctbankAssemblies,
       contingencyPct,
       inputFingerprint,
+      quantityOptions: { traySupportSpacingFt: supportSpacingFt },
     });
     const savedEstimate = {
       generatedAt,

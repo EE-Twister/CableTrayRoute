@@ -2534,3 +2534,6 @@ body.dark-mode .route-plot-stage .modebar-btn path {
   .pull-group-actions { grid-column: 1; grid-row: auto; justify-self: start; }
   .pull-group-actions { flex-wrap: wrap; justify-content: flex-start; }
 }
+
+/* The label wraps in the sidebar, so its note may not move up onto the second line. */
+.route-nec-limit + .field-hint { margin-top: 0.25rem; }

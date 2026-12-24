@@ -14,10 +14,11 @@ const conduitTag = (/** @type {any} */ conduit) => conduit.conduit_id || conduit
 /**
  * Prices a project. With complete routes the quantities are those the routes use. Without them they are the ones of
  * the schedules, and tray supports and ductbank, which are counted from routes, are left out.
- * @param {{ cables?: any[], trays?: any[], conduits?: any[], ductbanks?: any[], routeResults?: any[], prices?: any }} project
+ * @param {{ cables?: any[], trays?: any[], conduits?: any[], ductbanks?: any[], routeResults?: any[], prices?: any, supportSpacingFt?: number }} project
+ *   `supportSpacingFt` is the project's own, or left out for the usual one
  */
-export function runCostEstimate({ cables = [], trays = [], conduits = [], ductbanks = [], routeResults = [], prices = {} }) {
-  const ledger = buildRouteQuantityLedger(/** @type {any} */ ({ routeResults, cables, trays, conduits, ductbanks }));
+export function runCostEstimate({ cables = [], trays = [], conduits = [], ductbanks = [], routeResults = [], prices = {}, supportSpacingFt }) {
+  const ledger = buildRouteQuantityLedger(/** @type {any} */ ({ routeResults, cables, trays, conduits, ductbanks, options: { traySupportSpacingFt: supportSpacingFt } }));
   const rowsOf = (/** @type {string} */ type) => new Map(ledger.rows.filter((/** @type {any} */ row) => row.type === type).map((/** @type {any} */ row) => [key(row.id), row]));
   const [cableRows, trayRows] = ['cable', 'tray'].map(rowsOf);
   // C1 of one ductbank is not C1 of another, so a conduit is found by its ductbank and its ID.

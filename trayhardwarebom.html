@@ -93,7 +93,7 @@
       <details id="page-help" class="page-help" open>
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The load class and the length of a straight section. The trays, their covers and their cable weights come from the project, or type the length, width and fittings of a run here.</dd></div>
+          <div><dt>What to enter</dt><dd>The load class, the support spacing and the length of a straight section. The trays, their covers and their cable weights come from the project, or type the length, width and fittings of a run here.</dd></div>
           <div><dt>What you get</dt><dd>Sections, covers, fittings and supports with quantities, and a plan that shows where each one goes. A product from the catalog puts its part number and price on the line.</dd></div>
           <div><dt>What it means</dt><dd>This is a count to order from, not a check. Add your own allowance for waste and field changes. The answer names the trays that were left out and those with no cover or cable weight entered.</dd></div>
         </dl>
@@ -116,8 +116,8 @@
           <li><strong>Cross</strong> — four trays meeting at a junction</li>
         </ul>
 
-        <p><strong>Supports</strong> stand at both ends of a tray and between them, no further apart than the
-        span of the NEMA load class. Each tray's own cable weight is used. A load above the rating of the class
+        <p><strong>Supports</strong> stand at both ends of a tray and between them, at the support spacing, and
+        no further apart than the span of the NEMA load class. Each tray's own cable weight is used. A load above the rating of the class
         shortens the span, and a lighter one never lengthens it. The extra supports that NEMA VE 2 asks for beside
         fittings are not counted.</p>
 
@@ -171,7 +171,12 @@
             <option value="20B">20B: 75 lb/ft on 20 ft</option>
             <option value="20C">20C: 100 lb/ft on 20 ft</option>
           </select>
-          <p id="loadClassHint" class="field-hint">Its rated load and span, from NEMA VE 1. The class sets how far apart the supports are.</p>
+          <p id="loadClassHint" class="field-hint">Its rated load and span, from NEMA VE 1. The class sets how far apart the supports may be at most.</p>
+        </div>
+        <div class="field-row">
+          <label for="supportSpacing">Support spacing (ft)</label>
+          <input type="number" id="supportSpacing" data-base-unit="ft" min="1" max="40" step="any" value="10" aria-describedby="supportSpacingHint">
+          <p id="supportSpacingHint" class="field-hint">Starts from the Design Basis on the Dashboard, as in Spool Sheets and Cost Estimate. A tray whose class or load needs closer supports gets them.</p>
         </div>
         <div class="field-row">
           <label for="sectionLength">Length of a straight section (ft)</label>
@@ -183,7 +188,7 @@
             <label for="cableLoadPerFt">Cable weight where no cable is assigned (lb/ft)</label>
             <button class="helpBtn" data-doc="docs/standards.html#cable-weights" aria-label="Help on the cable weight">?</button>
             <input type="number" id="cableLoadPerFt" data-base-unit="lb/ft" min="0" step="any" value="" aria-describedby="cableLoadHint">
-            <p id="cableLoadHint" class="field-hint">Optional. A tray with cables uses their own weight from the Cable Schedule. Without a weight the rated span of the class is used.</p>
+            <p id="cableLoadHint" class="field-hint">Optional. A tray with cables uses their own weight from the Cable Schedule. Without a weight only the rated span of the class limits the spacing.</p>
           </div>
           <div class="field-row">
             <label for="covers">Covers</label>

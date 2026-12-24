@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { ROUTE_FIELDS, captureRouteInputs } from '../analysis/routeInputs.mjs';
+import { ROUTE_FIELDS, captureRouteInputs, madeWithEarlierTrayLimit } from '../analysis/routeInputs.mjs';
 import { filterRouteResultsForProject } from '../analysis/routeResultFilter.mjs';
 import { CONDUIT_SPECS } from '../src/ductbank-route/thermalPrimitives.js';
 import { BatchRun } from '../src/routing/batchRouter.mjs';
@@ -74,12 +74,12 @@ test('what routing reads still makes them old (N28)', () => {
 });
 
 test('routes saved before this record are compared with the whole project, as before (N28)', () => {
-  save({});
+  save({ routeInputs: { trayLimit: 'nec' } });
   assert.equal(age(), 'current');
   place(5);
   assert.equal(age(), 'changed');
   assert.equal(label(), 'Run routing again');
-  save({ routeInputs: { version: 99, fingerprint: currentRouteInputs().fingerprint } });
+  save({ routeInputs: { ...currentRouteInputs(), version: 99 } });
   place(7);
   assert.equal(age(), 'changed', 'a record of another version is not trusted');
 });
@@ -100,4 +100,17 @@ test('every schedule field the router reads is in the list', () => {
 test('a value stored as text or as a number is the same input, and so is another row order', () => {
   const trays = [{ tray_id: 'A', inside_width: 12 }, { tray_id: 'B', inside_width: '24' }];
   assert.deepEqual(captureRouteInputs({ trays }), captureRouteInputs({ trays: [{ tray_id: 'B', inside_width: 24, notes: 'x' }, { tray_id: 'A', inside_width: '12', path: [] }] }));
+});
+
+test('routes from before trays kept to their NEC allowance are old where that makes a difference', () => {
+  const { trayLimit, ...earlier } = currentRouteInputs();
+  assert.equal(trayLimit, 'nec');
+  save({ routeInputs: earlier });
+  assert.equal(age(), 'changed');
+  assert.match(routeAge(getLatestRouteResults()).text, /keeps each tray to its NEC 392\.22 allowance/);
+  assert.equal(store.getItem('latestRouteResults').batchResults.length, batchResults.length, 'the saved routes stay as they are');
+  // A 24 x 6 in ladder tray may hold 28 in². At 40% of its section it held 57.6 in², and at 15% it held 21.6 in² then as now.
+  const trays = [{ tray_id: 'T', inside_width: 24, tray_depth: 6, tray_type: 'Ladder' }];
+  const at = fillLimitPct => madeWithEarlierTrayLimit({ routeInputs: earlier }, { trays, designBasis: { routingDefaults: { fillLimitPct } } });
+  assert.deepEqual([at(40), at(15), madeWithEarlierTrayLimit({ routeInputs: earlier }, { trays: [] })], [true, false, false]);
 });

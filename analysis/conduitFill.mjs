@@ -7,9 +7,12 @@
  * conductor/cable construction, nipples, and AHJ basis.
  */
 
+import { parsePositiveNumber } from '../utils/positiveNumber.mjs';
 import { bundleFactor } from '../src/routing/cableOdEstimate.mjs';
 import { parseConductorSize } from '../utils/conductorSize.mjs';
 import { cableRacewayPlaces } from './racewayAssignments.mjs';
+
+export { parsePositiveNumber };
 
 /**
  * Conduit bends are slightly oval, which reduces the effective inside
@@ -142,18 +145,6 @@ const CABLE_RACEWAY_FIELDS = [
   'allowed_raceways',
   'allowedRaceways',
 ];
-
-export function parsePositiveNumber(value) {
-  if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? value : null;
-  const text = String(value ?? '').trim();
-  if (!text) return null;
-  const direct = Number.parseFloat(text);
-  if (Number.isFinite(direct) && direct > 0) return direct;
-  const match = text.match(/(\d+(?:\.\d+)?)/);
-  if (!match) return null;
-  const parsed = Number.parseFloat(match[1]);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-}
 
 function firstText(record, fields) {
   for (const field of fields) {

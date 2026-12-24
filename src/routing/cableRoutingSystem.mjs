@@ -4,7 +4,7 @@
  * every test run this one module.
  */
 import { cableGroupKey, hasUnreadableSlotGroups } from '../../analysis/cableGroups.mjs';
-import { conduitFillFraction, isConduitRaceway, racewayInternalArea } from './racewayCapacity.mjs';
+import { conduitFillFraction, isConduitRaceway, racewayInternalArea, trayPlanningArea } from './racewayCapacity.mjs';
 import { bentRacewayPath, pathStations, pointsBetweenStations, projectOnPath } from './racewayGeometry.mjs';
 import { RouteGraph } from './routeSearch.mjs';
 import { SharedFieldRunIndex } from './sharedFieldRuns.mjs';
@@ -23,6 +23,8 @@ export class CableRoutingSystem {
     constructor(options = {}) {
         this.warningLog = typeof options.warningLog === 'function' ? options.warningLog : () => {};
         this.fillLimit = options.fillLimit || 0.4;
+        // A tray also keeps to its NEC 392.22 area, unless a what-if run asks for the share alone.
+        this.necTrayLimit = options.necTrayLimit !== false;
         // Proximity threshold is specified in inches; convert to feet for calculations
         this.proximityThreshold = (options.proximityThreshold ?? 72.0) / 12.0;
         this.fieldPenalty = options.fieldPenalty || 3.0;
@@ -45,6 +47,7 @@ export class CableRoutingSystem {
         const numSlots = Math.max(1, parseInt(tray.num_slots) || 1);
         const isConduit = isConduitRaceway(tray);
         const slotArea = racewayInternalArea(tray) / numSlots;
+        const planned = isConduit ? 0 : trayPlanningArea(tray, this.fillLimit, this.necTrayLimit) / numSlots;
 
         // Parse slot_groups: JSON string or plain object → Map<slotIndex, groupName>
         const slotGroups = new Map();
@@ -76,6 +79,7 @@ export class CableRoutingSystem {
         this.trays.set(tray.tray_id, {
             ...tray,
             numSlots, slotArea, isConduit,
+            slotLimit: planned, limitedByNec: planned < slotArea * this.fillLimit * (1 - 1e-9),
             bend: path ? { points: path, stations: pathStations(path) } : null,
             groupKey: cableGroupKey(tray.allowed_cable_group),
             slotGroupsUnreadable: hasUnreadableSlotGroups(tray),
@@ -96,7 +100,7 @@ export class CableRoutingSystem {
     // conduit follows NEC Chapter 9 Table 1; the planning limit only applies to
     // it when set below 40%, and then lowers the three limits in proportion.
     _slotFillLimit(tray, cableCount) {
-        if (!tray.isConduit) return tray.slotArea * this.fillLimit;
+        if (!tray.isConduit) return tray.slotLimit;
         return tray.slotArea * conduitFillFraction(cableCount) * Math.min(1, this.fillLimit / 0.4);
     }
 
@@ -169,7 +173,8 @@ export class CableRoutingSystem {
             return `Rejected ${tray.tray_id}: ${((fill / tray.slotArea) * 100).toFixed(1)}% of conduit area > Max ${maxPct.toFixed(0)}% for ${count} cable${count === 1 ? '' : 's'}`;
         }
         const fillPct = tray.maxFill ? (fill / tray.maxFill) * 100 : 0;
-        return `Rejected ${tray.tray_id}: ${fillPct.toFixed(1)}% fill > Max ${(this.fillLimit * 100).toFixed(0)}%`;
+        const limit = tray.limitedByNec ? 'its NEC 392.22 allowance' : `the ${(this.fillLimit * 100).toFixed(0)}% limit on its cross-section`;
+        return `Rejected ${tray.tray_id}: it would hold ${fillPct.toFixed(1)}% of ${limit}`;
     }
 
     // Screening record of a raceway a cable may not use, as the results list shows it.

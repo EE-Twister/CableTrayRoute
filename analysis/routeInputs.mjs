@@ -10,11 +10,15 @@
  */
 
 import { normalizeDesignBasis } from './designBasis.mjs';
+import { trayInsideWidthIn, trayPlanningAllowance, trayUsableDepthIn } from './trayAllowance.mjs';
 
 /** Raised when the same project would give another fingerprint. */
 export const ROUTE_INPUTS_VERSION = 1;
 
 const ENDS = ['start_x', 'start_y', 'start_z', 'end_x', 'end_y', 'end_z'];
+
+/** What the router keeps a tray to, saved with the routes. Before December 2026 it was the share of the cross-section alone. */
+const TRAY_LIMIT = 'nec';
 
 /** The fields that decide a route, for each kind of row. @type {Readonly<Record<'cables' | 'trays' | 'conduits' | 'ductbanks', readonly string[]>>} */
 export const ROUTE_FIELDS = Object.freeze({
@@ -70,12 +74,13 @@ function fingerprint(text) {
 
 /**
  * @param {{ cables?: any[], trays?: any[], conduits?: any[], ductbanks?: any[], designBasis?: any }} project
- * @returns {{ version: number, fingerprint: string }} saved with the routes as `routeInputs`
+ * @returns {{ version: number, trayLimit: string, fingerprint: string }} saved with the routes as `routeInputs`
  */
 export function captureRouteInputs({ cables = [], trays = [], conduits = [], ductbanks = [], designBasis = null } = {}) {
   const banks = Array.isArray(ductbanks) ? ductbanks : [];
   return {
     version: ROUTE_INPUTS_VERSION,
+    trayLimit: TRAY_LIMIT,
     fingerprint: fingerprint(JSON.stringify([
       rowTexts(cables, ROUTE_FIELDS.cables), rowTexts(trays, ROUTE_FIELDS.trays), rowTexts(conduits, ROUTE_FIELDS.conduits),
       // A conduit belongs to its ductbank, so the two stay together.
@@ -90,3 +95,17 @@ export function captureRouteInputs({ cables = [], trays = [], conduits = [], duc
  * @param {any} saved
  */
 export const hasRouteInputs = saved => saved?.routeInputs?.version === ROUTE_INPUTS_VERSION && Boolean(saved.routeInputs.fingerprint);
+
+/**
+ * Whether saved routes were made when a tray could be filled past its NEC allowance, in a project where that makes a
+ * difference: one with a tray whose share of the cross-section is more than the allowance. Conduits have not changed.
+ * @param {any} saved @param {{ trays?: any[], designBasis?: any }} project
+ */
+export function madeWithEarlierTrayLimit(saved, { trays = [], designBasis = null } = {}) {
+  if (!saved || saved.routeInputs?.trayLimit === TRAY_LIMIT) return false;
+  const share = Number(/** @type {any} */ (normalizeDesignBasis(designBasis)).routingDefaults?.fillLimitPct) / 100;
+  return (Array.isArray(trays) ? trays : []).some(tray => {
+    const allowance = trayPlanningAllowance(tray);
+    return allowance !== null && (trayInsideWidthIn(tray) || 0) * (trayUsableDepthIn(tray) || 0) * share > allowance * (1 + 1e-9);
+  });
+}

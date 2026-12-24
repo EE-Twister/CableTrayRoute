@@ -136,7 +136,7 @@ export const PAGE_HELP = Object.freeze({
     means: 'The cleat’s rated strength must be at least the strength shown. If it is not, put the cleats closer together or choose a stronger one: the force grows with the square of the current.'
   },
   'trayhardwarebom.html': {
-    enter: 'The load class and the length of a straight section. The trays, their covers and their cable weights come from the project, or type the length, width and fittings of a run here.',
+    enter: 'The load class, the support spacing and the length of a straight section. The trays, their covers and their cable weights come from the project, or type the length, width and fittings of a run here.',
     get: 'Sections, covers, fittings and supports with quantities, and a plan that shows where each one goes. A product from the catalog puts its part number and price on the line.',
     means: 'This is a count to order from, not a check. Add your own allowance for waste and field changes. The answer names the trays that were left out and those with no cover or cable weight entered.'
   },

@@ -1069,7 +1069,6 @@ export function buildVoltageDropSection(studies = {}, approvals = {}, options = 
       'Sizing recommendations': data.summary?.recommendations ?? '—',
     } : {
       'Result summary': assessment.label,
-      'Historical summary (withheld)': plainWords(data.summary) || 'None recorded',
     },
     warnings: Array.isArray(data.warnings) ? data.warnings : [],
   };
@@ -1135,7 +1134,6 @@ export function buildReliabilitySection(studies = {}, approvals = {}, options = 
     cutSets: decorateStudyRows(cutSets, assessment, { ...options, preserve: ['order', 'failed'] }),
     summary: assessment.eligible ? reliabilitySummary : {
       'Result summary': assessment.label,
-      'Historical summary (withheld)': plainWords(reliabilitySummary) || 'None recorded',
     },
     warnings: Array.isArray(data.warnings) ? data.warnings : [],
     readiness: advancedStudyStatus(data, 'reliability', options),
@@ -1170,7 +1168,6 @@ function advancedSection({ key, title, data, approvals, headers, rows, summary =
     ? summary
     : {
       'Result summary': assessment.label,
-      'Historical summary (withheld)': plainWords(summary) || 'None recorded',
     };
   return {
     key,

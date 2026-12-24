@@ -1,6 +1,7 @@
 import { cableGroupKey, describeUnreadableSlotGroups } from '../../analysis/cableGroups.mjs';
 import { buildRoutingReadinessDiagnostics } from '../../analysis/scheduleWorkflow.mjs';
 import { getEstimatedOdWarnings } from './cableOdEstimate.mjs';
+import { racewayPlanningCapacity } from './racewayCapacity.mjs';
 import { describeTrayNecAdvisories, getTrayNecAdvisories } from './trayNecAdvisory.mjs';
 
 export function getRoutingCounts(state = {}) {
@@ -48,21 +49,20 @@ export function getRacewayGroupWarnings(raceways = [], cables = []) {
     return Array.from(cableGroups).filter(group => !racewayGroups.has(cableGroupKey(group)));
 }
 
-export function getTrayFillWarnings(trays = [], fillLimitPercent = 40) {
-    const fillLimit = parseFloat(fillLimitPercent) / 100;
+export function getTrayFillWarnings(trays = [], fillLimitPercent = 40, necTrayLimit = true) {
     return trays.filter(tray => {
-        const maximum = (parseFloat(tray?.width) || 0) * (parseFloat(tray?.height) || 0) * fillLimit;
+        const maximum = racewayPlanningCapacity(tray || {}, parseFloat(fillLimitPercent) / 100, necTrayLimit);
         return maximum > 0 && (parseFloat(tray?.current_fill) || 0) > maximum;
     });
 }
 
-export function buildRoutingReadiness(state = {}, { fillLimitPercent = 40 } = {}) {
+export function buildRoutingReadiness(state = {}, { fillLimitPercent = 40, necTrayLimit = true } = {}) {
     const counts = getRoutingCounts(state);
     const duplicateIds = getDuplicateRacewayIds(counts.routableSegments);
     const missingGeometry = counts.routableSegments.filter(row => !hasValidRouteGeometry(row));
     const groupWarnings = getRacewayGroupWarnings(counts.routableSegments, counts.cables);
-    const overLimit = getTrayFillWarnings(counts.trays, fillLimitPercent);
-    const necAdvisories = getTrayNecAdvisories(counts.trays, fillLimitPercent);
+    const overLimit = getTrayFillWarnings(counts.trays, fillLimitPercent, necTrayLimit);
+    const necAdvisories = necTrayLimit ? [] : getTrayNecAdvisories(counts.trays, fillLimitPercent);
     const geometryWarnings = [...(state.geometryWarnings?.ductbanks || []), ...(state.geometryWarnings?.conduits || [])];
     const diagnostics = buildRoutingReadinessDiagnostics({
         cables: counts.cables,

@@ -302,7 +302,7 @@ test.describe('Tray Hardware BOM', () => {
     await page.fill('#run-1-length', '200');
     await page.fill('#run-1-width', '24');
     await page.click('#generateBtn');
-    await expect(page.locator('#results .answer__headline')).toContainText('17 straight sections and 14 supports');
+    await expect(page.locator('#results .answer__headline')).toContainText('17 straight sections and 21 supports');
     await expect(page.locator('#takeoff-plan svg')).toBeVisible();
     const download = page.waitForEvent('download');
     await page.click('#exportXlsxBtn');

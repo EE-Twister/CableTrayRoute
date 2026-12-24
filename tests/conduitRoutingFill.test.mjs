@@ -91,11 +91,37 @@ describe('conduit fill in the batch router', () => {
         near(outcome.utilization.C1.current_fill, 9 * Math.PI / 4);
     });
 
-    it('keeps width x depth for trays', () => {
-        const system = new CableRoutingSystem({ fillLimit: 0.4 });
-        system.addTraySegment({ tray_id: 'T1', width: 12, height: 4, raceway_type: 'tray' });
-        near(system.trays.get('T1').maxFill, 19.2, 1e-9);
-        near(capacity.racewayPlanningCapacity({ width: 12, height: 4, raceway_type: 'tray' }, 0.4), 19.2, 1e-9);
+    it('plans a tray to its NEC 392.22 area, or to the share of its section where that is less', () => {
+        const tray = extra => ({ tray_id: 'T1', width: 12, height: 4, raceway_type: 'tray', ...extra });
+        const cases = [
+            [tray(), 0.4, 14], // 19.2 in² at 40%; Table 392.22(A)(1) allows 14.0 in²
+            [tray({ tray_type: 'Solid Bottom (40 % fill)' }), 0.4, 11],
+            [tray(), 0.2, 9.6], // a lower limit still counts
+            [tray({ height: 2 }), 0.4, 9.6], // a shallow tray
+            [tray({ width: 6, tray_type: 'Ventilated Channel' }), 0.4, 3.8], // Table 392.22(A)(5), more than one cable
+            [tray({ width: 14 }), 0.7, 14], // no row for 14 in: the 12 in one
+            [tray({ num_slots: 2 }), 0.4, 14],
+        ];
+        for (const [row, limit, expected] of cases) {
+            near(capacity.racewayPlanningCapacity(row, limit), expected, 1e-9);
+            const system = new CableRoutingSystem({ fillLimit: limit });
+            system.addTraySegment(row);
+            near(system.getTrayUtilization().T1.max_fill, expected, 1e-9);
+        }
+        near(capacity.racewayPlanningCapacity(tray(), 0.4, false), 19.2, 1e-9);
+        const whatIf = new CableRoutingSystem({ fillLimit: 0.4, necTrayLimit: false });
+        whatIf.addTraySegment(tray());
+        near(whatIf.trays.get('T1').maxFill, 19.2, 1e-9);
+    });
+
+    it('names the allowance that turned a cable away', () => {
+        const refused = options => {
+            const system = new CableRoutingSystem({ fillLimit: 0.4, ...options });
+            system.addTraySegment({ tray_id: 'T1', width: 12, height: 4, raceway_type: 'tray', current_fill: 13 });
+            return system._screenRaceway(system.trays.get('T1'), 8, '', 1).message;
+        };
+        assert.equal(refused(), 'Rejected T1: it would hold 150.0% of its NEC 392.22 allowance');
+        assert.equal(refused({ necTrayLimit: false }), 'Rejected T1: it would hold 109.4% of the 40% limit on its cross-section');
     });
 });
 

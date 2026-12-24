@@ -29,10 +29,10 @@ describe('cable groups in the router', () => {
     });
 
     it('use every slot labeled for the group before giving up on the tray', () => {
-        // 12 x 4 in tray, three slots of 16 in², 6.4 in² each at 40%: eight 1 in cables (0.785 in²) a slot.
+        // 12 x 4 in tray, 14.0 in² by NEC Table 392.22(A)(1), 4.67 in² for each of three slots: five 1 in cables (0.785 in²) a slot.
         const slots = { num_slots: 3, slot_groups: { 0: 'Power', 1: 'Control', 2: 'POWER' } };
-        const done = routeBatch([tray('T1', 0, slots)], Array.from({ length: 16 }, (_, i) => cable(`C${i}`, 'power')));
-        assert.deepEqual(fills(done, 'T1'), [8, 0, 8]);
+        const done = routeBatch([tray('T1', 0, slots)], Array.from({ length: 10 }, (_, i) => cable(`C${i}`, 'power')));
+        assert.deepEqual(fills(done, 'T1'), [5, 0, 5]);
         assert.ok(done.results.every(result => result.tray_segments.includes('T1')));
     });
 

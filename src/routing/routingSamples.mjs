@@ -6,7 +6,7 @@ export const ROUTE_PRESETS = {
         maxFieldEdge: 1000,
         fieldPenalty: 4,
         sharedPenalty: 0.7,
-        description: 'Uses a 40% tray fill limit and higher field-route cost for a conservative first pass.'
+        description: 'Fills trays to the NEC allowance, at most 40% of the cross-section, with a higher field-route cost for a conservative first pass.'
     },
     'tray-preferred': {
         label: 'Tray Preferred',
@@ -28,12 +28,12 @@ export const ROUTE_PRESETS = {
     },
     'high-density': {
         label: 'High Density Review',
-        fillLimit: 70,
+        fillLimit: 70, necTrayLimit: false,
         proximityThreshold: 96,
         maxFieldEdge: 1200,
         fieldPenalty: 3,
         sharedPenalty: 0.55,
-        description: 'Raises the fill limit for what-if studies and highlights trays that need follow-up review.'
+        description: 'Fills trays past the NEC allowance, to 70% of the cross-section, for what-if studies. The trays over the NEC table are named after the run.'
     },
     custom: {
         label: 'Custom',

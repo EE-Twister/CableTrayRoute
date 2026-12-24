@@ -16,7 +16,7 @@ assert.strictEqual(getTrayNecAdvisories([{ tray_id: 'T3', width: 12, height: 2, 
 assert.strictEqual(getTrayNecAdvisories([{ tray_id: 'T4', width: 14, height: 6 }], 40).length, 0);
 
 import { buildRoutingReadiness } from '../src/routing/routingReadinessModel.mjs';
-const r = buildRoutingReadiness({ trayData: [{ ...deep, raceway_type: 'tray' }], cableList: [] });
+const r = buildRoutingReadiness({ trayData: [{ ...deep, raceway_type: 'tray' }], cableList: [] }, { necTrayLimit: false });
 assert.ok(r.warnings.some(w => w.includes('Table 392.22(A)(1)')));
 
 // Channel trays have their own tables, and were never flagged. A 6 x 4 in ventilated channel at 40%
@@ -30,6 +30,6 @@ assert.strictEqual(getTrayNecAdvisories([{ ...channel, height: 1.5 }], 40).lengt
 // The Raceway Schedule's tray type reaches the check.
 import { normalizeTraySchedule } from '../src/routing/routingProjectAdapter.mjs';
 const [scheduled] = normalizeTraySchedule([{ tray_id: 'CH1', inside_width: '6', tray_depth: '4', tray_type: 'Ventilated Channel' }]);
-const readiness = buildRoutingReadiness({ trayData: [scheduled], cableList: [] });
+const readiness = buildRoutingReadiness({ trayData: [scheduled], cableList: [] }, { necTrayLimit: false });
 assert.ok(readiness.warnings.some(w => w.includes('Table 392.22(A)(5) (CH1: 9.6 vs 3.8 in²)')));
 console.log('tray NEC advisory tests passed');

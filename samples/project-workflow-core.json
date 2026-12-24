@@ -919,7 +919,7 @@
       "powerFactor": "0.85",
       "loadFactor": "100",
       "efficiency": "92",
-      "demandFactor": "125",
+      "demandFactor": "100",
       "phases": "3",
       "circuit": "MCC-101-01"
     },
@@ -966,7 +966,7 @@
       "powerFactor": "0.88",
       "loadFactor": "90",
       "efficiency": "94",
-      "demandFactor": "125",
+      "demandFactor": "100",
       "phases": "3",
       "circuit": "MCC-101-03"
     },
@@ -982,7 +982,7 @@
       "powerFactor": "0.84",
       "loadFactor": "85",
       "efficiency": "91",
-      "demandFactor": "125",
+      "demandFactor": "100",
       "phases": "3",
       "circuit": "MCC-102-01"
     },
@@ -998,7 +998,7 @@
       "powerFactor": "0.86",
       "loadFactor": "80",
       "efficiency": "93",
-      "demandFactor": "125",
+      "demandFactor": "100",
       "phases": "3",
       "circuit": "MCC-102-03"
     },

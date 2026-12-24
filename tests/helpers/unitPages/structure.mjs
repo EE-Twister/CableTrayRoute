@@ -62,8 +62,8 @@ export default {
     press: '#generateBtn',
     type: { 'run-1-length': ['200', '60.96'], 'run-1-width': ['24', '609.6'], 'run-1-load': ['60', '89.2898366142'], sectionLength: ['12', '3.6576'] },
     regions: ['results', 'takeoff-plan', 'takeoff-tables'],
-    // 200 ft in sections of 12 ft: 17. 60 lb/ft on Class 16A: 16 x sqrt(50/60) = 14.6 ft, 14 spans.
-    shows: [/^.?.?Load above the class ?17 straight sections and 15 supports for 61\.0 m of tray/, /3\.66 m Straight Section ?609\.6 mm/, /89\.3 kg\/m ?4\.45 m ?15/, /exceeds Class 16A \(74\.4 kg\/m\)/],
+    // 200 ft in sections of 12 ft: 17. 60 lb/ft on Class 16A: at most 16 x sqrt(50/60) = 14.6 ft. Supports every 10 ft: 21.
+    shows: [/^.?.?Load above the class ?17 straight sections and 21 supports for 61\.0 m of tray/, /3\.66 m Straight Section ?609\.6 mm/, /89\.3 kg\/m ?4\.45 m ?3\.05 m ?21/, /exceeds Class 16A \(74\.4 kg\/m\)/],
   },
   clashdetect: {
     press: '#runBtn',

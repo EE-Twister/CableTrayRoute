@@ -1,8 +1,10 @@
 /** The routes that the pages after Optimal Route read, and how old they are. One reader, so that they all work on the same routes. */
 import { getCables, getConduits, getDesignBasis, getDuctbanks, getItem, getProjectInputFingerprint, getTrays } from '../dataStore.mjs';
 import { listAppSettingKeys, readAppSetting } from '../projectStorage.js';
-import { captureRouteInputs, hasRouteInputs } from '../analysis/routeInputs.mjs';
+import { captureRouteInputs, hasRouteInputs, madeWithEarlierTrayLimit } from '../analysis/routeInputs.mjs';
 import { normalizeRouteResults } from '../analysis/routeResults.mjs';
+import { trayPlanningArea } from './routing/racewayCapacity.mjs';
+import { normalizeTraySchedule } from './routing/routingProjectAdapter.mjs';
 
 /** The record of the project as it is now, kept until the project changes. @type {{ project: string, inputs: ReturnType<typeof captureRouteInputs> } | null} */
 let captured = null;
@@ -18,9 +20,11 @@ export function currentRouteInputs(project = getProjectInputFingerprint()) {
 /**
  * Saved routes as every reader compares them, by `inputFingerprint` against the project's. When only things have
  * changed that no route depends on, such as a breaker, the routes count as made for the project as it is now.
+ * Routes from before trays were kept to their NEC allowance no longer count as current where that makes a difference.
  * @param {any} saved
  */
 function asCompared(saved) {
+  if (saved?.inputFingerprint && madeWithEarlierTrayLimit(saved, { trays: getTrays(), designBasis: getDesignBasis() })) return { ...saved, inputFingerprint: 'earlier-tray-limit', earlierTrayLimit: true };
   if (!hasRouteInputs(saved)) return saved;
   const project = getProjectInputFingerprint();
   if (saved.inputFingerprint === project || saved.routeInputs.fingerprint !== currentRouteInputs(project).fingerprint) return saved;
@@ -59,7 +63,7 @@ export function routeAge(saved, fingerprint = getProjectInputFingerprint()) {
   if (!saved?.inputFingerprint) return { status: 'unknown', text: `${when} The app can’t tell whether the project has changed since.` };
   return saved.inputFingerprint === fingerprint
     ? { status: 'current', text: `${when} Nothing they depend on has changed since.` }
-    : { status: 'changed', text: `${when} ${hasRouteInputs(saved) ? 'The cables, the raceways or the fill limit have' : 'The project has'} changed since, so lengths may be old. Route the cables again before you order or build.` };
+    : { status: 'changed', text: `${when} ${saved.earlierTrayLimit ? 'Optimal Route now keeps each tray to its NEC 392.22 allowance, so some cables may take another way.' : `${hasRouteInputs(saved) ? 'The cables, the raceways or the fill limit have' : 'The project has'} changed since, so lengths may be old.`} Route the cables again before you order or build.` };
 }
 
 /** The notice above a page that works from routes. */

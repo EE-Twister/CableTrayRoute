@@ -71,7 +71,7 @@ export function invalidLoadFields(load = {}) {
   };
 }
 
-/** NEC continuous and motor loads are taken at 125%, which is also the page's own motor default. */
+/** A continuous load, or the largest motor of a feeder, counts 125%. */
 export const MAX_DEMAND_FACTOR_PCT = 125;
 
 const NUMERIC_ENTRY_FIELDS = Object.freeze({
@@ -186,6 +186,33 @@ export function getEquipmentSourceOptions(equipment = []) {
     });
   });
   return Array.from(values).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+
+/** Names of an import column that says how many of a load there are. */
+const QUANTITY_FIELDS = ['quantity', 'qty', 'count', 'noofunits', 'numberofunits', 'noofloads', 'numberofloads'];
+
+/** @param {unknown} name */
+export const isQuantityField = name => QUANTITY_FIELDS.includes(String(name ?? '').toLowerCase().replace(/[^a-z]/g, ''));
+
+/**
+ * Takes the quantity off imported loads, because one row of the Load List is one load, and says which rows had one that
+ * was not 1. A row for 3 pumps of 15 kW comes in as one 15 kW load, so its name has to be shown before the import.
+ * @param {Record<string, any>[]} rows
+ * @returns {{ loads: Record<string, any>[], dropped: Array<{ name: string, quantity: string }> }}
+ */
+export function takeImportQuantities(rows) {
+  /** @type {Array<{ name: string, quantity: string }>} */
+  const dropped = [];
+  const loads = rows.map((row, index) => {
+    if (!row || typeof row !== 'object') return row;
+    const fields = Object.keys(row).filter(isQuantityField);
+    const quantity = fields.map(field => String(row[field] ?? '').trim()).find(Boolean) ?? '';
+    if (quantity && Number.parseFloat(quantity) !== 1) {
+      dropped.push({ name: String(row.tag || row.ref || row.id || row.description || '').trim() || `Row ${index + 1}`, quantity });
+    }
+    return fields.length ? Object.fromEntries(Object.entries(row).filter(([field]) => !fields.includes(field))) : row;
+  });
+  return { loads, dropped };
 }
 
 export function previewLoadImport(currentRows = [], incomingRows = []) {

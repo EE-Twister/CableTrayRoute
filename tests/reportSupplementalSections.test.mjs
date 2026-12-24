@@ -419,7 +419,8 @@ function sustainabilityStored(options = { gridRegion: 'us', projectLifeYears: 25
   assert.strictEqual(cable.category, 'Cable', 'identity columns are preserved');
   assert.strictEqual(cable.historicalValues.embodiedKg, stored._result.embodied.lines[0].subtotalKg);
   assert.ok(sus.summary['Result summary'], 'summary is replaced with the lifecycle label');
-  assert.ok(sus.summary['Historical summary (withheld)']);
+  // The old totals are neither shown nor printed as history.
+  assert.deepEqual(Object.keys(sus.summary), ['Result summary']);
   assert.ok(!('Total footprint (kgCO2e)' in sus.summary));
 
   const haz = sections.hazAreaClass.rows[0];

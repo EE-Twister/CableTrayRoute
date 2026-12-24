@@ -113,7 +113,7 @@
         <p><strong>Material quantities per spool:</strong></p>
         <ul>
           <li><strong>Straight sections</strong> - Total run length divided by section length (rounded up).</li>
-          <li><strong>Support brackets</strong> - One at each support spacing plus one at the end (minimum 2 per segment). The spacing starts at <span data-units-text="ft">10 ft</span>.</li>
+          <li><strong>Support brackets</strong> - One at each support spacing plus one at the end (minimum 2 per segment). The spacing starts from the Design Basis, <span data-units-text="ft">10 ft</span> unless you change it.</li>
           <li><strong>Estimated weight</strong> - Tray self-weight based on width. Does not include cable weight.</li>
           <li><strong>Cable assignments</strong> - Cables whose <em>Route Preference</em> matches a tray in the spool.</li>
         </ul>
@@ -228,7 +228,7 @@
                 <input type="number" id="supportSpacingFt" data-base-unit="ft" min="1" max="40" step="any"
                        value="10" aria-describedby="supportSpacingFtHint">
                 <p id="supportSpacingFtHint" class="field-hint">
-                  Sets how many brackets each spool gets. The <a href="trayhardwarebom.html">Tray Hardware BOM</a> uses its own support span, so type the same number here to get the same brackets.
+                  Sets how many brackets each spool gets. It starts from the Design Basis on the Dashboard, as in the <a href="trayhardwarebom.html">Tray Hardware BOM</a> and the Cost Estimate.
                 </p>
               </div>
 

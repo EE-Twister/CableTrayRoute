@@ -5,6 +5,8 @@ import {
   routeResultTag,
 } from './routeResults.mjs';
 import { cableRunCount, racewayLengthFt } from './cableScheduleFields.mjs';
+import { DEFAULT_DESIGN_BASIS } from './designBasis.mjs';
+import { supportCount } from './spoolSplit.mjs';
 
 const EPSILON = 1e-6;
 
@@ -224,7 +226,7 @@ function usedRacewayRow(usage, maps, issues, supportSpacingFt, sharedConduitIds)
   };
   if (usage.type === 'tray' && quantity > 0) {
     row.supportSpacingFt = supportSpacingFt;
-    row.supportQuantity = Math.ceil(quantity / supportSpacingFt) + 1;
+    row.supportQuantity = supportCount(quantity, supportSpacingFt);
   }
   return row;
 }
@@ -249,7 +251,7 @@ export function buildRouteQuantityLedger({
   const warnings = [];
   const rows = [];
   const racewayUsage = new Map();
-  const supportSpacingFt = finitePositive(options.traySupportSpacingFt) || 10;
+  const supportSpacingFt = finitePositive(options.traySupportSpacingFt) || DEFAULT_DESIGN_BASIS.routingDefaults.supportSpacingFt;
   let cableRunFt = 0;
   let conductorFt = 0;
   let fieldRouteFt = 0;
@@ -353,7 +355,7 @@ export function buildRouteQuantityLedger({
   if (racewayRows.some(row => row.type === 'tray') && !finitePositive(options.traySupportSpacingFt)) {
     warnings.push(issue(
       'ROUTE-COST-SUPPORT-SPACING-ASSUMED',
-      `Tray support counts use the ${supportSpacingFt} ft screening spacing because no project spacing was supplied.`,
+      `Tray support counts use the ${supportSpacingFt} ft screening spacing because no project spacing was supplied. Set one under Design Basis on the Dashboard.`,
       { severity: 'warning', blocking: false }
     ));
   }

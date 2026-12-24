@@ -22,7 +22,7 @@ it('heads every column in words', () => {
 it('works out the kVA of a load as the Load List does, and finds the room of the equipment', () => {
   const pump = loadScheduleSection(sample.loads).rows.find(row => row.tag === 'PMP-101');
   // 18.6 kW / 0.92 / 0.85 = 23.79 kVA
-  assert.deepEqual([pump.kW, pump.kVA, pump.demand], ['18.6', 23.79, 125]);
+  assert.deepEqual([pump.kW, pump.kVA, pump.demand], ['18.6', 23.79, 100]);
   assert.equal(loadScheduleSection([{ tag: 'S', kw: 1, demandFactor: 0 }]).rows[0].demand, 0);
   assert.equal(equipmentScheduleSection(sample.equipment).rows[0].location, 'Electrical Room A');
   assert.equal(loadScheduleSection([{ tag: 'S', kw: 1, source: 'P' }]).summary['Not entered on any row'], 'Description, Demand factor (%)');

@@ -108,10 +108,11 @@ test('Home compares the demand with what the loads draw, not with what they deli
   const { projectHeadlines } = await import('../analysis/projectHeadlines.mjs');
   const { loads } = JSON.parse(readFileSync(new URL('../samples/project-workflow-core.json', import.meta.url), 'utf8'));
   const [load] = projectHeadlines({ plant: createProjectValues({ loads }).plant() });
-  // 164.1 kW delivered are 175.0 kW drawn. The demand is 165.8, which read as "165.8 kW, 164.1 kW connected".
-  assert.deepEqual([load.value, load.note], ['165.8 kW', '175.0 kW drawn with every load at full load']);
+  // 164.1 kW delivered are 175.0 kW drawn. The demand is 144.4 with the motors at 100%; at 125% it was 165.8,
+  // which read as "165.8 kW, 164.1 kW connected".
+  assert.deepEqual([load.value, load.note], ['144.4 kW', '175.0 kW drawn with every load at full load']);
   const [motor] = projectHeadlines({ plant: createProjectValues({ loads: [row('M', { kw: '10', efficiency: '100', demandFactor: '125' })] }).plant() });
-  assert.deepEqual([motor.value, motor.note], ['12.5 kW', '10.0 kW drawn with every load at full load. Motors count 125% in the demand']);
+  assert.deepEqual([motor.value, motor.note], ['12.5 kW', '10.0 kW drawn with every load at full load. Some loads have a demand factor above 100%']);
 });
 
 test('the Load List is green only for sources that have a rating', async () => {

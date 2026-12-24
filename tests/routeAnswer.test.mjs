@@ -81,6 +81,14 @@ test('a tray under the fill limit but over the NEC table is a warning, not green
   assert.equal(under.measures.find(measure => /NEC table/.test(measure.label)).valueText, '50%');
 });
 
+test('a what-if run without the NEC allowance says so', () => {
+  const trays = [{ tray_id: 'TR-1', full_pct: 10, used_in2: 1 }];
+  assert.match(describeRoutes([row('C-1', 50)], trays, options).meaning, /planned to its NEC allowance by width/);
+  const whatIf = describeRoutes([row('C-1', 50)], trays, { ...options, necTrayLimit: false }).meaning;
+  assert.match(whatIf, /left the NEC allowance out/);
+  assert.ok(!/planned to its NEC allowance/.test(whatIf));
+});
+
 test('routes from before a change are still listed with their lengths', () => {
   const rows = [
     { ...row('C-1', 145), route_segments: [{ tray_id: 'TR-1' }, { tray_id: 'TR-1' }, { conduit_id: 'CND-1' }] },

@@ -3,6 +3,7 @@
  * Demand by source, split by kind of load, and sources that name nothing in the project. For the Load List.
  */
 import { loadPower } from './loadPower.mjs';
+import { motorLoadType } from './motorCircuit.mjs';
 import { countOf, numberOrNull, tidyNumber, withUnit } from './answerModel.mjs';
 import { readSystemVoltage } from './systemVoltage.mjs';
 
@@ -114,6 +115,8 @@ export function describeLoadList(loads, sources, unknown) {
   const over = sources.filter(entry => entry.capacity && entry.total > entry.capacity);
   const limited = sources.filter(entry => entry.capacity).sort((a, b) => b.total / Number(b.capacity) - a.total / Number(a.capacity));
   const missed = loads.filter(load => !(loadPower(load).inputKw > 0)).map(load => ({ label: String(load?.tag || load?.description || 'A load without a tag'), reason: 'no kW' }));
+  // Motors used to start at 125%. A saved row keeps what it has, and this says that it counts too much.
+  const raised = loads.filter(load => motorLoadType(load?.loadType) && Number(load?.demandFactor) > 100).map(load => String(load?.tag || load?.description || 'A motor'));
   // Only a source with a rating is checked against anything. The rest is a sum.
   const unrated = sources.filter(entry => !entry.capacity && entry.total > 0);
   const powered = `${missed.length ? `${counted} of ${countOf(loads.length, 'loads')} have a kW.` : `All ${countOf(loads.length, 'loads')} have a kW.`}`;
@@ -127,7 +130,8 @@ export function describeLoadList(loads, sources, unknown) {
       text: limited.length ? `${limited.length} of ${countOf(limited.length + unrated.length, 'sources')} ${limited.length === 1 ? 'has' : 'have'} a rating to compare with. ${powered}` : powered,
       missed: [...missed, ...(limited.length ? unrated.map(entry => ({ label: entry.source, reason: 'no main or bus rating', href: 'equipmentlist.html' })) : [])],
     },
-    meaning: `Demand counts each load factor and demand factor, with 125% for motors where that is entered.${limited.length ? '' : ' No source has a rating to compare with, so nothing here is a pass or a fail.'}`,
+    meaning: `Demand counts each load factor and demand factor. The Demand Schedule adds 25% of the largest motor (NEC 430.24).${limited.length ? '' : ' No source has a rating to compare with, so nothing here is a pass or a fail.'}`,
+    ...(raised.length ? { notes: [`${raised.length === 1 ? `${raised[0]} has` : `${raised.length} motors have`} a demand factor above 100%, as the Load List used to fill in. NEC 430.24 raises only the largest motor, and the Demand Schedule does that, so 100% is enough here.`] } : {}),
     next: [...(unknown.length ? [{ label: `Look at ${countOf(unknown.length, 'sources')} not found in the project`, action: 'unknown' }] : []), { label: 'Open the Demand Schedule', href: 'demandschedule.html' }],
   };
 }

@@ -1,7 +1,9 @@
 // @ts-check
 /** What the Spool Sheets page says and keeps: the answer, its settings in the project, and a run to try without a project. */
 import { buildAnswer, countOf, withUnit } from '../../analysis/answerModel.mjs';
-import { getItem, hasNamedProjectContext, setItem } from '../../dataStore.mjs';
+import { designLimits } from '../../analysis/designLimits.mjs';
+import { getDesignBasis, getItem, hasNamedProjectContext, setItem } from '../../dataStore.mjs';
+import { linkFieldsToProject } from '../components/valueSourceTag.js';
 import { readSavedRoutes } from '../savedRoutes.js';
 import { scheduleLengths } from '../procurement/lengths.js';
 
@@ -20,7 +22,12 @@ export function showSavedSettings() {
     if (field.type === 'checkbox') field.checked = value === true;
     else field.value = typeof value === 'number' && Number.isFinite(value) ? String(value) : field.getAttribute('value') ?? '';
   }
+  // The support spacing is the project's, for this page, Tray Hardware BOM and Cost Estimate. One typed here stays.
+  const spacing = projectSpacing();
+  linkFieldsToProject({ fields: { supportSpacingFt: spacing }, keep: Number.isFinite(saved?.supportSpacingFt) ? ['supportSpacingFt'] : [] });
 }
+
+const projectSpacing = () => designLimits(getDesignBasis()).supportSpacingFt;
 
 /** Keeps the settings with the open project, after a change made by the user. With no project they stay on the page. */
 export function keepSettings() {
@@ -31,6 +38,7 @@ export function keepSettings() {
     if (field.type === 'checkbox') next[field.id] = field.checked;
     else if (field.value.trim() !== '' && Number.isFinite(Number(field.value)) && field.validity?.valid !== false) next[field.id] = Number(field.value);
   }
+  if (next.supportSpacingFt === projectSpacing().value) delete next.supportSpacingFt;
   setItem(SETTINGS_KEY, next);
 }
 

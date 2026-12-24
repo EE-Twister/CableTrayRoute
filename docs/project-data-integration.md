@@ -63,7 +63,7 @@ Every page reads a shared value the same way, whatever name an imported file or 
 
 ## Limits from the design basis
 
-The **Design Basis** on the Dashboard holds the limits of the project. The voltage-drop limit is used by Voltage Drop, the Cable Schedule, the One-Line and the Design Coach. The tray fill limit is used by Optimal Route, the Design Rule Checker, the project report and the submittal. Auto-Size starts from the conductor material, temperature rating, installation and power factor. With no design basis saved, the limits are 3% for a feeder or a branch, 5% for both together, and 40% tray fill. The limit for both together stays at 5% unless the project allows more in one circuit.
+The **Design Basis** on the Dashboard holds the limits of the project. The voltage-drop limit is used by Voltage Drop, the Cable Schedule, the One-Line and the Design Coach. The tray fill limit is a share of the cross-section. It is used by Optimal Route, which also keeps each tray to its NEC 392.22 allowance, the Design Rule Checker, the project report and the submittal. Auto-Size starts from the conductor material, temperature rating, installation and power factor. The tray support spacing sets the number of supports in Spool Sheets, Tray Hardware BOM and Cost Estimate. With no design basis saved, the limits are 3% for a feeder or a branch, 5% for both together, 40% tray fill and a support every 10 ft. The limit for both together stays at 5% unless the project allows more in one circuit.
 
 ## Sending results back to the Cable Schedule
 

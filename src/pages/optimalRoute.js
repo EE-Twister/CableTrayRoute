@@ -1,7 +1,7 @@
 import { start as startTour, hasDoneTour } from '../../tour.js';
 
 const OPTIMALROUTE_TOUR_STEPS = [
-  { selector: '#fill-limit',            message: 'Set the maximum fill limit (default 40%). The routing engine will not assign cables to trays that exceed this threshold.' },
+  { selector: '#fill-limit',            message: 'Set the largest share of a tray to fill (40% to start with). Each tray also keeps to its NEC allowance, and the lower of the two counts.' },
   { selector: '#field-route-penalty',   message: 'The field routing penalty makes routing in open air more expensive than using trays. A value of 3 means 1 ft of field routing costs as much as 3 ft in a tray.' },
   { selector: '#calculate-route-btn',   message: 'Click to run the 3D Dijkstra algorithm. It finds the shortest path for each cable through your tray network, respecting fill limits and segregation rules.' },
   { selector: '#progress-container',    message: 'Progress is shown here for large networks. You can pause and resume routing without losing results.' },

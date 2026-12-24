@@ -264,6 +264,7 @@ const FIELD_NAMES = /** @type {Record<string, FieldName>} */ ({
   'sizingDefaults.continuousLoadPolicy': ['rule for continuous loads'], 'routingDefaults.fieldRoutePolicy': ['rule for field routes'],
   'routingDefaults.defaultTrayId': ['default tray'], 'routingDefaults.defaultTrayWidthIn': ['default tray width', 'in'],
   'routingDefaults.defaultTrayDepthIn': ['default tray depth', 'in'], 'routingDefaults.defaultTrayElevationFt': ['default tray elevation', 'ft'],
+  'routingDefaults.supportSpacingFt': ['tray support spacing', 'ft'],
   'routingDefaults.fillLimitPct': ['fill limit', '%'], 'routingDefaults.defaultLengthFt': ['default cable length', 'ft'],
   'loadFlow.baseMVA': ['Load Flow base', 'MVA'], 'loadFlow.maxIterations': ['Load Flow iteration limit'], 'loadFlow.balanced': ['Load Flow balanced network'],
   'shortCircuit.method': ['Short Circuit method'], 'shortCircuit.prefaultFactor': ['voltage before an ANSI fault', '× normal'], 'arcFlash.maxArcDurationS': ['longest arc duration', 's'],

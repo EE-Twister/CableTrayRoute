@@ -12,7 +12,7 @@ For each successful route, the ledger records:
 - cable-run feet multiplied by conductor count as conductor feet;
 - installed tray, conduit, and ductbank length deduplicated by schedule identity. A conduit is identified by its ductbank and its ID, so C1 of two ductbanks is two conduits, listed as DB-1-C1 and DB-2-C1;
 - field-route cable footage, geometric direction changes, and saved pull setups; and
-- tray support count using project spacing when supplied, otherwise a visibly disclosed 10 ft screening spacing.
+- tray support count using the **Tray Support Spacing** of the Design Basis when one is saved, otherwise a visibly disclosed 10 ft screening spacing.
 
 The scheduled length is the installed-raceway basis when it is positive. Otherwise, the maximum length selected by any routed cable is used. Summing shared-raceway segment length across cables is retained as audit context but is never treated as installed quantity.
 

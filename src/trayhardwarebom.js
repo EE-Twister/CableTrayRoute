@@ -1,10 +1,11 @@
 /** Tray Hardware BOM (trayhardwarebom.html): the parts for the trays of the project, or for runs typed here. */
 import { buildAnswer } from '../analysis/answerModel.mjs';
 import { trayQRPayload } from '../analysis/pullCards.mjs';
+import { designLimits } from '../analysis/designLimits.mjs';
 import { projectTrayLoads } from '../analysis/projectTrayLoads.mjs';
 import { applyCatalogParts, buildTrayHardwareBOM, buildTypedRunBOM, productFitsLine } from '../analysis/trayHardware.mjs';
 import { defaultValue } from '../analysis/valueRecord.mjs';
-import { getCables, getTrays, on, STORAGE_KEYS } from '../dataStore.mjs';
+import { getCables, getDesignBasis, getTrays, on, STORAGE_KEYS } from '../dataStore.mjs';
 import { initSettings, initDarkMode, initCompactMode, initHelpModal, initNavToggle } from '../site.js';
 import { mountCatalogBrowser } from './catalogBrowser.js';
 import { renderAnswer } from './components/answerStrip.mjs';
@@ -49,7 +50,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!projectTrays().length) { typedMode.checked = true; byId('mode-project').checked = false; }
   ['mode-project', 'mode-typed'].forEach(id => byId(id).addEventListener('change', showMode));
   const runRows = mountRunRows({ host: byId('run-list'), addButton: byId('add-run'), onChange: () => { if (shown?.typed) calculate(() => {}); } });
-  linkFieldsToProject({ fields: { sectionLength: { record: defaultValue(12, 'ft', 'A usual length. Take the length that your supplier ships.') }, loadClass: { record: defaultValue('16A', '', 'A usual class for industrial trays. Take the class of the tray you buy.') } } });
+  linkFieldsToProject({ fields: { supportSpacing: designLimits(getDesignBasis()).supportSpacingFt, sectionLength: { record: defaultValue(12, 'ft', 'A usual length. Take the length that your supplier ships.') }, loadClass: { record: defaultValue('16A', '', 'A usual class for industrial trays. Take the class of the tray you buy.') } } });
   showMode();
 
   // ---- The count ----
@@ -57,6 +58,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function calculate(fail = failBeside) {
     const typed = typedMode.checked;
     const sectionLength = number('sectionLength');
+    const supportSpacing = number('supportSpacing');
     const runs = typed ? runRows.read() : [];
     const whole = value => Number.isInteger(value) && value >= 0;
     if (firstProblem(fail, [
@@ -67,9 +69,10 @@ document.addEventListener('DOMContentLoaded', () => {
         [`${run.id}-load`, run.load_lb_ft !== null && run.load_lb_ft < 0, 'The cable weight can’t be below 0.'],
       ])),
       ['sectionLength', !(sectionLength > 0), 'Enter the length of a straight section, more than 0.'],
+      ['supportSpacing', !(supportSpacing > 0), 'Enter the support spacing, more than 0.'],
       ['cableLoadPerFt', !typed && number('cableLoadPerFt') < 0, 'The cable weight can’t be below 0.'],
     ])) return;
-    const options = { loadClass: byId('loadClass').value, standardSectionLength: sectionLength };
+    const options = { loadClass: byId('loadClass').value, standardSectionLength: sectionLength, supportSpacingFt: supportSpacing };
     if (typed) {
       const bom = buildTypedRunBOM(runs, options);
       draw({ typed, bom, trays: bom.trays, context: { typed, loadClass: options.loadClass, noWeight: runs.filter(run => !run.load_lb_ft).map(run => run.name), overloaded: overloadedIn(bom) } });

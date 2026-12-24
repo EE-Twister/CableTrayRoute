@@ -22,15 +22,17 @@ ends are not within 0.5 ft of any other tray produce no fitting.
 
 ## Supports and sections
 
-Supports are placed at each end plus intermediate supports so no span exceeds the rated span of
-the selected NEMA VE 1 load class. A cable load above the class rating shortens the span and adds a
+Supports are placed at each end plus intermediate supports at the support spacing, which starts from the **Tray Support
+Spacing** of the Design Basis on the Dashboard (10 ft unless you change it), as in Spool Sheets and the Cost Estimate. No
+span exceeds the rated span of the selected NEMA VE 1 load class: where that is shorter, the tray gets the closer supports
+and a note. Before December 2026 the supports were at the rated span itself, so a list made then has fewer. A cable load above the class rating shortens the span and adds a
 load note to that tray; a lighter load never lengthens it. The Optimal Route BOM export works out each
 tray's load from its routed cables and also notes cables whose weight is missing. See
 [Support Span and Cable Weights](support-span.md).
 Straight sections are counted in standard lengths (12 ft by default). The length of the fittings is not taken off.
 
 Each tray takes the weight of its own cables from the Cable Schedule. The typed cable weight is used only for a tray
-without cables. With neither, the supports are at the rated span and the answer names the tray.
+without cables. With neither, the spacing is checked against the rated span alone and the answer names the tray.
 
 ## Covers
 

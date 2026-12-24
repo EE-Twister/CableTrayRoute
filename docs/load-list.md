@@ -16,7 +16,7 @@ The Load List page is designed for fast load entry first, with deeper engineerin
 - Use **Control Scheme** to capture the operator-control arrangement. Starter and VFD units offer Start/Stop, HOA, Local/Remote, and Custom choices. Starter units also offer JOA; FVR starters add forward/reverse choices, two-speed starters add speed-selection choices, and VFD units add keypad, speed-potentiometer, analog-reference, and network/PLC speed-control choices. Incompatible selections are cleared when the MCC unit or starter type changes.
 - Enter protective-device ratings separately in **Breaker Trip (A)** and **Breaker Frame (A)**. Trip amperes describe the selected trip rating; frame amperes describe the breaker frame and drive preliminary feeder-breaker bucket sizing. A trip rating cannot exceed its frame rating.
 - Required readiness fields are Source, kW, Voltage, Power Factor, and Phases.
-- **Demand Factor (%)** accepts 0 to 125. Motor loads start at 125.
+- **Demand Factor (%)** accepts 0 to 125. Motor loads start at 100, because NEC 430.24 raises only the largest motor of a feeder, and the [Demand Schedule](demand-schedule.md) does that. Before December 2026 they started at 125. A saved row keeps its value, and the answer above the table says when motors still have more than 100.
 - A row is saved when you leave a cell. A value that cannot be saved (text in a number field, a Power Factor outside 0–1, a Load Factor or Efficiency outside 0–100, a Demand Factor outside 0–125, negative HP or breaker ratings, or a trip rating above the frame rating) is marked in the row, and a message above the table says what the project keeps. The other values in the row are saved.
 
 ## Views
@@ -46,7 +46,7 @@ Above the table, one bar for each source shows its demand and how much of it eac
 - Text comes back as typed: inch marks, commas and line breaks are quoted, and text that a spreadsheet would run as a formula gets a leading apostrophe, which the import removes. Plain negative numbers stay numbers.
 - Imports show replace and merge counts before changes are applied. Merge matches by `ref`, `id`, `tag`, or description and does not delete existing rows absent from the import.
 - **Export CSV**, **Export JSON**, and **Copy Table** preserve HP, MCC unit type, starter type, control scheme, breaker trip amperes, and breaker frame amperes, and include calculated kVA, current, demand kVA, and demand kW.
-- Legacy imported `quantity`, `qty`, or `count` values are discarded because one Load List row represents one tagged load.
+- A `quantity`, `qty`, or `count` column is left out, because one Load List row represents one tagged load. The preview names each row whose quantity is not 1, before anything is imported. Enter the total kW in such a row, or give each unit a row of its own.
 
 ## Downstream Workflow
 

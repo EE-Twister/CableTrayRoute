@@ -1,13 +1,14 @@
 // @ts-check
 /**
  * The names of the "fill" numbers. One tray has several true ones, and shown without a name they look like a mistake:
- * TR-PWR-101 of the sample is 5.2% filled by area, uses 17.5% of its NEC allowance and 12.9% of its routing capacity.
+ * TR-PWR-101 of the sample is 5.2% filled by area, uses 17.5% of its NEC allowance and 26.5% of its routing capacity.
  *
  *   trayFillMeasures(tray, cables, { fillLimitPct: 40 })
  *   // [{ key: 'allowance', name: 'NEC 392.22 allowance used', meaning: '...', value: 17.5, unit: '%', limit: 100 }, ...]
  */
 import { cableOutsideDiameterIn, physicalCableCount } from './conduitFill.mjs';
 import { cablesAssignedToTray, evaluateTrayFillWithCompartments, summarizeTrayFillResult, trayInsideWidthIn, trayUsableDepthIn } from './trayFill.mjs';
+import { trayPlanningAllowance } from './trayAllowance.mjs';
 
 /** @typedef {'allowance'|'crossSection'|'routing'|'entered'|'conduit'|'loadClass'} FillMeasureKey */
 
@@ -23,7 +24,7 @@ export const FILL_MEASURES = Object.freeze({
   },
   routing: {
     name: 'Routing capacity used',
-    meaning: 'The filled cross-section as a share of the fill limit that Optimal Route plans with. At 100% it sends no more cables here.',
+    meaning: 'The area of the cables as a share of the most that Optimal Route plans for this tray: its NEC allowance by width, or the project’s fill limit where that is less. At 100% it sends no more cables here.',
   },
   entered: {
     name: 'Fill entered in the Raceway Schedule',
@@ -73,6 +74,8 @@ export function trayFillMeasures(tray, cables, { fillLimitPct = 40, assigned = f
   const missing = noDiameter.length ? `No outside diameter: ${noDiameter.join(', ')}.` : '';
   const filled = area && contents.length && !noDiameter.length ? cableArea / area * 100 : null;
 
+  const planned = area ? Math.min(area * fillLimitPct / 100, trayPlanningAllowance(tray) ?? Infinity) : 0;
+
   const code = contents.length ? evaluateTrayFillWithCompartments(tray, contents) : null;
   const allowance = code?.evaluable === true && Number.isFinite(code.utilizationPercent) ? Number(code.utilizationPercent) : null;
   const typed = positive(tray?.current_fill) ?? positive(tray?.fill);
@@ -82,7 +85,7 @@ export function trayFillMeasures(tray, cables, { fillLimitPct = 40, assigned = f
   return [
     measure('allowance', allowance, 100, noCables || (code ? summarizeTrayFillResult(code) : '')),
     measure('crossSection', filled, fillLimitPct, noCables || noSize || missing),
-    measure('routing', filled !== null && fillLimitPct > 0 ? filled / fillLimitPct * 100 : null, 100, noCables || noSize || missing),
+    measure('routing', filled !== null && planned > 0 ? cableArea / planned * 100 : null, 100, noCables || noSize || missing),
     measure('entered', typed && area ? typed / area * 100 : null, fillLimitPct, typed ? noSize : 'No fill area is entered.'),
   ];
 }

@@ -86,7 +86,7 @@ Routing merges calculated segments and voltage-drop metadata into the matching C
 
 **Send Lengths to Cable Schedule** offers the routed length of every cable, to a tenth of a foot, with the length that the schedule has now. Cables with no length are ticked, a length that somebody entered is not. The routed length has no allowance for terminations or slack. The routes stay current afterwards, because a length is no routing input. Routes of a built-in sample cannot be sent.
 
-The fill limit starts from the Design Basis on the Dashboard. **Before** and **After** in the updated utilization show the routing capacity used: the filled cross-section as a share of that limit. Tray Fill shows the share of the NEC 392.22 allowance, which is another number.
+The fill limit starts from the Design Basis on the Dashboard. **Before** and **After** in the updated utilization show the routing capacity used: the cable area as a share of the most that the tray may be planned to, its NEC 392.22 allowance or that limit where it is less. Tray Fill goes by the size of each cable, so its share can differ.
 
 Route CSV and workbook downloads include a row for each calculated segment, with its raceway identity, endpoint coordinates, length, and cumulative length. The workbook also contains cable summaries. Route JSON and DXF exports retain the calculated geometry, in feet with Z up.
 

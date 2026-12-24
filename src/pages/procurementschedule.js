@@ -6,7 +6,9 @@ import {
   reconcileProcurementRegister,
   STANDARD_REEL_SIZES
 } from '../../analysis/cableProcurement.mjs';
+import { designLimits } from '../../analysis/designLimits.mjs';
 import {
+  getDesignBasis,
   getCables,
   getConduits,
   getDuctbanks,
@@ -367,6 +369,7 @@ document.addEventListener('DOMContentLoaded', () => {
       trays: getTrays(),
       conduits: getConduits(),
       ductbanks: getDuctbanks(),
+      options: { traySupportSpacingFt: designLimits(getDesignBasis()).supportSpacingFt.value },
     });
 
     if (!report.lineItems.length) {

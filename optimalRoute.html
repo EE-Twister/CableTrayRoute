@@ -116,17 +116,19 @@
                     <option value="high-density">High Density Review</option>
                     <option value="custom">Custom</option>
                  </select>
-                 <p id="route-preset-description" class="route-preset-description">Uses a 40% tray fill limit and higher field-route cost for a conservative first pass.</p>
+                 <p id="route-preset-description" class="route-preset-description">Fills trays to the NEC allowance, at most 40% of the cross-section, with a higher field-route cost for a conservative first pass.</p>
 
                  <label for="fill-limit">Max Tray Fill (%)
                     <span class="help-icon" tabindex="0" role="button" aria-label="Help" aria-expanded="false" aria-describedby="fill-limit-help">?
-                        <span id="fill-limit-help" class="tooltip">The maximum allowed fill capacity for a cable tray, planned as a percentage of tray cross-section (40% is a common starting point). NEC 392.22(A)(1) limits cable area by tray width instead, so confirm final fill on the Tray Fill page. A cable that no raceway has room for is shown as Failed. Conduits use NEC Chapter 9 Table 1 (53% for one cable, 31% for two, 40% for three or more); a setting below 40% lowers those limits in proportion, and a higher one does not raise them.</span>
+                        <span id="fill-limit-help" class="tooltip">The largest share of a tray’s cross-section that cables may take. A tray also keeps to its NEC allowance below, and the lower of the two counts: 40% of a 12 x 4 in ladder tray is 19.2 in², and the NEC allows 14.0 in². Lower it to leave spare room. A cable that no raceway has room for is shown as Failed. Conduits use NEC Chapter 9 Table 1 (53% for one cable, 31% for two, 40% for three or more); a setting below 40% lowers those limits in proportion, and a higher one does not raise them.</span>
                     </span>
                  </label>
                  <div class="range-field">
                     <input type="range" id="fill-limit" min="20" max="80" value="40" step="1">
                     <span id="fill-limit-value">40%</span>
                  </div>
+                 <label class="route-nec-limit"><input type="checkbox" id="nec-tray-limit" aria-describedby="nec-tray-limit-hint" checked> Keep each tray to its NEC 392.22 allowance</label>
+                 <p id="nec-tray-limit-hint" class="field-hint">By tray width and construction, for multiconductor cables. <a href="cabletrayfill.html">Tray Fill</a> then checks the cables that are in it, with the rules for 4/0 and larger and for single conductors. Turn it off for a what-if run only.</p>
 
                  <label for="conduit-type">Preferred Conduit Type for New Field Routes</label>
                  <select id="conduit-type">
@@ -621,7 +623,7 @@
 
                 <details id="updated-utilization-details">
                     <summary>Updated Raceway Utilization</summary>
-                    <p class="field-hint">Before and After show the routing capacity used: the filled cross-section as a share of the fill limit set above. At 100% no more cables are sent here. It is not the NEC 392.22 allowance that Tray Fill shows.</p>
+                    <p class="field-hint">Before and After show the routing capacity used: the cable area as a share of the most that the tray may be planned to, which is its NEC allowance or the fill limit set above. At 100% no more cables are sent here. Tray Fill can show another share, because it goes by the size of each cable.</p>
                     <div id="updated-utilization-container"></div>
                 </details>
 
