@@ -136,12 +136,7 @@
   align-items: center;
   gap: .75rem 1.25rem;
   min-height: 0;
-  padding: .75rem 1rem;
-}
-
-.equipment-page-header.page-header-graphic::before,
-.equipment-page-header.page-header-graphic::after {
-  display: none;
+  padding: .35rem 0;
 }
 
 .equipment-page-heading h1 {

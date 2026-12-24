@@ -25,6 +25,7 @@ import { applyRatingFix } from './analysis/alertFixProposals.mjs';
 import { renderStudyAlerts as drawStudyAlerts } from './src/one-line/studyAlertsView.mjs';
 import { createVoltagePropagation } from './src/one-line/voltagePropagation.mjs';
 import { renderArcFlashBadges } from './src/one-line/arcFlashBadgeView.mjs';
+import { syncColorStrip } from './src/one-line/colorStrip.mjs';
 import { ATTRIBUTE_DISPLAY_OVERRIDES, ATTRIBUTE_IGNORE_KEYS, buildAttributeCatalog, buildAttributeLines, componentDisplayLabel, formatAttributeLabel, resolveAttributeOption } from './src/one-line/attributeCatalogModel.mjs';
 import { buildVirtualNodeEntries } from './src/one-line/virtualNodeModel.mjs';
 import { createOneLineTour } from './src/one-line/onboardingTourView.mjs';
@@ -2966,8 +2967,7 @@ function setDatablockDensityMode(mode) {
 }
 
 function syncDataStateOverlayControl() {
-  const select = document.getElementById('data-state-overlay-select');
-  if (select) select.value = dataStateOverlayMode;
+  syncColorStrip(document, dataStateOverlayMode);
 }
 
 function setDataStateOverlayMode(mode) {

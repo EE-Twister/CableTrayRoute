@@ -37,7 +37,7 @@
   <!-- Bundled cable schedule logic -->
   <script type="module" src="dist/cableschedule.js" defer></script>
 </head>
-<body data-page-visual="schedule" data-report-title="Cable Schedule">
+<body class="sleek" data-page-visual="schedule" data-report-title="Cable Schedule">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -125,6 +125,7 @@
         <div id="schedule-summary" data-units-text="ft" class="study-chart" aria-live="polite"></div>
       </details>
       <p id="cross-link-bar" class="cross-link-bar" role="status" aria-live="polite" hidden></p>
+      <div class="cable-columns">
       <section class="card cable-schedule-card">
         <div class="schedule-card-header cable-schedule-header">
           <h2>Cable List</h2>
@@ -389,6 +390,19 @@
         <p id="cable-validation-summary" class="cable-validation-summary" aria-live="polite"></p>
         <p id="cable-dimension-note" class="cable-validation-summary" role="status" hidden></p>
       </section>
+      <aside id="selected-cable" class="card selected-cable" aria-label="Selected cable" data-no-print hidden>
+        <button type="button" id="selected-cable-fold" class="selected-cable__fold" aria-label="Hide the selected cable" aria-expanded="true" aria-controls="selected-cable-body"></button>
+        <div id="selected-cable-body" class="selected-cable__body">
+          <p class="field-hint">Selected cable</p>
+          <h2 id="selected-cable-name"></h2>
+          <div id="selected-cable-view" data-units-text="ft"></div>
+          <div class="selected-cable__actions">
+            <button type="button" id="selected-cable-edit" class="btn primary-btn">Edit Cable</button>
+            <button type="button" id="selected-cable-show" class="btn">Show on the One-Line</button>
+          </div>
+        </div>
+      </aside>
+      </div>
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="oneline.html" class="step-nav-prev">&#8592; One-Line</a>
         <a href="workflowdashboard.html" class="step-nav-link">Dashboard</a>

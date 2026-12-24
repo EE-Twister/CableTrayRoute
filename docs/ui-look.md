@@ -44,6 +44,19 @@ function draw(result) {
 
 `tests/themeOnPages.test.mjs` puts the stylesheets on every page and on the HTML that the scripts write, and works out the contrast of each text with what is really behind it, and of the edge of each field, in the three themes. `scripts/cssCascade.mjs` does the work and can be asked about one element.
 
+## The new look of a page
+
+Every page has the new colors, type (Geist, in `assets/fonts/`), corners and flat headings, because they are tokens and shared rules. `<body class="sleek">` brings the rest (`src/styles/sleek.css`):
+
+- **The left rail**, from 1100 px: the usual header stood on its side, with the eight project steps and how far each is (`src/components/projectRail.js`). Below 1100 px it is the header, and a phone gets a bar with the four main pages. A page that needs its width adds `rail-folded`.
+- **Quieter parts**: cards without an edge, "How to use this page" as a link, and the step band only for a guided sample.
+- **A page with one result** is a `.sleek-columns`: the drawing or the table in `.sleek-columns__work`, and beside it a `.sleek-panel` with the number, what it means and what it rests on. `[data-study-notice-slot]` in the panel takes the notice of a result that is out of date or not confirmed.
+- `.sleek-rows` for a `<dl>` with the name left and the value right, and `.chip` with `--pass`, `--fail`, `--old` or `--na` for one word about a result. An old or unconfirmed number stays grey with a dashed chip, never green.
+
+To bring a page over: add the class, look at it in light, dark and high contrast at 1440, 1009 and 390 px, and put what only that page needs in a file of its own next to `sleek-arc.css`. Keep the ids: the scripts and the tests find things by them.
+
+The marks in the rail come from `dist/projectSteps.js` (`src/projectSteps.js`). It holds the design rules once for all pages, and only calculates. Never import it, or `analysis/projectWorkflowCore.mjs`, in what every page loads.
+
 ## Buttons
 
 - One main action on a page: `class="btn primary-btn"`. It is filled and as wide as its words.

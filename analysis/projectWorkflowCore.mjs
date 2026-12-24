@@ -6,7 +6,7 @@ import { evaluateProjectTrayFill } from './trayFill.mjs';
 import { conduitsOutsideDuctbanks } from './projectConduits.mjs';
 import { namedDuctbank, racewaysWithRepeatedId } from './racewayIdentity.mjs';
 import { runProjectDesignRules } from './projectDesignRules.mjs';
-import { countOneLineComponents, getCableReadiness, workflowOrder } from '../src/workflowStatus.js';
+import { countOneLineComponents, getCableReadiness, workflowOrder } from './workflowSteps.mjs';
 import { runValidation } from '../validation/rules.js';
 import { describeStudyChanges } from './studyChanges.mjs';
 import { studyName } from './studyNames.mjs';

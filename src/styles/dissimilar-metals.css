@@ -13,13 +13,6 @@
   gap: var(--space-4, 1rem);
   align-items: center;
   margin-bottom: var(--space-5, 1.5rem);
-  padding: var(--space-5, 1.5rem);
-  border: 1px solid color-mix(in srgb, var(--color-border, #e2e8f0) 82%, var(--color-primary, #2563eb));
-  border-radius: 8px;
-  background:
-    linear-gradient(135deg, color-mix(in srgb, var(--color-primary, #2563eb) 9%, var(--color-surface-strong, #ffffff)), var(--color-surface-strong, #ffffff) 54%),
-    var(--color-surface-strong, #ffffff);
-  box-shadow: var(--elevation-sm, 0 1px 3px rgba(0, 0, 0, .08));
 }
 
 .dissimilar-metals-page .corrosion-header-copy {

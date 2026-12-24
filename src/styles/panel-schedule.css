@@ -1357,12 +1357,7 @@ body[data-report-title="Time-Current Curves"] .page-header {
     align-items: center;
     gap: 0.15rem 0.85rem;
     margin-bottom: 0.5rem;
-    padding: 0.65rem 0.9rem;
-}
-
-body[data-report-title="Time-Current Curves"] .page-header.page-header-graphic::before,
-body[data-report-title="Time-Current Curves"] .page-header.page-header-graphic::after {
-    display: none;
+    padding: 0.35rem 0;
 }
 
 body[data-report-title="Time-Current Curves"] .page-header h1 {

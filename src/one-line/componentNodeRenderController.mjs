@@ -1,3 +1,5 @@
+import { drawDataState } from './dataStateFillView.mjs';
+
 export function renderComponentNodes(context) {
   const {
     activeOperatingState,
@@ -142,7 +144,7 @@ export function renderComponentNodes(context) {
     }
     const voltageMagnitudeEntries = getVoltageMagnitudeEntries(c.voltage_mag);
     const showLoadFlowValues = dataStateOverlayMode === 'loadFlow' && voltageMagnitudeEntries.length;
-    const showFaultDutyValues = dataStateOverlayMode === 'faultDuty' && c.shortCircuit?.threePhaseKA !== undefined;
+    const showFaultDutyValues = showOverlays && dataStateOverlayMode === 'faultDuty' && c.shortCircuit?.threePhaseKA !== undefined;
     if (!engineeringPrint && showOverlays && (showLoadFlowValues || showFaultDutyValues)) {
       const txt = document.createElementNS(svgNS, 'text');
       txt.setAttribute('x', cx);
@@ -167,18 +169,7 @@ export function renderComponentNodes(context) {
     }
     const useCompactDataState = dataStateOverlayMode === 'validation' || dataStateOverlayMode === 'review';
     if (dataStateInfo && !useCompactDataState) {
-      const dataFill = document.createElementNS(svgNS, 'rect');
-      dataFill.setAttribute('x', c.x);
-      dataFill.setAttribute('y', c.y);
-      dataFill.setAttribute('width', w);
-      dataFill.setAttribute('height', h);
-      dataFill.setAttribute('fill', dataStateInfo.color);
-      dataFill.setAttribute('opacity', '0.14');
-      dataFill.classList.add('data-state-fill', `data-state-${dataStateInfo.key}`);
-      const title = document.createElementNS(svgNS, 'title');
-      title.textContent = dataStateInfo.label;
-      dataFill.appendChild(title);
-      g.appendChild(dataFill);
+      drawDataState(document, g, dataStateInfo, { x: c.x, y: c.y, w, h, bus: isBusComponent(c), showValue: !showFaultDutyValues });
     }
     const transforms = [];
     if (c.flipped) transforms.push(`translate(${cx}, ${cy}) scale(-1,1) translate(${-cx}, ${-cy})`);

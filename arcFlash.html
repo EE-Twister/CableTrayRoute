@@ -32,7 +32,7 @@
   </script>
   <script type="module" src="dist/arcFlash.js" defer></script>
 </head>
-<body data-page-visual="analysis" data-report-title="Arc Flash">
+<body class="sleek" data-page-visual="analysis" data-report-title="Arc Flash">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -93,65 +93,75 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Arc Flash</h1>
-        <p>Calculate incident energy, verify clearing-time evidence, and prepare review-controlled label drafts using IEEE 1584-2018.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>For one place: the fault current, the gap, the enclosure, the working distance and the clearing time, typed on the page. For a project: the One-Line with its supply, transformers, cables and devices with settings. Arc Flash works out the fault currents itself.</dd></div>
-          <div><dt>What you get</dt><dd>The energy at the worker, the arc flash boundary, the arc rating the clothing needs, how the energy grows with the clearing time, and a draft label.</dd></div>
-          <div><dt>What it means</dt><dd>The clearing time drives the energy, so check where it came from. A label is a draft until its data is complete and an engineer has approved it.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-      <div id="page-view-switch" class="view-switch" role="group" aria-label="What to work on" hidden data-study-lifecycle-ignore>
-        <button type="button" class="btn" data-show-view="quick" aria-pressed="false">Quick network</button>
-        <button type="button" class="btn" data-show-view="project" aria-pressed="false">Project study</button>
+      <!-- The heading, the view and the lines that scripts add after the heading share one row. -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Arc Flash</h1>
+          <p>Incident energy, clearing times and draft labels to IEEE 1584-2018.</p>
+        </header>
+        <div id="page-view-switch" class="view-switch" role="group" aria-label="What to work on" hidden data-study-lifecycle-ignore>
+          <button type="button" class="btn" data-show-view="quick" aria-pressed="false">Quick network</button>
+          <button type="button" class="btn" data-show-view="project" aria-pressed="false">Project study</button>
+        </div>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>For one place: the fault current, the gap, the enclosure, the working distance and the clearing time, typed on the page. For a project: the One-Line with its supply, transformers, cables and devices with settings. Arc Flash works out the fault currents itself.</dd></div>
+            <div><dt>What you get</dt><dd>The energy at the worker, the arc flash boundary, the arc rating the clothing needs, how the energy grows with the clearing time, and a draft label.</dd></div>
+            <div><dt>What it means</dt><dd>The clearing time drives the energy, so check where it came from. A label is a draft until its data is complete and an engineer has approved it.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
       </div>
       <section id="quick-network" class="card quick-network" aria-label="Quick network" data-study-lifecycle-ignore hidden></section>
-      <section data-page-view="project" id="arcflash-readiness" class="arcflash-readiness" data-status="empty" aria-labelledby="arcflash-readiness-title">
-        <div class="arcflash-readiness__copy">
-          <p class="arcflash-readiness__eyebrow">Study readiness</p>
-          <h2 id="arcflash-readiness-title">Run the study to establish readiness</h2>
-          <p id="arcflash-readiness-summary">Label eligibility is determined only after both arcing-current cases and their clearing-time evidence are checked.</p>
+      <div data-page-view="project" class="sleek-columns arcflash-study">
+        <div class="sleek-columns__work">
+          <!-- One place looked at closer: its side view, its energy against the clearing time, and beside that every place. -->
+          <div id="arcflash-place" class="quick-place" data-study-lifecycle-ignore hidden></div>
+          <div id="arcflash-chart" class="study-chart"></div>
+          <div id="arcflash-missing" class="arcflash-missing" hidden></div>
+          <section id="arcflash-readiness" class="arcflash-readiness" data-status="empty" aria-labelledby="arcflash-readiness-title">
+            <div class="arcflash-readiness__copy">
+              <p class="arcflash-readiness__eyebrow">Study readiness</p>
+              <h2 id="arcflash-readiness-title">Run the study to establish readiness</h2>
+              <p id="arcflash-readiness-summary">Label eligibility is determined only after both arcing-current cases and their clearing-time evidence are checked.</p>
+            </div>
+            <dl class="arcflash-readiness__metrics" aria-label="Arc flash readiness metrics">
+              <div><dt>Locations</dt><dd id="arcflash-metric-locations">0</dd></div>
+              <div><dt>Label eligible</dt><dd id="arcflash-metric-eligible">0</dd></div>
+              <div><dt>Not ready for labels</dt><dd id="arcflash-metric-incomplete">0</dd></div>
+              <div><dt>Outside model range</dt><dd id="arcflash-metric-range">0</dd></div>
+            </dl>
+          </section>
         </div>
-        <dl class="arcflash-readiness__metrics" aria-label="Arc flash readiness metrics">
-          <div><dt>Locations</dt><dd id="arcflash-metric-locations">0</dd></div>
-          <div><dt>Label eligible</dt><dd id="arcflash-metric-eligible">0</dd></div>
-          <div><dt>Not ready for labels</dt><dd id="arcflash-metric-incomplete">0</dd></div>
-          <div><dt>Outside model range</dt><dd id="arcflash-metric-range">0</dd></div>
-        </dl>
-      </section>
-      <section data-page-view="project" class="card study-workspace" aria-labelledby="arcflash-setup-heading">
-        <div class="study-workspace__heading">
-          <div>
-            <p class="page-visual-kicker">Project-connected study</p>
+        <aside class="sleek-card sleek-panel" aria-label="Result and what it rests on">
+          <div id="arcflash-headline" class="arcflash-headline" data-study-lifecycle-ignore data-units-text="ft in" hidden></div>
+          <!-- Whether the saved result matches the project, and what changed since (studyLifecycle.js). -->
+          <div class="sleek-part" data-study-notice-slot></div>
+          <section class="sleek-part" aria-labelledby="arcflash-setup-heading">
             <h2 id="arcflash-setup-heading">Study setup</h2>
             <p id="study-project-context">Loading the active project model...</p>
-          </div>
-          <a class="btn secondary-btn" href="shortCircuit.html">Review Short Circuit</a>
-        </div>
-        <form id="arcflash-form">
-          <label for="arcflash-scope">Scope
-            <select id="arcflash-scope" name="scope"><option value="project">All modeled equipment</option></select>
-          </label>
-          <label for="arcflash-max-duration">Maximum arc duration (s)
-            <input id="arcflash-max-duration" name="maxArcDurationS" type="number" min="0.1" max="1000" step="any" placeholder="2" aria-describedby="arcflash-max-duration-hint">
-            <small id="arcflash-max-duration-hint" class="field-hint">Used where a device is slower than this or may not trip. Blank is 2 s, which IEEE 1584-2018 allows where a person can move away. Enter a longer time where they can't.</small>
-          </label>
-          <div class="study-actions">
-            <button type="submit" class="primary-btn">Run Study</button>
-            <button id="arcflash-export-btn" type="button" class="btn" disabled>Export Draft Report &amp; Eligible Labels</button>
-          </div>
-        </form>
-        <p id="arcflash-status" class="field-hint" role="status" aria-live="polite">The study calculates its short-circuit basis from the active One-Line. Export remains a separate, review-controlled action.</p>
-        <div id="arcflash-summary" class="study-result-summary" hidden></div>
-        <div id="arcflash-chart" class="study-chart"></div>
-        <div id="arcflash-place" class="quick-place" data-study-lifecycle-ignore hidden></div>
-        <div id="arcflash-missing" hidden></div>
+            <form id="arcflash-form">
+              <label for="arcflash-scope">Scope
+                <select id="arcflash-scope" name="scope"><option value="project">All modeled equipment</option></select>
+              </label>
+              <label for="arcflash-max-duration">Maximum arc duration (s)
+                <input id="arcflash-max-duration" name="maxArcDurationS" type="number" min="0.1" max="1000" step="any" placeholder="2" aria-describedby="arcflash-max-duration-hint">
+                <small id="arcflash-max-duration-hint" class="field-hint">Used where a device is slower than this or may not trip. Blank is 2 s, which IEEE 1584-2018 allows where a person can move away. Enter a longer time where they can't.</small>
+              </label>
+              <div class="study-actions">
+                <button type="submit" class="primary-btn">Run Study</button>
+                <button id="arcflash-export-btn" type="button" class="btn" disabled>Export Draft Report &amp; Eligible Labels</button>
+              </div>
+            </form>
+            <p id="arcflash-status" class="field-hint" role="status" aria-live="polite">The study calculates its short-circuit basis from the active One-Line. Export remains a separate, review-controlled action.</p>
+            <a href="shortCircuit.html">Review Short Circuit</a>
+          </section>
+          <div id="arcflash-summary" class="study-result-summary sleek-part" hidden></div>
+        </aside>
+      </div>
+      <section data-page-view="project" class="card" aria-label="Every place in numbers">
         <div class="table-scroll-container">
           <table id="arcflash-results-table" class="study-results-table" hidden>
             <thead><tr><th>Equipment</th><th>Incident energy</th><th>Minimum arc rating</th><th>Boundary</th><th>Clearing time basis</th><th>Readiness</th></tr></thead>

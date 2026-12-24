@@ -68,7 +68,7 @@
   }
   </script>
 </head>
-<body class="home-page" data-onboarding="manual">
+<body class="home-page sleek" data-onboarding="manual">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -139,69 +139,49 @@
     </dl>
   </details>
   <!-- /page-help -->
-  <header class="hero home-command" role="banner">
-    <div class="home-command__inner">
-      <div class="home-command__copy">
-        <h1 class="hero-title">CableTrayRoute</h1>
-        <p class="hero-tagline">Build the project from equipment and loads through one-line context, schedule reconciliation, routing, studies, and deliverables.</p>
-        <!-- The project in progress has one primary action; an empty workspace
-             starts from My Projects instead (src/index.js sets data-home-state). -->
-        <div class="home-next-action" aria-label="Recommended next action">
-          <div>
-            <span class="home-next-action__label">Next Action</span>
-            <strong id="home-next-action-title">Start Equipment List</strong>
-            <span id="home-next-action-detail">Create equipment records before downstream schedules.</span>
-          </div>
-          <div class="home-next-action__meta">
-            <a id="home-next-action-link" href="equipmentlist.html">Open Equipment List</a>
-          </div>
-        </div>
-      </div>
-      <!-- The one identity block: project name, workflow progress, and counts. -->
-      <div class="home-command__side">
-        <section class="home-command__project" aria-labelledby="home-project-card-title">
-          <div>
-            <h2 id="home-project-card-title">Untitled Project</h2>
-            <p id="home-project-card-meta" aria-live="polite">Local workspace</p>
-            <div class="workflow-progress-track" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="8" aria-label="Workflow steps complete" id="workflow-progress-bar-track">
-              <div class="workflow-progress-fill" id="workflow-progress-fill" style="width:0%"></div>
-            </div>
-          </div>
-          <dl>
-            <div>
-              <dt>Records</dt>
-              <dd id="home-project-record-count">0 records</dd>
-            </div>
-            <div>
-              <dt>Raceways</dt>
-              <dd id="home-project-route-count">0 raceways</dd>
-            </div>
-          </dl>
-        </section>
-      </div>
-    </div>
-  </header>
   <div class="container">
     <main id="main-content" class="main-content">
-      <section class="home-section home-section--flow" id="home-project-state" aria-labelledby="home-flow-title" hidden>
-        <div class="home-section__header">
-          <div>
-            <h2 id="home-flow-title">Where the project stands</h2>
-            <p>Each step with what is done, and the main results with their limits.</p>
-          </div>
-          <a class="home-section__link" href="workflowdashboard.html">Project Dashboard</a>
+      <div class="home-layout">
+        <!-- A project in progress shows its name, its main results on the plant and one next step. An empty
+             workspace starts from My Projects instead (src/index.js sets data-home-state). -->
+        <div class="home-mid">
+          <header class="sleek-top home-top">
+            <h1 class="hero-title">CableTrayRoute</h1>
+            <p class="hero-tagline">Build the project from equipment and loads through one-line context, schedule reconciliation, routing, studies, and deliverables.</p>
+            <h2 id="home-project-card-title" class="home-project-name">Untitled Project</h2>
+            <div class="home-progress">
+              <div role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="8" aria-label="Workflow steps complete" id="workflow-progress-bar-track"><span id="home-step-dashes" class="step-dashes" aria-hidden="true"></span></div>
+              <span id="home-project-card-meta" aria-live="polite">Local workspace</span>
+            </div>
+            <span class="sleek-top__space"></span>
+            <a class="btn home-dashboard-link" href="workflowdashboard.html">Project Dashboard</a>
+            <!-- Shown only when there is unsaved work (src/index.js). -->
+            <button type="button" id="home-save-project-btn" class="btn" data-project-action="save" hidden>Save Current Project</button>
+          </header>
+          <section class="home-results" id="home-project-state" aria-label="Main results" hidden>
+            <ul id="home-headlines" class="home-headlines" role="list" aria-label="Main results"></ul>
+            <div class="sleek-card home-plant" id="home-plant" hidden>
+              <p id="home-plant-note" class="home-plant__note" role="status"></p>
+              <div class="home-plant__view" id="home-plant-view" tabindex="0" role="group" aria-label="The plant as drawn on the One-Line"></div>
+            </div>
+          </section>
         </div>
-        <ul id="home-headlines" class="home-headlines" role="list" aria-label="Main results"></ul>
-        <div id="home-flow"></div>
-      </section>
-      <section class="home-section home-section--jobs" aria-labelledby="home-jobs-title">
-        <div class="home-section__header">
-          <div>
-            <h2 id="home-jobs-title">Do one calculation</h2>
-            <p>No project is needed. Open a tool, type your values and read the answer. Search at the top of the page finds every other tool.</p>
-          </div>
-        </div>
-        <ul class="job-tiles" role="list">
+
+        <aside class="sleek-card sleek-panel home-panel" aria-label="What to do next, and single calculations">
+          <section class="home-next-action" aria-label="Recommended next action">
+            <h2 class="home-next-action__label">Do this next</h2>
+            <strong id="home-next-action-title">Start Equipment List</strong>
+            <p id="home-next-action-detail">Create equipment records before downstream schedules.</p>
+            <a id="home-next-action-link" class="btn primary-btn" href="equipmentlist.html">Open Equipment List</a>
+          </section>
+          <section id="home-studies" class="home-studies" aria-labelledby="home-studies-title" hidden>
+            <h2 id="home-studies-title">Studies</h2>
+            <p id="home-studies-count"></p>
+            <details id="home-studies-names" hidden><summary>Name them</summary><p></p></details>
+          </section>
+          <section class="home-jobs" aria-labelledby="home-jobs-title">
+            <h2 id="home-jobs-title">One calculation, no project needed</h2>
+            <ul class="job-tiles" role="list">
           <li><a class="job-tile" href="autosize.html"><img src="icons/cable.svg" alt="" loading="lazy" decoding="async"><strong>Cable size</strong><span>Conductor and breaker for a load</span></a></li>
           <li><a class="job-tile" href="voltagedropstudy.html"><img src="icons/components/Feeder.svg" alt="" loading="lazy" decoding="async"><strong>Voltage drop</strong><span>Percent at the end of a run</span></a></li>
           <li><a class="job-tile" href="conduitfill.html"><img src="icons/conduit.svg" alt="" loading="lazy" decoding="async"><strong>Conduit fill</strong><span>Which conduit holds the cables</span></a></li>
@@ -215,19 +195,30 @@
           <li><a class="job-tile" href="groundgrid.html"><img src="icons/sources.svg" alt="" loading="lazy" decoding="async"><strong>Ground grid</strong><span>Touch and step voltage</span></a></li>
           <li><a class="job-tile" href="panelschedule.html"><img src="icons/panel.svg" alt="" loading="lazy" decoding="async"><strong>Panel schedule</strong><span>Lay out one panel and balance it</span></a></li>
         </ul>
-      </section>
+          </section>
+        </aside>
+      </div>
+
       <section class="home-section home-section--projects" aria-labelledby="home-projects-title">
         <div class="home-section__header">
           <div>
             <h2 id="home-projects-title">My Projects</h2>
             <p>Projects saved in this browser and your account.</p>
           </div>
-          <!-- Shown only when there is unsaved work (src/index.js). -->
-          <button type="button" id="home-save-project-btn" class="home-section__link btn" data-project-action="save" hidden>Save Current Project</button>
         </div>
         <div id="home-projects-panel" class="project-workspace-panel" data-project-workspace>
           <p class="text-muted">Loading saved projects...</p>
         </div>
+      </section>
+
+      <section class="home-section home-section--flow" id="home-steps" aria-labelledby="home-flow-title" hidden>
+        <div class="home-section__header">
+          <div>
+            <h2 id="home-flow-title">Where the project stands</h2>
+            <p>Each step with what is done and what it still needs.</p>
+          </div>
+        </div>
+        <div id="home-flow"></div>
       </section>
 
       <details class="home-explore">

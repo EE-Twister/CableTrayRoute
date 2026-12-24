@@ -147,3 +147,18 @@ export function missingArcFlashInputs(results = {}, scope = 'project') {
   });
   return [...places].map(([input, tags]) => ({ input, places: tags })).sort((a, b) => b.places.length - a.places.length);
 }
+
+/**
+ * The four inputs that a place's energy rests on, each with whether the study had to assume it.
+ * @returns {Array<{ key: string, label: string, value: number, unit: string, assumed: boolean, basis?: string }>}
+ */
+export function arcFlashPlaceInputs(result = {}) {
+  const used = result.calculationInputs || {};
+  const asked = (Array.isArray(result.requiredInputs) ? result.requiredInputs : []).join('\n');
+  return [
+    { key: 'time', label: 'Clearing time', value: result.clearingTime, unit: 's', assumed: ASSUMED_CLEARING_SOURCES.has(String(used.clearingTimeSource || '')), basis: formatArcFlashClearingBasis(result) },
+    { key: 'distance', label: 'Working distance', value: used.workingDistanceMM, unit: 'mm', assumed: /working distance used/i.test(asked) },
+    { key: 'gap', label: 'Gap between conductors', value: used.gapMM, unit: 'mm', assumed: /electrode gap/i.test(asked) },
+    { key: 'height', label: 'Enclosure height', value: used.boxHeightMM, unit: 'mm', assumed: /enclosure height/i.test(asked) },
+  ].filter(input => finiteNumber(input.value) && input.value > 0);
+}

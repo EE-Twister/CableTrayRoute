@@ -263,6 +263,12 @@ function classifyDirectStorageHit(item) {
       purpose: 'Per-browser tour completion state; not exported with project data.'
     };
   }
+  if (item.key === 'cableSchedule.selectedFolded') {
+    return {
+      classification: 'page-preference',
+      purpose: 'Whether the selected cable is folded away beside the Cable Schedule; not exported with project data.'
+    };
+  }
   if (item.file === 'oneline.js' && item.storage === 'sessionStorage' && item.key === '<dynamic>') {
     return {
       classification: 'session-handoff',

@@ -10,6 +10,7 @@ import './commandPalette.js';
 import { buildLink, buildMenu, wireMenus } from './navMenu.js';
 import { NAV_ROUTES, groupRoutes } from './navRoutes.js';
 import { searchTools } from './toolSearch.js';
+import { mountProjectRail } from './projectRail.js';
 import { pageFileName } from '../utils/pageName.js';
 
 // The page list lives in navRoutes.js; importers of this module keep using it from here.
@@ -72,11 +73,11 @@ function buildBrand() {
   brand.className = 'nav-brand';
   brand.setAttribute('aria-label', 'CableTrayRoute home');
 
-  const logo = document.createElement('img');
-  logo.src = 'icons/route.svg';
-  logo.alt = '';
-  logo.setAttribute('aria-hidden', 'true');
+  // A piece of ladder tray, in the text's own color.
+  const logo = document.createElement('span');
   logo.className = 'nav-brand-logo';
+  logo.setAttribute('aria-hidden', 'true');
+  logo.innerHTML = '<svg viewBox="0 0 34 26" focusable="false"><path d="M2 5h30M2 21h30" stroke-width="3.4"/><path d="M9 5v16M17 5v16M25 5v16" stroke-width="2.2"/></svg>';
 
   const name = document.createElement('span');
   name.className = 'nav-brand-name';
@@ -490,6 +491,7 @@ function mountPersistentNavigation() {
     topNav.appendChild(searchBtn);
   }
 
+  mountProjectRail(topNav, { route: currentRoute, pageName });
   fillBreadcrumb(currentRoute);
 
   const oldSidebar = document.querySelector('.app-sidebar-nav');

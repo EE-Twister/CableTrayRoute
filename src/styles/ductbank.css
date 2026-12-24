@@ -505,17 +505,6 @@ body.ductbank-page .main-content {
     gap: var(--space-4, 1.5rem);
 }
 
-.ductbank-page-header.page-header-graphic {
-    border-radius: var(--radius-sm, 6px);
-    background:
-        linear-gradient(180deg, color-mix(in srgb, var(--color-primary, #2563eb) 7%, var(--color-surface-strong, #f8fafc)), var(--color-surface-strong, #f8fafc));
-}
-
-.ductbank-page-header.page-header-graphic::before,
-.ductbank-page-header.page-header-graphic::after {
-    display: none;
-}
-
 body.ductbank-page h1 {
     margin: 0;
     font-size: var(--font-size-2xl, 2rem);

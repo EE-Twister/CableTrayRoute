@@ -109,6 +109,13 @@ function ensureBanner() {
   banner.setAttribute('role', 'status');
   banner.setAttribute('aria-live', 'polite');
   const main = mainElement();
+  // A page can keep a place for the notice beside its result.
+  const slot = main?.querySelector('[data-study-notice-slot]');
+  if (slot) {
+    slot.replaceChildren(banner);
+    lifecycleState.banner = banner;
+    return banner;
+  }
   const anchor = document.getElementById('study-cases')
     || main?.querySelector(':scope > .page-header')
     || main?.querySelector('h1')?.closest('header')

@@ -9,7 +9,10 @@ import { nearestLimit } from './answeredCases.mjs';
 import { describeStudyAnswer } from './answers/all.mjs';
 import { getStudyKeyResults } from './studyKeyResults.mjs';
 
-/** @typedef {{ label: string, value: string, status: 'pass' | 'warn' | 'fail' | 'info' | 'na', note: string, href: string }} Headline */
+/**
+ * `last` is what an old or unconfirmed run said. Whoever shows it says beside it that it is no current answer.
+ * @typedef {{ key?: string, label: string, value: string, status: 'pass' | 'warn' | 'fail' | 'info' | 'na', note: string, href: string, last?: string }} Headline
+ */
 
 /** @type {Array<[string, string, string]>} study, what its number is, the page */
 const STUDIES = [
@@ -52,9 +55,9 @@ export function projectHeadlines({ studies = {}, assessments = {}, components = 
     return shown?.count > 1 && headline.value !== 'Not run' ? { ...headline, note: `${headline.note.replace(/([^.])$/, '$1.')} Case ${shown.name}, one of ${shown.count}.`.trim() } : headline;
   };
   return [
-    plantLoad(plant.demandKw, plant.inputKw),
-    trayFill(fill || { checked: 0, notChecked: 0, highest: null }),
-    ...STUDIES.map(([studyKey, label, href]) => ofCase(studyKey, (() => {
+    { key: 'load', ...plantLoad(plant.demandKw, plant.inputKw) },
+    { key: 'tray', ...trayFill(fill || { checked: 0, notChecked: 0, highest: null }) },
+    ...STUDIES.map(([studyKey, label, href]) => ({ key: studyKey, ...ofCase(studyKey, (() => {
       const answer = describeStudyAnswer(studyKey, studies[studyKey], { assessment: assessments[studyKey] || null, components });
       const measure = answer?.measures.find(item => item.value !== null);
       if (!answer || !measure) return /** @type {Headline} */ ({ label, value: 'Not run', status: 'na', note: 'Run the study to see it.', href });
@@ -62,7 +65,7 @@ export function projectHeadlines({ studies = {}, assessments = {}, components = 
       const [highest, where] = studyKey === 'shortCircuit' ? getStudyKeyResults(studyKey, studies[studyKey]) : [];
       if (answer.outdated) {
         const said = typeof highest?.value === 'number' && where ? `${tidyNumber(highest.value, 1)} kA at ${where.value}` : measure.valueText;
-        return /** @type {Headline} */ ({ label, value: answer.label, status: 'na', note: `The last run said ${said}. Run it again.`, href });
+        return /** @type {Headline} */ ({ label, value: answer.label, status: 'na', note: `The last run said ${said}. Run it again.`, href, last: typeof highest?.value === 'number' && where ? `${tidyNumber(highest.value, 1)} kA` : measure.valueText });
       }
       const near = nearestLimit(answer);
       if (typeof highest?.value === 'number' && where) {
@@ -72,6 +75,6 @@ export function projectHeadlines({ studies = {}, assessments = {}, components = 
       // A good number is no pass while the study left something out.
       const partly = measure.status === 'pass' && answer.label === PARTLY_CHECKED;
       return /** @type {Headline} */ ({ label, value: measure.valueText, status: partly ? 'warn' : measure.status, href, note: `${[measure.item, near ? measure.limitText : ''].filter(Boolean).join(', ')}${partly && answer.coverage ? `. ${answer.coverage.text}` : ''}` });
-    })())),
+    })()) })),
   ];
 }

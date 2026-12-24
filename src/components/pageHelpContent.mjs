@@ -335,7 +335,8 @@ export const PAGE_HELP = Object.freeze({
   'arcFlash.html': {
     enter: 'For one place: the fault current, the gap, the enclosure, the working distance and the clearing time, typed on the page. For a project: the One-Line with its supply, transformers, cables and devices with settings. Arc Flash works out the fault currents itself.',
     get: 'The energy at the worker, the arc flash boundary, the arc rating the clothing needs, how the energy grows with the clearing time, and a draft label.',
-    means: 'The clearing time drives the energy, so check where it came from. A label is a draft until its data is complete and an engineer has approved it.'
+    means: 'The clearing time drives the energy, so check where it came from. A label is a draft until its data is complete and an engineer has approved it.',
+    open: false
   },
   'dcshortcircuit.html': {
     enter: 'Battery cells and internal resistance, cable and bus resistance, inductance, the protective devices and the arc data.',

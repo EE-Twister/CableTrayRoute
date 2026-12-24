@@ -21,6 +21,7 @@ const entries = {
   loadlist: 'src/loadlist.js',
   equipmentlist: 'src/equipmentlist.js',
   projectManager: 'src/projectManagerEntry.js',
+  projectSteps: 'src/projectSteps.js',
   scenarios: 'src/scenarios.js',
   supportspan: 'src/supportspan.js',
   pullcards: 'src/pullcards.js',

@@ -11,6 +11,8 @@ export const CSS_LAYER_ORDER = Object.freeze([
   'components',
   'pages',
   'utilities',
+  'look',
+  'hidden',
   'overrides'
 ]);
 
