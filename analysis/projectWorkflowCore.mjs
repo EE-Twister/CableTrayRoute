@@ -629,6 +629,7 @@ export function buildWorkflowCoreDiagnostics(project = {}) {
     designSynthesisReviewDraft: project.designSynthesisReviewDraft ?? project.settings?.designSynthesisReviewDraft,
     equipment: project.equipment || [],
     loads: project.loads || [],
+    panels: project.panels || [],
     oneLine: project.oneLine || {},
     cables: project.cables || [],
     trays: project.trays || [],

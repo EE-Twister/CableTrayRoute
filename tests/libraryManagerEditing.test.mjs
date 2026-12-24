@@ -94,6 +94,8 @@ await runPageCases(import.meta.url, {
     assert.deepEqual(saved.components[1].ports, library.components[1].ports);
 
     // The shared header: a theme choice and whether the project is saved.
+    // The save state shows a quarter of a second after the last save, which a fast run reaches before.
+    for (let tries = 0; byId('project-sync-status').hidden && tries < 100; tries += 1) await page.wait(20);
     assert.ok(byId('theme-select'));
     assert.equal(byId('project-sync-status').hidden, false);
     assert.match(text(byId('project-sync-status')), /No project/);

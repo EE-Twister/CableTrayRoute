@@ -11,7 +11,7 @@ import {
   getEquipment, getLoads, getCables, getTrays, getConduits, getDuctbanks, getStudies,
   getStudyAssessments,
   getProjectReferenceDiagnostics,
-  getStudyApprovals, getOneLine, getDesignBasis, setDesignBasis,
+  getStudyApprovals, getOneLine, getPanels, getDesignBasis, setDesignBasis,
   getDesignGateApprovals, setDesignGateApprovals,
   setOneLine, setCables, setTrays, setConduits, setDuctbanks, setItem,
   getLifecyclePackages, getReportSnapshots, getItem, addLifecyclePackage, deleteLifecyclePackage,
@@ -215,6 +215,7 @@ function currentDesignBasisReview() {
     designSynthesisReviewDraft: getItem('designSynthesisReviewDraft', null),
     equipment: getEquipment(),
     loads: getLoads(),
+    panels: getPanels(),
     oneLine: getOneLine(),
     cables: getCables(),
     trays: getTrays(),
@@ -874,21 +875,36 @@ async function handleAutoBuildWorkflow() {
   if (guidedStatusEl) guidedStatusEl.textContent = `Auto-built ${summaryText}.`;
 }
 
+/** What the engineer is signing for: each motor's design and the references that close its open items. */
+function motorSignoffListHtml(motors) {
+  return `<ul class="motor-signoff-list">${motors.map(motor => `
+    <li>
+      <strong>${esc(motor.tag)}</strong>
+      <span>${esc(motor.basis)}</span>
+      ${motor.references.length ? `<dl>${motor.references.map(item => `<dt>${esc(item.label)}</dt><dd>${esc(item.reference)}</dd>`).join('')}</dl>` : ''}
+    </li>`).join('')}</ul>`;
+}
+
 function openReviewGateDrawer(gateId) {
   if (!gateId) return;
   const review = currentDesignBasisReview();
   const gate = review.gates.find(item => item.id === gateId);
   if (!gate) return;
   const basisSummary = currentDesignBasisSummary();
-  const existing = gate.approval || getDesignGateApprovals()?.[gateId] || {};
-  const reviewer = existing.reviewedBy || basisSummary.basis.approvalRules.reviewer || 'User';
+  const saved = getDesignGateApprovals()?.[gateId] || {};
+  const { signoff } = gate;
+  // A lapsed motor sign-off must be made again, not carried over from the old design.
+  const existing = gate.approval || (signoff ? {} : saved);
+  const reviewer = existing.reviewedBy || basisSummary.basis.approvalRules.reviewer || (signoff ? '' : 'User');
   const status = existing.status || 'reviewed';
   const reviewDate = existing.approvedAt ? String(existing.approvedAt).slice(0, 10) : new Date().toISOString().slice(0, 10);
   const note = existing.note || '';
 
   openModal({
     title: `Review Gate: ${gate.label}`,
-    description: 'Record the user approval decision and reviewer note for this project gate.',
+    description: signoff
+      ? 'Record who reviewed the motor protection for issue. Changing a motor, its cable or a breaker above it cancels the sign-off.'
+      : 'Record the user approval decision and reviewer note for this project gate.',
     primaryText: 'Save Review',
     secondaryText: 'Cancel',
     defaultWidth: 'medium',
@@ -905,16 +921,17 @@ function openReviewGateDrawer(gateId) {
           <p>${esc(gate.detail)}</p>
           <small>${esc(gate.category || 'Review gate')}${gate.enforceOnDeliverables ? ' - blocks deliverables until reviewed' : ''}</small>
         </div>
+        ${signoff ? motorSignoffListHtml(signoff.motors) : ''}
         <div class="modal-field-grid">
           <div class="modal-form-field">
             <label for="review-gate-status">Decision</label>
             <select id="review-gate-status" name="status" required>
-              ${optionHtml('reviewed', status, 'Reviewed / resolved')}
+              ${optionHtml('reviewed', status, signoff ? 'Signed off for issue' : 'Reviewed / resolved')}
               ${optionHtml('flagged', status, 'Flagged - keep open')}
             </select>
           </div>
           <div class="modal-form-field">
-            <label for="review-gate-reviewer">Reviewed By</label>
+            <label for="review-gate-reviewer">${signoff ? 'Engineer' : 'Reviewed By'}</label>
             <input id="review-gate-reviewer" name="reviewedBy" value="${esc(reviewer)}" required autocomplete="off">
           </div>
           <div class="modal-form-field">
@@ -934,6 +951,8 @@ function openReviewGateDrawer(gateId) {
     onSubmit(controller) {
       const form = controller.body.querySelector('#review-gate-form');
       if (!form) return false;
+      const reviewerInput = form.querySelector('#review-gate-reviewer');
+      reviewerInput.value = reviewerInput.value.trim();
       if (!form.reportValidity()) return false;
       const data = new FormData(form);
       const date = String(data.get('reviewDate') || '').trim();
@@ -942,7 +961,8 @@ function openReviewGateDrawer(gateId) {
         status: String(data.get('status') || 'reviewed'),
         reviewedBy: String(data.get('reviewedBy') || '').trim() || 'User',
         approvedAt: date ? `${date}T00:00:00.000Z` : new Date().toISOString(),
-        note: String(data.get('note') || '').trim()
+        note: String(data.get('note') || '').trim(),
+        ...(signoff ? { checkedDesign: approvals[gateId]?.checkedDesign, signedDesign: signoff.design } : {})
       };
       setDesignGateApprovals(approvals);
       refreshDashboard();
@@ -988,7 +1008,7 @@ function renderDesignBasisReviewPanel() {
           ? `Reviewed by ${gate.approval.reviewedBy || 'User'}${gate.approval.approvedAt ? ` on ${String(gate.approval.approvedAt).slice(0, 10)}` : ''}.`
           : '';
         const action = gate.reviewable
-          ? `<button type="button" class="btn btn-sm" data-review-gate="${esc(gate.id)}">${reviewed ? 'Edit Review' : 'Review'}</button>`
+          ? `<button type="button" class="btn btn-sm" data-review-gate="${esc(gate.id)}">${gate.signoff ? (reviewed ? 'Edit sign-off' : 'Sign off') : (reviewed ? 'Edit Review' : 'Review')}</button>`
           : `<a class="btn btn-sm" href="${esc(gate.href || 'workflowdashboard.html')}">Open</a>`;
         return `
           <li class="design-review-gate design-review-gate--${esc(reviewed ? 'reviewed' : gate.severity)}">

@@ -28,7 +28,7 @@ test('generated motor projection cannot be marked reviewed or issued through the
   const review = page.locator('#dashboard-review-gates');
   await expect(review).toContainText('Resolve generated motor protection');
   const gate = review.locator('li').filter({ hasText: 'Resolve generated motor protection' });
-  await expect(gate).toContainText('Starting withstand, fault duty, coordination, installation and assembly ratings');
+  await expect(gate).toContainText('has no saved starter');
   await expect(gate.locator('[data-review-gate]')).toHaveCount(0);
   await expect(gate.getByRole('link', { name: 'Open' })).toHaveAttribute('href', /designsynthesis\.html/);
   await page.goto(server.url('projectreport.html'));

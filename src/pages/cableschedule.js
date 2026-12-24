@@ -3,7 +3,7 @@ import '../../site.js';
 import * as dataStore from '../../dataStore.mjs';
 import { isBrowserKeeping } from '../keptDraft.mjs';
 import { readOncePerDraw } from '../readOncePerDraw.mjs';
-import { preliminaryMotorNotice, withCableReviewNotice } from '../design-synthesis/preliminaryProjectNotice.mjs';
+import { motorReviewNotice, withCableReviewNotice } from '../design-synthesis/preliminaryProjectNotice.mjs';
 import { shownCableLength, shownCableLengthNote } from '../cable-schedule/shownLength.mjs';
 import { createTable, NOT_SET_LABEL, readSheetRow, STORAGE_KEYS } from '../../tableUtils.mjs';
 import { openModal, showAlertModal } from '../components/modal.js';
@@ -3118,7 +3118,7 @@ async function initCableSchedule() {
       ...reportRows.map(row => reportColumns.map(col => formatReportValue(row[col.key])))
     ];
     const suffix = reportMode.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
-    const result = writeAoaWorkbook(withCableReviewNotice(sheetData, preliminaryMotorNotice()), {
+    const result = writeAoaWorkbook(withCableReviewNotice(sheetData, motorReviewNotice()), {
       sheetName: REPORT_MODE_LABELS[reportMode],
       filename: `cable-schedule-${suffix}-${todayStamp()}.xlsx`
     });
@@ -3134,7 +3134,7 @@ async function initCableSchedule() {
       columns: getReportColumns(reportMode),
       rows: getReportRows(reportMode),
       modeLabel: REPORT_MODE_LABELS[reportMode],
-      reviewNotice: preliminaryMotorNotice(),
+      reviewNotice: motorReviewNotice(),
       formatValue: formatReportValue,
       formatDateTime
     });

@@ -28,6 +28,7 @@
 .heat-scale__bar { position: relative; flex: 0 1 16rem; min-width: 8rem; height: 0.9rem; border: 1px solid var(--color-border); }
 .heat-scale__limit { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 3px solid var(--color-text); outline: 1px solid var(--color-surface-strong); }
 .heat-scale__words { flex-basis: 100%; }
+.heat-scale__words--over { color: var(--error-text); font-weight: 600; }
 .ductbank-bars { margin: 0.75rem 0 1rem; }
 /* Ductbank before the first conduit: the setup and the example, not five screens of zeros, filters and empty tables. */
 body.ductbank-page:not(:has(#conduitTable tbody tr)) :is(.ductbank-overview, .ductbank-visual-card, #ductbankBomSection),

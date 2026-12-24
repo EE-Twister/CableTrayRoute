@@ -868,6 +868,40 @@
   font-weight: 700;
 }
 
+.motor-signoff-list {
+  list-style: none;
+  margin: 0 0 .85rem;
+  padding: 0;
+}
+
+.motor-signoff-list li {
+  border: 1px solid var(--border-color, #d1d5db);
+  border-radius: 8px;
+  padding: .75rem;
+  margin-bottom: .5rem;
+}
+
+.motor-signoff-list strong,
+.motor-signoff-list span {
+  display: block;
+}
+
+.motor-signoff-list span {
+  color: var(--color-text-muted, #64748b);
+}
+
+.motor-signoff-list dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .25rem .75rem;
+  margin: .5rem 0 0;
+}
+
+.motor-signoff-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .reconcile-affected-table {
   margin-top: .75rem;
 }

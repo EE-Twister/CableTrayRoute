@@ -301,24 +301,28 @@ body.dark-mode .dash-kpi-card--na .dash-kpi-value {
   margin-top: .15rem;
 }
 
-.design-basis-form .modal-field-grid .modal-form-field {
+.design-basis-form .modal-field-grid .modal-form-field,
+.review-gate-form .modal-field-grid .modal-form-field {
   grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
   min-width: 0;
 }
 
-.design-basis-form .modal-field-grid {
+.design-basis-form .modal-field-grid,
+.review-gate-form .modal-field-grid {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
   grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
 }
 
-.design-basis-form .modal-field-grid .modal-form-field label {
+.design-basis-form .modal-field-grid .modal-form-field label,
+.review-gate-form .modal-field-grid .modal-form-field label {
   align-items: flex-start;
 }
 
 .design-basis-form .modal-field-grid .modal-form-field label + *,
+.review-gate-form .modal-field-grid .modal-form-field label + *,
 .design-basis-form input,
 .design-basis-form select {
   width: 100%;

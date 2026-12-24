@@ -149,7 +149,9 @@ initial DOL network screen. Starting-voltage failures can drive bounded conducto
 and transformer trials within the operating-study revision budget. The review and
 text/JSON reports retain results and unresolved requirements. Motor designs stay
 blocked from Apply until each motor's requirements are closed by a passing check or
-a recorded reference. Apply then saves the starter and its settings. The
+a recorded reference. Apply then saves the starter and its settings, and an
+[engineer sign-off](design-synthesis-motor-apply-requirements.md#engineer-sign-off) releases
+the project for issue. The
 [motor Apply requirements](design-synthesis-motor-apply-requirements.md) list each one.
 
 Generation also proposes manufacturer-backed overload relay current ranges from

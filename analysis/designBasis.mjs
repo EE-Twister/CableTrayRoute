@@ -1,4 +1,4 @@
-import { countGeneratedMotorProjections } from './designSynthesisMotorReadiness.mjs';
+import { MOTOR_SIGNOFF_GATE_ID, evaluateMotorSignoff } from './designSynthesisMotorSignoff.mjs';
 import { studyName } from './studyNames.mjs';
 
 export const DESIGN_BASIS_STORAGE_KEY = 'designBasis';
@@ -162,7 +162,7 @@ export function hasProtectiveDeviceSettings(project = {}) {
 
 function reviewedGateState(gate, approvals = {}) {
   const approval = approvals && typeof approvals === 'object' ? approvals[gate.id] : null;
-  if (gate.reviewable === false || !approvalIsReviewed(approval)) {
+  if (gate.reviewable === false || gate.signoff?.status === 'unsigned' || !approvalIsReviewed(approval)) {
     return { ...gate, status: 'open', approval: null };
   }
   return { ...gate, status: 'reviewed', approval };
@@ -315,7 +315,7 @@ export function buildDesignBasisReview(project = {}) {
   const routeResults = routeResultRows(project.routeResults || project.latestRouteResults || project.settings?.latestRouteResults || []);
   const keysWithStudyResults = studyKeys(project.studies || project.settings?.studies || {});
   const generatedRecordCount = countGeneratedRecords(project);
-  const generatedMotorProjections = countGeneratedMotorProjections(project);
+  const motorSignoff = evaluateMotorSignoff(project, approvals[MOTOR_SIGNOFF_GATE_ID]);
   const preliminaryDraft = project.designSynthesisReviewDraft ?? project.settings?.designSynthesisReviewDraft;
 
   const addAssumption = (id, label, detail, source = 'design-basis') => {
@@ -331,7 +331,8 @@ export function buildDesignBasisReview(project = {}) {
       category: options.category || 'Design Basis',
       blocking: Boolean(options.blocking),
       reviewable: options.reviewable !== false,
-      enforceOnDeliverables: Boolean(options.enforceOnDeliverables)
+      enforceOnDeliverables: Boolean(options.enforceOnDeliverables),
+      ...(options.signoff ? { signoff: options.signoff } : {})
     }, approvals));
   };
 
@@ -356,14 +357,14 @@ export function buildDesignBasisReview(project = {}) {
     );
   }
 
-  if (generatedMotorProjections > 0) {
+  if (motorSignoff.status !== 'none') {
     addGate(
-      'design-synthesis-motor-protection-unresolved',
+      MOTOR_SIGNOFF_GATE_ID,
       'critical',
-      'Resolve generated motor protection',
-      `${generatedMotorProjections} generated motor record(s) or diagram projection(s) contain preliminary motor protection. Starting withstand, fault duty, coordination, installation and assembly ratings must be established before issue. The application cannot yet verify and clear this gate.`,
+      motorSignoff.canSign ? 'Engineer sign-off for motor protection' : 'Resolve generated motor protection',
+      motorSignoff.detail,
       'designsynthesis.html',
-      { blocking: true, enforceOnDeliverables: true, reviewable: false }
+      { blocking: true, enforceOnDeliverables: true, reviewable: motorSignoff.canSign, signoff: motorSignoff }
     );
   }
 

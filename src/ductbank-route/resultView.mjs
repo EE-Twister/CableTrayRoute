@@ -64,16 +64,47 @@ export function overText(entry) {
   return overReason(cable, { temperature: inDrawing });
 }
 
-/** The colors of the heat map in words, with the limit of the insulation on them. @param {{ minC: number, maxC: number, limitC: number, colors: number[][] }} heat */
-export function showHeatScale({ minC, maxC, limitC, colors }) {
+/**
+ * What the colors leave out: the conductors, which run hotter than the ground the heat map paints.
+ * @param {{ tag: string, conduit?: string, tempC: any, ratingC: number }[]} cables a cable that can't be rated has no temperature
+ * @returns {{ text: string, over: boolean } | null}
+ */
+export function describeHottestCable(cables) {
+  const known = cables.filter(cable => Number.isFinite(cable.tempC) && Number.isFinite(cable.ratingC))
+    .sort((a, b) => (b.tempC - b.ratingC) - (a.tempC - a.ratingC));
+  if (!known.length) return null;
+  const [worst] = known;
+  const over = known.filter(cable => cable.tempC > cable.ratingC).length;
+  const name = `${worst.tag}${worst.conduit ? ` in ${worst.conduit}` : ''}`;
+  // A conductor just past its limit must not read as equal to it.
+  const digits = inDrawing(worst.tempC) === inDrawing(worst.ratingC) ? 1 : 0;
+  const [temp, limit] = [worst.tempC, worst.ratingC].map(celsius => drawingTemperature(celsius * 9 / 5 + 32, digits));
+  if (!over) return { over: false, text: `The cables run hotter than the ground. The closest to its limit is ${name}: its conductor reaches ${temp}, and its insulation allows ${limit}.` };
+  const reaches = `reaches ${temp}, and its insulation allows ${limit}.`;
+  return { over: true, text: over === 1 ? `One cable is too hot. The conductor of ${name} ${reaches}` : `${over} cables are too hot. The worst is ${name}: its conductor ${reaches}` };
+}
+
+/** What the colors say about the ground. @param {number} at place of the limit on the scale, percent @param {string} limit */
+function groundWords(at, limit) {
+  if (at >= 100) return `The colors show the ground around the conduits, which stays below the ${limit} the insulation allows.`;
+  if (at <= 0) return `The colors show the ground around the conduits. All of it is hotter than the ${limit} the insulation allows.`;
+  return `The colors show the ground around the conduits. The black line is the ${limit} the insulation allows, and anything to its right is too hot.`;
+}
+
+/**
+ * The colors of the heat map in words, with the limit of the insulation on them and the hottest conductor beside them.
+ * @param {{ minC: number, maxC: number, limitC: number, colors: number[][], cables: { tag: string, conduit?: string, tempC: any, ratingC: number }[] }} heat
+ */
+export function showHeatScale({ minC, maxC, limitC, colors, cables }) {
   const host = document.getElementById('heat-scale');
   if (!host) return;
   const at = ((limitC - minC) / Math.max(1e-9, maxC - minC)) * 100;
   const inside = at > 0 && at < 100;
   const stops = colors.map((color, index) => `rgb(${color.join(' ')}) ${(index / (colors.length - 1)) * 100}%`).join(', ');
+  const hottest = describeHottestCable(cables);
   host.hidden = false;
   host.innerHTML = `<span>${inDrawing(minC)}</span><span class="heat-scale__bar" style="background:linear-gradient(90deg, ${stops})">${inside ? `<span class="heat-scale__limit" style="left:${at.toFixed(1)}%"></span>` : ''}</span><span>${inDrawing(maxC)}</span>
-    <span class="heat-scale__words">${at >= 100 ? `Everything is cooler than the ${inDrawing(limitC)} the insulation allows.` : `The black line is the ${inDrawing(limitC)} the insulation allows. Anything to its right is too hot.`}</span>`;
+    <span class="heat-scale__words">${groundWords(at, inDrawing(limitC))}</span>${hottest ? `<span class="heat-scale__words${hottest.over ? ' heat-scale__words--over' : ''}">${escapeHtml(hottest.text)}</span>` : ''}`;
 }
 
 /** Says when the schedules and the page's own copy differ. @param {{ page: any, route: any, update: () => void }} options */

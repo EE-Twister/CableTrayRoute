@@ -44,9 +44,30 @@ Apply generates the proposal again from its own inputs and refuses it if the res
 differs. Undo and redo treat the starter as part of the same step. A later generation
 reports a conflict instead of overwriting a starter that was edited in the project.
 
-An applied project still shows **Resolve generated motor protection** as an open release
-gate, and its exports still carry the preliminary motor notice. Recorded references do not
-clear that gate.
+## Engineer sign-off
+
+An applied project stays blocked from issue, and its exports carry the preliminary motor
+notice, until an engineer signs off the motor protection. On the Project Dashboard, the
+review gate **Engineer sign-off for motor protection** lists each motor with its starter,
+settings and references. **Sign off** records the engineer's name, the date and a note.
+
+After sign-off, the gate is reviewed. The cable, panel and one-line exports carry
+"Motor protection reviewed by (name) on (date). References not checked by the app."
+Other open gates and workflow blockers still stop an issue.
+
+Apply records the design that the motor checks ran on. `analysis/designSynthesisMotorSignoff.mjs`
+compares the project with that record every time the gate is read:
+
+| Change after Apply | Effect |
+| --- | --- |
+| Motor data, starter or settings, conductor size, the breaker for the circuit, or a cable, breaker or item of equipment between the motor and its source | Issue is blocked and the gate cannot be signed. Undo the change, or make it in Design Synthesis and apply again. |
+| Length of the motor cable or a cable above it | The sign-off no longer applies. An engineer can sign off again. |
+| Anything else, such as notes, insulation type or circuits without the motor | None. |
+
+Putting a changed value back restores the sign-off. Applying the same design again keeps
+it, and applying a different design removes it. A project applied before sign-off was
+available must be generated and applied again. A preliminary review project cannot be
+signed off. The app does not check who signs or what a reference says.
 
 ## Requirements
 
@@ -60,7 +81,7 @@ clear that gate.
 | Conductor fault withstand | Compares supplied fault histories with the conductor limit. | Actual clearing time of the selected breaker. |
 | Coordination with upstream devices | Compares each motor breaker with the breakers above it (described below). Blocks only when the project says the code requires coordination. | Data for a Siemens motor breaker under an Eaton feeder breaker, overload relay curves, ground-fault trips and devices across a transformer. |
 | Starter assembly rating | Shows a conditional certificate rating for the exact parts. | Grounding compatibility, enclosure, terminals and the assembled-panel rating, which need project confirmation. |
-| Saving the starter | Apply saves the parts, settings, references and evidence (described above). | Clearing the release gate on an applied project. |
+| Saving the starter | Apply saves the parts, settings, references and evidence (described above). | Nothing for this step. An [engineer sign-off](#engineer-sign-off) releases the applied project. |
 
 The manual-controller method has the same gaps. Its instantaneous release is not covered
 by the ride-through check, so that requirement needs a reference.

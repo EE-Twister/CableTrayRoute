@@ -100,7 +100,8 @@ export async function exportPDF({ svgEl, sheets, loadSheet, serializeDiagram, ac
     await inlineSvgImages(svg);
     await svg2pdf(svg, pdf, { x: 0, y: noticeHeight, width, height });
     if (reviewNotice) {
-      pdf.setTextColor(180, 0, 0);
+      if (reviewNotice.startsWith('PRELIMINARY')) pdf.setTextColor(180, 0, 0);
+      else pdf.setTextColor(0, 0, 0);
       pdf.setFontSize(9);
       pdf.text(reviewNotice, width / 2, 12, { align: 'center', maxWidth: Math.max(1, width - 20) });
     }
