@@ -197,3 +197,5 @@ body.sleek .tcc-settings-grid .device-settings :is(select, input) { width: 100%;
   body.sleek .route-summary-panel .route-review-kpi small { overflow: visible; white-space: normal; }
 }
 body.sleek :is(.route-context-density, .route-raceway-filter) select { margin: 0; }
+/* Load Flow's results keep a box of their own: the page has no drawing beside the answer, and the box is what is printed. */
+@media (min-width: 1100px) { body.sleek .tool-columns__answer > #loadflow-output { display: block; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; } }

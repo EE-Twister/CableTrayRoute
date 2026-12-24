@@ -211,6 +211,8 @@ function mountFieldHelp() {
 /* ---------------------------------------------------- the long hints of the new look */
 
 const LONG_HINT = 45; // characters; a shorter hint, such as "At grade", stays under its field
+/** The length without what a number takes, so that a hint is as long in feet as in meters. */
+const lengthOf = text => text.replace(/\d[\d.,]*/g, '0').length;
 /** A hint that says a value is unchecked or only a first estimate is a caution, and stays in view. */
 const CAUTION = /not (?:checked|calculated|evaluated|judged|compared)|preliminary|screening|needs? verification/i;
 
@@ -237,7 +239,7 @@ export function tuckHints(root = document.querySelector('body.sleek main')) {
     const label = labels.get(control.id) || control.closest('label');
     if (!label) return;
     const hints = control.getAttribute('aria-describedby').split(/\s+/).map(id => document.getElementById(id))
-      .filter(hint => hint?.matches('.field-hint, .hint') && !hint.hidden && !hint.matches('[role], [aria-live], .alert') && plainText(hint).length > LONG_HINT && !CAUTION.test(plainText(hint)));
+      .filter(hint => hint?.matches('.field-hint, .hint') && !hint.hidden && !hint.matches('[role], [aria-live], .alert') && lengthOf(plainText(hint)) > LONG_HINT && !CAUTION.test(plainText(hint)));
     if (!hints.length) return;
     const beside = [...(label.parentElement?.children || [])].some(node => node.matches('.helpBtn')) && label.parentElement.querySelectorAll('input, select, textarea').length === 1;
     if (!beside && !label.querySelector('.helpBtn')) {

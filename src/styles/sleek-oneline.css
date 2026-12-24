@@ -26,7 +26,7 @@ body.oneline-page.sleek :is(.oneline-command-header, .refined-toolbar, .oneline-
 body.oneline-page.sleek :is(.oneline-command-header, .refined-toolbar, .oneline-topline) :is(button, .btn):not(.command-menu-panel *, #validate-btn):hover { background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface-strong)); }
 body.oneline-page.sleek #validate-btn { border: 0; border-radius: 11px; background: var(--button-bg); color: var(--button-text); font-weight: 550; }
 body.oneline-page.sleek #validate-btn:hover { background: var(--button-hover-bg); }
-body.oneline-page.sleek #reconcile-schedules-primary-btn { color: var(--warning-text); }
+body.oneline-page.sleek #reconcile-schedules-primary-btn { background: var(--color-surface-strong); color: var(--warning-text); }
 body.oneline-page.sleek .refined-toolbar .command-menu > summary.command-menu-trigger { background: none !important; box-shadow: none; color: var(--color-text) !important; font-weight: 500; }
 body.oneline-page.sleek .refined-toolbar .command-menu > summary.command-menu-trigger:hover, body.oneline-page.sleek .refined-toolbar .command-menu[open] > summary.command-menu-trigger { background: var(--color-surface-strong) !important; }
 body.oneline-page.sleek .oneline-command-header .sheet-tab.active { background: color-mix(in srgb, var(--color-text) 9%, transparent); box-shadow: none; color: var(--color-text); }
