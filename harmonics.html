@@ -31,7 +31,7 @@
   }
   </script>
 </head>
-<body data-report-title="Harmonics">
+<body class="sleek" data-report-title="Harmonics">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -92,20 +92,22 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Harmonics</h1>
-        <p>Investigate source, bus, branch, and point-of-common-coupling harmonic distortion.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>For one load: voltage, fault level, current and the kind of drive. For a project: give loads a harmonic spectrum on the One-Line, and enter the maximum demand current here.</dd></div>
-          <div><dt>What you get</dt><dd>Voltage distortion against the IEEE 519 limit, in total and for each order, at one bus or at every bus of the drawing.</dd></div>
-          <div><dt>What it means</dt><dd>IEEE 519 limits apply at the supply point, not at each machine. If a bus is over its limit, start with its strongest order.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Harmonics</h1>
+          <p>Investigate source, bus, branch, and point-of-common-coupling harmonic distortion.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>For one load: voltage, fault level, current and the kind of drive. For a project: give loads a harmonic spectrum on the One-Line, and enter the maximum demand current here.</dd></div>
+            <div><dt>What you get</dt><dd>Voltage distortion against the IEEE 519 limit, in total and for each order, at one bus or at every bus of the drawing.</dd></div>
+            <div><dt>What it means</dt><dd>IEEE 519 limits apply at the supply point, not at each machine. If a bus is over its limit, start with its strongest order.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+      </div>
       <div class="alert warning"><strong>Network screening only—not final IEEE 519 compliance.</strong> Bus and PCC results use the modeled radial impedances and source spectra. Current TDD is shown only when maximum demand load current is provided; field measurements and frequency-dependent equipment data remain required for final evaluation.</div>
 
       <section class="card" id="quick-harmonics" aria-labelledby="quick-harmonics-heading" data-study-lifecycle-ignore>

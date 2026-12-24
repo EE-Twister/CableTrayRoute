@@ -22,7 +22,7 @@
   <script src="cdnFallback.js" defer data-cdn-fallback='[{"global":"XLSX","label":"Excel export (XLSX)"}]'></script>
   <script type="module" src="dist/submittal.js" defer></script>
 </head>
-<body class="submittal-page" data-report-title="Submittal Package">
+<body class="submittal-page sleek" data-report-title="Submittal Package">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -91,37 +91,38 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>Submittal Package</h1>
-        <p class="page-subtitle">Build a printable package of equipment, cable and raceway schedules for issue.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Project name, number, client, engineer, date and code edition, and the sections to include.</dd></div>
-          <div><dt>What you get</dt><dd>A package of schedules, study answers and tray fill with a cover, a compliance statement and a signature block, to print or export. Above it, a list of what is blank or fails.</dd></div>
-          <div><dt>What it means</dt><dd>Send it when the list above it is clear. Study results that are out of date are withheld, and a subject nobody checked says so.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <details class="method-panel">
-        <summary>About Submittals</summary>
-        <p>A submittal package is a formal project deliverable submitted to engineers of record,
-        owners, or authorities having jurisdiction (AHJ) for review and approval. It typically
-        includes project information, equipment and cable schedules, raceway data, tray fill
-        calculations, and a code compliance statement.</p>
-        <p>This tool compiles your project data into a formatted, print-ready document.
-        Use <strong>Print / Save as PDF</strong> to generate the final submittal file.</p>
-        <p>The code compliance statement comes from this project's own checks. Each subject reads
-        <strong>Complies</strong> only when every item was checked and none failed,
-        <strong>Does not comply</strong> with the errors named, <strong>Not confirmed</strong> when a
-        warning is still open, or <strong>Not checked</strong> with what is missing. Open errors from the
-        <a href="designrulechecker.html">Design Rule Checker</a> are listed under it. The printed page, the
-        PDF and the XLSX file carry the same statements.</p>
-        <p>Code references: NEC (NFPA 70), NEMA VE 1 (cable tray), IEEE Std 835 (ampacity).</p>
-      </details>
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Submittal Package</h1>
+          <p class="page-subtitle">Build a printable package of equipment, cable and raceway schedules for issue.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Project name, number, client, engineer, date and code edition, and the sections to include.</dd></div>
+            <div><dt>What you get</dt><dd>A package of schedules, study answers and tray fill with a cover, a compliance statement and a signature block, to print or export. Above it, a list of what is blank or fails.</dd></div>
+            <div><dt>What it means</dt><dd>Send it when the list above it is clear. Study results that are out of date are withheld, and a subject nobody checked says so.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>About Submittals</summary>
+          <p>A submittal package is a formal project deliverable submitted to engineers of record,
+          owners, or authorities having jurisdiction (AHJ) for review and approval. It typically
+          includes project information, equipment and cable schedules, raceway data, tray fill
+          calculations, and a code compliance statement.</p>
+          <p>This tool compiles your project data into a formatted, print-ready document.
+          Use <strong>Print / Save as PDF</strong> to generate the final submittal file.</p>
+          <p>The code compliance statement comes from this project's own checks. Each subject reads
+          <strong>Complies</strong> only when every item was checked and none failed,
+          <strong>Does not comply</strong> with the errors named, <strong>Not confirmed</strong> when a
+          warning is still open, or <strong>Not checked</strong> with what is missing. Open errors from the
+          <a href="designrulechecker.html">Design Rule Checker</a> are listed under it. The printed page, the
+          PDF and the XLSX file carry the same statements.</p>
+          <p>Code references: NEC (NFPA 70), NEMA VE 1 (cable tray), IEEE Std 835 (ampacity).</p>
+        </details>
+      </div>
 
       <!-- Project metadata inputs -->
       <fieldset id="project-info-fieldset">

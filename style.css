@@ -46,6 +46,7 @@
 @import "./src/styles/state.css" layer(utilities);
 @import "./src/styles/help.css" layer(utilities);
 @import "./src/styles/sleek.css" layer(look);
+@import "./src/styles/sleek-study.css" layer(look);
 @import "./src/styles/sleek-home.css" layer(look);
 @import "./src/styles/sleek-arc.css" layer(look);
 @import "./src/styles/sleek-oneline.css" layer(look);

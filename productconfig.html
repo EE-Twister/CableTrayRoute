@@ -41,7 +41,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/productconfig.js" defer></script>
 </head>
-<body class="productconfig-page" data-report-title="Product Configurator">
+<body class="productconfig-page sleek" data-report-title="Product Configurator">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -118,48 +118,49 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>Product Configurator</h1>
-        <p class="page-subtitle">Choose a cable tray type, NEMA load class, material and finish for the job.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Cable weight, support span, cable area, the environment and the kind of cable. In a project, a tray of the Raceway Schedule fills in the first ones.</dd></div>
-          <div><dt>What you get</dt><dd>A tray type, NEMA load class, width, depth, material and finish, how much of the load and the area is used, and the text for a specification.</dd></div>
-          <div><dt>What it means</dt><dd>It is a specification to start from. Confirm it against a maker’s catalog, since classes and sizes in stock differ.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <details class="method-panel">
-        <summary>Method &amp; References</summary>
-        <p>This tool recommends cable tray type, NEMA load class, width, and material based on
-        your project inputs.</p>
-        <h3>Load Class Selection</h3>
-        <p>Traditional NEMA load classes encode both rated span and working load: the
-        numeric prefix is the span in feet, while A/B/C represents 50/75/100 lbs/ft.
-        The configurator conservatively selects the smallest class whose rated span is
-        at least the requested support span and whose rated load is at least the actual
-        cable weight. Verify the selected product against manufacturer load tables.</p>
-        <h3>Width Selection</h3>
-        <p>The preliminary inside width uses a user-entered geometric fraction of W × D.
-        This does not implement the cable-size/type-specific rules in NEC 392.22. Complete the
-        final check in the Tray Fill calculator. Standard widths: 6, 9, 12, 18, 24, 30, 36 in.</p>
-        <p>A tray type that you choose is used. A fiberglass tray is made of fiberglass; any other type in a corrosive place is given in stainless steel 316.</p>
-        <h3>Tray Type &amp; Material</h3>
-        <p>Tray type and material are recommended based on application and installation
-        environment, following NEMA VE 1-2017 and NEC Article 392 guidance.</p>
-        <p>References:</p>
-        <ul>
-          <li>NEMA VE 1-2017 — Cable Tray Systems</li>
-          <li>NEMA VE 2-2013 — Cable Tray Installation Guidelines</li>
-          <li>NEMA FG 1-2014 — Fiberglass Cable Tray Systems</li>
-          <li>NEC 2023 Article 392 — Cable Trays</li>
-          <li>ASTM A123 — Hot-Dip Galvanized Coatings</li>
-        </ul>
-      </details>
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Product Configurator</h1>
+          <p class="page-subtitle">Choose a cable tray type, NEMA load class, material and finish for the job.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Cable weight, support span, cable area, the environment and the kind of cable. In a project, a tray of the Raceway Schedule fills in the first ones.</dd></div>
+            <div><dt>What you get</dt><dd>A tray type, NEMA load class, width, depth, material and finish, how much of the load and the area is used, and the text for a specification.</dd></div>
+            <div><dt>What it means</dt><dd>It is a specification to start from. Confirm it against a maker’s catalog, since classes and sizes in stock differ.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; References</summary>
+          <p>This tool recommends cable tray type, NEMA load class, width, and material based on
+          your project inputs.</p>
+          <h3>Load Class Selection</h3>
+          <p>Traditional NEMA load classes encode both rated span and working load: the
+          numeric prefix is the span in feet, while A/B/C represents 50/75/100 lbs/ft.
+          The configurator conservatively selects the smallest class whose rated span is
+          at least the requested support span and whose rated load is at least the actual
+          cable weight. Verify the selected product against manufacturer load tables.</p>
+          <h3>Width Selection</h3>
+          <p>The preliminary inside width uses a user-entered geometric fraction of W × D.
+          This does not implement the cable-size/type-specific rules in NEC 392.22. Complete the
+          final check in the Tray Fill calculator. Standard widths: 6, 9, 12, 18, 24, 30, 36 in.</p>
+          <p>A tray type that you choose is used. A fiberglass tray is made of fiberglass; any other type in a corrosive place is given in stainless steel 316.</p>
+          <h3>Tray Type &amp; Material</h3>
+          <p>Tray type and material are recommended based on application and installation
+          environment, following NEMA VE 1-2017 and NEC Article 392 guidance.</p>
+          <p>References:</p>
+          <ul>
+            <li>NEMA VE 1-2017 — Cable Tray Systems</li>
+            <li>NEMA VE 2-2013 — Cable Tray Installation Guidelines</li>
+            <li>NEMA FG 1-2014 — Fiberglass Cable Tray Systems</li>
+            <li>NEC 2023 Article 392 — Cable Trays</li>
+            <li>ASTM A123 — Hot-Dip Galvanized Coatings</li>
+          </ul>
+        </details>
+      </div>
 
       <!-- ------------------------------------------------------------------ -->
       <!-- Inputs                                                               -->

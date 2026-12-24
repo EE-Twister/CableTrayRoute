@@ -44,7 +44,7 @@ const STYLES = `
 .study-cases__status:empty{display:none}
 .study-cases__status{margin:.45rem 0 0;font-size:.9rem}
 .study-cases__status--problem{color:var(--error-text);background:var(--error-bg);padding:.4rem .6rem;border-radius:var(--radius-sm,6px)}
-body.sleek .study-cases{margin:0;padding:0;border:0;background:none}
+body.sleek .study-cases{margin:0;padding:0;border:0;background:none}body.sleek .study-cases__title{flex:0 1 auto;font-size:.9rem;font-weight:550}
 @media print{.study-cases .btn,.study-case:not([aria-current="true"]){display:none}}
 @media (max-width:520px){.study-cases__list,.study-cases__list li,.study-case{width:100%}}
 `;

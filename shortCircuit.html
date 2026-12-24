@@ -32,7 +32,7 @@
   </script>
   <script type="module" src="dist/shortCircuit.js" defer></script>
 </head>
-<body data-page-visual="analysis" data-report-title="Short Circuit">
+<body class="sleek" data-page-visual="analysis" data-report-title="Short Circuit">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -93,23 +93,25 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Short Circuit</h1>
-        <p>Compute fault currents using ANSI or IEC methods.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>For one place: the supply, the transformer and the cable, typed on the page. For a project: a One-Line, then the scope and the method.</dd></div>
-          <div><dt>What you get</dt><dd>The fault current at each place, the rating the equipment needs, and which part of the path sets the current.</dd></div>
-          <div><dt>What it means</dt><dd>Every device needs an interrupting rating above the fault current where it stands. Without a rating the page can’t say pass. Rows with weak input quality rest on assumed values.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-      <div id="page-view-switch" class="view-switch" role="group" aria-label="What to work on" hidden data-study-lifecycle-ignore>
-        <button type="button" class="btn" data-show-view="quick" aria-pressed="false">Quick network</button>
-        <button type="button" class="btn" data-show-view="project" aria-pressed="false">Project study</button>
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Short Circuit</h1>
+          <p>Compute fault currents using ANSI or IEC methods.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>For one place: the supply, the transformer and the cable, typed on the page. For a project: a One-Line, then the scope and the method.</dd></div>
+            <div><dt>What you get</dt><dd>The fault current at each place, the rating the equipment needs, and which part of the path sets the current.</dd></div>
+            <div><dt>What it means</dt><dd>Every device needs an interrupting rating above the fault current where it stands. Without a rating the page can’t say pass. Rows with weak input quality rest on assumed values.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <div id="page-view-switch" class="view-switch" role="group" aria-label="What to work on" hidden data-study-lifecycle-ignore>
+          <button type="button" class="btn" data-show-view="quick" aria-pressed="false">Quick network</button>
+          <button type="button" class="btn" data-show-view="project" aria-pressed="false">Project study</button>
+        </div>
       </div>
       <section id="quick-network" class="card quick-network" aria-label="Quick network" data-study-lifecycle-ignore hidden></section>
       <section data-page-view="project" class="card study-workspace" aria-labelledby="shortcircuit-setup-heading">

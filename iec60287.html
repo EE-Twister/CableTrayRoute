@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/iec60287.js" defer></script>
 </head>
-<body class="iec60287-page" data-report-title="IEC 60287 Ampacity">
+<body class="iec60287-page sleek" data-report-title="IEC 60287 Ampacity">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -82,55 +82,56 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>IEC 60287 Ampacity</h1>
-        <p class="page-subtitle">Cable current rating from the IEC 60287 thermal circuit model.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Conductor size, insulation, sheath and armor, how it is installed, burial depth, soil resistivity and ambient temperature. Add the load current to compare.</dd></div>
-          <div><dt>What you get</dt><dd>The steady current that brings the conductor to its limit, with the losses and each thermal resistance.</dd></div>
-          <div><dt>What it means</dt><dd>The load current must stay below the rating. In the ground, soil resistivity changes the answer most, so use a measured or a dry-season value.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>IEC 60287 Ampacity</h1>
+          <p class="page-subtitle">Cable current rating from the IEC 60287 thermal circuit model.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Conductor size, insulation, sheath and armor, how it is installed, burial depth, soil resistivity and ambient temperature. Add the load current to compare.</dd></div>
+            <div><dt>What you get</dt><dd>The steady current that brings the conductor to its limit, with the losses and each thermal resistance.</dd></div>
+            <div><dt>What it means</dt><dd>The load current must stay below the rating. In the ground, soil resistivity changes the answer most, so use a measured or a dry-season value.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>Cable current rating follows the steady-state thermal circuit method of
+          <strong>IEC 60287-1-1:2023</strong> (Calculation of the current rating — current rating
+          equations for 100% load factor and calculation of losses). Applicable to three-phase AC
+          power cables in any installation condition.</p>
 
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>Cable current rating follows the steady-state thermal circuit method of
-        <strong>IEC 60287-1-1:2023</strong> (Calculation of the current rating — current rating
-        equations for 100% load factor and calculation of losses). Applicable to three-phase AC
-        power cables in any installation condition.</p>
+          <p><strong>Current rating formula (IEC 60287-1-1 §3.1.1):</strong></p>
+          <pre>I = √{ [Δθ − W_d·(0.5·T1 + n·(T2+T3+T4))] / [R_ac·(T1 + n·(1+λ1)·T2 + n·(1+λ1+λ2)·(T3+T4))] }</pre>
+          <p>where Δθ = θ_max − θ_ambient (K), T1–T4 are thermal resistances (K·m/W),
+          R_ac is the AC conductor resistance at operating temperature (Ω/m),
+          n is the number of load-carrying conductors, and λ1, λ2 are sheath/armour loss factors.</p>
 
-        <p><strong>Current rating formula (IEC 60287-1-1 §3.1.1):</strong></p>
-        <pre>I = √{ [Δθ − W_d·(0.5·T1 + n·(T2+T3+T4))] / [R_ac·(T1 + n·(1+λ1)·T2 + n·(1+λ1+λ2)·(T3+T4))] }</pre>
-        <p>where Δθ = θ_max − θ_ambient (K), T1–T4 are thermal resistances (K·m/W),
-        R_ac is the AC conductor resistance at operating temperature (Ω/m),
-        n is the number of load-carrying conductors, and λ1, λ2 are sheath/armour loss factors.</p>
-
-        <p><strong>AC conductor resistance (IEC §2.1):</strong></p>
-        <pre>R_ac = R_dc_θ × (1 + y_s + y_p)
+          <p><strong>AC conductor resistance (IEC §2.1):</strong></p>
+          <pre>R_ac = R_dc_θ × (1 + y_s + y_p)
 R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
-        <p>where y_s and y_p are skin and proximity effect coefficients per IEC §2.1.2–2.1.3.</p>
+          <p>where y_s and y_p are skin and proximity effect coefficients per IEC §2.1.2–2.1.3.</p>
 
-        <p><strong>Soil external thermal resistance T4 — Kennelly formula (IEC 60287-2-1 §2.2.1):</strong></p>
-        <pre>T4 = (ρ_s / 2π) × ln[u + √(u² − 1)]   where u = 2L / D_e</pre>
-        <p>L = burial depth to cable centre (m), D_e = cable outer diameter (m),
-        ρ_s = soil thermal resistivity (K·m/W).</p>
+          <p><strong>Soil external thermal resistance T4 — Kennelly formula (IEC 60287-2-1 §2.2.1):</strong></p>
+          <pre>T4 = (ρ_s / 2π) × ln[u + √(u² − 1)]   where u = 2L / D_e</pre>
+          <p>L = burial depth to cable centre (m), D_e = cable outer diameter (m),
+          ρ_s = soil thermal resistivity (K·m/W).</p>
 
-        <p><strong>Grouping:</strong> buried groups are rated from the cable positions with the
-        IEC 60287-2-1 image method, ΔT4 = ρ_s/2π · Σ ln(d′/d), at the hottest cable. Cables in a conduit
-        share its air gap, wall and soil path when they fit in it; otherwise each gets its own conduit.
-        Cables in tray or free air cool as in IEC 60287-2-1 §4.2.1, out of the sun and in still air, and groups
-        take the factors of IEC 60364-5-52 for one layer, spaced or touching, or for a bundle.</p>
+          <p><strong>Grouping:</strong> buried groups are rated from the cable positions with the
+          IEC 60287-2-1 image method, ΔT4 = ρ_s/2π · Σ ln(d′/d), at the hottest cable. Cables in a conduit
+          share its air gap, wall and soil path when they fit in it; otherwise each gets its own conduit.
+          Cables in tray or free air cool as in IEC 60287-2-1 §4.2.1, out of the sun and in still air, and groups
+          take the factors of IEC 60364-5-52 for one layer, spaced or touching, or for a bundle.</p>
 
-        <p>See full documentation: <a href="docs/guide.html?doc=iec60287">IEC 60287 Ampacity Guide</a>.
-        See also: <a href="autosize.html">Auto-Size Equipment</a> (NEC),
-        <a href="intlCableSize.html">International Cable Sizing</a>,
-        <a href="shortCircuit.html">Short Circuit</a>.</p>
-      </details>
+          <p>See full documentation: <a href="docs/guide.html?doc=iec60287">IEC 60287 Ampacity Guide</a>.
+          See also: <a href="autosize.html">Auto-Size Equipment</a> (NEC),
+          <a href="intlCableSize.html">International Cable Sizing</a>,
+          <a href="shortCircuit.html">Short Circuit</a>.</p>
+        </details>
+      </div>
 
       <div class="tool-columns">
         <div class="tool-columns__sketch"><div id="iec60287-sketch"></div></div>

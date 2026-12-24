@@ -35,7 +35,7 @@
     @media (max-width: 600px) { .equip-controls { flex-direction: column; align-items: stretch; } }
   </style>
 </head>
-<body class="equip-eval-page" data-report-title="Equipment Evaluation">
+<body class="equip-eval-page sleek" data-report-title="Equipment Evaluation">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -104,36 +104,37 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>Equipment Evaluation</h1>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Interrupting and withstand ratings on the One-Line, and a current Short Circuit result. For one breaker, open “Check one item” and type them.</dd></div>
-          <div><dt>What you get</dt><dd>How much of each rating is used, the failed ones first, and a list of what could not be checked.</dd></div>
-          <div><dt>What it means</dt><dd>Above 100 percent the equipment is not rated for its place. A check that needs a value is not a pass.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <details class="method-panel">
-        <summary>About This Study</summary>
-        <p>Checks every equipment item on the one-line diagram against available fault current from the
-        short-circuit and arc-flash studies. Run the Short Circuit and Arc Flash studies first to get
-        meaningful results.</p>
-        <dl class="drc-rule-list">
-          <dt>AIC Check</dt>
-          <dd>Interrupting rating of breakers and fuses vs. the largest bolted fault current, raised where the system X/R is above the X/R the device was tested at (NEC 110.9).</dd>
-          <dt>Withstand Check</dt>
-          <dd>Short-time withstand rating of breakers and switchgear vs. fault current × clearing time (I²t rule).</dd>
-          <dt>Cable Thermal Duty</dt>
-          <dd>Conductor cross-section vs. minimum required by I²t formula per NEC 110.10 / ICEA P-32-382, to 150 °C for thermoplastic insulation (PVC, THHN) and 250 °C for XLPE and EPR. A cable is checked for a fault at the end it is fed from and at its far end. Parallel sets share the current of a fault at the far end, and one set carries all of a fault inside it. Where the device clears within one cycle, the current counts 1.3 times. A Cable Schedule row needs its From equipment on the one-line.</dd>
-          <dt>SCCR</dt>
-          <dd>Short-Circuit Current Rating for motor-control equipment vs. available fault current (NEC 409.22).</dd>
-        </dl>
-      </details>
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Equipment Evaluation</h1>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Interrupting and withstand ratings on the One-Line, and a current Short Circuit result. For one breaker, open “Check one item” and type them.</dd></div>
+            <div><dt>What you get</dt><dd>How much of each rating is used, the failed ones first, and a list of what could not be checked.</dd></div>
+            <div><dt>What it means</dt><dd>Above 100 percent the equipment is not rated for its place. A check that needs a value is not a pass.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>About This Study</summary>
+          <p>Checks every equipment item on the one-line diagram against available fault current from the
+          short-circuit and arc-flash studies. Run the Short Circuit and Arc Flash studies first to get
+          meaningful results.</p>
+          <dl class="drc-rule-list">
+            <dt>AIC Check</dt>
+            <dd>Interrupting rating of breakers and fuses vs. the largest bolted fault current, raised where the system X/R is above the X/R the device was tested at (NEC 110.9).</dd>
+            <dt>Withstand Check</dt>
+            <dd>Short-time withstand rating of breakers and switchgear vs. fault current × clearing time (I²t rule).</dd>
+            <dt>Cable Thermal Duty</dt>
+            <dd>Conductor cross-section vs. minimum required by I²t formula per NEC 110.10 / ICEA P-32-382, to 150 °C for thermoplastic insulation (PVC, THHN) and 250 °C for XLPE and EPR. A cable is checked for a fault at the end it is fed from and at its far end. Parallel sets share the current of a fault at the far end, and one set carries all of a fault inside it. Where the device clears within one cycle, the current counts 1.3 times. A Cable Schedule row needs its From equipment on the one-line.</dd>
+            <dt>SCCR</dt>
+            <dd>Short-Circuit Current Rating for motor-control equipment vs. available fault current (NEC 409.22).</dd>
+          </dl>
+        </details>
+      </div>
 
       <!-- One item, without a project -->
       <details class="card" id="one-item" data-study-lifecycle-ignore>

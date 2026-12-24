@@ -22,7 +22,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/dcshortcircuit.js" defer></script>
 </head>
-<body class="dcshortcircuit-page" data-report-title="DC Short-Circuit &amp; Arc Flash">
+<body class="dcshortcircuit-page sleek" data-report-title="DC Short-Circuit &amp; Arc Flash">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -84,62 +84,63 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>DC Short-Circuit &amp; Arc Flash</h1>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Battery cells and internal resistance, cable and bus resistance, inductance, the protective devices and the arc data.</dd></div>
-          <div><dt>What you get</dt><dd>The DC fault current and how fast it rises, the arc flash energy and a check of each device.</dd></div>
-          <div><dt>What it means</dt><dd>The device needs a DC interrupting rating above the fault current at this voltage. A rating for AC does not count.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>DC Short-Circuit &amp; Arc Flash</h1>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Battery cells and internal resistance, cable and bus resistance, inductance, the protective devices and the arc data.</dd></div>
+            <div><dt>What you get</dt><dd>The DC fault current and how fast it rises, the arc flash energy and a check of each device.</dd></div>
+            <div><dt>What it means</dt><dd>The device needs a DC interrupting rating above the fault current at this voltage. A rating for AC does not count.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>DC fault current follows <strong>IEEE 946-2004</strong> (Recommended Practice for the Design of
+          DC Auxiliary Power Systems for Generating Stations) and <strong>IEC 61660-1:1997</strong>
+          (Short-circuit currents in DC auxiliary installations). The arc flash calculation uses the
+          <strong>Ammerman &amp; Wilkins (2010)</strong> method referenced in
+          <strong>NFPA 70E-2024 Annex D.8.1</strong>.</p>
 
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>DC fault current follows <strong>IEEE 946-2004</strong> (Recommended Practice for the Design of
-        DC Auxiliary Power Systems for Generating Stations) and <strong>IEC 61660-1:1997</strong>
-        (Short-circuit currents in DC auxiliary installations). The arc flash calculation uses the
-        <strong>Ammerman &amp; Wilkins (2010)</strong> method referenced in
-        <strong>NFPA 70E-2024 Annex D.8.1</strong>.</p>
+          <p><strong>Bolted DC fault current (IEEE 946):</strong></p>
+          <pre>I<sub>bf</sub> = V<sub>oc</sub> / R<sub>total</sub>   where  R<sub>total</sub> = R<sub>battery</sub> + 2R<sub>cable, one-way</sub> + R<sub>bus</sub></pre>
 
-        <p><strong>Bolted DC fault current (IEEE 946):</strong></p>
-        <pre>I<sub>bf</sub> = V<sub>oc</sub> / R<sub>total</sub>   where  R<sub>total</sub> = R<sub>battery</sub> + 2R<sub>cable, one-way</sub> + R<sub>bus</sub></pre>
+          <p><strong>L/R time constant:</strong></p>
+          <pre>&tau; (ms) = L<sub>total</sub> (mH) / R<sub>total</sub> (&Omega;)</pre>
+          <p>For most DC distribution systems, L is negligible and &tau; ≈ 0. Provide circuit inductance
+          only when it is known from the equipment data sheets.</p>
 
-        <p><strong>L/R time constant:</strong></p>
-        <pre>&tau; (ms) = L<sub>total</sub> (mH) / R<sub>total</sub> (&Omega;)</pre>
-        <p>For most DC distribution systems, L is negligible and &tau; ≈ 0. Provide circuit inductance
-        only when it is known from the equipment data sheets.</p>
-
-        <p><strong>DC arcing current (Stokes–Oppenlander arc voltage model):</strong></p>
-        <pre>R<sub>arc</sub> = (20 + 0.534 &times; G (mm)) / I<sub>arc</sub><sup>0.88</sup>,  so  V<sub>arc</sub> = (20 + 0.534 &times; G) &times; I<sub>arc</sub><sup>0.12</sup>
+          <p><strong>DC arcing current (Stokes–Oppenlander arc voltage model):</strong></p>
+          <pre>R<sub>arc</sub> = (20 + 0.534 &times; G (mm)) / I<sub>arc</sub><sup>0.88</sup>,  so  V<sub>arc</sub> = (20 + 0.534 &times; G) &times; I<sub>arc</sub><sup>0.12</sup>
 V<sub>oc</sub> = I<sub>arc</sub> &times; R<sub>total</sub> + V<sub>arc</sub>   [unique root, solved by bisection]</pre>
-        <p>The model applies above the transition current I<sub>t</sub> = 10 + 0.2 &times; G (A). When the solved
-        arcing current is below it, no sustained arc is predicted and the result says so.</p>
-        <p>Reference: Stokes &amp; Oppenlander, "Electric Arcs in Open Air,"
-        <em>J. Phys. D: Appl. Phys.</em> 24 (1991) 26–35; Ammerman et al.,
-        "DC Arc Models and Incident Energy Calculations,"
-        <em>IEEE Trans. Ind. Appl.</em> 46(5), 2010.</p>
+          <p>The model applies above the transition current I<sub>t</sub> = 10 + 0.2 &times; G (A). When the solved
+          arcing current is below it, no sustained arc is predicted and the result says so.</p>
+          <p>Reference: Stokes &amp; Oppenlander, "Electric Arcs in Open Air,"
+          <em>J. Phys. D: Appl. Phys.</em> 24 (1991) 26–35; Ammerman et al.,
+          "DC Arc Models and Incident Energy Calculations,"
+          <em>IEEE Trans. Ind. Appl.</em> 46(5), 2010.</p>
 
-        <p><strong>Incident energy (Ammerman/Wilkins method):</strong></p>
-        <pre>E<sub>arc</sub> = P<sub>arc</sub> &times; t<sub>arc</sub>   [J]
+          <p><strong>Incident energy (Ammerman/Wilkins method):</strong></p>
+          <pre>E<sub>arc</sub> = P<sub>arc</sub> &times; t<sub>arc</sub>   [J]
 Open air: E<sub>s</sub> = E<sub>arc</sub> / (4&pi;D<sub>mm</sub><sup>2</sup>)   [J/mm&sup2;]
 LV switchgear: E<sub>1</sub> = 0.312E<sub>arc</sub> / (400<sup>2</sup> + D<sub>mm</sub><sup>2</sup>)   [J/mm&sup2;]</pre>
-        <p>J/mm&sup2; is converted to cal/cm&sup2; by multiplying by 100 / 4.184.
-        The enclosed option represents the published 508 mm low-voltage-switchgear enclosure model.</p>
+          <p>J/mm&sup2; is converted to cal/cm&sup2; by multiplying by 100 / 4.184.
+          The enclosed option represents the published 508 mm low-voltage-switchgear enclosure model.</p>
 
-        <p><strong>Arc flash boundary</strong> (onset of second-degree burn, 1.2 cal/cm&sup2;):</p>
-        <pre>Open air: D<sub>af</sub> = &radic;(E<sub>arc</sub> / (4&pi;E<sub>threshold</sub>))
+          <p><strong>Arc flash boundary</strong> (onset of second-degree burn, 1.2 cal/cm&sup2;):</p>
+          <pre>Open air: D<sub>af</sub> = &radic;(E<sub>arc</sub> / (4&pi;E<sub>threshold</sub>))
 LV switchgear: D<sub>af</sub> = &radic;(0.312E<sub>arc</sub> / E<sub>threshold</sub> &minus; 400<sup>2</sup>)</pre>
 
-        <p>Citations: <a href="docs/guide.html?doc=dc-short-circuit">DC Short-Circuit &amp; Arc Flash Guide</a>.
-        See also: <a href="battery.html">Battery / UPS Sizing</a>,
-        <a href="shortCircuit.html">AC Short Circuit</a>,
-        <a href="arcFlash.html">AC Arc Flash</a>.</p>
-      </details>
+          <p>Citations: <a href="docs/guide.html?doc=dc-short-circuit">DC Short-Circuit &amp; Arc Flash Guide</a>.
+          See also: <a href="battery.html">Battery / UPS Sizing</a>,
+          <a href="shortCircuit.html">AC Short Circuit</a>,
+          <a href="arcFlash.html">AC Arc Flash</a>.</p>
+        </details>
+      </div>
 
       <div class="tool-columns">
       <div class="tool-columns__sketch">

@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/pullcards.js" defer></script>
 </head>
-<body class="pullcards-page" data-report-title="Pull Cards">
+<body class="pullcards-page sleek" data-report-title="Pull Cards">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -82,48 +82,48 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Pull Cards</h1>
-        <p class="page-subtitle">Check the tension of one pull you type here, or make the pull cards for every routed cable of the project.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>For one pull: each straight run and bend, the cable’s weight and the cable maker’s limits, typed on the page. For a project: the routes from Optimal Route.</dd></div>
-          <div><dt>What you get</dt><dd>The tension along the pull against its limit, the better end to pull from, and for a project a card for each pull.</dd></div>
-          <div><dt>What it means</dt><dd>There is no pass until the cable maker’s limits for tension and sidewall pressure are entered. Over a limit, add a pull point or use fewer or larger bends.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>Cables are grouped into <strong>pulls</strong> — sets of cables that share the
-        same <em>cable type</em> (Power, Control, Signal) and traverse the
-        <em>same ordered sequence of raceway segments</em>. Cables in the same pull
-        can be pulled simultaneously by field crews.</p>
-        <p><strong>Pull tension</strong> is estimated using the capstan equation for
-        bends and an editable per-pull friction coefficient. Combined cable weight
-        per foot is used for multi-cable pulls, and friction is raised by a weight
-        correction factor where several cables share a conduit. <strong>Sidewall pressure</strong> is that on the
-        cable pressed hardest: the published part of the tension over the bend radius for two or three like cables in a
-        conduit, and the whole tension for all others. Forward and reverse directions are
-        compared when route segments support direction-aware calculation.</p>
-        <p>Manufacturer pulling-tension and sidewall-pressure limits must be entered
-        before a pass/fail result is shown. A three-cable conduit pull can also be
-        screened for the common 2.8–3.2 jam-ratio band. These are planning checks,
-        not a substitute for manufacturer installation data.</p>
-        <p>References: NEC Article 300.31, IEEE Std 1185, AEIC CG5.</p>
-        <p>See also:
-          <a href="optimalRoute.html">Optimal Route</a>,
-          <a href="cabletrayfill.html">Tray Fill</a>.
-        </p>
-      </details>
-
-      <div id="page-view-switch" class="view-switch" role="group" aria-label="What to work on" hidden data-study-lifecycle-ignore>
-        <button type="button" class="btn" data-show-view="quick" aria-pressed="false">One typed pull</button>
-        <button type="button" class="btn" data-show-view="project" aria-pressed="false">Project pulls</button>
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Pull Cards</h1>
+          <p class="page-subtitle">Check the tension of one pull you type here, or make the pull cards for every routed cable of the project.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>For one pull: each straight run and bend, the cable’s weight and the cable maker’s limits, typed on the page. For a project: the routes from Optimal Route.</dd></div>
+            <div><dt>What you get</dt><dd>The tension along the pull against its limit, the better end to pull from, and for a project a card for each pull.</dd></div>
+            <div><dt>What it means</dt><dd>There is no pass until the cable maker’s limits for tension and sidewall pressure are entered. Over a limit, add a pull point or use fewer or larger bends.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>Cables are grouped into <strong>pulls</strong> — sets of cables that share the
+          same <em>cable type</em> (Power, Control, Signal) and traverse the
+          <em>same ordered sequence of raceway segments</em>. Cables in the same pull
+          can be pulled simultaneously by field crews.</p>
+          <p><strong>Pull tension</strong> is estimated using the capstan equation for
+          bends and an editable per-pull friction coefficient. Combined cable weight
+          per foot is used for multi-cable pulls, and friction is raised by a weight
+          correction factor where several cables share a conduit. <strong>Sidewall pressure</strong> is that on the
+          cable pressed hardest: the published part of the tension over the bend radius for two or three like cables in a
+          conduit, and the whole tension for all others. Forward and reverse directions are
+          compared when route segments support direction-aware calculation.</p>
+          <p>Manufacturer pulling-tension and sidewall-pressure limits must be entered
+          before a pass/fail result is shown. A three-cable conduit pull can also be
+          screened for the common 2.8–3.2 jam-ratio band. These are planning checks,
+          not a substitute for manufacturer installation data.</p>
+          <p>References: NEC Article 300.31, IEEE Std 1185, AEIC CG5.</p>
+          <p>See also:
+            <a href="optimalRoute.html">Optimal Route</a>,
+            <a href="cabletrayfill.html">Tray Fill</a>.
+          </p>
+        </details>
+        <div id="page-view-switch" class="view-switch" role="group" aria-label="What to work on" hidden data-study-lifecycle-ignore>
+          <button type="button" class="btn" data-show-view="quick" aria-pressed="false">One typed pull</button>
+          <button type="button" class="btn" data-show-view="project" aria-pressed="false">Project pulls</button>
+        </div>
       </div>
       <section id="typed-pull" class="card quick-network" aria-label="One typed pull" data-study-lifecycle-ignore hidden></section>
 

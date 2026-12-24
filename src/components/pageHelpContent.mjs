@@ -8,21 +8,18 @@
  *   enter   the inputs that matter, and where each one is found
  *   get     what the page shows or makes
  *   means   how to read the result, and what it does not cover
- *   open    false on a page that is mostly a table or a drawing: its help starts closed, so that the
- *           work stays near the top
+ *   open    true where the lines have to stand open from the start; elsewhere they are one press away
  */
 export const PAGE_HELP = Object.freeze({
   'index.html': {
     enter: 'Nothing is needed here. Open or start a project, or open any tool from the menu and use it on its own.',
     get: 'Your saved projects, the steps of the project path and what each one still needs.',
     means: 'A tick means the data for that step is there and has been checked by the page. It does not mean that an engineer has approved it.',
-    open: false
   },
   'workflowdashboard.html': {
     enter: 'Nothing is needed for the figures: they come from the open project. To release a package, enter the revision, the author and the status.',
     get: 'How much of each step is done, the next step, what every study answered, a code compliance matrix and the history of released packages.',
     means: 'Work on the first blocker first, because later steps use its result. A gate that is closed says that data is missing or out of date, not that the design is wrong.',
-    open: false
   },
   'scenarios.html': {
     enter: 'Pick a baseline scenario A and a scenario B from the project, or make a copy of A here and change it on the other pages.',
@@ -33,43 +30,36 @@ export const PAGE_HELP = Object.freeze({
     enter: 'One row for each item: tag, description, voltage and location at least. You can also import a list from Excel or CSV.',
     get: 'The equipment register that the Load List, One-Line, arrangements and reports read, with a bar for each kind of value that is still missing.',
     means: 'The tag ties the pages together, so keep it the same everywhere. Tag and voltage come first. A full bar means that the value is entered, not that a rating has been checked.',
-    open: false
   },
   'equipmentarrangements.html': {
     enter: 'The size of the room, its walls and doors, and the equipment with width, depth, height, voltage and the side it faces.',
     get: 'A plan and an elevation to scale, with the clear space in front of each item.',
     means: 'Red marks a working space or an access route that is smaller than NEC 110.26 asks for, or that something stands in. Check the voltage and the facing side first, since both set the depth.',
-    open: false
   },
   'mcclineup.html': {
     enter: 'Voltage, bus ratings, available fault current and section sizes, then the buckets. The buckets can be built from the Load List.',
     get: 'The front elevation of the lineup, a simple one-line, and checks on space and on what a supplier needs to quote.',
     means: 'A section that is over its usable height needs a bucket moved. The open checks are data to settle before purchase, not faults in the lineup.',
-    open: false
   },
   'loadlist.html': {
     enter: 'One row for each load: tag, source, voltage, power in kW or hp, power factor, and the demand and load factors.',
     get: 'The demand on each source, split by load type, and the full-load current of each load.',
     means: 'The longest bar is the heavy source, and its colors say what drives it. The One-Line, the Demand Schedule, Voltage Drop and the MCC and panel pages read these loads.',
-    open: false
   },
   'oneline.html': {
     enter: 'Drag sources, buses, equipment and loads onto the sheet, connect them, and enter ratings and impedances in the properties of each.',
     get: 'The network that Load Flow, Short Circuit, Arc Flash and TCC all use, and the rows it can add to the schedules.',
     means: 'What is not connected or has no rating is left out of a study or stops it. Review Schedule Changes shows what would change before anything is written.',
-    open: false
   },
   'datamanager.html': {
     enter: 'Filter the One-Line components, tick the ones to change, then pick a field and a value. Or send the table to Excel, edit it and import it again.',
     get: 'The common data of every component in one table, and a list of the changes to review before they are applied.',
     means: 'Changes go straight to the One-Line of the active scenario and make studies that used the old values out of date. A component with a row in the Equipment List, Load List or Panel Schedule shares its voltage and tag with that row, so both change.',
-    open: false
   },
   'designsynthesis.html': {
     enter: 'The supply and its limits, the design criteria, the equipment with its locations, and the corridors that cables may use.',
     get: 'A first proposal for the distribution system: sources, panels, feeders and routes, with the reason for each choice.',
     means: 'It is a starting point for an engineer to review. Protective devices and catalog items are screening candidates. Nothing reaches the schedules until you apply it.',
-    open: false
   },
   'switchingprocedures.html': {
     enter: 'A title, who prepares and who reviews, then one step at a time: the kind of step, the device from the One-Line or a tag you type, and what is done to it.',
@@ -85,25 +75,21 @@ export const PAGE_HELP = Object.freeze({
     enter: 'One row for each cable: tag, from, to, conductors, size, insulation, voltage, load current and length. Raceways can be typed or come from Optimal Route.',
     get: 'The cable list that fill, voltage drop, short circuit damage checks, pull cards and cost all read, with a flag on rows that need attention.',
     means: 'The chip under each tag gives the check that is nearest its limit: the load against the ampacity, or the voltage drop. Above 100% the cable is too small. “No length” or “No load current” means that it isn’t checked.',
-    open: false
   },
   'panelschedule.html': {
     enter: 'The panel’s voltage, phases, main rating and number of circuits, then the tag of a load on each breaker. Loads that the Load List feeds from the panel can be placed with one button.',
     get: 'The amperes on each phase against the main, breakers that are smaller than their load, and the circuit directory.',
     means: 'The phase with the longest bar decides. Move single-phase loads off it until the phases are even, and keep it under the main.',
-    open: false
   },
   'racewayschedule.html': {
     enter: 'One row for each ductbank, tray and conduit: tag, size, and the start and end point as X, Y and Z.',
     get: 'A plan drawn from the points, with gaps and open ends marked, and the raceways that Optimal Route, Tray Fill, clash checks, supports and the hardware list use.',
     means: 'Without start and end points a raceway cannot be routed, checked for clashes or counted for hardware. Use one origin for all points.',
-    open: false
   },
   'ductbankroute.html': {
     enter: 'Cover depth, concrete, soil and earth temperature, the conduits by row and column, and the cable with its current in each conduit.',
     get: 'Whether every cable fits its limit and which one is closest, with conduit fill, temperatures and a heat map.',
     means: 'A cable passes when its current is below its ampacity in this bank. The center conduits run hottest, so move the heaviest cables outward before you increase a size.',
-    open: false
   },
   'cabletrayfill.html': {
     enter: 'Inside width and load depth of the tray, the tray type, and each cable with its conductors, size, outside diameter and weight. The conductors and the size are enough to start from typical values.',
@@ -174,7 +160,6 @@ export const PAGE_HELP = Object.freeze({
     enter: 'Trays, conduits and ductbanks with coordinates, and cables with a start and an end point. All of them can come from the project.',
     get: 'The path of each cable, its length, the raceways it uses and how full they become, in a table and in 3D.',
     means: 'Failed means that no raceway with room and the right cable group reaches the end. A field length is the part outside any raceway: add a raceway if it is long.',
-    open: false
   },
   'pullcards.html': {
     enter: 'For one pull: each straight run and bend, the cable’s weight and the cable maker’s limits, typed on the page. For a project: the routes from Optimal Route.',
@@ -230,7 +215,6 @@ export const PAGE_HELP = Object.freeze({
     enter: 'Pick devices from the One-Line or the library, set their trips, pick the cable or transformer to protect, and enter the fault current. In a project the fault current comes from Short Circuit.',
     get: 'Their time-current curves on one chart, and at your fault current the time each device takes and the gap to the next one.',
     means: 'The device nearest the load should trip first, with a gap to the next one up. Where the curves touch, both may open. Move the fault line along the chart to check other currents.',
-    open: false
   },
   'harmonics.html': {
     enter: 'For one load: voltage, fault level, current and the kind of drive. For a project: give loads a harmonic spectrum on the One-Line, and enter the maximum demand current here.',
@@ -336,7 +320,6 @@ export const PAGE_HELP = Object.freeze({
     enter: 'For one place: the fault current, the gap, the enclosure, the working distance and the clearing time, typed on the page. For a project: the One-Line with its supply, transformers, cables and devices with settings. Arc Flash works out the fault currents itself.',
     get: 'The energy at the worker, the arc flash boundary, the arc rating the clothing needs, how the energy grows with the clearing time, and a draft label.',
     means: 'The clearing time drives the energy, so check where it came from. A label is a draft until its data is complete and an engineer has approved it.',
-    open: false
   },
   'dcshortcircuit.html': {
     enter: 'Battery cells and internal resistance, cable and bus resistance, inductance, the protective devices and the arc data.',
@@ -437,7 +420,6 @@ export const PAGE_HELP = Object.freeze({
     enter: 'The components, categories and icons of the One-Line palette. Search the protective devices by maker or type.',
     get: 'Defaults for new components, and a list of the curves on file with how well each is supported.',
     means: 'Source verified means that a curve was compared with published data. An engineer still confirms it before settings are issued.',
-    open: false
   },
   'trustcenter.html': {
     enter: 'Nothing. Run the benchmarks.',
@@ -453,7 +435,6 @@ export const PAGE_HELP = Object.freeze({
     enter: 'Scan the QR code on a pull card or a label, or type part of a tag to find the cable or tray. The project has to be open in this browser.',
     get: 'The data of that one item, sized for a phone, with room to record what you find.',
     means: 'It shows the project as it is in this browser. Compare it with what is installed and record any difference.',
-    open: false
   },
   'samplegallery.html': {
     enter: 'Nothing. Choose a sample project.',
@@ -469,19 +450,16 @@ export const PAGE_HELP = Object.freeze({
     enter: 'Nothing. Find a tool by name, or press Site Help on any page.',
     get: 'The project steps, keyboard shortcuts and three lines on every page.',
     means: 'Each page works on its own. A project only saves you typing the same data again.',
-    open: false
   },
   'account.html': {
     enter: 'Your name and email, or your present and new password.',
     get: 'An updated profile and a list of the devices where you are signed in.',
     means: 'If you see a device you do not know, sign out all sessions and change the password.',
-    open: false
   },
   'admin.html': {
     enter: 'Sign in with an administrator account. Then filter the audit log or change the role of a user.',
     get: 'Users and their roles, requests to delete an account and the audit log.',
     means: 'A role decides what a user may change. Every change made here is written to the log.',
-    open: false
   }
 });
 

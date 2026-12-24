@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/trustcenter.js" defer></script>
 </head>
-<body class="trustcenter-page" data-report-title="Trust Center">
+<body class="trustcenter-page sleek" data-report-title="Trust Center">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell {"units":false} -->
   <nav class="top-nav" aria-label="Primary">
@@ -83,27 +83,28 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>Trust Center</h1>
-        <p>Run live calculation checks and review the broader validation catalog in one place. Screening-only studies are identified as such and are not presented as standards-compliance benchmarks.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Nothing. Run the benchmarks.</dd></div>
-          <div><dt>What you get</dt><dd>Known problems solved by the app’s calculations, each with the expected and the calculated value.</dd></div>
-          <div><dt>What it means</dt><dd>A pass shows that the arithmetic is right for that case. It does not check your inputs or prove that a design meets a code.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <details class="method-panel">
-        <summary>About These Benchmarks</summary>
-        <p>Each benchmark specifies fixed inputs and an expected output derived independently from the code under test. A passing result confirms the tested arithmetic only; it does not by itself establish compliance or validate every input and boundary condition.</p>
-        <p>Tolerances account for IEEE 754 floating-point rounding. Results outside tolerance indicate a potential regression in the calculation engine and should be investigated before relying on study outputs for design decisions.</p>
-        <p>Live checks cover EMF, Battery / UPS Sizing, Voltage Drop, Load Flow, Reliability, and Motor Starting. The reference catalog below covers additional published examples maintained on the <a href="validation.html">Validation &amp; Standards</a> page.</p>
-      </details>
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Trust Center</h1>
+          <p>Run live calculation checks and review the broader validation catalog in one place. Screening-only studies are identified as such and are not presented as standards-compliance benchmarks.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Nothing. Run the benchmarks.</dd></div>
+            <div><dt>What you get</dt><dd>Known problems solved by the app’s calculations, each with the expected and the calculated value.</dd></div>
+            <div><dt>What it means</dt><dd>A pass shows that the arithmetic is right for that case. It does not check your inputs or prove that a design meets a code.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>About These Benchmarks</summary>
+          <p>Each benchmark specifies fixed inputs and an expected output derived independently from the code under test. A passing result confirms the tested arithmetic only; it does not by itself establish compliance or validate every input and boundary condition.</p>
+          <p>Tolerances account for IEEE 754 floating-point rounding. Results outside tolerance indicate a potential regression in the calculation engine and should be investigated before relying on study outputs for design decisions.</p>
+          <p>Live checks cover EMF, Battery / UPS Sizing, Voltage Drop, Load Flow, Reliability, and Motor Starting. The reference catalog below covers additional published examples maintained on the <a href="validation.html">Validation &amp; Standards</a> page.</p>
+        </details>
+      </div>
 
       <section class="field-group" aria-labelledby="coverage-heading">
         <h2 id="coverage-heading">Validation Coverage</h2>

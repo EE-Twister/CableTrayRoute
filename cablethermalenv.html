@@ -31,7 +31,7 @@
     @media (max-width: 600px) { .ctenv-controls { flex-direction: column; align-items: stretch; } }
   </style>
 </head>
-<body class="ctenv-page" data-report-title="Cable Thermal Environment">
+<body class="ctenv-page sleek" data-report-title="Cable Thermal Environment">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell {"project": "save-load"} -->
   <nav class="top-nav" aria-label="Primary">
@@ -88,35 +88,36 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>Cable Thermal Environment</h1>
-        <p>Compare cable ampacity across tray, conduit, duct bank, and direct burial installations from one set of inputs. Each case shows a derating waterfall and the limiting factor.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>One cable and its load, the air and soil conditions, and the installations to compare: tray, conduit, duct bank or direct burial.</dd></div>
-          <div><dt>What you get</dt><dd>What the cable can carry in each installation against the load, the steps that reduce it, and the conductor temperature through a day.</dd></div>
-          <div><dt>What it means</dt><dd>Choose the installation you plan and the answer is about that one. When it is too small, work on the step that takes the most off.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Cable Thermal Environment</h1>
+          <p>Compare cable ampacity across tray, conduit, duct bank, and direct burial installations from one set of inputs. Each case shows a derating waterfall and the limiting factor.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>One cable and its load, the air and soil conditions, and the installations to compare: tray, conduit, duct bank or direct burial.</dd></div>
+            <div><dt>What you get</dt><dd>What the cable can carry in each installation against the load, the steps that reduce it, and the conductor temperature through a day.</dd></div>
+            <div><dt>What it means</dt><dd>Choose the installation you plan and the answer is about that one. When it is too small, work on the step that takes the most off.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>About This Study</summary>
+          <p>This page orchestrates the existing IEC 60287-1-1 ampacity engine and the NEC 310 derating factors. It does not introduce new thermal physics — it runs each enabled installation method through the same cable + environment inputs so they can be compared directly.</p>
+          <dl class="drc-rule-list">
+            <dt>IEC 60287-1-1:2023</dt><dd>Steady-state thermal-circuit current rating; supplies the base ampacity for every case.</dd>
+            <dt>IEC 60287-2-1</dt><dd>External thermal resistance T4 (soil, conduit, free air) and mutual heating between buried cables.</dd>
+            <dt>NEC 310.15(B)(1)(a)</dt><dd>Ambient temperature correction factor shown in the waterfall.</dd>
+            <dt>NEC 392.80(A)</dt><dd>Tray fill correction for single-layer touching cables.</dd>
+          </dl>
+        </details>
+      </div>
 
-      <details class="method-panel">
-        <summary>About This Study</summary>
-        <p>This page orchestrates the existing IEC 60287-1-1 ampacity engine and the NEC 310 derating factors. It does not introduce new thermal physics — it runs each enabled installation method through the same cable + environment inputs so they can be compared directly.</p>
-        <dl class="drc-rule-list">
-          <dt>IEC 60287-1-1:2023</dt><dd>Steady-state thermal-circuit current rating; supplies the base ampacity for every case.</dd>
-          <dt>IEC 60287-2-1</dt><dd>External thermal resistance T4 (soil, conduit, free air) and mutual heating between buried cables.</dd>
-          <dt>NEC 310.15(B)(1)(a)</dt><dd>Ambient temperature correction factor shown in the waterfall.</dd>
-          <dt>NEC 392.80(A)</dt><dd>Tray fill correction for single-layer touching cables.</dd>
-        </dl>
-      </details>
-
-      <div class="sizing-columns">
+      <div class="tool-columns">
       <!-- Inputs form -->
-      <section class="card">
+      <section class="tool-columns__inputs card">
         <div id="site-strip-place"></div>
         <form id="ctenv-form" autocomplete="off">
           <div class="field-row" id="ct-cable-row" hidden>
@@ -290,10 +291,10 @@
 
       </section>
 
-      <div>
+      <div class="tool-columns__answer">
         <div id="ctenv-sketch"></div>
         <!-- The answer, the comparison and the working of the last run -->
-        <section id="ctenv-results" class="card" role="region" aria-label="Installation comparison" data-say-result data-study-result="cableThermalEnvironment">
+        <section id="ctenv-results" role="region" aria-label="Installation comparison" data-say-result data-study-result="cableThermalEnvironment">
           <p class="ctenv-empty" id="ctenv-empty-msg" data-no-result>Run the analysis to see results.</p>
           <div id="ctenv-body"></div>
         </section>

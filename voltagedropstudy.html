@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/voltagedropstudy.js" defer></script>
 </head>
-<body class="voltagedropstudy-page" data-report-title="Voltage Drop">
+<body class="voltagedropstudy-page sleek" data-report-title="Voltage Drop">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -89,49 +89,49 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>Voltage Drop</h1>
-        <p class="page-subtitle">Check the voltage drop of each cable and of the whole path from the source, for cables you type here or for the project’s Cable Schedule.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Cables with a size, length, current and voltage, typed or pasted on the page or taken from the Cable Schedule. A project’s current can also come from Load Flow or the Load List.</dd></div>
-          <div><dt>What you get</dt><dd>The drop in each cable and along each path from the source, with a larger size where one helps.</dd></div>
-          <div><dt>What it means</dt><dd>The NEC recommends no more than 3 percent for a feeder or a branch and 5 percent together. Warn starts at 80 percent of that. Not checked means that a value is missing.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <details class="method-panel">
-        <summary>Method &amp; Standards</summary>
-        <p>Voltage drop is calculated using the project AC resistance/reactance model and load
-        power factor. The current and voltage of the Cable Schedule come first. A missing current is
-        taken from the saved Load Flow study, then from the Load List. For a feeder with neither, it is the sum of the
-        loads it feeds, all at full load and spread evenly over the phases. One phase may carry more.</p>
-        <p>A control cable is worked out as single phase, and on its own path when its voltage differs from the feeder's.</p>
-        <pre>VD₃φ = √3 × I × (R cosφ + X sinφ) × L
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Voltage Drop</h1>
+          <p class="page-subtitle">Check the voltage drop of each cable and of the whole path from the source, for cables you type here or for the project’s Cable Schedule.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Cables with a size, length, current and voltage, typed or pasted on the page or taken from the Cable Schedule. A project’s current can also come from Load Flow or the Load List.</dd></div>
+            <div><dt>What you get</dt><dd>The drop in each cable and along each path from the source, with a larger size where one helps.</dd></div>
+            <div><dt>What it means</dt><dd>The NEC recommends no more than 3 percent for a feeder or a branch and 5 percent together. Warn starts at 80 percent of that. Not checked means that a value is missing.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Standards</summary>
+          <p>Voltage drop is calculated using the project AC resistance/reactance model and load
+          power factor. The current and voltage of the Cable Schedule come first. A missing current is
+          taken from the saved Load Flow study, then from the Load List. For a feeder with neither, it is the sum of the
+          loads it feeds, all at full load and spread evenly over the phases. One phase may carry more.</p>
+          <p>A control cable is worked out as single phase, and on its own path when its voltage differs from the feeder's.</p>
+          <pre>VD₃φ = √3 × I × (R cosφ + X sinφ) × L
 VD₁φ = 2 × I × (R cosφ + X sinφ) × L</pre>
-        <p><strong>NEC recommendations (informational notes):</strong></p>
-        <ul>
-          <li>NEC 215.2(A)(3): Feeder circuits — ≤ 3 % recommended</li>
-          <li>NEC 210.19(A)(1): Branch circuits — ≤ 3 % recommended</li>
-          <li>Combined feeder + branch — ≤ 5 % recommended</li>
-        </ul>
-        <p>Feeder and branch results are also accumulated along connected cable paths for the
-        combined 5% recommendation. The 3% for one cable is replaced by the voltage drop limit of the project's design
-        basis, set on the Dashboard. Cables without length, load current, voltage, or conductor-size data are marked
-        <strong>Not checked</strong> but remain listed in the table. A cable counts as a
-        feeder when the equipment at its far end feeds other circuits: a Load List row names it as the source, two or
-        more cables leave it, or one cable leaves it with a different current. A cable that only carries on with the
-        same current, for example through a disconnect, stays part of its branch circuit. Imported cables that carry a
-        <em>Circuit Type</em> or <em>Service Type</em> field use that instead.</p>
-      </details>
-
-      <div id="page-view-switch" class="view-switch" role="group" aria-label="What to work on" hidden data-study-lifecycle-ignore>
-        <button type="button" class="btn" data-show-view="quick" aria-pressed="false">Typed cables</button>
-        <button type="button" class="btn" data-show-view="project" aria-pressed="false">Cable Schedule</button>
+          <p><strong>NEC recommendations (informational notes):</strong></p>
+          <ul>
+            <li>NEC 215.2(A)(3): Feeder circuits — ≤ 3 % recommended</li>
+            <li>NEC 210.19(A)(1): Branch circuits — ≤ 3 % recommended</li>
+            <li>Combined feeder + branch — ≤ 5 % recommended</li>
+          </ul>
+          <p>Feeder and branch results are also accumulated along connected cable paths for the
+          combined 5% recommendation. The 3% for one cable is replaced by the voltage drop limit of the project's design
+          basis, set on the Dashboard. Cables without length, load current, voltage, or conductor-size data are marked
+          <strong>Not checked</strong> but remain listed in the table. A cable counts as a
+          feeder when the equipment at its far end feeds other circuits: a Load List row names it as the source, two or
+          more cables leave it, or one cable leaves it with a different current. A cable that only carries on with the
+          same current, for example through a disconnect, stays part of its branch circuit. Imported cables that carry a
+          <em>Circuit Type</em> or <em>Service Type</em> field use that instead.</p>
+        </details>
+        <div id="page-view-switch" class="view-switch" role="group" aria-label="What to work on" hidden data-study-lifecycle-ignore>
+          <button type="button" class="btn" data-show-view="quick" aria-pressed="false">Typed cables</button>
+          <button type="button" class="btn" data-show-view="project" aria-pressed="false">Cable Schedule</button>
+        </div>
       </div>
 
       <div id="controls" class="controls-row" data-page-view="project">

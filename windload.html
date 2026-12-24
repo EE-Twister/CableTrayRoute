@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/windload.js" defer></script>
 </head>
-<body class="windload-page" data-report-title="Wind Load">
+<body class="windload-page sleek" data-report-title="Wind Load">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -89,62 +89,63 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>Wind Load</h1>
-        <p class="page-subtitle">Calculate wind pressure and side force on outdoor cable tray per ASCE 7-22.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Basic wind speed from the ASCE 7 Hazard Tool, the exposure category, the height of the tray above grade, the height of its side and the support span.</dd></div>
-          <div><dt>What you get</dt><dd>Design wind pressure and the side force per foot and on each support.</dd></div>
-          <div><dt>What it means</dt><dd>The side force is what the support and its bracing must resist. Speed counts most, because the force grows with its square. A higher tray, a higher side and a longer span raise it too.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Wind Load</h1>
+          <p class="page-subtitle">Calculate wind pressure and side force on outdoor cable tray per ASCE 7-22.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Basic wind speed from the ASCE 7 Hazard Tool, the exposure category, the height of the tray above grade, the height of its side and the support span.</dd></div>
+            <div><dt>What you get</dt><dd>Design wind pressure and the side force per foot and on each support.</dd></div>
+            <div><dt>What it means</dt><dd>The side force is what the support and its bracing must resist. Speed counts most, because the force grows with its square. A higher tray, a higher side and a longer span raise it too.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>Wind loads are calculated per <strong>ASCE 7-22 Chapter 26</strong> (General Wind
+          Requirements) and <strong>Chapter 29</strong> (Wind Loads on Other Structures).</p>
 
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>Wind loads are calculated per <strong>ASCE 7-22 Chapter 26</strong> (General Wind
-        Requirements) and <strong>Chapter 29</strong> (Wind Loads on Other Structures).</p>
+          <p>Velocity pressure at height <em>z</em>:</p>
+          <pre>q_z = 0.00256 × K_z × K_zt × K_e × V²   (lb/ft²)</pre>
 
-        <p>Velocity pressure at height <em>z</em>:</p>
-        <pre>q_z = 0.00256 × K_z × K_zt × K_e × V²   (lb/ft²)</pre>
+          <p>Design wind force on tray projected area:</p>
+          <pre>F = q_z × K_d × G × C_f × A_f, and at least 16 lb/ft² × A_f</pre>
 
-        <p>Design wind force on tray projected area:</p>
-        <pre>F = q_z × K_d × G × C_f × A_f, and at least 16 lb/ft² × A_f</pre>
+          <p>Parameters:</p>
+          <ul>
+            <li><strong>K_z</strong> — velocity pressure exposure coefficient per ASCE 7-22 Table 26.10-1 (power-law formula)</li>
+            <li><strong>K_zt</strong> — topographic factor (1.0 flat terrain, &gt;1.0 near hilltops or ridges)</li>
+            <li><strong>V</strong> — basic wind speed (mph) from ASCE 7-22 Fig. 26.5-1A (Risk Cat II)</li>
+            <li><strong>G = 0.85</strong> — gust factor for rigid structures (ASCE 7-22 §26.11)</li>
+            <li><strong>C_f</strong> — force coefficient 2.0 for every fill, cover and tray type, or your own value. ASCE 7 has no value for cable tray. 2.0 is the value of ASCE's guide for petrochemical plants</li>
+            <li><strong>K_d = 0.85</strong> — wind directionality factor (ASCE 7-22 §26.6)</li>
+            <li><strong>A_f</strong> — projected area = side height (ft) × span length (ft) × optional exposed-area factor. The wind blows sideways, so it meets the side of the tray and not its width</li>
+            <li><strong>16 lb/ft²</strong> — the least wind pressure on the projected area (ASCE 7 §29.7)</li>
+          </ul>
 
-        <p>Parameters:</p>
-        <ul>
-          <li><strong>K_z</strong> — velocity pressure exposure coefficient per ASCE 7-22 Table 26.10-1 (power-law formula)</li>
-          <li><strong>K_zt</strong> — topographic factor (1.0 flat terrain, &gt;1.0 near hilltops or ridges)</li>
-          <li><strong>V</strong> — basic wind speed (mph) from ASCE 7-22 Fig. 26.5-1A (Risk Cat II)</li>
-          <li><strong>G = 0.85</strong> — gust factor for rigid structures (ASCE 7-22 §26.11)</li>
-          <li><strong>C_f</strong> — force coefficient 2.0 for every fill, cover and tray type, or your own value. ASCE 7 has no value for cable tray. 2.0 is the value of ASCE's guide for petrochemical plants</li>
-          <li><strong>K_d = 0.85</strong> — wind directionality factor (ASCE 7-22 §26.6)</li>
-          <li><strong>A_f</strong> — projected area = side height (ft) × span length (ft) × optional exposed-area factor. The wind blows sideways, so it meets the side of the tray and not its width</li>
-          <li><strong>16 lb/ft²</strong> — the least wind pressure on the projected area (ASCE 7 §29.7)</li>
-        </ul>
+          <p>One tray on its own is calculated. Uplift on covers, and shelter from other trays or a pipe rack, are not covered.</p>
 
-        <p>One tray on its own is calculated. Uplift on covers, and shelter from other trays or a pipe rack, are not covered.</p>
+          <p>NEMA tray capacity screening uses traditional load-class definitions. A
+          class is a strength rating, so on a span shorter than the rated one the
+          allowable uniform load scales with the inverse square of span. A span longer
+          than the rated one is not passed. Verify final capacity, width effects, and support spacing
+          with the selected manufacturer's load tables.</p>
 
-        <p>NEMA tray capacity screening uses traditional load-class definitions. A
-        class is a strength rating, so on a span shorter than the rated one the
-        allowable uniform load scales with the inverse square of span. A span longer
-        than the rated one is not passed. Verify final capacity, width effects, and support spacing
-        with the selected manufacturer's load tables.</p>
-
-        <p>Citations:
-          <a href="docs/standards.html">ASCE 7-22 §26 and §29</a>,
-          NEMA VE 1-2017, NEMA VE 2-2006.
-          See <a href="docs/guide.html?doc=wind-load">Wind Load Assumptions</a> for construction and cover handling.
-        </p>
-        <p>See also:
-          <a href="supportspan.html">Support Span</a>,
-          <a href="seismicBracing.html">Seismic Bracing</a>.
-        </p>
-      </details>
+          <p>Citations:
+            <a href="docs/standards.html">ASCE 7-22 §26 and §29</a>,
+            NEMA VE 1-2017, NEMA VE 2-2006.
+            See <a href="docs/guide.html?doc=wind-load">Wind Load Assumptions</a> for construction and cover handling.
+          </p>
+          <p>See also:
+            <a href="supportspan.html">Support Span</a>,
+            <a href="seismicBracing.html">Seismic Bracing</a>.
+          </p>
+        </details>
+      </div>
 
       <div id="site-strip-place"></div>
 

@@ -22,7 +22,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/structuralcombinations.js" defer></script>
 </head>
-<body class="structuralcombinations-page" data-report-title="Load Combinations">
+<body class="structuralcombinations-page sleek" data-report-title="Load Combinations">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -91,74 +91,75 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>Load Combinations</h1>
-        <p class="page-subtitle">Combine weight, snow, wind and earthquake on tray supports, and check them against the support capacity.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Tray and cable weight, wind and seismic data for the site, the geometry, and the capacity of the support if you know it.</dd></div>
-          <div><dt>What you get</dt><dd>Vertical and lateral load for each ASCE 7 combination, LRFD or ASD, with the one that governs marked.</dd></div>
-          <div><dt>What it means</dt><dd>Compare LRFD results with a design strength and ASD results with an allowable load. Different combinations can govern vertically and sideways.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Load Combinations</h1>
+          <p class="page-subtitle">Combine weight, snow, wind and earthquake on tray supports, and check them against the support capacity.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Tray and cable weight, wind and seismic data for the site, the geometry, and the capacity of the support if you know it.</dd></div>
+            <div><dt>What you get</dt><dd>Vertical and lateral load for each ASCE 7 combination, LRFD or ASD, with the one that governs marked.</dd></div>
+            <div><dt>What it means</dt><dd>Compare LRFD results with a design strength and ASD results with an allowable load. Different combinations can govern vertically and sideways.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>This page combines the loads on cable tray supports per <strong>ASCE 7-22</strong> and names the
+          combination that governs. It replaces Structural Load Combinations, Seismic + Wind and
+          LRFD Load Combinations, which used the same list.</p>
 
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>This page combines the loads on cable tray supports per <strong>ASCE 7-22</strong> and names the
-        combination that governs. It replaces Structural Load Combinations, Seismic + Wind and
-        LRFD Load Combinations, which used the same list.</p>
+          <p><strong>D</strong> = tray + cable weight. <strong>S</strong> = snow on the tray.
+          <strong>W</strong> = wind, with q<sub>z</sub> = 0.00256 × K<sub>z</sub> × K<sub>zt</sub> × K<sub>e</sub> × V²
+          on the side of the tray, with K<sub>d</sub> 0.85, the same force coefficient C<sub>f</sub> as
+          <a href="windload.html">Wind Load</a> and at least 16 lb/ft².
+          <strong>Eh</strong> = earthquake sideways and <strong>Ev</strong> = 0.2 × S<sub>DS</sub> × weight, up or down.
+          Live, roof live and rain loads are zero for a cable tray.</p>
 
-        <p><strong>D</strong> = tray + cable weight. <strong>S</strong> = snow on the tray.
-        <strong>W</strong> = wind, with q<sub>z</sub> = 0.00256 × K<sub>z</sub> × K<sub>zt</sub> × K<sub>e</sub> × V²
-        on the side of the tray, with K<sub>d</sub> 0.85, the same force coefficient C<sub>f</sub> as
-        <a href="windload.html">Wind Load</a> and at least 16 lb/ft².
-        <strong>Eh</strong> = earthquake sideways and <strong>Ev</strong> = 0.2 × S<sub>DS</sub> × weight, up or down.
-        Live, roof live and rain loads are zero for a cable tray.</p>
+          <p><strong>Edition of the earthquake force:</strong> the page starts with §13.3.1 of ASCE 7-16,
+          F<sub>p</sub> = (0.4·a<sub>p</sub>·S<sub>DS</sub>·W<sub>p</sub>) / (R<sub>p</sub>/I<sub>p</sub>) × (1 + 2z/h).
+          Choose ASCE 7-22 where your code names it, as IBC 2024 does. Then
+          F<sub>p</sub> = 0.4·S<sub>DS</sub>·I<sub>p</sub>·W<sub>p</sub> × (H<sub>f</sub>/R<sub>μ</sub>) × (CAR/R<sub>po</sub>), with
+          H<sub>f</sub> = 1 + 2.5z/h and R<sub>μ</sub> 1.3 above grade. High in a building that is up to 44% more for a tray with braces.</p>
 
-        <p><strong>Edition of the earthquake force:</strong> the page starts with §13.3.1 of ASCE 7-16,
-        F<sub>p</sub> = (0.4·a<sub>p</sub>·S<sub>DS</sub>·W<sub>p</sub>) / (R<sub>p</sub>/I<sub>p</sub>) × (1 + 2z/h).
-        Choose ASCE 7-22 where your code names it, as IBC 2024 does. Then
-        F<sub>p</sub> = 0.4·S<sub>DS</sub>·I<sub>p</sub>·W<sub>p</sub> × (H<sub>f</sub>/R<sub>μ</sub>) × (CAR/R<sub>po</sub>), with
-        H<sub>f</sub> = 1 + 2.5z/h and R<sub>μ</sub> 1.3 above grade. High in a building that is up to 44% more for a tray with braces.</p>
+          <p><strong>Anchors in concrete or masonry</strong> take the sideways earthquake force times the overstrength
+          factor, 2.0 for cable tray (ASCE 7 §13.4.2). The page shows their load on its own line. The capacity you
+          type is held against the load without the factor. Where it would be too small for such anchors, the
+          page says “Check the anchors” in place of a pass.</p>
 
-        <p><strong>Anchors in concrete or masonry</strong> take the sideways earthquake force times the overstrength
-        factor, 2.0 for cable tray (ASCE 7 §13.4.2). The page shows their load on its own line. The capacity you
-        type is held against the load without the factor. Where it would be too small for such anchors, the
-        page says “Check the anchors” in place of a pass.</p>
-
-        <p><strong>Strength design (LRFD)</strong> per §2.3.1 and §2.3.6:</p>
-        <ul>
-          <li>LC-D1: 1.4D</li>
-          <li>LC-D2: 1.2D + 0.3S</li>
-          <li>LC-G1: 1.2D + 1.0S + 0.5W</li>
-          <li>LC-W1: 1.2D + 1.0W</li>
-          <li>LC-W2: 0.9D + 1.0W</li>
-          <li>LC-W3: 1.2D + 1.0W + 0.3S</li>
-          <li>LC-S1: 1.2D + Ev + Eh + 0.15S</li>
-          <li>LC-S2: 0.9D − Ev + Eh</li>
-        </ul>
-        <p><strong>Allowable stress design (ASD)</strong> per §2.4.1 and §2.4.5:</p>
-        <ul>
-          <li>ASD-1: D</li>
-          <li>ASD-2: D + 0.6W</li>
-          <li>ASD-3: 0.6D + 0.6W</li>
-          <li>ASD-4: D + 0.7Ev + 0.7Eh</li>
-          <li>ASD-5: 0.6D − 0.7Ev + 0.7Eh</li>
-          <li>ASD-6: D + 0.7S</li>
-          <li>ASD-7: D + 0.45W + 0.525S</li>
-          <li>ASD-8: D + 0.525Ev + 0.525Eh + 0.1S</li>
-        </ul>
-        <p>A combination whose own load is zero (snow, wind or earthquake) does not apply and never governs.
-        For an indoor or sheltered tray, enter 0 for the wind speed.</p>
-        <p>Sources: ASCE 7-22 §2.3, §2.4, §12.4.2; §13.3.1 of ASCE 7-16 and ASCE 7-22; NEMA VE 2.
-          See also <a href="seismicBracing.html">Seismic Bracing</a>,
-          <a href="windload.html">Wind Load</a> and
-          <a href="supportspan.html">Support Span</a>.</p>
-      </details>
+          <p><strong>Strength design (LRFD)</strong> per §2.3.1 and §2.3.6:</p>
+          <ul>
+            <li>LC-D1: 1.4D</li>
+            <li>LC-D2: 1.2D + 0.3S</li>
+            <li>LC-G1: 1.2D + 1.0S + 0.5W</li>
+            <li>LC-W1: 1.2D + 1.0W</li>
+            <li>LC-W2: 0.9D + 1.0W</li>
+            <li>LC-W3: 1.2D + 1.0W + 0.3S</li>
+            <li>LC-S1: 1.2D + Ev + Eh + 0.15S</li>
+            <li>LC-S2: 0.9D − Ev + Eh</li>
+          </ul>
+          <p><strong>Allowable stress design (ASD)</strong> per §2.4.1 and §2.4.5:</p>
+          <ul>
+            <li>ASD-1: D</li>
+            <li>ASD-2: D + 0.6W</li>
+            <li>ASD-3: 0.6D + 0.6W</li>
+            <li>ASD-4: D + 0.7Ev + 0.7Eh</li>
+            <li>ASD-5: 0.6D − 0.7Ev + 0.7Eh</li>
+            <li>ASD-6: D + 0.7S</li>
+            <li>ASD-7: D + 0.45W + 0.525S</li>
+            <li>ASD-8: D + 0.525Ev + 0.525Eh + 0.1S</li>
+          </ul>
+          <p>A combination whose own load is zero (snow, wind or earthquake) does not apply and never governs.
+          For an indoor or sheltered tray, enter 0 for the wind speed.</p>
+          <p>Sources: ASCE 7-22 §2.3, §2.4, §12.4.2; §13.3.1 of ASCE 7-16 and ASCE 7-22; NEMA VE 2.
+            See also <a href="seismicBracing.html">Seismic Bracing</a>,
+            <a href="windload.html">Wind Load</a> and
+            <a href="supportspan.html">Support Span</a>.</p>
+        </details>
+      </div>
 
       <div id="site-strip-place"></div>
 

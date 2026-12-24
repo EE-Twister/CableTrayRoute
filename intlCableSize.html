@@ -22,7 +22,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/intlCableSize.js" defer></script>
 </head>
-<body class="intlcablesize-page" data-report-title="International Cable Sizing">
+<body class="intlcablesize-page sleek" data-report-title="International Cable Sizing">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -84,86 +84,87 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>International Cable Sizing</h1>
-        <p class="page-subtitle">Size cables to IEC 60364-5-52, BS 7671 or AS/NZS 3008.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The standard, how the cable is installed, conductor, insulation, design current, ambient temperature and number of grouped circuits.</dd></div>
-          <div><dt>What you get</dt><dd>The smallest size that carries the current, or a check of the size you give, beside the sizes next to it.</dd></div>
-          <div><dt>What it means</dt><dd>What the cable carries after the temperature and grouping factors must be at least the design current. Voltage drop, fault rating and the protective device are separate checks.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>International Cable Sizing</h1>
+          <p class="page-subtitle">Size cables to IEC 60364-5-52, BS 7671 or AS/NZS 3008.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>The standard, how the cable is installed, conductor, insulation, design current, ambient temperature and number of grouped circuits.</dd></div>
+            <div><dt>What you get</dt><dd>The smallest size that carries the current, or a check of the size you give, beside the sizes next to it.</dd></div>
+            <div><dt>What it means</dt><dd>What the cable carries after the temperature and grouping factors must be at least the design current. Voltage drop, fault rating and the protective device are separate checks.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>Cable sizing determines the minimum conductor cross-section that carries
+          the design current (I<sub>b</sub>) without exceeding the conductor's rated
+          maximum temperature. The derated ampacity must satisfy:</p>
+          <pre>I<sub>b</sub> &le; I<sub>z</sub>&prime; = I<sub>z</sub> &times; C<sub>a</sub> &times; C<sub>g</sub></pre>
+          <p>Where:</p>
+          <ul>
+            <li><strong>I<sub>z</sub></strong> — tabulated base ampacity at reference conditions (A)</li>
+            <li><strong>C<sub>a</sub></strong> — ambient temperature correction factor</li>
+            <li><strong>C<sub>g</sub></strong> — grouping (bunching) derating factor</li>
+          </ul>
 
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>Cable sizing determines the minimum conductor cross-section that carries
-        the design current (I<sub>b</sub>) without exceeding the conductor's rated
-        maximum temperature. The derated ampacity must satisfy:</p>
-        <pre>I<sub>b</sub> &le; I<sub>z</sub>&prime; = I<sub>z</sub> &times; C<sub>a</sub> &times; C<sub>g</sub></pre>
-        <p>Where:</p>
-        <ul>
-          <li><strong>I<sub>z</sub></strong> — tabulated base ampacity at reference conditions (A)</li>
-          <li><strong>C<sub>a</sub></strong> — ambient temperature correction factor</li>
-          <li><strong>C<sub>g</sub></strong> — grouping (bunching) derating factor</li>
-        </ul>
+          <p><strong>Supported standards:</strong></p>
+          <ul>
+            <li><strong>IEC 60364-5-52:2009</strong> — International, reference ambient 30 °C.
+              Ampacities from Tables B.52.2 to B.52.5 and B.52.10 to B.52.13. Temperature
+              correction from Table B.52.14. Grouping factors from Table B.52.17.</li>
+            <li><strong>BS 7671:2018 (18th Edition)</strong> — UK wiring regulations.
+              Uses the IEC 60364-5-52 values. For multicore copper cable they equal
+              Tables 4D2A and 4E2A of Appendix 4. Reference ambient 30 °C.</li>
+            <li><strong>AS/NZS 3008.1.1:2017</strong> — Australia and New Zealand.
+              Reference ambient 40 °C. The ampacities are derived values, not the tables of the standard.
+              For three-core XLPE copper cable they are 3 to 23% below the ratings cable makers publish.
+              PVC and aluminium were not compared. The grouping factors are those of IEC 60364-5-52.
+              Temperature correction above 40 °C from published manufacturer and table data
+              for 90 °C XLPE and 75 °C PVC; check it against Table 27 of your copy of the standard.</li>
+          </ul>
 
-        <p><strong>Supported standards:</strong></p>
-        <ul>
-          <li><strong>IEC 60364-5-52:2009</strong> — International, reference ambient 30 °C.
-            Ampacities from Tables B.52.2 to B.52.5 and B.52.10 to B.52.13. Temperature
-            correction from Table B.52.14. Grouping factors from Table B.52.17.</li>
-          <li><strong>BS 7671:2018 (18th Edition)</strong> — UK wiring regulations.
-            Uses the IEC 60364-5-52 values. For multicore copper cable they equal
-            Tables 4D2A and 4E2A of Appendix 4. Reference ambient 30 °C.</li>
-          <li><strong>AS/NZS 3008.1.1:2017</strong> — Australia and New Zealand.
-            Reference ambient 40 °C. The ampacities are derived values, not the tables of the standard.
-            For three-core XLPE copper cable they are 3 to 23% below the ratings cable makers publish.
-            PVC and aluminium were not compared. The grouping factors are those of IEC 60364-5-52.
-            Temperature correction above 40 °C from published manufacturer and table data
-            for 90 °C XLPE and 75 °C PVC; check it against Table 27 of your copy of the standard.</li>
-        </ul>
+          <p><strong>Installation methods:</strong></p>
+          <ul>
+            <li><strong>B2</strong> — Multicore cable in conduit on wall or surface trunking.
+              Several circuits in one conduit are always a bunch.</li>
+            <li><strong>C</strong> — Multicore cable clipped direct to a
+              non-metallic surface (wall, structure).</li>
+            <li><strong>E</strong> — Multicore cable in free air or on a perforated cable tray.</li>
+            <li><strong>F</strong> — Single-core cables touching in free air, three in trefoil or two side by side.
+              Available from 25 mm².</li>
+          </ul>
 
-        <p><strong>Installation methods:</strong></p>
-        <ul>
-          <li><strong>B2</strong> — Multicore cable in conduit on wall or surface trunking.
-            Several circuits in one conduit are always a bunch.</li>
-          <li><strong>C</strong> — Multicore cable clipped direct to a
-            non-metallic surface (wall, structure).</li>
-          <li><strong>E</strong> — Multicore cable in free air or on a perforated cable tray.</li>
-          <li><strong>F</strong> — Single-core cables touching in free air, three in trefoil or two side by side.
-            Available from 25 mm².</li>
-        </ul>
+          <p><strong>Grouped cables:</strong> the factor depends on how the cables lie. Nine cables
+          keep 50% of their rating in a bunch, 70% in one layer on a wall and 72% in one layer on a
+          perforated tray. The factors are for equal cables that touch and carry the same load.</p>
 
-        <p><strong>Grouped cables:</strong> the factor depends on how the cables lie. Nine cables
-        keep 50% of their rating in a bunch, 70% in one layer on a wall and 72% in one layer on a
-        perforated tray. The factors are for equal cables that touch and carry the same load.</p>
+          <p><strong>Aluminium conductors:</strong> available in 16 mm² and above only.
+          They carry about 72 to 81% of what the same size in copper carries.</p>
 
-        <p><strong>Aluminium conductors:</strong> available in 16 mm² and above only.
-        They carry about 72 to 81% of what the same size in copper carries.</p>
+          <p><strong>Limitations:</strong> This tool covers the single-cable ampacity
+          check. Voltage drop, short-circuit withstand, and protection coordination
+          require separate analysis. Ground burial (Method D1/D2) and harmonic
+          derating are not included in this calculator. Always verify the
+          values against the current edition of the applicable standard before final design.</p>
 
-        <p><strong>Limitations:</strong> This tool covers the single-cable ampacity
-        check. Voltage drop, short-circuit withstand, and protection coordination
-        require separate analysis. Ground burial (Method D1/D2) and harmonic
-        derating are not included in this calculator. Always verify the
-        values against the current edition of the applicable standard before final design.</p>
-
-        <p>Citations:
-          <a href="docs/standards.html">IEC 60364-5-52, BS 7671:2018, AS/NZS 3008.1.1</a>
-        </p>
-        <p>See also:
-          <a href="cableschedule.html">Cable Schedule</a>,
-          <a href="cabletrayfill.html">Tray Fill</a>.
-        </p>
-      </details>
+          <p>Citations:
+            <a href="docs/standards.html">IEC 60364-5-52, BS 7671:2018, AS/NZS 3008.1.1</a>
+          </p>
+          <p>See also:
+            <a href="cableschedule.html">Cable Schedule</a>,
+            <a href="cabletrayfill.html">Tray Fill</a>.
+          </p>
+        </details>
+      </div>
 
       <div id="site-strip-place"></div>
-      <div class="sizing-columns">
-      <div id="intl-inputs">
+      <div class="tool-columns">
+      <div id="intl-inputs" class="tool-columns__inputs">
       <div class="field-row" id="project-cable-row" hidden>
         <label for="project-cable">Fill from a project cable</label>
         <select id="project-cable" aria-describedby="project-cable-hint"><option value="">Nothing picked, type the values</option></select>
@@ -343,7 +344,7 @@
       </div>
 
       </div>
-      <div id="results" role="region" data-say-result aria-label="Cable sizing results"><p data-no-result>Enter the design current, then press Size Cable.</p></div>
+      <div id="results" role="region" data-say-result aria-label="Cable sizing results" class="tool-columns__answer"><p data-no-result>Enter the design current, then press Size Cable.</p></div>
       </div>
 
       <nav class="step-nav" aria-label="Workflow navigation">

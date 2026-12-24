@@ -21,7 +21,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/datamanager.js" defer></script>
 </head>
-<body class="dashboard-page data-manager-page" data-report-title="One-Line Data Manager">
+<body class="dashboard-page data-manager-page sleek" data-report-title="One-Line Data Manager">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -90,21 +90,22 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>One-Line Data Manager</h1>
-        <p class="page-subtitle">Review, filter, export, and batch-edit common One-Line component data without leaving the project model.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help">
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Filter the One-Line components, tick the ones to change, then pick a field and a value. Or send the table to Excel, edit it and import it again.</dd></div>
-          <div><dt>What you get</dt><dd>The common data of every component in one table, and a list of the changes to review before they are applied.</dd></div>
-          <div><dt>What it means</dt><dd>Changes go straight to the One-Line of the active scenario and make studies that used the old values out of date. A component with a row in the Equipment List, Load List or Panel Schedule shares its voltage and tag with that row, so both change.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>One-Line Data Manager</h1>
+          <p class="page-subtitle">Review, filter, export, and batch-edit common One-Line component data without leaving the project model.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Filter the One-Line components, tick the ones to change, then pick a field and a value. Or send the table to Excel, edit it and import it again.</dd></div>
+            <div><dt>What you get</dt><dd>The common data of every component in one table, and a list of the changes to review before they are applied.</dd></div>
+            <div><dt>What it means</dt><dd>Changes go straight to the One-Line of the active scenario and make studies that used the old values out of date. A component with a row in the Equipment List, Load List or Panel Schedule shares its voltage and tag with that row, so both change.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+      </div>
       <section class="card" aria-label="Data Manager controls">
         <div class="dm-controls">
           <label for="dm-search">Find component

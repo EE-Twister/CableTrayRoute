@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="style.css" />
   <script type="module" src="dist/admin.js" defer></script>
 </head>
-<body class="admin-page" data-report-title="Admin">
+<body class="admin-page sleek" data-report-title="Admin">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell {"compact": false, "units": false, "project": "none"} -->
   <nav class="top-nav" aria-label="Primary">
@@ -58,21 +58,22 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>Admin</h1>
-        <p class="page-subtitle">Manage users, roles, and audit trail. Visible to <strong>admin</strong> role only.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help">
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Sign in with an administrator account. Then filter the audit log or change the role of a user.</dd></div>
-          <div><dt>What you get</dt><dd>Users and their roles, requests to delete an account and the audit log.</dd></div>
-          <div><dt>What it means</dt><dd>A role decides what a user may change. Every change made here is written to the log.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Admin</h1>
+          <p class="page-subtitle">Manage users, roles, and audit trail. Visible to <strong>admin</strong> role only.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Sign in with an administrator account. Then filter the audit log or change the role of a user.</dd></div>
+            <div><dt>What you get</dt><dd>Users and their roles, requests to delete an account and the audit log.</dd></div>
+            <div><dt>What it means</dt><dd>A role decides what a user may change. Every change made here is written to the log.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+      </div>
       <!-- Access guard: shown while checking role, hidden once confirmed -->
       <div id="admin-access-check" class="study-card" aria-live="polite">
         <p>Verifying access…</p>

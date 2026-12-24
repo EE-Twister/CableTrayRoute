@@ -24,7 +24,7 @@
 <script type="module" src="dirtyTracker.js"></script>
 <script type="module" src="dist/ductbankroute.js" defer></script>
 </head>
-<body class="ductbank-page" data-report-title="Ductbank">
+<body class="ductbank-page sleek" data-report-title="Ductbank">
 <a href="#main-content" class="skip-link">Skip to main content</a>
 <!-- page-shell -->
 <nav class="top-nav" aria-label="Primary">
@@ -88,24 +88,25 @@
 <div class="container">
 <main id="main-content" class="main-content">
 
-<header class="page-header ductbank-page-header">
- <div>
-  <p class="page-visual-kicker">Underground Raceway Analysis</p>
-  <h1>Ductbank</h1>
-  <p class="field-hint">Build conduit layouts, assign cables, and run NEC fill plus thermal checks from one workspace.</p>
- </div>
-</header>
-<!-- page-help -->
-<details id="page-help" class="page-help">
-  <summary>How to use this page</summary>
-  <dl class="page-help__lines">
-    <div><dt>What to enter</dt><dd>Cover depth, concrete, soil and earth temperature, the conduits by row and column, and the cable with its current in each conduit.</dd></div>
-    <div><dt>What you get</dt><dd>Whether every cable fits its limit and which one is closest, with conduit fill, temperatures and a heat map.</dd></div>
-    <div><dt>What it means</dt><dd>A cable passes when its current is below its ampacity in this bank. The center conduits run hottest, so move the heaviest cables outward before you increase a size.</dd></div>
-  </dl>
-</details>
-<!-- /page-help -->
-
+<div class="sleek-head">
+  <header class="page-header ductbank-page-header">
+   <div>
+    <p class="page-visual-kicker">Underground Raceway Analysis</p>
+    <h1>Ductbank</h1>
+    <p class="field-hint">Build conduit layouts, assign cables, and run NEC fill plus thermal checks from one workspace.</p>
+   </div>
+  </header>
+  <!-- page-help -->
+  <details id="page-help" class="page-help">
+    <summary>How to use this page</summary>
+    <dl class="page-help__lines">
+      <div><dt>What to enter</dt><dd>Cover depth, concrete, soil and earth temperature, the conduits by row and column, and the cable with its current in each conduit.</dd></div>
+      <div><dt>What you get</dt><dd>Whether every cable fits its limit and which one is closest, with conduit fill, temperatures and a heat map.</dd></div>
+      <div><dt>What it means</dt><dd>A cable passes when its current is below its ampacity in this bank. The center conduits run hottest, so move the heaviest cables outward before you increase a size.</dd></div>
+    </dl>
+  </details>
+  <!-- /page-help -->
+</div>
 <div id="ductbank-toolbar-primary" class="ductbank-action-bar loadlist-action-bar mb-1" role="toolbar" aria-label="Ductbank route actions" data-no-print>
  <div class="toolbar-group">
   <button id="validateDuctbankBtn" class="btn toolbar-btn" type="button" title="Validate ductbank data before calculations">

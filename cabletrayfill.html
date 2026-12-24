@@ -25,7 +25,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/cabletrayfill.js" defer></script>
 </head>
-  <body class="cabletrayfill-page" data-report-title="Tray Fill" data-page-visual="capacity">
+  <body class="cabletrayfill-page sleek" data-report-title="Tray Fill" data-page-visual="capacity">
     <a href="#main-content" class="skip-link">Skip to main content</a>
     <!-- page-shell -->
     <nav class="top-nav" aria-label="Primary">
@@ -86,32 +86,34 @@
     <div class="container">
       <main id="main-content" class="main-content">
 
-        <header class="page-header">
-          <h1>Tray Fill</h1>
-          <p>Check tray utilization, compartment loading, and cable packing before routing or export.</p>
-        </header>
-        <!-- page-help -->
-        <details id="page-help" class="page-help" open>
-          <summary>How to use this page</summary>
-          <dl class="page-help__lines">
-            <div><dt>What to enter</dt><dd>Inside width and load depth of the tray, the tray type, and each cable with its conductors, size, outside diameter and weight. The conductors and the size are enough to start from typical values.</dd></div>
-            <div><dt>What you get</dt><dd>A cross-section to scale, the share of the NEC 392.22 allowance that the cables use, and the weight per foot.</dd></div>
-            <div><dt>What it means</dt><dd>At 100% of the allowance the tray is at the code limit, and the rule behind it is named below the answer. Packing density only shows how crowded the tray looks, so a tray may pass at a high density and fail at a low one.</dd></div>
-          </dl>
-        </details>
-        <!-- /page-help -->
-        <details class="method-panel">
-          <summary>Method &amp; Assumptions</summary>
-          <p>The packing-density display uses F = 100 × Σ A_cable / A_tray. The selected Article 392 result is calculated separately from cable count, conductor size, outside diameter/area, tray construction, width, depth where required, and cable arrangement.</p>
-          <p>Variables:</p>
-          <ul>
-            <li>A_cable – cross-sectional area of each cable</li>
-            <li>A_tray – usable inside area of the tray</li>
-          </ul>
-          <p>Citations: <a href="docs/standards.html">NEC 392</a></p>
-          <p>Applicability: the selected-rule evaluator covers NEC 2023 392.22(A)(1)–(4) multiconductor arrangements at 2000 V or less, ventilated and solid channel trays under 392.22(A)(5)–(6) (one cable or more than one), and cables rated over 2000 V under 392.22(C) (sum of diameters within the tray width, single layer) in ladder and solid-bottom trays. It withholds a pass for incomplete or out-of-scope arrangements; qualified review remains required.</p>
-          <p>See also: <a href="docs/load_calculation_formulas.html">Load Calculation Formulas</a>, <a href="docs/cable_fill_rules.html">Cable Fill Rules</a>, <a href="docs/routing_assumptions.html">Routing Assumptions</a>.</p>
-        </details>
+        <div class="sleek-head">
+          <header class="page-header">
+            <h1>Tray Fill</h1>
+            <p>Check tray utilization, compartment loading, and cable packing before routing or export.</p>
+          </header>
+          <!-- page-help -->
+          <details id="page-help" class="page-help">
+            <summary>How to use this page</summary>
+            <dl class="page-help__lines">
+              <div><dt>What to enter</dt><dd>Inside width and load depth of the tray, the tray type, and each cable with its conductors, size, outside diameter and weight. The conductors and the size are enough to start from typical values.</dd></div>
+              <div><dt>What you get</dt><dd>A cross-section to scale, the share of the NEC 392.22 allowance that the cables use, and the weight per foot.</dd></div>
+              <div><dt>What it means</dt><dd>At 100% of the allowance the tray is at the code limit, and the rule behind it is named below the answer. Packing density only shows how crowded the tray looks, so a tray may pass at a high density and fail at a low one.</dd></div>
+            </dl>
+          </details>
+          <!-- /page-help -->
+          <details class="method-panel">
+            <summary>Method &amp; Assumptions</summary>
+            <p>The packing-density display uses F = 100 × Σ A_cable / A_tray. The selected Article 392 result is calculated separately from cable count, conductor size, outside diameter/area, tray construction, width, depth where required, and cable arrangement.</p>
+            <p>Variables:</p>
+            <ul>
+              <li>A_cable – cross-sectional area of each cable</li>
+              <li>A_tray – usable inside area of the tray</li>
+            </ul>
+            <p>Citations: <a href="docs/standards.html">NEC 392</a></p>
+            <p>Applicability: the selected-rule evaluator covers NEC 2023 392.22(A)(1)–(4) multiconductor arrangements at 2000 V or less, ventilated and solid channel trays under 392.22(A)(5)–(6) (one cable or more than one), and cables rated over 2000 V under 392.22(C) (sum of diameters within the tray width, single layer) in ladder and solid-bottom trays. It withholds a pass for incomplete or out-of-scope arrangements; qualified review remains required.</p>
+            <p>See also: <a href="docs/load_calculation_formulas.html">Load Calculation Formulas</a>, <a href="docs/cable_fill_rules.html">Cable Fill Rules</a>, <a href="docs/routing_assumptions.html">Routing Assumptions</a>.</p>
+          </details>
+        </div>
 
         <section id="tray-fill-handoff" class="workflow-next-action" data-no-print></section>
 

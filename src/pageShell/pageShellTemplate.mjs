@@ -151,7 +151,7 @@ function helpLines(help, indent) {
 export function renderPageHelp(page, options = {}, indent = '  ') {
   const help = /** @type {Record<string, any>} */ (PAGE_HELP)[page];
   if (!help) throw new Error(`${page}: no entry in src/components/pageHelpContent.mjs`);
-  const attributes = options.hidden ? ' hidden' : help.open === false ? '' : ' open';
+  const attributes = options.hidden ? ' hidden' : help.open === true ? ' open' : '';
   return [
     `${indent}<details id="page-help" class="page-help"${attributes}>`,
     `${indent}  <summary>How to use this page</summary>`,

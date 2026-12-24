@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/probabilisticloadflow.js" defer></script>
 </head>
-<body class="probabilisticloadflow-page" data-report-title="Probabilistic Load Flow">
+<body class="probabilisticloadflow-page sleek" data-report-title="Probabilistic Load Flow">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -81,32 +81,33 @@
 
   <div class="container">
     <main id="main-content" class="main-content">
-      <header class="page-header">
-        <h1>Probabilistic Load Flow</h1>
-        <p class="page-subtitle">Monte Carlo load flow: run many random load and generation cases and see how often limits are passed.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The network from the One-Line, or a small one typed here, how much load and generation vary, and the number of runs.</dd></div>
-          <div><dt>What you get</dt><dd>How many of the runs have a bus outside 0.95 to 1.05 per unit, with the spread of the voltages.</dd></div>
-          <div><dt>What it means</dt><dd>Read it as risk: 5 percent is about one hour in twenty at the conditions you described. Do more runs if the answer moves when you change the seed.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>The probabilistic load flow runs the AC Newton-Raphson solver across many randomly sampled scenarios. Each scenario draws a system load multiplier and a generation multiplier from the distributions you define, then solves a single load flow. Aggregating the results produces probability statistics for bus voltages and system losses.</p>
-        <p><strong>Per-scenario model:</strong></p>
-        <pre>loadScale ~ loadDist     Pd = Pd_base × loadScale
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Probabilistic Load Flow</h1>
+          <p class="page-subtitle">Monte Carlo load flow: run many random load and generation cases and see how often limits are passed.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>The network from the One-Line, or a small one typed here, how much load and generation vary, and the number of runs.</dd></div>
+            <div><dt>What you get</dt><dd>How many of the runs have a bus outside 0.95 to 1.05 per unit, with the spread of the voltages.</dd></div>
+            <div><dt>What it means</dt><dd>Read it as risk: 5 percent is about one hour in twenty at the conditions you described. Do more runs if the answer moves when you change the seed.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>The probabilistic load flow runs the AC Newton-Raphson solver across many randomly sampled scenarios. Each scenario draws a system load multiplier and a generation multiplier from the distributions you define, then solves a single load flow. Aggregating the results produces probability statistics for bus voltages and system losses.</p>
+          <p><strong>Per-scenario model:</strong></p>
+          <pre>loadScale ~ loadDist     Pd = Pd_base × loadScale
 genScale  ~ genDist      Pg = Pg_base × genScale</pre>
-        <p>The base case is the network drawn on the <a href="oneline.html">One-Line</a> page, or the small one typed below. A seeded random number generator makes every run fully reproducible: the same seed always yields identical results.</p>
-        <p><strong>Distributions supported:</strong> constant, normal (mean, sd), uniform (min, max), triangular (min, mode, max), beta (α, β on [0,1] — ideal for renewable capacity factor), and empirical (bootstrap from a sample list). Optional clamp bounds keep multipliers physical (e.g. load ≥ 0).</p>
-        <p><strong>Voltage limits (ANSI C84.1 Range A):</strong> a scenario is counted as a violation if any bus falls outside 0.95–1.05 pu. The probability of violation is reported overall and per bus.</p>
-        <p><strong>References:</strong> IEEE Std 399-1997 §14; Borkowska (1974), "Probabilistic Load Flow", IEEE Trans. PAS-93.</p>
-      </details>
+          <p>The base case is the network drawn on the <a href="oneline.html">One-Line</a> page, or the small one typed below. A seeded random number generator makes every run fully reproducible: the same seed always yields identical results.</p>
+          <p><strong>Distributions supported:</strong> constant, normal (mean, sd), uniform (min, max), triangular (min, mode, max), beta (α, β on [0,1] — ideal for renewable capacity factor), and empirical (bootstrap from a sample list). Optional clamp bounds keep multipliers physical (e.g. load ≥ 0).</p>
+          <p><strong>Voltage limits (ANSI C84.1 Range A):</strong> a scenario is counted as a violation if any bus falls outside 0.95–1.05 pu. The probability of violation is reported overall and per bus.</p>
+          <p><strong>References:</strong> IEEE Std 399-1997 §14; Borkowska (1974), "Probabilistic Load Flow", IEEE Trans. PAS-93.</p>
+        </details>
+      </div>
 
       <form id="mc-form" novalidate>
 

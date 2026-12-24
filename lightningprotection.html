@@ -21,7 +21,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/lightningprotection.js" defer></script>
 </head>
-<body class="lightningprotection-page" data-report-title="Lightning &amp; Surge Protection">
+<body class="lightningprotection-page sleek" data-report-title="Lightning &amp; Surge Protection">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -82,47 +82,48 @@
 
   <div class="container lp-container">
     <main id="main-content" class="main-content lp-main">
-      <header class="page-header lp-hero">
-        <div>
-          <p class="lp-eyebrow">IEC 62305:2024 / IEEE 998-2026 screening study</p>
-          <h1>Lightning &amp; Surge Protection</h1>
-          <p class="lp-hero-copy">Shape the structure, see its lightning exposure, and translate the calculated risk into a practical protection concept.</p>
-        </div>
-        <div class="lp-hero-status" id="lp-study-status" role="status" aria-live="polite">
-          <span class="lp-status-icon" aria-hidden="true">↗</span>
+      <div class="sleek-head">
+        <header class="page-header lp-hero">
           <div>
-            <strong>Live design preview</strong>
-            <span>Change an input to see its effect before saving the assessment.</span>
+            <p class="lp-eyebrow">IEC 62305:2024 / IEEE 998-2026 screening study</p>
+            <h1>Lightning &amp; Surge Protection</h1>
+            <p class="lp-hero-copy">Shape the structure, see its lightning exposure, and translate the calculated risk into a practical protection concept.</p>
           </div>
-        </div>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Flash density for the site, the size and use of the structure, and the air terminals or mast. The surge arrester is optional.</dd></div>
-          <div><dt>What you get</dt><dd>How often lightning strikes against what you accept, the protection level, what the terminals cover and a list of parts.</dd></div>
-          <div><dt>What it means</dt><dd>The layout can pass while the risk target is not met. Then add bonding and surge protection. An area outside the coverage can be hit, so move or add terminals there.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <details class="method-panel lp-method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>This study provides a screening-level lightning protection assessment informed by IEC 62305:2024 and IEEE 998-2026. Medium- and high-voltage arrester screening is limited to systems above 1 kV; lower-voltage systems are routed to an SPD review.</p>
-        <p><strong>Risk:</strong></p>
-        <pre>NSG = 0.04 · Td^1.25                 (legacy estimate, strike points/km²/yr)
+          <div class="lp-hero-status" id="lp-study-status" role="status" aria-live="polite">
+            <span class="lp-status-icon" aria-hidden="true">↗</span>
+            <div>
+              <strong>Live design preview</strong>
+              <span>Change an input to see its effect before saving the assessment.</span>
+            </div>
+          </div>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Flash density for the site, the size and use of the structure, and the air terminals or mast. The surge arrester is optional.</dd></div>
+            <div><dt>What you get</dt><dd>How often lightning strikes against what you accept, the protection level, what the terminals cover and a list of parts.</dd></div>
+            <div><dt>What it means</dt><dd>The layout can pass while the risk target is not met. Then add bonding and surge protection. An area outside the coverage can be hit, so move or add terminals there.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel lp-method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>This study provides a screening-level lightning protection assessment informed by IEC 62305:2024 and IEEE 998-2026. Medium- and high-voltage arrester screening is limited to systems above 1 kV; lower-voltage systems are routed to an SPD review.</p>
+          <p><strong>Risk:</strong></p>
+          <pre>NSG = 0.04 · Td^1.25                 (legacy estimate, strike points/km²/yr)
 Ad = Af + (3H)P + π·(3H)²             (collection area, m²)
 Nd = NSG · Ad · Cd · 1e-6            (direct strikes/yr)
 E  = 1 − Nc/Nd  →  LPL I / II / III / IV</pre>
-        <p><strong>Footprints:</strong> Af is plan area and P is plan perimeter. Rectangular and circular modes calculate both values from dimensions; custom mode uses entered area and perimeter. Coverage can use one centered mast or a regular coordinate-based roof array.</p>
-        <p>The required Lightning Protection Level (LPL) is the least-restrictive class whose protection efficiency meets E: IV=0.80, III=0.90, II=0.95, I=0.98. Requirements above 0.98 need additional risk-reduction measures.</p>
-        <p><strong>Rolling sphere (electrogeometric model):</strong> each LPL has a sphere radius R (I=20 m, II=30 m, III=45 m, IV=60 m). NFPA 780 has one sphere, 150 ft (46 m), and the NFPA design checks use it. With that workflow the coverage uses the smaller of the two. A single mast of height h protects an object of height hx out to a radius:</p>
-        <pre>rp = √(h(2R − h)) − √(hx(2R − hx))</pre>
-        <p>For a roof terminal projecting p above the roof/equipment reference plane, the plane radius is <strong>rp = √(p(2R − p))</strong>. Array mode checks the union of those radii over the complete rectangular or circular reference plane and reports the worst nearest-terminal distance.</p>
-        <p><strong>Surge arrester:</strong> for systems above 1 kV only, minimum MCOV Uc ≥ 1.05·V<sub>LL</sub>/√3 (effectively grounded) or 1.05·V<sub>LL</sub> (ungrounded); rated voltage ≈ MCOV/0.8. Final selection must include temporary overvoltage and insulation-coordination checks.</p>
-        <p><strong>References:</strong> IEC 62305-1/-2/-3:2024; IEEE Std 998-2026; IEEE C62.22; IEC 60099-5:2018.</p>
-      </details>
+          <p><strong>Footprints:</strong> Af is plan area and P is plan perimeter. Rectangular and circular modes calculate both values from dimensions; custom mode uses entered area and perimeter. Coverage can use one centered mast or a regular coordinate-based roof array.</p>
+          <p>The required Lightning Protection Level (LPL) is the least-restrictive class whose protection efficiency meets E: IV=0.80, III=0.90, II=0.95, I=0.98. Requirements above 0.98 need additional risk-reduction measures.</p>
+          <p><strong>Rolling sphere (electrogeometric model):</strong> each LPL has a sphere radius R (I=20 m, II=30 m, III=45 m, IV=60 m). NFPA 780 has one sphere, 150 ft (46 m), and the NFPA design checks use it. With that workflow the coverage uses the smaller of the two. A single mast of height h protects an object of height hx out to a radius:</p>
+          <pre>rp = √(h(2R − h)) − √(hx(2R − hx))</pre>
+          <p>For a roof terminal projecting p above the roof/equipment reference plane, the plane radius is <strong>rp = √(p(2R − p))</strong>. Array mode checks the union of those radii over the complete rectangular or circular reference plane and reports the worst nearest-terminal distance.</p>
+          <p><strong>Surge arrester:</strong> for systems above 1 kV only, minimum MCOV Uc ≥ 1.05·V<sub>LL</sub>/√3 (effectively grounded) or 1.05·V<sub>LL</sub> (ungrounded); rated voltage ≈ MCOV/0.8. Final selection must include temporary overvoltage and insulation-coordination checks.</p>
+          <p><strong>References:</strong> IEC 62305-1/-2/-3:2024; IEEE Std 998-2026; IEEE C62.22; IEC 60099-5:2018.</p>
+        </details>
+      </div>
 
       <div class="lp-workspace">
         <aside class="lp-input-panel" aria-label="Lightning study inputs">

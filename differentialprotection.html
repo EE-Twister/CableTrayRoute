@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/differentialprotection.js" defer></script>
 </head>
-<body class="differentialprotection-page" data-report-title="Differential Protection (87)">
+<body class="differentialprotection-page sleek" data-report-title="Differential Protection (87)">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -93,48 +93,49 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Differential Protection (87)</h1>
-        <p class="page-subtitle">Check bus (87B), transformer (87T) and generator (87G) differential settings.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The kind of zone, both CT ratios, the voltages of a transformer and the relay settings. Then the case to test and its currents.</dd></div>
-          <div><dt>What you get</dt><dd>The relay’s curve with your test point on it, the tap that fits, and whether the relay does the right thing in that case.</dd></div>
-          <div><dt>What it means</dt><dd>A relay must stay quiet for load, an outside fault and inrush, and trip for an inside fault. Test all four before you use the settings.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Differential Protection (87)</h1>
+          <p class="page-subtitle">Check bus (87B), transformer (87T) and generator (87G) differential settings.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>The kind of zone, both CT ratios, the voltages of a transformer and the relay settings. Then the case to test and its currents.</dd></div>
+            <div><dt>What you get</dt><dd>The relay’s curve with your test point on it, the tap that fits, and whether the relay does the right thing in that case.</dd></div>
+            <div><dt>What it means</dt><dd>A relay must stay quiet for load, an outside fault and inrush, and trip for an inside fault. Test all four before you use the settings.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>Models the <strong>percentage-differential characteristic</strong> used by modern numerical
+          differential relays (SEL-387/487B, GE T60, ABB RET670). Based on
+          <strong>IEEE C37.91-2008</strong> (transformer), <strong>IEEE C37.102-2006</strong> (generator),
+          and <strong>IEEE C37.97-1979</strong> (bus).</p>
 
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>Models the <strong>percentage-differential characteristic</strong> used by modern numerical
-        differential relays (SEL-387/487B, GE T60, ABB RET670). Based on
-        <strong>IEEE C37.91-2008</strong> (transformer), <strong>IEEE C37.102-2006</strong> (generator),
-        and <strong>IEEE C37.97-1979</strong> (bus).</p>
-
-        <p><strong>Operating and restraint currents:</strong></p>
-        <pre>I_op  = | I₁/n₁  −  I₂/n₂ |          (differential current)
+          <p><strong>Operating and restraint currents:</strong></p>
+          <pre>I_op  = | I₁/n₁  −  I₂/n₂ |          (differential current)
 I_rst = ( |I₁/n₁| + |I₂/n₂| ) / 2    (restraint current)</pre>
 
-        <p><strong>Dual-slope trip threshold:</strong></p>
-        <pre>Slope 1 region  (I_rst &lt; I_bp):
+          <p><strong>Dual-slope trip threshold:</strong></p>
+          <pre>Slope 1 region  (I_rst &lt; I_bp):
   threshold = max(I_min, S₁ × I_rst)
 Slope 2 region  (I_rst ≥ I_bp):
   threshold = S₁×I_bp + S₂×(I_rst − I_bp)</pre>
-        <p>Trip if  <code>I_op &gt; threshold</code>  AND harmonic restraint is not active.</p>
+          <p>Trip if  <code>I_op &gt; threshold</code>  AND harmonic restraint is not active.</p>
 
-        <p><strong>Harmonic restraint (IEEE C37.91 §8.2):</strong></p>
-        <pre>87T: 2nd harmonic ≥ 15% → restrain (inrush blocking)
+          <p><strong>Harmonic restraint (IEEE C37.91 §8.2):</strong></p>
+          <pre>87T: 2nd harmonic ≥ 15% → restrain (inrush blocking)
 87T/87G: 5th harmonic ≥ 35% → restrain (over-excitation blocking)</pre>
 
-        <p>Citations: <a href="docs/guide.html?doc=differential-protection">Differential Protection Guide</a>.
-        See also: <a href="tcc.html">Time-Current Curves (TCC)</a>,
-        <a href="shortCircuit.html">Short Circuit</a>,
-        <a href="arcFlash.html">Arc Flash</a>.</p>
-      </details>
+          <p>Citations: <a href="docs/guide.html?doc=differential-protection">Differential Protection Guide</a>.
+          See also: <a href="tcc.html">Time-Current Curves (TCC)</a>,
+          <a href="shortCircuit.html">Short Circuit</a>,
+          <a href="arcFlash.html">Arc Flash</a>.</p>
+        </details>
+      </div>
 
       <div class="tool-columns">
       <div class="tool-columns__sketch">

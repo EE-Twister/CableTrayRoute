@@ -24,7 +24,7 @@
   <script src="dist/vendor/xlsx.full.min.js" defer></script>
   <script type="module" src="dist/racewayschedule.js" defer></script>
 </head>
-<body data-page-visual="capacity" data-report-title="Raceway Schedule">
+<body class="sleek" data-page-visual="capacity" data-report-title="Raceway Schedule">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -85,20 +85,22 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Raceway Schedule</h1>
-        <p>Centralized tables for managing raceway data.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help">
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>One row for each ductbank, tray and conduit: tag, size, and the start and end point as X, Y and Z.</dd></div>
-          <div><dt>What you get</dt><dd>A plan drawn from the points, with gaps and open ends marked, and the raceways that Optimal Route, Tray Fill, clash checks, supports and the hardware list use.</dd></div>
-          <div><dt>What it means</dt><dd>Without start and end points a raceway cannot be routed, checked for clashes or counted for hardware. Use one origin for all points.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Raceway Schedule</h1>
+          <p>Centralized tables for managing raceway data.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>One row for each ductbank, tray and conduit: tag, size, and the start and end point as X, Y and Z.</dd></div>
+            <div><dt>What you get</dt><dd>A plan drawn from the points, with gaps and open ends marked, and the raceways that Optimal Route, Tray Fill, clash checks, supports and the hardware list use.</dd></div>
+            <div><dt>What it means</dt><dd>Without start and end points a raceway cannot be routed, checked for clashes or counted for hardware. Use one origin for all points.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+      </div>
       <div id="raceway-answer" data-units-text="ft" data-say-result></div>
       <section id="raceway-plan" class="card raceway-plan" aria-labelledby="raceway-plan-title" hidden>
         <h2 id="raceway-plan-title">Plan from the coordinates</h2>

@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="style.css">
   <script type="module" src="dist/loadlist.js" defer></script>
 </head>
-<body data-report-title="Load List">
+<body class="sleek" data-report-title="Load List">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -84,20 +84,22 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Load List</h1>
-        <p>Manage connected loads for panels or equipment.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help">
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>One row for each load: tag, source, voltage, power in kW or hp, power factor, and the demand and load factors.</dd></div>
-          <div><dt>What you get</dt><dd>The demand on each source, split by load type, and the full-load current of each load.</dd></div>
-          <div><dt>What it means</dt><dd>The longest bar is the heavy source, and its colors say what drives it. The One-Line, the Demand Schedule, Voltage Drop and the MCC and panel pages read these loads.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Load List</h1>
+          <p>Manage connected loads for panels or equipment.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>One row for each load: tag, source, voltage, power in kW or hp, power factor, and the demand and load factors.</dd></div>
+            <div><dt>What you get</dt><dd>The demand on each source, split by load type, and the full-load current of each load.</dd></div>
+            <div><dt>What it means</dt><dd>The longest bar is the heavy source, and its colors say what drives it. The One-Line, the Demand Schedule, Voltage Drop and the MCC and panel pages read these loads.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+      </div>
       <section class="card load-list-card">
         <div class="load-list-header">
           <div>

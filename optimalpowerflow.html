@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/optimalpowerflow.js" defer></script>
 </head>
-<body class="optimalpowerflow-page" data-report-title="Optimal Power Flow">
+<body class="optimalpowerflow-page sleek" data-report-title="Optimal Power Flow">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -81,32 +81,33 @@
 
   <div class="container">
     <main id="main-content" class="main-content">
-      <header class="page-header">
-        <h1>Optimal Power Flow</h1>
-        <p class="page-subtitle">Economic dispatch: share the load between generators at the lowest fuel cost.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The smallest and largest output of each generator and what its fuel costs, then the demand and the losses. In a project the outputs and the load come from the One-Line.</dd></div>
-          <div><dt>What you get</dt><dd>The output of each generator at the lowest total fuel cost, the demand against what they can give, and the cost of one more MW.</dd></div>
-          <div><dt>What it means</dt><dd>A generator at its maximum has no reserve left. Only cost and output limits are looked at, not cables, voltage or start-up.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>Economic dispatch finds the generation schedule that meets system demand at least total fuel cost, subject to each unit's minimum and maximum output limits. Each unit's fuel cost is a convex quadratic curve, and the optimum is found by the classic equal-incremental-cost (lambda) condition.</p>
-        <p><strong>Cost model:</strong></p>
-        <pre>C_i(P) = a_i + b_i·P + c_i·P²      [$/h]
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Optimal Power Flow</h1>
+          <p class="page-subtitle">Economic dispatch: share the load between generators at the lowest fuel cost.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>The smallest and largest output of each generator and what its fuel costs, then the demand and the losses. In a project the outputs and the load come from the One-Line.</dd></div>
+            <div><dt>What you get</dt><dd>The output of each generator at the lowest total fuel cost, the demand against what they can give, and the cost of one more MW.</dd></div>
+            <div><dt>What it means</dt><dd>A generator at its maximum has no reserve left. Only cost and output limits are looked at, not cables, voltage or start-up.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>Economic dispatch finds the generation schedule that meets system demand at least total fuel cost, subject to each unit's minimum and maximum output limits. Each unit's fuel cost is a convex quadratic curve, and the optimum is found by the classic equal-incremental-cost (lambda) condition.</p>
+          <p><strong>Cost model:</strong></p>
+          <pre>C_i(P) = a_i + b_i·P + c_i·P²      [$/h]
 IC_i(P) = b_i + 2·c_i·P            [$/MWh]</pre>
-        <p>At the optimum, every unit operating between its limits runs at the same system incremental cost <em>λ</em>. Units whose incremental cost would exceed λ at Pmin are held at Pmin; units that reach λ only beyond Pmax are capped at Pmax. The system λ that satisfies Σ P<sub>i</sub> = demand + losses is found by bisection.</p>
-        <p><strong>Losses:</strong> modelled at screening level as a flat percentage of demand. Required generation = demand × (1 + loss% / 100).</p>
-        <p><strong>Savings:</strong> total cost is compared against a naive capacity-proportional dispatch to quantify the value of cost-aware scheduling.</p>
-        <p><strong>References:</strong> Wood, Wollenberg &amp; Sheblé, <em>Power Generation, Operation, and Control</em>, 3rd ed., §3; IEEE Std 399-1997 §3.</p>
-      </details>
+          <p>At the optimum, every unit operating between its limits runs at the same system incremental cost <em>λ</em>. Units whose incremental cost would exceed λ at Pmin are held at Pmin; units that reach λ only beyond Pmax are capped at Pmax. The system λ that satisfies Σ P<sub>i</sub> = demand + losses is found by bisection.</p>
+          <p><strong>Losses:</strong> modelled at screening level as a flat percentage of demand. Required generation = demand × (1 + loss% / 100).</p>
+          <p><strong>Savings:</strong> total cost is compared against a naive capacity-proportional dispatch to quantify the value of cost-aware scheduling.</p>
+          <p><strong>References:</strong> Wood, Wollenberg &amp; Sheblé, <em>Power Generation, Operation, and Control</em>, 3rd ed., §3; IEEE Std 399-1997 §3.</p>
+        </details>
+      </div>
 
       <form id="opf-form" novalidate>
 

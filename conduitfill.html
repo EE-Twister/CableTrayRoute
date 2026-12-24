@@ -22,7 +22,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/conduitfill.js" defer></script>
 </head>
-<body class="conduitfill-page" data-report-title="Conduit Fill">
+<body class="conduitfill-page sleek" data-report-title="Conduit Fill">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -83,33 +83,35 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Conduit Fill</h1>
-        <p class="page-subtitle">See the cables in the conduit and check the fill against NEC Chapter 9.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Conduit type and trade size, then each cable with its outside diameter from the data sheet. Without one, enter the conductors and the size to start from a typical diameter.</dd></div>
-          <div><dt>What you get</dt><dd>A cross-section to scale, the fill against the limit in use, and the smallest size that passes.</dd></div>
-          <div><dt>What it means</dt><dd>NEC Chapter 9 allows 53 percent for one cable, 31 for two and 40 for three or more. Also look at the jam ratio when three cables of one size are pulled together.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>Fill percentage is computed as F = 100 × Σ A_cable / A_conduit.</p>
-        <p>Variables:</p>
-        <ul>
-          <li>A_cable – cross-sectional area of each cable</li>
-          <li>A_conduit – internal area of the conduit</li>
-        </ul>
-        <p>The Cables column is how many cables of that kind are in the conduit, and each counts once, whatever number of conductors it holds. Parallel sets from the Cable Schedule are all counted in the one conduit; lower the number if they are spread over several. For loose single conductors, enter how many there are under Cables and the OD of one.</p>
-        <p>Citations: <a href="docs/standards.html">NEC Chapter 9</a></p>
-        <p>Applicability: circular conduits, filled to 53% with one cable, 31% with two and 40% with three or more (Table 1).</p>
-        <p>See also: <a href="docs/load_calculation_formulas.html">Load Calculation Formulas</a>, <a href="docs/cable_fill_rules.html">Cable Fill Rules</a>, <a href="docs/routing_assumptions.html">Routing Assumptions</a>.</p>
-      </details>
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Conduit Fill</h1>
+          <p class="page-subtitle">See the cables in the conduit and check the fill against NEC Chapter 9.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Conduit type and trade size, then each cable with its outside diameter from the data sheet. Without one, enter the conductors and the size to start from a typical diameter.</dd></div>
+            <div><dt>What you get</dt><dd>A cross-section to scale, the fill against the limit in use, and the smallest size that passes.</dd></div>
+            <div><dt>What it means</dt><dd>NEC Chapter 9 allows 53 percent for one cable, 31 for two and 40 for three or more. Also look at the jam ratio when three cables of one size are pulled together.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>Fill percentage is computed as F = 100 × Σ A_cable / A_conduit.</p>
+          <p>Variables:</p>
+          <ul>
+            <li>A_cable – cross-sectional area of each cable</li>
+            <li>A_conduit – internal area of the conduit</li>
+          </ul>
+          <p>The Cables column is how many cables of that kind are in the conduit, and each counts once, whatever number of conductors it holds. Parallel sets from the Cable Schedule are all counted in the one conduit; lower the number if they are spread over several. For loose single conductors, enter how many there are under Cables and the OD of one.</p>
+          <p>Citations: <a href="docs/standards.html">NEC Chapter 9</a></p>
+          <p>Applicability: circular conduits, filled to 53% with one cable, 31% with two and 40% with three or more (Table 1).</p>
+          <p>See also: <a href="docs/load_calculation_formulas.html">Load Calculation Formulas</a>, <a href="docs/cable_fill_rules.html">Cable Fill Rules</a>, <a href="docs/routing_assumptions.html">Routing Assumptions</a>.</p>
+        </details>
+      </div>
 
       <section id="conduit-fill-handoff" class="workflow-next-action" data-no-print></section>
 

@@ -24,7 +24,7 @@
   <script src="dist/vendor/xlsx.full.min.js" defer></script>
   <script type="module" src="dist/panelschedule.js" defer></script>
 </head>
-<body data-report-title="Panel Schedule">
+<body class="sleek" data-report-title="Panel Schedule">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -85,20 +85,22 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Panel Schedule</h1>
-        <p>Put the loads of the Load List on breakers and see what each phase carries against the main.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help">
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The panel’s voltage, phases, main rating and number of circuits, then the tag of a load on each breaker. Loads that the Load List feeds from the panel can be placed with one button.</dd></div>
-          <div><dt>What you get</dt><dd>The amperes on each phase against the main, breakers that are smaller than their load, and the circuit directory.</dd></div>
-          <div><dt>What it means</dt><dd>The phase with the longest bar decides. Move single-phase loads off it until the phases are even, and keep it under the main.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Panel Schedule</h1>
+          <p>Put the loads of the Load List on breakers and see what each phase carries against the main.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>The panel’s voltage, phases, main rating and number of circuits, then the tag of a load on each breaker. Loads that the Load List feeds from the panel can be placed with one button.</dd></div>
+            <div><dt>What you get</dt><dd>The amperes on each phase against the main, breakers that are smaller than their load, and the circuit directory.</dd></div>
+            <div><dt>What it means</dt><dd>The phase with the longest bar decides. Move single-phase loads off it until the phases are even, and keep it under the main.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+      </div>
       <section class="card panel-config-card" aria-label="Panelboard configuration">
         <div class="panel-switcher">
           <label class="panel-switcher-field" for="panel-select">

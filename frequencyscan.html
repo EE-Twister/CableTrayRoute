@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/frequencyscan.js" defer></script>
 </head>
-<body class="frequencyscan-page" data-report-title="Frequency Scan">
+<body class="frequencyscan-page sleek" data-report-title="Frequency Scan">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -81,29 +81,30 @@
 
   <div class="container">
     <main id="main-content" class="main-content">
-      <header class="page-header">
-        <h1>Frequency Scan</h1>
-        <p class="page-subtitle">Sweep the system impedance from the 1st to the 50th harmonic to find resonance.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Source strength and X/R at the bus, each capacitor bank, filter and series cable, and the harmonic orders that the loads make.</dd></div>
-          <div><dt>What you get</dt><dd>Impedance against harmonic order, with each resonance named and its distance from the nearest order that is present.</dd></div>
-          <div><dt>What it means</dt><dd>A resonance within 0.5 of an order that your loads make raises the voltage distortion. Move it with a detuned reactor or a different bank size.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>This study sweeps the Thevenin driving-point impedance Z(h) at the bus from the 1st to the 50th harmonic order (0.5-step increments). The single-bus model is:</p>
-        <pre>Z_dp(h) = Z_source(h) ‖ ΣZ_cap(h) ‖ ΣZ_filter(h)</pre>
-        <p>Source and cable impedances are combined in series. Capacitor banks and detuned filters are modelled as shunt elements. Reactive components scale linearly with harmonic order (X ∝ h); the source R/X ratio sets the fundamental reactance.</p>
-        <p>Parallel resonance (impedance peak) occurs where inductive and capacitive reactances cancel: h_r ≈ √(S_sc_kVA / Q_kVAR). Danger means within 0.5 of an order that the loads make, caution within 1. Capacitor Bank and Harmonics use the same rule.</p>
-        <p>This model is appropriate for preliminary filter design screening and harmonic amplification assessment. Complex multi-bus systems require a full Y-bus frequency sweep.</p>
-      </details>
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Frequency Scan</h1>
+          <p class="page-subtitle">Sweep the system impedance from the 1st to the 50th harmonic to find resonance.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Source strength and X/R at the bus, each capacitor bank, filter and series cable, and the harmonic orders that the loads make.</dd></div>
+            <div><dt>What you get</dt><dd>Impedance against harmonic order, with each resonance named and its distance from the nearest order that is present.</dd></div>
+            <div><dt>What it means</dt><dd>A resonance within 0.5 of an order that your loads make raises the voltage distortion. Move it with a detuned reactor or a different bank size.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>This study sweeps the Thevenin driving-point impedance Z(h) at the bus from the 1st to the 50th harmonic order (0.5-step increments). The single-bus model is:</p>
+          <pre>Z_dp(h) = Z_source(h) ‖ ΣZ_cap(h) ‖ ΣZ_filter(h)</pre>
+          <p>Source and cable impedances are combined in series. Capacitor banks and detuned filters are modelled as shunt elements. Reactive components scale linearly with harmonic order (X ∝ h); the source R/X ratio sets the fundamental reactance.</p>
+          <p>Parallel resonance (impedance peak) occurs where inductive and capacitive reactances cancel: h_r ≈ √(S_sc_kVA / Q_kVAR). Danger means within 0.5 of an order that the loads make, caution within 1. Capacitor Bank and Harmonics use the same rule.</p>
+          <p>This model is appropriate for preliminary filter design screening and harmonic amplification assessment. Complex multi-bus systems require a full Y-bus frequency sweep.</p>
+        </details>
+      </div>
 
       <div id="site-strip-place"></div>
 

@@ -98,20 +98,22 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Cable Schedule</h1>
-        <p>Centralized table for managing cable data.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help">
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>One row for each cable: tag, from, to, conductors, size, insulation, voltage, load current and length. Raceways can be typed or come from Optimal Route.</dd></div>
-          <div><dt>What you get</dt><dd>The cable list that fill, voltage drop, short circuit damage checks, pull cards and cost all read, with a flag on rows that need attention.</dd></div>
-          <div><dt>What it means</dt><dd>The chip under each tag gives the check that is nearest its limit: the load against the ampacity, or the voltage drop. Above 100% the cable is too small. “No length” or “No load current” means that it isn’t checked.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Cable Schedule</h1>
+          <p>Centralized table for managing cable data.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>One row for each cable: tag, from, to, conductors, size, insulation, voltage, load current and length. Raceways can be typed or come from Optimal Route.</dd></div>
+            <div><dt>What you get</dt><dd>The cable list that fill, voltage drop, short circuit damage checks, pull cards and cost all read, with a flag on rows that need attention.</dd></div>
+            <div><dt>What it means</dt><dd>The chip under each tag gives the check that is nearest its limit: the load against the ampacity, or the voltage drop. Above 100% the cable is too small. “No length” or “No load current” means that it isn’t checked.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+      </div>
       <!-- Closed, it is one line with the verdict, so that the table stays in the first screen. -->
       <details id="cable-overview" class="schedule-overview">
         <summary><span id="cable-overview-line" class="schedule-overview__line" data-units-text="ft">Load, voltage drop and totals</span><span class="schedule-overview__more">Bars and totals</span></summary>

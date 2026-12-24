@@ -23,7 +23,7 @@
   <script src="cdnFallback.js" defer data-cdn-fallback='[{"global":"XLSX","label":"Excel export (XLSX)"}]'></script>
   <script type="module" src="dist/trayhardwarebom.js" defer></script>
 </head>
-<body class="trayhardwarebom-page" data-report-title="Tray Hardware BOM">
+<body class="trayhardwarebom-page sleek" data-report-title="Tray Hardware BOM">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -85,57 +85,58 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Tray Hardware BOM</h1>
-        <p class="page-subtitle">List the straight sections, fittings and supports that the project trays need.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The load class, the support spacing and the length of a straight section. The trays, their covers and their cable weights come from the project, or type the length, width and fittings of a run here.</dd></div>
-          <div><dt>What you get</dt><dd>Sections, covers, fittings and supports with quantities, and a plan that shows where each one goes. A product from the catalog puts its part number and price on the line.</dd></div>
-          <div><dt>What it means</dt><dd>This is a count to order from, not a check. Add your own allowance for waste and field changes. The answer names the trays that were left out and those with no cover or cable weight entered.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Tray Hardware BOM</h1>
+          <p class="page-subtitle">List the straight sections, fittings and supports that the project trays need.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>The load class, the support spacing and the length of a straight section. The trays, their covers and their cable weights come from the project, or type the length, width and fittings of a run here.</dd></div>
+            <div><dt>What you get</dt><dd>Sections, covers, fittings and supports with quantities, and a plan that shows where each one goes. A product from the catalog puts its part number and price on the line.</dd></div>
+            <div><dt>What it means</dt><dd>This is a count to order from, not a check. Add your own allowance for waste and field changes. The answer names the trays that were left out and those with no cover or cable weight entered.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>The list comes from the geometry of the trays in the
+          <a href="racewayschedule.html">Raceway Schedule</a>. A tray needs
+          start and end coordinates (X, Y, Z) to be counted. For a run without a route, type its length and fittings here.</p>
 
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>The list comes from the geometry of the trays in the
-        <a href="racewayschedule.html">Raceway Schedule</a>. A tray needs
-        start and end coordinates (X, Y, Z) to be counted. For a run without a route, type its length and fittings here.</p>
+          <p><strong>Fittings</strong> are detected at endpoints where two or more
+          trays meet:</p>
+          <ul>
+            <li><strong>Splice Plate</strong> — two collinear trays (≤10° bend), same width</li>
+            <li><strong>Reducer</strong> — two collinear trays with different widths</li>
+            <li><strong>Elbow</strong> — two trays with bend angle &gt;10°</li>
+            <li><strong>Tee</strong> — three trays meeting at a junction</li>
+            <li><strong>Cross</strong> — four trays meeting at a junction</li>
+          </ul>
 
-        <p><strong>Fittings</strong> are detected at endpoints where two or more
-        trays meet:</p>
-        <ul>
-          <li><strong>Splice Plate</strong> — two collinear trays (≤10° bend), same width</li>
-          <li><strong>Reducer</strong> — two collinear trays with different widths</li>
-          <li><strong>Elbow</strong> — two trays with bend angle &gt;10°</li>
-          <li><strong>Tee</strong> — three trays meeting at a junction</li>
-          <li><strong>Cross</strong> — four trays meeting at a junction</li>
-        </ul>
+          <p><strong>Supports</strong> stand at both ends of a tray and between them, at the support spacing, and
+          no further apart than the span of the NEMA load class. Each tray's own cable weight is used. A load above the rating of the class
+          shortens the span, and a lighter one never lengthens it. The extra supports that NEMA VE 2 asks for beside
+          fittings are not counted.</p>
 
-        <p><strong>Supports</strong> stand at both ends of a tray and between them, at the support spacing, and
-        no further apart than the span of the NEMA load class. Each tray's own cable weight is used. A load above the rating of the class
-        shortens the span, and a lighter one never lengthens it. The extra supports that NEMA VE 2 asks for beside
-        fittings are not counted.</p>
+          <p><strong>Straight sections</strong> are the length of each tray divided by the length of a section, rounded up.
+          The length of the fittings is not taken off. The plates that join the sections of one tray are not listed,
+          because makers usually ship them with the sections.</p>
 
-        <p><strong>Straight sections</strong> are the length of each tray divided by the length of a section, rounded up.
-        The length of the fittings is not taken off. The plates that join the sections of one tray are not listed,
-        because makers usually ship them with the sections.</p>
+          <p><strong>Covers</strong> follow the Cover column of the Raceway Schedule. A tray with a blank cover gets
+          none and is named in the answer.</p>
 
-        <p><strong>Covers</strong> follow the Cover column of the Raceway Schedule. A tray with a blank cover gets
-        none and is named in the answer.</p>
+          <p>References: NEMA VE 1-2017 §4 (Load Classification), NEMA VE 2 (Installation).</p>
 
-        <p>References: NEMA VE 1-2017 §4 (Load Classification), NEMA VE 2 (Installation).</p>
-
-        <p>See also:
-          <a href="supportspan.html">Support Span</a>,
-          <a href="racewayschedule.html">Raceway Schedule</a>,
-          <a href="seismicBracing.html">Seismic Bracing</a>.
-        </p>
-      </details>
+          <p>See also:
+            <a href="supportspan.html">Support Span</a>,
+            <a href="racewayschedule.html">Raceway Schedule</a>,
+            <a href="seismicBracing.html">Seismic Bracing</a>.
+          </p>
+        </details>
+      </div>
 
       <div class="tool-columns tool-columns--table">
       <div class="tool-columns__inputs">

@@ -208,6 +208,53 @@ function mountFieldHelp() {
   });
 }
 
+/* ---------------------------------------------------- the long hints of the new look */
+
+const LONG_HINT = 45; // characters; a shorter hint, such as "At grade", stays under its field
+
+const wordsOf = text => new Set(String(text).toLowerCase().match(/[a-z]{4,}/g) || []);
+
+/** Whether a hint still says what the page was written with. Other units or another number do not count as news. */
+export function saysTheSame(before, now) {
+  const [old, next] = [wordsOf(before), wordsOf(now)];
+  const news = [...next].filter(word => !old.has(word)).length;
+  return news <= Math.max(1, next.size * 0.15);
+}
+
+/**
+ * On a page in the new look (docs/ui-look.md) the explanation of a field stands behind a "?" beside its name. The field
+ * is still described by it for a screen reader. A hint that a script changes has something to say about this project,
+ * so it comes back under its field.
+ */
+export function tuckHints(root = document.querySelector('body.sleek main')) {
+  if (!root) return;
+  root.querySelectorAll(':is(.field-row, .form-row, .field-group, fieldset) :is(input, select, textarea)[aria-describedby]').forEach(control => {
+    if (control.matches('[type="checkbox"], [type="radio"]')) return;
+    const label = control.id && root.querySelector(`label[for="${CSS.escape(control.id)}"]`) || control.closest('label');
+    if (!label) return;
+    const hints = control.getAttribute('aria-describedby').split(/\s+/).map(id => document.getElementById(id))
+      .filter(hint => hint?.matches('.field-hint, .hint') && !hint.hidden && !hint.matches('[role], [aria-live], .alert') && plainText(hint).length > LONG_HINT);
+    if (!hints.length) return;
+    const beside = [...(label.parentElement?.children || [])].some(node => node.matches('.helpBtn')) && label.parentElement.querySelectorAll('input, select, textarea').length === 1;
+    if (!beside && !label.querySelector('.helpBtn')) {
+      const button = createElement('button', { type: 'button', class: 'helpBtn' }, '?');
+      button.setAttribute('aria-label', `Help with ${plainText(label).slice(0, 60)}`);
+      if (label.contains(control)) control.before(button);
+      else label.append(button);
+    }
+    hints.forEach(hint => {
+      const before = plainText(hint);
+      hint.classList.add('hint-tucked');
+      const watch = new MutationObserver(() => {
+        if (saysTheSame(before, plainText(hint)) && !hint.querySelector('[role], .alert')) return;
+        hint.classList.remove('hint-tucked');
+        watch.disconnect();
+      });
+      watch.observe(hint, { childList: true, characterData: true, subtree: true });
+    });
+  });
+}
+
 let mounted = false;
 
 /** Called once by navigation.js when the page's markup is there. */
@@ -216,5 +263,6 @@ export function mountSiteHelp() {
   mounted = true;
   mountPageHelp();
   initHelpModal();
+  tuckHints();
   mountFieldHelp();
 }

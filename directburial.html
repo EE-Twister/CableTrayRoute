@@ -47,7 +47,7 @@
     @media (max-width: 600px) { .db-controls { flex-direction: column; align-items: stretch; } }
   </style>
 </head>
-<body class="directburial-page" data-report-title="Direct Burial Circuits">
+<body class="directburial-page sleek" data-report-title="Direct Burial Circuits">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell {"project": "save-load"} -->
   <nav class="top-nav" aria-label="Primary">
@@ -104,30 +104,31 @@
         </ol>
       </nav>
 
-      <header class="page-header">
-        <h1>Direct Burial Circuits</h1>
-        <p>Find how many circuits of a given current can be direct buried side by side at a chosen cover depth, and which conductor size and circuit spacing gives the lowest installed cost per foot.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Current per circuit, soil resistivity and temperature, cover, and the conductor sizes and spacings to try.</dd></div>
-          <div><dt>What you get</dt><dd>What to lay: conductor size, circuits and the distance between them, with the trench drawn to scale and the cost per foot.</dd></div>
-          <div><dt>What it means</dt><dd>The marked option is the cheapest one that carries the current in the hottest position. A higher soil resistivity reduces the number of circuits quickly.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <details class="method-panel">
-        <summary>About This Study</summary>
-        <p>Each cable is modelled with the IEC 60287 thermal circuit. Mutual heating from every neighbouring cable is added to the external thermal resistance with the image method, and each circuit is rated at its hottest position (a centre circuit of the row). Costs combine the cable price allowances from the Cost Estimate page with an editable trench excavation and backfill allowance, so the result is a screening comparison, not a quotation.</p>
-        <p>This does not replace NEC 310.14 / Annex B or a full Neher-McGrath study. Confirm the final design against the governing code tables.</p>
-      </details>
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Direct Burial Circuits</h1>
+          <p>Find how many circuits of a given current can be direct buried side by side at a chosen cover depth, and which conductor size and circuit spacing gives the lowest installed cost per foot.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Current per circuit, soil resistivity and temperature, cover, and the conductor sizes and spacings to try.</dd></div>
+            <div><dt>What you get</dt><dd>What to lay: conductor size, circuits and the distance between them, with the trench drawn to scale and the cost per foot.</dd></div>
+            <div><dt>What it means</dt><dd>The marked option is the cheapest one that carries the current in the hottest position. A higher soil resistivity reduces the number of circuits quickly.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>About This Study</summary>
+          <p>Each cable is modelled with the IEC 60287 thermal circuit. Mutual heating from every neighbouring cable is added to the external thermal resistance with the image method, and each circuit is rated at its hottest position (a centre circuit of the row). Costs combine the cable price allowances from the Cost Estimate page with an editable trench excavation and backfill allowance, so the result is a screening comparison, not a quotation.</p>
+          <p>This does not replace NEC 310.14 / Annex B or a full Neher-McGrath study. Confirm the final design against the governing code tables.</p>
+        </details>
+      </div>
 
       <div id="site-strip-place"></div>
-      <div class="sizing-columns">
-      <section class="card">
+      <div class="tool-columns">
+      <section class="tool-columns__inputs card">
         <form id="db-form" autocomplete="off">
           <div class="field-row" id="db-cable-row" hidden>
             <label for="db-cable">Fill from a project cable</label>
@@ -226,7 +227,7 @@
         </form>
       </section>
 
-      <section class="card" aria-label="Results">
+      <section class="tool-columns__answer" aria-label="Results">
         <div id="db-sketch"></div>
         <div id="db-result" role="region" data-say-result aria-label="Recommended circuits"><p data-no-result>Press Calculate to see which size and distance to use.</p></div>
       </section>

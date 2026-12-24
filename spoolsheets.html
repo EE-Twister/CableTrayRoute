@@ -22,7 +22,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/spoolsheets.js" defer></script>
 </head>
-<body class="spoolsheets-page" data-report-title="Spool Sheets">
+<body class="spoolsheets-page sleek" data-report-title="Spool Sheets">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -83,58 +83,59 @@
 
   <div class="container">
     <main id="main-content" class="main-content">
-      <header class="page-header">
-        <h1>Spool Sheets</h1>
-        <p class="page-subtitle">Group tray sections into spools for prefabrication, with materials and weights.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Trays with coordinates in the Raceway Schedule, or one run typed here. Then the section length, the support spacing, the size of a group and the shipping and handling limits.</dd></div>
-          <div><dt>What you get</dt><dd>Spools of tray to build in the shop, each with its cuts, hardware, weight and cables.</dd></div>
-          <div><dt>What it means</dt><dd>A spool that is over the shipping length or the handling weight has to be split, and the page can split long runs for you. The groups come from position only, so check access and field welds yourself.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Spool Sheets</h1>
+          <p class="page-subtitle">Group tray sections into spools for prefabrication, with materials and weights.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Trays with coordinates in the Raceway Schedule, or one run typed here. Then the section length, the support spacing, the size of a group and the shipping and handling limits.</dd></div>
+            <div><dt>What you get</dt><dd>Spools of tray to build in the shop, each with its cuts, hardware, weight and cables.</dd></div>
+            <div><dt>What it means</dt><dd>A spool that is over the shipping length or the handling weight has to be split, and the page can split long runs for you. The groups come from position only, so check access and field welds yourself.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>Spool sheets group cable tray segments into prefabricated assemblies
+          ("spools") that can be built in a workshop before field installation,
+          subject to project coordination, fabrication capability, and transport
+          constraints. The page does not assume a fixed labor-savings percentage.</p>
 
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>Spool sheets group cable tray segments into prefabricated assemblies
-        ("spools") that can be built in a workshop before field installation,
-        subject to project coordination, fabrication capability, and transport
-        constraints. The page does not assume a fixed labor-savings percentage.</p>
+          <p><strong>Grouping logic:</strong> Tray segments are grouped by
+          elevation band, tray width, and plan position (grid cell). Each spool is
+          limited to a configurable maximum number of segments to keep assemblies
+          manageable for shop fabrication and transport.</p>
 
-        <p><strong>Grouping logic:</strong> Tray segments are grouped by
-        elevation band, tray width, and plan position (grid cell). Each spool is
-        limited to a configurable maximum number of segments to keep assemblies
-        manageable for shop fabrication and transport.</p>
+          <p><strong>Material quantities per spool:</strong></p>
+          <ul>
+            <li><strong>Straight sections</strong> - Total run length divided by section length (rounded up).</li>
+            <li><strong>Support brackets</strong> - One at each support spacing plus one at the end (minimum 2 per segment). The spacing starts from the Design Basis, <span data-units-text="ft">10 ft</span> unless you change it.</li>
+            <li><strong>Estimated weight</strong> - Tray self-weight based on width. Does not include cable weight.</li>
+            <li><strong>Cable assignments</strong> - Cables whose <em>Route Preference</em> matches a tray in the spool.</li>
+          </ul>
 
-        <p><strong>Material quantities per spool:</strong></p>
-        <ul>
-          <li><strong>Straight sections</strong> - Total run length divided by section length (rounded up).</li>
-          <li><strong>Support brackets</strong> - One at each support spacing plus one at the end (minimum 2 per segment). The spacing starts from the Design Basis, <span data-units-text="ft">10 ft</span> unless you change it.</li>
-          <li><strong>Estimated weight</strong> - Tray self-weight based on width. Does not include cable weight.</li>
-          <li><strong>Cable assignments</strong> - Cables whose <em>Route Preference</em> matches a tray in the spool.</li>
-        </ul>
+          <p>Reference basis:
+            <a href="https://webstore.ansi.org/standards/nema/nemabi500162024">NEMA BI-50016-2024</a>
+            (formerly NEMA VE 2) for cable tray installation/support context;
+            <a href="https://shop.bicsi.org/technical-manuals/distribution-design">BICSI TDMM, 15th edition</a>
+            Chapter 6 for ICT horizontal distribution pathway context;
+            <a href="https://bimforum.org/resource/lod-level-of-development-lod-specification/">BIMForum LOD Specification</a>
+            for LOD 400 fabrication, assembly, and installation information; and
+            <a href="https://news.trimble.com/2021-10-14-Trimble-Introduces-Connected-Model-Based-Estimating-Workflow-for-Mechanical-Piping-and-Electrical-Contractors?asPDF=1">Trimble SysQue literature</a>
+            for data-rich LOD 400 MEP constructible modeling.</p>
 
-        <p>Reference basis:
-          <a href="https://webstore.ansi.org/standards/nema/nemabi500162024">NEMA BI-50016-2024</a>
-          (formerly NEMA VE 2) for cable tray installation/support context;
-          <a href="https://shop.bicsi.org/technical-manuals/distribution-design">BICSI TDMM, 15th edition</a>
-          Chapter 6 for ICT horizontal distribution pathway context;
-          <a href="https://bimforum.org/resource/lod-level-of-development-lod-specification/">BIMForum LOD Specification</a>
-          for LOD 400 fabrication, assembly, and installation information; and
-          <a href="https://news.trimble.com/2021-10-14-Trimble-Introduces-Connected-Model-Based-Estimating-Workflow-for-Mechanical-Piping-and-Electrical-Contractors?asPDF=1">Trimble SysQue literature</a>
-          for data-rich LOD 400 MEP constructible modeling.</p>
-
-        <p>See also:
-          <a href="racewayschedule.html">Raceway Schedule</a>,
-          <a href="cableschedule.html">Cable Schedule</a>,
-          <a href="trayhardwarebom.html">Tray Hardware BOM</a>,
-          <a href="docs/guide.html?doc=spool-sheets">Spool Sheets documentation</a>.
-        </p>
-      </details>
+          <p>See also:
+            <a href="racewayschedule.html">Raceway Schedule</a>,
+            <a href="cableschedule.html">Cable Schedule</a>,
+            <a href="trayhardwarebom.html">Tray Hardware BOM</a>,
+            <a href="docs/guide.html?doc=spool-sheets">Spool Sheets documentation</a>.
+          </p>
+        </details>
+      </div>
 
       <section id="spool-deliverable-handoff" class="workflow-next-action" aria-label="Spool sheet workflow status"></section>
 

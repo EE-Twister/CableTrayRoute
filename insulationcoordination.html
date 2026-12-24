@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/insulationcoordination.js" defer></script>
 </head>
-<body class="insulationcoordination-page" data-report-title="Insulation Coordination">
+<body class="insulationcoordination-page sleek" data-report-title="Insulation Coordination">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -81,37 +81,38 @@
 
   <div class="container">
     <main id="main-content" class="main-content">
-      <header class="page-header">
-        <h1>Insulation Coordination</h1>
-        <p class="page-subtitle">Preliminary IEC 60071 / IEEE 1313 screening — BIL/SIL selection and arrester protective margins</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>System voltage, altitude, earthing, the arrester’s residual voltages and the expected overvoltages.</dd></div>
-          <div><dt>What you get</dt><dd>The standard insulation level (BIL, and SIL where it applies) and the protective margin of the arrester.</dd></div>
-          <div><dt>What it means</dt><dd>The lightning margin should be 20 percent or more. If it is lower, choose an arrester with a lower residual voltage or move it closer to the equipment.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Insulation Coordination</h1>
+          <p class="page-subtitle">Preliminary IEC 60071 / IEEE 1313 screening — BIL/SIL selection and arrester protective margins</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>System voltage, altitude, earthing, the arrester’s residual voltages and the expected overvoltages.</dd></div>
+            <div><dt>What you get</dt><dd>The standard insulation level (BIL, and SIL where it applies) and the protective margin of the arrester.</dd></div>
+            <div><dt>What it means</dt><dd>The lightning margin should be 20 percent or more. If it is lower, choose an arrester with a lower residual voltage or move it closer to the equipment.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>Insulation coordination selects the lowest <strong>standard insulation level</strong> (BIL and SIL from IEC 60071-1 Tables 2 and 3) that satisfies the required coordination withstand voltage at the equipment location, accounting for altitude, safety factor, and surge arrester protective levels.</p>
+          <p><strong>Step 1 — Required coordination withstand voltage (IEC 60071-2 §3):</strong></p>
+          <pre>Ucw = Urp × Ks × Ka</pre>
+          <p>where Urp = representative overvoltage at the equipment (kV peak), Ks = safety factor (1.15 for internal insulation, 1.05 for external), Ka = atmospheric correction factor.</p>
+          <p><strong>Step 2 — Atmospheric correction (IEC 60071-2 §3.3):</strong></p>
+          <pre>Ka = e^(m × H / 8150)</pre>
+          <p>H = altitude (m), m = 1.0 for impulses and for power frequency on clean insulators in air. The correction is applied to internal insulation too, which is on the safe side.</p>
+          <p><strong>Step 3 — Standard BIL selection:</strong> Lowest standard LIWV ≥ Ucw from IEC 60071-1 Table 2 (Range I: Um ≤ 245 kV) or Table 3 (Range II: Um &gt; 245 kV).</p>
+          <p><strong>Step 4 — Surge arrester protective margin (IEEE 1313.2 §6):</strong></p>
+          <pre>Mp (%) = (selected BIL or SIL / Ures − 1) × 100</pre>
+          <p>Required: Mp ≥ 20% for lightning impulse, Mp ≥ 15% for switching impulse.</p>
+          <p><strong>Step 5 — Statistical risk of failure (IEC 60071-2 Annex A, optional):</strong> Simplified Gaussian convolution of the overvoltage stress distribution against the insulation withstand characteristic. Target: R ≤ 10⁻⁴ per event (transmission) or 10⁻³ (distribution).</p>
+        </details>
+      </div>
       <div class="alert warning"><strong>Screening only.</strong> This reduced workflow does not replace the IEC 60071-2:2023 detailed application and simulation process.</div>
-
-      <details class="method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>Insulation coordination selects the lowest <strong>standard insulation level</strong> (BIL and SIL from IEC 60071-1 Tables 2 and 3) that satisfies the required coordination withstand voltage at the equipment location, accounting for altitude, safety factor, and surge arrester protective levels.</p>
-        <p><strong>Step 1 — Required coordination withstand voltage (IEC 60071-2 §3):</strong></p>
-        <pre>Ucw = Urp × Ks × Ka</pre>
-        <p>where Urp = representative overvoltage at the equipment (kV peak), Ks = safety factor (1.15 for internal insulation, 1.05 for external), Ka = atmospheric correction factor.</p>
-        <p><strong>Step 2 — Atmospheric correction (IEC 60071-2 §3.3):</strong></p>
-        <pre>Ka = e^(m × H / 8150)</pre>
-        <p>H = altitude (m), m = 1.0 for impulses and for power frequency on clean insulators in air. The correction is applied to internal insulation too, which is on the safe side.</p>
-        <p><strong>Step 3 — Standard BIL selection:</strong> Lowest standard LIWV ≥ Ucw from IEC 60071-1 Table 2 (Range I: Um ≤ 245 kV) or Table 3 (Range II: Um &gt; 245 kV).</p>
-        <p><strong>Step 4 — Surge arrester protective margin (IEEE 1313.2 §6):</strong></p>
-        <pre>Mp (%) = (selected BIL or SIL / Ures − 1) × 100</pre>
-        <p>Required: Mp ≥ 20% for lightning impulse, Mp ≥ 15% for switching impulse.</p>
-        <p><strong>Step 5 — Statistical risk of failure (IEC 60071-2 Annex A, optional):</strong> Simplified Gaussian convolution of the overvoltage stress distribution against the insulation withstand characteristic. Target: R ≤ 10⁻⁴ per event (transmission) or 10⁻³ (distribution).</p>
-      </details>
 
       <div id="site-strip-place"></div>
       <div class="tool-columns">

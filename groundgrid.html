@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/groundgrid.js" defer></script>
 </head>
-<body class="groundgrid-page" data-report-title="Ground Grid">
+<body class="groundgrid-page sleek" data-report-title="Ground Grid">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -81,44 +81,45 @@
 
   <div class="container groundgrid-container">
     <main id="main-content" class="main-content groundgrid-main">
-      <header class="page-header groundgrid-hero">
-        <div>
-          <p class="groundgrid-eyebrow">IEEE 80-2013 Safety Study</p>
-          <h1>Ground Grid</h1>
-          <p class="groundgrid-hero-copy">
-            Draw the buried grid, see whether a person can touch and step safely during a fault, and see what to change if not.
-          </p>
-        </div>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Soil resistivity from a Wenner test, the size of the grid, its conductors and rods, and the surface rock. Pick the place of the earth fault to take its current and clearing time from the project, or type them.</dd></div>
-          <div><dt>What you get</dt><dd>Touch and step voltage against their limits, the rise of the whole grid, and a map with the voltage in colors.</dd></div>
-          <div><dt>What it means</dt><dd>Touch and step voltage must both be below the limit. If touch voltage fails, put conductors closer together or add rods at the edge. Crushed rock raises the limit.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
-
-      <details class="method-panel groundgrid-method-panel">
-        <summary>Method &amp; Assumptions</summary>
-        <p>Ground grid analysis follows <strong>IEEE 80-2013</strong>, IEEE Guide for Safety
-        in AC Substation Grounding. The tool evaluates a rectangular grid of horizontal
-        conductors buried at uniform depth.</p>
-        <p><strong>Grid resistance</strong> uses Sverak, IEEE 80-2013 Eq. 57.</p>
-        <pre>Rg = rho/L + rho/sqrt(20A) * (1 + 1/(1 + h*sqrt(20/A)))</pre>
-        <p><strong>Mesh voltage</strong> is evaluated per IEEE 80-2013 Eq. 86.</p>
-        <pre>Em = rho * Ig * Km * Ki / L</pre>
-        <p><strong>Step voltage</strong> is evaluated per IEEE 80-2013 Eq. 92.</p>
-        <pre>Es = rho * Ig * Ks * Ki / L</pre>
-        <p><strong>Ground potential rise:</strong></p>
-        <pre>GPR = Ig * Rg</pre>
-        <p>Surface layer reduction factor Cs accounts for high-resistivity surface material such as crushed stone.</p>
-        <p>Citations: <a href="docs/standards.html">IEEE 80-2013, IEEE 81-2012</a>.
-        See also: <a href="arcFlash.html">Arc Flash</a>,
-        <a href="shortCircuit.html">Short Circuit</a>.</p>
-      </details>
+      <div class="sleek-head">
+        <header class="page-header groundgrid-hero">
+          <div>
+            <p class="groundgrid-eyebrow">IEEE 80-2013 Safety Study</p>
+            <h1>Ground Grid</h1>
+            <p class="groundgrid-hero-copy">
+              Draw the buried grid, see whether a person can touch and step safely during a fault, and see what to change if not.
+            </p>
+          </div>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Soil resistivity from a Wenner test, the size of the grid, its conductors and rods, and the surface rock. Pick the place of the earth fault to take its current and clearing time from the project, or type them.</dd></div>
+            <div><dt>What you get</dt><dd>Touch and step voltage against their limits, the rise of the whole grid, and a map with the voltage in colors.</dd></div>
+            <div><dt>What it means</dt><dd>Touch and step voltage must both be below the limit. If touch voltage fails, put conductors closer together or add rods at the edge. Crushed rock raises the limit.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel groundgrid-method-panel">
+          <summary>Method &amp; Assumptions</summary>
+          <p>Ground grid analysis follows <strong>IEEE 80-2013</strong>, IEEE Guide for Safety
+          in AC Substation Grounding. The tool evaluates a rectangular grid of horizontal
+          conductors buried at uniform depth.</p>
+          <p><strong>Grid resistance</strong> uses Sverak, IEEE 80-2013 Eq. 57.</p>
+          <pre>Rg = rho/L + rho/sqrt(20A) * (1 + 1/(1 + h*sqrt(20/A)))</pre>
+          <p><strong>Mesh voltage</strong> is evaluated per IEEE 80-2013 Eq. 86.</p>
+          <pre>Em = rho * Ig * Km * Ki / L</pre>
+          <p><strong>Step voltage</strong> is evaluated per IEEE 80-2013 Eq. 92.</p>
+          <pre>Es = rho * Ig * Ks * Ki / L</pre>
+          <p><strong>Ground potential rise:</strong></p>
+          <pre>GPR = Ig * Rg</pre>
+          <p>Surface layer reduction factor Cs accounts for high-resistivity surface material such as crushed stone.</p>
+          <p>Citations: <a href="docs/standards.html">IEEE 80-2013, IEEE 81-2012</a>.
+          See also: <a href="arcFlash.html">Arc Flash</a>,
+          <a href="shortCircuit.html">Short Circuit</a>.</p>
+        </details>
+      </div>
 
       <!-- Advanced grounding tabs (Gap #74) -->
       <div class="gg-tab-bar" role="tablist" aria-label="Ground grid study sections">

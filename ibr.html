@@ -21,7 +21,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/ibr.js" defer></script>
 </head>
-<body class="ibr-page" data-report-title="Inverter-Based Resources (PV / BESS)">
+<body class="ibr-page sleek" data-report-title="Inverter-Based Resources (PV / BESS)">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -83,60 +83,61 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>Inverter-Based Resources (PV / BESS)</h1>
-        <p class="page-subtitle">Model inverter-based resources (IBR): solar PV and battery storage (BESS).</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>PV array or battery ratings with irradiance, temperature or state of charge, and the inverter’s rating and current limit.</dd></div>
-          <div><dt>What you get</dt><dd>AC output, charge or discharge power, fault current from the inverter and its reactive power at a given voltage.</dd></div>
-          <div><dt>What it means</dt><dd>An inverter gives only about its rated current into a fault, so overcurrent devices may not see it. Each part of the page can be run on its own.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>Inverter-Based Resources (PV / BESS)</h1>
+          <p class="page-subtitle">Model inverter-based resources (IBR): solar PV and battery storage (BESS).</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>PV array or battery ratings with irradiance, temperature or state of charge, and the inverter’s rating and current limit.</dd></div>
+            <div><dt>What you get</dt><dd>AC output, charge or discharge power, fault current from the inverter and its reactive power at a given voltage.</dd></div>
+            <div><dt>What it means</dt><dd>An inverter gives only about its rated current into a fault, so overcurrent devices may not see it. Each part of the page can be run on its own.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Standards</summary>
+          <p>This tool implements inverter-based resource (IBR) modeling per
+          <strong>IEEE 1547-2018</strong> (Interconnection and Interoperability of Distributed Energy
+          Resources) and <strong>IEEE 2800-2022</strong> (IBR Interconnection with Transmission
+          Systems). Calculations cover:</p>
 
-      <details class="method-panel">
-        <summary>Method &amp; Standards</summary>
-        <p>This tool implements inverter-based resource (IBR) modeling per
-        <strong>IEEE 1547-2018</strong> (Interconnection and Interoperability of Distributed Energy
-        Resources) and <strong>IEEE 2800-2022</strong> (IBR Interconnection with Transmission
-        Systems). Calculations cover:</p>
-
-        <p><strong>1. PV Array Output (IEC 61727 / IEC 60891):</strong></p>
-        <pre>P<sub>DC</sub> = P<sub>STC</sub> &times; (G / G<sub>STC</sub>) &times; [1 + &gamma;<sub>P</sub> &times; (T &minus; 25)]
+          <p><strong>1. PV Array Output (IEC 61727 / IEC 60891):</strong></p>
+          <pre>P<sub>DC</sub> = P<sub>STC</sub> &times; (G / G<sub>STC</sub>) &times; [1 + &gamma;<sub>P</sub> &times; (T &minus; 25)]
 P<sub>AC</sub> = P<sub>DC</sub> &times; &eta;<sub>inv</sub>   (clamped to S<sub>rated</sub> if curtailed)</pre>
-        <p>where G<sub>STC</sub> = 1000 W/m², T is cell temperature (°C), &gamma;<sub>P</sub> is the
-        power temperature coefficient (%/°C), and &eta;<sub>inv</sub> is inverter efficiency.</p>
+          <p>where G<sub>STC</sub> = 1000 W/m², T is cell temperature (°C), &gamma;<sub>P</sub> is the
+          power temperature coefficient (%/°C), and &eta;<sub>inv</sub> is inverter efficiency.</p>
 
-        <p><strong>2. P-Q Capability &amp; Volt-VAR Droop (IEEE 1547-2018 Table 8):</strong></p>
-        <pre>Q<sub>max</sub> = &radic;(S<sub>rated</sub>&sup2; &minus; P<sub>out</sub>&sup2;)   [kvar]
+          <p><strong>2. P-Q Capability &amp; Volt-VAR Droop (IEEE 1547-2018 Table 8):</strong></p>
+          <pre>Q<sub>max</sub> = &radic;(S<sub>rated</sub>&sup2; &minus; P<sub>out</sub>&sup2;)   [kvar]
 Q<sub>droop</sub> = interp(V<sub>bus</sub>, Volt&ndash;VAR curve, category A or B) &times; S<sub>rated</sub>
 P = min(P<sub>out</sub>, &radic;(S<sub>rated</sub>&sup2; &minus; Q<sub>droop</sub>&sup2;))   (reactive power goes first)</pre>
 
-        <p><strong>3. Current-Limited Fault Contribution (IEEE 1547-2018 §6.4 / IEEE 2800-2022 §6.7.1):</strong></p>
-        <pre>I<sub>rated</sub> = S<sub>rated</sub> / (&radic;3 &times; V<sub>LL</sub>)
+          <p><strong>3. Current-Limited Fault Contribution (IEEE 1547-2018 §6.4 / IEEE 2800-2022 §6.7.1):</strong></p>
+          <pre>I<sub>rated</sub> = S<sub>rated</sub> / (&radic;3 &times; V<sub>LL</sub>)
 I<sub>fault</sub> = k<sub>limit</sub> &times; I<sub>rated</sub>   (k<sub>limit</sub> = 1.05–1.2, default 1.1)</pre>
-        <p>Inverters do not contribute synchronous machine-level fault currents; the fault current
-        is limited by the inverter control loop to a small multiple of rated current.</p>
+          <p>Inverters do not contribute synchronous machine-level fault currents; the fault current
+          is limited by the inverter control loop to a small multiple of rated current.</p>
 
-        <p><strong>4. BESS Dispatch:</strong></p>
-        <pre>P<sub>AC,discharge</sub> = P<sub>setpoint</sub> &times; &radic;&eta;<sub>rt</sub>   (blocked if SOC &le; SOC<sub>min</sub>)
+          <p><strong>4. BESS Dispatch:</strong></p>
+          <pre>P<sub>AC,discharge</sub> = P<sub>setpoint</sub> &times; &radic;&eta;<sub>rt</sub>   (blocked if SOC &le; SOC<sub>min</sub>)
 P<sub>AC,charge</sub> = &minus;P<sub>setpoint</sub> / &radic;&eta;<sub>rt</sub>   (blocked if SOC &ge; SOC<sub>max</sub>)</pre>
-        <p>&eta;<sub>rt</sub> is the efficiency of a full round trip, so one way loses its square root: 92% gives 959 kW
-        out of 1000 kW. P<sub>setpoint</sub> is the power at the battery itself.</p>
+          <p>&eta;<sub>rt</sub> is the efficiency of a full round trip, so one way loses its square root: 92% gives 959 kW
+          out of 1000 kW. P<sub>setpoint</sub> is the power at the battery itself.</p>
 
-        <p><strong>5. Frequency-Watt Response (IEEE 1547-2018 §6.5.2.7):</strong></p>
-        <pre>P<sub>dispatch</sub> = P<sub>before</sub> &minus; P<sub>rated</sub> &times; (f &minus; f<sub>nom</sub> &minus; db) / (f<sub>nom</sub> &times; droop)   (when f &gt; f<sub>nom</sub> + db; not below 0)
+          <p><strong>5. Frequency-Watt Response (IEEE 1547-2018 §6.5.2.7):</strong></p>
+          <pre>P<sub>dispatch</sub> = P<sub>before</sub> &minus; P<sub>rated</sub> &times; (f &minus; f<sub>nom</sub> &minus; db) / (f<sub>nom</sub> &times; droop)   (when f &gt; f<sub>nom</sub> + db; not below 0)
 Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 Hz</pre>
 
-        <p>References: <a href="docs/guide.html?doc=ibr-modeling">Inverter-Based Resources Guide</a>.
-        See also: <a href="loadFlow.html">Load Flow</a>,
-        <a href="shortCircuit.html">Short Circuit</a>,
-        <a href="battery.html">Battery / UPS Sizing</a>.</p>
-      </details>
+          <p>References: <a href="docs/guide.html?doc=ibr-modeling">Inverter-Based Resources Guide</a>.
+          See also: <a href="loadFlow.html">Load Flow</a>,
+          <a href="shortCircuit.html">Short Circuit</a>,
+          <a href="battery.html">Battery / UPS Sizing</a>.</p>
+        </details>
+      </div>
 
       <div id="ibr-project" hidden></div>
       <div class="field-row">

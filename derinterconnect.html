@@ -21,7 +21,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/derinterconnect.js" defer></script>
 </head>
-<body class="derinterconnect-page" data-report-title="DER Interconnection">
+<body class="derinterconnect-page sleek" data-report-title="DER Interconnection">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -83,61 +83,62 @@
   <div class="container">
     <main id="main-content" class="main-content">
 
-      <header class="page-header">
-        <h1>DER Interconnection</h1>
-        <p class="page-subtitle">Screen distributed energy resources (DER) against IEEE 1547-2018.</p>
-      </header>
-      <!-- page-help -->
-      <details id="page-help" class="page-help" open>
-        <summary>How to use this page</summary>
-        <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Rating of the resource, strength and voltage at the connection point, existing fault duty, trip settings and harmonic currents.</dd></div>
-          <div><dt>What you get</dt><dd>Six checks against IEEE 1547 and ANSI C84.1, the failed ones first and then those nearest to their limit.</dd></div>
-          <div><dt>What it means</dt><dd>This is a screening. One failed check usually leads the utility to ask for a detailed study, and a pass here does not replace its own review.</dd></div>
-        </dl>
-      </details>
-      <!-- /page-help -->
+      <div class="sleek-head">
+        <header class="page-header">
+          <h1>DER Interconnection</h1>
+          <p class="page-subtitle">Screen distributed energy resources (DER) against IEEE 1547-2018.</p>
+        </header>
+        <!-- page-help -->
+        <details id="page-help" class="page-help">
+          <summary>How to use this page</summary>
+          <dl class="page-help__lines">
+            <div><dt>What to enter</dt><dd>Rating of the resource, strength and voltage at the connection point, existing fault duty, trip settings and harmonic currents.</dd></div>
+            <div><dt>What you get</dt><dd>Six checks against IEEE 1547 and ANSI C84.1, the failed ones first and then those nearest to their limit.</dd></div>
+            <div><dt>What it means</dt><dd>This is a screening. One failed check usually leads the utility to ask for a detailed study, and a pass here does not replace its own review.</dd></div>
+          </dl>
+        </details>
+        <!-- /page-help -->
+        <details class="method-panel">
+          <summary>Method &amp; Standards</summary>
+          <p>This tool implements the six mandatory screening criteria required by
+          <strong>IEEE 1547-2018</strong> (as amended by <strong>IEEE 1547a-2020</strong>) for US utility
+          distribution interconnection of distributed energy resources (DER). Utilities require these
+          criteria to be satisfied before issuing an interconnection agreement.</p>
 
-      <details class="method-panel">
-        <summary>Method &amp; Standards</summary>
-        <p>This tool implements the six mandatory screening criteria required by
-        <strong>IEEE 1547-2018</strong> (as amended by <strong>IEEE 1547a-2020</strong>) for US utility
-        distribution interconnection of distributed energy resources (DER). Utilities require these
-        criteria to be satisfied before issuing an interconnection agreement.</p>
-
-        <p><strong>1. PCC Voltage Impact (ANSI C84.1-2020):</strong></p>
-        <pre>&Delta;V &asymp; (P&middot;R + Q&middot;X) / V&sup2;   [pu]
+          <p><strong>1. PCC Voltage Impact (ANSI C84.1-2020):</strong></p>
+          <pre>&Delta;V &asymp; (P&middot;R + Q&middot;X) / V&sup2;   [pu]
 Range A: 0.95 &le; V &le; 1.05 pu (normal sustained)
 Range B: 0.917 &le; V &le; 1.058 pu (infrequent)</pre>
 
-        <p><strong>2. Fault Current Contribution (IEEE 1547-2018 §6.4):</strong></p>
-        <pre>I<sub>rated</sub> = S<sub>rated</sub> / (&radic;3 &times; V<sub>LL</sub>)
+          <p><strong>2. Fault Current Contribution (IEEE 1547-2018 §6.4):</strong></p>
+          <pre>I<sub>rated</sub> = S<sub>rated</sub> / (&radic;3 &times; V<sub>LL</sub>)
 I<sub>IBR,fault</sub> = k<sub>limit</sub> &times; I<sub>rated</sub>   (k<sub>limit</sub> = 1.05&ndash;1.2)
 I<sub>total</sub> = I<sub>grid</sub> + I<sub>IBR,fault</sub>   &le; device interrupting rating</pre>
 
-        <p><strong>3. Anti-Islanding (IEEE 1547-2018 §8.1):</strong></p>
-        <p>Every unit must detect an unintentional island, stop energizing it and trip within
-        <strong>2 s</strong>. The utility and the DER operator can agree on a longer time, up to 5 s.
-        The limit is the same for Categories A and B.</p>
+          <p><strong>3. Anti-Islanding (IEEE 1547-2018 §8.1):</strong></p>
+          <p>Every unit must detect an unintentional island, stop energizing it and trip within
+          <strong>2 s</strong>. The utility and the DER operator can agree on a longer time, up to 5 s.
+          The limit is the same for Categories A and B.</p>
 
-        <p><strong>4. Voltage / Frequency Ride-Through (IEEE 1547-2018 Tables 14 to 16 and 19):</strong></p>
-        <pre>Category I:   0.70&ndash;1.10 pu
+          <p><strong>4. Voltage / Frequency Ride-Through (IEEE 1547-2018 Tables 14 to 16 and 19):</strong></p>
+          <pre>Category I:   0.70&ndash;1.10 pu
 Category II:  0.65&ndash;1.10 pu
 Category III: 0.50&ndash;1.20 pu
 All three:    57.0&ndash;61.8 Hz (60 Hz system)</pre>
-        <p>The standard also sets a minimum time for each voltage and frequency step, and a rate of
-        change of frequency. This page doesn't check those.</p>
+          <p>The standard also sets a minimum time for each voltage and frequency step, and a rate of
+          change of frequency. This page doesn't check those.</p>
 
-        <p><strong>5. Harmonic Compliance (IEEE 1547-2018 §7.3):</strong></p>
-        <pre>THD &le; 5% of rated current
+          <p><strong>5. Harmonic Compliance (IEEE 1547-2018 §7.3):</strong></p>
+          <pre>THD &le; 5% of rated current
 Odd harmonics, each: 4.0% below the 11th, 2.0% from the 11th to the 16th</pre>
 
-        <p>References: <a href="docs/guide.html?doc=der-interconnection">DER Interconnection Guide</a>.
-        See also: <a href="ibr.html">Inverter-Based Resources (PV / BESS)</a>,
-        <a href="loadFlow.html">Load Flow</a>,
-        <a href="shortCircuit.html">Short Circuit</a>,
-        <a href="harmonics.html">Harmonics</a>.</p>
-      </details>
+          <p>References: <a href="docs/guide.html?doc=der-interconnection">DER Interconnection Guide</a>.
+          See also: <a href="ibr.html">Inverter-Based Resources (PV / BESS)</a>,
+          <a href="loadFlow.html">Load Flow</a>,
+          <a href="shortCircuit.html">Short Circuit</a>,
+          <a href="harmonics.html">Harmonics</a>.</p>
+        </details>
+      </div>
 
       <!-- ================================================================
            Main Study Form
