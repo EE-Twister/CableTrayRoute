@@ -1,6 +1,4 @@
-// A relative ESM path also works when a browser imports the unbundled source.
-// Production builds bundle this dependency into their entry points.
-import { sha256 } from '../node_modules/@noble/hashes/sha2.js';
+import { sha256 } from './sha256.mjs';
 import { encodeDesignSynthesisFaultScenarioBytes } from './evidenceBinaryCodec.mjs';
 
 // Match project JSON persistence while sorting keys without assigning names
