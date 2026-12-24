@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { IMAGE_EXPORT, exportFileName, exportFrame, pngScaleFor } from '../src/one-line/imageExportModel.mjs';
+import { IMAGE_EXPORT, INLINED_STYLE_PROPERTIES, exportFileName, exportFrame, pngScaleFor } from '../src/one-line/imageExportModel.mjs';
 
 describe('One-line image export', () => {
   it('frames the drawn content with a margin', () => {
@@ -35,5 +35,9 @@ describe('One-line image export', () => {
     assert.equal(exportFileName('  A/B: "C"?  ', 'png'), 'a-b-c.png');
     assert.equal(exportFileName('', 'png'), 'oneline.png');
     assert.equal(exportFileName(null, 'svg'), 'oneline.svg');
+  });
+
+  it('keeps label outlines beneath the letters', () => {
+    assert.ok(INLINED_STYLE_PROPERTIES.includes('paint-order'));
   });
 });

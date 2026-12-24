@@ -1300,6 +1300,9 @@ test('exports the one-line as a standalone SVG and a PNG image', async ({ page }
   expect(svgText).toContain('data-id="src"');
   expect(svgText).not.toContain('grid-bg');
   expect(svgText).toContain('stroke:');
+  // Labels have a white outline that must stay beneath the letters, or it hides them outside the page.
+  const label = svgText.match(/<text[^>]*>(?:<tspan[^>]*>)?BUS-A</)?.[0] || '';
+  expect(label).toMatch(/paint-order:\s*stroke/);
 
   const pngDownload = page.waitForEvent('download');
   await page.evaluate(() => document.querySelector('#export-menu li[data-format="png"]').click());
