@@ -16,6 +16,7 @@ import { NAV_ROUTES } from '../src/components/navRoutes.js';
 import { RAIL_STEPS, railStepOfPage, stepMarkSvg } from '../src/components/projectRail.js';
 import { MAX_PLACES, buildPlantMap, faultValues, plantRun } from '../src/one-line/plantMap.mjs';
 import { faultDutyState, studyProvenance, withStudyProvenance } from '../src/one-line/dataStateOverlayModel.mjs';
+import { MiniDocument } from './helpers/miniDom.mjs';
 import { arcFlashPlaceInputs } from '../studies/arcFlashReadiness.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -157,6 +158,20 @@ describe('the pages with the new look', () => {
   it('have the name, the help and the method in one row at the top', () => {
     const bare = pages.filter(file => /<!-- page-help -->/.test(read(file)) && !/class="sleek-head"/.test(read(file)));
     assert.deepEqual(bare, []);
+  });
+
+  it('have nothing under the Run button of the inputs, where it would be out of reach', () => {
+    for (const file of pages) {
+      const inputs = new MiniDocument(read(file)).querySelectorAll('.tool-columns__inputs');
+      for (const panel of inputs) {
+        const bar = [...panel.querySelectorAll('.main-actions, .controls-row')].pop();
+        if (!bar?.querySelector('.primary-btn')) continue;
+        for (let node = bar; node !== panel; node = node.parentElement) {
+          const after = [...node.parentElement.children].slice([...node.parentElement.children].indexOf(node) + 1);
+          assert.deepEqual(after.map(element => element.id || element.className || element.localName), [], file);
+        }
+      }
+    }
   });
 
   it('say where the answer will be before the first run', () => {

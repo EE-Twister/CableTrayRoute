@@ -153,3 +153,29 @@ body.sleek .library-editor { overflow-x: auto; }
 body.drc-page.sleek .main-content { box-sizing: border-box; width: 100%; max-width: none; margin-inline: 0; }
 body.sleek main textarea { box-sizing: border-box; max-width: 100%; }
 body.sleek .tool-columns__answer > .study-results:empty { display: none; }
+/* High contrast: one line around a card, and none around the parts inside it. */
+body.theme-high-contrast.sleek :is(.card .answer, .answer .sketch, .viz-figure .answer, .tool-columns__inputs :is(.card, .sketch, .answer), .heattrace-dashboard-card .answer) { outline: 0; }
+@media (prefers-contrast: more) { body.auth-page .auth-pane { outline: 1px solid var(--color-text); } }
+
+/* ---- time-current curves: the chart at the left, and beside it the fault current and what it means ---- */
+body.sleek .tcc-controls { align-items: center; }
+body.sleek .tcc-controls > :is(details, .tcc-action-menu, button, label, span) { align-self: center; margin-block: 0; }
+@media (min-width: 1200px) {
+  body.sleek .tcc-study-card { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; grid-template-rows: repeat(7, auto) 1fr auto auto; gap: 0 1.25rem; align-items: start; }
+  body.sleek .tcc-study-card > * { grid-column: 1 / -1; }
+  body.sleek .tcc-study-card > .tcc-controls { grid-row: 1; }
+  body.sleek .tcc-study-card > .tcc-readiness-summary { grid-row: 2; margin-block: 0.75rem; }
+  body.sleek .tcc-study-card > #tcc-fault-source { grid-row: 3; margin-top: 0; }
+  body.sleek .tcc-study-card > .tcc-fault-fields { grid-area: 4 / 2; display: grid; gap: 0.4rem; margin: 0 0 0.75rem; }
+  body.sleek .tcc-study-card > #tcc-fault-answer { grid-area: 5 / 2; }
+  body.sleek .tcc-study-card > #coord-status-summary { grid-area: 6 / 2; }
+  body.sleek .tcc-study-card > .tcc-visualization { display: contents; }
+  body.sleek .tcc-visualization > .tcc-chart-container { grid-area: 4 / 1 / span 5; margin: 0; }
+  body.sleek .tcc-visualization > .tcc-oneline-preview { grid-area: 7 / 2; margin: 0.75rem 0 0; }
+  body.sleek .tcc-study-card > .tcc-reading { grid-row: 9; margin-top: 1rem; }
+  body.sleek .tcc-study-card > .tcc-supporting-panels { grid-row: 10; }
+}
+body.sleek .tcc-settings-grid .device-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.6rem 1rem; padding: 0.9rem 1rem; border: 0; background: var(--color-surface); text-align: left; }
+body.sleek .tcc-settings-grid .device-settings > :is(h3, h4, p) { grid-column: 1 / -1; margin: 0; }
+body.sleek .tcc-settings-grid .device-settings :is(label, div) { align-items: start; justify-items: start; margin: 0; text-align: left; }
+body.sleek .tcc-settings-grid .device-settings :is(select, input) { width: 100%; }

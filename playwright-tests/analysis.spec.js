@@ -43,7 +43,7 @@ test.describe('Load Flow', () => {
     if (browserName === 'chromium') {
       const startupScripts = startupScriptsByPage.get(page) || [];
       // The page, and the patch library that the shared header's undo uses.
-      expect(startupScripts).toHaveLength(2);
+      expect(startupScripts.filter(pathname => !/\/dist\/projectSteps(?:\.[0-9a-f]{8,})?\.js$/.test(pathname)), 'besides the project steps of the left rail').toHaveLength(2);
       expect(startupScripts.some(pathname => /\/dist\/loadFlow(?:\.[0-9a-f]{8,})?\.js$/.test(pathname))).toBe(true);
       expect(startupScripts.some(pathname => pathname.endsWith('/dataStore.mjs'))).toBe(false);
       expect(startupScripts.some(pathname => pathname.endsWith('/studies/loadFlow.js'))).toBe(false);

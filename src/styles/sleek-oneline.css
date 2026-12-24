@@ -6,6 +6,9 @@ body.oneline-page.sleek :is(.oneline-card, .sheet-controls.oneline-command-heade
   body.oneline-page.sleek .oneline-card { padding: 0; background: none; box-shadow: none; }
   body.oneline-page.sleek h1.sr-only { position: static; width: auto; height: auto; margin: 0; clip: auto; }
   body.oneline-page.sleek :is(.sheet-controls.oneline-command-header, .toolbar.refined-toolbar) { padding: 0; margin-bottom: 0.5rem; border: 0; background: none; }
+  /* Their menus open over what stands on the drawing. */
+  body.oneline-page.sleek .refined-toolbar { z-index: 6; }
+  body.oneline-page.sleek .oneline-command-header { position: relative; z-index: 7; }
   body.oneline-page.sleek .refined-toolbar .compact-tool-group { border: 0; }
   body.oneline-page.sleek .find-toolbar-group { border: 0; }
   /* The canvas and the palette are one card, the inspector the other. */

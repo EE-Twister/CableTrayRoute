@@ -48,7 +48,7 @@ function draw(result) {
 
 Every page has the new colors, type (Geist, in `assets/fonts/`), corners and flat headings, because they are tokens and shared rules. `<body class="sleek">` brings the rest. Every page of the menu has it. The sign-in pages have no rail, so they take their look from `auth-page` alone.
 
-- **The left rail**, from 1100 px: the usual header stood on its side, with the eight project steps and how far each is (`src/components/projectRail.js`). Below 1100 px it is the header, and a phone gets a bar with the four main pages. A page that needs its width adds `rail-folded`.
+- **The left rail**, from 1100 px: the usual header stood on its side, with the eight project steps and how far each is (`src/components/projectRail.js`). Below 1100 px it is the header, and a phone gets a bar with the four main pages. A page that needs its width adds `rail-folded`: the One-Line, Optimal Route and the time-current curves do.
 - **`.sleek-head`** holds the page's name, the help link, the view switch and the method, in one row at the top. Scripts put the step band and the study notice after it.
 - **A page with inputs and one answer** is a `.tool-columns`: `.tool-columns__inputs` and `.tool-columns__answer`. From 1360 px the inputs stand at the left and stay in view with their Run button, a `.sketch` stands in the middle and the answer at the right. Without a sketch the answer has the width, its words at the left and its numbers at the right. From 1100 px there are two columns, and below that one: the sketch, the inputs, the answer.
 - **`.tool-columns--table`** gives the inputs more room, for a table or a typed network in them.

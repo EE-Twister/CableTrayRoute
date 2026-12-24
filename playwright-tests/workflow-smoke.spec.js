@@ -445,7 +445,13 @@ test('workflow dashboard exposes next action, blockers, and health metrics', asy
 test('workflow guidance stays compact and subordinate to the page workspace', async ({ page }) => {
   await page.goto(server.url('equipmentlist.html?e2e=1&e2e_reset=1'), { waitUntil: 'domcontentloaded' });
 
+  // In a wide window the left rail says which step this is, and the band leaves its place to the page.
   const workflowNav = page.locator('.workflow-step-nav');
+  await expect(page.locator('.rail-step[aria-current]')).toContainText('Equipment');
+  await expect(workflowNav).toBeHidden();
+  // A narrow window has no rail, so the band says it.
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await expect(workflowNav).toBeVisible();
   await expect(workflowNav).toContainText('Step 1 of 8 · Equipment List');
   await expect(workflowNav.locator('.workflow-step-nav-status')).toHaveAttribute('aria-label', 'Project status: Missing inputs');
   await expect(workflowNav.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', 'workflowdashboard.html');

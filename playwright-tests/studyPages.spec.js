@@ -83,7 +83,7 @@ test.describe('Harmonic Analysis', () => {
     await expect(page.locator('h1')).toContainText('Harmonic');
     const startupScripts = startupScriptsByPage.get(page) || [];
     // The page, its network model, and the patch library that the shared header's undo uses.
-    expect(startupScripts).toHaveLength(3);
+    expect(startupScripts.filter(pathname => !/\/dist\/projectSteps(?:\.[0-9a-f]{8,})?\.js$/.test(pathname)), 'besides the project steps of the left rail').toHaveLength(3);
     expect(startupScripts.some(pathname => /\/dist\/harmonics(?:\.[0-9a-f]{8,})?\.js$/.test(pathname))).toBe(true);
     expect(startupScripts.some(pathname => pathname.endsWith('/dist/harmonicNetwork.lazy.js'))).toBe(true);
     expect(startupScripts.some(pathname => pathname.endsWith('/dataStore.mjs'))).toBe(false);
@@ -289,7 +289,7 @@ test.describe('Motor Starting', () => {
     await expect(page.locator('h1')).toContainText('Motor Starting');
     const startupScripts = startupScriptsByPage.get(page) || [];
     // d3, the page, and the patch library that the shared header's undo uses.
-    expect(startupScripts).toHaveLength(3);
+    expect(startupScripts.filter(pathname => !/\/dist\/projectSteps(?:\.[0-9a-f]{8,})?\.js$/.test(pathname)), 'besides the project steps of the left rail').toHaveLength(3);
     expect(startupScripts.some(pathname => pathname.endsWith('/dist/vendor/d3.min.js'))).toBe(true);
     expect(startupScripts.some(pathname => /\/dist\/motorStart(?:\.[0-9a-f]{8,})?\.js$/.test(pathname))).toBe(true);
     expect(startupScripts.some(pathname => pathname.endsWith('/dataStore.mjs'))).toBe(false);
