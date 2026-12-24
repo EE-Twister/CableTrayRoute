@@ -176,3 +176,5 @@ body.sleek main > .callout.warning { margin: 0 0 0.875rem; }
   body.sleek :is(.tool-columns:not(:has(.sketch:not([hidden]))), .tool-columns__answer:not(.tool-columns *), .card:not(.heattrace-results-card)) .answer > * { grid-column: 1; }
   body.sleek :is(.tool-columns:not(:has(.sketch:not([hidden]))), .tool-columns__answer:not(.tool-columns *), .card:not(.heattrace-results-card)) .answer > .answer__measures { grid-area: 1 / 2 / span 8 / 3; margin-top: 0; align-content: start; }
 }
+/* A formula stands on the paper color, in the text color. */
+body.sleek main pre { background: var(--color-surface); color: var(--color-text); }
