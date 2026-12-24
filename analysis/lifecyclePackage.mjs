@@ -58,7 +58,7 @@ function oneLineComponents(oneLine = {}) {
 }
 
 /** Records that a package holds only when they were handed over, so that a report can tell an empty list from one never kept. */
-const LATER_RECORDS = ['loads', 'siteData', 'drcRun', 'pullPlanArtifact', 'fieldExecutionRecords', 'deliverableArtifacts'];
+const LATER_RECORDS = ['loads', 'panels', 'siteData', 'drcRun', 'pullPlanArtifact', 'fieldExecutionRecords', 'deliverableArtifacts'];
 const frozenWhenGiven = projectData => Object.fromEntries(LATER_RECORDS
   .filter(key => projectData[key] !== undefined)
   .map(key => [key, deepClone(projectData[key])]));
@@ -107,6 +107,7 @@ export function summarizePackage(projectData = {}) {
  *     studyProvenance: object|null,
  *     studyCaseRows: any[],
  *     loads?: any[],
+ *     panels?: any[],
  *     siteData?: object|null,
  *     drcRun?: object|null,
  *     approvals: object,
@@ -148,6 +149,7 @@ export function summarizePackage(projectData = {}) {
  *   studyProvenance?: object,
  *   studyCaseRows?: any[],
  *   loads?: any[],
+ *   panels?: any[],
  *   siteData?: object|null,
  *   drcRun?: object|null,        findings, summary and coverage of the design rules on release
  *   pullPlanArtifact?: object|null,

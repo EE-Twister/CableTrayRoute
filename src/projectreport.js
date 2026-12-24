@@ -10,7 +10,7 @@
 import '../site.js';
 import {
   getCables, getTrays, getEveryConduit, getDuctbanks,
-  getStudies, getStudyApprovals, getStudyProvenance, getStudyAssessments, getEquipment, getLoads, getOneLine, getDrcAcceptedFindings,
+  getStudies, getStudyApprovals, getStudyProvenance, getStudyAssessments, getEquipment, getLoads, getOneLine, getPanels, getDrcAcceptedFindings,
   getReportSnapshots, setReportSnapshot, deleteReportSnapshot,
   getLifecyclePackages,
   getDeliverableArtifacts, getFieldExecutionRecords, getFieldObservationQueue, getFieldObservations, getProcurementRegister, upsertDeliverableArtifact,
@@ -290,7 +290,7 @@ function buildDesignBasisAssumptionText(review) {
   if (review.gates.length) {
     lines.push('Points to review:');
     review.gates.forEach(gate => {
-      lines.push(`- ${gate.label}: ${gate.detail} ${gate.status === 'reviewed' ? 'Marked as reviewed.' : 'Still open.'}`);
+      lines.push(`- ${gate.label}: ${gate.detail} ${gate.status === 'reviewed' ? (gate.signoff ? `Signed off by ${gate.approval.reviewedBy} on ${String(gate.approval.approvedAt).slice(0, 10)}.` : 'Marked as reviewed.') : 'Still open.'}`);
     });
   }
   return lines.join('\n');
@@ -329,6 +329,7 @@ function loadProjectData() {
     ductbanks: getDuctbanks(),
     equipment: getEquipment(),
     loads: getLoads(),
+    panels: getPanels(),
     oneLine: getOneLine(),
     studies:   getStudies(),
     studyProvenance: getStudyProvenance(),
@@ -1081,6 +1082,7 @@ function loadProjectDataWithPackage() {
     ductbanks: Array.isArray(snap.ductbanks) ? snap.ductbanks : [],
     equipment: Array.isArray(snap.equipment) ? snap.equipment : getEquipment(),
     loads: Array.isArray(snap.loads) ? snap.loads : getLoads(),
+    panels: Array.isArray(snap.panels) ? snap.panels : getPanels(),
     oneLine: snap.oneLine || getOneLine(),
     studies:   snap.studies   || {},
     studyProvenance: snap.studyProvenance || {},
@@ -1113,6 +1115,7 @@ function currentReportReadinessDiagnostics() {
   return buildDeliverableReadinessDiagnostics({
     equipment: projectData.equipment,
     loads: projectData.loads,
+    panels: projectData.panels,
     oneLine: projectData.oneLine,
     cables: projectData.cables,
     trays: projectData.trays,
@@ -1146,6 +1149,7 @@ function currentDesignBasisReview() {
     designSynthesisReviewDraft: projectData.designSynthesisReviewDraft,
     equipment: projectData.equipment,
     loads: projectData.loads,
+    panels: projectData.panels,
     oneLine: projectData.oneLine,
     cables: projectData.cables,
     trays: projectData.trays,

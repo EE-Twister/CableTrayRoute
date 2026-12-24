@@ -12,7 +12,7 @@ The One-Line **Export** menu (Files group) writes the current sheet as a picture
 - The whole drawn sheet, framed with a margin, regardless of how far the view is zoomed or panned.
 - Symbols, labels, datablocks, cable tags and overlays exactly as shown, with fonts, colours and line styles copied in so the file looks the same outside the application.
 - A white page background.
-- A red review notice across the top when the project has unresolved generated motor protection, the same notice the PDF carries.
+- A red review notice across the top when the project has unresolved generated motor protection, the same notice the PDF carries. After an engineer signs off the motors, the line names the engineer and date in black instead.
 
 Editing aids are left out: selection handles, bus resize handles, port markers and the find highlight.
 

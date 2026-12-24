@@ -236,7 +236,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     workflowStep: 'oneLineDiagram',
     standaloneInputs: ['Manual diagram drawing, palette components, and imported sample diagrams within the active project.'],
     projectInputs: [
-      siteData, equipment, loads, panels, cables, trays, conduits, ductbanks, studies, tccSettings, designSynthesisReviewDraft, designBasis,
+      siteData, equipment, loads, panels, cables, trays, conduits, ductbanks, studies, tccSettings, designSynthesisReviewDraft, designBasis, designGates,
       projectInput('settings.manufacturerDefaults', 'setting', false, 'Manufacturer default selections for one-line component properties.'),
       projectInput('settings.diagramScale', 'setting', false, 'Diagram scale setting.'),
       projectInput('settings.oneLineCableLengthsReviewed', 'setting', false, 'Scenarios whose cable lengths were checked for values taken from the drawing.'),
@@ -305,6 +305,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'designsynthesis.html': contract({
     standaloneInputs: ['Loads, motors, supply limits, equipment locations, permitted corridors, and explicit design criteria typed on the page or loaded from its samples.'],
     projectInputs: [
+      designGates,
       projectInput('equipment', 'schedule', false, 'Existing project equipment that the proposal may reuse.'),
       projectInput('loadList', 'schedule', false, 'Project loads copied into the draft.'),
       projectInput('cableSchedule', 'schedule', false, 'Existing cables checked before a proposal is applied.'),
@@ -329,6 +330,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
       output('traySchedule', 'schedule', 'Trays of the applied proposal.', ['racewayschedule.html']),
       output('conduitSchedule', 'schedule', 'Conduits of the applied proposal.', ['racewayschedule.html']),
       output('settings.latestRouteResults', 'setting', 'Cable routes of the applied proposal.', ['optimalRoute.html', 'pullcards.html']),
+      output('settings.designGateApprovals', 'setting', 'The design the motor checks ran on, for the engineer sign-off.', ['workflowdashboard.html', 'projectreport.html']),
       output('settings.designSynthesisLastApplied', 'setting', 'Record of the applied proposal.', ['designsynthesis.html']),
       output('settings.designSynthesisInputEvidence', 'setting', 'Input evidence kept with the applied proposal.', ['designsynthesis.html']),
       output('settings.designSynthesisInputSignature', 'setting', 'Input signature that shows when the applied proposal is out of date.', ['designsynthesis.html']),
@@ -359,7 +361,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'cableschedule.html': contract({
     workflowStep: 'cableSchedule',
     standaloneInputs: ['Manual cable rows, template selection, imports, inline edits, and report options.'],
-    projectInputs: [equipment, loads, panels, oneLine, trays, conduits, ductbanks, cableTagSettings, cableChangeLog, designBasis, designSynthesisReviewDraft, latestRouteResults, projectInput('studyResults', 'study-result', false, 'A current Load Flow result, for the current of each cable.'), projectInput('studyResults.loadFlow', 'study-result', false, 'The current of each cable, when that study is still current.'), studyProvenance, projectInput('settings.trayHardwareCatalogCustomProducts', 'setting', false, 'Project-owned governed cable constructions imported from the shared manufacturer catalog.')],
+    projectInputs: [equipment, loads, panels, oneLine, trays, conduits, ductbanks, cableTagSettings, cableChangeLog, designBasis, designGates, designSynthesisReviewDraft, latestRouteResults, projectInput('studyResults', 'study-result', false, 'A current Load Flow result, for the current of each cable.'), projectInput('studyResults.loadFlow', 'study-result', false, 'The current of each cable, when that study is still current.'), studyProvenance, projectInput('settings.trayHardwareCatalogCustomProducts', 'setting', false, 'Project-owned governed cable constructions imported from the shared manufacturer catalog.')],
     outputs: [
       output('cableSchedule', 'schedule', 'Cable rows with tags, endpoints, conductor details, length, and raceway assignments.', ['racewayschedule.html', 'cabletrayfill.html', 'conduitfill.html', 'optimalRoute.html', 'voltagedropstudy.html']),
       output('settings.cableTemplates', 'setting', 'User-maintained cable templates.', ['cableschedule.html']),
@@ -372,7 +374,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'panelschedule.html': contract({
     workflowStep: 'cableSchedule',
     standaloneInputs: ['Panel definitions, circuit rows, breaker selections, connected loads, and cable tags.'],
-    projectInputs: [equipment, loads, cables, projectInput('oneLineDiagram', 'model', false, 'One-line data is checked for unresolved generated motor protection when exporting.'), designBasis, designSynthesisReviewDraft],
+    projectInputs: [equipment, loads, cables, projectInput('oneLineDiagram', 'model', false, 'One-line data is checked for unresolved generated motor protection when exporting.'), designBasis, designGates, designSynthesisReviewDraft],
     outputs: [
       output('panelSchedule', 'schedule', 'Panel metadata, circuit schedules, breaker assignments, and served load links.', ['loadlist.html', 'oneline.html', 'cableschedule.html']),
       output('loadList', 'schedule', 'Panel-driven load updates when circuit edits create or update served loads.', ['loadlist.html', 'demandschedule.html']),

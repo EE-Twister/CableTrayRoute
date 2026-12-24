@@ -1,4 +1,4 @@
-import { preliminaryMotorNotice } from '../design-synthesis/preliminaryProjectNotice.mjs';
+import { motorReviewNotice } from '../design-synthesis/preliminaryProjectNotice.mjs';
 import { applyDxfImport } from './dxfImportModel.mjs';
 import { applyPdfImport } from './pdfImportModel.mjs';
 import { loadPdfJs } from './loadPdfJs.mjs';
@@ -47,7 +47,7 @@ export function createDiagramFileController({
 
   const exportDiagram = () => {
     const sheets = getSheets();
-    const notice = preliminaryMotorNotice({ oneLine: { sheets } });
+    const notice = motorReviewNotice({ oneLine: { sheets } });
     downloadJson(buildDiagramExportData(sheets, notice, { version: diagramVersion, scale: getDiagramScale() }), 'oneline.json');
   };
 

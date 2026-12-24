@@ -1,6 +1,6 @@
 import {
   getCables, getConduits, getDesignBasis, getDesignGateApprovals, getDuctbanks, getEquipment, getFieldObservationQueue,
-  getFieldObservations, getItem, getLifecyclePackages, getLoads, getOneLine, getProjectInputFingerprint, getReportSnapshots,
+  getFieldObservations, getItem, getLifecyclePackages, getLoads, getOneLine, getPanels, getProjectInputFingerprint, getReportSnapshots,
   getStudies, getStudyApprovals, getStudyAssessments, getTrays
 } from '../dataStore.mjs';
 import { getLatestRouteResults } from './savedRoutes.js';
@@ -14,6 +14,7 @@ export function readWorkflowProject() {
   return {
     equipment: getEquipment(),
     loads: getLoads(),
+    panels: getPanels(),
     oneLine: getOneLine(),
     cables: getCables(),
     trays: getTrays(),

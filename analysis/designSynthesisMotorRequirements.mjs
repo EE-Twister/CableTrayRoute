@@ -1,22 +1,11 @@
 // @ts-check
 import { fingerprintStudyValue } from './studyLifecycle.mjs';
+import { MOTOR_REQUIREMENT_LABELS } from './designSynthesisMotorReadiness.mjs';
 
 const METHOD = 'motor-apply-requirements-v1';
 const REFERENCE_MAX_LENGTH = 500;
 
-/** What a motor needs before its proposal can be applied, in the order shown to the user. */
-export const MOTOR_REQUIREMENT_LABELS = Object.freeze({
-  starter: 'Starter parts and settings',
-  startingVoltage: 'Starting voltage',
-  breakerRideThrough: 'Breaker rides through starting',
-  overloadLimit: 'Overload trip limit',
-  overloadTiming: 'Overload lets the motor start and protects it when stalled',
-  faultDuty: 'Fault current at the starter',
-  cableWithstand: 'Cable withstands the fault until the breaker clears',
-  coordination: 'Coordination with upstream breakers',
-  assemblyRating: 'Short-circuit rating of the assembled starter',
-  installation: 'Enclosure, terminals, grounding and code edition',
-});
+export { MOTOR_REQUIREMENT_LABELS };
 
 /** Requirements an engineer can close with a recorded reference when the app has no result. */
 export const REFERENCEABLE_MOTOR_REQUIREMENTS = Object.freeze([

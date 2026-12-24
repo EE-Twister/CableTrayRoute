@@ -1,18 +1,35 @@
 import * as dataStore from '../../dataStore.mjs';
-import { countGeneratedMotorProjections } from '../../analysis/designSynthesisMotorReadiness.mjs';
+import { MOTOR_SIGNOFF_GATE_ID, evaluateMotorSignoff } from '../../analysis/designSynthesisMotorSignoff.mjs';
 
 export const PRELIMINARY_MOTOR_NOTICE = 'PRELIMINARY - MOTOR PROTECTION UNRESOLVED - NOT FOR ISSUE';
 
-/** Read current project projections at export time, including unsaved diagram state when provided. */
-export function preliminaryMotorNotice({ oneLine } = {}) {
-  const draft = dataStore.getItem('designSynthesisReviewDraft', null);
-  const count = countGeneratedMotorProjections({
+/** Read current project records at export time, including unsaved diagram state when provided. */
+function currentMotorSignoff(oneLine) {
+  const approval = dataStore.getDesignGateApprovals()?.[MOTOR_SIGNOFF_GATE_ID] || null;
+  const signoff = evaluateMotorSignoff({
     equipment: dataStore.getEquipment(),
     loads: dataStore.getLoads(),
+    panels: dataStore.getPanels(),
     cables: dataStore.getCables(),
     oneLine: oneLine || dataStore.getOneLine(),
-  });
-  return count > 0 || (draft !== null && draft !== undefined) ? PRELIMINARY_MOTOR_NOTICE : '';
+  }, approval);
+  return { signoff, approval };
+}
+
+/** The line an export carries: the preliminary notice, who signed off the motors, or nothing for a project without generated motors. */
+export function motorReviewNotice({ oneLine } = {}) {
+  const draft = dataStore.getItem('designSynthesisReviewDraft', null);
+  if (draft !== null && draft !== undefined) return PRELIMINARY_MOTOR_NOTICE;
+  const { signoff, approval } = currentMotorSignoff(oneLine);
+  if (signoff.status === 'none') return '';
+  if (signoff.status !== 'signed') return PRELIMINARY_MOTOR_NOTICE;
+  return `Motor protection reviewed by ${String(approval.reviewedBy).trim()} on ${String(approval.approvedAt).slice(0, 10)}. References not checked by the app.`;
+}
+
+/** The preliminary notice alone, for actions that an unresolved motor blocks. */
+export function preliminaryMotorNotice(options) {
+  const notice = motorReviewNotice(options);
+  return notice === PRELIMINARY_MOTOR_NOTICE ? notice : '';
 }
 
 /** Preserve the normal first-row headers while carrying status on every exported cable. */
