@@ -15,6 +15,13 @@ async function openToolbarMenu(page, name) {
   await page.locator('summary.command-menu-trigger', { hasText: new RegExp(`^${name}`) }).first().click();
 }
 
+// With devices on the sheet the inspector starts closed, and its button opens it.
+async function openInspector(page) {
+  const toggle = page.locator('#history-sidebar-toggle');
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+  await expect(page.locator('#history-sidebar')).toBeVisible();
+}
+
 test('protection zones create, edit, assign, hide, and delete through the extracted domain', async ({ page }) => {
   await page.addInitScript(() => {
     if (sessionStorage.getItem('protectionZoneE2eStarted') === 'true') return;
@@ -1206,6 +1213,7 @@ test('the Alerts tab lists over-duty equipment, voltage and arc flash, and zooms
   await page.waitForSelector('[data-oneline-ready="1"]');
 
   await expect(page.locator('#right-rail-alerts-tab')).toHaveText('Alerts (3)');
+  await openInspector(page);
   await page.locator('#right-rail-alerts-tab').click();
   await expect(page.locator('#study-alerts-summary')).toHaveText('1 critical, 2 warnings');
   const items = page.locator('#right-rail-alerts .study-alert');
@@ -1338,6 +1346,7 @@ test('the Sequence tab orders the protective devices between a fault and its sou
   }, diagram);
   await page.goto(pageUrl('oneline.html?e2e=1'));
   await page.waitForSelector('[data-oneline-ready="1"]');
+  await openInspector(page);
   await page.locator('#right-rail-sequence-tab').click();
   await expect(page.locator('#right-rail-sequence')).toContainText('Select a bus');
   // Dispatch the pointer events directly: Firefox reports the SVG node as outside the viewport for a real click.
@@ -1389,6 +1398,7 @@ test('the Sequence tab follows an off-page link to the source on another sheet',
   }, diagram);
   await page.goto(pageUrl('oneline.html?e2e=1'));
   await page.waitForSelector('[data-oneline-ready="1"]');
+  await openInspector(page);
   await page.locator('#right-rail-sequence-tab').click();
   await page.evaluate(() => {
     const node = document.querySelector('g.component[data-id="load"]');
@@ -1603,6 +1613,7 @@ test('an over-duty alert offers a fix that applies with undo', async ({ page }) 
   }, diagram);
   await page.goto(pageUrl('oneline.html?e2e=1'));
   await page.waitForSelector('[data-oneline-ready="1"]');
+  await openInspector(page);
   await page.locator('#right-rail-alerts-tab').click();
   await expect(page.locator('#study-alerts-summary')).toHaveText('1 critical');
   const apply = page.locator('#right-rail-alerts .study-alert-fix');
@@ -1720,6 +1731,7 @@ test('an alert from a run the diagram has since changed says so and offers no fi
   await page.goto(pageUrl('oneline.html?e2e=1'));
   await page.waitForSelector('[data-oneline-ready="1"]');
   await page.evaluate(() => document.getElementById('run-shortcircuit-btn').click());
+  await openInspector(page);
   await page.locator('#right-rail-alerts-tab').click();
   const alert = page.locator('#right-rail-alerts .study-alert').first();
   await expect(alert).toContainText('exceeds 10.00 kA rating');
@@ -1737,6 +1749,7 @@ test('an alert from a run the diagram has since changed says so and offers no fi
   });
   await page.reload();
   await page.waitForSelector('[data-oneline-ready="1"]');
+  await openInspector(page);
   await page.locator('#right-rail-alerts-tab').click();
   await expect(alert).toContainText('out of date, run the study again');
   await expect(page.locator('#right-rail-alerts .study-alert-fix')).toHaveCount(0);

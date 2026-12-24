@@ -5,7 +5,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { tagShifts, moveTagsOffLines } from '../src/one-line/tagLayout.mjs';
-import { onCanvasResize } from '../src/one-line/openingView.mjs';
+import { onCanvasResize, openingZoomFor, READABLE_ZOOM } from '../src/one-line/openingView.mjs';
 
 const down = x => [{ x, y: 0 }, { x, y: 200 }];
 const tag = { left: 60, right: 140, top: 50, bottom: 66 };
@@ -60,4 +60,24 @@ it('puts the opening view right when the canvas gets its size, until someone use
   assert.deepEqual(calls, ['refit', 'refit'], 'once for each size');
   listeners.wheel();
   assert.equal(calls.at(-1), 'release');
+});
+
+describe('the zoom a drawing opens at', () => {
+  const view = { viewWidth: 1250, viewHeight: 700 };
+
+  it('is the whole drawing when its tags can be read that way', () => {
+    assert.deepEqual(openingZoomFor({ width: 500, height: 300, ...view }), { zoom: 1, whole: true });
+    const fit = openingZoomFor({ width: 1300, height: 600, ...view });
+    assert.ok(fit.whole && fit.zoom > READABLE_ZOOM && fit.zoom < 1);
+  });
+
+  it('is one that can be read when only the height has to scroll', () => {
+    assert.deepEqual(openingZoomFor({ width: 1040, height: 1000, ...view }), { zoom: READABLE_ZOOM, whole: false });
+  });
+
+  it('is the whole drawing again when much of it would be cut off', () => {
+    const large = openingZoomFor({ width: 5000, height: 3000, ...view });
+    assert.ok(large.whole && large.zoom < 0.3);
+    assert.ok(openingZoomFor({ width: 1040, height: 1000, viewWidth: 380, viewHeight: 500 }).whole, 'on a phone');
+  });
 });

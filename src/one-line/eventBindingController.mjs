@@ -956,7 +956,7 @@ export async function initializeOneLineEvents(context, state) {
     if (!state.legendDrag.moved) {
       const deltaX = Math.abs(e.clientX - state.legendDrag.startX);
       const deltaY = Math.abs(e.clientY - state.legendDrag.startY);
-      if (deltaX > 2 || deltaY > 2) state.legendDrag.moved = true;
+      if (deltaX > 2 || deltaY > 2) { state.legendDrag.moved = true; legendEl.dataset.moved = ''; }
     }
   });
   document.addEventListener('mouseup', () => {

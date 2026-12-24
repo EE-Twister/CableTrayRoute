@@ -53,6 +53,8 @@ Every page has the new colors, type (Geist, in `assets/fonts/`), corners and fla
 - **A page with one result** is a `.sleek-columns`: the drawing or the table in `.sleek-columns__work`, and beside it a `.sleek-panel` with the number, what it means and what it rests on. `[data-study-notice-slot]` in the panel takes the notice of a result that is out of date or not confirmed.
 - `.sleek-rows` for a `<dl>` with the name left and the value right, and `.chip` with `--pass`, `--fail`, `--old` or `--na` for one word about a result. An old or unconfirmed number stays grey with a dashed chip, never green.
 
+- **The One-Line** gives its width to the drawing (`src/one-line/workspacePanels.mjs`): two rows of controls, a palette that is a slim strip of its sections until one is pressed, and an inspector that is closed once devices are drawn. While it is closed, "4 of 7 checks done" and the alerts stand over the drawing. A person's own choice of open or closed is kept. A drawing opens at a zoom whose tags can be read, even when the last part of its height then has to scroll.
+
 To bring a page over: add the class, look at it in light, dark and high contrast at 1440, 1009 and 390 px, and put what only that page needs in a file of its own next to `sleek-arc.css`. Keep the ids: the scripts and the tests find things by them.
 
 The marks in the rail come from `dist/projectSteps.js` (`src/projectSteps.js`). It holds the design rules once for all pages, and only calculates. Never import it, or `analysis/projectWorkflowCore.mjs`, in what every page loads.
