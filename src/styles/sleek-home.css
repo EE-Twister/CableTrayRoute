@@ -110,6 +110,8 @@ body[data-home-state="empty"] .home-top { padding: 1.5rem 0.25rem 0.5rem; }
 body[data-home-state="empty"] .home-top .hero-title { font-size: 2.2rem; }
 body[data-home-state="empty"] .home-section { margin-top: 0; }
 body[data-home-state="empty"] .home-panel { order: 1; }
+/* The jobs come first in the empty panel, so no rule stands over them. */
+body[data-home-state="empty"] .home-panel > .home-studies[hidden] + .home-jobs { padding-top: 0; border-top: 0; }
 body[data-home-state="empty"] .home-explore { order: 2; margin-top: 0; }
 body[data-home-state="empty"] .job-tiles { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.35rem 1rem; }
 body[data-home-state="empty"] .job-tile { display: block; padding: 0.4rem 0; }

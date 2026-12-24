@@ -169,3 +169,7 @@ body.oneline-page.sleek .history-sidebar .primary-btn { background: var(--button
 body.oneline-page.sleek.engineering-print-mode .workspace { grid-template-columns: minmax(0, 1fr) !important; }
 body.oneline-page.sleek.engineering-print-mode .oneline-editor { border-radius: var(--radius-lg); }
 body.oneline-page.sleek.engineering-print-mode :is(.oneline-topline, .oneline-toolrow > .sheet-controls.oneline-command-header, .drawing-state, .diagram-status-bar) { display: none; }
+/* In a menu a picture alone says too little: Export has its words, and its list opens beside it. */
+body.oneline-page.sleek .command-menu-panel #export-btn { display: block; width: 100%; padding: 0.35rem 0.75rem; font-size: 0.9375rem; text-align: left; }
+body.oneline-page.sleek .command-menu-panel #export-btn img { display: none; }
+body.oneline-page.sleek .command-menu-panel #export-btn::after { content: "Export drawing as ›"; }
