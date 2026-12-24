@@ -32,9 +32,11 @@ test.describe('TCC fault line', () => {
     const before = Number(await page.inputValue('#tcc-fault-ka'));
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2, { steps: 4 });
+    // A short drag: the relay's curve ends at 2 kA, and past it there is no time for its setting to move.
+    await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2, { steps: 4 });
     await page.mouse.up();
     expect(Number(await page.inputValue('#tcc-fault-ka'))).toBeGreaterThan(before);
+    expect(Number(await page.inputValue('#tcc-fault-ka'))).toBeLessThan(2);
     await expect(page.locator('#device-settings .device-settings')).toHaveCount(2);
     // A setting of the relay moves its own time and nothing else.
     const times = page.locator('#tcc-trip-times tbody tr');
