@@ -25,7 +25,7 @@ window.initCdnFallback = function initCdnFallback(deps) {
   banner.style.cssText = [
     'position:fixed', 'bottom:1rem', 'left:50%',
     'transform:translateX(-50%)',
-    'background:#7c3aed', 'color:#fff',
+    'background:var(--color-text, #16181b)', 'color:var(--color-surface-strong, #fff)',
     'padding:0.65rem 1.2rem',
     'border-radius:8px',
     'font:600 0.875rem/1.4 system-ui,sans-serif',
@@ -40,7 +40,7 @@ window.initCdnFallback = function initCdnFallback(deps) {
   var close = document.createElement('button');
   close.textContent = '×';
   close.setAttribute('aria-label', 'Dismiss');
-  close.style.cssText = 'background:none;border:none;color:#fff;font-size:1.2rem;cursor:pointer;padding:0 0.25rem;line-height:1;';
+  close.style.cssText = 'background:none;border:none;color:inherit;font-size:1.2rem;cursor:pointer;padding:0 0.25rem;line-height:1;';
   close.onclick = function () { banner.remove(); };
 
   banner.appendChild(msg);
