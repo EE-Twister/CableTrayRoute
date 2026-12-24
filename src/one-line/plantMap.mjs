@@ -74,7 +74,7 @@ export function buildPlantMap(components) {
     isSourceComponent: copy => isSource(copy.of),
     sortKey: copy => copy.tag,
     placeBus: (copy, box) => put(copy, box.x + box.width / 2, box.y, box.width / 2),
-    place: (copy, left, top) => put(copy, left + copy.width / 2, top),
+    place: (copy, left, top) => put(copy, left + (copy.width || 0) / 2, top),
   });
 
   // The tree's own spacing suits the editor. Here a row has a fixed height.
