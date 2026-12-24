@@ -61,8 +61,11 @@ export function exportFileName(sheetName, extension) {
   return `${base || 'oneline'}.${extension}`;
 }
 
-/** The computed style properties copied onto each element so the image does not depend on the page's stylesheet. */
+/**
+ * The computed style properties copied onto each element so the image does not depend on the page's stylesheet.
+ * Labels carry a white outline drawn beneath their letters; without `paint-order` it is drawn on top and hides them.
+ */
 export const INLINED_STYLE_PROPERTIES = Object.freeze([
-  'fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin',
+  'fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin', 'paint-order',
   'opacity', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'dominant-baseline', 'visibility', 'display'
 ]);
