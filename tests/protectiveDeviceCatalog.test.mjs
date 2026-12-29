@@ -16,7 +16,7 @@ function response(value, ok = true, status = 200) {
 const source = JSON.parse(fs.readFileSync(new URL('../data/protectiveDevices.json', import.meta.url), 'utf8'));
 const packedIndex = JSON.parse(fs.readFileSync(new URL('../data/protectiveDeviceIndex.json', import.meta.url), 'utf8'));
 const index = decodeProtectiveDeviceIndex(packedIndex);
-assert.equal(packedIndex.schemaVersion, 2, 'locator index must use the versioned packed format');
+assert.equal(packedIndex.schemaVersion, 3, 'locator index must use the versioned packed format');
 assert.deepEqual(packedIndex.fields, [
   'id', 'type', 'subtype', 'voltageClass', 'vendor', 'series', 'name',
   'catalogNumber', 'tripUnitModel', 'groundFault', 'catalogAssessmentStatus', 'catalogShard'
@@ -26,7 +26,7 @@ assert.deepEqual(index.map(device => device.id), source.map(device => device.id)
 assert.ok(index.every(device => device.catalogShard && device.catalogAssessmentStatus), 'each index record must identify its shard and readiness');
 assert.ok(index.every(device => !('curve' in device) && !('settings' in device) && !('sourceDocuments' in device)), 'calculation and governance fields must stay out of the locator');
 assert.ok(
-  fs.statSync(new URL('../data/protectiveDeviceIndex.json', import.meta.url)).size < 1_100_000,
+  fs.statSync(new URL('../data/protectiveDeviceIndex.json', import.meta.url)).size < 1_000_000,
   'packed locator must remain below the 1 MB startup budget'
 );
 assert.deepEqual(calculationDevices.map(device => device.id), source.map(device => device.id), 'calculation catalog must cover every canonical device');

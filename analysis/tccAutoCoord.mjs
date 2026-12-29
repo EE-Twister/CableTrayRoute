@@ -18,6 +18,7 @@ import { evaluateTimeCurrentCurve, normalizeTimeCurrentCurve } from './timeCurre
 import { referScaledCurve, resolveVoltageReferral } from './tcc/voltageReferralModel.mjs';
 import { LINE_TO_LINE_PU, isAcrossDeltaWye } from './tcc/transformerPhaseShift.mjs';
 import { getSettingOptions } from './tcc/settingModel.mjs';
+import { settingRange } from './tcc/settingFieldModel.mjs';
 
 const MIN_TIME = 1e-4;
 const TIME_DIAL_MIN = 0.05;
@@ -323,7 +324,7 @@ function scaleAtReference(device, overrides, voltageV, referenceVoltageV, deltaW
 /**
  * Find the minimum time-dial multiplier for a device that achieves coordination
  * with a given downstream device. A device with a list of settings gets the lowest one on the list that
- * passes the check; any other dial is found by binary search and rounded up to 0.001. A device without a time setting is checked as it
+ * passes the check; any other dial is found by binary search within its range and rounded up to its step, or to 0.001. A device without a time setting is checked as it
  * stands: `timeDial` is then null and `found` says whether its fixed curve coordinates.
  *
  * @param {object} device - Raw device object (input to scaleCurve)
@@ -335,7 +336,7 @@ function scaleAtReference(device, overrides, voltageV, referenceVoltageV, deltaW
  *   The device's system voltage and the reference voltage; the device's curves
  *   are referred to it before they are compared (see checkCoordination()).
  * @returns {{ found: boolean, timeDial: number|null, scaledResult: object, violations: Array, unevaluated?: Array, voltageWarning?: string }}
- *   found=false + the highest setting (TIME_DIAL_MAX without a list) if coordination is not achievable in range
+ *   found=false + the highest setting (TIME_DIAL_MAX without a list or a range) if coordination is not achievable in range
  */
 export function findCoordinatingTimeDial(device, currentOverrides, downstreamScaled, testCurrents, margin = DEFAULT_MARGIN, options = {}) {
   const overrides = currentOverrides && typeof currentOverrides === 'object' ? currentOverrides : {};
@@ -361,7 +362,7 @@ export function findCoordinatingTimeDial(device, currentOverrides, downstreamSca
   }
 
   // Quick check: does the maximum dial coordinate?
-  const highest = settings.at(-1) ?? TIME_DIAL_MAX;
+  const { min: lowest = TIME_DIAL_MIN, max: highest = settings.at(-1) ?? TIME_DIAL_MAX, step = null } = settingRange(device, dialKey) ?? {};
   const scaledHi = scaleAt(highest);
   const checkHi = check(scaledHi);
   if (settings.length || !checkHi.coordinated) {
@@ -376,16 +377,16 @@ export function findCoordinatingTimeDial(device, currentOverrides, downstreamSca
   }
 
   // Quick check: is the minimum dial already coordinated?
-  const scaledLo = scaleAt(TIME_DIAL_MIN);
+  const scaledLo = scaleAt(lowest);
   const checkLo = check(scaledLo);
   if (checkLo.coordinated) {
-    return { found: true, timeDial: TIME_DIAL_MIN, scaledResult: scaledLo, violations: [] };
+    return { found: true, timeDial: lowest, scaledResult: scaledLo, violations: [] };
   }
 
   // Binary search: find smallest time dial where coordination holds
-  let lo = TIME_DIAL_MIN;
-  let hi = TIME_DIAL_MAX;
-  let bestDial = TIME_DIAL_MAX;
+  let lo = lowest;
+  let hi = highest;
+  let bestDial = highest;
 
   for (let iter = 0; iter < BINARY_SEARCH_ITERATIONS; iter += 1) {
     const mid = (lo + hi) / 2;
@@ -397,8 +398,9 @@ export function findCoordinatingTimeDial(device, currentOverrides, downstreamSca
     }
   }
 
-  // The settings panel shows three decimals, so the dial is rounded up to what it shows.
-  bestDial = Math.min(Math.ceil(bestDial * 1000 - 1e-9) / 1000, TIME_DIAL_MAX);
+  // The dial is rounded up to its next step, and to the three decimals that the settings panel shows.
+  if (step) bestDial = lowest + Math.ceil((bestDial - lowest) / step - 1e-6) * step;
+  bestDial = Math.min(Math.ceil(bestDial * 1000 - 1e-6) / 1000, highest);
   return { found: true, timeDial: bestDial, scaledResult: scaleAt(bestDial), violations: [] };
 }
 

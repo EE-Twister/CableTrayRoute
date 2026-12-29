@@ -25,13 +25,16 @@ The locator uses a field-array encoding rather than repeating JSON property name
 
 ```json
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "fields": ["id", "type", "name", "catalogAssessmentStatus", "catalogShard"],
-  "records": [["device-id", "breaker", "Example breaker", "screening", "2b"]]
+  "values": { "type": ["breaker", "fuse"], "catalogAssessmentStatus": ["screening"] },
+  "records": [["device-id", 0, "Example breaker", 0, "2b"]]
 }
 ```
 
-The generated field list is the schema. `decodeProtectiveDeviceIndex` expands the rows into normal objects at the loader boundary, so UI consumers do not depend on array positions. Version 1 array indexes remain readable during the compatibility window.
+A field listed in `values` repeats a few texts over many records, so a row holds the place of its text in that list.
+
+The generated field list is the schema. `decodeProtectiveDeviceIndex` expands the rows into normal objects at the loader boundary, so UI consumers do not depend on array positions. Version 1 array indexes and version 2 indexes, which have no `values`, remain readable during the compatibility window.
 
 ## Why these fields are in the locator
 
@@ -39,7 +42,7 @@ The locator contains only fields needed before a full record is selected: identi
 
 Ratings, settings, setting options, curves, source documents, field provenance, and review evidence stay in the full shards. Readiness is calculated from the canonical record during generation and stored as `catalogAssessmentStatus`; the UI can therefore filter accurately without downloading the underlying evidence package.
 
-This reduced the startup locator from 4.51 MB to approximately 0.90 MB for 5,218 records. Importing the S&C time-current-curve workbooks (596 records) brought it to 1.07 MB for 5,814 records (1.09 MB for the 5,858 records after the 44 standard-speed SM-4/SM-5 records were added, leaving room for roughly 60 more before the next budget decision), so the committed contract is now 1,100,000 bytes (it was 1,000,000). The Node-only calculation module, which carries every curve, grew from 2.3 MB to 7.0 MB (11.9% of the canonical catalog), so its cap against the canonical size is now 15% (it was 10%); it is never requested by a browser bundle, so this costs Node startup memory only. Each further batch of records grows the locator by roughly 180 to 250 bytes a record; names and series are kept short for that reason, and a string table for the repeated vendor and series values is the next step if the budget is reached again.
+This reduced the startup locator from 4.51 MB to approximately 0.90 MB for 5,218 records. Importing the S&C time-current-curve workbooks (596 records) brought it to 1.07 MB for 5,814 records (1.09 MB for the 5,858 records after the 44 standard-speed SM-4/SM-5 records were added, leaving room for roughly 60 more before the next budget decision), so the committed contract is now 1,100,000 bytes (it was 1,000,000). The Node-only calculation module, which carries every curve, grew from 2.3 MB to 7.0 MB (11.9% of the canonical catalog), so its cap against the canonical size is now 15% (it was 10%); it is never requested by a browser bundle, so this costs Node startup memory only. Each further batch of records grows the locator by roughly 180 to 250 bytes a record; names and series are kept short for that reason, and the repeated texts were moved to lists in version 3. With the 66 Siemens 3VA breakers that brought the locator from 1.09 MB to 0.71 MB for 5,937 records, and the contract back to 1,000,000 bytes.
 
 ## Runtime flow
 

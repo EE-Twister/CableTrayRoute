@@ -193,6 +193,42 @@ ignored. The ABB and Schneider charts do not say that they include the time to
 clear the arc, so they carry `tripTimeOnly` and arc flash uses at least the
 breaker opening time. Rerun arc flash and coordination studies that use them.
 
+### Breakers with adjustable trip units
+
+The Siemens 3VA breakers (15 to 2,000 A) are read from Siemens' time-current
+charts for North America: 46 charts of the 3VA5 with a thermal-magnetic trip unit
+(TM210, TM230, TM240) and 20 of the 3VA6 with an electronic one (ETU350 and
+ETU550 to ETU860). `data/siemens3vaTripCurves.json` holds the readings with the
+link, drawing number and revision of each chart. There is one breaker for each
+chart, and an order number of the library that belongs to a chart
+gets the same curve with the dials of its own trip unit. After a change to the
+readings, run:
+
+```text
+node scripts/importSiemens3vaTripCurves.mjs
+```
+
+Such a record has a `tripModel`, from which `analysis/tripUnitCurve.mjs` works out
+the band at any dial setting. The rules are the same for every maker:
+
+- each edge of the band is the first to trip of the overload, short-time and
+  instantaneous parts, with the tolerances that the chart prints, and the one
+  that widens the band is used where the chart gives a tolerance both in time and in
+  current;
+- the overload line moves with its pickup, because the makers draw it against
+  multiples of the setting. The other dials of the Siemens thermal-magnetic charts
+  agree with that within 0.02%;
+- a setting outside the dials is held to their range;
+- above the end of the chart the last time is held to the highest 480 V
+  interrupting rating of the frame, and no time is shorter than 0.01 s, the bottom of
+  the chart; and
+- arc flash uses the longest clearing time of the band. The ETU350 charts give
+  tripping times without the clearing time, so those records are `tripTimeOnly`.
+
+The interrupting rating of a chart's own breaker is that of its lowest class. Enter
+the rating of the class you have. Ground-fault trips are not in these curves. The records
+stay screening-only until an engineer has reviewed them.
+
 ### Generic fuses with published curves
 
 The Bussmann LPS-RK-SP 400 A uses Eaton's published curve (Technical Data 1002, page

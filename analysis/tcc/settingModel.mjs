@@ -1,8 +1,9 @@
+import { TRIP_UNIT_LABELS } from './tripUnitLabels.mjs';
+
 export function formatSettingLabel(field = '', device = null) {
   const known = {
     pickup: 'Pickup (A)',
-    time: 'Delay',
-    delay: 'Delay',
+    time: 'Delay', delay: 'Delay',
     tms: 'TMS (Time Multiplier)', td: 'Time dial (TD)',
     instantaneous: 'Instantaneous Pickup',
     instantaneousDelay: 'Instantaneous Delay',
@@ -10,12 +11,11 @@ export function formatSettingLabel(field = '', device = null) {
     instantaneousPickup: 'Instantaneous Pickup',
     curveFamily: device?.ieeeC37112 === true ? 'Curve Family (IEEE C37.112 / SEL U.S.)' : 'Curve Family (IEC 60255-151)',
     curveProfile: 'Curve Profile',
-    longTimePickup: 'Long Time Pickup',
-    longTimeDelay: 'Long Time Delay',
-    shortTimePickup: 'Short Time Pickup',
-    shortTimeDelay: 'Short Time Delay',
+    longTimePickup: 'Long Time Pickup', longTimeDelay: 'Long Time Delay',
+    shortTimePickup: 'Short Time Pickup', shortTimeDelay: 'Short Time Delay',
     ampRating: 'Amp Rating',
-    speed: 'Speed'
+    speed: 'Speed',
+    ...(device?.tripModel && TRIP_UNIT_LABELS)
   };
   if (known[field]) return known[field];
   return String(field)

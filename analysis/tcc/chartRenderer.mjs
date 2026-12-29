@@ -1,3 +1,4 @@
+import { movedTripDials } from '../tripUnitCurve.mjs';
 import { drawnPoints, labelLifts, ratedEnd } from './curveEnd.mjs';
 import { renderDutyResult } from './dutyLifecycle.mjs';
 import { plottedDutyResults } from './plottedDutyModel.mjs';
@@ -1221,7 +1222,9 @@ export async function renderTccChart(dependencies = {}) {
       const ratioI = newCurrent / Math.max(state.reference.current, MIN_PICKUP);
       const ratioT = newTime / Math.max(state.reference.time, MIN_DELAY);
       entry.overrides.pickup = clampValue(state.startPickup * ratioI, MIN_PICKUP, MAX_PICKUP);
-      entry.overrides.time = clampValue(state.startDelay * ratioT, MIN_DELAY, MAX_DELAY);
+      const delay = clampValue(state.startDelay * ratioT, MIN_DELAY, MAX_DELAY);
+      if (entry.selection.baseDevice?.tripModel) Object.assign(entry.overrides, movedTripDials(entry.selection.baseDevice, entry.overrides, delay));
+      else entry.overrides.time = delay;
       updateDeviceInputs(entry);
       updateCurves();
       onCurvesMoved();

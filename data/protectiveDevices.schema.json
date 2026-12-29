@@ -24,6 +24,60 @@
         "time": { "type": "number", "exclusiveMinimum": 0, "description": "Operating or clearing time in seconds." }
       }
     },
+    "currentTimePoints": {
+      "type": "array", "minItems": 1, "description": "[current in A, time in s], by rising current.",
+      "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "exclusiveMinimum": 0 } }
+    },
+    "lowHigh": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "exclusiveMinimum": 0 } },
+    "tripModel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["endA", "longTime", "instantaneous"],
+      "description": "What a maker's chart gives about a breaker with trip dials. analysis/tripUnitCurve.mjs works out the trip band from it at any dial settings. Bands are [lowest, highest] as a share of the setting.",
+      "properties": {
+        "endA": { "type": "number", "exclusiveMinimum": 0, "description": "Current up to which the last times are held." },
+        "longTime": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pickupBand", "currentBand", "timeBand"],
+          "oneOf": [{ "required": ["delayMultiple"] }, { "required": ["line", "lineAt"] }],
+          "properties": {
+            "delayMultiple": { "type": "number", "exclusiveMinimum": 0, "description": "Multiple of the pickup at which an I2t overload line has the time of its delay setting." },
+            "line": { "$ref": "#/definitions/currentTimePoints" },
+            "lineAt": { "type": "number", "exclusiveMinimum": 0, "description": "Pickup setting in A that the line is drawn for." },
+            "pickupBand": { "$ref": "#/definitions/lowHigh" },
+            "currentBand": { "$ref": "#/definitions/lowHigh" },
+            "timeBand": { "$ref": "#/definitions/lowHigh" },
+            "minimumTimeS": { "$ref": "#/definitions/lowHigh" },
+            "pickupTimeS": { "type": "number", "exclusiveMinimum": 0, "description": "Longest time at the top of the pickup band." }
+          }
+        },
+        "shortTime": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["delayMultiple", "pickupBand", "inverseUpper", "flatUpper", "leastAllowanceS", "fastestS"],
+          "properties": {
+            "delayMultiple": { "type": "number", "exclusiveMinimum": 0 },
+            "pickupBand": { "$ref": "#/definitions/lowHigh" },
+            "inverseUpper": { "type": "number", "minimum": 1 },
+            "flatUpper": { "type": "number", "minimum": 1 },
+            "leastAllowanceS": { "type": "number", "minimum": 0 },
+            "fastestS": { "type": "number", "exclusiveMinimum": 0 },
+            "pickupMultiples": { "$ref": "#/definitions/lowHigh", "description": "Range of the short-time pickup as multiples of the overload pickup." }
+          }
+        },
+        "instantaneous": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pickupBand", "minimum", "maximum"],
+          "properties": {
+            "pickupBand": { "$ref": "#/definitions/lowHigh" },
+            "minimum": { "$ref": "#/definitions/currentTimePoints" },
+            "maximum": { "$ref": "#/definitions/currentTimePoints" }
+          }
+        }
+      }
+    },
     "curveSpotCheck": {
       "type": "object",
       "additionalProperties": false,
@@ -310,6 +364,7 @@
           "properties": { "minimumA": { "type": "number", "exclusiveMinimum": 0 }, "maximumA": { "type": "number", "exclusiveMinimum": 0 } },
           "description": "Fixed magnetic trip band of a breaker whose overload dial (settingOptions.pickup) moves only the overload part of the curve."
         },
+        "tripModel": { "oneOf": [{ "$ref": "#/definitions/tripModel" }, { "type": "null" }] },
         "settingsNote": { "type": ["string", "null"], "description": "Shown above the settings of the device." },
         "curveNote": { "type": ["string", "null"], "description": "Shown with the curve source, such as an allowance that the maker does not publish." },
         "withdrawn": { "type": ["string", "null"], "minLength": 1, "description": "Why the device is no longer offered for new work. Projects that already use it keep it." },
