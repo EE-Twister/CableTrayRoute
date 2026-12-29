@@ -114,6 +114,8 @@ function combine(elements, end, pick) {
 
 /** @param {number} time @returns {Point[]} */
 const level = time => [{ current: 1, time }];
+/** @param {number[][]} line @returns {Point[]} */
+const listed = line => line.map(([current, time]) => ({ current, time }));
 /** @param {Point[]} points @param {number} current @param {number} [time] */
 const scaled = (points, current, time = 1) => points.map(point => ({ current: point.current * current, time: point.time * time }));
 
@@ -127,7 +129,10 @@ function overloadLine(longTime, settings, end, edge) {
     const at = (/** @type {number} */ current) => ({ current, time: settings.longTimeDelay * (longTime.delayMultiple * settings.pickup / current) ** I2T_SLOPE });
     return [at(settings.pickup / 2), at(end * 2)];
   }
-  const line = scaled(longTime.line.map((/** @type {number[]} */ [current, time]) => ({ current, time })), settings.pickup / longTime.lineAt);
+  // A maker that draws both edges gives them in multiples of Ir, for a delay of 1 s.
+  const line = longTime.edges
+    ? scaled(listed(longTime.edges[edge]), settings.pickup, settings.longTimeDelay)
+    : scaled(listed(longTime.line), settings.pickup / longTime.lineAt);
   const [before, last] = line.slice(-2);
   const slope = Math.log(before.time / last.time) / Math.log(last.current / before.current);
   const carried = edge === 'minimum' ? Math.max(slope, I2T_SLOPE) : Math.min(slope, I2T_SLOPE);
@@ -167,8 +172,21 @@ function bandedShortTimeEdge(shortTime, settings, start, end, edge) {
   return combine([[at(start), at(end * 2)], level(flat)].map(points => ({ start, points })), end, Math.max);
 }
 
+/**
+ * The short-time trip of a maker that draws both edges at every step of the delay. The longest time is longer just above
+ * the pickup, which `onset` gives in multiples of the pickup and of that time.
+ * @param {any} shortTime @param {Record<string, any>} settings @param {number} start @param {Edge} edge @returns {Element}
+ */
+function drawnShortTimeEdge(shortTime, settings, start, edge) {
+  const step = String(settings.shortTimeDelay);
+  if (settings.shortTimeCurve === 'I2t') return { start, points: scaled(listed(shortTime.drawn.inverse[step][edge]), settings.pickup) };
+  const [shortest, longest] = shortTime.drawn.flat[step];
+  return { start, points: edge === 'minimum' ? level(shortest) : scaled(listed(shortTime.drawn.onset), start, longest) };
+}
+
 /** @param {any} shortTime @param {Record<string, any>} settings @param {number} start the pickup in A, with its tolerance @param {number} end @param {Edge} edge @returns {Element} */
 function shortTimeEdge(shortTime, settings, start, end, edge) {
+  if (shortTime.drawn) return drawnShortTimeEdge(shortTime, settings, start, edge);
   if (shortTime.delayBands) return bandedShortTimeEdge(shortTime, settings, start, end, edge);
   const inverse = settings.shortTimeCurve === 'I2t';
   const reference = shortTime.delayMultiple * settings.pickup;
@@ -184,10 +202,12 @@ function shortTimeEdge(shortTime, settings, start, end, edge) {
 function tripEdge(device, settings, edge) {
   const { longTime, shortTime, instantaneous, endA } = device.tripModel;
   const side = edge === 'minimum' ? 0 : 1;
-  const listed = (/** @type {number[][]} */ line) => line.map(([current, time]) => ({ current, time }));
   const elements = [overloadEdge(longTime, settings, endA, edge, longTime.notBelowShortTime ? bandedDelay(shortTime, settings, edge).flat : undefined)];
   if (shortTime) elements.push(shortTimeEdge(shortTime, settings, shortTime.pickupBand[side] * shortTimePickupA(device, settings), endA, edge));
-  elements.push({ start: instantaneous.pickupBand[side] * settings.instantaneous, points: listed(instantaneous[edge]) });
+  const instantaneousStart = instantaneous.pickupBand[side] * settings.instantaneous;
+  // Lines are in A, or the longest one moves with the dial.
+  const moves = edge === 'maximum' && instantaneous.maximumInPickup;
+  elements.push({ start: instantaneousStart, points: moves ? scaled(listed(moves), instantaneousStart) : listed(instantaneous[edge]) });
   // A fixed trip of the breaker itself, above the highest setting.
   if (instantaneous.override) elements.push({ start: instantaneous.override[edge][0][0], points: listed(instantaneous.override[edge]) });
   const { start, points } = combine(elements, endA, Math.min);
