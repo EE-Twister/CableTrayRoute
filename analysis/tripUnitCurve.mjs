@@ -164,6 +164,23 @@ function bandedDelay(shortTime, settings, edge) {
   return { flat: settings.shortTimeDelay * bands[inverse ? 'inverseEnd' : 'flat'][side], inverse: inverse ? settings.shortTimeDelay * bands.inverse[side] : null };
 }
 
+/** The flat trip of a maker whose tolerance is a share of the delay and a fixed time. @param {any} shortTime @param {Record<string, any>} settings @param {Edge} edge */
+function delayOnLine(shortTime, settings, edge) {
+  const [share, addedS] = shortTime.delayLines[edge];
+  return settings.shortTimeDelay * share + addedS;
+}
+
+/**
+ * The time that the overload trip doesn't go below. A maker with `delayLines` shows this for the longest time only, so
+ * the shortest one keeps falling.
+ * @param {any} tripModel @param {Record<string, any>} settings @param {Edge} edge
+ */
+function shortestOverload({ longTime, shortTime }, settings, edge) {
+  if (!longTime.notBelowShortTime) return undefined;
+  if (!shortTime.delayLines) return bandedDelay(shortTime, settings, edge).flat;
+  return edge === 'maximum' ? delayOnLine(shortTime, settings, edge) : undefined;
+}
+
 /** @param {any} shortTime @param {Record<string, any>} settings @param {number} start @param {number} end @param {Edge} edge @returns {Element} */
 function bandedShortTimeEdge(shortTime, settings, start, end, edge) {
   const { flat, inverse } = bandedDelay(shortTime, settings, edge);
@@ -187,6 +204,7 @@ function drawnShortTimeEdge(shortTime, settings, start, edge) {
 /** @param {any} shortTime @param {Record<string, any>} settings @param {number} start the pickup in A, with its tolerance @param {number} end @param {Edge} edge @returns {Element} */
 function shortTimeEdge(shortTime, settings, start, end, edge) {
   if (shortTime.drawn) return drawnShortTimeEdge(shortTime, settings, start, edge);
+  if (shortTime.delayLines) return { start, points: level(delayOnLine(shortTime, settings, edge)) };
   if (shortTime.delayBands) return bandedShortTimeEdge(shortTime, settings, start, end, edge);
   const inverse = settings.shortTimeCurve === 'I2t';
   const reference = shortTime.delayMultiple * settings.pickup;
@@ -202,7 +220,7 @@ function shortTimeEdge(shortTime, settings, start, end, edge) {
 function tripEdge(device, settings, edge) {
   const { longTime, shortTime, instantaneous, endA } = device.tripModel;
   const side = edge === 'minimum' ? 0 : 1;
-  const elements = [overloadEdge(longTime, settings, endA, edge, longTime.notBelowShortTime ? bandedDelay(shortTime, settings, edge).flat : undefined)];
+  const elements = [overloadEdge(longTime, settings, endA, edge, shortestOverload(device.tripModel, settings, edge))];
   if (shortTime) elements.push(shortTimeEdge(shortTime, settings, shortTime.pickupBand[side] * shortTimePickupA(device, settings), endA, edge));
   const instantaneousStart = instantaneous.pickupBand[side] * settings.instantaneous;
   // Lines are in A, or the longest one moves with the dial.
