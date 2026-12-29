@@ -11,7 +11,7 @@ const indexPath = path.join(root, 'data', 'protectiveDeviceIndex.json');
 const calculationModulePath = path.join(root, 'data', 'protectiveDeviceCalculations.mjs');
 const shardDirectory = path.join(root, 'data', 'protectiveDeviceCatalog');
 const SHARD_COUNT = 64;
-const LOCATOR_BUDGET_BYTES = 1_100_000;
+const LOCATOR_BUDGET_BYTES = 1_000_000;
 
 const LOCATOR_FIELDS = [
   'id',
@@ -28,6 +28,9 @@ const LOCATOR_FIELDS = [
   'catalogShard',
 ];
 
+/** Locator fields whose few texts repeat over many records. */
+const REPEATED_FIELDS = ['type', 'subtype', 'voltageClass', 'vendor', 'series', 'tripUnitModel', 'catalogAssessmentStatus'];
+
 const CALCULATION_FIELDS = [
   'id',
   'name',
@@ -41,6 +44,7 @@ const CALCULATION_FIELDS = [
   'fixedCurve',
   'tripTimeOnly',
   'magneticTrip',
+  'tripModel',
   'curve',
   'curveProfile',
   'curveProfiles',
@@ -110,13 +114,24 @@ function rowsWithCurve(records) {
   return ranges;
 }
 
+const locatorRows = devices.map(locatorRecord);
+/** The different texts of each field that repeats. A row has the place of its text in the list instead of the text. */
+const values = Object.fromEntries(REPEATED_FIELDS.map(field => {
+  const column = LOCATOR_FIELDS.indexOf(field);
+  const texts = [...new Set(locatorRows.map(row => row[column]).filter(text => text !== null))];
+  const place = new Map(texts.map((text, at) => [text, at]));
+  locatorRows.forEach(row => { row[column] = place.get(row[column]) ?? null; });
+  return [field, texts];
+}));
+
 const index = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   fields: LOCATOR_FIELDS,
+  values,
   curveRows: rowsWithCurve(devices),
   // The rows that pickers offer only to a project that already uses them.
   withdrawnRows: devices.flatMap((device, row) => (device.withdrawn ? [row] : [])),
-  records: devices.map(locatorRecord),
+  records: locatorRows,
 };
 fs.writeFileSync(indexPath, `${JSON.stringify(index)}\n`);
 const calculationDevices = devices.map(calculationRecord);

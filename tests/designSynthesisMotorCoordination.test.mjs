@@ -140,8 +140,12 @@ test('feeder choices must coordinate with every motor breaker on the panel', () 
 
 test('the Siemens feeder records match the reviewed breaker library', () => {
   const records = Array.isArray(library) ? library : library.records || library.devices;
+  // The trip curve and its sources stay in the library. Feeders are chosen by rating and by Siemens' selectivity tables.
+  const ofCurve = ['settings', 'settingOptions', 'tripModel', 'settingsNote', 'curveNote', 'tripTimeOnly', 'curve', 'curveProfiles', 'curveEvidence', 'curveFamily', 'curveValidation',
+    'sourceUrls', 'sourceDocuments', 'fieldSources', 'fieldStatus', 'missingForProduction'];
+  const withoutCurve = record => Object.fromEntries(Object.entries(record).filter(([field]) => !ofCurve.includes(field)));
   for (const record of devices.coordinationRecords) {
-    assert.deepEqual(record, records.find(item => item.id === record.id));
+    assert.deepEqual(withoutCurve(record), withoutCurve(records.find(item => item.id === record.id)));
     assert.equal(record.interruptingRatings.find(item => item.voltageVac === 480).currentKA, 65);
   }
 });

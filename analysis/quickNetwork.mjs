@@ -23,7 +23,7 @@ import { table9Impedance } from '../src/necTable9.mjs';
  * @typedef {{
  *   gapMm?: number | null, electrodes?: string, workingDistanceMm?: number | null, enclosed?: boolean,
  *   heightMm?: number | null, widthMm?: number | null, depthMm?: number | null,
- *   clearing?: 'time' | 'device', clearingTimeS?: number | null, deviceId?: string, deviceSettings?: Record<string, number | null>, maxArcDurationS?: number | null
+ *   clearing?: 'time' | 'device', clearingTimeS?: number | null, deviceId?: string, deviceSettings?: Record<string, number | string | null>, maxArcDurationS?: number | null
  * }} QuickArc
  * @typedef {{ field: string, message: string }} QuickProblem
  */
@@ -140,7 +140,7 @@ export function buildQuickNetwork(typed, { arc = false, deviceType = 'breaker' }
     });
   }
   if (arc && input.clearing === 'device' && input.deviceId) {
-    const settings = Object.fromEntries(Object.entries(input.deviceSettings || {}).filter(([, value]) => above(value) !== null));
+    const settings = Object.fromEntries(Object.entries(input.deviceSettings || {}).filter(([field, value]) => above(value) !== null || (field === 'shortTimeDelay' && value === 0) || field === 'shortTimeCurve'));
     add({ id: QUICK_IDS.device, type: deviceType, category: 'protection', label: 'Protective device', tccId: input.deviceId, baseKV: kv, kV: kv, prefault_voltage: kv, ...(Object.keys(settings).length ? { tccOverrides: settings } : {}) });
   }
   if (input.hasCable) {

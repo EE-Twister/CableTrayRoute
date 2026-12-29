@@ -5,6 +5,7 @@
  * published fuse curve is the curve of that one rating, and moving it for another rating would be a guess.
  */
 import { deviceHasCurveData } from './deviceCurveData.mjs';
+import { isTripDial } from '../tripUnitCurve.mjs';
 import { formatSettingLabel, formatSettingValue, getSettingOptions, resolveSettingType, snapSettingValue, valuesEqual } from './settingModel.mjs';
 
 /** The settings that scaleCurve() in tccUtils.js reads. Relays drawn from a formula have their own three. */
@@ -14,6 +15,7 @@ const CURVE_FIELDS = ['pickup', 'longTimePickup', 'ampRating', 'time', 'delay', 
 /** Whether changing this setting moves the curve on the chart. @param {any} device @param {string} field */
 export function settingMovesCurve(device, field) {
   if (!deviceHasCurveData(device)) return false;
+  if (device.tripModel) return isTripDial(device, field);
   if (device.magneticTrip) return field === 'pickup';
   if (device.iec60255 === true) return ['pickup', 'tms', 'curveFamily'].includes(field);
   if (device.ieeeC37112 === true) return ['pickup', 'td', 'curveFamily'].includes(field);

@@ -171,6 +171,15 @@ describe('quick arc flash', () => {
     assert.deepEqual((await runQuickArcFlash(input)).location, plain);
   });
 
+  it('takes the choices of a trip unit, also a short-time delay of 0', async () => {
+    const clearing = async (deviceId, deviceSettings) => (await runQuickArcFlash({ ...QUICK_EXAMPLE, xfmrKva: 150, clearing: 'device', deviceId, deviceSettings })).location.clearingTime;
+    // About 2 kA arcing, between the short-time and the instantaneous pickup: 0.1 s flat, or 0.1 s at 8 × 400 A on I²t.
+    const etu860 = { pickup: 400, shortTimePickup: 600, shortTimeDelay: 0.1, instantaneous: 4800 };
+    near(await clearing('siemens_3va6440_400_etu5_8', { ...etu860, shortTimeCurve: 'Flat' }), 0.13, 0.001, 'flat');
+    assert.ok(await clearing('siemens_3va6440_400_etu5_8', { ...etu860, shortTimeCurve: 'I2t' }) > 0.2);
+    near(await clearing('siemens_3va6440_400_etu350', { pickup: 400, shortTimePickup: 600, shortTimeDelay: 0 }), 0.07, 0.001, 'no delay');
+  });
+
   it('gives typical sizes the model covers', () => {
     // 5 and 15 kV classes at their voltage, the others at 480 V.
     EQUIPMENT_CLASSES.forEach(item => assert.deepEqual(withinModelRange({ Voc_kV: item.maxKv === 1 ? 0.48 : item.maxKv === 15 ? 13.8 : 4.16, Ibf_kA: 20, G_mm: item.gapMm, D_mm: item.distanceIn * 25.4 }).reasons, [], item.label));

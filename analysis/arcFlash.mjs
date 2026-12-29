@@ -647,7 +647,8 @@ function deviceClearingTime(comp, evalKA, devices, protectiveComp, scResults, pr
     openingTime: Object.keys(openingTime).length ? openingTime : null,
     tripTimeOnly: dev.tripTimeOnly === true,
   };
-  const nominalPickup = Number(settings.instantaneous) > 0 ? Number(settings.instantaneous) : 0;
+  // A breaker with a published trip band has the time and the tolerance of its instantaneous trip in the curve.
+  const nominalPickup = !dev.tripModel && Number(settings.instantaneous) > 0 ? Number(settings.instantaneous) : 0;
   const pickupTolerance = instantaneousPickupTolerance(dev, overrides, isThermalMagnetic(dev, deviceComp, ctx.kind));
   const upperPickup = nominalPickup * (1 + pickupTolerance);
   if (nominalPickup && currentA >= upperPickup) {

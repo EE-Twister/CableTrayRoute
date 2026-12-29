@@ -74,7 +74,9 @@ describe('the form for trip settings', () => {
   });
 
   it('says that a device without a curve is not on the chart', () => {
-    const breaker = deviceOf('siemens_3va5_80_tm240');
+    const settings = { longTimePickupA: { min: 63, max: 80 }, instantaneousPickupMultiplier: { min: 5, max: 10 } };
+    const settingOptions = { longTimePickupA: { min: 63, max: 80, unit: 'A' }, instantaneousPickupMultiplier: { min: 5, max: 10, unit: 'xIn' } };
+    const breaker = { ...deviceOf('siemens_3va6_800_etu320_m'), settings, settingOptions };
     const [form] = show(ofLibrary(breaker));
     assert.match(text(form), /63 to 80 A.*5 to 10 × In.*This device has no curve data, so it is not on the chart\./);
     assert.doesNotMatch(form.innerHTML, /\[object/);

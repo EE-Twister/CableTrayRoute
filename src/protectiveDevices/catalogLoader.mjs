@@ -1,8 +1,6 @@
 import { startPerformanceMeasurement } from '../performance/performanceMetrics.js';
 
-function defaultFetch(...args) {
-  return globalThis.fetch(...args);
-}
+const defaultFetch = (...args) => globalThis.fetch(...args);
 
 async function fetchJson(fetchFn, url, label) {
   const response = await fetchFn(url);
@@ -14,7 +12,7 @@ async function fetchJson(fetchFn, url, label) {
 
 export function decodeProtectiveDeviceIndex(value) {
   if (Array.isArray(value)) return value;
-  if (value?.schemaVersion !== 2 || !Array.isArray(value.fields) || !Array.isArray(value.records)) {
+  if (![2, 3].includes(value?.schemaVersion) || !Array.isArray(value.fields) || !Array.isArray(value.records)) {
     throw new Error('Protective-device index has an unsupported format.');
   }
   const fields = value.fields.map(field => String(field));
@@ -22,7 +20,8 @@ export function decodeProtectiveDeviceIndex(value) {
     if (!Array.isArray(record)) throw new Error('Protective-device index record is not an array.');
     const decoded = { ...(value.curveRows?.some(([first, count]) => row >= first && row < first + count) && { hasCurve: true }), ...(value.withdrawnRows?.includes(row) && { withdrawn: true }) };
     fields.forEach((field, index) => {
-      if (record[index] !== null && record[index] !== undefined) decoded[field] = record[index];
+      const entry = value.values?.[field]?.[record[index]] ?? record[index]; // `values` lists a repeated text once
+      if (entry !== null && entry !== undefined) decoded[field] = entry;
     });
     return decoded;
   });

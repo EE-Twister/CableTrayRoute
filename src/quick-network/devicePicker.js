@@ -1,6 +1,8 @@
 /** Find one breaker, fuse or relay in the device library and set it, for the quick arc flash. */
 import { createProtectiveDeviceCatalogLoader } from '../protectiveDevices/catalogLoader.mjs';
 import { assessProtectiveDeviceLibraryEntry } from '../../analysis/protectiveDeviceLibrary.mjs';
+import { formatSettingLabel, getSettingOptions } from '../../analysis/tcc/settingModel.mjs';
+import { settingRange } from '../../analysis/tcc/settingFieldModel.mjs';
 import { offeredDevices } from '../protectiveDevices/withdrawnDevices.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
 
@@ -14,7 +16,7 @@ const words = device => [device.name, device.vendor, device.series, device.catal
 
 /**
  * @param {{ host: any, onChange: () => void, loader?: any }} options
- * @returns {{ open: () => Promise<void>, chosen: () => { id: string, device: any, settings: Record<string, number> }, clear: () => void }}
+ * @returns {{ open: () => Promise<void>, chosen: () => { id: string, device: any, settings: Record<string, number | string> }, clear: () => void }}
  */
 export function mountDevicePicker({ host, onChange, loader = createProtectiveDeviceCatalogLoader() }) {
   let index = null;
@@ -54,18 +56,29 @@ export function mountDevicePicker({ host, onChange, loader = createProtectiveDev
     }
   }
 
+  /** Whether the short-time delay is flat or on an I²t line, for a trip unit that has both. */
+  function shortTimeCurveField() {
+    const options = device ? getSettingOptions(device, 'shortTimeCurve') : [];
+    if (options.length < 2) return '';
+    return `<div class="quick-field"><label for="qn-set-shortTimeCurve">${formatSettingLabel('shortTimeCurve', device)}</label><select id="qn-set-shortTimeCurve" data-device-choice="shortTimeCurve">${options.map(option => `<option value="${escapeHtml(option.valueStr)}"${option.value === device.settings.shortTimeCurve ? ' selected' : ''}>${escapeHtml(option.label)}</option>`).join('')}</select></div>`;
+  }
+
   async function choose(id) {
     device = id ? (await loader.loadDevices([id]))[0] || null : null;
     const entries = Object.entries(device?.settings || {}).filter(([key, value]) => SETTINGS[key] && Number(value) > 0);
     settings.innerHTML = entries.map(([key, value]) => {
       const [name, unit] = SETTINGS[key];
-      const options = (device.settingOptions?.[key] || []).filter(option => Number(option) > 0);
-      return `<div class="quick-field"><label for="qn-set-${key}">${name}${unit ? ` (${unit})` : ''}</label><input id="qn-set-${key}" type="number" min="0" step="any" value="${escapeHtml(value)}" data-device-setting="${key}"${options.length ? ` list="qn-list-${key}"` : ''}>
-        ${options.length ? `<datalist id="qn-list-${key}">${options.map(option => `<option value="${escapeHtml(option)}"></option>`).join('')}</datalist>` : ''}<span class="field-hint">From the library. Enter the setting of your device.</span></div>`;
-    }).join('');
+      const options = getSettingOptions(device, key).map(option => option.value).filter(option => Number(option) >= 0);
+      const range = settingRange(device, key);
+      return `<div class="quick-field"><label for="qn-set-${key}">${name}${unit ? ` (${unit})` : ''}</label><input id="qn-set-${key}" type="number" min="${range?.min ?? 0}"${range ? ` max="${range.max}"` : ''} step="any" value="${escapeHtml(value)}" data-device-setting="${key}"${options.length ? ` list="qn-list-${key}"` : ''}>
+        ${options.length ? `<datalist id="qn-list-${key}">${options.map(option => `<option value="${escapeHtml(option)}"></option>`).join('')}</datalist>` : ''}<span class="field-hint">From the library. Enter the setting of your device.${range ? ` It goes from ${range.min} to ${range.max}.` : ''}</span></div>`;
+    }).join('') + shortTimeCurveField();
     note.textContent = device ? assessProtectiveDeviceLibraryEntry(device).summary : '';
     onChange();
   }
+
+  /** A field with a usable number. Nought counts only where the device has it as a setting. */
+  const typed = field => Number(field.value) > 0 || (field.value.trim() !== '' && getSettingOptions(device, field.dataset.deviceSetting).some(option => option.value === Number(field.value)));
 
   find.addEventListener('input', event => { event.stopPropagation(); list(); });
   find.addEventListener('change', event => event.stopPropagation());
@@ -74,7 +87,10 @@ export function mountDevicePicker({ host, onChange, loader = createProtectiveDev
     open,
     chosen: () => ({
       id: device?.id || '', device,
-      settings: Object.fromEntries([...settings.querySelectorAll('[data-device-setting]')].filter(field => Number(field.value) > 0).map(field => [field.dataset.deviceSetting, Number(field.value)])),
+      settings: Object.fromEntries([
+        ...[...settings.querySelectorAll('[data-device-setting]')].filter(typed).map(field => [field.dataset.deviceSetting, Number(field.value)]),
+        ...[...settings.querySelectorAll('[data-device-choice]')].map(field => [field.dataset.deviceChoice, field.value]),
+      ]),
     }),
     clear() { device = null; settings.innerHTML = ''; note.textContent = ''; list(); },
   };
