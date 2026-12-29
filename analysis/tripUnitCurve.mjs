@@ -53,8 +53,12 @@ export function tripSettings(device, requested = {}) {
     if (device.settings?.[field] === undefined) continue;
     held[field] = heldToDial(device, field, names.map(name => requested?.[name]).find(value => value !== undefined && value !== null));
   }
-  const { pickupMultiples: multiples, delaysByCurve } = device.tripModel.shortTime || {};
-  if (multiples) held.shortTimePickup = Math.min(Math.max(held.shortTimePickup, multiples[0] * held.pickup), multiples[1] * held.pickup);
+  const { shortTime, instantaneous } = device.tripModel;
+  const { pickupMultiples, delaysByCurve } = shortTime || {};
+  // A pickup in A that the trip unit keeps within multiples of the overload pickup.
+  const withinIr = (/** @type {number} */ value, /** @type {number[]} */ [low, high]) => Math.min(Math.max(value, low * held.pickup), high * held.pickup);
+  if (pickupMultiples) held.shortTimePickup = withinIr(held.shortTimePickup, pickupMultiples);
+  if (instantaneous.pickupMultiples) held.instantaneous = withinIr(held.instantaneous, instantaneous.pickupMultiples);
   const delays = delaysByCurve?.[held.shortTimeCurve];
   if (delays) held.shortTimeDelay = nearestDelay(delays, held.shortTimeDelay);
   return held;
