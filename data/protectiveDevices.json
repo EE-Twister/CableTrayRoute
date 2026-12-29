@@ -654,39 +654,539 @@
     "interruptRating": 200,
     "withstandRatingKA": null,
     "withstandCycles": null,
-    "settings": {
-      "ampRating": 400
-    },
-    "settingOptions": {
-      "ampRating": [
-        100,
-        200,
-        400,
-        600
-      ]
-    },
+    "ampRating": 400,
+    "fixedCurve": true,
+    "curveNote": "Eaton publishes only the average melting time. The clearing time adds 10% and 0.004 s to it, as IEEE 1584-2018 advises for such a curve. The minimum is 10% below it, which is an assumption.",
+    "settings": {},
+    "settingOptions": {},
     "curve": [
       {
-        "current": 400,
-        "time": 100
+        "current": 642.1,
+        "time": 623.9
       },
       {
-        "current": 800,
-        "time": 10
+        "current": 688.9,
+        "time": 468.5
       },
       {
-        "current": 2000,
-        "time": 1
+        "current": 743.0,
+        "time": 356.5
       },
       {
-        "current": 4000,
-        "time": 0.1
+        "current": 807.6,
+        "time": 268.6
+      },
+      {
+        "current": 889.3,
+        "time": 204.3
+      },
+      {
+        "current": 981.9,
+        "time": 155.2
+      },
+      {
+        "current": 1084.0,
+        "time": 120.1
+      },
+      {
+        "current": 1200.0,
+        "time": 90.67
+      },
+      {
+        "current": 1338.0,
+        "time": 68.2
+      },
+      {
+        "current": 1489.0,
+        "time": 51.23
+      },
+      {
+        "current": 1651.0,
+        "time": 38.12
+      },
+      {
+        "current": 1798.0,
+        "time": 28.82
+      },
+      {
+        "current": 1953.0,
+        "time": 21.41
+      },
+      {
+        "current": 2094.0,
+        "time": 16.25
+      },
+      {
+        "current": 2239.0,
+        "time": 12.51
+      },
+      {
+        "current": 2381.0,
+        "time": 9.386
+      },
+      {
+        "current": 2513.0,
+        "time": 7.076
+      },
+      {
+        "current": 2644.0,
+        "time": 5.309
+      },
+      {
+        "current": 2746.0,
+        "time": 3.99
+      },
+      {
+        "current": 2831.0,
+        "time": 3.0
+      },
+      {
+        "current": 2926.0,
+        "time": 2.281
+      },
+      {
+        "current": 2994.0,
+        "time": 1.73
+      },
+      {
+        "current": 3103.0,
+        "time": 1.297
+      },
+      {
+        "current": 3234.0,
+        "time": 0.9678
+      },
+      {
+        "current": 3413.0,
+        "time": 0.7315
+      },
+      {
+        "current": 3549.0,
+        "time": 0.5509
+      },
+      {
+        "current": 3732.0,
+        "time": 0.4142
+      },
+      {
+        "current": 3935.0,
+        "time": 0.3113
+      },
+      {
+        "current": 4079.0,
+        "time": 0.2369
+      },
+      {
+        "current": 4279.0,
+        "time": 0.182
+      },
+      {
+        "current": 4455.0,
+        "time": 0.1396
+      },
+      {
+        "current": 4581.0,
+        "time": 0.1074
+      },
+      {
+        "current": 4785.0,
+        "time": 0.08185
+      },
+      {
+        "current": 4947.0,
+        "time": 0.06256
+      },
+      {
+        "current": 5141.0,
+        "time": 0.04767
+      },
+      {
+        "current": 5330.0,
+        "time": 0.03616
+      },
+      {
+        "current": 5540.0,
+        "time": 0.02849
+      },
+      {
+        "current": 5758.0,
+        "time": 0.02254
+      },
+      {
+        "current": 5939.0,
+        "time": 0.01802
+      },
+      {
+        "current": 6109.0,
+        "time": 0.01526
+      },
+      {
+        "current": 200000,
+        "time": 0.015
       }
     ],
-    "tolerance": {
-      "timeLower": 0.9,
-      "timeUpper": 1.2
-    }
+    "curveProfiles": [
+      {
+        "id": "total_clearing",
+        "name": "Clearing time (average melting + 10% + 0.004 s)",
+        "role": "clearing",
+        "curve": [
+          {
+            "current": 642.1,
+            "time": 623.9
+          },
+          {
+            "current": 688.9,
+            "time": 468.5
+          },
+          {
+            "current": 743.0,
+            "time": 356.5
+          },
+          {
+            "current": 807.6,
+            "time": 268.6
+          },
+          {
+            "current": 889.3,
+            "time": 204.3
+          },
+          {
+            "current": 981.9,
+            "time": 155.2
+          },
+          {
+            "current": 1084.0,
+            "time": 120.1
+          },
+          {
+            "current": 1200.0,
+            "time": 90.67
+          },
+          {
+            "current": 1338.0,
+            "time": 68.2
+          },
+          {
+            "current": 1489.0,
+            "time": 51.23
+          },
+          {
+            "current": 1651.0,
+            "time": 38.12
+          },
+          {
+            "current": 1798.0,
+            "time": 28.82
+          },
+          {
+            "current": 1953.0,
+            "time": 21.41
+          },
+          {
+            "current": 2094.0,
+            "time": 16.25
+          },
+          {
+            "current": 2239.0,
+            "time": 12.51
+          },
+          {
+            "current": 2381.0,
+            "time": 9.386
+          },
+          {
+            "current": 2513.0,
+            "time": 7.076
+          },
+          {
+            "current": 2644.0,
+            "time": 5.309
+          },
+          {
+            "current": 2746.0,
+            "time": 3.99
+          },
+          {
+            "current": 2831.0,
+            "time": 3.0
+          },
+          {
+            "current": 2926.0,
+            "time": 2.281
+          },
+          {
+            "current": 2994.0,
+            "time": 1.73
+          },
+          {
+            "current": 3103.0,
+            "time": 1.297
+          },
+          {
+            "current": 3234.0,
+            "time": 0.9678
+          },
+          {
+            "current": 3413.0,
+            "time": 0.7315
+          },
+          {
+            "current": 3549.0,
+            "time": 0.5509
+          },
+          {
+            "current": 3732.0,
+            "time": 0.4142
+          },
+          {
+            "current": 3935.0,
+            "time": 0.3113
+          },
+          {
+            "current": 4079.0,
+            "time": 0.2369
+          },
+          {
+            "current": 4279.0,
+            "time": 0.182
+          },
+          {
+            "current": 4455.0,
+            "time": 0.1396
+          },
+          {
+            "current": 4581.0,
+            "time": 0.1074
+          },
+          {
+            "current": 4785.0,
+            "time": 0.08185
+          },
+          {
+            "current": 4947.0,
+            "time": 0.06256
+          },
+          {
+            "current": 5141.0,
+            "time": 0.04767
+          },
+          {
+            "current": 5330.0,
+            "time": 0.03616
+          },
+          {
+            "current": 5540.0,
+            "time": 0.02849
+          },
+          {
+            "current": 5758.0,
+            "time": 0.02254
+          },
+          {
+            "current": 5939.0,
+            "time": 0.01802
+          },
+          {
+            "current": 6109.0,
+            "time": 0.01526
+          },
+          {
+            "current": 200000,
+            "time": 0.015
+          }
+        ],
+        "curveEvidence": {
+          "document": "Eaton Technical Data 1002 (LPS-RK, 70-600 A)",
+          "revision": "July 2023",
+          "page": "3",
+          "extractionMethod": "traced from the page image against the chart's own grid"
+        }
+      },
+      {
+        "id": "minimum_melting",
+        "name": "Minimum melting time (average melting - 10%)",
+        "role": "melting",
+        "curve": [
+          {
+            "current": 642.1,
+            "time": 510.5
+          },
+          {
+            "current": 688.9,
+            "time": 383.3
+          },
+          {
+            "current": 743.0,
+            "time": 291.7
+          },
+          {
+            "current": 807.6,
+            "time": 219.8
+          },
+          {
+            "current": 889.3,
+            "time": 167.1
+          },
+          {
+            "current": 981.9,
+            "time": 127.0
+          },
+          {
+            "current": 1084.0,
+            "time": 98.28
+          },
+          {
+            "current": 1200.0,
+            "time": 74.18
+          },
+          {
+            "current": 1338.0,
+            "time": 55.8
+          },
+          {
+            "current": 1489.0,
+            "time": 41.91
+          },
+          {
+            "current": 1651.0,
+            "time": 31.18
+          },
+          {
+            "current": 1798.0,
+            "time": 23.58
+          },
+          {
+            "current": 1953.0,
+            "time": 17.51
+          },
+          {
+            "current": 2094.0,
+            "time": 13.29
+          },
+          {
+            "current": 2239.0,
+            "time": 10.23
+          },
+          {
+            "current": 2381.0,
+            "time": 7.676
+          },
+          {
+            "current": 2513.0,
+            "time": 5.786
+          },
+          {
+            "current": 2644.0,
+            "time": 4.341
+          },
+          {
+            "current": 2746.0,
+            "time": 3.262
+          },
+          {
+            "current": 2831.0,
+            "time": 2.452
+          },
+          {
+            "current": 2926.0,
+            "time": 1.863
+          },
+          {
+            "current": 2994.0,
+            "time": 1.412
+          },
+          {
+            "current": 3103.0,
+            "time": 1.058
+          },
+          {
+            "current": 3234.0,
+            "time": 0.7886
+          },
+          {
+            "current": 3413.0,
+            "time": 0.5953
+          },
+          {
+            "current": 3549.0,
+            "time": 0.4475
+          },
+          {
+            "current": 3732.0,
+            "time": 0.3356
+          },
+          {
+            "current": 3935.0,
+            "time": 0.2515
+          },
+          {
+            "current": 4079.0,
+            "time": 0.1905
+          },
+          {
+            "current": 4279.0,
+            "time": 0.1456
+          },
+          {
+            "current": 4455.0,
+            "time": 0.111
+          },
+          {
+            "current": 4581.0,
+            "time": 0.08462
+          },
+          {
+            "current": 4785.0,
+            "time": 0.06369
+          },
+          {
+            "current": 4947.0,
+            "time": 0.04792
+          },
+          {
+            "current": 5141.0,
+            "time": 0.03573
+          },
+          {
+            "current": 5330.0,
+            "time": 0.02632
+          },
+          {
+            "current": 5540.0,
+            "time": 0.02003
+          },
+          {
+            "current": 5758.0,
+            "time": 0.01517
+          },
+          {
+            "current": 5939.0,
+            "time": 0.01147
+          },
+          {
+            "current": 6109.0,
+            "time": 0.01
+          }
+        ],
+        "curveEvidence": {
+          "document": "Eaton Technical Data 1002 (LPS-RK, 70-600 A)",
+          "revision": "July 2023",
+          "page": "3",
+          "extractionMethod": "traced from the page image against the chart's own grid"
+        }
+      }
+    ],
+    "curveEvidence": {
+      "document": "Eaton Technical Data 1002 (LPS-RK, 70-600 A)",
+      "revision": "July 2023",
+      "page": "3",
+      "extractionMethod": "traced from the page image against the chart's own grid",
+      "scalingBasis": "400 A average melt curve. Both band edges are allowances on it, not published curves: +10% and 0.004 s from IEEE 1584-2018 (read from secondary sources), -10% assumed. The chart ends at 0.01 s and 6.1 kA; the clearing time is held from there to the interrupting rating."
+    },
+    "sourceUrls": [
+      "https://www.eaton.com/content/dam/eaton/products/electrical-circuit-protection/fuses/data-sheets/bus-ele-ds-1002-lps-rk-70-600a1.pdf"
+    ]
   },
   {
     "id": "mersen_trs200r",
@@ -697,41 +1197,217 @@
     "interruptRating": 200,
     "withstandRatingKA": null,
     "withstandCycles": null,
-    "settings": {
-      "ampRating": 200
-    },
-    "settingOptions": {
-      "ampRating": [
-        100,
-        200,
-        225,
-        250
-      ]
-    },
+    "ampRating": 200,
+    "fixedCurve": true,
+    "curveNote": "Mersen publishes only a melting time, and does not say if it is an average. It is read as one: the clearing time adds 10% and 0.004 s to it, as IEEE 1584-2018 advises for an average melting curve. The minimum is 10% below it. Both are assumptions.",
+    "settings": {},
+    "settingOptions": {},
     "curve": [
       {
-        "current": 200,
-        "time": 120
+        "current": 320.7,
+        "time": 1100.0
       },
       {
-        "current": 600,
-        "time": 8
+        "current": 327.8,
+        "time": 513.6
       },
       {
-        "current": 1800,
-        "time": 0.6
+        "current": 371.7,
+        "time": 246.7
       },
       {
-        "current": 3600,
-        "time": 0.08
+        "current": 455.0,
+        "time": 121.0
+      },
+      {
+        "current": 583.4,
+        "time": 60.03
+      },
+      {
+        "current": 761.2,
+        "time": 29.96
+      },
+      {
+        "current": 983.1,
+        "time": 14.87
+      },
+      {
+        "current": 1219.4,
+        "time": 7.3
+      },
+      {
+        "current": 1630.4,
+        "time": 2.005
+      },
+      {
+        "current": 2093.6,
+        "time": 0.5465
+      },
+      {
+        "current": 2696.1,
+        "time": 0.1517
+      },
+      {
+        "current": 3507.4,
+        "time": 0.04428
+      },
+      {
+        "current": 4615.8,
+        "time": 0.015
+      },
+      {
+        "current": 200000,
+        "time": 0.015
       }
+    ],
+    "curveProfiles": [
+      {
+        "id": "total_clearing",
+        "name": "Clearing time (melting + 10% + 0.004 s)",
+        "role": "clearing",
+        "curve": [
+          {
+            "current": 320.7,
+            "time": 1100.0
+          },
+          {
+            "current": 327.8,
+            "time": 513.6
+          },
+          {
+            "current": 371.7,
+            "time": 246.7
+          },
+          {
+            "current": 455.0,
+            "time": 121.0
+          },
+          {
+            "current": 583.4,
+            "time": 60.03
+          },
+          {
+            "current": 761.2,
+            "time": 29.96
+          },
+          {
+            "current": 983.1,
+            "time": 14.87
+          },
+          {
+            "current": 1219.4,
+            "time": 7.3
+          },
+          {
+            "current": 1630.4,
+            "time": 2.005
+          },
+          {
+            "current": 2093.6,
+            "time": 0.5465
+          },
+          {
+            "current": 2696.1,
+            "time": 0.1517
+          },
+          {
+            "current": 3507.4,
+            "time": 0.04428
+          },
+          {
+            "current": 4615.8,
+            "time": 0.015
+          },
+          {
+            "current": 200000,
+            "time": 0.015
+          }
+        ],
+        "curveEvidence": {
+          "document": "Mersen melting time-current curve 27424 (TRS-R, 110-200 A), control no. 1261",
+          "revision": "Rev. C, 2009-12-29",
+          "page": "1",
+          "extractionMethod": "vector path of the manufacturer PDF"
+        }
+      },
+      {
+        "id": "minimum_melting",
+        "name": "Minimum melting time (melting - 10%)",
+        "role": "melting",
+        "curve": [
+          {
+            "current": 320.7,
+            "time": 900.0
+          },
+          {
+            "current": 327.8,
+            "time": 420.2
+          },
+          {
+            "current": 371.7,
+            "time": 201.9
+          },
+          {
+            "current": 455.0,
+            "time": 99.0
+          },
+          {
+            "current": 583.4,
+            "time": 49.11
+          },
+          {
+            "current": 761.2,
+            "time": 24.51
+          },
+          {
+            "current": 983.1,
+            "time": 12.16
+          },
+          {
+            "current": 1219.4,
+            "time": 5.97
+          },
+          {
+            "current": 1630.4,
+            "time": 1.637
+          },
+          {
+            "current": 2093.6,
+            "time": 0.4439
+          },
+          {
+            "current": 2696.1,
+            "time": 0.1209
+          },
+          {
+            "current": 3507.4,
+            "time": 0.03296
+          },
+          {
+            "current": 4615.8,
+            "time": 0.01
+          }
+        ],
+        "curveEvidence": {
+          "document": "Mersen melting time-current curve 27424 (TRS-R, 110-200 A), control no. 1261",
+          "revision": "Rev. C, 2009-12-29",
+          "page": "1",
+          "extractionMethod": "vector path of the manufacturer PDF"
+        }
+      }
+    ],
+    "curveEvidence": {
+      "document": "Mersen melting time-current curve 27424 (TRS-R, 110-200 A), control no. 1261",
+      "revision": "Rev. C, 2009-12-29",
+      "page": "1",
+      "extractionMethod": "vector path of the manufacturer PDF",
+      "scalingBasis": "200 A melting curve. Both band edges are allowances on it, not published curves: +10% and 0.004 s from IEEE 1584-2018 (read from secondary sources), -10% assumed. The chart ends at 0.01 s and 4.6 kA; the clearing time is held from there to the interrupting rating."
+    },
+    "sourceUrls": [
+      "https://us.mersen.com/sites/default/files/medias/PIM/files/27424.SLDDRW.pdf"
     ],
     "letThrough": {
       "i2t": 120000
-    },
-    "tolerance": {
-      "timeLower": 0.85,
-      "timeUpper": 1.15
     }
   },
   {

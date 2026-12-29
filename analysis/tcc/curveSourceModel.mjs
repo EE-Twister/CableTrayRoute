@@ -34,7 +34,7 @@ function sourceLinks(device) {
  * Where the trip curve of a device comes from, or null when it has no curve to plot. A record of the device index does
  * not carry its source, so it is `pending` until the full record is loaded.
  * @param {any} device
- * @returns {{ published: boolean, reference: string, links: { url: string, label: string }[], pending?: boolean } | null}
+ * @returns {{ published: boolean, reference: string, links: { url: string, label: string }[], note?: string, pending?: boolean } | null}
  */
 export function describeCurveSource(device) {
   if (!deviceHasCurveData(device)) return null;
@@ -46,5 +46,5 @@ export function describeCurveSource(device) {
     ? [evidence.document, evidence.revision || evidence.date, evidence.curveNumber || page].filter(Boolean).join(' · ')
     : standardReference(device);
   const links = sourceLinks(device);
-  return { published: Boolean(reference || links.length), reference, links };
+  return { published: Boolean(reference || links.length), reference, links, ...(device.curveNote && { note: String(device.curveNote) }) };
 }
