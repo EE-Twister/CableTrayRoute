@@ -246,6 +246,15 @@ of each chart. After a change to the readings, run:
 node scripts/importThermalMagneticTripCurves.mjs
 ```
 
+The Schneider PowerPacT M, P and R breakers (250 to 3,000 A) are read from Schneider's catalog
+0612CT0101. `data/schneiderPowerPactMprTripCurves.json` holds the readings. There is one record for each
+rating, trip unit and pair of interrupting classes, since the classes differ in the fixed trip of the
+breaker. After a change to the readings, run:
+
+```text
+node scripts/importSchneiderPowerPactMprTripCurves.mjs
+```
+
 Such a record has a `tripModel`, from which `analysis/tripUnitCurve.mjs` works out
 the band at any dial setting. The rules are the same for every maker:
 
@@ -302,6 +311,20 @@ On the ABB charts:
 - the OFF positions, the LS/I and LIG versions, the I²t short-time, I⁴t and IEC overload curves,
   ground fault trips, the XT2 and the XT7 with Ekip Touch are not in
   the library yet.
+
+On the Schneider PowerPacT M, P and R charts:
+
+- each edge of the MicroLogic overload trip is the outermost of the charts at all the delays, so the
+  longest time is up to 18% above the line of one delay between 2 and 5 × Ir;
+- Schneider draws an I²t short-time delay only where it doesn't hide another one. Between the drawn parts,
+  the lines are joined along the neighbouring delay, on the side that widens the band;
+- the fixed trip is listed in kA peak. It is divided by 2.1 for the RMS current, as the catalog says
+  for a test X/R of 4.9. At another X/R it starts at another RMS current;
+- the fixed trip is listed up to 2,500 A. The 3,000 A breaker is taken to have the same;
+- the 250 A P-frame has a different fixed trip in class J than in class L. The record for both covers both;
+- the magnetic trip of the adjustable M-frame is 2 to 10 times the overload pickup, as page 48 says; and
+- instantaneous OFF, the other overload curves of the MicroLogic P and H, other rating plugs than A,
+  the ET1.0M for motors and ground fault trips are not in the library yet.
 
 On the thermal-magnetic charts:
 

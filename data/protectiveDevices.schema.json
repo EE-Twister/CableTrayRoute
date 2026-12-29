@@ -128,6 +128,7 @@
           "oneOf": [{ "required": ["maximum"] }, { "required": ["maximumInPickup"] }],
           "properties": {
             "pickupBand": { "$ref": "#/definitions/lowHigh" },
+            "pickupMultiples": { "$ref": "#/definitions/lowHigh", "description": "Range of the instantaneous pickup as multiples of the overload pickup." },
             "minimum": { "$ref": "#/definitions/currentTimePoints" },
             "maximum": { "$ref": "#/definitions/currentTimePoints" },
             "maximumInPickup": { "$ref": "#/definitions/currentTimePoints", "description": "The longest trip in multiples of the upper edge of the pickup, where it moves with the dial." },
