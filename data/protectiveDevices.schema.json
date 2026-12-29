@@ -55,7 +55,7 @@
           "properties": {
             "delayMultiple": { "type": "number", "exclusiveMinimum": 0, "description": "Multiple of the pickup at which an I2t overload line has the time of its delay setting." },
             "line": { "$ref": "#/definitions/currentTimePoints" },
-            "edges": { "$ref": "#/definitions/drawnEdges", "description": "Both edges in multiples of the pickup, with times for a delay setting of 1 s." },
+            "edges": { "$ref": "#/definitions/drawnEdges", "description": "Both edges in multiples of the pickup, with times for a delay setting of 1 s, or as they are without a delay dial." },
             "lineAt": { "type": "number", "exclusiveMinimum": 0, "description": "Pickup setting in A that the line is drawn for." },
             "pickupBand": { "$ref": "#/definitions/lowHigh" },
             "currentBand": { "$ref": "#/definitions/lowHigh" },

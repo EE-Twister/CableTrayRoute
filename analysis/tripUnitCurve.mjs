@@ -129,9 +129,9 @@ function overloadLine(longTime, settings, end, edge) {
     const at = (/** @type {number} */ current) => ({ current, time: settings.longTimeDelay * (longTime.delayMultiple * settings.pickup / current) ** I2T_SLOPE });
     return [at(settings.pickup / 2), at(end * 2)];
   }
-  // A maker that draws both edges gives them in multiples of Ir, for a delay of 1 s.
+  // A maker that draws both edges gives them in multiples of Ir, for a delay of 1 s. A thermal trip has no delay to set.
   const line = longTime.edges
-    ? scaled(listed(longTime.edges[edge]), settings.pickup, settings.longTimeDelay)
+    ? scaled(listed(longTime.edges[edge]), settings.pickup, settings.longTimeDelay ?? 1)
     : scaled(listed(longTime.line), settings.pickup / longTime.lineAt);
   const [before, last] = line.slice(-2);
   const slope = Math.log(before.time / last.time) / Math.log(last.current / before.current);

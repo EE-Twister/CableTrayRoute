@@ -1,0 +1,236 @@
+{
+ "about": "Readings of the time-current curves of thermal-magnetic breakers with an adjustable magnetic trip, used by scripts/importThermalMagneticTripCurves.mjs. overload: both edges in multiples of the overload setting, cold at 40 C. ABB's charts draw the band at 70% and 100% of the rating, and the two agree within 1.5% in current once each is counted in its own setting, except on the XT4 225-250 A chart: its lowest band is that of the 175-200 A chart, for In = 225 A, and its highest one, for 250 A, is slower. Both ratings have the outermost lines of the two. overloadPickup, magneticPickup: the band as shares of the setting. magneticIn: the magnetic dial in multiples of In. longestMagnetic: the longest magnetic trip in multiples of the upper edge of its pickup. longestAbove: steps of the longest time at fixed currents in A, which on ABB's charts are 3,500 and 7,000 A (XT4), 10,000 and 20,000 A (XT5) and 11,000 A (XT6). Some ABB lines are drawn up to 4% beside their grid, and the readings are moved back so that these steps and the ends at 200 kA fit. The XT5 300-400 A chart has the overload lines of the 500-600 A chart. On Schneider's chart the magnetic band also covers the rounded corner where the two trips meet.",
+ "readOn": "2026-12-29",
+ "ratingsSource": {
+  "ABB": {
+   "number": "9AKK108472A4654",
+   "revision": "C",
+   "date": "2026-06",
+   "title": "Tmax XT MCCB Desk Guide",
+   "url": "https://library.e.abb.com/public/2c0ffbe3fc3f493a993c4e5485b8b248/9AKK108472A4654_en_C_Tmax%20XT%20MCCB%20Desk%20Guide%20-%20Printable.pdf"
+  }
+ },
+ "charts": [
+  {
+   "maker": "ABB",
+   "frame": "XT4",
+   "ratingsA": [175, 200],
+   "frameA": 250,
+   "number": "9AKK108468A0154",
+   "date": "2023-04",
+   "revision": "April 2023",
+   "page": "1",
+   "title": "Time current curve Tmax XT4 with TMA trip unit",
+   "url": "https://library.e.abb.com/public/3b2257a6b8b944aab56f719eec824798/XT4%20TMA%20175-200.pdf",
+   "overloadDial": [
+    0.7,
+    0.775,
+    0.85,
+    0.925,
+    1
+   ],
+   "overloadPickup": [1, 1.706],
+   "overload": {
+    "minimum": [[1.275, 1000.0], [1.33, 769.5], [1.381, 589.5], [1.44, 453.6], [1.511, 349.0], [1.601, 268.5], [1.706, 206.6], [1.828, 159.0], [1.978, 122.9], [2.142, 94.98], [2.343, 73.41], [2.564, 56.99], [3.466, 26.66], [3.853, 20.79], [4.261, 16.14], [4.736, 12.53], [5.293, 9.772], [6.61, 5.942], [7.426, 4.633], [7.954, 3.949]],
+    "maximum": [[1.706, 1000.0], [1.907, 592.1], [2.031, 457.6], [2.176, 352.1], [2.55, 210.3], [2.776, 162.6], [3.037, 126.2], [3.358, 97.55], [3.713, 76.06], [4.149, 59.31], [5.127, 35.75], [5.67, 27.75], [6.302, 21.64], [7.871, 13.16], [8.842, 10.26], [9.829, 7.966], [10.93, 6.212], [11.95, 4.997]]
+   },
+   "magneticIn": [5, 10],
+   "magneticPickup": [0.8, 1.2],
+   "longestMagnetic": [[1, 0.0803], [1.17, 0.0693], [1.455, 0.0578], [2, 0.05]],
+   "longestAbove": [[3500, 0.025], [7000, 0.025], [7001, 0.0166]],
+   "ratings": {
+    "class": "N",
+    "lowestKA": [
+     65,
+     25,
+     18
+    ],
+    "highestKA": 200
+   }
+  },
+  {
+   "maker": "ABB",
+   "frame": "XT4",
+   "ratingsA": [225, 250],
+   "frameA": 250,
+   "number": "9AKK108468A0156",
+   "date": "2023-04",
+   "revision": "April 2023",
+   "page": "1",
+   "title": "Time current curve Tmax XT4 with TMA trip unit",
+   "url": "https://library.e.abb.com/public/9f4a8255ceb847a4b842534d9bee583f/XT4%20TMA%20225-250.pdf",
+   "overloadDial": [
+    0.7,
+    0.775,
+    0.85,
+    0.925,
+    1
+   ],
+   "overloadPickup": [1, 1.752],
+   "overload": {
+    "minimum": [[1.275, 1000.0], [1.33, 769.5], [1.381, 589.5], [1.44, 453.6], [1.511, 349.0], [1.601, 268.5], [1.706, 206.6], [1.828, 159.0], [1.978, 122.9], [2.142, 94.98], [2.343, 73.41], [2.564, 56.99], [3.466, 26.66], [3.853, 20.79], [4.261, 16.14], [4.736, 12.53], [5.293, 9.772], [6.61, 5.942], [7.426, 4.633], [7.954, 3.949]],
+    "maximum": [[1.752, 1000.0], [1.847, 769.5], [1.958, 594.7], [2.097, 457.6], [2.258, 353.7], [2.675, 211.3], [2.927, 163.3], [3.236, 126.8], [3.579, 98.41], [3.957, 76.74], [4.889, 46.25], [5.464, 36.06], [6.138, 28.12], [6.896, 21.93], [7.707, 17.1], [8.612, 13.33], [9.623, 10.4], [10.81, 8.108], [11.95, 6.465], [12.02, 6.436]]
+   },
+   "magneticIn": [5, 10],
+   "magneticPickup": [0.8, 1.2],
+   "longestMagnetic": [[1, 0.0803], [1.17, 0.0693], [1.455, 0.0578], [2, 0.05]],
+   "longestAbove": [[3500, 0.025], [7000, 0.025], [7001, 0.0166]],
+   "ratings": {
+    "class": "N",
+    "lowestKA": [
+     65,
+     25,
+     18
+    ],
+    "highestKA": 200
+   }
+  },
+  {
+   "maker": "ABB",
+   "frame": "XT5",
+   "ratingsA": [300, 400],
+   "frameA": 400,
+   "number": "9AKK108468A0157",
+   "date": "2023-04",
+   "revision": "April 2023",
+   "page": "1",
+   "title": "Time current curve Tmax XT5 with TMA trip unit",
+   "url": "https://library.e.abb.com/public/6faf262db187442b98d1551cac37d5ab/XT5%20TMA%20300-400A.pdf",
+   "overloadDial": [
+    0.7,
+    0.775,
+    0.85,
+    0.925,
+    1
+   ],
+   "overloadPickup": [1, 1.927],
+   "overload": {
+    "minimum": [[1.275, 1000.0], [1.31, 769.6], [1.345, 589.5], [1.388, 451.6], [1.433, 347.5], [1.487, 266.2], [1.559, 204.8], [1.653, 157.6], [1.771, 121.3], [1.907, 93.73], [2.075, 72.45], [2.27, 55.99], [2.484, 43.47], [2.732, 33.6], [3.305, 20.25], [3.655, 15.72], [4.02, 12.2], [4.469, 9.474], [4.941, 7.387], [5.493, 5.735], [6.073, 4.452], [6.751, 3.456], [7.505, 2.695], [7.954, 2.338]],
+    "maximum": [[1.927, 1000.0], [2.064, 773.0], [2.235, 597.5], [2.432, 461.8], [2.661, 358.5], [3.597, 167.7], [3.999, 130.2], [4.445, 101.5], [4.915, 78.82], [5.464, 61.19], [6.041, 47.51], [6.716, 37.04], [7.465, 28.76], [8.298, 22.43], [9.225, 17.41], [10.31, 13.58], [11.46, 10.54], [11.95, 9.516]]
+   },
+   "magneticIn": [5, 10],
+   "magneticPickup": [0.8, 1.2],
+   "longestMagnetic": [[1, 0.0803], [1.17, 0.0693], [1.455, 0.0578], [2, 0.05]],
+   "longestAbove": [[10000, 0.04], [20000, 0.04], [20001, 0.0166]],
+   "ratings": {
+    "class": "N",
+    "lowestKA": [
+     65,
+     35,
+     18
+    ],
+    "highestKA": 200
+   }
+  },
+  {
+   "maker": "ABB",
+   "frame": "XT5",
+   "ratingsA": [500, 600],
+   "frameA": 600,
+   "number": "9AKK108468A0163",
+   "date": "2023-04",
+   "revision": "April 2023",
+   "page": "1",
+   "title": "Time current curve Tmax XT5 with TMA trip unit",
+   "url": "https://library.e.abb.com/public/0d6a0d9a48c54ccabe23aecd3da3aa59/XT5%20TMA%20500-600A.pdf",
+   "overloadDial": [
+    0.7,
+    0.775,
+    0.85,
+    0.925,
+    1
+   ],
+   "overloadPickup": [1, 1.927],
+   "overload": {
+    "minimum": [[1.275, 1000.0], [1.31, 769.6], [1.345, 589.5], [1.388, 451.6], [1.433, 347.5], [1.487, 266.2], [1.559, 204.8], [1.653, 157.6], [1.771, 121.3], [1.907, 93.73], [2.075, 72.45], [2.27, 55.99], [2.484, 43.47], [2.732, 33.6], [3.305, 20.25], [3.655, 15.72], [4.02, 12.2], [4.469, 9.474], [4.941, 7.387], [5.493, 5.735], [6.073, 4.452], [6.751, 3.456], [7.505, 2.695], [7.954, 2.338]],
+    "maximum": [[1.927, 1000.0], [2.064, 773.0], [2.235, 597.5], [2.432, 461.8], [2.661, 358.5], [3.597, 167.7], [3.999, 130.2], [4.445, 101.5], [4.915, 78.82], [5.464, 61.19], [6.041, 47.51], [6.716, 37.04], [7.465, 28.76], [8.298, 22.43], [9.225, 17.41], [10.31, 13.58], [11.46, 10.54], [11.95, 9.516]]
+   },
+   "magneticIn": [5, 10],
+   "magneticPickup": [0.8, 1.2],
+   "longestMagnetic": [[1, 0.0803], [1.17, 0.0693], [1.455, 0.0578], [2, 0.05]],
+   "longestAbove": [[10000, 0.04], [20000, 0.04], [20001, 0.0166]],
+   "ratings": {
+    "class": "N",
+    "lowestKA": [
+     65,
+     35,
+     18
+    ],
+    "highestKA": 200
+   }
+  },
+  {
+   "maker": "ABB",
+   "frame": "XT6",
+   "ratingsA": [600, 800],
+   "frameA": 800,
+   "number": "9AKK108468A0227",
+   "date": "2023-04",
+   "revision": "April 2023",
+   "page": "1",
+   "title": "Time current curve Tmax XT6 with TMA trip unit",
+   "url": "https://library.e.abb.com/public/70455eaabfd245fcba0dd94a400042b7/XT6%20TMA%20600-800A.pdf",
+   "overloadDial": [
+    0.7,
+    0.775,
+    0.85,
+    0.925,
+    1
+   ],
+   "overloadPickup": [1, 1.662],
+   "overload": {
+    "minimum": [[1.249, 1000.0], [1.311, 769.6], [1.353, 589.6], [1.418, 453.7], [1.488, 347.5], [1.577, 267.4], [1.689, 206.7], [1.829, 159.7], [2.011, 123.5], [2.212, 95.84], [2.446, 74.41], [2.719, 58.02], [3.039, 45.24], [3.414, 35.28], [3.876, 27.63], [4.4, 21.64], [4.996, 16.95], [5.703, 13.28], [6.544, 10.45], [7.509, 8.219], [7.958, 7.487], [8.001, 7.453]],
+    "maximum": [[1.662, 1000.0], [1.791, 773.1], [1.959, 600.2], [2.178, 465.9], [2.446, 363.3], [2.748, 283.3], [3.103, 221.9], [3.505, 173.8], [4.001, 136.1], [4.567, 107.1], [5.24, 83.88], [6.013, 66.29], [6.973, 52.15], [8.129, 41.4], [9.527, 32.86], [11.11, 26.08], [11.96, 23.55]]
+   },
+   "magneticIn": [5, 10],
+   "magneticPickup": [0.8, 1.2],
+   "longestMagnetic": [[1, 0.0803], [1.17, 0.0693], [1.455, 0.0578], [2, 0.05]],
+   "longestAbove": [[11000, 0.025]],
+   "ratings": {
+    "class": "N",
+    "lowestKA": [
+     65,
+     35,
+     20
+    ],
+    "highestKA": 65
+   }
+  },
+  {
+   "maker": "Schneider Electric",
+   "frame": "J",
+   "ratingsA": [
+    150,
+    175,
+    200,
+    225,
+    250
+   ],
+   "frameA": 250,
+   "number": "0611CT1001",
+   "date": "2024-09",
+   "revision": "R09/24",
+   "page": "42, 244",
+   "title": "PowerPacT H-, J- and L-Frame Circuit Breakers catalog",
+   "url": "https://download.se.com/files?p_Doc_Ref=0611CT1001&p_enDocType=Catalog&p_File_Name=0611CT1001.pdf",
+   "curveNumber": "Characteristic trip curve no. 50-5",
+   "overloadPickup": [1, 1.244],
+   "overload": {
+    "minimum": [[1.002, 2637], [1.013, 1997], [1.042, 1526], [1.086, 1181], [1.144, 928.8], [1.209, 745], [1.279, 611.5], [1.348, 515.4], [1.409, 447.6], [1.492, 373.9], [1.638, 282.6], [1.844, 199.4], [2.109, 135.6], [2.425, 91.76], [2.776, 63.75], [3.132, 46.94], [3.448, 37.81], [3.818, 29.72], [4.101, 24.78], [4.438, 20.2], [4.817, 16.34], [5.22, 13.3], [5.62, 11.05], [5.985, 9.499], [6.417, 8.165], [6.807, 6.926], [7.149, 5.838], [7.436, 4.922], [7.663, 4.18], [7.827, 3.598], [7.925, 3.161]],
+    "maximum": [[1.244, 10000], [1.246, 7431], [1.251, 6190], [1.26, 5083], [1.276, 4130], [1.3, 3335], [1.335, 2685], [1.384, 2164], [1.483, 1566], [1.634, 1066], [1.847, 693], [2.139, 437.2], [2.534, 271.9], [3.063, 169.4], [3.771, 107.3], [4.722, 70.33], [5.486, 55.71], [6.379, 45.27], [7.399, 37.4], [8.513, 31.24], [9.664, 26.23], [10.77, 22.03], [11.71, 18.4], [12.36, 15.2], [12.6, 12.35]]
+   },
+   "magneticIn": [5, 10],
+   "magneticPickup": [0.77, 1.26],
+   "longestMagnetic": [[1, 0.0237], [1.06, 0.0187], [1.25, 0.0164], [1.36, 0.0162]],
+   "ratings": {
+    "class": "D",
+    "lowestKA": [
+     25,
+     18,
+     14
+    ],
+    "highestKA": 200
+   }
+  }
+ ]
+}

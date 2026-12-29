@@ -18,7 +18,7 @@ const isRising = curve => curve.slice(1).every((point, i) => point.current >= cu
 
 assert.deepEqual(withAbbTmaxXtCurves(devices, readings), devices, 'run scripts/importAbbTmaxXtTripCurves.mjs again');
 
-const modelled = devices.filter(device => device.tripModel && device.manufacturer === 'ABB');
+const modelled = devices.filter(device => device.tripModel?.shortTime && device.manufacturer === 'ABB');
 assert.equal(modelled.length, 30);
 for (const device of modelled) {
   const { id, settings, settingOptions, tripModel } = device;
