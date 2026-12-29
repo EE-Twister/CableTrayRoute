@@ -31,10 +31,9 @@ function it(name, fn) {
 }
 
 const rawDevices = JSON.parse(await readFile('data/protectiveDevices.json', 'utf8'));
-const abb = rawDevices.find(d => d.id === 'abb_tmax_160');
+const breaker = JSON.parse(await readFile('tests/fixtures/adjustableBreaker.json', 'utf8'));
 const ge = rawDevices.find(d => d.id === 'ge_multilin_750');
 
-assert(abb, 'abb_tmax_160 device must exist in protectiveDevices.json');
 assert(ge, 'ge_multilin_750 device must exist in protectiveDevices.json');
 
 describe('TCC one-line context selection', () => {
@@ -196,7 +195,7 @@ describe('evaluateOperatingTime', () => {
   });
 
   it('ignores the scaleCurve end-of-curve drop at the instantaneous ceiling on min and max curves', () => {
-    const scaled = scaleCurve(abb, { pickup: 160 });
+    const scaled = scaleCurve(breaker, { pickup: 160 });
     const ceiling = scaled.minCurve.at(-1).current;
     for (const curve of [scaled.minCurve, scaled.maxCurve]) {
       const atCeiling = evaluateOperatingTime(curve, ceiling, { boundary: 'lower' });
@@ -273,10 +272,10 @@ describe('checkCoordination', () => {
   // Disable instantaneous so both devices operate on long-time inverse curves only.
   // This avoids the expected engineering constraint that two devices with instantaneous
   // at the same pickup threshold cannot be selectively coordinated above that current.
-  const downstream = scaleCurve(abb, { pickup: 160, time: 0.1, instantaneous: 0 });
-  const upstreamOk = scaleCurve(abb, { pickup: 160, time: 3.0, instantaneous: 0 });
+  const downstream = scaleCurve(breaker, { pickup: 160, time: 0.1, instantaneous: 0 });
+  const upstreamOk = scaleCurve(breaker, { pickup: 160, time: 3.0, instantaneous: 0 });
   // Same settings as downstream — no coordination margin possible
-  const upstreamBad = scaleCurve(abb, { pickup: 160, time: 0.1, instantaneous: 0 });
+  const upstreamBad = scaleCurve(breaker, { pickup: 160, time: 0.1, instantaneous: 0 });
 
   it('reports coordinated=true when upstream is significantly slower', () => {
     const result = checkCoordination(upstreamOk, downstream, faultCurrents, 0.3);
@@ -328,8 +327,8 @@ describe('checkCoordination', () => {
   });
 
   it('treats an upstream device below its pickup as selective, like the CTI report', () => {
-    const lowUpstream = scaleCurve(abb, { pickup: 400, time: 3.0, instantaneous: 0 });
-    const lowDownstream = scaleCurve(abb, { pickup: 100, time: 0.1, instantaneous: 0 });
+    const lowUpstream = scaleCurve(breaker, { pickup: 400, time: 3.0, instantaneous: 0 });
+    const lowDownstream = scaleCurve(breaker, { pickup: 100, time: 0.1, instantaneous: 0 });
     const result = checkCoordination(lowUpstream, lowDownstream, [200], 0.3);
     assert.strictEqual(result.unevaluated.length, 0);
     assert.strictEqual(result.violations.length, 0);
@@ -358,20 +357,20 @@ describe('findCoordinatingTimeDial', () => {
   // Disable instantaneous to test long-time inverse curve coordination only
   // Without a list of settings the dial is searched for between 0.05 and 10.
   const freeDial = device => ({ ...device, settingOptions: undefined });
-  const downstream = scaleCurve(abb, { pickup: 160, time: 0.2, instantaneous: 0 });
+  const downstream = scaleCurve(breaker, { pickup: 160, time: 0.2, instantaneous: 0 });
   const faultCurrents = generateFaultCurrents(100, 700, 50); // stay below inst threshold (800A)
 
   it('finds a valid time dial for a coordinatable pair', () => {
-    const r = findCoordinatingTimeDial(freeDial(abb), { pickup: 160 }, downstream, faultCurrents, 0.3);
+    const r = findCoordinatingTimeDial(freeDial(breaker), { pickup: 160 }, downstream, faultCurrents, 0.3);
     assert.strictEqual(r.found, true, 'Should find a coordinating dial');
     assert(r.timeDial >= 0.05, `timeDial ${r.timeDial} below minimum`);
     assert(r.timeDial <= 10.0, `timeDial ${r.timeDial} above maximum`);
   });
 
   it('applying the returned dial achieves coordination', () => {
-    const r = findCoordinatingTimeDial(freeDial(abb), { pickup: 160 }, downstream, faultCurrents, 0.3);
+    const r = findCoordinatingTimeDial(freeDial(breaker), { pickup: 160 }, downstream, faultCurrents, 0.3);
     if (!r.found) return; // skip if not found (upstream check)
-    const reScaled = scaleCurve(abb, { pickup: 160, time: r.timeDial });
+    const reScaled = scaleCurve(breaker, { pickup: 160, time: r.timeDial });
     const reCheck = checkCoordination(reScaled, downstream, faultCurrents, 0.3);
     assert.strictEqual(reCheck.coordinated, true, 'Re-check must confirm coordination');
   });
@@ -391,7 +390,7 @@ describe('findCoordinatingTimeDial', () => {
   });
 
   it('scaledResult has settings.time equal to timeDial', () => {
-    const r = findCoordinatingTimeDial(freeDial(abb), { pickup: 160 }, downstream, faultCurrents, 0.3);
+    const r = findCoordinatingTimeDial(freeDial(breaker), { pickup: 160 }, downstream, faultCurrents, 0.3);
     assert(r.scaledResult, 'scaledResult must be set');
     assert(
       Math.abs((r.scaledResult.settings?.time ?? 0) - r.timeDial) < 1e-6 ||
@@ -401,15 +400,15 @@ describe('findCoordinatingTimeDial', () => {
   });
 
   it('smaller margin produces a smaller or equal time dial', () => {
-    const r1 = findCoordinatingTimeDial(freeDial(abb), { pickup: 160 }, downstream, faultCurrents, 0.1);
-    const r2 = findCoordinatingTimeDial(freeDial(abb), { pickup: 160 }, downstream, faultCurrents, 0.5);
+    const r1 = findCoordinatingTimeDial(freeDial(breaker), { pickup: 160 }, downstream, faultCurrents, 0.1);
+    const r2 = findCoordinatingTimeDial(freeDial(breaker), { pickup: 160 }, downstream, faultCurrents, 0.5);
     if (r1.found && r2.found) {
       assert(r1.timeDial <= r2.timeDial + 1e-6, `Smaller margin should give smaller or equal dial: ${r1.timeDial} vs ${r2.timeDial}`);
     }
   });
 
   it('preserves pickup override in scaledResult', () => {
-    const r = findCoordinatingTimeDial(freeDial(abb), { pickup: 200 }, downstream, faultCurrents, 0.3);
+    const r = findCoordinatingTimeDial(freeDial(breaker), { pickup: 200 }, downstream, faultCurrents, 0.3);
     if (!r.found) return;
     // The curve should be scaled by pickup 200 not 160
     assert(r.scaledResult.settings?.pickup === 200 ||
@@ -417,7 +416,7 @@ describe('findCoordinatingTimeDial', () => {
   });
 
   it('always returns an object with required fields', () => {
-    const r = findCoordinatingTimeDial(abb, { pickup: 160, instantaneous: 0 }, downstream, faultCurrents, 0.3);
+    const r = findCoordinatingTimeDial(breaker, { pickup: 160, instantaneous: 0 }, downstream, faultCurrents, 0.3);
     assert('found' in r, 'found field must be present');
     assert('timeDial' in r, 'timeDial field must be present');
     assert('scaledResult' in r, 'scaledResult field must be present');
@@ -431,8 +430,8 @@ describe('findCoordinatingTimeDial', () => {
 describe('greedyCoordinate', () => {
   // Use instantaneous:0 so devices operate on long-time inverse curves only
   const entries = [
-    { id: 'load-breaker',   device: abb, overrides: { pickup: 160, time: 0.1, instantaneous: 0 } },
-    { id: 'feeder-breaker', device: abb, overrides: { pickup: 160, time: 0.5, instantaneous: 0 } },
+    { id: 'load-breaker',   device: breaker, overrides: { pickup: 160, time: 0.1, instantaneous: 0 } },
+    { id: 'feeder-breaker', device: breaker, overrides: { pickup: 160, time: 0.5, instantaneous: 0 } },
     { id: 'main-relay',     device: ge,  overrides: { pickup: 600, time: 1.0 } }
   ];
 
@@ -459,8 +458,8 @@ describe('greedyCoordinate', () => {
 
   it('returns allCoordinated as boolean', () => {
     const twoEntries = [
-      { id: 'downstream', device: abb, overrides: { pickup: 160, time: 0.1, instantaneous: 0 } },
-      { id: 'upstream',   device: abb, overrides: { pickup: 160, time: 5.0, instantaneous: 0 } }
+      { id: 'downstream', device: breaker, overrides: { pickup: 160, time: 0.1, instantaneous: 0 } },
+      { id: 'upstream',   device: breaker, overrides: { pickup: 160, time: 5.0, instantaneous: 0 } }
     ];
     const { allCoordinated } = greedyCoordinate(twoEntries, 1000, { margin: 0.3 });
     assert(typeof allCoordinated === 'boolean');
@@ -468,15 +467,15 @@ describe('greedyCoordinate', () => {
 
   it('works with exactly 2 devices', () => {
     const twoEntries = [
-      { id: 'load',   device: abb, overrides: { pickup: 160, time: 0.1, instantaneous: 0 } },
-      { id: 'source', device: abb, overrides: { pickup: 160, time: 0.5, instantaneous: 0 } }
+      { id: 'load',   device: breaker, overrides: { pickup: 160, time: 0.1, instantaneous: 0 } },
+      { id: 'source', device: breaker, overrides: { pickup: 160, time: 0.5, instantaneous: 0 } }
     ];
     const { results } = greedyCoordinate(twoEntries, 1000, { margin: 0.3 });
     assert.strictEqual(results.length, 2);
   });
 
   it('returns 1 result for a single device (trivial)', () => {
-    const single = [{ id: 'solo', device: abb, overrides: { pickup: 160, time: 0.5, instantaneous: 0 } }];
+    const single = [{ id: 'solo', device: breaker, overrides: { pickup: 160, time: 0.5, instantaneous: 0 } }];
     const { results, allCoordinated } = greedyCoordinate(single, 1000, { margin: 0.3 });
     assert.strictEqual(results.length, 1);
     assert(typeof allCoordinated === 'boolean');
@@ -489,8 +488,8 @@ describe('greedyCoordinate', () => {
 
   it('applied time dials pass re-check for each successive pair', () => {
     const twoEntries = [
-      { id: 'downstream', device: abb, overrides: { pickup: 160, time: 0.1, instantaneous: 0 } },
-      { id: 'upstream',   device: abb, overrides: { pickup: 160, time: 0.2, instantaneous: 0 } }
+      { id: 'downstream', device: breaker, overrides: { pickup: 160, time: 0.1, instantaneous: 0 } },
+      { id: 'upstream',   device: breaker, overrides: { pickup: 160, time: 0.2, instantaneous: 0 } }
     ];
     const { results } = greedyCoordinate(twoEntries, 1000, { margin: 0.3 });
     const faultCurrents = generateFaultCurrents(100, 700, 50);
@@ -533,7 +532,7 @@ describe('devices without a time setting', () => {
     assert.strictEqual(dialOverrideKey({ type: 'breaker', settings: { longTimePickup: 100, longTimeDelay: 4 } }), 'longTimeDelay');
     assert.strictEqual(dialOverrideKey({ type: 'breaker', settings: { delay: 0.2 } }), 'delay');
     assert.strictEqual(dialOverrideKey({ type: 'fuse', settings: { time: 1 } }), null);
-    assert.strictEqual(dialOverrideKey(abb), 'time');
+    assert.strictEqual(dialOverrideKey(breaker), 'time');
     assert.strictEqual(dialOverrideKey(byId('iec_ni_relay')), 'tms');
   });
 });

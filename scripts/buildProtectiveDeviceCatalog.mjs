@@ -39,6 +39,7 @@ const CALCULATION_FIELDS = [
   'settings',
   'settingOptions',
   'fixedCurve',
+  'tripTimeOnly',
   'curve',
   'curveProfile',
   'curveProfiles',

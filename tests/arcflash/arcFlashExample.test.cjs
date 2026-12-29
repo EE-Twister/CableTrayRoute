@@ -39,9 +39,9 @@ global.localStorage = {
       ] }] });
       const res = await runArcFlash();
       const af = res.BUS1;
-      // IEEE 1584-2018 model: 480 V, 19.4 kA bolted / 14.6 kA arcing. The 10 ms
-      // instantaneous delay setting is not a clearing time, so a molded-case
-      // breaker clears in no less than IEEE 1584 Table 1's 1.5 cycles (25 ms at
+      // IEEE 1584-2018 model: 480 V, 19.4 kA bolted / 14.6 kA arcing. ABB's
+      // chart gives 15 ms but does not say that it includes clearing the arc, so
+      // the molded-case breaker clears in no less than IEEE 1584 Table 1's 1.5 cycles (25 ms at
       // 60 Hz). The incident-energy method does not assign a task-based PPE category.
       assert(Math.abs(af.incidentEnergy - 0.97) < 0.05, `incidentEnergy=${af.incidentEnergy}`);
       assert(Math.abs(af.boundary - 386.6) < 2, `boundary=${af.boundary}`);
@@ -49,11 +49,11 @@ global.localStorage = {
       assert.strictEqual(af.ppeSelectionMethod, 'incident-energy');
       assert.strictEqual(af.minimumArcRatingCalCm2, 0);
       assert(Math.abs(af.clearingTime - 0.025) < 0.001, `clearingTime=${af.clearingTime}`);
-      assert.strictEqual(af.calculationInputs.clearingTimeComponents.rule, 'integral-trip-instantaneous-minimum');
+      assert.strictEqual(af.calculationInputs.clearingTimeComponents.rule, 'trip-curve-minimum');
       assert.strictEqual(af.calculationInputs.model, 'IEEE 1584-2018');
       assert.strictEqual(af.calculationStatus, 'incomplete');
-      assert.strictEqual(af.calculationInputs.clearingTimeSource, 'protective-device-instantaneous-setting');
-      assert.strictEqual(af.calculationInputs.clearingCurveStatus, 'instantaneous');
+      assert.strictEqual(af.calculationInputs.clearingTimeSource, 'protective-device-total-clearing-curve');
+      assert.strictEqual(af.calculationInputs.clearingCurveStatus, 'interpolated');
       assert.notStrictEqual(af.calculationInputs.protectiveDeviceLibraryStatus, 'calculation_ready');
       assert(af.requiredInputs.some(input => input.includes('calculation-ready protective-device record')));
       assert.strictEqual(af.nominalVoltage, 480);

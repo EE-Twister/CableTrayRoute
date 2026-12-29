@@ -99,7 +99,7 @@ export function settingsNote(device, fields) {
   // A record of the index knows only that its full record, still to be loaded, has a curve.
   if (device?.hasCurve === true && !fields.length) return '';
   if (!deviceHasCurveData(device)) return 'This device has no curve data, so it is not on the chart.';
-  if (!fields.some(field => field.kind !== 'fixed' && field.moves)) return 'The curve of this device is fixed. There is nothing to set.';
+  if (!fields.some(field => field.kind !== 'fixed' && field.moves)) return device?.fixedCurveNote || 'The curve of this device is fixed. There is nothing to set.';
   return '';
 }
 

@@ -12,12 +12,12 @@ function it(name, fn){
 (async () => {
   const { scaleCurve } = await import('../../analysis/tccUtils.js');
   const devices = JSON.parse(fs.readFileSync('data/protectiveDevices.json', 'utf8'));
-  const abb = devices.find(d => d.id === 'abb_tmax_160');
+  const breaker = JSON.parse(fs.readFileSync('tests/fixtures/adjustableBreaker.json', 'utf8'));
   const geRelay = devices.find(d => d.id === 'ge_multilin_750');
 
   describe('tcc utilities', () => {
     it('scales curve points from overrides', () => {
-      const scaled = scaleCurve(abb, { pickup: 200, time: 0.4, instantaneous: 1000 });
+      const scaled = scaleCurve(breaker, { pickup: 200, time: 0.4, instantaneous: 1000 });
       assert.strictEqual(scaled.curve[0].current, 200);
       assert.strictEqual(scaled.curve[0].time, 200);
       const inst = scaled.curve.find(p => p.current === 1000 && p.time === 0.01);
@@ -52,7 +52,7 @@ function it(name, fn){
 
     it('detects interrupt rating violations', async () => {
       const { plottedDeviceDuty } = await import('../../analysis/tcc/plottedDutyModel.mjs');
-      const check = threePhaseKA => plottedDeviceDuty({ scaled: scaleCurve(abb, {}) }, { contextId: 'B', shortCircuit: { B: { threePhaseKA, prefaultKV: 0.48, asymXR: 4 } } });
+      const check = threePhaseKA => plottedDeviceDuty({ scaled: scaleCurve(breaker, {}) }, { contextId: 'B', shortCircuit: { B: { threePhaseKA, prefaultKV: 0.48, asymXR: 4 } } });
       assert(check(70).violation.includes('interrupt rating'));
       assert.strictEqual(check(10).violation, null);
     });

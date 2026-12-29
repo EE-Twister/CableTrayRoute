@@ -112,6 +112,8 @@ describe('Sequence of operation', () => {
 
   describe('with library devices', () => {
     const library = new Map(JSON.parse(readFileSync(new URL('../data/protectiveDevices.json', import.meta.url), 'utf8')).map(record => [record.id, record]));
+    const adjustable = JSON.parse(readFileSync(new URL('./fixtures/adjustableBreaker.json', import.meta.url), 'utf8'));
+    library.set(adjustable.id, adjustable);
     const pair = (up, down) => [
       comp('SRC', 'utility_source', ['UP']), comp('UP', 'breaker', ['DN'], up), comp('DN', 'breaker', ['BUS'], down), comp('BUS', 'bus')
     ];
@@ -136,12 +138,12 @@ describe('Sequence of operation', () => {
 
     it('times a breaker at its settings, on the curve of Time-Current Curves', () => {
       // At 700 A the default curve gives 0.335 s; delay 0.4 against 0.2 doubles it.
-      const defaults = time(pair({}, { tccId: 'abb_tmax_160' }), 700).rows[0].timeSec;
+      const defaults = time(pair({}, { tccId: 'adjustable_breaker_160' }), 700).rows[0].timeSec;
       const settings = { time: 0.4, instantaneous: 1600 };
-      const set = time(pair({}, { tccId: 'abb_tmax_160', tccOverrides: settings }), 700).rows[0].timeSec;
+      const set = time(pair({}, { tccId: 'adjustable_breaker_160', tccOverrides: settings }), 700).rows[0].timeSec;
       near(defaults, 0.335);
       near(set, 0.67);
-      assert.equal(set, evaluateTimeCurrentCurve(scaleCurve(library.get('abb_tmax_160'), settings).curve, 700, { boundary: 'upper' }).time);
+      assert.equal(set, evaluateTimeCurrentCurve(scaleCurve(library.get('adjustable_breaker_160'), settings).curve, 700, { boundary: 'upper' }).time);
     });
 
     it('reads a fuse on its total-clearing curve, and on its melting curve against the device below', () => {
@@ -169,7 +171,7 @@ describe('Sequence of operation', () => {
     });
 
     it('gives no verdict when the device nearest the fault could not be timed', () => {
-      const result = time(pair({ tccId: 'abb_tmax_160' }, {}), 700);
+      const result = time(pair({ tccId: 'adjustable_breaker_160' }, {}), 700);
       assert.equal(result.selective, null);
       assert.equal(result.firstToOperate, 'UP');
       assert.ok(result.issues.some(text => text.includes('DN') && text.includes('could not be timed')));

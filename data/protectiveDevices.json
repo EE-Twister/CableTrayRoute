@@ -8,51 +8,300 @@
     "interruptRating": 65,
     "withstandRatingKA": null,
     "withstandCycles": null,
-    "settings": {
-      "pickup": 160,
-      "time": 0.2,
-      "instantaneous": 800
-    },
-    "settingOptions": {
-      "pickup": [
-        80,
-        100,
-        125,
-        160
-      ],
-      "time": [
-        0.1,
-        0.2,
-        0.3,
-        0.4
-      ],
-      "instantaneous": [
-        800,
-        960,
-        1120,
-        1280,
-        1440,
-        1600
-      ]
-    },
+    "ampRating": 160,
+    "fixedCurve": true,
+    "fixedCurveNote": "The curve of this device is fixed. It is drawn with the overload dial (I1) at its maximum, 160 A. The real dial goes down to 112 A, which trips sooner.",
+    "tripTimeOnly": true,
+    "settings": {},
+    "settingOptions": {},
     "curve": [
       {
-        "current": 160,
-        "time": 100
+        "current": 203.2,
+        "time": 10150.0
       },
       {
-        "current": 800,
-        "time": 0.2
+        "current": 208.32,
+        "time": 7708.0
       },
       {
-        "current": 1600,
-        "time": 0.05
+        "current": 212.8,
+        "time": 5726.0
+      },
+      {
+        "current": 217.44,
+        "time": 3653.0
+      },
+      {
+        "current": 226.88,
+        "time": 1906.0
+      },
+      {
+        "current": 233.12,
+        "time": 1334.0
+      },
+      {
+        "current": 238.4,
+        "time": 1093.0
+      },
+      {
+        "current": 249.44,
+        "time": 817.8
+      },
+      {
+        "current": 258.24,
+        "time": 685.2
+      },
+      {
+        "current": 270.08,
+        "time": 562.8
+      },
+      {
+        "current": 285.6,
+        "time": 453.5
+      },
+      {
+        "current": 305.92,
+        "time": 358.9
+      },
+      {
+        "current": 332.16,
+        "time": 279.0
+      },
+      {
+        "current": 403.52,
+        "time": 163.6
+      },
+      {
+        "current": 499.04,
+        "time": 97.23
+      },
+      {
+        "current": 554.08,
+        "time": 76.87
+      },
+      {
+        "current": 611.84,
+        "time": 62.47
+      },
+      {
+        "current": 669.6,
+        "time": 52.6
+      },
+      {
+        "current": 1593.6,
+        "time": 11.3
+      },
+      {
+        "current": 1920.0,
+        "time": 8.1199
+      },
+      {
+        "current": 1920.0,
+        "time": 0.0154
+      },
+      {
+        "current": 65000,
+        "time": 0.0154
       }
     ],
-    "tolerance": {
-      "timeLower": 0.75,
-      "timeUpper": 1.25
-    }
+    "curveProfiles": [
+      {
+        "id": "total_clearing",
+        "name": "Maximum trip time",
+        "role": "clearing",
+        "curve": [
+          {
+            "current": 203.2,
+            "time": 10150.0
+          },
+          {
+            "current": 208.32,
+            "time": 7708.0
+          },
+          {
+            "current": 212.8,
+            "time": 5726.0
+          },
+          {
+            "current": 217.44,
+            "time": 3653.0
+          },
+          {
+            "current": 226.88,
+            "time": 1906.0
+          },
+          {
+            "current": 233.12,
+            "time": 1334.0
+          },
+          {
+            "current": 238.4,
+            "time": 1093.0
+          },
+          {
+            "current": 249.44,
+            "time": 817.8
+          },
+          {
+            "current": 258.24,
+            "time": 685.2
+          },
+          {
+            "current": 270.08,
+            "time": 562.8
+          },
+          {
+            "current": 285.6,
+            "time": 453.5
+          },
+          {
+            "current": 305.92,
+            "time": 358.9
+          },
+          {
+            "current": 332.16,
+            "time": 279.0
+          },
+          {
+            "current": 403.52,
+            "time": 163.6
+          },
+          {
+            "current": 499.04,
+            "time": 97.23
+          },
+          {
+            "current": 554.08,
+            "time": 76.87
+          },
+          {
+            "current": 611.84,
+            "time": 62.47
+          },
+          {
+            "current": 669.6,
+            "time": 52.6
+          },
+          {
+            "current": 1593.6,
+            "time": 11.3
+          },
+          {
+            "current": 1920.0,
+            "time": 8.1199
+          },
+          {
+            "current": 1920.0,
+            "time": 0.0154
+          },
+          {
+            "current": 65000,
+            "time": 0.0154
+          }
+        ],
+        "curveEvidence": {
+          "document": "ABB Tmax catalogue 1SDC210004",
+          "revision": "D0202",
+          "page": "4/6",
+          "extractionMethod": "vector path of the manufacturer PDF, reduced to its corner points"
+        }
+      },
+      {
+        "id": "minimum_trip",
+        "name": "Minimum trip",
+        "role": "melting",
+        "curve": [
+          {
+            "current": 168.8,
+            "time": 9997.0
+          },
+          {
+            "current": 170.4,
+            "time": 4359.0
+          },
+          {
+            "current": 173.6,
+            "time": 1525.0
+          },
+          {
+            "current": 178.72,
+            "time": 577.3
+          },
+          {
+            "current": 182.24,
+            "time": 415.7
+          },
+          {
+            "current": 189.28,
+            "time": 257.5
+          },
+          {
+            "current": 194.08,
+            "time": 201.3
+          },
+          {
+            "current": 201.6,
+            "time": 153.6
+          },
+          {
+            "current": 213.12,
+            "time": 112.6
+          },
+          {
+            "current": 230.72,
+            "time": 78.12
+          },
+          {
+            "current": 257.28,
+            "time": 50.54
+          },
+          {
+            "current": 296.96,
+            "time": 30.02
+          },
+          {
+            "current": 334.88,
+            "time": 20.64
+          },
+          {
+            "current": 396.48,
+            "time": 12.98
+          },
+          {
+            "current": 487.04,
+            "time": 7.639
+          },
+          {
+            "current": 784.8,
+            "time": 2.388
+          },
+          {
+            "current": 1280.0,
+            "time": 0.76453
+          },
+          {
+            "current": 1280.0,
+            "time": 0.01
+          }
+        ],
+        "curveEvidence": {
+          "document": "ABB Tmax catalogue 1SDC210004",
+          "revision": "D0202",
+          "page": "4/6",
+          "extractionMethod": "vector path of the manufacturer PDF, reduced to its corner points"
+        }
+      }
+    ],
+    "curveEvidence": {
+      "document": "ABB Tmax catalogue 1SDC210004",
+      "revision": "D0202",
+      "page": "4/6",
+      "extractionMethod": "vector path of the manufacturer PDF, reduced to its corner points",
+      "scalingBasis": "Tmax T3 250 with TMD release, In 63-250 A; matched to this generic entry by series and rating. Drawn for the overload dial at its maximum, I1 = 1 x In (the real dial goes from 0.7 to 1 x In). The band runs from the hot minimum to the cold maximum. Magnetic trip fixed at 10 x In, drawn with the +/-20% that ABB states on page 2/9. The chart ends at 100 x I1; its last time is held to the interrupting rating. The minimum curve ends at the 0.01 s floor of the chart."
+    },
+    "sourceUrls": [
+      "https://library.e.abb.com/public/bb040f4cd4f31dc0c1256dfe00385cd9/1SDC210004D0202.pdf"
+    ]
   },
   {
     "id": "siemens_3va_125",
@@ -118,51 +367,260 @@
     "interruptRating": 50,
     "withstandRatingKA": null,
     "withstandCycles": null,
-    "settings": {
-      "pickup": 100,
-      "time": 0.3,
-      "instantaneous": 500
-    },
-    "settingOptions": {
-      "pickup": [
-        50,
-        63,
-        80,
-        100
-      ],
-      "time": [
-        0.2,
-        0.3,
-        0.4,
-        0.5
-      ],
-      "instantaneous": [
-        400,
-        500,
-        600,
-        700,
-        800,
-        900
-      ]
-    },
+    "ampRating": 100,
+    "fixedCurve": true,
+    "fixedCurveNote": "The curve of this device is fixed. It is drawn with the overload dial (Ir) at its maximum, 100 A. The real dial goes down to 70 A, which trips sooner.",
+    "tripTimeOnly": true,
+    "settings": {},
+    "settingOptions": {},
     "curve": [
       {
-        "current": 100,
-        "time": 100
+        "current": 126.4,
+        "time": 9898.0
       },
       {
-        "current": 400,
-        "time": 1
+        "current": 134.1,
+        "time": 4152.0
       },
       {
-        "current": 1000,
-        "time": 0.1
+        "current": 157.5,
+        "time": 1697.0
+      },
+      {
+        "current": 199.5,
+        "time": 697.5
+      },
+      {
+        "current": 265.4,
+        "time": 297.3
+      },
+      {
+        "current": 361.0,
+        "time": 135.7
+      },
+      {
+        "current": 488.7,
+        "time": 68.37
+      },
+      {
+        "current": 641.3,
+        "time": 39.26
+      },
+      {
+        "current": 794.2,
+        "time": 26.51
+      },
+      {
+        "current": 960.0,
+        "time": 18.715
+      },
+      {
+        "current": 960.0,
+        "time": 0.0479
+      },
+      {
+        "current": 966.0,
+        "time": 0.04
+      },
+      {
+        "current": 990.0,
+        "time": 0.0357
+      },
+      {
+        "current": 1025.0,
+        "time": 0.0321
+      },
+      {
+        "current": 1072.0,
+        "time": 0.0292
+      },
+      {
+        "current": 1128.0,
+        "time": 0.0269
+      },
+      {
+        "current": 1190.0,
+        "time": 0.0252
+      },
+      {
+        "current": 1256.0,
+        "time": 0.024
+      },
+      {
+        "current": 1322.0,
+        "time": 0.0234
+      },
+      {
+        "current": 3069.0,
+        "time": 0.0173
+      },
+      {
+        "current": 50000,
+        "time": 0.0173
       }
     ],
-    "tolerance": {
-      "timeLower": 0.75,
-      "timeUpper": 1.25
-    }
+    "curveProfiles": [
+      {
+        "id": "total_clearing",
+        "name": "Maximum trip time",
+        "role": "clearing",
+        "curve": [
+          {
+            "current": 126.4,
+            "time": 9898.0
+          },
+          {
+            "current": 134.1,
+            "time": 4152.0
+          },
+          {
+            "current": 157.5,
+            "time": 1697.0
+          },
+          {
+            "current": 199.5,
+            "time": 697.5
+          },
+          {
+            "current": 265.4,
+            "time": 297.3
+          },
+          {
+            "current": 361.0,
+            "time": 135.7
+          },
+          {
+            "current": 488.7,
+            "time": 68.37
+          },
+          {
+            "current": 641.3,
+            "time": 39.26
+          },
+          {
+            "current": 794.2,
+            "time": 26.51
+          },
+          {
+            "current": 960.0,
+            "time": 18.715
+          },
+          {
+            "current": 960.0,
+            "time": 0.0479
+          },
+          {
+            "current": 966.0,
+            "time": 0.04
+          },
+          {
+            "current": 990.0,
+            "time": 0.0357
+          },
+          {
+            "current": 1025.0,
+            "time": 0.0321
+          },
+          {
+            "current": 1072.0,
+            "time": 0.0292
+          },
+          {
+            "current": 1128.0,
+            "time": 0.0269
+          },
+          {
+            "current": 1190.0,
+            "time": 0.0252
+          },
+          {
+            "current": 1256.0,
+            "time": 0.024
+          },
+          {
+            "current": 1322.0,
+            "time": 0.0234
+          },
+          {
+            "current": 3069.0,
+            "time": 0.0173
+          },
+          {
+            "current": 50000,
+            "time": 0.0173
+          }
+        ],
+        "curveEvidence": {
+          "document": "Schneider Electric LVPED217032EN",
+          "date": "2020-02-10",
+          "page": "page H-6",
+          "extractionMethod": "vector path of the manufacturer PDF, reduced to its corner points"
+        }
+      },
+      {
+        "id": "minimum_trip",
+        "name": "Minimum trip",
+        "role": "melting",
+        "curve": [
+          {
+            "current": 103.5,
+            "time": 9898.0
+          },
+          {
+            "current": 116.8,
+            "time": 1651.0
+          },
+          {
+            "current": 143.1,
+            "time": 352.3
+          },
+          {
+            "current": 186.2,
+            "time": 94.86
+          },
+          {
+            "current": 251.8,
+            "time": 31.81
+          },
+          {
+            "current": 345.8,
+            "time": 13.11
+          },
+          {
+            "current": 472.2,
+            "time": 6.548
+          },
+          {
+            "current": 626.8,
+            "time": 3.914
+          },
+          {
+            "current": 640.0,
+            "time": 3.7686
+          },
+          {
+            "current": 640.0,
+            "time": 0.01
+          }
+        ],
+        "curveEvidence": {
+          "document": "Schneider Electric LVPED217032EN",
+          "date": "2020-02-10",
+          "page": "page H-6",
+          "extractionMethod": "vector path of the manufacturer PDF, reduced to its corner points"
+        }
+      }
+    ],
+    "curveEvidence": {
+      "document": "Schneider Electric LVPED217032EN",
+      "date": "2020-02-10",
+      "page": "page H-6",
+      "extractionMethod": "vector path of the manufacturer PDF, reduced to its corner points",
+      "scalingBasis": "ComPact NSX100 with TM100D trip unit, 40 C, cold start, three poles loaded; matched to this generic entry by series and rating. Drawn for the overload dial at its maximum, Ir = 1 x In (the real dial goes from 0.7 to 1 x In). Magnetic trip fixed at 800 A, drawn with the +/-20% that the catalog states. Schneider gives under 10 ms at high fault currents; the last drawn time is held instead, which is longer. The minimum curve ends at 0.01 s."
+    },
+    "sourceUrls": [
+      "https://download.se.com/files?p_Doc_Ref=LVPED217032EN&p_enDocType=Catalog&p_File_Name=LVPED217032EN.pdf"
+    ]
   },
   {
     "id": "bussmann_lpsrksp_400",
@@ -2855,51 +3313,354 @@
     "interruptRating": 42,
     "withstandRatingKA": null,
     "withstandCycles": null,
-    "settings": {
-      "pickup": 225,
-      "time": 0.3,
-      "instantaneous": 1125
-    },
-    "settingOptions": {
-      "pickup": [
-        125,
-        160,
-        200,
-        225
-      ],
-      "time": [
-        0.2,
-        0.3,
-        0.4,
-        0.5
-      ],
-      "instantaneous": [
-        1125,
-        1350,
-        1575,
-        1800,
-        2025,
-        2250
-      ]
-    },
+    "ampRating": 225,
+    "fixedCurve": true,
+    "settings": {},
+    "settingOptions": {},
     "curve": [
       {
-        "current": 225,
-        "time": 100
+        "current": 281.25,
+        "time": 7258.0
       },
       {
-        "current": 900,
-        "time": 0.4
+        "current": 292.5,
+        "time": 4176.0
       },
       {
-        "current": 1800,
-        "time": 0.05
+        "current": 303.75,
+        "time": 2918.0
+      },
+      {
+        "current": 315.0,
+        "time": 2206.0
+      },
+      {
+        "current": 337.5,
+        "time": 1380.0
+      },
+      {
+        "current": 360.0,
+        "time": 946.5
+      },
+      {
+        "current": 405.0,
+        "time": 553.0
+      },
+      {
+        "current": 450.0,
+        "time": 361.6
+      },
+      {
+        "current": 562.5,
+        "time": 174.1
+      },
+      {
+        "current": 675.0,
+        "time": 109.3
+      },
+      {
+        "current": 787.5,
+        "time": 77.51
+      },
+      {
+        "current": 900.0,
+        "time": 58.1
+      },
+      {
+        "current": 1125.0,
+        "time": 36.37
+      },
+      {
+        "current": 1350.0,
+        "time": 25.27
+      },
+      {
+        "current": 1575.0,
+        "time": 18.87
+      },
+      {
+        "current": 1800.0,
+        "time": 14.66
+      },
+      {
+        "current": 2025.0,
+        "time": 11.7
+      },
+      {
+        "current": 2250.0,
+        "time": 9.562
+      },
+      {
+        "current": 2700.0,
+        "time": 6.718
+      },
+      {
+        "current": 3150.0,
+        "time": 4.556
+      },
+      {
+        "current": 3375.0,
+        "time": 3.58
+      },
+      {
+        "current": 3600.0,
+        "time": 2.558
+      },
+      {
+        "current": 3712.5,
+        "time": 1.999
+      },
+      {
+        "current": 3811.5,
+        "time": 1.2
+      },
+      {
+        "current": 3811.5,
+        "time": 0.02
+      },
+      {
+        "current": 42000,
+        "time": 0.02
       }
     ],
-    "tolerance": {
-      "timeLower": 0.75,
-      "timeUpper": 1.25
-    }
+    "curveProfiles": [
+      {
+        "id": "total_clearing",
+        "name": "Maximum trip time",
+        "role": "clearing",
+        "curve": [
+          {
+            "current": 281.25,
+            "time": 7258.0
+          },
+          {
+            "current": 292.5,
+            "time": 4176.0
+          },
+          {
+            "current": 303.75,
+            "time": 2918.0
+          },
+          {
+            "current": 315.0,
+            "time": 2206.0
+          },
+          {
+            "current": 337.5,
+            "time": 1380.0
+          },
+          {
+            "current": 360.0,
+            "time": 946.5
+          },
+          {
+            "current": 405.0,
+            "time": 553.0
+          },
+          {
+            "current": 450.0,
+            "time": 361.6
+          },
+          {
+            "current": 562.5,
+            "time": 174.1
+          },
+          {
+            "current": 675.0,
+            "time": 109.3
+          },
+          {
+            "current": 787.5,
+            "time": 77.51
+          },
+          {
+            "current": 900.0,
+            "time": 58.1
+          },
+          {
+            "current": 1125.0,
+            "time": 36.37
+          },
+          {
+            "current": 1350.0,
+            "time": 25.27
+          },
+          {
+            "current": 1575.0,
+            "time": 18.87
+          },
+          {
+            "current": 1800.0,
+            "time": 14.66
+          },
+          {
+            "current": 2025.0,
+            "time": 11.7
+          },
+          {
+            "current": 2250.0,
+            "time": 9.562
+          },
+          {
+            "current": 2700.0,
+            "time": 6.718
+          },
+          {
+            "current": 3150.0,
+            "time": 4.556
+          },
+          {
+            "current": 3375.0,
+            "time": 3.58
+          },
+          {
+            "current": 3600.0,
+            "time": 2.558
+          },
+          {
+            "current": 3712.5,
+            "time": 1.999
+          },
+          {
+            "current": 3811.5,
+            "time": 1.2
+          },
+          {
+            "current": 3811.5,
+            "time": 0.02
+          },
+          {
+            "current": 42000,
+            "time": 0.02
+          }
+        ],
+        "curveEvidence": {
+          "document": "Mitsubishi Electric WS-V Series catalogue",
+          "revision": "Y-0720F",
+          "page": "154",
+          "extractionMethod": "vector path of the manufacturer PDF, reduced to its corner points"
+        }
+      },
+      {
+        "id": "minimum_trip",
+        "name": "Minimum trip",
+        "role": "melting",
+        "curve": [
+          {
+            "current": 236.25,
+            "time": 7273.0
+          },
+          {
+            "current": 247.5,
+            "time": 1922.0
+          },
+          {
+            "current": 258.75,
+            "time": 1040.0
+          },
+          {
+            "current": 270.0,
+            "time": 678.7
+          },
+          {
+            "current": 292.5,
+            "time": 377.5
+          },
+          {
+            "current": 315.0,
+            "time": 241.7
+          },
+          {
+            "current": 337.5,
+            "time": 169.5
+          },
+          {
+            "current": 360.0,
+            "time": 127.1
+          },
+          {
+            "current": 405.0,
+            "time": 81.5
+          },
+          {
+            "current": 450.0,
+            "time": 57.64
+          },
+          {
+            "current": 506.25,
+            "time": 40.54
+          },
+          {
+            "current": 562.5,
+            "time": 30.56
+          },
+          {
+            "current": 675.0,
+            "time": 20.18
+          },
+          {
+            "current": 787.5,
+            "time": 14.61
+          },
+          {
+            "current": 900.0,
+            "time": 11.15
+          },
+          {
+            "current": 1125.0,
+            "time": 7.356
+          },
+          {
+            "current": 1350.0,
+            "time": 5.424
+          },
+          {
+            "current": 1575.0,
+            "time": 4.142
+          },
+          {
+            "current": 1800.0,
+            "time": 3.327
+          },
+          {
+            "current": 2025.0,
+            "time": 2.669
+          },
+          {
+            "current": 2250.0,
+            "time": 2.072
+          },
+          {
+            "current": 2475.0,
+            "time": 1.458
+          },
+          {
+            "current": 2535.75,
+            "time": 1.03
+          },
+          {
+            "current": 2535.75,
+            "time": 0.01
+          }
+        ],
+        "curveEvidence": {
+          "document": "Mitsubishi Electric WS-V Series catalogue",
+          "revision": "Y-0720F",
+          "page": "154",
+          "extractionMethod": "vector path of the manufacturer PDF, reduced to its corner points"
+        }
+      }
+    ],
+    "curveEvidence": {
+      "document": "Mitsubishi Electric WS-V Series catalogue",
+      "revision": "Y-0720F",
+      "page": "154",
+      "extractionMethod": "vector path of the manufacturer PDF, reduced to its corner points",
+      "scalingBasis": "NF250-SV of the World Super V series, 100-225 A, AC; matched to this generic entry by series and rating. The breaker has no trip settings. Maximum total breaking time includes the opening time. The chart ends at 40 x In; its last time is held to the interrupting rating. The minimum curve ends at the 0.01 s floor of the chart."
+    },
+    "sourceUrls": [
+      "https://www.mitsubishielectric.com.au/wp-content/uploads/2022/03/Brochure_y0720f2102.pdf"
+    ]
   },
   {
     "id": "iec_ni_relay",

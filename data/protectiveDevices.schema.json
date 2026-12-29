@@ -303,6 +303,8 @@
         "formula": { "type": ["object", "null"], "additionalProperties": true },
         "ampRating": { "type": ["number", "null"], "exclusiveMinimum": 0, "description": "Rating of a device that has no settings." },
         "fixedCurve": { "type": ["boolean", "null"], "description": "The published curve can't be adjusted; trip settings saved in a project are ignored." },
+        "fixedCurveNote": { "type": ["string", "null"], "description": "Shown in place of the settings when the real device has a dial that the fixed curve leaves at one position." },
+        "tripTimeOnly": { "type": ["boolean", "null"], "description": "The maker does not say that the curve includes the time to clear the arc; arc flash uses at least the breaker opening time." },
         "iec60255": { "type": ["boolean", "null"] },
         "ieeeC37112": { "type": ["boolean", "null"], "description": "Formula relay using the IEEE C37.112 operate form t = TD x (A / (M^p - 1) + B); curveFamily is IEEE_MI, IEEE_VI, IEEE_EI or SEL U1-U5 and the time dial setting is td." },
         "curveFamily": { "$ref": "#/definitions/nullableString" },

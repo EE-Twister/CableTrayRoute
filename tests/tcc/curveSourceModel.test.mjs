@@ -10,7 +10,7 @@ const devices = JSON.parse(fs.readFileSync(new URL('../../data/protectiveDevices
 const byId = id => devices.find(device => device.id === id);
 
 // Do not add to this list. A new curve needs a link or a reference; give one of these a source and take it off.
-const WITHOUT_SOURCE = ['abb_tmax_160', 'siemens_3va_125', 'schneider_nsx100', 'eaton_seriesC_100', 'mitsubishi_ws_225',
+const WITHOUT_SOURCE = ['siemens_3va_125',
   'bussmann_lpsrksp_400', 'mersen_trs200r', 'sample_mv_breaker_1200', 'mv_fuse_65e'];
 const unsourced = devices.filter(device => describeCurveSource(device)?.published === false).map(device => device.id);
 assert.deepEqual(unsourced.filter(id => !WITHOUT_SOURCE.includes(id)), [], 'a supplied curve needs a link or a reference');
@@ -41,7 +41,7 @@ const [before, loaded] = await show(async () => byId('sc_smu20_65e_standard_14kv
 assert.match(before, /Curve Source\|Loading/);
 assert.doesNotMatch(before + loaded, /no published source/i);
 assert.match(loaded, /Curve Source\|S&C TCC Nos/);
-assert.match((await show(async () => byId('abb_tmax_160')))[1], /No published source.*no published source/);
+assert.match((await show(async () => byId('siemens_3va_125')))[1], /No published source.*no published source/);
 const [, failed] = await show(async () => { throw new Error('offline'); });
 assert.match(failed, /Could not be loaded/);
 assert.doesNotMatch(failed, /no published source/i);

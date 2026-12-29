@@ -359,6 +359,8 @@ export function currentAtDeviceKA(arcKA, equipmentKV, deviceKV) {
 //   tccUtils.js), which is not a clearing time, so the time is raised to at least
 //   the breaker time: 1.5 cycles for molded case, 3 cycles for
 //   insulated-case and power breakers, or the device's openingTime when recorded.
+//   The same minimum applies to a curve marked `tripTimeOnly`, whose maker does not
+//   say that it includes the time to clear the arc.
 // - Relays, and medium/high-voltage breaker records (which have no integral trip
 //   and represent the relay characteristic), have curves that are relay operate
 //   time only. The breaker opening time is added in every region: the device's
@@ -468,10 +470,10 @@ function defaultBreakerOpeningCycles(kind, deviceKV) {
  * duration, following the rule documented above BREAKER_OPENING_CYCLES.
  * @param {number} tripSeconds time read from the device setting or curve
  * @param {'instantaneous' | 'curve'} region
- * @param {{ kind: string, frequencyHz: number, deviceKV: number, openingTime: Record<string, any> | null }} ctx
+ * @param {{ kind: string, frequencyHz: number, deviceKV: number, openingTime: Record<string, any> | null, tripTimeOnly?: boolean }} ctx
  */
 function totalClearingTime(tripSeconds, region, ctx) {
-  const { kind, frequencyHz, deviceKV, openingTime } = ctx;
+  const { kind, frequencyHz, deviceKV, openingTime, tripTimeOnly } = ctx;
   const recordedOpening = readOpeningTimeField(openingTime, BREAKER_OPENING_KEYS, frequencyHz);
   const openingSeconds = recordedOpening ?? defaultBreakerOpeningCycles(kind, deviceKV) / frequencyHz;
   const openingSource = recordedOpening !== null ? 'device-opening-time' : 'ieee-1584-2002-table-1-default';
@@ -497,6 +499,18 @@ function totalClearingTime(tripSeconds, region, ctx) {
       time: Math.max(tripSeconds, openingSeconds),
       components: {
         rule: 'integral-trip-instantaneous-minimum',
+        tripSeconds,
+        minimumClearingSeconds: openingSeconds,
+        minimumClearingSource: openingSource,
+        frequencyHz,
+      },
+    };
+  }
+  if (tripTimeOnly && kind.startsWith('lv-') && tripSeconds < openingSeconds) {
+    return {
+      time: openingSeconds,
+      components: {
+        rule: 'trip-curve-minimum',
         tripSeconds,
         minimumClearingSeconds: openingSeconds,
         minimumClearingSource: openingSource,
@@ -631,6 +645,7 @@ function deviceClearingTime(comp, evalKA, devices, protectiveComp, scResults, pr
     frequencyHz: positiveFrequency(pickValue(deviceComp, 'frequency_hz', 'frequencyHz')) ?? studyFrequencyHz,
     deviceKV: deviceVoltageKV,
     openingTime: Object.keys(openingTime).length ? openingTime : null,
+    tripTimeOnly: dev.tripTimeOnly === true,
   };
   const nominalPickup = Number(settings.instantaneous) > 0 ? Number(settings.instantaneous) : 0;
   const pickupTolerance = instantaneousPickupTolerance(dev, overrides, isThermalMagnetic(dev, deviceComp, ctx.kind));

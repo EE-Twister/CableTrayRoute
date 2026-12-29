@@ -299,7 +299,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/design-synthesis/preliminaryProjectNotice.mjs:11 getLoads()
   - ... 1 more
 - `oneLineDiagram`
-  - analysis/arcFlash.mjs:963 getOneLine()
+  - analysis/arcFlash.mjs:978 getOneLine()
   - analysis/harmonicNetwork.mjs:274 getOneLine()
   - analysis/harmonics.js:217 getOneLine()
   - analysis/harmonics.js:310 getOneLine()
@@ -343,7 +343,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.onelineTemplates`
   - oneline.js:3904 migrateLegacyItem(..., onelineTemplates)
 - `settings.siteData`
-  - analysis/arcFlash.mjs:978 getSiteData()
+  - analysis/arcFlash.mjs:993 getSiteData()
   - analysis/harmonicNetwork.mjs:299 getSiteData()
   - analysis/harmonics.js:194 getSiteData()
   - analysis/shortCircuit.mjs:1611 getSiteData()
@@ -356,10 +356,10 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/studyLifecycle.mjs:288 captureStudyRunContext()
   - ... 20 more
 - `settings.studySettings`
-  - analysis/arcFlash.mjs:878 getItem(studySettings)
+  - analysis/arcFlash.mjs:893 getItem(studySettings)
   - oneline.js:1749 getItem(studySettings)
 - `settings.tccSettings`
-  - analysis/arcFlash.mjs:593 getItem(tccSettings)
+  - analysis/arcFlash.mjs:607 getItem(tccSettings)
   - analysis/shortCircuit.mjs:742 getItem(tccSettings)
   - oneline.js:3231 getItem(tccSettings)
   - oneline.js:3749 getItem(tccSettings)
@@ -1644,24 +1644,24 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/shortCircuit.mjs:1620 getCables()
   - analysis/tcc.js:3044 getCables()
 - `oneLineDiagram`
-  - analysis/arcFlash.mjs:963 getOneLine()
+  - analysis/arcFlash.mjs:978 getOneLine()
   - analysis/shortCircuit.mjs:1614 getOneLine()
   - analysis/tcc.js:2174 getOneLine()
   - analysis/tcc.js:2283 getOneLine()
   - analysis/tcc.js:3545 getOneLine()
   - ... 4 more
 - `settings.siteData`
-  - analysis/arcFlash.mjs:978 getSiteData()
+  - analysis/arcFlash.mjs:993 getSiteData()
   - analysis/shortCircuit.mjs:1611 getSiteData()
 - `settings.studyProvenance`
   - analysis/tcc.js:2164 getStudyAssessment()
   - analysis/tcc.js:2171 getStudyProvenance()
   - analysis/tcc.js:3913 captureStudyRunContext()
 - `settings.studySettings`
-  - analysis/arcFlash.mjs:878 getItem(studySettings)
+  - analysis/arcFlash.mjs:893 getItem(studySettings)
   - analysis/tcc.js:2175 getItem(studySettings)
 - `settings.tccSettings`
-  - analysis/arcFlash.mjs:593 getItem(tccSettings)
+  - analysis/arcFlash.mjs:607 getItem(tccSettings)
   - analysis/shortCircuit.mjs:742 getItem(tccSettings)
   - analysis/tcc.js:2165 getItem(tccSettings)
   - analysis/tcc.js:802 getItem(tccSettings)

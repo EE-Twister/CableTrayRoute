@@ -4,6 +4,7 @@
  */
 
 import assert from 'assert';
+import { readFileSync } from 'fs';
 import { readFile } from 'fs/promises';
 import { scaleCurve } from '../../analysis/tccUtils.js';
 import { buildCTIRows, CTI_HEADERS } from '../../reports/coordinationReport.mjs';
@@ -261,7 +262,7 @@ describe('buildCTIRows — devices below pickup do not trip', () => {
   });
 
   it('keeps an instantaneous element operating above its plotted ceiling', () => {
-    const breaker = scaleCurve(library.find(d => d.id === 'abb_tmax_160'), { pickup: 100 });
+    const breaker = scaleCurve(JSON.parse(readFileSync(new URL('../fixtures/adjustableBreaker.json', import.meta.url), 'utf8')), { pickup: 100 });
     const relay = scaleCurve(library.find(d => d.id === 'ge_multilin_750'), { pickup: 600 });
     const instRows = buildCTIRows(deviceEntries2, {
       allCoordinated: false,
