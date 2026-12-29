@@ -22,6 +22,13 @@ assert.ok(ids(offeredDevices(index, [ID])).includes(ID), 'a project that uses it
 const breaker = { type: 'breaker', subtype: 'lv_cb', voltage: 480 };
 assert.ok(!ids(compatibleProtectiveDevices(index, breaker)).includes(ID));
 assert.ok(ids(compatibleProtectiveDevices(index, breaker)).includes('abb_tmax_160'));
+for (const [id, component] of [
+  ['mv_fuse_65e', { type: 'fuse', voltage: 13800 }],
+  ['sample_mv_breaker_1200', { type: 'breaker', subtype: 'mv_cb', voltage: 13800 }],
+]) {
+  assert.ok(!ids(compatibleProtectiveDevices(index, component)).includes(id), `${id} is not offered`);
+  assert.ok(ids(compatibleProtectiveDevices(index, { ...component, tccId: id })).includes(id), `${id} is kept`);
+}
 const kept = compatibleProtectiveDevices(index, { ...breaker, tccId: ID }).find(device => device.id === ID);
 assert.equal(kept.name, 'Siemens 3VA 125A (not offered for new work)');
 assert.equal(deviceLabel({ id: 'a', name: 'A' }), 'A');
