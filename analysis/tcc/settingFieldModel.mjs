@@ -14,6 +14,7 @@ const CURVE_FIELDS = ['pickup', 'longTimePickup', 'ampRating', 'time', 'delay', 
 /** Whether changing this setting moves the curve on the chart. @param {any} device @param {string} field */
 export function settingMovesCurve(device, field) {
   if (!deviceHasCurveData(device)) return false;
+  if (device.magneticTrip) return field === 'pickup';
   if (device.iec60255 === true) return ['pickup', 'tms', 'curveFamily'].includes(field);
   if (device.ieeeC37112 === true) return ['pickup', 'td', 'curveFamily'].includes(field);
   return CURVE_FIELDS.includes(field);
@@ -99,8 +100,8 @@ export function settingsNote(device, fields) {
   // A record of the index knows only that its full record, still to be loaded, has a curve.
   if (device?.hasCurve === true && !fields.length) return '';
   if (!deviceHasCurveData(device)) return 'This device has no curve data, so it is not on the chart.';
-  if (!fields.some(field => field.kind !== 'fixed' && field.moves)) return device?.fixedCurveNote || 'The curve of this device is fixed. There is nothing to set.';
-  return '';
+  if (!fields.some(field => field.kind !== 'fixed' && field.moves)) return 'The curve of this device is fixed. There is nothing to set.';
+  return String(device?.settingsNote || '');
 }
 
 /** The settings of a device, in its own order. @param {any} device @param {Record<string, any>} [saved] */

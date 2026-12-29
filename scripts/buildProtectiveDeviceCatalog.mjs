@@ -40,6 +40,7 @@ const CALCULATION_FIELDS = [
   'settingOptions',
   'fixedCurve',
   'tripTimeOnly',
+  'magneticTrip',
   'curve',
   'curveProfile',
   'curveProfiles',

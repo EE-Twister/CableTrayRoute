@@ -1,3 +1,4 @@
+import { withThermalDial } from './thermalDialCurve.mjs';
 import { computeIecCurvePoints } from './iecRelayCurves.mjs';
 import { computeIeeeCurvePoints } from './ieeeRelayCurves.mjs';
 import { evaluateTimeCurrentCurve } from './timeCurrentCurve.mjs';
@@ -45,9 +46,11 @@ function normalizeProfileRole(value) {
   return CURVE_ROLE_VALUES.has(trimmed) ? trimmed : null;
 }
 
-function interpolateTimeAtCurrent(curve, current) {
+function interpolateTimeAtCurrent(curve, current, boundary = 'lower') {
+  // Off either end a curve holds its end point: the top of a drop it starts with, the bottom of one it ends with.
+  const side = current < curve[0]?.current ? 'upper' : current > curve.at(-1)?.current ? 'lower' : boundary;
   const evaluation = evaluateTimeCurrentCurve(curve, current, {
-    boundary: 'lower',
+    boundary: side,
     outOfRange: 'clamp',
   });
   return Math.max(evaluation.time ?? MIN_TIME, MIN_TIME);
@@ -69,16 +72,17 @@ function buildEnvelopeFromCurves(lowerCurve = [], upperCurve = []) {
     }
   });
   const currents = Array.from(currentSet).sort((a, b) => a - b);
-  return currents.map(current => {
-    const minTime = Math.max(interpolateTimeAtCurrent(lowerCurve, current), MIN_TIME);
-    const maxTime = Math.max(interpolateTimeAtCurrent(upperCurve, current), MIN_TIME);
-    const lower = Math.min(minTime, maxTime);
-    const upper = Math.max(minTime, maxTime);
-    return {
-      current,
-      minTime: lower,
-      maxTime: upper
+  return currents.flatMap(current => {
+    const at = boundary => {
+      const minTime = interpolateTimeAtCurrent(lowerCurve, current, boundary);
+      const maxTime = interpolateTimeAtCurrent(upperCurve, current, boundary);
+      return { current, minTime: Math.min(minTime, maxTime), maxTime: Math.max(minTime, maxTime) };
     };
+    // A curve that drops straight down, such as at a magnetic trip, needs the top
+    // and the bottom of the drop. With one of them the band cuts the corner.
+    const before = at('upper');
+    const after = at('lower');
+    return before.minTime === after.minTime && before.maxTime === after.maxTime ? [after] : [before, after];
   });
 }
 
@@ -163,6 +167,10 @@ function pickCurveProfile(device = {}, profileId) {
 }
 
 export function scaleCurve(device = {}, requested = {}) {
+  if (device.magneticTrip) {
+    const { magneticTrip, ...atSetting } = withThermalDial(device, requested);
+    return { ...scaleCurve({ ...atSetting, fixedCurve: true }), magneticTrip, fixedCurve: device.fixedCurve, curveProfiles: device.curveProfiles };
+  }
   // A breaker with a published fixed curve has nothing to set. A project may still hold settings from when it had.
   const overrides = device.fixedCurve === true ? {} : requested;
   const baseSettings = device.settings || {};
