@@ -10,6 +10,7 @@ import {
   summarizeProtectiveDeviceLibrary,
 } from '../../analysis/protectiveDeviceLibrary.mjs';
 import { createProtectiveDeviceCatalogLoader } from '../protectiveDevices/catalogLoader.mjs';
+import { deviceLabel } from '../protectiveDevices/withdrawnDevices.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
 import { nameTableControls } from '../components/tableControlNames.mjs';
 import { iconKeyProblem, iconRows, iconsFromRows, readComponentText, readIconText } from './libraryText.mjs';
@@ -1355,7 +1356,7 @@ function renderProtectiveDeviceInventory() {
     const detailButton = document.createElement('button');
     detailButton.type = 'button';
     detailButton.className = 'protective-library-device-button';
-    detailButton.textContent = entry.name || entry.id;
+    detailButton.textContent = deviceLabel(entry);
     detailButton.addEventListener('click', () => openProtectiveDeviceInventoryDetails(entry));
     nameCell.appendChild(detailButton);
     row.appendChild(nameCell);

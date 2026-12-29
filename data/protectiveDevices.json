@@ -321,6 +321,7 @@
     "vendor": "Siemens",
     "name": "Siemens 3VA 125A",
     "interruptRating": 35,
+    "withdrawn": "No published curve was found for this breaker, and Siemens' curve for the 63 A version suggests that this one trips too fast.",
     "withstandRatingKA": null,
     "withstandCycles": null,
     "settings": {

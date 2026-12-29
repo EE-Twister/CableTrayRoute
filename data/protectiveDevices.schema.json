@@ -311,6 +311,7 @@
           "description": "Fixed magnetic trip band of a breaker whose overload dial (settingOptions.pickup) moves only the overload part of the curve."
         },
         "settingsNote": { "type": ["string", "null"], "description": "Shown above the settings of the device." },
+        "withdrawn": { "type": ["string", "null"], "minLength": 1, "description": "Why the device is no longer offered for new work. Projects that already use it keep it." },
         "tripTimeOnly": { "type": ["boolean", "null"], "description": "The maker does not say that the curve includes the time to clear the arc; arc flash uses at least the breaker opening time." },
         "iec60255": { "type": ["boolean", "null"] },
         "ieeeC37112": { "type": ["boolean", "null"], "description": "Formula relay using the IEEE C37.112 operate form t = TD x (A / (M^p - 1) + B); curveFamily is IEEE_MI, IEEE_VI, IEEE_EI or SEL U1-U5 and the time dial setting is td." },

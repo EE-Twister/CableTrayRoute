@@ -180,6 +180,7 @@ import {
 } from './tcc/equipmentOverlayModel.mjs';
 import { startPerformanceMeasurement } from '../src/performance/performanceMetrics.js';
 import { createProtectiveDeviceCatalogLoader } from '../src/protectiveDevices/catalogLoader.mjs';
+import { offeredDevices } from '../src/protectiveDevices/withdrawnDevices.mjs';
 import { createTccCatalogHydrator } from '../src/protectiveDevices/tccCatalogHydrator.mjs';
 import { loadReferencedProtectiveDevices } from '../src/protectiveDevices/calculationCatalog.mjs';
 import { compareTextBase } from '../utils/textCompare.mjs';
@@ -2625,7 +2626,7 @@ function buildCustomCurveEntries() {
 }
 
 function buildLibraryEntries() {
-  return libraryDevices
+  return offeredDevices(libraryDevices, [...(saved.devices || []), ...Object.keys(saved.settings || {}), deviceParam])
     .filter(dev => isProtectiveType(dev.type) && !dev.groundFault)
     .map(dev => ({
       uid: dev.id,
