@@ -18,7 +18,7 @@ const isRising = curve => curve.slice(1).every((point, i) => point.current >= cu
 
 assert.deepEqual(withSchneiderPowerPactCurves(devices, readings), devices, 'run scripts/importSchneiderPowerPactTripCurves.mjs again');
 
-const modelled = devices.filter(device => device.tripModel && device.manufacturer === 'Schneider Electric');
+const modelled = devices.filter(device => device.tripModel && device.manufacturer === 'Schneider Electric' && device.tripUnitModel !== 'thermal-magnetic');
 assert.equal(modelled.length, 21);
 for (const device of modelled) {
   const { id, settings, settingOptions, tripModel } = device;

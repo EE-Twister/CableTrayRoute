@@ -237,6 +237,15 @@ readings, run:
 node scripts/importAbbTmaxXtTripCurves.mjs
 ```
 
+The thermal-magnetic breakers with an adjustable magnetic trip are the ABB Tmax XT4, XT5
+and XT6 with a TMA trip unit (175 to 800 A) and the Schneider PowerPacT J-frame (150 to
+250 A). `data/thermalMagneticTripCurves.json` holds the readings with the link and number
+of each chart. After a change to the readings, run:
+
+```text
+node scripts/importThermalMagneticTripCurves.mjs
+```
+
 Such a record has a `tripModel`, from which `analysis/tripUnitCurve.mjs` works out
 the band at any dial setting. The rules are the same for every maker:
 
@@ -274,7 +283,7 @@ On the Schneider charts:
 - the overload band is the outermost of the charts of all the frames and delays. Its longest time is 3 to 5%
   above most of the charts, and up to 22% above them just over the pickup at the 0.5 s delay;
 - the MicroLogic 3.2S and 3.3S have their own overload band, because their charts are slower; and
-- the thermal-magnetic trip units, the motor trip units (MicroLogic 1.3 M, 2.2 M and 2.3 M) and ground
+- the H-frame's thermal-magnetic trip units, the motor trip units (MicroLogic 1.3 M, 2.2 M and 2.3 M) and ground
   fault trips are not in the library yet.
 
 On the ABB charts:
@@ -291,8 +300,21 @@ On the ABB charts:
   printed 10,000 A and at twice that, which gives longer times than the drawn ones;
 - an order number gets a curve only if `orderNumbers` in the readings lists it; and
 - the OFF positions, the LS/I and LIG versions, the I²t short-time, I⁴t and IEC overload curves,
-  ground fault trips, the XT2, the XT7 with Ekip Touch and the thermal-magnetic trip
-  units are not in the library yet.
+  ground fault trips, the XT2 and the XT7 with Ekip Touch are not in
+  the library yet.
+
+On the thermal-magnetic charts:
+
+- the curve is for a cold start at 40 °C. The ambient temperature is not in the settings;
+- ABB's overload lines are read at 100% of the rating. The lines that it draws at 70% agree with
+  them within 1.5% in current. The exception is the XT4 chart for 225 and 250 A, which draws a different line
+  for each rating without saying which. Both have the outermost lines, up to 7% apart in current;
+- ABB's charts end at 1,000 s. Slower overload trips are not shown, and the shortest time is held
+  at 1,000 s down to the overload setting;
+- some ABB lines are drawn up to 4% beside their grid, and the readings are moved back;
+- the magnetic trip is +/-20% on ABB's charts. On Schneider's it is -23% to +26%, which includes the rounded
+  corner between the two trips; and
+- the XT2, the XT4 below 175 A, breakers with a fixed magnetic trip and the DC curves are not in the library yet.
 
 The interrupting rating of a chart's own breaker is that of its lowest class. Enter
 the rating of the class you have. Ground-fault trips are not in these curves. The records
