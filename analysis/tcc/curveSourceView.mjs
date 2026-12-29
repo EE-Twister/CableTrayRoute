@@ -19,12 +19,15 @@ export function appendCurveSource(meta, docRef, source, loadDevice) {
   };
   const reference = row('Curve Source');
   const link = row('Source Link');
+  const note = row('Curve Note');
   const warning = docRef.createElement('p');
   warning.className = 'device-detail-warning';
   warning.textContent = NO_CURVE_SOURCE_NOTE;
 
-  /** @param {string} text @param {CurveSource['links']} links @param {boolean} warn */
-  const show = (text, links, warn) => {
+  /** @param {string} text @param {CurveSource['links']} links @param {boolean} warn @param {string} [noteText] */
+  const show = (text, links, warn, noteText = '') => {
+    note.dd.textContent = noteText;
+    [note.dt, note.dd].forEach(node => { node.hidden = !noteText; });
     reference.dd.textContent = text;
     link.dt.textContent = links.length === 1 ? 'Source Link' : 'Source Links';
     [link.dt, link.dd].forEach(node => { node.hidden = !links.length; });
@@ -42,7 +45,7 @@ export function appendCurveSource(meta, docRef, source, loadDevice) {
   };
   /** @param {CurveSource} known */
   const showSource = known => show(
-    known.reference || (known.published ? 'See the source link' : 'No published source'), known.links, !known.published);
+    known.reference || (known.published ? 'See the source link' : 'No published source'), known.links, !known.published, known.note);
 
   if (!source.pending) {
     showSource(source);

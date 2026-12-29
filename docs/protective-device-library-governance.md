@@ -193,6 +193,24 @@ ignored. The ABB and Schneider charts do not say that they include the time to
 clear the arc, so they carry `tripTimeOnly` and arc flash uses at least the
 breaker opening time. Rerun arc flash and coordination studies that use them.
 
+### Generic fuses with published curves
+
+The Bussmann LPS-RK-SP 400 A uses Eaton's published curve (Technical Data 1002, page
+3) and the Mersen TRS-R 200 A uses Mersen's (curve 27424, control no. 1261). Both
+makers publish only a melting time for these fuses, so both edges of the band are
+allowances. The clearing time is the melting time plus 10% and 0.004 s, which is what
+IEEE 1584-2018 advises for an average melting curve; that advice was read from a
+secondary source
+([Engineers Edge](https://www.engineersedge.com/calculators/determination_of_the_arc_duration_15073.htm)).
+Mersen does not say whether its curve is an average. The minimum melting time is the
+published time less 10%, which is an assumption. The device details say this under
+**Curve Note** (`curveNote` in the record).
+
+The charts end at 0.01 s, at 6.1 kA (Bussmann) and 4.6 kA (Mersen). Above that the
+clearing time is held at 0.015 s and no minimum is given. Each entry has one rating: a
+different rating saved by an older project is ignored, because each rating has its own
+curve. Rerun arc flash and coordination studies that use these fuses.
+
 ## Importing a manufacturer curve table
 
 To bring in a family for which the manufacturer publishes a curve spreadsheet or table, use the importer

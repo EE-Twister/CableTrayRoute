@@ -11,7 +11,7 @@ const byId = id => devices.find(device => device.id === id);
 
 // Do not add to this list. A new curve needs a link or a reference; give one of these a source and take it off.
 const WITHOUT_SOURCE = ['siemens_3va_125',
-  'bussmann_lpsrksp_400', 'mersen_trs200r', 'sample_mv_breaker_1200', 'mv_fuse_65e'];
+  'sample_mv_breaker_1200', 'mv_fuse_65e'];
 const unsourced = devices.filter(device => describeCurveSource(device)?.published === false).map(device => device.id);
 assert.deepEqual(unsourced.filter(id => !WITHOUT_SOURCE.includes(id)), [], 'a supplied curve needs a link or a reference');
 
