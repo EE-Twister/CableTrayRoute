@@ -1,5 +1,10 @@
 import { escapeHtml } from '../../src/htmlSafety.mjs';
 
+function curveSourceCell(device) {
+  const text = escapeHtml(device.curveSource);
+  return /^https?:\/\//.test(device.curveSourceUrl || '') ? `<a href="${escapeHtml(device.curveSourceUrl)}">${text}</a>` : text;
+}
+
 function provenanceRows(provenance = {}) {
   return (provenance.devices || []).map(device => `
     <tr>
@@ -8,7 +13,7 @@ function provenanceRows(provenance = {}) {
       <td>${escapeHtml(device.identity)}</td>
       <td>${escapeHtml(device.readiness)}</td>
       <td>${escapeHtml(device.curveDomain)}</td>
-      <td>${escapeHtml(device.curveSource)}</td>
+      <td>${curveSourceCell(device)}</td>
       <td>${escapeHtml([device.revision, device.curveReference].filter(value => value && value !== 'Not recorded').join(' / ') || 'Not recorded')}</td>
     </tr>`).join('');
 }

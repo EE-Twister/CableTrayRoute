@@ -3231,7 +3231,8 @@ function renderDeviceDetails(entry, container, doc, options = {}) {
   return renderDeviceDetailsView(entry, container, doc, {
     ...options,
     getAssignmentOptions: buildComponentAssignmentOptions,
-    onOverrideControlChange: updateEntryOverrideFromControl
+    onOverrideControlChange: updateEntryOverrideFromControl,
+    loadFullDevice: async id => { await hydrateProtectiveDevices([id]); return libraryDevices.find(device => device.id === id); }
   });
 }
 

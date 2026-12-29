@@ -1375,6 +1375,13 @@
     "type": "relay",
     "vendor": "GE",
     "name": "GE Multilin 750 Relay",
+    "curveEvidence": {
+      "document": "IEC 60255-151",
+      "date": "2009",
+      "curveNumber": "very inverse and extremely inverse formulas",
+      "representation": "equation",
+      "extractionMethod": "published equation"
+    },
     "interruptRating": null,
     "settings": {
       "curveProfile": "IEC_VeryInverse",
