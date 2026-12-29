@@ -1,0 +1,43 @@
+{
+  "about": "Readings of ABB's UL time-current curves for Tmax XT breakers with an Ekip Dip or Ekip Touch/Hi-Touch trip unit, used by scripts/importAbbTmaxXtTripCurves.mjs. Bands are shares of the setting, delays are [share of the setting, added s], currents of the override are in A and times in s, In = current rating. The charts of the XT5 and XT6 with Ekip Dip are drawn 2.15% to the right of their own grid: with that taken off, the overload, short-time and instantaneous lines and the XT6 override all land on the values of the other charts and the printed ones. The steps of the override are at the printed A values; on the XT4 Ekip Dip chart they are drawn 3.6% higher, for In = 100 A, and are kept as drawn; on the XT5 Ekip Dip chart they are drawn at 13.7 and 27.4 x In, which fits no rating, and are put at the printed 10,000 A and at twice that, which is longer.",
+  "readOn": "2026-12-29",
+  "bands": {
+    "dip": {"overloadPickup": [1.05, 1.3], "overloadTime": [0.8, 1.2], "shortTimePickup": [0.9, 1.1], "instantaneousPickup": [0.85, 1.15]},
+    "touch": {"overloadPickup": [1.05, 1.2], "overloadTime": [0.8, 1.2], "shortTimePickup": [0.9, 1.1], "instantaneousPickup": [0.85, 1.15]}
+  },
+  "shortTimeDelay": {"minimum": [0.8, -0.02], "maximum": [1.2, 0.025]},
+  "instantaneousTimeS": {"minimum": 0.01, "maximum": 0.06},
+  "ratings": {
+    "number": "9AKK108472A4654", "revision": "C", "date": "2026-06", "title": "Tmax XT MCCB Desk Guide", "url": "https://library.e.abb.com/public/2c0ffbe3fc3f493a993c4e5485b8b248/9AKK108472A4654_en_C_Tmax%20XT%20MCCB%20Desk%20Guide%20-%20Printable.pdf",
+    "frames": {
+      "XT4": {"lowestClass": "N", "lowestKA": [65, 25, 18], "highestKA": 200},
+      "XT5": {"lowestClass": "N", "lowestKA": [65, 35, 18], "highestKA": 200},
+      "XT6": {"lowestClass": "N", "lowestKA": [65, 35, 20], "highestKA": 65},
+      "XT7": {"lowestClass": "S", "lowestKA": [65, 50, 25], "highestKA": 100}
+    }
+  },
+  "charts": [
+    {"frame": "XT4", "unit": "dip", "number": "9AKK108468A0478", "url": "https://library.e.abb.com/public/62320ee1d334460ba7de772484ff2955/XT4%20DIP%2040-250.pdf",
+      "ratingsA": [40, 60, 100, 150, 225, 250], "overloadDelayS": [3, 12, 36, 60], "overrideA": 3300, "overrideBand": [0.9, 1.0606], "longestOverride": [[3626, 0.025], [7251, 0.025], [7252, 0.0166], [10670, 0.01]]},
+    {"frame": "XT5", "unit": "dip", "number": "9AKK108468A0480", "url": "https://library.e.abb.com/public/08868054fa304e0c80c7585acc7147c5/XT5%20DIP%20250-600.pdf",
+      "ratingsA": [250, 300, 400, 600], "overloadDelayS": [3, 12, 36, 48], "overrideA": 8000, "overrideBand": [0.8438, 1.25], "longestOverride": [[10000, 0.025], [20000, 0.025], [20001, 0.0166], [29430, 0.01]]},
+    {"frame": "XT6", "unit": "dip", "number": "9AKK108468A0684", "url": "https://library.e.abb.com/public/9053eaeab27f436d9432672e348b2124/XT6%20DIP%20600-800A.pdf",
+      "ratingsA": [600, 800], "overloadDelayS": [3, 12, 36, 72], "overrideA": 10000, "overrideBand": [0.9, 1.1], "longestOverride": [[11000, 0.025], [22000, 0.025], [22001, 0.012]]},
+    {"frame": "XT7", "unit": "dip", "number": "9AKK108468A0536", "url": "https://library.e.abb.com/public/6c793ce9079f412a9f23da9fe7de24e8/XT7-7M%20DIP%20600-1200.pdf",
+      "ratingsA": [600, 800, 1000, 1200], "overloadDelayS": [3, 12, 24, 36, 48, 72, 108, 144], "overrideA": 20000, "overrideBand": [0.9, 1.5], "longestOverride": [[30000, 0.025]],
+      "overloadPickupIn": [0.4, 0.42, 0.45, 0.47, 0.5, 0.52, 0.55, 0.57, 0.6, 0.62, 0.65, 0.67, 0.7, 0.72, 0.75, 0.77, 0.8, 0.82, 0.85, 0.87, 0.9, 0.92, 0.95, 0.97, 1],
+      "shortTimePickupIn": [0.6, 0.8, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10], "shortTimeDelayS": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], "instantaneousIn": [1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]},
+    {"frame": "XT4", "unit": "touch", "number": "9AKK108468A0722", "url": "https://library.e.abb.com/public/42c7c983d74b42fbac09896adfd1fe72/XT4%20I2T%20100-250A.pdf",
+      "ratingsA": [100, 150, 225, 250], "overloadDelayS": [3, 60], "shortTimeDelayS": [0.05, 0.4], "overrideA": 3300, "overrideBand": [0.9, 1.0606], "longestOverride": [[3500, 0.025], [7000, 0.025], [7001, 0.0166]]},
+    {"frame": "XT5", "unit": "touch", "number": "9AKK108468A0820", "url": "https://library.e.abb.com/public/55975d71432c4ce1a56fd8c0f7fb107a/XT5%20I2T%20250-600A.pdf",
+      "ratingsA": [250, 300, 400, 600], "overloadDelayS": [3, 48], "shortTimeDelayS": [0.05, 0.5], "overrideA": 8000, "overrideBand": [0.8438, 1.25], "longestOverride": [[10000, 0.04], [20000, 0.04], [20001, 0.0166]]}
+  ],
+  "orderNumbers": {
+    "1SDX036235R1": {"frame": "XT4", "unit": "dip", "ratingA": 100},
+    "1SDA075483R1": {"frame": "XT4", "unit": "dip", "ratingA": 250},
+    "1SDX037334R1": {"frame": "XT4", "unit": "touch", "ratingA": 100},
+    "1SDX037322R1": {"frame": "XT4", "unit": "touch", "ratingA": 225},
+    "1SDX037359R1": {"frame": "XT4", "unit": "touch", "ratingA": 250},
+    "XT5HU440AQFF000XXX": {"frame": "XT5", "unit": "touch", "ratingA": 400}
+  }
+}

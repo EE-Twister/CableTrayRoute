@@ -227,6 +227,16 @@ revision and pages. There is one breaker for each rating with a MicroLogic 3.2 o
 node scripts/importSchneiderPowerPactTripCurves.mjs
 ```
 
+The ABB Tmax XT breakers (40 to 1,200 A, frames XT4 to XT7) are read from ABB's six UL
+charts for the Ekip Dip and the I²t overload curve of the Ekip Touch and Hi-Touch.
+`data/abbTmaxXtTripCurves.json` holds the readings with the link and number of each
+chart. There is one breaker for each rating and trip unit. After a change to the
+readings, run:
+
+```text
+node scripts/importAbbTmaxXtTripCurves.mjs
+```
+
 Such a record has a `tripModel`, from which `analysis/tripUnitCurve.mjs` works out
 the band at any dial setting. The rules are the same for every maker:
 
@@ -266,6 +276,23 @@ On the Schneider charts:
 - the MicroLogic 3.2S and 3.3S have their own overload band, because their charts are slower; and
 - the thermal-magnetic trip units, the motor trip units (MicroLogic 1.3 M, 2.2 M and 2.3 M) and ground
   fault trips are not in the library yet.
+
+On the ABB charts:
+
+- the tolerances are read from the lines, because ABB does not print them. The band at the
+  settings that ABB draws is within 1.1% of its lines;
+- the flat short-time delay trips between 0.8 x the setting - 0.02 s and 1.2 x the setting
+  + 0.025 s, which fits every delay that is drawn;
+- the longest overload time is never below that of the short-time delay, as drawn at the 3 s
+  delay. The shortest one is not drawn there and keeps falling;
+- the XT5 and XT6 Ekip Dip charts are drawn 2.15% to the right of their own grid, and the
+  readings are moved back;
+- the steps of the XT5 Ekip Dip chart above the override fit no rating. They are put at the
+  printed 10,000 A and at twice that, which gives longer times than the drawn ones;
+- an order number gets a curve only if `orderNumbers` in the readings lists it; and
+- the OFF positions, the LS/I and LIG versions, the I²t short-time, I⁴t and IEC overload curves,
+  ground fault trips, the XT2, the XT7 with Ekip Touch and the thermal-magnetic trip
+  units are not in the library yet.
 
 The interrupting rating of a chart's own breaker is that of its lowest class. Enter
 the rating of the class you have. Ground-fault trips are not in these curves. The records

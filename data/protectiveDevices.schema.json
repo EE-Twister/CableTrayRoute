@@ -62,14 +62,14 @@
             "timeBand": { "$ref": "#/definitions/lowHigh" },
             "minimumTimeS": { "$ref": "#/definitions/lowHigh" },
             "pickupTimeS": { "type": "number", "exclusiveMinimum": 0, "description": "Longest time at the top of the pickup band." },
-            "notBelowShortTime": { "type": "boolean", "description": "The overload trip is never faster than the short-time delay." }
+            "notBelowShortTime": { "type": "boolean", "description": "The overload trip is never faster than the short-time delay. With delayLines this holds for its longest time." }
           }
         },
         "shortTime": {
           "type": "object",
           "additionalProperties": false,
           "required": ["pickupBand"],
-          "oneOf": [{ "required": ["delayMultiple", "inverseUpper", "flatUpper", "leastAllowanceS", "fastestS"] }, { "required": ["delayMultiple", "delayBands"] }, { "required": ["drawn"] }],
+          "oneOf": [{ "required": ["delayMultiple", "inverseUpper", "flatUpper", "leastAllowanceS", "fastestS"] }, { "required": ["delayMultiple", "delayBands"] }, { "required": ["drawn"] }, { "required": ["delayLines"] }],
           "properties": {
             "delayMultiple": { "type": "number", "exclusiveMinimum": 0 },
             "pickupBand": { "$ref": "#/definitions/lowHigh" },
@@ -105,6 +105,13 @@
                 "onset": { "$ref": "#/definitions/currentTimePoints" },
                 "inverse": { "type": "object", "additionalProperties": { "$ref": "#/definitions/drawnEdges" } }
               }
+            },
+            "delayLines": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["minimum", "maximum"],
+              "description": "Shortest and longest flat trip as [share of the delay setting, added s].",
+              "properties": { "minimum": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } }, "maximum": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } } }
             },
             "delaysByCurve": {
               "type": "object",
