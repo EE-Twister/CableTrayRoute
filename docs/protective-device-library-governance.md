@@ -208,6 +208,16 @@ readings, run:
 node scripts/importSiemens3vaTripCurves.mjs
 ```
 
+The Eaton Power Defense breakers (15 to 2,500 A) are read from Eaton's time-current
+curve books for frames 2, 3, 5 and 6. `data/eatonPowerDefenseTripCurves.json` holds the
+readings with the link, effective date, figures and pages. There is one breaker for
+each North American frame rating with a PXR 20 trip unit, whose dials have steps, and one with a
+PXR 20D or PXR 25, whose dials are ranges. After a change to the readings, run:
+
+```text
+node scripts/importEatonPowerDefenseTripCurves.mjs
+```
+
 Such a record has a `tripModel`, from which `analysis/tripUnitCurve.mjs` works out
 the band at any dial setting. The rules are the same for every maker:
 
@@ -224,6 +234,19 @@ the band at any dial setting. The rules are the same for every maker:
   the chart; and
 - arc flash uses the longest clearing time of the band. The ETU350 charts give
   tripping times without the clearing time, so those records are `tripTimeOnly`.
+
+On the Eaton charts:
+
+- the overload trip is never faster than the short-time delay, and the short-time
+  tolerance depends on the delay, as the notes on the charts say;
+- the short-time pickup is a multiple of the overload pickup;
+- the fixed override trips the breaker above its highest instantaneous setting, and its
+  longest time is that of the slowest voltage that is drawn;
+- the frame 3 charts draw a longer time above the override for the PXR 20 than for the
+  PXR 20D and 25 in the same frame. Each record follows its own chart; and
+- Frame 5 at 1,600 A (IEC and GB only), the IEC ratings, the I⁴t overload delay, the PXR 10,
+  the maintenance mode and the thermal-magnetic trip units are not in the library yet. A
+  two-pole order number gets no curve, because the charts are for three and four poles.
 
 The interrupting rating of a chart's own breaker is that of its lowest class. Enter
 the rating of the class you have. Ground-fault trips are not in these curves. The records

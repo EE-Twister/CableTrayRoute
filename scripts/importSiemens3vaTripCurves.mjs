@@ -6,11 +6,10 @@
  */
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { tripUnitBand } from '../analysis/tripUnitCurve.mjs';
+import { aboveChartFloor, ampere, dial, EXTRACTION, tripChartRecord, withChartRecords, withTripChart } from './tripChartRecords.mjs';
 
 const readingsUrl = new URL('../data/siemens3vaTripCurves.json', import.meta.url);
 const libraryUrl = new URL('../data/protectiveDevices.json', import.meta.url);
-const EXTRACTION = 'vector lines of the manufacturer PDF, read against its printed axes';
 
 /** UL 489 interrupting ratings in kA at 240, 480 and 600 V that the charts print, lowest class first. `highest480` is of any class. @type {Record<string, any>} */
 const RATINGS = {
@@ -39,11 +38,6 @@ const ORDER_CODES = {
   KP: { kind: 'etu5and8' }, KQ: { kind: 'etu5and8' }, KT: { kind: 'etu5and8' }
 };
 
-/** @param {number[]} range @param {string} unit @param {number} [step] */
-const dial = ([min, max], unit, step) => ({ min, max, ...(step && { step }), unit });
-const ampere = (/** @type {number} */ value) => value.toLocaleString('en-US');
-/** Times below the 0.01 s at the bottom of the chart are not used. The last one is held up to the highest rating. @param {number[][]} line */
-const aboveChartFloor = line => line.map(([current, time]) => [current, Math.max(time, 0.01)]);
 
 const ELECTRONIC_LONG_TIME = { delayMultiple: 6, pickupBand: [1.05, 1.2], currentBand: [0.9, 1.1], timeBand: [0.83, 1.23], minimumTimeS: [0.45, 0.55] };
 const ELECTRONIC_SHORT_TIME = { delayMultiple: 8, pickupBand: [0.9, 1.1], inverseUpper: 1.3, leastAllowanceS: 0.03 };
@@ -117,68 +111,39 @@ const KINDS = {
   })
 };
 
-const round = (/** @type {number} */ value) => Number(value.toPrecision(5));
-
-/** The part of a record that comes from the chart. @param {string} kind @param {any} chart @param {string} readOn @param {string[]} [dials] the dials of one trip unit */
-function chartFields(kind, chart, readOn, dials) {
-  const { highest480 } = RATINGS[chart.code.slice(0, 5)];
-  const { settings, settingOptions, tripModel, note, basis, curveNote, tripTimeOnly } = KINDS[kind](chart, highest480 * 1000);
-  const offered = Object.fromEntries(Object.entries(settingOptions).filter(([field]) => !dials || dials.includes(field)));
-  const document = `Siemens tripping curve ${chart.code}`;
-  const evidence = {
-    document, revision: chart.revision, date: chart.approved, curveNumber: chart.drawing, page: chart.page ? String(chart.page) : null,
-    representation: 'tolerance_band', currentUnit: 'A', timeUnit: 's', extractionMethod: EXTRACTION, extractionDate: readOn, sourceId: sourceId(kind, chart), reviewer: null
-  };
-  const { minCurve, maxCurve } = tripUnitBand({ settings, settingOptions: offered, tripModel });
-  const points = (/** @type {any[]} */ curve) => curve.map(point => ({ current: round(point.current), time: round(point.time) }));
-  return {
-    settings, settingOptions: offered, tripModel,
-    settingsNote: dials ? null : note,
-    curveNote: curveNote ?? null, tripTimeOnly: tripTimeOnly ?? null,
-    curve: points(maxCurve),
-    curveProfiles: [
-      { id: 'total_clearing', name: tripTimeOnly ? 'Maximum trip time' : 'Maximum clearing time', role: 'clearing', curve: points(maxCurve), curveEvidence: evidence },
-      { id: 'minimum_trip', name: 'Minimum trip', role: 'melting', curve: points(minCurve), curveEvidence: evidence }
-    ],
-    curveEvidence: { ...evidence, scalingBasis: `${basis} The stored points are for the settings of this record. Above the end of the chart the last time is held to ${highest480} kA, the highest 480 V rating of the frame.` }
-  };
-}
-
 const sourceId = (/** @type {string} */ kind, /** @type {any} */ chart) => `siemens_tcc_${chart.code.toLowerCase()}_${kind.toLowerCase()}`;
 
-/** @param {string} kind @param {any} chart @param {string} readOn */
-const sourceDocument = (kind, chart, readOn) => ({
-  id: sourceId(kind, chart), sourceType: 'manufacturer', purposes: ['technical_data', 'curve_data'], publisher: 'Siemens',
-  title: `Tripping curve ${chart.code} (${KINDS[kind](chart, 1).label})`, url: chart.url, documentNumber: chart.drawing, revision: chart.revision, date: chart.approved, accessedOn: readOn
-});
+/** What a chart gives to a record. @param {string} kind @param {any} chart @param {string} readOn @param {string[]} [dials] the dials of one trip unit @returns {import('./tripChartRecords.mjs').TripChart} */
+function tripChart(kind, chart, readOn, dials) {
+  const { highest480 } = RATINGS[chart.code.slice(0, 5)];
+  const { label, settings, settingOptions, tripModel, note, basis, curveNote, tripTimeOnly } = KINDS[kind](chart, highest480 * 1000);
+  const id = sourceId(kind, chart);
+  return {
+    settings, settingOptions: Object.fromEntries(Object.entries(settingOptions).filter(([field]) => !dials || dials.includes(field))), tripModel,
+    note: dials ? null : note, curveNote, tripTimeOnly,
+    evidence: {
+      document: `Siemens tripping curve ${chart.code}`, revision: chart.revision, date: chart.approved, curveNumber: chart.drawing, page: chart.page ? String(chart.page) : null,
+      representation: 'tolerance_band', currentUnit: 'A', timeUnit: 's', extractionMethod: EXTRACTION, extractionDate: readOn, sourceId: id, reviewer: null
+    },
+    basis: `${basis} The stored points are for the settings of this record. Above the end of the chart the last time is held to ${highest480} kA, the highest 480 V rating of the frame.`,
+    source: {
+      id, sourceType: 'manufacturer', purposes: ['technical_data', 'curve_data'], publisher: 'Siemens',
+      title: `Tripping curve ${chart.code} (${label})`, url: chart.url, documentNumber: chart.drawing, revision: chart.revision, date: chart.approved, accessedOn: readOn
+    }
+  };
+}
 
 /** @param {string} kind @param {any} chart @param {string} readOn */
 function chartRecord(kind, chart, readOn) {
   const { frameA, lowest: [letter, ...lowest], highest480 } = RATINGS[chart.code.slice(0, 5)];
   const { label, poles } = KINDS[kind](chart, 1);
-  const id = sourceId(kind, chart);
-  const sourced = ['/type', '/vendor', '/series', '/tripUnitModel', '/region', '/standards', '/poles', '/ratedVoltageVac', '/continuousCurrentA', '/frameA', '/tripRatingA',
-    '/interruptingRatings', '/settings', '/settingOptions', '/curve', '/curveProfiles', '/curveEvidence'];
-  const unknown = ['/catalogNumber', '/lifecycleStatus', '/frequencyHz', '/ratedVoltageVdc', '/sensorA', '/makingCapacityKApeak', '/shortTimeWithstand', '/protectionSettings', '/curveValidation', '/openingTime'];
-  return {
+  return tripChartRecord({
     id: `siemens_${chart.code.toLowerCase()}_${chart.ratingA}_${kind === 'thermalMagnetic' ? 'tm' : kind === 'etu350' ? 'etu350' : 'etu5_8'}`,
-    type: 'breaker', subtype: 'molded_case_circuit_breaker', voltageClass: 'LV', vendor: 'Siemens', manufacturer: 'Siemens', series: chart.code.slice(0, 4),
-    name: `Siemens ${chart.code} ${ampere(chart.ratingA)}A ${label}`,
-    catalogNumber: null, tripUnitModel: label, lifecycleStatus: null, region: ['US'], standards: ['UL 489'], frequencyHz: [], poles,
-    ratedVoltageVac: 600, ratedVoltageVdc: null, maximumVoltageVac: 600, continuousCurrentA: chart.ratingA, frameA, sensorA: null, tripRatingA: chart.ratingA,
-    interruptRating: lowest[1],
-    interruptingRatings: [240, 480, 600].map((voltageVac, i) => ({ voltageVac, currentKA: lowest[i], currentType: 'AC', ratingType: 'interrupting rating', standard: 'UL 489', basis: `Class ${letter}, the lowest on the chart. Higher classes go to ${highest480} kA at 480 V.`, sourceId: id })),
-    makingCapacityKApeak: null, withstandRatingKA: null, withstandCycles: null, shortTimeWithstand: [],
-    ...chartFields(kind, chart, readOn), protectionSettings: {},
-    curveValidation: { spotChecks: [], notes: 'The band is computed from the readings of the chart and its printed tolerances. No independent check was made.' }, openingTime: null,
-    sourceUrls: [chart.url], sourceDocuments: [sourceDocument(kind, chart, readOn)],
-    fieldSources: Object.fromEntries(sourced.map(path => [path, [id]])),
-    fieldStatus: { ...Object.fromEntries(sourced.map(path => [path, 'verified'])), ...Object.fromEntries(unknown.map(path => [path, 'not_found'])) },
-    lastVerified: readOn,
-    missingForProduction: ['exact order number with its interrupting class', 'independent engineering review'],
-    researchStatus: 'candidate', libraryStatus: 'screening',
-    review: { reviewer: null, reviewedOn: null, notes: 'Candidate only. Read from the maker\'s chart; no independent engineering review performed.' }
-  };
+    vendor: 'Siemens', series: chart.code.slice(0, 4), name: `Siemens ${chart.code} ${ampere(chart.ratingA)}A ${label}`,
+    tripUnitModel: label, region: ['US'], standards: ['UL 489'], poles, ratingA: chart.ratingA, frameA, lowest,
+    ratingBasis: `Class ${letter}, the lowest on the chart. Higher classes go to ${highest480} kA at 480 V.`,
+    missing: 'exact order number with its interrupting class'
+  }, tripChart(kind, chart, readOn));
 }
 
 /** The chart that the order number of a record belongs to. @param {any} readings @param {any} record */
@@ -190,34 +155,15 @@ export function chartOfOrderNumber(readings, record) {
 }
 
 /** @param {any} record @param {{ kind: string, chart: any, dials?: string[] }} match @param {string} readOn */
-function withChart(record, { kind, chart, dials }, readOn) {
-  const id = sourceId(kind, chart);
-  const others = (/** @type {any[]} */ list, /** @type {(item: any) => boolean} */ isOurs) => (list || []).filter(item => !isOurs(item));
-  const paths = ['/settings', '/settingOptions', '/curve', '/curveProfiles', '/curveEvidence'];
-  return {
-    ...record, ...chartFields(kind, chart, readOn, dials),
-    curveFamily: `Siemens ${chart.code} ${KINDS[kind](chart, 1).label} characteristic`,
-    curveValidation: { ...record.curveValidation, notes: 'The band is computed from the readings of the chart and its printed tolerances. No independent check was made.' },
-    // The curve's own source comes first, where the app shows it.
-    sourceUrls: [chart.url, ...others(record.sourceUrls, url => url === chart.url)],
-    sourceDocuments: [...others(record.sourceDocuments, item => item.id === id), sourceDocument(kind, chart, readOn)],
-    fieldSources: { ...record.fieldSources, ...Object.fromEntries(paths.map(path => [path, [id]])) },
-    fieldStatus: { ...record.fieldStatus, ...Object.fromEntries(paths.map(path => [path, 'verified'])) },
-    missingForProduction: others(record.missingForProduction, text => /curve points|setting ranges/.test(text))
-  };
-}
+const withChart = (record, { kind, chart, dials }, readOn) => withTripChart(record, tripChart(kind, chart, readOn, dials), `Siemens ${chart.code} ${KINDS[kind](chart, 1).label} characteristic`);
 
 /** @param {any[]} devices @param {any} readings @returns {any[]} */
 export function withSiemens3vaCurves(devices, readings) {
   const added = Object.keys(KINDS).flatMap(kind => readings[kind].map((/** @type {any} */ chart) => chartRecord(kind, chart, readings.readOn)));
-  const ids = new Set(added.map(record => record.id));
-  return [
-    ...devices.filter(device => !ids.has(device.id)).map(device => {
-      const match = chartOfOrderNumber(readings, device);
-      return match ? withChart(device, match, readings.readOn) : device;
-    }),
-    ...added
-  ];
+  return withChartRecords(devices, added, device => {
+    const match = chartOfOrderNumber(readings, device);
+    return match ? withChart(device, match, readings.readOn) : device;
+  });
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {

@@ -19,7 +19,7 @@ const isRising = curve => curve.slice(1).every((point, i) => point.current >= cu
 // The library holds what the import makes of the readings.
 assert.deepEqual(withSiemens3vaCurves(devices, readings), devices, 'run scripts/importSiemens3vaTripCurves.mjs again');
 
-const modelled = devices.filter(device => device.tripModel);
+const modelled = devices.filter(device => device.tripModel && device.manufacturer === 'Siemens');
 assert.equal(modelled.length, 79);
 for (const device of modelled) {
   const { id, tripRatingA: rating, settings, settingOptions } = device;
