@@ -28,11 +28,15 @@
       "type": "array", "minItems": 1, "description": "[current in A, time in s], by rising current.",
       "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "exclusiveMinimum": 0 } }
     },
+    "drawnEdges": {
+      "type": "object", "additionalProperties": false, "required": ["minimum", "maximum"], "description": "[current in multiples of a setting, time in s], by rising current.",
+      "properties": { "minimum": { "$ref": "#/definitions/currentTimePoints" }, "maximum": { "$ref": "#/definitions/currentTimePoints" } }
+    },
     "lowHigh": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "exclusiveMinimum": 0 } },
     "dialDelays": {
       "description": "Delays in s: the steps of a dial, or its range.",
       "oneOf": [
-        { "type": "array", "minItems": 1, "items": { "type": "number", "exclusiveMinimum": 0 } },
+        { "type": "array", "minItems": 1, "items": { "type": "number", "minimum": 0 } },
         { "type": "object", "additionalProperties": false, "required": ["min", "max"], "properties": { "min": { "type": "number", "exclusiveMinimum": 0 }, "max": { "type": "number", "exclusiveMinimum": 0 } } }
       ]
     },
@@ -47,10 +51,11 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["pickupBand", "currentBand", "timeBand"],
-          "oneOf": [{ "required": ["delayMultiple"] }, { "required": ["line", "lineAt"] }],
+          "oneOf": [{ "required": ["delayMultiple"] }, { "required": ["line", "lineAt"] }, { "required": ["edges"] }],
           "properties": {
             "delayMultiple": { "type": "number", "exclusiveMinimum": 0, "description": "Multiple of the pickup at which an I2t overload line has the time of its delay setting." },
             "line": { "$ref": "#/definitions/currentTimePoints" },
+            "edges": { "$ref": "#/definitions/drawnEdges", "description": "Both edges in multiples of the pickup, with times for a delay setting of 1 s." },
             "lineAt": { "type": "number", "exclusiveMinimum": 0, "description": "Pickup setting in A that the line is drawn for." },
             "pickupBand": { "$ref": "#/definitions/lowHigh" },
             "currentBand": { "$ref": "#/definitions/lowHigh" },
@@ -63,8 +68,8 @@
         "shortTime": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["delayMultiple", "pickupBand"],
-          "oneOf": [{ "required": ["inverseUpper", "flatUpper", "leastAllowanceS", "fastestS"] }, { "required": ["delayBands"] }],
+          "required": ["pickupBand"],
+          "oneOf": [{ "required": ["delayMultiple", "inverseUpper", "flatUpper", "leastAllowanceS", "fastestS"] }, { "required": ["delayMultiple", "delayBands"] }, { "required": ["drawn"] }],
           "properties": {
             "delayMultiple": { "type": "number", "exclusiveMinimum": 0 },
             "pickupBand": { "$ref": "#/definitions/lowHigh" },
@@ -90,6 +95,17 @@
                 }
               }
             },
+            "drawn": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["flat", "onset"],
+              "description": "Both edges at each step of the delay in s: flat trips as shortest and longest time, onset as multiples of the pickup and of the longest time, inverse lines in multiples of the overload pickup.",
+              "properties": {
+                "flat": { "type": "object", "additionalProperties": { "$ref": "#/definitions/lowHigh" } },
+                "onset": { "$ref": "#/definitions/currentTimePoints" },
+                "inverse": { "type": "object", "additionalProperties": { "$ref": "#/definitions/drawnEdges" } }
+              }
+            },
             "delaysByCurve": {
               "type": "object",
               "additionalProperties": false,
@@ -101,11 +117,13 @@
         "instantaneous": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["pickupBand", "minimum", "maximum"],
+          "required": ["pickupBand", "minimum"],
+          "oneOf": [{ "required": ["maximum"] }, { "required": ["maximumInPickup"] }],
           "properties": {
             "pickupBand": { "$ref": "#/definitions/lowHigh" },
             "minimum": { "$ref": "#/definitions/currentTimePoints" },
             "maximum": { "$ref": "#/definitions/currentTimePoints" },
+            "maximumInPickup": { "$ref": "#/definitions/currentTimePoints", "description": "The longest trip in multiples of the upper edge of the pickup, where it moves with the dial." },
             "override": {
               "type": "object",
               "additionalProperties": false,

@@ -218,6 +218,15 @@ PXR 20D or PXR 25, whose dials are ranges. After a change to the readings, run:
 node scripts/importEatonPowerDefenseTripCurves.mjs
 ```
 
+The Schneider PowerPacT breakers (60 to 600 A, H, J and L frames) are read from Schneider's
+catalog 0611CT1001. `data/schneiderPowerPactTripCurves.json` holds the readings with the link,
+revision and pages. There is one breaker for each rating with a MicroLogic 3.2 or 3.3 (LI), a
+3.2S or 3.3S (LSI with fixed delays) and a MicroLogic 5 or 6. After a change to the readings, run:
+
+```text
+node scripts/importSchneiderPowerPactTripCurves.mjs
+```
+
 Such a record has a `tripModel`, from which `analysis/tripUnitCurve.mjs` works out
 the band at any dial setting. The rules are the same for every maker:
 
@@ -247,6 +256,16 @@ On the Eaton charts:
 - Frame 5 at 1,600 A (IEC and GB only), the IEC ratings, the I⁴t overload delay, the PXR 10,
   the maintenance mode and the thermal-magnetic trip units are not in the library yet. A
   two-pole order number gets no curve, because the charts are for three and four poles.
+
+On the Schneider charts:
+
+- both edges are drawn for every step of the delay, so the band is read from the lines, not worked out
+  from a tolerance. It is never narrower than the +/-10% and +/-15% of the pickups that the catalog prints;
+- the overload band is the outermost of the charts of all the frames and delays. Its longest time is 3 to 5%
+  above most of the charts, and up to 22% above them just over the pickup at the 0.5 s delay;
+- the MicroLogic 3.2S and 3.3S have their own overload band, because their charts are slower; and
+- the thermal-magnetic trip units, the motor trip units (MicroLogic 1.3 M, 2.2 M and 2.3 M) and ground
+  fault trips are not in the library yet.
 
 The interrupting rating of a chart's own breaker is that of its lowest class. Enter
 the rating of the class you have. Ground-fault trips are not in these curves. The records
