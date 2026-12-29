@@ -306,7 +306,7 @@ describe('the TCC page', () => {
 
 describe('the end of a curve and the devices without one', () => {
   it('stops the 160 A breaker at its interrupting rating, and says so', () => {
-    const device = JSON.parse(fs.readFileSync(fromRoot('data/protectiveDevices.json'), 'utf8')).find(item => item.id === 'abb_tmax_160');
+    const device = JSON.parse(fs.readFileSync(fromRoot('tests/fixtures/adjustableBreaker.json'), 'utf8'));
     const scaled = scaleCurve(device, {});
     assert.ok(scaled.curve.at(-1).time < 0.001, 'the calculation keeps its closing point');
     const drawn = drawnPoints(scaled.curve);
@@ -314,6 +314,9 @@ describe('the end of a curve and the devices without one', () => {
     assert.equal(drawn.at(-1).current, 65000);
     assert.deepEqual([ratedEnd(scaled, 65).current, ratedEnd(scaled, 65).text], [65000, '65 kA interrupting rating']);
     assert.equal(ratedEnd(scaled, 100), null);
+    // A published curve ends at the rating without a closing point.
+    const published = scaleCurve(JSON.parse(fs.readFileSync(fromRoot('data/protectiveDevices.json'), 'utf8')).find(item => item.id === 'abb_tmax_160'), {});
+    assert.equal(drawnPoints(published.maxCurve).at(-1).current, 65000);
     // The step into the instantaneous part is no closing fall.
     const step = [{ current: 160, time: 100 }, { current: 800, time: 0.2 }, { current: 800, time: 0.05 }];
     assert.equal(drawnPoints(step), step);

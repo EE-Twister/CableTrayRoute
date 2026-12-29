@@ -7,6 +7,8 @@ import {
 import { formatOptionLabel, formatSettingValue } from './settingModel.mjs';
 import { createSettingControl } from './settingControlView.mjs';
 import { describeSettingFields, settingsNote } from './settingFieldModel.mjs';
+import { describeCurveSource } from './curveSourceModel.mjs';
+import { appendCurveSource } from './curveSourceView.mjs';
 
 export function renderDeviceDetailsView(entry, container, doc, options = {}) {
   if (!container) return;
@@ -19,7 +21,8 @@ export function renderDeviceDetailsView(entry, container, doc, options = {}) {
     assignmentBusy = false,
     onReview = null,
     getAssignmentOptions = () => [],
-    onOverrideControlChange = () => {}
+    onOverrideControlChange = () => {},
+    loadFullDevice = () => null
   } = options;
   if (!entry) {
     const empty = docRef.createElement('p');
@@ -68,7 +71,9 @@ export function renderDeviceDetailsView(entry, container, doc, options = {}) {
   if (base.catalogNumber || base.tripUnitModel) {
     appendMeta('Catalog / trip unit', base.catalogNumber || base.tripUnitModel);
   }
-  if (base.curveEvidence?.document) {
+  const curveSource = entry.kind === 'library' || entry.kind === 'component' ? describeCurveSource(base) : null;
+  const sourceNote = curveSource && appendCurveSource(meta, docRef, curveSource, () => loadFullDevice(base.id));
+  if (!curveSource && base.curveEvidence?.document) {
     const revision = base.curveEvidence.revision || base.curveEvidence.date;
     const location = base.curveEvidence.curveNumber || base.curveEvidence.page;
     appendMeta('Curve Evidence', [base.curveEvidence.document, revision, location].filter(Boolean).join(' · '));
@@ -101,6 +106,8 @@ export function renderDeviceDetailsView(entry, container, doc, options = {}) {
     warning.textContent = entry.plotDisabledReason;
     container.appendChild(warning);
   }
+
+  if (sourceNote) container.appendChild(sourceNote);
 
   if (libraryAssessment && libraryAssessment.status !== 'calculation_ready') {
     const notice = docRef.createElement('p');

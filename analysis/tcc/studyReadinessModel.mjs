@@ -1,3 +1,5 @@
+import { describeCurveSource } from './curveSourceModel.mjs';
+
 const STATUS = Object.freeze({
   CALCULATION_READY: 'calculation_ready',
   SOURCE_VERIFIED: 'source_verified',
@@ -184,12 +186,14 @@ export function buildTccWorkflowContext(entries = [], options = {}) {
     devices: protectiveEntries.map(entry => {
       const device = entry.baseDevice || {};
       const evidence = device.curveEvidence || {};
+      const source = describeCurveSource(device);
       return {
         name: entry.name || device.name || entry.uid || 'Unknown device',
         identity: device.catalogNumber || device.tripUnitModel || device.id || entry.uid || 'Not recorded',
         manufacturer: device.manufacturer || device.vendor || 'Not recorded',
         readiness: entry?.libraryAssessment?.label || assessmentStatus(entry).replaceAll('_', ' '),
-        curveSource: evidence.document || device.datasheetUrl || 'Not recorded',
+        curveSource: evidence.document || source?.reference || source?.links[0]?.url || (source && !source.pending ? 'No published source' : device.datasheetUrl || 'Not recorded'),
+        curveSourceUrl: source?.links[0]?.url || '',
         curveReference: evidence.curveNumber || evidence.curveId || evidence.page || 'Not recorded',
         revision: evidence.revision || evidence.date || 'Not recorded',
         curveDomain: curveDomain(entry),

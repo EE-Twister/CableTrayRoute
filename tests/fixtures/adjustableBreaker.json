@@ -1,0 +1,55 @@
+{
+  "id": "adjustable_breaker_160",
+  "type": "breaker",
+  "voltageClass": "LV",
+  "vendor": "Example",
+  "name": "Adjustable breaker 160A",
+  "interruptRating": 65,
+  "withstandRatingKA": null,
+  "withstandCycles": null,
+  "settings": {
+    "pickup": 160,
+    "time": 0.2,
+    "instantaneous": 800
+  },
+  "settingOptions": {
+    "pickup": [
+      80,
+      100,
+      125,
+      160
+    ],
+    "time": [
+      0.1,
+      0.2,
+      0.3,
+      0.4
+    ],
+    "instantaneous": [
+      800,
+      960,
+      1120,
+      1280,
+      1440,
+      1600
+    ]
+  },
+  "curve": [
+    {
+      "current": 160,
+      "time": 100
+    },
+    {
+      "current": 800,
+      "time": 0.2
+    },
+    {
+      "current": 1600,
+      "time": 0.05
+    }
+  ],
+  "tolerance": {
+    "timeLower": 0.75,
+    "timeUpper": 1.25
+  }
+}

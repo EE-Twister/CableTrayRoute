@@ -164,9 +164,9 @@ describe('quick arc flash', () => {
   }
 
   it('doesn’t take trip settings or the arc limit of the open project', async () => {
-    const input = { ...QUICK_EXAMPLE, clearing: 'device', deviceId: 'abb_tmax_160' };
+    const input = { ...QUICK_EXAMPLE, clearing: 'device', deviceId: 'siemens_3va_125' };
     const plain = (await runQuickArcFlash(input)).location;
-    dataStore.setItem('tccSettings', { devices: [], settings: { abb_tmax_160: { instantaneous: 90000, time: 5 } }, componentOverrides: {} });
+    dataStore.setItem('tccSettings', { devices: [], settings: { siemens_3va_125: { instantaneous: 90000, time: 5 } }, componentOverrides: {} });
     dataStore.setItem('studySettings', { arcFlash: { maxArcDurationS: 9 } });
     assert.deepEqual((await runQuickArcFlash(input)).location, plain);
   });
