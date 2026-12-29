@@ -172,14 +172,16 @@ A curve with neither says "No published source" and carries a warning.
 `tests/tcc/curveSourceModel.test.mjs` fails when a new curve has no source. Its
 short list of older curves without one must only get shorter.
 
-### Generic breakers with published fixed curves
+### Generic breakers with published curves
 
 The generic Eaton Series C 100 A, ABB Tmax T3 160 A, Schneider NSX100 and
-Mitsubishi WS 225 A breakers use their makers' published bands (`fixedCurve`).
-They are matched by series and rating only. Trip settings saved in a project no
-longer move them. ABB and Schneider have a real overload dial from 0.7 to 1 times
-the rating; the curve is drawn at the maximum, which is the slowest, and
-`fixedCurveNote` says so. Their charts do not say that they include the time to
+Mitsubishi WS 225 A breakers use their makers' published bands.
+They are matched by series and rating only. Eaton and Mitsubishi have nothing to
+set (`fixedCurve`). ABB and Schneider have an overload dial from 0.7 to 1 times the
+rating, given as a `pickup` range; it moves the overload part of the curve only,
+because `magneticTrip` keeps the magnetic trip at its fixed current. A saved
+pickup outside the dial is held to its end, and other saved trip settings are
+ignored. The ABB and Schneider charts do not say that they include the time to
 clear the arc, so they carry `tripTimeOnly` and arc flash uses at least the
 breaker opening time. Rerun arc flash and coordination studies that use them.
 

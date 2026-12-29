@@ -9,11 +9,22 @@
     "withstandRatingKA": null,
     "withstandCycles": null,
     "ampRating": 160,
-    "fixedCurve": true,
-    "fixedCurveNote": "The curve of this device is fixed. It is drawn with the overload dial (I1) at its maximum, 160 A. The real dial goes down to 112 A, which trips sooner.",
+    "magneticTrip": {
+      "minimumA": 1280,
+      "maximumA": 1920
+    },
+    "settingsNote": "Pickup is the overload dial (I1). The magnetic trip is fixed at 1,600 A, plus or minus 20%.",
     "tripTimeOnly": true,
-    "settings": {},
-    "settingOptions": {},
+    "settings": {
+      "pickup": 160
+    },
+    "settingOptions": {
+      "pickup": {
+        "min": 112,
+        "max": 160,
+        "unit": "A"
+      }
+    },
     "curve": [
       {
         "current": 203.2,
@@ -297,7 +308,7 @@
       "revision": "D0202",
       "page": "4/6",
       "extractionMethod": "vector path of the manufacturer PDF, reduced to its corner points",
-      "scalingBasis": "Tmax T3 250 with TMD release, In 63-250 A; matched to this generic entry by series and rating. Drawn for the overload dial at its maximum, I1 = 1 x In (the real dial goes from 0.7 to 1 x In). The band runs from the hot minimum to the cold maximum. Magnetic trip fixed at 10 x In, drawn with the +/-20% that ABB states on page 2/9. The chart ends at 100 x I1; its last time is held to the interrupting rating. The minimum curve ends at the 0.01 s floor of the chart."
+      "scalingBasis": "Tmax T3 250 with TMD release, In 63-250 A; matched to this generic entry by series and rating. The stored points are for the overload dial at its maximum, I1 = 1 x In. At a lower setting (0.7 to 1 x In) the overload part shifts with the dial, as the chart is drawn against I1, and is carried on to the magnetic trip with an I2t slope or the slope of the line, whichever widens the band. The band runs from the hot minimum to the cold maximum. Magnetic trip fixed at 10 x In, drawn with the +/-20% that ABB states on page 2/9. The chart ends at 100 x I1; its last time is held to the interrupting rating. The minimum curve ends at the 0.01 s floor of the chart."
     },
     "sourceUrls": [
       "https://library.e.abb.com/public/bb040f4cd4f31dc0c1256dfe00385cd9/1SDC210004D0202.pdf"
@@ -368,11 +379,22 @@
     "withstandRatingKA": null,
     "withstandCycles": null,
     "ampRating": 100,
-    "fixedCurve": true,
-    "fixedCurveNote": "The curve of this device is fixed. It is drawn with the overload dial (Ir) at its maximum, 100 A. The real dial goes down to 70 A, which trips sooner.",
+    "magneticTrip": {
+      "minimumA": 640,
+      "maximumA": 960
+    },
+    "settingsNote": "Pickup is the overload dial (Ir). The magnetic trip is fixed at 800 A, plus or minus 20%.",
     "tripTimeOnly": true,
-    "settings": {},
-    "settingOptions": {},
+    "settings": {
+      "pickup": 100
+    },
+    "settingOptions": {
+      "pickup": {
+        "min": 70,
+        "max": 100,
+        "unit": "A"
+      }
+    },
     "curve": [
       {
         "current": 126.4,
@@ -616,7 +638,7 @@
       "date": "2020-02-10",
       "page": "page H-6",
       "extractionMethod": "vector path of the manufacturer PDF, reduced to its corner points",
-      "scalingBasis": "ComPact NSX100 with TM100D trip unit, 40 C, cold start, three poles loaded; matched to this generic entry by series and rating. Drawn for the overload dial at its maximum, Ir = 1 x In (the real dial goes from 0.7 to 1 x In). Magnetic trip fixed at 800 A, drawn with the +/-20% that the catalog states. Schneider gives under 10 ms at high fault currents; the last drawn time is held instead, which is longer. The minimum curve ends at 0.01 s."
+      "scalingBasis": "ComPact NSX100 with TM100D trip unit, 40 C, cold start, three poles loaded; matched to this generic entry by series and rating. The stored points are for the overload dial at its maximum, Ir = 1 x In. At a lower setting (0.7 to 1 x In) the overload part shifts with the dial, as the chart is drawn against Ir, and is carried on to the magnetic trip with an I2t slope or the slope of the line, whichever widens the band. Magnetic trip fixed at 800 A, drawn with the +/-20% that the catalog states. Schneider gives under 10 ms at high fault currents; the last drawn time is held instead, which is longer. The minimum curve ends at 0.01 s."
     },
     "sourceUrls": [
       "https://download.se.com/files?p_Doc_Ref=LVPED217032EN&p_enDocType=Catalog&p_File_Name=LVPED217032EN.pdf"
