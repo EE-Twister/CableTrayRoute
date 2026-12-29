@@ -2449,51 +2449,402 @@
     "interruptRating": 25,
     "withstandRatingKA": null,
     "withstandCycles": null,
-    "settings": {
-      "pickup": 100,
-      "time": 0.2,
-      "instantaneous": 500
-    },
-    "settingOptions": {
-      "pickup": [
-        50,
-        63,
-        80,
-        100
-      ],
-      "time": [
-        0.15,
-        0.2,
-        0.25,
-        0.3
-      ],
-      "instantaneous": [
-        400,
-        500,
-        600,
-        700,
-        800,
-        900
-      ]
-    },
+    "ampRating": 100,
+    "fixedCurve": true,
+    "settings": {},
+    "settingOptions": {},
     "curve": [
       {
-        "current": 100,
-        "time": 80
+        "current": 134.985,
+        "time": 9999.9
       },
       {
-        "current": 400,
-        "time": 0.4
+        "current": 134.985,
+        "time": 1500.0
       },
       {
-        "current": 800,
-        "time": 0.05
+        "current": 137.593,
+        "time": 1000.8
+      },
+      {
+        "current": 140.884,
+        "time": 729.53
+      },
+      {
+        "current": 145.551,
+        "time": 547.73
+      },
+      {
+        "current": 151.928,
+        "time": 418.96
+      },
+      {
+        "current": 167.657,
+        "time": 273.18
+      },
+      {
+        "current": 202.221,
+        "time": 144.63
+      },
+      {
+        "current": 230.126,
+        "time": 97.145
+      },
+      {
+        "current": 301.109,
+        "time": 44.504
+      },
+      {
+        "current": 335.832,
+        "time": 31.347
+      },
+      {
+        "current": 361.81,
+        "time": 25.78
+      },
+      {
+        "current": 469.036,
+        "time": 14.139
+      },
+      {
+        "current": 694.6,
+        "time": 5.1204
+      },
+      {
+        "current": 832.751,
+        "time": 3.0184
+      },
+      {
+        "current": 941.671,
+        "time": 1.9146
+      },
+      {
+        "current": 1007.31,
+        "time": 1.4078
+      },
+      {
+        "current": 1065.66,
+        "time": 1.034
+      },
+      {
+        "current": 1117.84,
+        "time": 0.74975
+      },
+      {
+        "current": 1169.51,
+        "time": 0.5147
+      },
+      {
+        "current": 1217.97,
+        "time": 0.33829
+      },
+      {
+        "current": 1255.84,
+        "time": 0.21191
+      },
+      {
+        "current": 1349.84,
+        "time": 0.034999
+      },
+      {
+        "current": 1474.97,
+        "time": 0.028002
+      },
+      {
+        "current": 1500.07,
+        "time": 0.025997
+      },
+      {
+        "current": 1597.66,
+        "time": 0.025022
+      },
+      {
+        "current": 1919.0,
+        "time": 0.021857
+      },
+      {
+        "current": 2400.06,
+        "time": 0.019002
+      },
+      {
+        "current": 5000.02,
+        "time": 0.014501
+      },
+      {
+        "current": 25000.5,
+        "time": 0.012001
       }
     ],
-    "tolerance": {
-      "timeLower": 0.75,
-      "timeUpper": 1.25
-    }
+    "curveProfiles": [
+      {
+        "id": "total_clearing_600v",
+        "name": "Maximum clearing (600 V)",
+        "role": "clearing",
+        "curve": [
+          {
+            "current": 134.985,
+            "time": 9999.9
+          },
+          {
+            "current": 134.985,
+            "time": 1500.0
+          },
+          {
+            "current": 137.593,
+            "time": 1000.8
+          },
+          {
+            "current": 140.884,
+            "time": 729.53
+          },
+          {
+            "current": 145.551,
+            "time": 547.73
+          },
+          {
+            "current": 151.928,
+            "time": 418.96
+          },
+          {
+            "current": 167.657,
+            "time": 273.18
+          },
+          {
+            "current": 202.221,
+            "time": 144.63
+          },
+          {
+            "current": 230.126,
+            "time": 97.145
+          },
+          {
+            "current": 301.109,
+            "time": 44.504
+          },
+          {
+            "current": 335.832,
+            "time": 31.347
+          },
+          {
+            "current": 361.81,
+            "time": 25.78
+          },
+          {
+            "current": 469.036,
+            "time": 14.139
+          },
+          {
+            "current": 694.6,
+            "time": 5.1204
+          },
+          {
+            "current": 832.751,
+            "time": 3.0184
+          },
+          {
+            "current": 941.671,
+            "time": 1.9146
+          },
+          {
+            "current": 1007.31,
+            "time": 1.4078
+          },
+          {
+            "current": 1065.66,
+            "time": 1.034
+          },
+          {
+            "current": 1117.84,
+            "time": 0.74975
+          },
+          {
+            "current": 1169.51,
+            "time": 0.5147
+          },
+          {
+            "current": 1217.97,
+            "time": 0.33829
+          },
+          {
+            "current": 1255.84,
+            "time": 0.21191
+          },
+          {
+            "current": 1349.84,
+            "time": 0.034999
+          },
+          {
+            "current": 1474.97,
+            "time": 0.028002
+          },
+          {
+            "current": 1500.07,
+            "time": 0.025997
+          },
+          {
+            "current": 1597.66,
+            "time": 0.025022
+          },
+          {
+            "current": 1919.0,
+            "time": 0.021857
+          },
+          {
+            "current": 2400.06,
+            "time": 0.019002
+          },
+          {
+            "current": 5000.02,
+            "time": 0.014501
+          },
+          {
+            "current": 25000.5,
+            "time": 0.012001
+          }
+        ],
+        "curveEvidence": {
+          "document": "Eaton TC01200002E",
+          "date": "2022-04",
+          "page": "43",
+          "extractionMethod": "vector path of the manufacturer PDF, reduced to within 0.002 decades"
+        }
+      },
+      {
+        "id": "minimum_trip",
+        "name": "Minimum trip",
+        "role": "melting",
+        "curve": [
+          {
+            "current": 100.71,
+            "time": 9999.9
+          },
+          {
+            "current": 100.71,
+            "time": 6178.2
+          },
+          {
+            "current": 101.377,
+            "time": 4161.3
+          },
+          {
+            "current": 104.715,
+            "time": 1775.6
+          },
+          {
+            "current": 110.492,
+            "time": 754.38
+          },
+          {
+            "current": 115.351,
+            "time": 434.32
+          },
+          {
+            "current": 120.341,
+            "time": 293.67
+          },
+          {
+            "current": 126.709,
+            "time": 214.87
+          },
+          {
+            "current": 133.346,
+            "time": 171.72
+          },
+          {
+            "current": 166.133,
+            "time": 73.232
+          },
+          {
+            "current": 189.824,
+            "time": 45.113
+          },
+          {
+            "current": 211.448,
+            "time": 32.105
+          },
+          {
+            "current": 266.525,
+            "time": 17.101
+          },
+          {
+            "current": 300.016,
+            "time": 12.0
+          },
+          {
+            "current": 349.102,
+            "time": 7.1766
+          },
+          {
+            "current": 502.925,
+            "time": 1.9607
+          },
+          {
+            "current": 627.651,
+            "time": 0.97014
+          },
+          {
+            "current": 690.556,
+            "time": 0.64775
+          },
+          {
+            "current": 798.112,
+            "time": 0.3
+          },
+          {
+            "current": 798.112,
+            "time": 0.024452
+          },
+          {
+            "current": 804.203,
+            "time": 0.020905
+          },
+          {
+            "current": 837.11,
+            "time": 0.018521
+          },
+          {
+            "current": 880.008,
+            "time": 0.017161
+          },
+          {
+            "current": 951.151,
+            "time": 0.015982
+          },
+          {
+            "current": 1015.54,
+            "time": 0.014828
+          },
+          {
+            "current": 1077.88,
+            "time": 0.014164
+          },
+          {
+            "current": 1370.22,
+            "time": 0.012562
+          },
+          {
+            "current": 2238.36,
+            "time": 0.01
+          }
+        ],
+        "curveEvidence": {
+          "document": "Eaton TC01200002E",
+          "date": "2022-04",
+          "page": "43",
+          "extractionMethod": "vector path of the manufacturer PDF, reduced to within 0.002 decades"
+        }
+      }
+    ],
+    "curveEvidence": {
+      "document": "Eaton TC01200002E",
+      "date": "2022-04",
+      "page": "43",
+      "extractionMethod": "vector path of the manufacturer PDF, reduced to within 0.002 decades",
+      "scalingBasis": "100 A F-frame thermal-magnetic breaker; matched to this generic entry by series and rating. The 600 V clearing tail is the longest of the three published, so it also covers 240 V and 480 V. The minimum curve ends at the 0.01 s floor of the chart."
+    },
+    "sourceUrls": [
+      "https://www.eaton.com/content/dam/eaton/products/electrical-circuit-protection/molded-case-circuit-breakers/series-c-molded-case-circuit-breakers/f-frame-time-current-curves-tc01200002e.pdf"
+    ]
   },
   {
     "id": "mitsubishi_ws_225",

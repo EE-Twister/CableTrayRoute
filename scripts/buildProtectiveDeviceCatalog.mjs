@@ -38,6 +38,7 @@ const CALCULATION_FIELDS = [
   'ampRating',
   'settings',
   'settingOptions',
+  'fixedCurve',
   'curve',
   'curveProfile',
   'curveProfiles',
