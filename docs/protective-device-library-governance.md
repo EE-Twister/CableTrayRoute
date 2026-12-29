@@ -172,6 +172,12 @@ A curve with neither says "No published source" and carries a warning.
 `tests/tcc/curveSourceModel.test.mjs` fails when a new curve has no source. Its
 short list of older curves without one must only get shorter.
 
+A record with a `withdrawn` reason is no longer offered for new work. The TCC,
+Quick Network and One-Line pickers leave it out, except in a project that
+already uses it. That project keeps the curve and its warning. The Library page
+still lists it, marked "not offered for new work". The Siemens 3VA 125A is
+withdrawn because no published curve was found for it.
+
 ### Generic breakers with published curves
 
 The generic Eaton Series C 100 A, ABB Tmax T3 160 A, Schneider NSX100 and

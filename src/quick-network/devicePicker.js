@@ -1,6 +1,7 @@
 /** Find one breaker, fuse or relay in the device library and set it, for the quick arc flash. */
 import { createProtectiveDeviceCatalogLoader } from '../protectiveDevices/catalogLoader.mjs';
 import { assessProtectiveDeviceLibraryEntry } from '../../analysis/protectiveDeviceLibrary.mjs';
+import { offeredDevices } from '../protectiveDevices/withdrawnDevices.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
 
 const SHOWN = 60;
@@ -46,7 +47,7 @@ export function mountDevicePicker({ host, onChange, loader = createProtectiveDev
     if (index) return;
     count.textContent = 'Loading the device library…';
     try {
-      index = (await loader.loadIndex()).map(item => ({ id: item.id, name: item.name || item.id, words: words(item) }));
+      index = offeredDevices(await loader.loadIndex()).map(item => ({ id: item.id, name: item.name || item.id, words: words(item) }));
       list();
     } catch {
       count.textContent = 'The device library could not be loaded. Enter a clearing time instead.';

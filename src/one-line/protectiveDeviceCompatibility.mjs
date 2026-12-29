@@ -1,4 +1,5 @@
 import { normalizeVoltageToVolts } from '../../utils/voltage.js';
+import { deviceLabel, offeredDevices } from '../protectiveDevices/withdrawnDevices.mjs';
 
 function text(value) {
   return String(value ?? '').trim().toLowerCase();
@@ -54,6 +55,7 @@ export function protectiveDeviceMatchesComponent(device, component) {
 }
 
 export function compatibleProtectiveDevices(devices, component) {
-  return (Array.isArray(devices) ? devices : [])
-    .filter(device => protectiveDeviceMatchesComponent(device, component));
+  return offeredDevices(Array.isArray(devices) ? devices : [], [component?.tccId, component?.props?.tccId])
+    .filter(device => protectiveDeviceMatchesComponent(device, component))
+    .map(device => (device.withdrawn ? { ...device, name: deviceLabel(device) } : device));
 }

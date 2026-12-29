@@ -114,6 +114,8 @@ const index = {
   schemaVersion: 2,
   fields: LOCATOR_FIELDS,
   curveRows: rowsWithCurve(devices),
+  // The rows that pickers offer only to a project that already uses them.
+  withdrawnRows: devices.flatMap((device, row) => (device.withdrawn ? [row] : [])),
   records: devices.map(locatorRecord),
 };
 fs.writeFileSync(indexPath, `${JSON.stringify(index)}\n`);

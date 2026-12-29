@@ -71,6 +71,7 @@ export function renderDeviceDetailsView(entry, container, doc, options = {}) {
   if (base.catalogNumber || base.tripUnitModel) {
     appendMeta('Catalog / trip unit', base.catalogNumber || base.tripUnitModel);
   }
+  if (base.withdrawn) appendMeta('Availability', 'Not offered for new work');
   const curveSource = entry.kind === 'library' || entry.kind === 'component' ? describeCurveSource(base) : null;
   const sourceNote = curveSource && appendCurveSource(meta, docRef, curveSource, () => loadFullDevice(base.id));
   if (!curveSource && base.curveEvidence?.document) {

@@ -20,7 +20,7 @@ export function decodeProtectiveDeviceIndex(value) {
   const fields = value.fields.map(field => String(field));
   return value.records.map((record, row) => {
     if (!Array.isArray(record)) throw new Error('Protective-device index record is not an array.');
-    const decoded = value.curveRows?.some(([first, count]) => row >= first && row < first + count) ? { hasCurve: true } : {};
+    const decoded = { ...(value.curveRows?.some(([first, count]) => row >= first && row < first + count) && { hasCurve: true }), ...(value.withdrawnRows?.includes(row) && { withdrawn: true }) };
     fields.forEach((field, index) => {
       if (record[index] !== null && record[index] !== undefined) decoded[field] = record[index];
     });
