@@ -176,7 +176,9 @@ A record with a `withdrawn` reason is no longer offered for new work. The TCC,
 Quick Network and One-Line pickers leave it out, except in a project that
 already uses it. That project keeps the curve and its warning. The Library page
 still lists it, marked "not offered for new work". The Siemens 3VA 125A is
-withdrawn because no published curve was found for it.
+withdrawn because no published curve was found for it. The 65E MV Power Fuse and the
+Sample MV Breaker 1200A are withdrawn because they are not real products. The built-in
+sample projects that use those two keep them.
 
 ### Generic breakers with published curves
 

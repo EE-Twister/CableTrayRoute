@@ -741,6 +741,7 @@
     "vendor": "Sample Study",
     "name": "Sample MV Breaker 1200A",
     "interruptRating": 25,
+    "withdrawn": "This is a made-up breaker for the sample projects, not a real product, and no published curve exists for it.",
     "withstandRatingKA": null,
     "withstandCycles": null,
     "settings": {
@@ -798,6 +799,7 @@
     "vendor": "Sample Study",
     "name": "65E MV Power Fuse",
     "interruptRating": 50,
+    "withdrawn": "This is a generic fuse with no published curve. It opens at its own rated current, which a real 65E fuse does not; S&C's SMU-20 65E curves are published.",
     "withstandRatingKA": null,
     "withstandCycles": null,
     "settings": {
