@@ -162,7 +162,9 @@ function pickCurveProfile(device = {}, profileId) {
   };
 }
 
-export function scaleCurve(device = {}, overrides = {}) {
+export function scaleCurve(device = {}, requested = {}) {
+  // A breaker with a published fixed curve has nothing to set. A project may still hold settings from when it had.
+  const overrides = device.fixedCurve === true ? {} : requested;
   const baseSettings = device.settings || {};
   const selectedProfileId = firstDefined(
     overrides.curveProfile,
