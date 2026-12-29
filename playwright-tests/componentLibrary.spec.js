@@ -1,11 +1,13 @@
 import { test, expect } from '@playwright/test';
 import { startStaticServer } from './staticServer.helper.js';
+import { readFileSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import * as XLSX from 'xlsx';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, '..');
+const bundledDeviceCount = JSON.parse(readFileSync(path.join(root, 'data', 'protectiveDevices.json'), 'utf8')).length;
 let staticSite;
 
 const validMccProps = {
@@ -95,8 +97,8 @@ test.describe('Component Library structured workflows', () => {
       expect(startupScripts.some(pathname => pathname.endsWith('/dataStore.mjs'))).toBe(false);
     }
 
-    await expect(page.locator('#protective-library-summary')).toContainText('5871 bundled devices');
-    await expect(page.locator('#protective-library-summary')).toContainText('Showing the first 200 of 5871 matches');
+    await expect(page.locator('#protective-library-summary')).toContainText(`${bundledDeviceCount} bundled devices`);
+    await expect(page.locator('#protective-library-summary')).toContainText(`Showing the first 200 of ${bundledDeviceCount} matches`);
     await expect(page.locator('#protective-library-body tr')).toHaveCount(200);
 
     await page.locator('#protective-library-status-filter').selectOption('source_verified');
