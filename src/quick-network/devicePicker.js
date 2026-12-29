@@ -67,7 +67,7 @@ export function mountDevicePicker({ host, onChange, loader = createProtectiveDev
     device = id ? (await loader.loadDevices([id]))[0] || null : null;
     const entries = Object.entries(device?.settings || {}).filter(([key, value]) => SETTINGS[key] && Number(value) > 0);
     settings.innerHTML = entries.map(([key, value]) => {
-      const [name, unit] = SETTINGS[key];
+      const [name, unit] = key === 'shortTimePickup' && device.tripModel?.shortTime?.pickupInIr ? ['Short-time pickup', '× Ir'] : SETTINGS[key];
       const options = getSettingOptions(device, key).map(option => option.value).filter(option => Number(option) >= 0);
       const range = settingRange(device, key);
       return `<div class="quick-field"><label for="qn-set-${key}">${name}${unit ? ` (${unit})` : ''}</label><input id="qn-set-${key}" type="number" min="${range?.min ?? 0}"${range ? ` max="${range.max}"` : ''} step="any" value="${escapeHtml(value)}" data-device-setting="${key}"${options.length ? ` list="qn-list-${key}"` : ''}>

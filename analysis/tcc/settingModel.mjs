@@ -1,4 +1,4 @@
-import { TRIP_UNIT_LABELS } from './tripUnitLabels.mjs';
+import { tripUnitLabels } from './tripUnitLabels.mjs';
 
 export function formatSettingLabel(field = '', device = null) {
   const known = {
@@ -15,7 +15,7 @@ export function formatSettingLabel(field = '', device = null) {
     shortTimePickup: 'Short Time Pickup', shortTimeDelay: 'Short Time Delay',
     ampRating: 'Amp Rating',
     speed: 'Speed',
-    ...(device?.tripModel && TRIP_UNIT_LABELS)
+    ...(device?.tripModel && tripUnitLabels(device))
   };
   if (known[field]) return known[field];
   return String(field)

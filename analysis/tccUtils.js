@@ -1,5 +1,5 @@
 import { withThermalDial } from './thermalDialCurve.mjs';
-import { tripUnitBand } from './tripUnitCurve.mjs';
+import { shortTimePickupA, tripUnitBand } from './tripUnitCurve.mjs';
 import { computeIecCurvePoints } from './iecRelayCurves.mjs';
 import { computeIeeeCurvePoints } from './ieeeRelayCurves.mjs';
 import { evaluateTimeCurrentCurve } from './timeCurrentCurve.mjs';
@@ -180,6 +180,7 @@ function tripUnitCurves(device, requested) {
     settings: {
       ...settings,
       ...(settings.longTimeDelay && { time: settings.longTimeDelay }),
+      ...(settings.shortTimePickup && { shortTimePickup: shortTimePickupA(device, settings) }),
       longTimePickup: settings.pickup,
       instantaneousPickup: settings.instantaneous,
       instantaneousMax: device.tripModel.endA

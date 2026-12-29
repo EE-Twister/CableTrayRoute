@@ -29,6 +29,13 @@
       "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "exclusiveMinimum": 0 } }
     },
     "lowHigh": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "exclusiveMinimum": 0 } },
+    "dialDelays": {
+      "description": "Delays in s: the steps of a dial, or its range.",
+      "oneOf": [
+        { "type": "array", "minItems": 1, "items": { "type": "number", "exclusiveMinimum": 0 } },
+        { "type": "object", "additionalProperties": false, "required": ["min", "max"], "properties": { "min": { "type": "number", "exclusiveMinimum": 0 }, "max": { "type": "number", "exclusiveMinimum": 0 } } }
+      ]
+    },
     "tripModel": {
       "type": "object",
       "additionalProperties": false,
@@ -49,13 +56,15 @@
             "currentBand": { "$ref": "#/definitions/lowHigh" },
             "timeBand": { "$ref": "#/definitions/lowHigh" },
             "minimumTimeS": { "$ref": "#/definitions/lowHigh" },
-            "pickupTimeS": { "type": "number", "exclusiveMinimum": 0, "description": "Longest time at the top of the pickup band." }
+            "pickupTimeS": { "type": "number", "exclusiveMinimum": 0, "description": "Longest time at the top of the pickup band." },
+            "notBelowShortTime": { "type": "boolean", "description": "The overload trip is never faster than the short-time delay." }
           }
         },
         "shortTime": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["delayMultiple", "pickupBand", "inverseUpper", "flatUpper", "leastAllowanceS", "fastestS"],
+          "required": ["delayMultiple", "pickupBand"],
+          "oneOf": [{ "required": ["inverseUpper", "flatUpper", "leastAllowanceS", "fastestS"] }, { "required": ["delayBands"] }],
           "properties": {
             "delayMultiple": { "type": "number", "exclusiveMinimum": 0 },
             "pickupBand": { "$ref": "#/definitions/lowHigh" },
@@ -63,7 +72,30 @@
             "flatUpper": { "type": "number", "minimum": 1 },
             "leastAllowanceS": { "type": "number", "minimum": 0 },
             "fastestS": { "type": "number", "exclusiveMinimum": 0 },
-            "pickupMultiples": { "$ref": "#/definitions/lowHigh", "description": "Range of the short-time pickup as multiples of the overload pickup." }
+            "pickupMultiples": { "$ref": "#/definitions/lowHigh", "description": "Range of the short-time pickup as multiples of the overload pickup." },
+            "pickupInIr": { "type": "boolean", "description": "The short-time pickup is set as a multiple of the overload pickup, not in A." },
+            "delayBands": {
+              "type": "array",
+              "minItems": 1,
+              "description": "Tolerances from a delay in s up, lowest delay first: of the flat trip, of the I2t line, and of the flat trip that the I2t line ends in at delayMultiple.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["from", "flat", "inverse", "inverseEnd"],
+                "properties": {
+                  "from": { "type": "number", "exclusiveMinimum": 0 },
+                  "flat": { "$ref": "#/definitions/lowHigh" },
+                  "inverse": { "$ref": "#/definitions/lowHigh" },
+                  "inverseEnd": { "$ref": "#/definitions/lowHigh" }
+                }
+              }
+            },
+            "delaysByCurve": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "The delays of each short-time curve, where they differ.",
+              "properties": { "Flat": { "$ref": "#/definitions/dialDelays" }, "I2t": { "$ref": "#/definitions/dialDelays" } }
+            }
           }
         },
         "instantaneous": {
@@ -73,7 +105,14 @@
           "properties": {
             "pickupBand": { "$ref": "#/definitions/lowHigh" },
             "minimum": { "$ref": "#/definitions/currentTimePoints" },
-            "maximum": { "$ref": "#/definitions/currentTimePoints" }
+            "maximum": { "$ref": "#/definitions/currentTimePoints" },
+            "override": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["minimum", "maximum"],
+              "description": "The fixed instantaneous trip above the highest setting. Each line starts where that edge of its band does.",
+              "properties": { "minimum": { "$ref": "#/definitions/currentTimePoints" }, "maximum": { "$ref": "#/definitions/currentTimePoints" } }
+            }
           }
         }
       }

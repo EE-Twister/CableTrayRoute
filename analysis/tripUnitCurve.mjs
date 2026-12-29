@@ -53,9 +53,22 @@ export function tripSettings(device, requested = {}) {
     if (device.settings?.[field] === undefined) continue;
     held[field] = heldToDial(device, field, names.map(name => requested?.[name]).find(value => value !== undefined && value !== null));
   }
-  const multiples = device.tripModel.shortTime?.pickupMultiples;
+  const { pickupMultiples: multiples, delaysByCurve } = device.tripModel.shortTime || {};
   if (multiples) held.shortTimePickup = Math.min(Math.max(held.shortTimePickup, multiples[0] * held.pickup), multiples[1] * held.pickup);
+  const delays = delaysByCurve?.[held.shortTimeCurve];
+  if (delays) held.shortTimeDelay = nearestDelay(delays, held.shortTimeDelay);
   return held;
+}
+
+/** The delays of one short-time curve are steps or a range. @param {number[] | { min: number, max: number }} delays @param {number} asked */
+function nearestDelay(delays, asked) {
+  if (!Array.isArray(delays)) return Math.min(Math.max(asked, delays.min), delays.max);
+  return delays.reduce((best, delay) => (Math.abs(delay - asked) < Math.abs(best - asked) ? delay : best));
+}
+
+/** The short-time pickup in A. Some makers set it as a multiple of the overload pickup. @param {any} device @param {Record<string, any>} settings the settings that tripSettings() gives */
+export function shortTimePickupA(device, settings) {
+  return settings.shortTimePickup * (device.tripModel.shortTime?.pickupInIr ? settings.pickup : 1);
 }
 
 /** @param {Point[]} points @param {number} current */
@@ -121,8 +134,8 @@ function overloadLine(longTime, settings, end, edge) {
   return [...line, { current: end * 2, time: last.time * (last.current / (end * 2)) ** carried }];
 }
 
-/** @param {any} longTime @param {Record<string, any>} settings @param {number} end @param {Edge} edge @returns {Element} */
-function overloadEdge(longTime, settings, end, edge) {
+/** @param {any} longTime @param {Record<string, any>} settings @param {number} end @param {Edge} edge @param {number} [shortestS] a time that the overload trip doesn't go below @returns {Element} */
+function overloadEdge(longTime, settings, end, edge, shortestS) {
   const line = overloadLine(longTime, settings, end, edge);
   const side = edge === 'minimum' ? 0 : 1;
   const widest = edge === 'minimum' ? Math.min : Math.max;
@@ -130,13 +143,33 @@ function overloadEdge(longTime, settings, end, edge) {
   const all = (/** @type {Point[][]} */ lists) => lists.map(points => ({ start, points }));
   let band = combine(all([scaled(line, 1, longTime.timeBand[side]), scaled(line, longTime.currentBand[side])]), end, widest);
   // Without a shortest time of its own, a line that is carried on past the instantaneous trip ends at the bottom of the chart.
-  band = combine(all([band.points, level(longTime.minimumTimeS?.[side] ?? CHART_BOTTOM_S)]), end, Math.max);
+  band = combine(all([band.points, level(longTime.minimumTimeS?.[side] ?? shortestS ?? CHART_BOTTOM_S)]), end, Math.max);
   return combine(all([band.points, level(edge === 'maximum' && longTime.pickupTimeS || CHART_TOP_S)]), end, Math.min);
 }
 
-/** @param {any} shortTime @param {Record<string, any>} settings @param {number} end @param {Edge} edge @returns {Element} */
-function shortTimeEdge(shortTime, settings, end, edge) {
-  const start = shortTime.pickupBand[edge === 'minimum' ? 0 : 1] * settings.shortTimePickup;
+/**
+ * The short-time tolerances of a maker that gives them for ranges of the delay, as times: of the flat trip, and of the
+ * I²t line at the current where it goes flat.
+ * @param {any} shortTime @param {Record<string, any>} settings @param {Edge} edge
+ */
+function bandedDelay(shortTime, settings, edge) {
+  const side = edge === 'minimum' ? 0 : 1;
+  const bands = shortTime.delayBands.findLast((/** @type {any} */ item) => settings.shortTimeDelay >= item.from - 1e-9);
+  const inverse = settings.shortTimeCurve === 'I2t';
+  return { flat: settings.shortTimeDelay * bands[inverse ? 'inverseEnd' : 'flat'][side], inverse: inverse ? settings.shortTimeDelay * bands.inverse[side] : null };
+}
+
+/** @param {any} shortTime @param {Record<string, any>} settings @param {number} start @param {number} end @param {Edge} edge @returns {Element} */
+function bandedShortTimeEdge(shortTime, settings, start, end, edge) {
+  const { flat, inverse } = bandedDelay(shortTime, settings, edge);
+  if (inverse === null) return { start, points: level(flat) };
+  const at = (/** @type {number} */ current) => ({ current, time: inverse * (shortTime.delayMultiple * settings.pickup / current) ** I2T_SLOPE });
+  return combine([[at(start), at(end * 2)], level(flat)].map(points => ({ start, points })), end, Math.max);
+}
+
+/** @param {any} shortTime @param {Record<string, any>} settings @param {number} start the pickup in A, with its tolerance @param {number} end @param {Edge} edge @returns {Element} */
+function shortTimeEdge(shortTime, settings, start, end, edge) {
+  if (shortTime.delayBands) return bandedShortTimeEdge(shortTime, settings, start, end, edge);
   const inverse = settings.shortTimeCurve === 'I2t';
   const reference = shortTime.delayMultiple * settings.pickup;
   const nominal = (/** @type {number} */ current) => Math.max(settings.shortTimeDelay * (inverse ? (reference / current) ** I2T_SLOPE : 1), shortTime.fastestS);
@@ -150,12 +183,13 @@ function shortTimeEdge(shortTime, settings, end, edge) {
 /** @param {any} device @param {Record<string, any>} settings @param {Edge} edge @returns {Point[]} */
 function tripEdge(device, settings, edge) {
   const { longTime, shortTime, instantaneous, endA } = device.tripModel;
-  const elements = [overloadEdge(longTime, settings, endA, edge)];
-  if (shortTime) elements.push(shortTimeEdge(shortTime, settings, endA, edge));
-  elements.push({
-    start: instantaneous.pickupBand[edge === 'minimum' ? 0 : 1] * settings.instantaneous,
-    points: instantaneous[edge].map((/** @type {number[]} */ [current, time]) => ({ current, time }))
-  });
+  const side = edge === 'minimum' ? 0 : 1;
+  const listed = (/** @type {number[][]} */ line) => line.map(([current, time]) => ({ current, time }));
+  const elements = [overloadEdge(longTime, settings, endA, edge, longTime.notBelowShortTime ? bandedDelay(shortTime, settings, edge).flat : undefined)];
+  if (shortTime) elements.push(shortTimeEdge(shortTime, settings, shortTime.pickupBand[side] * shortTimePickupA(device, settings), endA, edge));
+  elements.push({ start: instantaneous.pickupBand[side] * settings.instantaneous, points: listed(instantaneous[edge]) });
+  // A fixed trip of the breaker itself, above the highest setting.
+  if (instantaneous.override) elements.push({ start: instantaneous.override[edge][0][0], points: listed(instantaneous.override[edge]) });
   const { start, points } = combine(elements, endA, Math.min);
   const top = { current: start, time: Math.max(CHART_TOP_S, points[0].time) };
   // A corner that lies on the line between its neighbours says nothing.
