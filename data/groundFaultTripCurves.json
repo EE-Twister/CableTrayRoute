@@ -1,5 +1,5 @@
 {
-  "about": "Readings of the ground-fault trip curves of breakers with an adjustable trip unit, used by scripts/importGroundFaultTripCurves.mjs. Times in s. Schneider: flat is the shortest and longest trip at each delay, the outermost of all its charts and of the printed table. inverse is [lowest, highest] time of each I2t line at the reference current, falling with the square of the current down to the flat trip; the reference is In, or referenceA where the chart is drawn in A. The longest trip is longer just above the pickup, which flatOnset and inverseOnset give in multiples of the upper edge of the pickup and of that time. pickupIn are the steps in multiples of In, pickupA in A. pages are those of the settings and of the chart. ABB: bands are shares of the setting, delays are [share of the setting, added s]. inhibitedAboveIn is [from this pickup, current above which the trip is off], both in multiples of In, from the manual of the trip unit.",
+  "about": "Readings of the ground-fault trip curves of breakers with an adjustable trip unit, used by scripts/importGroundFaultTripCurves.mjs. Times in s. Schneider: flat is the shortest and longest trip at each delay, the outermost of all its charts and of the printed table. inverse is [lowest, highest] time of each I2t line at the reference current, falling with the square of the current down to the flat trip; the reference is In, or referenceA where the chart is drawn in A. The longest trip is longer just above the pickup, which flatOnset and inverseOnset give in multiples of the upper edge of the pickup and of that time. pickupIn are the steps in multiples of In, pickupA in A. pages are those of the settings and of the chart. ABB: bands are shares of the setting, delays are [share of the setting, added s]. inhibitedAboveIn is [from this pickup, current above which the trip is off], both in multiples of In, from the manual of the trip unit. Siemens: tolerances printed on every sheet, [lowest, highest] as a share of the delay and at least leastAllowanceS longer; the I2t line has the delay at delayMultiple x the pickup, and is flat from there. pickupA is the range of the dial. The two drawings are I2t on and off. Eaton: delayBands are the tolerances from a delay up, of the flat trip, of the I2t line and of the flat trip that it ends in at 1 x In. pxr25 is printed on the chart, and where the chart draws more, that is taken; pxr20 is drawn only. figures and pages are flat, then I2t. ratingBaseA is what the current axis is in multiples of, where that is not the rating.",
   "readOn": "2026-12-30",
   "schneider": {
     "flat": {
@@ -123,5 +123,115 @@
       "page": "45",
       "url": "https://library.e.abb.com/public/aeab158614004a71a73caa764e449ebc/1SDH002039A1002.pdf"
     }
+  },
+  "siemens": {
+    "pickupBand": [0.9, 1.1],
+    "delayMultiple": 2,
+    "delayBand": {"flat": [1, 1.1], "inverse": [1, 1.3]},
+    "leastAllowanceS": 0.03,
+    "delayS": [0.05, 0.8],
+    "charts": [
+      {"code": "3VA6140", "pickupA": [15, 40], "drawings": ["L1V 300 40 333 271 A", "L1V 300 40 333 281 A"], "revision": "DS 04", "approved": "2019-05-16", "url": "https://cache.industry.siemens.com/dl/files/151/109767151/att_1004771/v1/pdf_201cdUD_04_I-t_ItON_OFF_3VA6140_R-ETU58_G_40A_201912021001551979.pdf"},
+      {"code": "3VA6110", "pickupA": [20, 100], "drawings": ["L1V 300 40 333 272 A", "L1V 300 40 333 282 A"], "revision": "DS 05", "approved": "2024-01-07", "url": "https://cache.industry.siemens.com/dl/files/153/109767153/att_1166778/v1/202cdUD_05_I-t_I2t_ON_OFF_3VA6110_R-ETU-5_8_G_100A_202401220854584838.pdf"},
+      {"code": "3VA6115", "pickupA": [30, 150], "drawings": ["L1V 300 40 333 273 A", "L1V 300 40 333 283 A"], "revision": "DS 05", "approved": "2024-01-07", "url": "https://cache.industry.siemens.com/dl/files/209/109767209/att_1166791/v1/203cdUD_05_I-t_I2t_ON_OFF_3VA6115_R-ETU-5_8_G_150A_202401220929044114.pdf"},
+      {"code": "3VA6210", "pickupA": [20, 100], "drawings": ["L1V 300 40 333 274 A", "L1V 300 40 333 284 A"], "revision": "DS 04", "approved": "2019-05-16", "url": "https://cache.industry.siemens.com/dl/files/210/109767210/att_1166792/v1/204cdUD_04_I-t_I2t_ON_OFF_3VA6210_R-ETU-5_8_G_100A_202401220930447006.pdf"},
+      {"code": "3VA6225", "pickupA": [50, 250], "drawings": ["L1V 300 40 333 275 A", "L1V 300 40 333 285 A"], "revision": "DS 05", "approved": "2024-01-07", "url": "https://cache.industry.siemens.com/dl/files/211/109767211/att_1166793/v1/205cdUD_05_I-t_I2t_ON_OFF_3VA6225_R-ETU-5_8_G_250A_202401220937074945.pdf"},
+      {"code": "3VA6325", "pickupA": [50, 250], "drawings": ["L1V 300 40 333 276 A", "L1V 300 40 333 286 A"], "revision": "DS 05", "approved": "2024-01-07", "url": "https://cache.industry.siemens.com/dl/files/212/109767212/att_1166794/v1/206cdUD_05_I-t_I2t_ON_OFF_3VA6325_R-ETU-5_8_G_250A_202401220939404383.pdf"},
+      {"code": "3VA6340", "pickupA": [80, 400], "drawings": ["L1V 300 40 333 277 A", "L1V 300 40 333 287 A"], "revision": "DS 05", "approved": "2024-01-07", "url": "https://cache.industry.siemens.com/dl/files/213/109767213/att_1166795/v1/207cdUD_05_I-t_I2t_ON_OFF_3VA6340_R-ETU-5_8_G_400A_202401220942195985.pdf"},
+      {"code": "3VA6440", "pickupA": [80, 400], "drawings": ["L1V 300 40 333 278 A", "L1V 300 40 333 288 A"], "revision": "DS 04", "approved": "2019-05-16", "url": "https://cache.industry.siemens.com/dl/files/214/109767214/att_1113938/v1/pdf_208cdUD_04_I-t_ItON_OFF_3VA6440_R-ETU58_G_400A_201912021032105442.pdf"},
+      {"code": "3VA6460", "pickupA": [120, 600], "drawings": ["L1V 300 40 333 279 A", "L1V 300 40 333 289 A"], "revision": "DS 05", "approved": "2024-01-07", "url": "https://cache.industry.siemens.com/dl/files/215/109767215/att_1166796/v1/209cdUD_05_I-t_I2t_ON_OFF_3VA6460_R-ETU-5_8_G_600A_202401220944004552.pdf"}
+    ]
+  },
+  "eaton": {
+    "pickupBand": [0.9, 1.1],
+    "pxr20": {"pickupIn": [0.2, 0.3, 0.4, 0.6, 0.8, 1], "flatDelays": [0.1, 0.15, 0.2, 0.3, 0.5, 0.75, 1], "inverseDelays": [0.067, 0.15, 0.3]},
+    "pxr25": {"pickupIn": [0.2, 1], "flatDelays": [0.1, 1], "inverseDelays": [0.067, 0.3]},
+    "frames": [
+      {
+        "frame": 2,
+        "pxr20": {
+          "figures": [12, 13], "pages": [19, 20],
+          "delayBands": [
+            {"from": 0.067, "flat": [0.6, 1.2], "inverse": [0.5, 1], "inverseEnd": [0.5, 1.2]},
+            {"from": 0.1, "flat": [0.6, 1.2], "inverse": [0.6, 1], "inverseEnd": [0.6, 1]},
+            {"from": 0.16, "flat": [0.7, 1], "inverse": [0.7, 1], "inverseEnd": [0.7, 1]},
+            {"from": 0.2, "flat": [0.8, 1], "inverse": [0.7, 1], "inverseEnd": [0.8, 1]}
+          ]
+        },
+        "pxr25": {
+          "figures": [10, 11], "pages": [17, 18],
+          "delayBands": [
+            {"from": 0.067, "flat": [0.6, 1.2], "inverse": [0.5, 1.2], "inverseEnd": [0.5, 1.2]},
+            {"from": 0.1, "flat": [0.6, 1.2], "inverse": [0.6, 1], "inverseEnd": [0.6, 1]},
+            {"from": 0.16, "flat": [0.7, 1], "inverse": [0.7, 1], "inverseEnd": [0.7, 1]},
+            {"from": 0.2, "flat": [0.8, 1], "inverse": [0.7, 1], "inverseEnd": [0.8, 1]}
+          ]
+        }
+      },
+      {
+        "frame": 3,
+        "pxr20": {
+          "figures": [9, 10], "pages": [15, 16],
+          "delayBands": [
+            {"from": 0.067, "flat": [0.7, 1], "inverse": [0.5, 1], "inverseEnd": [0.5, 1]},
+            {"from": 0.1, "flat": [0.7, 1], "inverse": [0.6, 1], "inverseEnd": [0.6, 1]},
+            {"from": 0.3, "flat": [0.8, 1], "inverse": [0.7, 1], "inverseEnd": [0.8, 1]},
+            {"from": 0.75, "flat": [0.9, 1], "inverse": [0.7, 1], "inverseEnd": [0.8, 1]}
+          ]
+        },
+        "pxr25": {
+          "figures": [7, 8], "pages": [13, 14],
+          "delayBands": [
+            {"from": 0.067, "flat": [0.6, 1], "inverse": [0.5, 1], "inverseEnd": [0.5, 1.045]},
+            {"from": 0.1, "flat": [0.6, 1], "inverse": [0.6, 1], "inverseEnd": [0.6, 1]},
+            {"from": 0.16, "flat": [0.6, 1], "inverse": [0.7, 1], "inverseEnd": [0.7, 1]},
+            {"from": 0.2, "flat": [0.7, 1], "inverse": [0.7, 1], "inverseEnd": [0.8, 1]},
+            {"from": 0.505, "flat": [0.8, 1], "inverse": [0.7, 1], "inverseEnd": [0.8, 1]}
+          ]
+        }
+      },
+      {
+        "frame": 5,
+        "pxr20": {
+          "figures": [19, 20], "pages": [23, 24],
+          "delayBands": [
+            {"from": 0.067, "flat": [0.6, 1], "inverse": [0.5, 1], "inverseEnd": [0.5, 1.2]},
+            {"from": 0.1, "flat": [0.6, 1], "inverse": [0.6, 1], "inverseEnd": [0.6, 1]},
+            {"from": 0.16, "flat": [0.7, 1], "inverse": [0.7, 1], "inverseEnd": [0.7, 1]},
+            {"from": 0.2, "flat": [0.8, 1], "inverse": [0.7, 1], "inverseEnd": [0.8, 1]}
+          ]
+        },
+        "pxr25": {
+          "figures": [17, 18], "pages": [21, 22],
+          "delayBands": [
+            {"from": 0.067, "flat": [0.6, 1], "inverse": [0.5, 1.2], "inverseEnd": [0.5, 1.2]},
+            {"from": 0.1, "flat": [0.6, 1], "inverse": [0.6, 1], "inverseEnd": [0.6, 1]},
+            {"from": 0.16, "flat": [0.7, 1], "inverse": [0.7, 1], "inverseEnd": [0.7, 1]},
+            {"from": 0.2, "flat": [0.8, 1], "inverse": [0.7, 1], "inverseEnd": [0.8, 1]}
+          ]
+        }
+      },
+      {
+        "frame": 6, "ratingBaseA": 1200,
+        "pxr20": {
+          "figures": [14, 15], "pages": [17, 18],
+          "delayBands": [
+            {"from": 0.067, "flat": [0.6, 1], "inverse": [0.5, 1], "inverseEnd": [0.5, 1.2]},
+            {"from": 0.1, "flat": [0.6, 1], "inverse": [0.6, 1], "inverseEnd": [0.6, 1]},
+            {"from": 0.16, "flat": [0.7, 1], "inverse": [0.7, 1], "inverseEnd": [0.7, 1]},
+            {"from": 0.2, "flat": [0.8, 1], "inverse": [0.7, 1], "inverseEnd": [0.8, 1]}
+          ]
+        },
+        "pxr25": {
+          "figures": [12, 13], "pages": [15, 16],
+          "delayBands": [
+            {"from": 0.067, "flat": [0.6, 1], "inverse": [0.5, 1], "inverseEnd": [0.5, 1.2]},
+            {"from": 0.1, "flat": [0.6, 1], "inverse": [0.6, 1], "inverseEnd": [0.6, 1]},
+            {"from": 0.16, "flat": [0.7, 1], "inverse": [0.7, 1], "inverseEnd": [0.7, 1]},
+            {"from": 0.2, "flat": [0.8, 1], "inverse": [0.7, 1], "inverseEnd": [0.8, 1]}
+          ]
+        }
+      }
+    ]
   }
 }

@@ -90,7 +90,10 @@ export function refuseTypedSetting(setting, text) {
   const name = setting.label.replace(/\s*\(.*\)$/, '');
   if (!Number.isFinite(value)) return `${name} has to be a number.`;
   if (value < range.min || value > range.max) return `${name} goes from ${rangeText({ ...range, step: null })} on this device. ${formatSettingValue(value)} is not used.`;
-  if (range.step && Math.abs((value - range.min) / range.step - Math.round((value - range.min) / range.step)) > 1e-6) return `${name} goes in steps of ${formatSettingValue(range.step)} from ${formatSettingValue(range.min)} on this device. ${formatSettingValue(value)} is not used.`;
+  // A range that starts between two steps, such as 0.067 s, takes the round ones as well.
+  const { step } = range;
+  const isOnStep = (/** @type {number} */ from) => !step || Math.abs((value - from) / step - Math.round((value - from) / step)) <= 1e-6;
+  if (!isOnStep(range.min) && !isOnStep(0)) return `${name} goes in steps of ${formatSettingValue(step)} from ${formatSettingValue(range.min)} on this device. ${formatSettingValue(value)} is not used.`;
   return '';
 }
 

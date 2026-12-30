@@ -162,15 +162,16 @@ function overloadEdge(longTime, settings, end, edge, shortestS) {
 }
 
 /**
- * The short-time tolerances of a maker that gives them for ranges of the delay, as times: of the flat trip, and of the
- * I²t line at the current where it goes flat.
- * @param {any} shortTime @param {Record<string, any>} settings @param {Edge} edge
+ * The tolerances of a maker that gives them for ranges of the delay: the time of the flat trip, and what the I²t line
+ * does to a time. Some add at least a fixed time to the longest one.
+ * @param {any} trip @param {Record<string, any>} settings @param {Edge} edge
  */
-function bandedDelay(shortTime, settings, edge) {
+function bandedDelay(trip, settings, edge) {
   const side = edge === 'minimum' ? 0 : 1;
-  const bands = shortTime.delayBands.findLast((/** @type {any} */ item) => settings.shortTimeDelay >= item.from - 1e-9);
-  const inverse = settings.shortTimeCurve === 'I2t';
-  return { flat: settings.shortTimeDelay * bands[inverse ? 'inverseEnd' : 'flat'][side], inverse: inverse ? settings.shortTimeDelay * bands.inverse[side] : null };
+  const bands = trip.delayBands.findLast((/** @type {any} */ item) => settings.shortTimeDelay >= item.from - 1e-9);
+  const within = (/** @type {number} */ time, /** @type {number[]} */ band) => Math.max(time * band[side], side ? time + (trip.leastAllowanceS || 0) : 0);
+  const isInverse = settings.shortTimeCurve === 'I2t';
+  return { flat: within(settings.shortTimeDelay, bands[isInverse ? 'inverseEnd' : 'flat']), inverse: isInverse ? (/** @type {number} */ time) => within(time, bands.inverse) : null };
 }
 
 /** The flat trip of a maker whose tolerance is a share of the delay and a fixed time. @param {any} shortTime @param {Record<string, any>} settings @param {Edge} edge */
@@ -190,12 +191,19 @@ function shortestOverload({ longTime, shortTime }, settings, edge) {
   return edge === 'maximum' ? delayOnLine(shortTime, settings, edge) : undefined;
 }
 
-/** @param {any} shortTime @param {Record<string, any>} settings @param {number} start @param {number} end @param {Edge} edge @returns {Element} */
-function bandedShortTimeEdge(shortTime, settings, start, end, edge) {
-  const { flat, inverse } = bandedDelay(shortTime, settings, edge);
-  if (inverse === null) return { start, points: level(flat) };
-  const at = (/** @type {number} */ current) => ({ current, time: inverse * (shortTime.delayMultiple * settings.pickup / current) ** I2T_SLOPE });
-  return combine([[at(start), at(end * 2)], level(flat)].map(points => ({ start, points })), end, Math.max);
+/**
+ * A short-time or ground-fault trip with those tolerances. The I²t line has the delay at a multiple of the pickup, or at
+ * `referenceA`, and is flat from there. A pickup that is not below that has no I²t line.
+ * @param {any} trip @param {Record<string, any>} settings @param {number} start @param {number} end @param {Edge} edge @returns {Element}
+ */
+function bandedDelayEdge(trip, settings, start, end, edge) {
+  const { flat, inverse } = bandedDelay(trip, settings, edge);
+  const reference = trip.referenceA ?? trip.delayMultiple * settings.pickup;
+  if (!inverse || settings.pickup >= reference) return { start, points: level(flat) };
+  const count = trip.leastAllowanceS ? SHORT_TIME_POINTS : 2;
+  const currents = Array.from({ length: count }, (_, i) => start * (end * 2 / start) ** (i / (count - 1)));
+  const line = currents.map(current => ({ current, time: inverse(settings.shortTimeDelay * (reference / current) ** I2T_SLOPE) }));
+  return combine([line, level(flat)].map(points => ({ start, points })), end, Math.max);
 }
 
 /**
@@ -214,7 +222,7 @@ function drawnShortTimeEdge(shortTime, settings, start, edge) {
 function shortTimeEdge(shortTime, settings, start, end, edge) {
   if (shortTime.drawn) return drawnShortTimeEdge(shortTime, settings, start, edge);
   if (shortTime.delayLines) return { start, points: level(delayOnLine(shortTime, settings, edge)) };
-  if (shortTime.delayBands) return bandedShortTimeEdge(shortTime, settings, start, end, edge);
+  if (shortTime.delayBands) return bandedDelayEdge(shortTime, settings, start, end, edge);
   const inverse = settings.shortTimeCurve === 'I2t';
   const reference = shortTime.delayMultiple * settings.pickup;
   const nominal = (/** @type {number} */ current) => Math.max(settings.shortTimeDelay * (inverse ? (reference / current) ** I2T_SLOPE : 1), shortTime.fastestS);
@@ -250,7 +258,9 @@ function groundEnd({ ground, endA }, settings) {
 /** @param {any} tripModel @param {Record<string, any>} settings @param {number} end @param {Edge} edge @returns {Element} */
 function groundEdge({ ground }, settings, end, edge) {
   const start = ground.pickupBand[edge === 'minimum' ? 0 : 1] * settings.pickup;
-  const element = ground.drawn ? drawnGroundEdge(ground.drawn, settings, start, end, edge) : { start, points: level(delayOnLine(ground, settings, edge)) };
+  const element = ground.delayBands ? bandedDelayEdge(ground, settings, start, end, edge)
+    : ground.drawn ? drawnGroundEdge(ground.drawn, settings, start, end, edge)
+      : { start, points: level(delayOnLine(ground, settings, edge)) };
   return combine([element], end, Math.min);
 }
 
@@ -303,6 +313,6 @@ export function movedTripDials(device, requested, delay) {
   const held = tripSettings(device, { ...requested, [delayDial]: delay });
   return Object.fromEntries(['pickup', delayDial].filter(field => isTripDial(device, field)).map(field => {
     const { min, step } = device.settingOptions[field];
-    return [field, Number((step ? min + Math.round((held[field] - min) / step) * step : held[field]).toFixed(3))];
+    return [field, Number((step ? Math.max(min, Math.round(held[field] / step) * step) : held[field]).toFixed(3))];
   }));
 }
