@@ -359,9 +359,18 @@ On the ground-fault charts:
 - a Schneider record without an order number stands for the MicroLogic 5, which has no ground-fault trip, and the 6,
   which has it. An order number has one only if its trip unit is a MicroLogic 6;
 - ABB switches the trip off above 2, 4, 6 or 8 × In, by the pickup, and the curve ends there. Those limits are from
-  the manual 1SDH002039A1002, page 45; and
-- the ground-fault trips of the Siemens 3VA, the Eaton Power Defense and the ABB XT4, XT6, XT7 and Ekip Dip are not in the
-  library yet.
+  the manual 1SDH002039A1002, page 45;
+- Siemens gives the I²t delay at 2 × Ig, and the trip is flat from there. A record without an order number stands
+  for the ETU550 and 850, which have no ground-fault trip, and the ETU556, 560, 856 and 860, which have it. An order
+  number has one only if its letters are JQ, JT, KQ or KT;
+- Eaton gives the I²t delay at 1 × In, and the trip is flat from there. A pickup of 1 × In has no I²t part. On frame 6
+  both are in multiples of 1,200 A at every rating. An order number has the trip only with style 3 or 5;
+- Eaton prints tolerances for the PXR 20D and 25 and draws them for the PXR 20. Where its charts and notes differ, the
+  wider one is used. The frame 3 chart draws 0.9 to 1 s and 0.07 to 0.1 s where its notes give -20% and -40%. The
+  charts of frames 2 and 5 draw no longer time on the I²t line at 0.067 s where their notes give +20%. The frame 3 note says
+  that the I²t line goes flat at 8 ×, and the chart draws it at 1 × In, which is used; and
+- the ground-fault trips of the Siemens 3VA6 at 1,200 and 2,000 A and of the ABB XT4, XT6, XT7 and Ekip Dip are not in
+  the library yet.
 
 The interrupting rating of a chart's own breaker is that of its lowest class. Enter
 the rating of the class you have. The records

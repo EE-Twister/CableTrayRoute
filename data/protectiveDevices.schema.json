@@ -47,6 +47,22 @@
       "description": "Shortest and longest flat trip as [share of the delay setting, added s].",
       "properties": { "minimum": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } }, "maximum": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } } }
     },
+    "delayBands": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Tolerances from a delay in s up, lowest delay first: of the flat trip, of the I2t line, and of the flat trip that the I2t line ends in.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from", "flat", "inverse", "inverseEnd"],
+        "properties": {
+          "from": { "type": "number", "exclusiveMinimum": 0 },
+          "flat": { "$ref": "#/definitions/lowHigh" },
+          "inverse": { "$ref": "#/definitions/lowHigh" },
+          "inverseEnd": { "$ref": "#/definitions/lowHigh" }
+        }
+      }
+    },
     "delaysByCurve": {
       "type": "object",
       "additionalProperties": false,
@@ -64,9 +80,13 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["pickupBand"],
-          "oneOf": [{ "required": ["drawn", "delaysByCurve"] }, { "required": ["delayLines"] }],
+          "oneOf": [{ "required": ["drawn", "delaysByCurve"] }, { "required": ["delayLines"] }, { "required": ["delayBands", "delayMultiple"] }, { "required": ["delayBands", "referenceA"] }],
           "properties": {
             "pickupBand": { "$ref": "#/definitions/lowHigh" },
+            "delayBands": { "$ref": "#/definitions/delayBands" },
+            "delayMultiple": { "type": "number", "exclusiveMinimum": 0, "description": "The I2t line has the delay at this multiple of the pickup, and is flat from there." },
+            "referenceA": { "type": "number", "exclusiveMinimum": 0, "description": "The I2t line has the delay at this current in A, and is flat from there." },
+            "leastAllowanceS": { "type": "number", "minimum": 0, "description": "The longest time is at least this much longer than the delay." },
             "delayLines": { "$ref": "#/definitions/delayLines" },
             "drawn": {
               "type": "object",
@@ -144,22 +164,7 @@
             "fastestS": { "type": "number", "exclusiveMinimum": 0 },
             "pickupMultiples": { "$ref": "#/definitions/lowHigh", "description": "Range of the short-time pickup as multiples of the overload pickup." },
             "pickupInIr": { "type": "boolean", "description": "The short-time pickup is set as a multiple of the overload pickup, not in A." },
-            "delayBands": {
-              "type": "array",
-              "minItems": 1,
-              "description": "Tolerances from a delay in s up, lowest delay first: of the flat trip, of the I2t line, and of the flat trip that the I2t line ends in at delayMultiple.",
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["from", "flat", "inverse", "inverseEnd"],
-                "properties": {
-                  "from": { "type": "number", "exclusiveMinimum": 0 },
-                  "flat": { "$ref": "#/definitions/lowHigh" },
-                  "inverse": { "$ref": "#/definitions/lowHigh" },
-                  "inverseEnd": { "$ref": "#/definitions/lowHigh" }
-                }
-              }
-            },
+            "delayBands": { "$ref": "#/definitions/delayBands" },
             "drawn": {
               "type": "object",
               "additionalProperties": false,

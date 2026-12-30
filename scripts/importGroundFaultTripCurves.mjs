@@ -6,8 +6,10 @@
  */
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { ampere, EXTRACTION, withGroundTrip } from './tripChartRecords.mjs';
+import { chartOfOrderNumber } from './importEatonPowerDefenseTripCurves.mjs';
+import { ampere, dial, EXTRACTION, withGroundTrip } from './tripChartRecords.mjs';
 
+const eatonUrl = new URL('../data/eatonPowerDefenseTripCurves.json', import.meta.url);
 const readingsUrl = new URL('../data/groundFaultTripCurves.json', import.meta.url);
 const libraryUrl = new URL('../data/protectiveDevices.json', import.meta.url);
 
@@ -20,7 +22,8 @@ const CATALOGS = {
 };
 
 const amps = (/** @type {number} */ value) => Number(value.toFixed(1));
-const steps = (/** @type {number[]} */ multiples, /** @type {number} */ ratingA) => multiples.map(multiple => ({ value: amps(multiple * ratingA), label: `${ampere(amps(multiple * ratingA))} (${multiple} × In)` }));
+const steps = (/** @type {number[]} */ multiples, /** @type {number} */ ratingA, base = 'In') => multiples.map(multiple => ({ value: amps(multiple * ratingA), label: `${ampere(amps(multiple * ratingA))} (${multiple} × ${base})` }));
+const CURVES = [{ value: 'Flat', label: 'Flat (I²t off)' }, { value: 'I2t', label: 'I²t on' }];
 
 /** The Schneider chart of a breaker, if its trip unit has ground-fault protection. @param {any} readings @param {any} record */
 function schneiderChart(readings, record) {
@@ -42,7 +45,7 @@ function schneiderTrip(readings, chart, record) {
   return {
     trip: {
       settings: { pickup: chart.pickupA ? chart.pickupA.at(-1) : ratingA, shortTimeDelay: 0.1, shortTimeCurve: 'Flat' },
-      settingOptions: { pickup, shortTimeDelay: FLAT_DELAYS, shortTimeCurve: [{ value: 'Flat', label: 'Flat (I²t off)' }, { value: 'I2t', label: 'I²t on' }] },
+      settingOptions: { pickup, shortTimeDelay: FLAT_DELAYS, shortTimeCurve: CURVES },
       tripModel: {
         endA: record.tripModel.endA,
         ground: {
@@ -99,17 +102,113 @@ function abbTrip({ abb, readOn }, record) {
   };
 }
 
-/** @param {any[]} devices @param {any} readings @returns {any[]} */
-export function withGroundFaultTrips(devices, readings) {
+/** The Siemens sheet of a breaker whose trip unit can have ground-fault protection. An order number has to be one that the sheet is for. @param {any} siemens @param {any} record */
+function siemensChart(siemens, record) {
+  if (record.vendor !== 'Siemens' || !/ETU[58]/.test(record.tripUnitModel || '') || !record.tripModel) return null;
+  const chart = siemens.charts.find((/** @type {any} */ item) => record.curveEvidence?.document === `Siemens tripping curve ${item.code}`);
+  return chart && (!record.catalogNumber || /^3VA6\d{3}-\d(JQ|JT|KM|KQ|KT)/.test(record.catalogNumber)) ? chart : null;
+}
+
+/** @param {any} readings @param {any} chart @param {any} record */
+function siemensTrip({ siemens, readOn }, chart, record) {
+  const id = `siemens_tcc_${chart.code.toLowerCase()}_ground`;
+  const { flat, inverse } = siemens.delayBand;
+  const [on, off] = chart.drawings;
+  const curveNumber = `${on} and ${off.split(' ').slice(-2).join(' ')}`;
+  return {
+    trip: {
+      settings: { pickup: chart.pickupA[1], shortTimeDelay: 0.1, shortTimeCurve: 'Flat' },
+      settingOptions: { pickup: dial(chart.pickupA, 'A', 1), shortTimeDelay: dial(siemens.delayS, 's', 0.01), shortTimeCurve: CURVES },
+      tripModel: {
+        endA: record.tripModel.endA,
+        ground: { pickupBand: siemens.pickupBand, delayMultiple: siemens.delayMultiple, delayBands: [{ from: siemens.delayS[0], flat, inverse, inverseEnd: flat }], leastAllowanceS: siemens.leastAllowanceS }
+      },
+      note: 'The ground-fault trip of the ETU556, ETU560, ETU856 and ETU860 (JQ, JT, KQ or KT in the order number); the ETU550 and ETU850 have none. With I²t on, the delay is the time at 2 × Ig, and the trip is flat from there.',
+      basis: 'Ground-fault pickup +/-10%; delay -0% to +10% (flat) or +30% (I2t), and at least +30 ms, as printed on the sheet. Above the end of the chart the last time is held.',
+      evidence: {
+        document: `Siemens tripping curve ${chart.code}, ground fault`, revision: chart.revision, date: chart.approved, curveNumber, page: '1, 2',
+        representation: 'tolerance_band', currentUnit: 'A', timeUnit: 's', extractionMethod: EXTRACTION, extractionDate: readOn, sourceId: id, reviewer: null
+      },
+      sourceUrls: [chart.url]
+    },
+    sources: [{
+      id, sourceType: 'manufacturer', purposes: ['technical_data', 'curve_data'], publisher: 'Siemens', title: `Tripping curve ground fault ${chart.code} (ETU556/560/830/856/860)`, url: chart.url,
+      documentNumber: curveNumber, revision: chart.revision, date: chart.approved, accessedOn: readOn
+    }]
+  };
+}
+
+/** The Eaton charts of a breaker, if its trip unit can have ground-fault protection: in an order number that is style 3 or 5. @param {any} eaton @param {any} phase the readings of the phase curves @param {any} record */
+function eatonChart(eaton, phase, record) {
+  const frameNumber = /^Eaton TD\d+EN, Power Defense frame (\d)$/.exec(record.curveEvidence?.document || '')?.[1];
+  const frame = frameNumber && eaton.frames.find((/** @type {any} */ item) => String(item.frame) === frameNumber);
+  if (!frame) return null;
+  if (!record.catalogNumber) return { frame, unit: record.tripUnitModel === 'PXR 20' ? 'pxr20' : 'pxr25' };
+  const match = chartOfOrderNumber(phase, record);
+  return match && /^PD[GF]\d\d[A-Z]H?\d{3,4}[EDP][35]/.test(record.catalogNumber) ? { frame, unit: match.unit } : null;
+}
+
+/** @param {any} readings @param {any} phase @param {{ frame: any, unit: string }} chart @param {any} record */
+function eatonTrip({ eaton, readOn }, phase, { frame, unit }, record) {
+  const book = phase.books[frame.frame];
+  const id = `eaton_${book.number.toLowerCase()}`;
+  const baseA = frame.ratingBaseA ?? record.continuousCurrentA;
+  const base = frame.ratingBaseA ? `${ampere(baseA)} A` : 'In';
+  const { pickupIn, flatDelays, inverseDelays } = eaton[unit];
+  const { figures, pages, delayBands } = frame[unit];
+  const isStepped = unit === 'pxr20';
+  const range = (/** @type {number[]} */ [min, max]) => ({ min, max });
+  const url = book.url;
+  return {
+    trip: {
+      settings: { pickup: baseA, shortTimeDelay: 0.1, shortTimeCurve: 'Flat' },
+      settingOptions: {
+        pickup: isStepped ? steps(pickupIn, baseA, base) : dial([amps(pickupIn[0] * baseA), amps(pickupIn[1] * baseA)], 'A', Number((baseA / 100).toFixed(2))),
+        shortTimeDelay: isStepped ? [...new Set([...flatDelays, ...inverseDelays])].sort((a, b) => a - b) : dial([inverseDelays[0], flatDelays[1]], 's', 0.01),
+        shortTimeCurve: CURVES
+      },
+      tripModel: {
+        endA: record.tripModel.endA,
+        ground: {
+          pickupBand: eaton.pickupBand, referenceA: baseA, delayBands,
+          delaysByCurve: isStepped ? { Flat: flatDelays, I2t: inverseDelays } : { Flat: range(flatDelays), I2t: range(inverseDelays) }
+        }
+      },
+      note: `The ground-fault trip of the trip units with ground-fault protection (LSIG, 3 or 5 after the letter of the trip unit in the order number); the others have none. It is for residual sensing. With I²t, the delay is the time at 1 × ${base}, and the trip is flat from there. It is held to ${isStepped ? '0.067, 0.15 or 0.3 s' : '0.067 to 0.3 s'} with I²t and to 0.1 to 1 s without.${frame.ratingBaseA ? ' Eaton gives the pickup in multiples of 1,200 A for every rating of this frame.' : ''}`,
+      basis: `Ground-fault pickup +/-10%; the shortest and longest times are those that Eaton ${isStepped ? 'draws' : 'prints, or draws where that is wider'}, from +0/-10% of the delay for long ones to +20/-50% for short ones. Above the end of the chart the last time is held.`,
+      evidence: {
+        document: `Eaton ${book.number}, Power Defense frame ${frame.frame}, ground fault`, revision: book.effective, date: book.date, curveNumber: `Figures ${figures.join(' and ')}`, page: pages.join(', '),
+        representation: 'tolerance_band', currentUnit: 'A', timeUnit: 's', extractionMethod: EXTRACTION, extractionDate: readOn, sourceId: id, reviewer: null
+      },
+      sourceUrls: [url]
+    },
+    // The book is on the record already, for the phase curves.
+    sources: record.sourceDocuments.filter((/** @type {any} */ item) => item.id === id)
+  };
+}
+
+/** @param {any} readings @param {any} phase @param {any} record */
+function groundTripOf(readings, phase, record) {
+  const schneider = schneiderChart(readings, record);
+  if (schneider) return schneiderTrip(readings, schneider, record);
+  if (isAbbChart(readings.abb, record)) return abbTrip(readings, record);
+  const siemens = siemensChart(readings.siemens, record);
+  if (siemens) return siemensTrip(readings, siemens, record);
+  const eaton = eatonChart(readings.eaton, phase, record);
+  return eaton && eatonTrip(readings, phase, eaton, record);
+}
+
+/** @param {any[]} devices @param {any} readings @param {any} eatonPhase the readings of Eaton's phase curves, with its books and order numbers @returns {any[]} */
+export function withGroundFaultTrips(devices, readings, eatonPhase) {
   return devices.map(device => {
-    const chart = schneiderChart(readings, device);
-    const found = chart ? schneiderTrip(readings, chart, device) : isAbbChart(readings.abb, device) ? abbTrip(readings, device) : null;
+    const found = groundTripOf(readings, eatonPhase, device);
     return found ? withGroundTrip(device, found.trip, found.sources) : device;
   });
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
-  const devices = withGroundFaultTrips(JSON.parse(fs.readFileSync(libraryUrl, 'utf8')), JSON.parse(fs.readFileSync(readingsUrl, 'utf8')));
+  const read = (/** @type {URL} */ url) => JSON.parse(fs.readFileSync(url, 'utf8'));
+  const devices = withGroundFaultTrips(read(libraryUrl), read(readingsUrl), read(eatonUrl));
   fs.writeFileSync(libraryUrl, `${JSON.stringify(devices, null, 2)}\n`);
   const listed = devices.filter(device => device.groundTrip && device.catalogNumber);
   console.log(`${devices.filter(device => device.groundTrip).length} breakers with a ground-fault trip, ${listed.length} of them order numbers: ${listed.map(device => device.catalogNumber).join(', ')}`);

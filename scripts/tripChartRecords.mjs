@@ -78,7 +78,9 @@ export function withTripChart(record, chart, curveFamily) {
     curveValidation: { ...record.curveValidation, notes: NO_CHECK },
     // The curve's own source comes first, where the app shows it.
     sourceUrls: [source.url, ...others(record.sourceUrls, url => url === source.url)],
-    sourceDocuments: [...others(record.sourceDocuments, item => item.id === source.id), source],
+    sourceDocuments: (record.sourceDocuments || []).some((/** @type {any} */ item) => item.id === source.id)
+      ? record.sourceDocuments.map((/** @type {any} */ item) => (item.id === source.id ? source : item))
+      : [...(record.sourceDocuments || []), source],
     fieldSources: { ...record.fieldSources, ...Object.fromEntries(paths.map(path => [path, [source.id]])) },
     fieldStatus: { ...record.fieldStatus, ...Object.fromEntries(paths.map(path => [path, 'verified'])) },
     missingForProduction: others(record.missingForProduction, text => /curve points|setting ranges/.test(text))
@@ -86,7 +88,11 @@ export function withTripChart(record, chart, curveFamily) {
 }
 
 /** @param {any} record @param {any} before the same record as the library had it */
-const withGroundTripOf = (record, before) => (before.groundTrip ? withGroundTrip(record, before.groundTrip, before.sourceDocuments) : record);
+function withGroundTripOf(record, before) {
+  if (!before.groundTrip) return record;
+  const ids = before.fieldSources['/groundTrip'];
+  return withGroundTrip(record, before.groundTrip, before.sourceDocuments.filter((/** @type {any} */ source) => ids.includes(source.id)));
+}
 
 /**
  * A record with a ground-fault trip, and the documents that it is from.
