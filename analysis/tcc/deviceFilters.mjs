@@ -1,6 +1,7 @@
 // @ts-check
 /** The filters of the device picker, each with how many devices it leaves. */
 import { deviceHasCurveData } from './deviceCurveData.mjs';
+import { breakerUid } from './groundTripEntries.mjs';
 
 const LIBRARY_STATUSES = [
   ['library-calculation-ready', 'Calculation Ready', 'calculation_ready'],
@@ -20,8 +21,10 @@ export function deviceQuickFilters({ deviceEntries, deviceMap, contextRelationsh
     id, label, predicate, count: deviceEntries.filter(predicate).length, ...(status ? { status } : {}),
   });
   const bundled = entry => entry.kind === 'library' && !entry.isCustom;
+  // The ground-fault trip of a breaker is in its context too.
+  const inContext = entry => contextRelationshipMap.has(breakerUid(entry.uid));
   return [
-    { ...counted('context', 'One-Line Context', entry => contextRelationshipMap.has(entry.uid)), count: [...contextRelationshipMap.keys()].filter(uid => deviceMap.has(uid)).length },
+    { ...counted('context', 'One-Line Context', inContext), count: [...deviceMap.values()].filter(inContext).length },
     counted('oneline', 'One-Line Devices', entry => entry.kind === 'component'),
     counted('curves', 'With Curve Data', entry => deviceHasCurveData(entry.baseDevice)),
     counted('library', 'Library', entry => bundled(entry) && entry.baseDevice?.groundFault !== true),

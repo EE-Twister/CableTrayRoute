@@ -40,6 +40,71 @@
         { "type": "object", "additionalProperties": false, "required": ["min", "max"], "properties": { "min": { "type": "number", "exclusiveMinimum": 0 }, "max": { "type": "number", "exclusiveMinimum": 0 } } }
       ]
     },
+    "delayLines": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["minimum", "maximum"],
+      "description": "Shortest and longest flat trip as [share of the delay setting, added s].",
+      "properties": { "minimum": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } }, "maximum": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } } }
+    },
+    "delaysByCurve": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The delays of each short-time curve, where they differ.",
+      "properties": { "Flat": { "$ref": "#/definitions/dialDelays" }, "I2t": { "$ref": "#/definitions/dialDelays" } }
+    },
+    "groundTripModel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["endA", "ground"],
+      "description": "What a maker's chart gives about a ground-fault trip. Bands are [lowest, highest] as a share of the setting.",
+      "properties": {
+        "endA": { "type": "number", "exclusiveMinimum": 0, "description": "Current up to which the last times are held." },
+        "ground": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pickupBand"],
+          "oneOf": [{ "required": ["drawn", "delaysByCurve"] }, { "required": ["delayLines"] }],
+          "properties": {
+            "pickupBand": { "$ref": "#/definitions/lowHigh" },
+            "delayLines": { "$ref": "#/definitions/delayLines" },
+            "drawn": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["flat", "flatOnset", "inverse", "inverseOnset", "referenceA"],
+              "description": "Shortest and longest time at each step of the delay in s: of the flat trip, and of the I2t line at referenceA. The onsets give the longest time just above the pickup, in multiples of its upper edge and of that time.",
+              "properties": {
+                "flat": { "type": "object", "additionalProperties": { "$ref": "#/definitions/lowHigh" } },
+                "flatOnset": { "$ref": "#/definitions/currentTimePoints" },
+                "inverse": { "type": "object", "additionalProperties": { "$ref": "#/definitions/lowHigh" } },
+                "inverseOnset": { "$ref": "#/definitions/currentTimePoints" },
+                "referenceA": { "type": "number", "exclusiveMinimum": 0 }
+              }
+            },
+            "delaysByCurve": { "$ref": "#/definitions/delaysByCurve" },
+            "inhibitedAboveA": {
+              "type": "array", "minItems": 1, "description": "[from this pickup in A, current in A above which the trip is off], lowest pickup first.",
+              "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0 } }
+            }
+          }
+        }
+      }
+    },
+    "groundTrip": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["settings", "settingOptions", "tripModel", "note", "basis", "evidence", "sourceUrls"],
+      "description": "The ground-fault trip of a breaker, which src/protectiveDevices/groundTrips.mjs offers as a device of its own on the Ground Fault Plane.",
+      "properties": {
+        "settings": { "type": "object", "additionalProperties": true },
+        "settingOptions": { "type": "object", "additionalProperties": true },
+        "tripModel": { "$ref": "#/definitions/groundTripModel" },
+        "note": { "type": "string", "minLength": 1 },
+        "basis": { "type": "string", "minLength": 1 },
+        "evidence": { "$ref": "#/definitions/curveEvidence" },
+        "sourceUrls": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^https?://" } }
+      }
+    },
     "tripModel": {
       "type": "object",
       "additionalProperties": false,
@@ -106,19 +171,8 @@
                 "inverse": { "type": "object", "additionalProperties": { "$ref": "#/definitions/drawnEdges" } }
               }
             },
-            "delayLines": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["minimum", "maximum"],
-              "description": "Shortest and longest flat trip as [share of the delay setting, added s].",
-              "properties": { "minimum": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } }, "maximum": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } } }
-            },
-            "delaysByCurve": {
-              "type": "object",
-              "additionalProperties": false,
-              "description": "The delays of each short-time curve, where they differ.",
-              "properties": { "Flat": { "$ref": "#/definitions/dialDelays" }, "I2t": { "$ref": "#/definitions/dialDelays" } }
-            }
+            "delayLines": { "$ref": "#/definitions/delayLines" },
+            "delaysByCurve": { "$ref": "#/definitions/delaysByCurve" }
           }
         },
         "instantaneous": {
@@ -430,6 +484,7 @@
           "description": "Fixed magnetic trip band of a breaker whose overload dial (settingOptions.pickup) moves only the overload part of the curve."
         },
         "tripModel": { "oneOf": [{ "$ref": "#/definitions/tripModel" }, { "type": "null" }] },
+        "groundTrip": { "oneOf": [{ "$ref": "#/definitions/groundTrip" }, { "type": "null" }] },
         "settingsNote": { "type": ["string", "null"], "description": "Shown above the settings of the device." },
         "curveNote": { "type": ["string", "null"], "description": "Shown with the curve source, such as an allowance that the maker does not publish." },
         "withdrawn": { "type": ["string", "null"], "minLength": 1, "description": "Why the device is no longer offered for new work. Projects that already use it keep it." },

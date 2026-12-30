@@ -10,6 +10,7 @@ async function fetchJson(fetchFn, url, label) {
   return response.json();
 }
 
+const inRows = (ranges, row) => ranges?.some(([first, count]) => row >= first && row < first + count);
 export function decodeProtectiveDeviceIndex(value) {
   if (Array.isArray(value)) return value;
   if (![2, 3].includes(value?.schemaVersion) || !Array.isArray(value.fields) || !Array.isArray(value.records)) {
@@ -18,7 +19,7 @@ export function decodeProtectiveDeviceIndex(value) {
   const fields = value.fields.map(field => String(field));
   return value.records.map((record, row) => {
     if (!Array.isArray(record)) throw new Error('Protective-device index record is not an array.');
-    const decoded = { ...(value.curveRows?.some(([first, count]) => row >= first && row < first + count) && { hasCurve: true }), ...(value.withdrawnRows?.includes(row) && { withdrawn: true }) };
+    const decoded = { ...(inRows(value.curveRows, row) && { hasCurve: true }), ...(inRows(value.groundTripRows, row) && { hasGroundTrip: true }), ...(value.withdrawnRows?.includes(row) && { withdrawn: true }) };
     fields.forEach((field, index) => {
       const entry = value.values?.[field]?.[record[index]] ?? record[index]; // `values` lists a repeated text once
       if (entry !== null && entry !== undefined) decoded[field] = entry;

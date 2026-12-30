@@ -9,5 +9,8 @@ const TRIP_UNIT_LABELS = {
   instantaneous: 'Instantaneous pickup, Ii (A)'
 };
 
+/** @type {Record<string, string>} */
+const GROUND_LABELS = { pickup: 'Ground-fault pickup, Ig (A)', shortTimeDelay: 'Ground-fault delay, tg (s)', shortTimeCurve: 'Ground-fault curve' };
+
 /** @param {any} device */
-export const tripUnitLabels = device => (device.tripModel.shortTime?.pickupInIr ? { ...TRIP_UNIT_LABELS, shortTimePickup: 'Short-time pickup, Isd (× Ir)' } : TRIP_UNIT_LABELS);
+export const tripUnitLabels = device => (device.tripModel.ground ? GROUND_LABELS : device.tripModel.shortTime?.pickupInIr ? { ...TRIP_UNIT_LABELS, shortTimePickup: 'Short-time pickup, Isd (× Ir)' } : TRIP_UNIT_LABELS);

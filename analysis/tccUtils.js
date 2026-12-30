@@ -170,6 +170,7 @@ function pickCurveProfile(device = {}, profileId) {
 /** The published band of a breaker with trip dials. Its chart takes the time from the settings, so nothing is scaled. */
 function tripUnitCurves(device, requested) {
   const { settings, minCurve, maxCurve } = tripUnitBand(device, requested);
+  const phase = !device.tripModel.ground;
   return {
     ...device,
     curve: maxCurve,
@@ -179,11 +180,12 @@ function tripUnitCurves(device, requested) {
     peakCurve: null,
     settings: {
       ...settings,
-      ...(settings.longTimeDelay && { time: settings.longTimeDelay }),
       ...(settings.shortTimePickup && { shortTimePickup: shortTimePickupA(device, settings) }),
-      longTimePickup: settings.pickup,
-      instantaneousPickup: settings.instantaneous,
-      instantaneousMax: device.tripModel.endA
+      ...(phase && {
+        ...(settings.longTimeDelay && { time: settings.longTimeDelay }),
+        longTimePickup: settings.pickup, instantaneousPickup: settings.instantaneous, instantaneousMax: device.tripModel.endA
+      }),
+      ...(!phase && { time: settings.shortTimeDelay })
     },
     tolerance: DEFAULT_TOLERANCE
   };

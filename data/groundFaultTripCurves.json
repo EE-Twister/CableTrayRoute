@@ -1,0 +1,127 @@
+{
+  "about": "Readings of the ground-fault trip curves of breakers with an adjustable trip unit, used by scripts/importGroundFaultTripCurves.mjs. Times in s. Schneider: flat is the shortest and longest trip at each delay, the outermost of all its charts and of the printed table. inverse is [lowest, highest] time of each I2t line at the reference current, falling with the square of the current down to the flat trip; the reference is In, or referenceA where the chart is drawn in A. The longest trip is longer just above the pickup, which flatOnset and inverseOnset give in multiples of the upper edge of the pickup and of that time. pickupIn are the steps in multiples of In, pickupA in A. pages are those of the settings and of the chart. ABB: bands are shares of the setting, delays are [share of the setting, added s]. inhibitedAboveIn is [from this pickup, current above which the trip is off], both in multiples of In, from the manual of the trip unit.",
+  "readOn": "2026-12-30",
+  "schneider": {
+    "flat": {
+      "0": [0.02, 0.0803],
+      "0.1": [0.0794, 0.1413],
+      "0.2": [0.1359, 0.202],
+      "0.3": [0.2225, 0.3278],
+      "0.4": [0.3489, 0.5023]
+    },
+    "charts": [
+      {
+        "catalog": "0611CT1001",
+        "frames": ["H"],
+        "ratingsA": [60, 60],
+        "pages": "113, 276",
+        "curve": "MicroLogic 6.2A/6.2E ground fault, 60 A H-frame",
+        "pickupIn": [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0],
+        "pickupBand": [0.861, 1.12],
+        "inverse": {
+          "0.1": [0.0777, 0.1513],
+          "0.2": [0.139, 0.214],
+          "0.3": [0.2144, 0.3395],
+          "0.4": [0.346, 0.5311]
+        },
+        "flatOnset": [[1.0, 1.751], [1.002, 1.751], [1.007, 1.66], [1.038, 1.465], [1.114, 1.214], [1.192, 1.094], [1.33, 1.0]],
+        "inverseOnset": [[1.0, 1.358], [1.093, 1.216], [1.214, 1.127], [2.644, 1.019], [3.022, 1.017], [3.175, 1.0]]
+      },
+      {
+        "catalog": "0611CT1001",
+        "frames": ["H", "J", "L"],
+        "ratingsA": [100, 600],
+        "pages": "113, 275, 283, 298",
+        "curve": "MicroLogic 6.2/6.3 ground fault, 100 to 600 A",
+        "pickupIn": [0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0],
+        "pickupBand": [0.88, 1.131],
+        "inverse": {
+          "0.1": [0.07655, 0.1482],
+          "0.2": [0.1449, 0.2054],
+          "0.3": [0.2081, 0.3326],
+          "0.4": [0.3333, 0.5203]
+        },
+        "flatOnset": [[1.0, 1.751], [1.126, 1.194], [1.18, 1.106], [1.329, 1.0]],
+        "inverseOnset": [[1.0, 3.463], [1.005, 3.463], [1.01, 3.012], [1.025, 2.596], [1.12, 1.967], [1.134, 1.901], [1.343, 1.495], [1.699, 1.265], [2.164, 1.137], [3.172, 1.04], [4.607, 1.0]]
+      },
+      {
+        "catalog": "0612CT0101",
+        "frames": ["P", "R"],
+        "ratingsA": [100, 400],
+        "pages": "58, 62, 218",
+        "curve": "No. 613-1, In up to 400 A",
+        "pickupIn": [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
+        "pickupBand": [0.9, 1.137],
+        "inverse": {
+          "0.1": [0.06708, 0.1368],
+          "0.2": [0.1157, 0.2003],
+          "0.3": [0.2248, 0.3229],
+          "0.4": [0.3421, 0.4919]
+        },
+        "flatOnset": [[1.0, 3.326], [1.005, 3.292], [1.017, 2.985], [1.044, 2.602], [1.098, 2.154], [1.155, 1.845], [1.255, 1.512], [1.393, 1.234], [1.593, 1.0]],
+        "inverseOnset": [[1.0, 3.231], [1.004, 3.231], [1.029, 2.494], [1.106, 1.916], [1.232, 1.527], [1.414, 1.268], [1.638, 1.117], [1.958, 1.095], [2.947, 1.0]]
+      },
+      {
+        "catalog": "0612CT0101",
+        "frames": ["P", "R"],
+        "ratingsA": [401, 1200],
+        "pages": "58, 62, 219",
+        "curve": "No. 613-2, In over 400 to 1,200 A",
+        "pickupIn": [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
+        "pickupBand": [0.9, 1.142],
+        "inverse": {
+          "0.1": [0.07774, 0.1386],
+          "0.2": [0.1327, 0.2266],
+          "0.3": [0.2224, 0.3149],
+          "0.4": [0.3411, 0.4761]
+        },
+        "flatOnset": [[1.0, 3.054], [1.062, 2.215], [1.104, 1.866], [1.176, 1.543], [1.35, 1.185], [1.519, 1.0]],
+        "inverseOnset": [[1.0, 3.761], [1.016, 3.761], [1.043, 3.223], [1.08, 2.696], [1.129, 2.235], [1.208, 1.798], [1.268, 1.585], [1.359, 1.399], [1.496, 1.284], [1.952, 1.132], [4.424, 1.0]]
+      },
+      {
+        "catalog": "0612CT0101",
+        "frames": ["P", "R"],
+        "ratingsA": [1201, 3000],
+        "pages": "58, 62, 220",
+        "referenceA": 1000,
+        "curve": "No. 613-3, In over 1,200 A",
+        "pickupA": [500, 640, 720, 800, 880, 960, 1040, 1120, 1200],
+        "pickupBand": [0.89, 1.096],
+        "inverse": {
+          "0.1": [0.1105, 0.2065],
+          "0.2": [0.2067, 0.2851],
+          "0.3": [0.3336, 0.4689],
+          "0.4": [0.5099, 0.6993]
+        },
+        "flatOnset": [[1.0, 5.28], [1.002, 4.934], [1.005, 4.502], [1.009, 4.029], [1.015, 3.648], [1.022, 3.261], [1.035, 2.802], [1.056, 2.354], [1.104, 1.714], [1.138, 1.508], [1.222, 1.193], [1.29, 1.054], [1.331, 1.0]],
+        "inverseOnset": [[1.0, 3.32], [1.006, 3.32], [1.064, 2.354], [1.107, 1.781], [1.228, 1.429], [1.301, 1.343], [1.345, 1.303], [1.353, 1.231], [1.507, 1.213], [2.213, 1.0]]
+      }
+    ]
+  },
+  "abb": {
+    "frame": "XT5",
+    "unit": "touch",
+    "number": "9AKK108468A0815",
+    "revision": "April 2023",
+    "date": "2023-04",
+    "url": "https://library.e.abb.com/public/8a284149eee042d7aae5520a29fd4c3c/XT5%20Touch%20250-600A%20Ground%20Fault.pdf",
+    "pickupBand": [0.852, 1.153],
+    "delayLines": {
+      "minimum": [0.8, -0.02],
+      "maximum": [1.2, 0.025]
+    },
+    "pickupIn": [0.1, 1],
+    "pickupStepIn": 0.05,
+    "delayS": [0.1, 1],
+    "delayStepS": 0.05,
+    "inhibitedAboveIn": [[0, 2], [0.2, 4], [0.5, 6], [0.8, 8]],
+    "manual": {
+      "number": "1SDH002039A1002",
+      "title": "SACE Tmax XT5, operation and maintenance manual for Ekip Touch trip units",
+      "revision": "Rev. A",
+      "date": "2019",
+      "page": "45",
+      "url": "https://library.e.abb.com/public/aeab158614004a71a73caa764e449ebc/1SDH002039A1002.pdf"
+    }
+  }
+}

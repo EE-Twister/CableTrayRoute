@@ -18,6 +18,8 @@ const CLEARS_FAULTS = /^(breaker|fuse|recloser)$/i;
 export function plottedDeviceDuty(entry, { contextId = null, shortCircuit = null, voltageReferral = null, componentFor = () => null } = {}) {
   const none = { violation: null, unchecked: null };
   const { selection = {}, scaled = {} } = entry || {};
+  // The rating is checked with the breaker itself, not again with its ground-fault trip.
+  if (selection.baseDevice?.groundTripOf) return none;
   const name = scaled.name || selection.name || 'Device';
   const component = selection.component || (selection.componentId ? componentFor(selection.componentId) : null) || null;
   const usable = (/** @type {any} */ result) => (Number(result?.threePhaseKA) > 0 ? result : null);

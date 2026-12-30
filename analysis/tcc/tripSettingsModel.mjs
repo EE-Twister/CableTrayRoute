@@ -52,7 +52,7 @@ export function mergeTripSettings(saved, entryOverrides) {
     const isComponent = entry.kind === 'component';
     if (!isComponent && entry.kind !== 'library') return;
     const target = isComponent ? componentSettings : chartSettings;
-    const id = isComponent ? entry.componentId : entry.baseDeviceId;
+    const id = isComponent ? entry.componentId : entry.settingsId ?? entry.baseDeviceId;
     // Compared as saved, because the studies use the saved value. One that the device doesn't offer is plotted, and
     // from then on saved, as the nearest value that it does offer.
     const before = Object.fromEntries(Object.entries(isComponent
