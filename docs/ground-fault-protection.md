@@ -92,6 +92,13 @@ GFP curves will now appear as **dashed purple lines** whenever GFP devices are p
    - **GFP Very Inverse – Zero-Sequence (I₀)** — VI family, core-balance CT
    - **GFP Parametric Relay** — all four families, selectable sensor type
 
+Breakers whose trip unit has ground-fault protection are in the same **Ground Fault** group. Their entry has the name of
+the breaker followed by "ground-fault trip". They are the Schneider PowerPacT with a MicroLogic 6 (H, J, L, P and R frames) and
+the ABB Tmax XT5 with an Ekip Touch LSIG. A breaker on the One-Line that has one is listed with its own tag first, with settings that
+are kept for that breaker. The dials are the pickup (Ig), the delay (tg) and, for Schneider, the I²t curve, and the band is the
+maker's own chart. The chart is linked under the settings. These settings are for the chart. Short circuit
+and arc flash use the phase trips.
+
 ### Step 3 — Adjust Settings
 
 In the device settings panel, adjust:

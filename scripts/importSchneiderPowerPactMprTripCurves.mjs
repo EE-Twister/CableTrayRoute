@@ -69,7 +69,7 @@ const NOTES = {
   et1Adjustable: 'The magnetic trip is 2 to 10 times the overload pickup. Set it in A.',
   et1i: 'The overload trip is fixed.',
   ml3: 'The overload delay is the time at 6 × Ir. The dials are those of the standard rating plug A.',
-  ml56: 'The overload delay is the time at 6 × Ir. I²t on has short-time delays of 0.1 to 0.4 s. The dials are those of the standard rating plug A. Instantaneous OFF, the other overload curves of the P and H units and ground fault trips are not in this curve.'
+  ml56: 'The overload delay is the time at 6 × Ir. I²t on has short-time delays of 0.1 to 0.4 s. The dials are those of the standard rating plug A. Instantaneous OFF and the other overload curves of the P and H units are not in this curve. The ground-fault trip of the MicroLogic 6.0 has its own, under Ground Fault.'
 };
 
 /**

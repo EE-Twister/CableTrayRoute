@@ -58,7 +58,7 @@ function tripChart(readings, chart, ratingA) {
         override: { minimum: [[amps(lowest * chart.overrideA), minimum]], maximum: chart.longestOverride }
       }
     },
-    note: `The overload delay is the time at 3 × the overload pickup. Set the short-time pickup below the instantaneous one, or the trip unit shows an error. The breaker also trips at once from ${ampere(chart.overrideA)} A (${ampere(Math.round(lowest * chart.overrideA))} to ${ampere(Math.round(highest * chart.overrideA))} A), whatever is set. The curve is for I²t overload and flat short-time trips; the OFF positions, ${chart.unit === 'touch' ? 'the other overload curves, ' : ''}I²t short-time and ground fault trips are not in it.`,
+    note: `The overload delay is the time at 3 × the overload pickup. Set the short-time pickup below the instantaneous one, or the trip unit shows an error. The breaker also trips at once from ${ampere(chart.overrideA)} A (${ampere(Math.round(lowest * chart.overrideA))} to ${ampere(Math.round(highest * chart.overrideA))} A), whatever is set. The curve is for I²t overload and flat short-time trips; the OFF positions, ${chart.unit === 'touch' ? 'the other overload curves, ' : ''}I²t short-time and ground-fault trips are not in it.${chart.unit === 'touch' && chart.frame === 'XT5' ? ' The ground-fault trip has its own, under Ground Fault.' : ''}`,
     evidence: {
       document: `ABB ${chart.number}, Tmax ${chart.frame} ${LABELS[/** @type {Unit} */ (chart.unit)]}`, revision: 'April 2023', date: '2023-04', curveNumber: null, page: '1',
       representation: 'tolerance_band', currentUnit: 'A', timeUnit: 's', extractionMethod: EXTRACTION, extractionDate: readings.readOn, sourceId: id, reviewer: null

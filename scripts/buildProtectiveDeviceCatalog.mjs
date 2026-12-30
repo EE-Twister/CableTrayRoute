@@ -102,18 +102,18 @@ devices.forEach(device => {
   shards[shardForId(device.id)].push(device);
 });
 
-/** The records that have a curve, as [first row, how many], so that a picker can mark the others without loading them. */
-function rowsWithCurve(records) {
-  const byId = new Map(records.map(record => [record.id, record]));
+/** The records that `test` picks, as [first row, how many]. */
+function rowRanges(records, test) {
   const ranges = [];
   records.forEach((record, row) => {
-    if (!deviceHasCurveData(record) && !deviceHasCurveData(byId.get(record.curveLink?.recordId))) return;
+    if (!test(record)) return;
     const last = ranges.at(-1);
     if (last && last[0] + last[1] === row) last[1] += 1; else ranges.push([row, 1]);
   });
   return ranges;
 }
 
+const byId = new Map(devices.map(record => [record.id, record]));
 const locatorRows = devices.map(locatorRecord);
 /** The different texts of each field that repeats. A row has the place of its text in the list instead of the text. */
 const values = Object.fromEntries(REPEATED_FIELDS.map(field => {
@@ -128,7 +128,10 @@ const index = {
   schemaVersion: 3,
   fields: LOCATOR_FIELDS,
   values,
-  curveRows: rowsWithCurve(devices),
+  // The rows that have a curve, so that a picker can mark the others without loading them.
+  curveRows: rowRanges(devices, record => deviceHasCurveData(record) || deviceHasCurveData(byId.get(record.curveLink?.recordId))),
+  // The rows of the breakers that also have a ground-fault trip, which the chart offers on its own.
+  groundTripRows: rowRanges(devices, record => Boolean(record.groundTrip)),
   // The rows that pickers offer only to a project that already uses them.
   withdrawnRows: devices.flatMap((device, row) => (device.withdrawn ? [row] : [])),
   records: locatorRows,

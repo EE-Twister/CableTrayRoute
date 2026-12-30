@@ -54,7 +54,7 @@ function shortTimeModel({ shortTime: { flat, onset, inverse } }, unit) {
 const NOTES = {
   ml3: 'The overload delay is the time at 6 × Ir.',
   ml3s: 'The overload delay is fixed at 16 s at 6 × Ir, and the short-time trip has no added delay.',
-  ml56: 'The overload delay is the time at 6 × Ir. I²t on has short-time delays of 0.1 to 0.4 s. Ground fault trips of the MicroLogic 6 are not in this curve.'
+  ml56: 'The overload delay is the time at 6 × Ir. I²t on has short-time delays of 0.1 to 0.4 s. The ground-fault trip of the MicroLogic 6 has its own, under Ground Fault.'
 };
 
 /** @param {any} readings @param {any} frame @param {Unit} unit @returns {import('./tripChartRecords.mjs').TripChart} */

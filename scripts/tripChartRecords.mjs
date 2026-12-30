@@ -72,6 +72,8 @@ export function withTripChart(record, chart, curveFamily) {
   const paths = ['/settings', '/settingOptions', '/curve', '/curveProfiles', '/curveEvidence'];
   return {
     ...record, ...chartFields(chart),
+    // This is the curve of the phase trips. The ground-fault trip has its own in `groundTrip`.
+    ...(record.groundFault && { groundFault: false }),
     curveFamily,
     curveValidation: { ...record.curveValidation, notes: NO_CHECK },
     // The curve's own source comes first, where the app shows it.
@@ -83,12 +85,32 @@ export function withTripChart(record, chart, curveFamily) {
   };
 }
 
+/** @param {any} record @param {any} before the same record as the library had it */
+const withGroundTripOf = (record, before) => (before.groundTrip ? withGroundTrip(record, before.groundTrip, before.sourceDocuments) : record);
+
 /**
- * The library with the records of the charts in it, each in the place that it already had, or else at the end.
+ * A record with a ground-fault trip, and the documents that it is from.
+ * @param {any} record @param {any} groundTrip @param {any[]} sources
+ */
+export function withGroundTrip(record, groundTrip, sources) {
+  const own = sources.filter(source => groundTrip.sourceUrls.includes(source.url));
+  const added = own.filter(source => !record.sourceDocuments.some((/** @type {any} */ item) => item.id === source.id));
+  return {
+    ...record, groundTrip,
+    sourceUrls: [...new Set([...record.sourceUrls, ...groundTrip.sourceUrls])],
+    sourceDocuments: [...record.sourceDocuments, ...added],
+    fieldSources: { ...record.fieldSources, '/groundTrip': own.map(source => source.id) },
+    fieldStatus: { ...record.fieldStatus, '/groundTrip': 'verified' }
+  };
+}
+
+/**
+ * The library with the records of the charts in it, each in the place that it already had, or else at the end. A record
+ * keeps the ground-fault trip that importGroundFaultTripCurves.mjs gave it.
  * @param {any[]} devices @param {any[]} records @param {(device: any) => any} update for the other devices @returns {any[]}
  */
 export function withChartRecords(devices, records, update) {
   const byId = new Map(records.map(record => [record.id, record]));
   const listed = new Set(devices.map(device => device.id));
-  return [...devices.map(device => byId.get(device.id) ?? update(device)), ...records.filter(record => !listed.has(record.id))];
+  return [...devices.map(device => withGroundTripOf(byId.get(device.id) ?? update(device), device)), ...records.filter(record => !listed.has(record.id))];
 }

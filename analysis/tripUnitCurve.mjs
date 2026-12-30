@@ -2,6 +2,7 @@
 /**
  * The trip band of a breaker whose dials its maker publishes with tolerances: overload, short-time and instantaneous.
  * The two edges of the band are worked out from the dial settings and the readings of the maker's chart in `tripModel`.
+ * A ground-fault trip has its own band, with `ground` in its `tripModel` (see src/protectiveDevices/groundTrips.mjs).
  * Each edge is the first of the three to trip, with every tolerance taken to the side that widens the band.
  */
 import { snapSettingValue } from './tcc/settingModel.mjs';
@@ -53,7 +54,11 @@ export function tripSettings(device, requested = {}) {
     if (device.settings?.[field] === undefined) continue;
     held[field] = heldToDial(device, field, names.map(name => requested?.[name]).find(value => value !== undefined && value !== null));
   }
-  const { shortTime, instantaneous } = device.tripModel;
+  const { shortTime, instantaneous, ground } = device.tripModel;
+  if (ground) {
+    const steps = ground.delaysByCurve?.[held.shortTimeCurve];
+    return steps ? { ...held, shortTimeDelay: nearestDelay(steps, held.shortTimeDelay) } : held;
+  }
   const { pickupMultiples, delaysByCurve } = shortTime || {};
   // A pickup in A that the trip unit keeps within multiples of the overload pickup.
   const withinIr = (/** @type {number} */ value, /** @type {number[]} */ [low, high]) => Math.min(Math.max(value, low * held.pickup), high * held.pickup);
@@ -220,8 +225,37 @@ function shortTimeEdge(shortTime, settings, start, end, edge) {
   return { start, points: currents.map(current => ({ current, time: time(current) })) };
 }
 
-/** @param {any} device @param {Record<string, any>} settings @param {Edge} edge @returns {Point[]} */
-function tripEdge(device, settings, edge) {
+/**
+ * A ground-fault trip that the maker draws at every step of the delay. An I²t line has its time at `referenceA` and falls
+ * to the flat trip. The longest time of both is longer just above the pickup: the onsets give it in multiples of the
+ * upper edge of the pickup and of that time.
+ * @param {any} drawn @param {Record<string, any>} settings @param {number} start @param {number} end @param {Edge} edge @returns {Element}
+ */
+function drawnGroundEdge(drawn, settings, start, end, edge) {
+  const step = String(settings.shortTimeDelay);
+  const side = edge === 'minimum' ? 0 : 1;
+  const flat = edge === 'minimum' ? level(drawn.flat[step][0]) : scaled(listed(drawn.flatOnset), start, drawn.flat[step][1]);
+  if (settings.shortTimeCurve !== 'I2t') return { start, points: flat };
+  const at = (/** @type {number} */ current, share = 1) => ({ current, time: share * drawn.inverse[step][side] * (drawn.referenceA / current) ** I2T_SLOPE });
+  const line = edge === 'minimum' ? [at(start)] : drawn.inverseOnset.map((/** @type {number[]} */ [multiple, share]) => at(multiple * start, share));
+  return combine([[...line, at(end * 2)], flat].map(points => ({ start, points })), end, Math.max);
+}
+
+/** Where a ground-fault curve ends: some makers switch the trip off above a current that depends on the pickup. @param {any} tripModel @param {Record<string, any>} settings @returns {number} */
+function groundEnd({ ground, endA }, settings) {
+  const limit = ground.inhibitedAboveA?.findLast((/** @type {number[]} */ [fromPickup]) => settings.pickup >= fromPickup - 1e-6);
+  return limit ? Math.min(limit[1], endA) : endA;
+}
+
+/** @param {any} tripModel @param {Record<string, any>} settings @param {number} end @param {Edge} edge @returns {Element} */
+function groundEdge({ ground }, settings, end, edge) {
+  const start = ground.pickupBand[edge === 'minimum' ? 0 : 1] * settings.pickup;
+  const element = ground.drawn ? drawnGroundEdge(ground.drawn, settings, start, end, edge) : { start, points: level(delayOnLine(ground, settings, edge)) };
+  return combine([element], end, Math.min);
+}
+
+/** The lowest of the phase trips. @param {any} device @param {Record<string, any>} settings @param {Edge} edge @returns {Element} */
+function phaseEdge(device, settings, edge) {
   const { longTime, shortTime, instantaneous, endA } = device.tripModel;
   const side = edge === 'minimum' ? 0 : 1;
   const elements = [overloadEdge(longTime, settings, endA, edge, shortestOverload(device.tripModel, settings, edge))];
@@ -232,7 +266,13 @@ function tripEdge(device, settings, edge) {
   elements.push({ start: instantaneousStart, points: moves ? scaled(listed(moves), instantaneousStart) : listed(instantaneous[edge]) });
   // A fixed trip of the breaker itself, above the highest setting.
   if (instantaneous.override) elements.push({ start: instantaneous.override[edge][0][0], points: listed(instantaneous.override[edge]) });
-  const { start, points } = combine(elements, endA, Math.min);
+  return combine(elements, endA, Math.min);
+}
+
+/** @param {any} device @param {Record<string, any>} settings @param {Edge} edge @returns {Point[]} */
+function tripEdge(device, settings, edge) {
+  const { tripModel } = device;
+  const { start, points } = tripModel.ground ? groundEdge(tripModel, settings, groundEnd(tripModel, settings), edge) : phaseEdge(device, settings, edge);
   const top = { current: start, time: Math.max(CHART_TOP_S, points[0].time) };
   // A corner that lies on the line between its neighbours says nothing.
   return [top, ...points].filter((point, i, list) => {
@@ -255,12 +295,13 @@ export function tripUnitBand(device, requested = {}) {
 }
 
 /**
- * The overload dials after a curve was dragged on the chart: held to the steps and the range of the breaker.
+ * The overload or ground-fault dials after a curve was dragged on the chart: held to the steps and the range of the breaker.
  * @param {any} device @param {any} requested the settings with the new pickup @param {number} delay
  */
 export function movedTripDials(device, requested, delay) {
-  const held = tripSettings(device, { ...requested, longTimeDelay: delay });
-  return Object.fromEntries(['pickup', 'longTimeDelay'].filter(field => isTripDial(device, field)).map(field => {
+  const delayDial = device.tripModel.ground ? 'shortTimeDelay' : 'longTimeDelay';
+  const held = tripSettings(device, { ...requested, [delayDial]: delay });
+  return Object.fromEntries(['pickup', delayDial].filter(field => isTripDial(device, field)).map(field => {
     const { min, step } = device.settingOptions[field];
     return [field, Number((step ? min + Math.round((held[field] - min) / step) * step : held[field]).toFixed(3))];
   }));

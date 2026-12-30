@@ -120,6 +120,7 @@ import {
 } from './tcc/reportMarkupModel.mjs';
 import { renderDeviceDetailsView } from './tcc/deviceDetailView.mjs';
 import { buildTccSettingsSnapshot, reconcileComponentOverrides } from './tcc/persistenceModel.mjs';
+import { breakerUid, groundTripEntries } from './tcc/groundTripEntries.mjs';
 import { componentTripSettings, keepDeviceDefaults, libraryChartSettings } from './tcc/tripSettingsModel.mjs';
 import { holdTrialSettings, shownTripSettings, trialChanges, trialRecords } from './tcc/trialSettings.mjs';
 import { mountFaultLinePanel } from './tcc/faultLinePanel.mjs';
@@ -180,6 +181,7 @@ import {
 } from './tcc/equipmentOverlayModel.mjs';
 import { startPerformanceMeasurement } from '../src/performance/performanceMetrics.js';
 import { createProtectiveDeviceCatalogLoader } from '../src/protectiveDevices/catalogLoader.mjs';
+import { withGroundTrips } from '../src/protectiveDevices/groundTrips.mjs';
 import { offeredDevices } from '../src/protectiveDevices/withdrawnDevices.mjs';
 import { createTccCatalogHydrator } from '../src/protectiveDevices/tccCatalogHydrator.mjs';
 import { loadReferencedProtectiveDevices } from '../src/protectiveDevices/calculationCatalog.mjs';
@@ -686,7 +688,7 @@ function getContextDeviceRelationshipMap(contextId = getActiveComponentId()) {
 }
 
 function getDeviceRelationship(uid, relationshipMap = getContextDeviceRelationshipMap()) {
-  const role = relationshipMap.get(uid) || 'additional';
+  const role = relationshipMap.get(breakerUid(uid)) || 'additional';
   return CONTEXT_ROLE_META[role] || CONTEXT_ROLE_META.additional;
 }
 
@@ -705,7 +707,7 @@ function getContextComponentRelationshipMap(contextId = getActiveComponentId()) 
 
 function getCurveColorForComponentId(componentId) {
   if (!componentId || !Array.isArray(activePlotted)) return null;
-  const entry = activePlotted.find(plotEntry => plotEntry.selection?.componentId === componentId);
+  const entry = activePlotted.find(plotEntry => plotEntry.selection?.componentId === componentId && !plotEntry.selection.baseDevice?.groundTripOf);
   return entry?.color || null;
 }
 
@@ -2193,7 +2195,7 @@ function refreshProjectCatalogDevices() {
     const review = saved.protectiveDeviceReviews?.[device.id];
     return review ? mergeProtectiveDeviceReview(device, review) : device;
   };
-  libraryDevices = baseLibraryDevices.map(applySavedReview);
+  libraryDevices = withGroundTrips(baseLibraryDevices).map(applySavedReview);
   projectDevices.forEach((device) => {
     if (!identities.has(device.id)) {
       identities.add(device.id);
@@ -2348,7 +2350,7 @@ function rebuildCatalog() {
   const bundledLibraryEntries = libraryEntries.filter(entry => entry.baseDevice?.projectCatalog !== true);
   const fuseEntries = bundledLibraryEntries.filter(entry => (entry.baseDevice?.type || entry.deviceType) === 'fuse');
   const otherLibraryEntries = bundledLibraryEntries.filter(entry => (entry.baseDevice?.type || entry.deviceType) !== 'fuse');
-  const gfpEntries = buildGFPLibraryEntries();
+  const gfpEntries = [...groundTripEntries(componentEntries, libraryDevices, saved), ...buildGFPLibraryEntries()];
   const overlayEntries = buildOverlayEntries();
 
   if (componentEntries.length) {
@@ -2367,7 +2369,7 @@ function rebuildCatalog() {
     deviceGroups.push({ id: 'projectCatalog', label: 'Project Catalog Devices', items: projectCatalogEntries });
   }
   if (gfpEntries.length) {
-    deviceGroups.push({ id: 'gfpRelays', label: 'Ground Fault Relays (GFP)', items: gfpEntries });
+    deviceGroups.push({ id: 'gfpRelays', label: 'Ground Fault Relays and Trips (GFP)', items: gfpEntries });
   }
   if (overlayEntries.length) {
     deviceGroups.push({ id: 'overlays', label: 'Connected Elements', items: overlayEntries });
@@ -2570,8 +2572,9 @@ function buildComponentAssignmentOptions(component) {
     });
   };
 
+  // A ground-fault trip comes with its breaker, so it is not one to assign.
   libraryDevices
-    .filter(dev => isProtectiveType(dev.type))
+    .filter(dev => isProtectiveType(dev.type) && !dev.groundTripOf)
     .forEach(dev => {
       const normalizedType = normalizeTypeKey(dev.type);
       const isMatch = normalizedComponentType && (
@@ -3636,8 +3639,10 @@ function linkComponent(entryOverride = null) {
     entry = deviceMap.get(first);
   }
   if (!entry || (entry.kind !== 'library' && entry.kind !== 'component')) return;
-  const deviceId = entry.baseDeviceId;
-  const overrides = snapOverridesToOptions(entry.baseDevice, entry.overrideSource || {});
+  // A ground-fault trip assigns the breaker that it is part of. Its settings are not those of the phase trips.
+  const { groundTripOf } = entry.baseDevice || {};
+  const deviceId = groundTripOf || entry.baseDeviceId;
+  const overrides = groundTripOf ? {} : snapOverridesToOptions(entry.baseDevice, entry.overrideSource || {});
   updateComponentAssignment(targetComponentId, deviceId, overrides, {
     autoSelect: true,
     replaceSelection: true

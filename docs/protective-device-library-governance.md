@@ -255,6 +255,15 @@ breaker. After a change to the readings, run:
 node scripts/importSchneiderPowerPactMprTripCurves.mjs
 ```
 
+The ground-fault trips are read from the same two Schneider catalogs (MicroLogic 6, five charts) and from
+ABB's ground-fault chart for the Tmax XT5 with Ekip Touch. `data/groundFaultTripCurves.json` holds the readings.
+The importer adds a `groundTrip` to the breakers whose trip unit has that protection, so run it after the
+importers of the phase curves:
+
+```text
+node scripts/importGroundFaultTripCurves.mjs
+```
+
 Such a record has a `tripModel`, from which `analysis/tripUnitCurve.mjs` works out
 the band at any dial setting. The rules are the same for every maker:
 
@@ -292,8 +301,8 @@ On the Schneider charts:
 - the overload band is the outermost of the charts of all the frames and delays. Its longest time is 3 to 5%
   above most of the charts, and up to 22% above them just over the pickup at the 0.5 s delay;
 - the MicroLogic 3.2S and 3.3S have their own overload band, because their charts are slower; and
-- the H-frame's thermal-magnetic trip units, the motor trip units (MicroLogic 1.3 M, 2.2 M and 2.3 M) and ground
-  fault trips are not in the library yet.
+- the H-frame's thermal-magnetic trip units, the motor trip units (MicroLogic 1.3 M, 2.2 M and 2.3 M) and the
+  add-on ground-fault module (GFM) are not in the library yet.
 
 On the ABB charts:
 
@@ -309,7 +318,7 @@ On the ABB charts:
   printed 10,000 A and at twice that, which gives longer times than the drawn ones;
 - an order number gets a curve only if `orderNumbers` in the readings lists it; and
 - the OFF positions, the LS/I and LIG versions, the I²t short-time, I⁴t and IEC overload curves,
-  ground fault trips, the XT2 and the XT7 with Ekip Touch are not in
+  the ground-fault trips of the other frames, the XT2 and the XT7 with Ekip Touch are not in
   the library yet.
 
 On the Schneider PowerPacT M, P and R charts:
@@ -324,7 +333,7 @@ On the Schneider PowerPacT M, P and R charts:
 - the 250 A P-frame has a different fixed trip in class J than in class L. The record for both covers both;
 - the magnetic trip of the adjustable M-frame is 2 to 10 times the overload pickup, as page 48 says; and
 - instantaneous OFF, the other overload curves of the MicroLogic P and H, other rating plugs than A,
-  the ET1.0M for motors and ground fault trips are not in the library yet.
+  and the ET1.0M for motors are not in the library yet.
 
 On the thermal-magnetic charts:
 
@@ -339,8 +348,23 @@ On the thermal-magnetic charts:
   corner between the two trips; and
 - the XT2, the XT4 below 175 A, breakers with a fixed magnetic trip and the DC curves are not in the library yet.
 
+On the ground-fault charts:
+
+- the trip has its own dials and its own curve, on the Ground Fault Plane. `src/protectiveDevices/groundTrips.mjs`
+  makes a device of it with the id of its breaker and `::ground`. The phase trips don't change;
+- Schneider's flat delays are the outermost of all its charts and of the printed table. The I²t delays fall with
+  the square of the current down to the flat trip, and have no 0 s step;
+- Schneider prints +/-10% for the pickup and draws a little more. The band has what is drawn;
+- above 1,200 A Schneider gives the pickups in A, from 500 to 1,200 A;
+- a Schneider record without an order number stands for the MicroLogic 5, which has no ground-fault trip, and the 6,
+  which has it. An order number has one only if its trip unit is a MicroLogic 6;
+- ABB switches the trip off above 2, 4, 6 or 8 × In, by the pickup, and the curve ends there. Those limits are from
+  the manual 1SDH002039A1002, page 45; and
+- the ground-fault trips of the Siemens 3VA, the Eaton Power Defense and the ABB XT4, XT6, XT7 and Ekip Dip are not in the
+  library yet.
+
 The interrupting rating of a chart's own breaker is that of its lowest class. Enter
-the rating of the class you have. Ground-fault trips are not in these curves. The records
+the rating of the class you have. The records
 stay screening-only until an engineer has reviewed them.
 
 ### Generic fuses with published curves

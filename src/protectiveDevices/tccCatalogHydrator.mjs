@@ -1,4 +1,5 @@
 import { attachLinkedCurves } from './linkedCurve.mjs';
+import { groundTripDevice } from './groundTrips.mjs';
 export function createTccCatalogHydrator({
   catalog,
   getBaseDevices,
@@ -13,7 +14,7 @@ export function createTccCatalogHydrator({
   return async function hydrateProtectiveDevices(ids) {
     const requestedIds = [...new Set((ids || []).filter(Boolean))];
     const libraryDevices = getLibraryDevices();
-    const metadataIds = requestedIds.filter(id => libraryDevices.find(device => device.id === id)?.catalogShard);
+    const metadataIds = [...new Set(requestedIds.map(id => libraryDevices.find(device => device.id === id)).filter(device => device?.catalogShard).map(device => device.groundTripOf || device.id))];
     if (!metadataIds.length) return [];
 
     let loaded;
@@ -28,7 +29,7 @@ export function createTccCatalogHydrator({
     setBaseDevices(getBaseDevices().map(device => loadedById.get(device.id) || device));
     const reviews = getReviews();
     const hydratedLibrary = libraryDevices.map(device => {
-      const hydrated = loadedById.get(device.id);
+      const hydrated = loadedById.has(device.groundTripOf) ? groundTripDevice(loadedById.get(device.groundTripOf)) : loadedById.get(device.id);
       if (!hydrated) return device;
       const review = reviews?.[device.id];
       return review ? mergeReview(hydrated, review) : hydrated;
